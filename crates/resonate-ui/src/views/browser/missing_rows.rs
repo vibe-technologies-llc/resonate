@@ -19,8 +19,9 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{EndsInAnEllipsis, Press},
+        kit::{EndsInAnEllipsis, Press, Reading as _},
         listing, menu,
+        menu::AtTheReach,
         playlists::ROW_GROUP,
         root::{RootView, cover_rounding, framed_cover, row},
         spoken,
@@ -53,6 +54,7 @@ impl RootView {
             {
                 Some(*release_track)
             }
+
             _ => None,
         };
         let dismissed = match (&beside, &asks) {
@@ -63,12 +65,14 @@ impl RootView {
             Asks::Row(release_track) => {
                 ElementId::NamedInteger("unheld-row".into(), release_track.get())
             }
+
             Asks::Found(found) => listing::keyed_by("found", &found.recording),
         };
         let fetching = match (&beside, &asks) {
             (Beside::AnAlbum, Asks::Row(release_track)) => {
                 self.library.read(cx).fetching_want(*release_track)
             }
+
             _ => None,
         };
         let told = match &asks {
@@ -101,14 +105,18 @@ impl RootView {
                     release_track: *release_track,
                     want: library.wanted(*release_track),
                     recording: library.recording_of(*release_track),
+                    title: title.clone(),
+                    artist: artist.clone(),
                 })
             }
+
             _ => None,
         };
         let mark = self.want_mark(asks, cx);
         let fitted = self.rooms.columns_fit.shown();
         let (title, lit_title, lit_artist) = match &beside {
             Beside::AnAlbum | Beside::ARun => (title, Lit::new(), Lit::new()),
+
             Beside::ASearch { .. } => {
                 let search = self.library.read(cx).search();
                 (
@@ -121,8 +129,25 @@ impl RootView {
         let said = spoken::listening().then(|| unheld_said(&title, &artist));
         let artist = listing::matched(artist, lit_artist);
 
+        let is_found = matches!(beside, Beside::ASearch { .. });
         let row = row(false)
-            .child(listing::number_cell(number))
+            .group(ROW_GROUP)
+            .child(match is_found {
+                true => div()
+                    .flex_in_reading_order()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .w(px(theme::row_number()))
+                    .opacity(0.0)
+                    .group_hover(ROW_GROUP, |cell| cell.opacity(1.0))
+                    .child(icons::icon(
+                        Icon::Download,
+                        theme::row_control_icon(),
+                        theme::faint(),
+                    )),
+                false => listing::number_cell(number),
+            })
             .when_some(beside.pictured(), |row, sleeve| {
                 let cover = match sleeve {
                     Sleeve::Released(release) => {
@@ -133,9 +158,11 @@ impl RootView {
                             Some(art) => {
                                 framed_cover(Some(art), theme::row_cover()).opacity(UNHELD_COVER)
                             }
+
                             None => unheld_cover(theme::row_cover()),
                         }
                     }
+
                     Sleeve::Unknown => unheld_cover(theme::row_cover()),
                 };
                 row.child(match spun {
@@ -146,7 +173,12 @@ impl RootView {
             .child(
                 listing::title_cell(title, lit_title, false)
                     .debug_selector(move || format!("unheld-title-{index}"))
-                    .text_color(rgb(theme::faint())),
+                    .text_color(rgb(if is_found {
+                        theme::muted()
+                    } else {
+                        theme::faint()
+                    }))
+                    .group_hover(ROW_GROUP, |cell| cell.text_color(rgb(theme::text()))),
             )
             .child(
                 listing::artist_cell(
@@ -174,14 +206,11 @@ impl RootView {
                     )),
                     Beside::ARun => None,
                     Beside::ASearch {
-                        on, fetching: None, ..
+                        pictured,
+                        on,
+                        fetching: None,
                     } => Some(
-                        listing::format_cell(None).child(
-                            kit::figure(on)
-                                .text_color(rgb(theme::faint()))
-                                .truncate()
-                                .ends_in_an_ellipsis(),
-                        ),
+                        listing::format_cell(None).child(self.released_on(index, on, pictured, cx)),
                     ),
                     Beside::ASearch {
                         fetching: Some(fetching),
@@ -198,8 +227,8 @@ impl RootView {
                     ),
                 },
                 |row, format| {
-                    row.when(fitted.format, |row| row.child(format))
-                        .when(fitted.heard, |row| row.child(listing::unheard()))
+                    row.when(fitted.album, |row| row.child(listing::album_cell(div())))
+                        .when(fitted.format, |row| row.child(format))
                 },
             )
             .child(listing::length_cell(length).text_color(rgb(theme::faint())))
@@ -271,34 +300,71 @@ impl RootView {
         }
     }
 
+    fn released_on(
+        &self,
+        index: usize,
+        on: SharedString,
+        pictured: Sleeve,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let lit_release = self.library.read(cx).search().lit(&on, Column::Album);
+        let press = match pictured {
+            Sleeve::Released(release) => Some(move |this: &mut Self, cx: &mut Context<Self>| {
+                this.open_release_not_held(release.clone(), cx);
+            }),
+            Sleeve::Unknown => None,
+        };
+
+        self.pressed_to(
+            ("found-release", index),
+            listing::matched(on, lit_release),
+            words::browser::open_album_not_held_hint(),
+            press,
+            cx,
+        )
+        .debug_selector(move || format!("found-release-{index}"))
+        .text_size(px(theme::text_xs()))
+        .text_color(rgb(theme::faint()))
+    }
+
     pub(crate) fn found_row(
         &self,
         index: usize,
         found: &Found,
+        reach: Option<AtTheReach>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let fetching = self.library.read(cx).fetching_found(found);
+        let downloading = fetching.is_some_and(|fetching| !fetching.can_be_asked_again());
         let row = self
             .unheld_row(index, Unheld::found(found, fetching), cx)
             .debug_selector(move || format!("found-{index}"));
+        let offered = found.clone();
+
+        let row = menu::opens_a_reachable_menu(
+            row,
+            reach,
+            move |_, at, _| found_menu(at, &offered, downloading),
+            cx,
+        );
         let hint = match fetching {
             None => words::browser::fetch_found_hint(),
+
             Some(fetching) if fetching.can_be_asked_again() => {
                 words::browser::fetch_found_again_hint()
             }
+
             Some(_) => return row,
         };
 
         let fetched = found.clone();
-        let offered = found.clone();
-        let row = menu::opens_a_menu(row, move |_, at, _| found_menu(at, &offered), cx);
 
         row.cursor_pointer()
             .hover(|row| row.bg(rgb(theme::hover())))
             .names(hint)
             .on_click(cx.listener(move |this, _, _, cx| {
                 let wanted = fetched.clone();
-                let zone = this.zone_acted_on();
+                let zone = this.zone_acted_on(cx);
 
                 this.library
                     .update(cx, |library, cx| library.fetch_and_play(wanted, zone, cx));
@@ -339,6 +405,7 @@ impl RootView {
                     cx,
                 ),
             },
+
             Asks::Found(found) => {
                 let fetching = self
                     .library
@@ -504,7 +571,7 @@ fn fetching_over(cover: Div, spun: ElementId) -> Div {
             div()
                 .absolute()
                 .inset_0()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_center()
                 .rounded(px(cover_rounding(side)))
@@ -518,7 +585,7 @@ fn fetching_over(cover: Div, spun: ElementId) -> Div {
 
 pub(super) fn unheld_cover(side: f32) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()

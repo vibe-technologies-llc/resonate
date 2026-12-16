@@ -48,6 +48,7 @@ impl Contest {
                     Arm::B => b,
                 };
             }
+
             Self::Resampling { a, b } => {
                 let chosen = match arm {
                     Arm::A => a,
@@ -57,6 +58,7 @@ impl Contest {
                 config.quality = chosen.quality;
                 config.filter_phase = chosen.phase;
             }
+
             Self::Dithering { a, b } => {
                 let chosen = match arm {
                     Arm::A => a,
@@ -227,13 +229,16 @@ impl Measured {
 
     fn run(&mut self, input: &[f64], channels_in: usize, channels_out: usize) {
         let mut rest = input;
+
         while !rest.is_empty() {
             let count = self.chain.process(rest, &mut self.out);
 
             self.take(count.frames_out, channels_out);
+
             if count.frames_in == 0 {
                 return;
             }
+
             rest = rest
                 .get(count.frames_in * channels_in..)
                 .unwrap_or_default();
@@ -351,9 +356,11 @@ pub fn levels_of(
         }
         match decoder.next_block(&mut block) {
             Ok(DecodeStatus::EndOfStream | DecodeStatus::Reformatted(_)) => break,
+
             Ok(DecodeStatus::Decoded) => {
                 let samples = block.data();
                 let mut from = 0;
+
                 while from < samples.len() {
                     widened.resize(MEASURED_IN_BLOCKS_OF * channels_in, 0.0);
 
@@ -365,6 +372,7 @@ pub fn levels_of(
                     from += taken;
                 }
             }
+
             Err(source) => return Err(Error::Decode { track, source }),
         }
     }

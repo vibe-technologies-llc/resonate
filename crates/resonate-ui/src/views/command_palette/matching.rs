@@ -78,10 +78,12 @@ impl FoldedText {
 
             let piece = ch.encode_utf8(&mut buf);
             let mapped = folded_letters(piece);
+
             for mapped_ch in mapped.chars() {
                 let len = mapped_ch.len_utf8();
 
                 folded.push(mapped_ch);
+
                 for _ in 0..len {
                     byte_spans.push(start..end);
                 }
@@ -190,6 +192,7 @@ fn subsequence_match(title: &FoldedText, token: &str) -> Option<(i32, Vec<Range<
                 let end = start + ch.len_utf8();
 
                 found = Some((start, end));
+
                 if is_word_boundary(&title.folded, start) {
                     break;
                 }
@@ -201,6 +204,7 @@ fn subsequence_match(title: &FoldedText, token: &str) -> Option<(i32, Vec<Range<
         if is_word_boundary(&title.folded, start) {
             score += SCORE_WORD_START_BONUS;
         }
+
         if prev_end == Some(start) {
             score += SCORE_CONSECUTIVE_BONUS;
         } else if let Some(prev) = prev_end {
@@ -208,9 +212,11 @@ fn subsequence_match(title: &FoldedText, token: &str) -> Option<(i32, Vec<Range<
 
             score -= gap.min(20);
         }
+
         if let Some(span) = title.original_span(start..end) {
             matched_ranges.push(span);
         }
+
         prev_end = Some(end);
         cursor = end;
     }
@@ -222,6 +228,7 @@ fn merge_ranges(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
     if ranges.is_empty() {
         return ranges;
     }
+
     ranges.sort_by_key(|range| (range.start, range.end));
 
     let mut merged: Vec<Range<usize>> = Vec::with_capacity(ranges.len());
@@ -233,6 +240,7 @@ fn merge_ranges(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
             last.end = last.end.max(range.end);
             continue;
         }
+
         merged.push(range);
     }
     merged

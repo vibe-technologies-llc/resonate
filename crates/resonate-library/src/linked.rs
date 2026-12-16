@@ -310,6 +310,7 @@ impl SongLink {
                 _ => None,
             };
         }
+
         if address.host == "deezer.com" {
             return address.after("track")?.parse().ok().map(Self::Deezer);
         }
@@ -346,6 +347,7 @@ impl AlbumLink {
                 _ => None,
             };
         }
+
         if address.host == "deezer.com" {
             return address.after("album")?.parse().ok().map(Self::Deezer);
         }
@@ -382,6 +384,7 @@ impl ArtistLink {
                 _ => None,
             };
         }
+
         if address.host == "deezer.com" {
             return address.after("artist")?.parse().ok().map(Self::Deezer);
         }
@@ -392,6 +395,7 @@ impl ArtistLink {
         match self {
             Self::MusicBrainz(_) => Vec::new(),
             Self::Deezer(artist) => vec![format!("{DEEZER_ARTIST_PAGE}{artist}")],
+
             Self::Elsewhere(page) => {
                 let in_every_storefront = apple_music_storefront(page)
                     .filter(|storefront| *storefront != APPLE_MUSIC_IN_EVERY_STOREFRONT)
@@ -424,9 +428,11 @@ fn artist_page(address: &Address<'_>) -> Option<String> {
         "open.spotify.com" | "play.spotify.com" => {
             id_after("artist").map(|id| format!("https://open.spotify.com/artist/{id}"))
         }
+
         "tidal.com" | "listen.tidal.com" => {
             id_after("artist").map(|id| format!("https://tidal.com/artist/{id}"))
         }
+
         "music.apple.com" | "itunes.apple.com" => {
             let storefront = segments
                 .first()
@@ -440,12 +446,15 @@ fn artist_page(address: &Address<'_>) -> Option<String> {
                 .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
                 .map(|id| format!("https://music.apple.com/{storefront}/artist/{id}"))
         }
+
         "music.youtube.com" => {
             id_after("channel").map(|id| format!("https://music.youtube.com/channel/{id}"))
         }
+
         "youtube.com" | "m.youtube.com" => {
             id_after("channel").map(|id| format!("https://www.youtube.com/channel/{id}"))
         }
+
         "soundcloud.com" | "m.soundcloud.com" => match segments {
             [account]
                 if !SOUNDCLOUD_PAGES_NAMING_NO_ARTIST.contains(account) && names_an_id(account) =>
@@ -455,14 +464,18 @@ fn artist_page(address: &Address<'_>) -> Option<String> {
                     account.to_ascii_lowercase()
                 ))
             }
+
             _ => None,
         },
+
         host if host.ends_with(".bandcamp.com") && segments.is_empty() => {
             Some(format!("https://{host}/"))
         }
+
         host if host.starts_with("music.amazon.") => {
             id_after("artists").map(|id| format!("https://music.amazon.com/artists/{id}"))
         }
+
         _ => None,
     }
 }
@@ -512,14 +525,18 @@ impl PlaylistLink {
     pub fn page(&self) -> String {
         match self {
             Self::Deezer(playlist) => format!("https://www.deezer.com/playlist/{playlist}"),
+
             Self::ListenBrainz(playlist) => {
                 format!("https://listenbrainz.org/playlist/{}", playlist.as_str())
             }
+
             Self::Spotify(playlist) => format!("https://open.spotify.com/playlist/{playlist}"),
             Self::SpotifyLiked => SPOTIFY_LIKED_SONGS.to_owned(),
+
             Self::AppleMusic { storefront, id } => {
                 format!("https://music.apple.com/{storefront}/playlist/{id}")
             }
+
             Self::Youtube(list) => format!("https://www.youtube.com/playlist?list={list}"),
             Self::Tidal(playlist) => format!("https://tidal.com/playlist/{playlist}"),
         }
@@ -549,6 +566,7 @@ impl PlaylistLink {
             "open.spotify.com" if address.segments.as_slice() == ["collection", "tracks"] => {
                 Some(Self::SpotifyLiked)
             }
+
             "open.spotify.com" => address
                 .after("playlist")
                 .filter(|id| names_a_spotify_id(id))
@@ -575,6 +593,7 @@ impl PlaylistLink {
                         id: (*id).to_owned(),
                     })
                 }
+
                 _ => None,
             },
             _ => None,
@@ -664,6 +683,7 @@ impl Barcode {
 
         for width in [UPC_DIGITS, EAN_DIGITS] {
             let spelt = format!("{significant:0>width$}");
+
             if !spellings.contains(&spelt) {
                 spellings.push(spelt);
             }
@@ -686,12 +706,15 @@ fn names_a_song(address: &Address<'_>) -> bool {
         "open.spotify.com" | "play.spotify.com" | "tidal.com" | "listen.tidal.com" => {
             address.names_an_id_after("track")
         }
+
         "music.apple.com" | "itunes.apple.com" => {
             asked_for(address.query, "i").is_some_and(names_an_id) || segments.contains(&"song")
         }
+
         "youtube.com" | "m.youtube.com" | "music.youtube.com" => {
             first == Some("watch") && asked_for(address.query, "v").is_some_and(names_an_id)
         }
+
         "youtu.be" => segments.len() == 1 && names_an_id(segments[0]),
         "soundcloud.com" | "m.soundcloud.com" => match segments {
             [_, track] => !SOUNDCLOUD_PAGES_NAMING_NO_SONG.contains(track),
@@ -701,9 +724,11 @@ fn names_a_song(address: &Address<'_>) -> bool {
         "play.anghami.com" => address.names_an_id_after("song"),
         "boomplay.com" => address.names_an_id_after("songs"),
         "audiomack.com" => segments.get(1) == Some(&"song"),
+
         host if host.starts_with("music.amazon.") => {
             first == Some("tracks") || asked_for(address.query, "trackAsin").is_some()
         }
+
         host if host.starts_with("music.yandex.") => address.names_an_id_after("track"),
         _ => false,
     }
@@ -714,18 +739,23 @@ fn names_an_album(address: &Address<'_>) -> bool {
         "open.spotify.com" | "play.spotify.com" | "tidal.com" | "listen.tidal.com" => {
             address.names_an_id_after("album")
         }
+
         "music.apple.com" | "itunes.apple.com" => {
             address.names_an_id_after("album") && asked_for(address.query, "i").is_none()
         }
+
         "music.youtube.com" => {
             address.first() == Some("playlist")
                 && asked_for(address.query, "list")
                     .is_some_and(|list| list.starts_with(YOUTUBE_MUSIC_ALBUMS) && names_an_id(list))
         }
+
         "album.link" => !address.segments.is_empty(),
+
         host if host.starts_with("music.amazon.") => {
             address.names_an_id_after("albums") && asked_for(address.query, "trackAsin").is_none()
         }
+
         _ => false,
     }
 }
@@ -832,15 +862,18 @@ fn readings_of(title: &str, artist: Option<&str>) -> Vec<Reading> {
         (Some((before, after)), Some(artist)) if enrich::names_agree(before, artist) => {
             readings.push(Reading::of(after, artist));
         }
+
         (billed, artist) => {
             if let Some((before, after)) = billed {
                 readings.push(Reading::of(after, before));
             }
+
             if let Some(artist) = artist {
                 readings.push(Reading::of(title, artist));
             }
         }
     }
+
     readings.dedup();
     readings
 }
@@ -897,6 +930,7 @@ fn the_first_named(
             artist: Some((&reading.artist, None)),
             length,
         };
+
         for wording in [Wording::Phrase, Wording::Words] {
             let found = reference.find_recording(&RecordingAsked {
                 title: reading.title.clone(),
@@ -906,6 +940,7 @@ fn the_first_named(
                 length,
                 wording,
             })?;
+
             if let Some(top) = taken(found, &named) {
                 return Ok(Some(
                     reference
@@ -962,6 +997,7 @@ pub(crate) fn album_named(
                 credit: release.credit,
             })
         })),
+
         AlbumLink::Deezer(_) | AlbumLink::Elsewhere(_) => {
             let Some(names) = reference.album_linked(link)? else {
                 return Ok(None);
@@ -969,6 +1005,7 @@ pub(crate) fn album_named(
 
             for barcode in &names.barcodes {
                 let found = reference.releases_by_barcode(barcode)?;
+
                 if let Some(named) = the_release_barcoded(found, barcode) {
                     return Ok(Some(named));
                 }
@@ -1298,6 +1335,7 @@ mod tests {
                 id: "pl.u-AkAmPlyUxEAm9V".to_owned(),
             })
         );
+
         for text in [
             "https://www.deezer.com/playlist/a-name",
             "https://listenbrainz.org/playlist/not-an-id",
@@ -1402,6 +1440,7 @@ mod tests {
                 "https://open.spotify.com/artist/0gxyHStUsqpMadRV0Di1Qt".to_owned()
             )))
         );
+
         for text in [
             "https://open.spotify.com/artist/",
             "https://soundcloud.com/discover",

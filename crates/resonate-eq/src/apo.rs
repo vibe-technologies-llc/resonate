@@ -277,6 +277,7 @@ struct Written {
 impl Written {
     fn read(&mut self, words: &[&str]) {
         let mut at = 0;
+
         while at < words.len() {
             let name = words.get(at).copied().unwrap_or_default();
             let value = words.get(at + 1).copied().and_then(read_number);
@@ -296,20 +297,25 @@ impl Written {
 
                     self.hertz = value.map(|hertz| hertz * scale);
                 }
+
                 "GAIN" => self.decibels = value,
                 "Q" => self.q = value,
+
                 "BW" => {
                     let (bandwidth, read) = bandwidth_in(words.get(at + 1..).unwrap_or_default());
 
                     self.bandwidth = bandwidth;
                     taken = 1 + read;
                 }
+
                 "S" => self.slope = value,
+
                 word => {
                     self.rolloff_db_an_octave = rolloff_in(word).or(self.rolloff_db_an_octave);
                     taken = 1;
                 }
             }
+
             at += taken;
         }
     }
@@ -318,6 +324,7 @@ impl Written {
         if let Some(q) = self.q {
             return q;
         }
+
         if let Some(bandwidth) = self.bandwidth {
             return bandwidth.q_at(hertz);
         }
@@ -427,6 +434,7 @@ fn device_scope(line: &str, first_named: &mut Option<String>) -> DeviceScope {
     match first_named {
         Some(first) if *first == folded => DeviceScope::TheFirstNamed,
         Some(_) => DeviceScope::Another,
+
         None => {
             *first_named = Some(folded);
             DeviceScope::TheFirstNamed
@@ -491,6 +499,7 @@ fn walk(text: &str) -> Result<Walked> {
         }
 
         lines += 1;
+
         if lines > LINES_AT_MOST {
             return Err(Error::TooManyLines {
                 limit: LINES_AT_MOST,
@@ -506,6 +515,7 @@ fn walk(text: &str) -> Result<Walked> {
             Some(Conditional::Closes) => open_conditionals = open_conditionals.saturating_sub(1),
             Some(Conditional::Turns | Conditional::Includes) | None => {}
         }
+
         if conditional.is_some() || open_conditionals > 0 {
             tracing::debug!(line, "a conditional or include this build does not follow");
             conditionals += 1;
@@ -516,6 +526,7 @@ fn walk(text: &str) -> Result<Walked> {
         if folded.starts_with(DEVICE) {
             another_device = match device_scope(line, &mut first_device) {
                 DeviceScope::Every | DeviceScope::TheFirstNamed => false,
+
                 DeviceScope::Another => {
                     tracing::debug!(line, "a second device's correction is passed over");
                     true
@@ -523,12 +534,15 @@ fn walk(text: &str) -> Result<Walked> {
             };
             continue;
         }
+
         if another_device {
             passed_over += 1;
             continue;
         }
+
         if folded.starts_with(CHANNEL) {
             scope = scope_of(line);
+
             if scope == Scope::Unread {
                 tracing::debug!(
                     line,
@@ -536,11 +550,13 @@ fn walk(text: &str) -> Result<Walked> {
                 );
                 passed_over += 1;
             }
+
             continue;
         }
 
         let reaching = match scope {
             Scope::Reaching(channels) => channels,
+
             Scope::Unread => {
                 passed_over += 1;
                 continue;
@@ -551,6 +567,7 @@ fn walk(text: &str) -> Result<Walked> {
             match preamp_of(line) {
                 Some(read) if reaching.is_every() => {
                     marked(&mut roles, Role::Preamp);
+
                     if read.moved {
                         tracing::debug!(line, "a preamp past what this build holds");
                         clamped += 1;
@@ -562,14 +579,18 @@ fn walk(text: &str) -> Result<Walked> {
                         tracing::debug!(line, "preamps summing past what this build holds");
                         clamped += 1;
                     }
+
                     preamp = Some(total.value);
                 }
+
                 Some(_) => {
                     tracing::debug!(line, "a preamp for some channels and not others");
                     passed_over += 1;
                 }
+
                 None => passed_over += 1,
             }
+
             continue;
         }
 
@@ -579,11 +600,13 @@ fn walk(text: &str) -> Result<Walked> {
                     marked(&mut roles, Role::Graphic);
                     target = Some(read);
                 }
+
                 _ => {
                     tracing::debug!(line, "a graphic curve this build could not take");
                     passed_over += 1;
                 }
             }
+
             continue;
         }
 
@@ -603,26 +626,31 @@ fn walk(text: &str) -> Result<Walked> {
                     tracing::debug!(line, "a rolloff this build reads as a second-order filter");
                     approximated += 1;
                 }
+
                 if taken.clamped {
                     tracing::debug!(line, "a filter past what this build holds, held to it");
                     clamped += 1;
                 }
+
                 if taken.unread > 0 {
                     tracing::debug!(line, "a value of a filter this build could not read");
                     unread_values += taken.unread;
                     passed_over += taken.unread;
                 }
+
                 marked(&mut roles, Role::Band(bands.len()));
                 bands.push(Band {
                     channels: reaching,
                     ..taken.band
                 });
             }
+
             Some(_) => {
                 tracing::debug!(line, "a filter past the bands a profile holds");
                 marked(&mut roles, Role::Surplus);
                 passed_over += 1;
             }
+
             None => {
                 tracing::debug!(line, "a filter line this build could not read");
                 passed_over += 1;
@@ -649,6 +677,7 @@ fn walk(text: &str) -> Result<Walked> {
             }
             fitted
         }
+
         None => Profile::new(preamp.unwrap_or(Preamp::NONE), bands)?,
     };
     Ok(Walked {
@@ -823,11 +852,14 @@ fn aligned(old: &[Band], new: &[Band]) -> Alignment {
             (Some(last), _) | (None, Some(last)) => {
                 alignment.inserted_after[last].extend(unplaced);
             }
+
             (None, None) => alignment.inserted_first.extend(unplaced),
         }
+
         if k < old.len() {
             alignment.fates[k] = Fate::Kept;
         }
+
         behind_old = k + 1;
         behind_new = j + 1;
     }
@@ -847,8 +879,10 @@ fn inserted_lines(new: &[Band], placed: &[usize], standing: ChannelSet) -> Vec<S
             scope = band.channels;
             lines.push(channel_line(scope));
         }
+
         lines.push(format!("Filter {}: {}", at + 1, spelled_band(band)));
     }
+
     if scope != standing {
         lines.push(channel_line(standing));
     }
@@ -903,6 +937,7 @@ fn revised(
         match *role {
             Role::Other => kept.push(line.to_owned()),
             Role::Preamp if !preamp_moved => kept.push(line.to_owned()),
+
             Role::Preamp if !preamp_placed => {
                 preamp_placed = true;
                 kept.push(format!(
@@ -911,6 +946,7 @@ fn revised(
                     spelled_preamp(wanted.preamp())
                 ));
             }
+
             Role::Preamp | Role::Surplus => {}
             Role::Graphic => match wanted.target() {
                 Some(_) if !target_moved => kept.push(line.to_owned()),
@@ -921,6 +957,7 @@ fn revised(
                 )),
                 None => {}
             },
+
             Role::Band(at) => {
                 let old = read_bands.get(at)?;
 
@@ -931,13 +968,17 @@ fn revised(
                         old.channels,
                     ));
                 }
+
                 match alignment.fates.get(at)? {
                     Fate::Kept => kept.push(line.to_owned()),
+
                     Fate::Replaced(with) => {
                         kept.extend(replaced_filter(line, old, wanted_bands.get(*with)?));
                     }
+
                     Fate::Dropped => {}
                 }
+
                 kept.extend(inserted_lines(
                     wanted_bands,
                     alignment.inserted_after.get(at)?,
@@ -952,16 +993,19 @@ fn revised(
     if preamp_moved && !roles.contains(&Role::Preamp) {
         text.push(format!("Preamp: {}", spelled_preamp(wanted.preamp())));
     }
+
     if let Some(target) = wanted.target()
         && !roles.contains(&Role::Graphic)
     {
         text.push(graphic::spelled(target));
     }
+
     if read_bands.is_empty() {
         let everywhere: Vec<usize> = (0..wanted_bands.len()).collect();
 
         text.extend(inserted_lines(wanted_bands, &everywhere, ChannelSet::EVERY));
     }
+
     text.extend(kept);
 
     let mut joined = text.join(ending);

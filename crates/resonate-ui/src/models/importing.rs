@@ -61,7 +61,9 @@ impl LibraryModel {
         if self.playing == playing {
             return;
         }
+
         self.playing = playing;
+
         if let Work::Importing(_, progress) = &self.running.work {
             progress.hold_to(workers_beside(playing));
         }
@@ -86,6 +88,7 @@ impl LibraryModel {
             },
         ) {
             Ok(handle) => handle,
+
             Err(error) => {
                 tracing::error!(%error, "the tracks could not be kept in the vault");
                 toast::tell(
@@ -106,6 +109,7 @@ impl LibraryModel {
         self.running._import = cx.spawn(async move |this, cx| {
             while !handle.is_finished() {
                 cx.background_executor().timer(SCAN_POLL).await;
+
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     return;
                 }
@@ -114,15 +118,19 @@ impl LibraryModel {
             let finished = this.update(cx, |this, cx| {
                 this.running.work = Work::Nothing;
                 this.take_up_what_waited(cx);
+
                 match handle.join() {
                     Ok(summary) => {
                         this.passes.previewed_import =
                             Planned::after(pass, summary.cancelled, read_at);
+
                         if pass.applies() {
                             toast::tell(vaulted(&summary), cx);
                         }
+
                         this.passes.imported = Some((pass, summary));
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "the tracks were not kept in the vault");
                         toast::tell(
@@ -131,6 +139,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 this.reload(cx);
             });
             let _ = finished;

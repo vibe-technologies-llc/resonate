@@ -50,6 +50,8 @@ extension Optional where Wrapped == Transport {
 extension Snapshot {
     public var anyZoneSounds: Bool { ZonesHeard.sounds(transport, heardElsewhere?.transport) }
 
+    public var anyZonePlays: Bool { transport == .playing || heardElsewhere?.transport == .playing }
+
     public var spokenElsewhere: HeardElsewhere? {
         guard let heard = heardElsewhere else { return nil }
         let speaksFor = ZonesHeard.speaksFor(
@@ -67,6 +69,7 @@ public struct NowPlayingSpoken: Equatable, Sendable {
     public let positionMs: UInt64
     public let durationMs: UInt64
     public let zoneHeard: UInt32?
+    public let speedHeard: Double
 
     public init?(_ snapshot: Snapshot) {
         if let heard = snapshot.spokenElsewhere, let track = heard.current {
@@ -75,12 +78,14 @@ public struct NowPlayingSpoken: Equatable, Sendable {
             positionMs = heard.positionMs
             durationMs = heard.durationMs
             zoneHeard = heard.zone
+            speedHeard = heard.speedHeard
         } else if let track = snapshot.current {
             self.track = track
             transport = snapshot.transport
             positionMs = snapshot.positionMs
             durationMs = snapshot.durationMs
             zoneHeard = nil
+            speedHeard = snapshot.speedHeard
         } else {
             return nil
         }

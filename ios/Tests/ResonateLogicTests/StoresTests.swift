@@ -198,6 +198,7 @@ let interactionNotAllowed: Int32 = -25308
         chosen.truePeak = !chosen.truePeak
         chosen.dsdLikePcm = !chosen.dsdLikePcm
         chosen.crossfeed = .moderate
+        chosen.channelFold = .mono
         chosen.bufferMs = 750
 
         store.write(chosen, for: nil)
@@ -211,6 +212,7 @@ let interactionNotAllowed: Int32 = -25308
         #expect(read.truePeak == chosen.truePeak)
         #expect(read.dsdLikePcm == chosen.dsdLikePcm)
         #expect(read.crossfeed == .moderate)
+        #expect(read.channelFold == .mono)
         #expect(read.bufferMs == 750)
     }
 
@@ -224,11 +226,13 @@ let interactionNotAllowed: Int32 = -25308
     @Test func aNameNoCaseHasFallsBackToTheDefault() {
         defaults.first.set("louder", forKey: "replay-gain")
         defaults.first.set("ultra", forKey: "quality")
+        defaults.first.set("quad", forKey: "channel-fold")
 
         let read = store.read(for: nil)
 
         #expect(read.replayGain == defaultPlaybackPreferences().replayGain)
         #expect(read.quality == defaultPlaybackPreferences().quality)
+        #expect(read.channelFold == .source)
     }
 
     @Test func aCurveIsKeptAsTextAndKeepsItsNameAndBands() {

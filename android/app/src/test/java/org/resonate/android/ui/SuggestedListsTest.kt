@@ -38,6 +38,16 @@ class SuggestedListsTest {
     }
 
     @Test
+    fun aListInTuneIsKeptWithItsOrderNearestFirst() {
+        val search = SavedSearch("key:~8A bpm:~124", SearchOrder.IN_TUNE, false, null)
+
+        val kept = SuggestedSearch.of(search)
+
+        assertEquals(SuggestedSearch("key:~8A bpm:~124", "IN_TUNE", false, 0), kept)
+        assertEquals(search, kept.native())
+    }
+
+    @Test
     fun aSearchWithNoCapComesBackWithNone() {
         val search = SavedSearch("artist:=\"Kestrel\"", SearchOrder.ALBUM, false, null)
 
@@ -57,6 +67,21 @@ class SuggestedListsTest {
             )
 
         assertEquals(listOf("On repeat", "Old flames", "Never heard"), lists.onHome().map { it.name })
+    }
+
+    @Test
+    fun theListsByFeelEachDrawAMarkOfTheirOwn() {
+        val marks =
+            listOf(
+                    SuggestionReason.IN_TUNE,
+                    SuggestionReason.CALM,
+                    SuggestionReason.LIVELY,
+                    SuggestionReason.KINDRED_ARTISTS,
+                    SuggestionReason.SLOW_BURNERS,
+                )
+                .map { it.icon }
+
+        assertEquals(marks.size, marks.toSet().size)
     }
 
     @Test

@@ -1,6 +1,5 @@
 package org.resonate.android.ui.tools
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -81,6 +82,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.AnalysisReport
 import org.resonate.android.nativecore.RecognitionCandidate
@@ -91,6 +93,7 @@ import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.shownTitle
 import org.resonate.android.words
@@ -126,12 +129,54 @@ class AnalysisViewModel(resonate: Resonate, private val id: ULong) : ViewModel()
     fun saveKey(value: String) = features.saveRecognitionKey(value.trim())
 }
 
+data class AnalysisState(
+    val song: Track?,
+    val report: AnalysisReport?,
+    val busy: Boolean,
+    val progress: State<Float?>,
+    val key: String,
+    val listening: Boolean,
+    val candidates: List<RecognitionCandidate>,
+    val online: Boolean,
+)
+
+interface AnalysisPresses {
+    fun analyseSong()
+    fun cancelSongAnalysis()
+    fun recogniseSong()
+    fun saveRecognitionKey(value: String)
+}
+
+private class ModelAnalysisPresses(private val model: AnalysisViewModel) : AnalysisPresses {
+    override fun analyseSong() = model.analyse()
+
+    override fun cancelSongAnalysis() = model.cancel()
+
+    override fun recogniseSong() = model.recognise()
+
+    override fun saveRecognitionKey(value: String) = model.saveKey(value)
+}
+
 @Composable
 fun AnalysisScreen(track: ULong) {
     val song = rememberSong(track)
     val model = resonateViewModel(key = "analysis-$track") { AnalysisViewModel(it, track) }
     val report by model.report.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
+    val progress = model.progress.collectAsStateWithLifecycle()
+    val key by model.key.collectAsStateWithLifecycle()
+    val listening by model.listening.collectAsStateWithLifecycle()
+    val candidates by model.candidates.collectAsStateWithLifecycle()
+    val online by model.online.collectAsStateWithLifecycle()
+    AnalysisPage(
+        AnalysisState(song, report, busy, progress, key, listening, candidates, online),
+        ModelAnalysisPresses(model),
+    )
+}
+
+@Composable
+fun AnalysisPage(state: AnalysisState, presses: AnalysisPresses) {
+    val song = state.song
     Page(stringResource(R.string.analysis_title)) { padding ->
         if (song == null) {
             MissingSong(padding)
@@ -143,9 +188,9 @@ fun AnalysisScreen(track: ULong) {
                 modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth().testTag("analysis-list"),
             ) {
                 item(key = "song") { SongLine(song) }
-                item(key = "run") { AnalyseControl(model, busy, report != null) }
-                report?.let { found -> reportItems(found) }
-                item(key = "recognise") { Recognition(model) }
+                item(key = "run") { AnalyseControl(state, presses) }
+                state.report?.let { found -> reportItems(found) }
+                item(key = "recognise") { Recognition(state, presses) }
             }
         }
     }
@@ -156,15 +201,16 @@ private fun SongLine(track: Track) {
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { Artwork(track, Sizes.rowArt, shape = MaterialTheme.shapes.medium) },
-        supportingContent = { Text(track.byline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-    ) { Text(track.shownTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        supportingContent = { SuppliedText(track.byline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    ) { SuppliedText(track.shownTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
-private fun AnalyseControl(model: AnalysisViewModel, busy: Boolean, done: Boolean) {
+private fun AnalyseControl(state: AnalysisState, presses: AnalysisPresses) {
+    val done = state.report != null
     Column(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp)) {
-        if (busy) {
-            val progress by model.progress.collectAsStateWithLifecycle()
+        if (state.busy) {
+            val progress = state.progress.value
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -188,7 +234,7 @@ private fun AnalyseControl(model: AnalysisViewModel, busy: Boolean, done: Boolea
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = model::cancel, modifier = Modifier.testTag("cancel-analysis")) {
+                        TextButton(onClick = presses::cancelSongAnalysis, modifier = Modifier.testTag("cancel-analysis")) {
                             Icon(Icons.Rounded.Close, null, Modifier.size(ButtonDefaults.IconSize))
                             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                             Text(stringResource(R.string.analysis_cancel))
@@ -202,7 +248,7 @@ private fun AnalyseControl(model: AnalysisViewModel, busy: Boolean, done: Boolea
             }
         } else {
             Button(
-                onClick = model::analyse,
+                onClick = presses::analyseSong,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("analyse"),
             ) {
@@ -239,6 +285,12 @@ private fun LazyListScope.reportItems(report: AnalysisReport) {
     item(key = "metrics") {
         SectionHeader(stringResource(R.string.analysis_levels))
         MetricGrid(metricsOf(words(), report))
+    }
+    if (report.feel.isHeard) {
+        item(key = "feel") {
+            SectionHeader(stringResource(R.string.feel_heading))
+            MetricGrid(feelMetrics(words(), report.feel))
+        }
     }
     if (report.findings.isNotEmpty()) {
         item(key = "findings") { SectionHeader(stringResource(R.string.analysis_findings)) }
@@ -293,23 +345,32 @@ private fun Plot(content: @Composable () -> Unit) {
 private fun WaveformPlot(values: List<Float>) {
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
+    val heights = remember(values) { waveformHeights(values) }
     val described = stringResource(R.string.analysis_waveform_described)
-    Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = described }) {
-        if (values.isEmpty()) return@Canvas
-        val step = size.width / values.size
-        val middle = size.height / 2
-        val bar = (step * 0.7f).coerceAtLeast(1f)
-        val brush = Brush.verticalGradient(listOf(tertiary, primary, tertiary))
-        waveformHeights(values).forEachIndexed { index, value ->
-            val reach = (value.coerceIn(0f, 1f) * middle).coerceAtLeast(1f)
-            drawRoundRect(
-                brush,
-                topLeft = Offset(index * step + (step - bar) / 2, middle - reach),
-                size = Size(bar, reach * 2),
-                cornerRadius = CornerRadius(bar / 2),
-            )
-        }
-    }
+    Box(
+        Modifier.fillMaxWidth()
+            .height(120.dp)
+            .semantics { contentDescription = described }
+            .drawWithCache {
+                val brush = Brush.verticalGradient(listOf(tertiary, primary, tertiary))
+                onDrawBehind {
+                    if (heights.isEmpty()) return@onDrawBehind
+                    val step = size.width / heights.size
+                    val middle = size.height / 2
+                    val bar = (step * 0.7f).coerceAtLeast(1f)
+                    val corner = CornerRadius(bar / 2)
+                    heights.forEachIndexed { index, value ->
+                        val reach = (value.coerceIn(0f, 1f) * middle).coerceAtLeast(1f)
+                        drawRoundRect(
+                            brush,
+                            topLeft = Offset(index * step + (step - bar) / 2, middle - reach),
+                            size = Size(bar, reach * 2),
+                            cornerRadius = corner,
+                        )
+                    }
+                }
+            }
+    )
 }
 
 @Composable
@@ -320,32 +381,46 @@ private fun SpectrumPlot(levels: List<Float>, stepHz: Float) {
     val heights = remember(levels) { spectrumHeights(levels) }
     val marks = remember(levels, stepHz) { spectrumMarks(levels.size, stepHz) }
     val described = stringResource(R.string.analysis_spectrum_described)
-    Canvas(Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = described }) {
-        if (heights.size < 2) return@Canvas
-        val texts = marks.map { (share, label) -> share to measurer.measure(label, labels) }
-        val strip = (texts.maxOfOrNull { it.second.size.height } ?: 0) + 4.dp.toPx()
-        val floor = size.height - strip
-        texts.forEach { (share, text) ->
-            val x = share * size.width
-            drawLine(scheme.outlineVariant, Offset(x, 0f), Offset(x, floor), 1.dp.toPx() / 2)
-            drawText(text, topLeft = Offset(x - text.size.width / 2f, size.height - text.size.height))
-        }
-        val trace = Path()
-        heights.forEachIndexed { index, height ->
-            val x = index.toFloat() / (heights.size - 1) * size.width
-            val y = floor - height * floor
-            if (index == 0) trace.moveTo(x, y) else trace.lineTo(x, y)
-        }
-        val fill =
-            Path().apply {
-                addPath(trace)
-                lineTo(size.width, floor)
-                lineTo(0f, floor)
-                close()
+    Box(
+        Modifier.fillMaxWidth()
+            .height(160.dp)
+            .semantics { contentDescription = described }
+            .drawWithCache {
+                val texts = marks.map { (share, label) -> share to measurer.measure(label, labels) }
+                val strip = (texts.maxOfOrNull { it.second.size.height } ?: 0) + 4.dp.toPx()
+                val floor = size.height - strip
+                val trace = Path()
+                val fill = Path()
+                if (heights.size >= 2) {
+                    heights.forEachIndexed { index, height ->
+                        val x = index.toFloat() / (heights.size - 1) * size.width
+                        val y = floor - height * floor
+                        if (index == 0) trace.moveTo(x, y) else trace.lineTo(x, y)
+                    }
+                    fill.addPath(trace)
+                    fill.lineTo(size.width, floor)
+                    fill.lineTo(0f, floor)
+                    fill.close()
+                }
+                val wash =
+                    Brush.verticalGradient(
+                        listOf(scheme.primary.copy(alpha = 0.45f), scheme.primary.copy(alpha = 0.04f)),
+                        endY = floor,
+                    )
+                val stroke = Stroke(1.5.dp.toPx())
+                val rule = 1.dp.toPx() / 2
+                onDrawBehind {
+                    if (heights.size < 2) return@onDrawBehind
+                    texts.forEach { (share, text) ->
+                        val x = share * size.width
+                        drawLine(scheme.outlineVariant, Offset(x, 0f), Offset(x, floor), rule)
+                        drawText(text, topLeft = Offset(x - text.size.width / 2f, size.height - text.size.height))
+                    }
+                    drawPath(fill, wash)
+                    drawPath(trace, scheme.primary, style = stroke)
+                }
             }
-        drawPath(fill, Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.45f), scheme.primary.copy(alpha = 0.04f)), endY = floor))
-        drawPath(trace, scheme.primary, style = Stroke(1.5.dp.toPx()))
-    }
+    )
 }
 
 @Composable
@@ -386,11 +461,11 @@ private fun MetricTile(metric: Metric, modifier: Modifier) {
 }
 
 @Composable
-private fun Recognition(model: AnalysisViewModel) {
-    val key by model.key.collectAsStateWithLifecycle()
-    val listening by model.listening.collectAsStateWithLifecycle()
-    val candidates by model.candidates.collectAsStateWithLifecycle()
-    val online by model.online.collectAsStateWithLifecycle()
+private fun Recognition(state: AnalysisState, presses: AnalysisPresses) {
+    val key = state.key
+    val listening = state.listening
+    val candidates = state.candidates
+    val online = state.online
     var typed by rememberSaveable(key) { mutableStateOf(key) }
     val focus = LocalFocusManager.current
     Column {
@@ -414,11 +489,11 @@ private fun Recognition(model: AnalysisViewModel) {
                 keyboardActions =
                     KeyboardActions(onDone = {
                         focus.clearFocus()
-                        model.saveKey(typed)
+                        presses.saveRecognitionKey(typed)
                     }),
                 trailingIcon = {
                     if (typed.trim() != key)
-                        TextButton(onClick = { model.saveKey(typed) }) {
+                        TextButton(onClick = { presses.saveRecognitionKey(typed) }) {
                             Text(stringResource(R.string.analysis_key_save))
                         }
                 },
@@ -426,7 +501,7 @@ private fun Recognition(model: AnalysisViewModel) {
             )
             Spacer(Modifier.height(8.dp))
             FilledTonalButton(
-                onClick = model::recognise,
+                onClick = presses::recogniseSong,
                 enabled = online && !listening,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 modifier = Modifier.testTag("recognise"),
@@ -469,14 +544,14 @@ private fun CandidateRow(candidate: RecognitionCandidate) {
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { ScoreBadge(candidate.score) },
         supportingContent = {
-            Text(
-                listOf(song.artist, song.album).filter { it.isNotBlank() }.joinToString(" · "),
+            SuppliedText(
+                listOf(song.artist, song.album).filter { it.isNotBlank() }.let(Bidi::joined),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         },
     ) {
-        Text(
+        SuppliedText(
             song.title.ifBlank { stringResource(R.string.analysis_untitled) },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

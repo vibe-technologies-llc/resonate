@@ -192,6 +192,7 @@ fn holds(query: &Query, fields: &[(Field, Option<&str>)]) -> Option<bool> {
     };
     Some(match query {
         Query::Everything => true,
+
         Query::All(all) => {
             for one in all {
                 if !holds(one, fields)? {
@@ -200,6 +201,7 @@ fn holds(query: &Query, fields: &[(Field, Option<&str>)]) -> Option<bool> {
             }
             true
         }
+
         Query::Any(any) => {
             for one in any {
                 if holds(one, fields)? {
@@ -208,6 +210,7 @@ fn holds(query: &Query, fields: &[(Field, Option<&str>)]) -> Option<bool> {
             }
             false
         }
+
         Query::Text {
             field: asked,
             test,
@@ -224,6 +227,7 @@ fn holds(query: &Query, fields: &[(Field, Option<&str>)]) -> Option<bool> {
                 (Test::IsNot | Test::Lacks, None) => true,
             }
         }
+
         Query::Present { .. } => return None,
     })
 }
@@ -324,6 +328,7 @@ impl Catalog for Shelves {
                 .filter_map(|(id, _)| self.shelf(Shelf::Artist(*id)).ok().flatten())
                 .map(Entry::Shelf)
                 .collect(),
+
             Shelf::Artist(id) => {
                 if !self.artists.iter().any(|(held, _)| *held == id) {
                     return Ok(None);
@@ -335,18 +340,21 @@ impl Catalog for Shelves {
                     .map(Entry::Shelf)
                     .collect()
             }
+
             Shelf::Albums => self
                 .albums
                 .iter()
                 .filter_map(|(album, ..)| self.album_held(*album))
                 .map(Entry::Shelf)
                 .collect(),
+
             Shelf::Album(id) => {
                 if self.album_held(id).is_none() {
                     return Ok(None);
                 }
                 self.songs_on(id).into_iter().map(Entry::Song).collect()
             }
+
             Shelf::Songs => self.songs().into_iter().map(Entry::Song).collect(),
             Shelf::Playlists => self
                 .playlists()
@@ -354,6 +362,7 @@ impl Catalog for Shelves {
                 .filter_map(|(id, ..)| self.shelf(Shelf::Playlist(id)).ok().flatten())
                 .map(Entry::Shelf)
                 .collect(),
+
             Shelf::Playlist(id) => {
                 let Some((_, _, held)) = self
                     .playlists()
@@ -385,6 +394,7 @@ impl Catalog for Shelves {
                         cover: None,
                     })
             }
+
             Shelf::Album(id) => self.album_held(id),
             Shelf::Playlist(id) => self
                 .playlists()
@@ -480,10 +490,12 @@ fn heard(socket: &UdpSocket, until: impl Fn(&str) -> bool) -> String {
             continue;
         };
         let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+
         if until(&text) {
             return text;
         }
     }
+
     panic!("nothing was heard in time");
 }
 
@@ -695,6 +707,7 @@ fn a_control_point_finds_the_server_browses_its_shelves_page_by_page_and_fetches
 
         paged.extend(page.ids("item"));
         from += returned;
+
         if returned == 0 || from >= 8 {
             break;
         }
@@ -1001,6 +1014,7 @@ fn searched_within_page_by_page(
 
         ids.extend(page.every_id());
         from += returned;
+
         if returned == 0 || from >= total {
             return (ids, total);
         }
@@ -1102,6 +1116,7 @@ fn a_search_the_catalog_cannot_answer_is_refused_not_answered_wrongly() {
             "{criteria:?}"
         );
     }
+
     for unheld in ["artist-99", "album-99", "playlist-99", "song-99"] {
         assert_eq!(
             searched(at, unheld, "*", 0, 0)
@@ -1270,11 +1285,13 @@ fn notified(listener: &TcpListener) -> Notified {
     let mut stream = loop {
         match listener.accept() {
             Ok((stream, _)) => break stream,
+
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 assert!(Instant::now() < deadline, "no event was told in time");
 
                 std::thread::sleep(Duration::from_millis(20));
             }
+
             Err(error) => panic!("no event could be heard: {error}"),
         }
     };
@@ -1293,11 +1310,13 @@ fn notified(listener: &TcpListener) -> Notified {
         assert!(read > 0, "an event ended early");
 
         held.extend_from_slice(&buffer[..read]);
+
         if let Some(at) = held.windows(4).position(|window| window == b"\r\n\r\n") {
             let head = String::from_utf8_lossy(&held[..at]).into_owned();
             let length: usize = header(&head, "Content-Length")
                 .and_then(|length| length.parse().ok())
                 .expect("a length");
+
             if held.len() >= at + 4 + length {
                 break (at + 4, length);
             }
@@ -1541,6 +1560,7 @@ fn a_callback_elsewhere_is_refused_and_a_subscriber_that_does_not_answer_is_drop
         if renewed.status != 200 || Instant::now() >= deadline {
             break renewed.status;
         }
+
         std::thread::sleep(Duration::from_millis(50));
     };
 

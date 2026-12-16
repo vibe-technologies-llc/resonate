@@ -1,19 +1,19 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use gpui::{Context, EventEmitter, Pixels, Point, ScrollHandle, Task};
+use gpui::{Context, EventEmitter, Pixels, ScrollHandle, Task};
 use resonate_engine::{Learning, NodeName, Unlearnt};
 
 use crate::{
-    Newer,
+    Newer, ResonateApp,
     views::{
         dropping::FolderStanding,
         focus::Controls,
         pulse::{Beat, Pulse},
         remote::RemoteSong,
         settings::{
-            Armed, Category, CheckingYoutubeMusic, Fitting, LastfmSigning, ListeningTest, Page,
-            QuickConnecting, Setup, SigningIn, SigningInToYoutubeMusic, SpotifyState, Tending,
-            sync::DRIVEN_ROWS_AT_FIRST,
+            Armed, Capturing, Category, CheckingYoutubeMusic, Fitting, LastfmSigning,
+            ListeningTest, Page, QuickConnecting, Setup, SigningIn, SigningInToYoutubeMusic,
+            SpotifyState, Tending, sync::DRIVEN_ROWS_AT_FIRST,
         },
         slider::Rail,
     },
@@ -22,9 +22,7 @@ use crate::{
 pub(crate) struct Remotely {
     pub(in crate::views) songs: Vec<RemoteSong>,
     pub(crate) collapsed: bool,
-    pub(crate) fits_from: Option<Pixels>,
-    pub(crate) expanded_by_hand: bool,
-    pub(crate) heading_pressed_at: Option<Point<Pixels>>,
+    pub(crate) room_left: Option<Pixels>,
     pub(crate) controls: Controls,
     pub(crate) driving: Option<(String, String)>,
     pub(crate) driving_redraws: Pulse,
@@ -64,12 +62,15 @@ pub(crate) struct SettingsShown {
     pub(crate) code_regenerated: bool,
     pub(crate) pairing_shown: bool,
     pub(crate) own_server_asked: bool,
+    pub(crate) earlier_plays_asked: bool,
+    pub(crate) finding_holds_the_caret: bool,
     pub(crate) reset_everything_landed: bool,
     pub(crate) vault_named: Option<PathBuf>,
     pub(crate) newer: Option<Newer>,
     pub(crate) looking_for_updates: Task<()>,
     pub(crate) trying: Option<(NodeName, Task<()>)>,
     pub(crate) heard: Option<(NodeName, Result<Learning, Unlearnt>)>,
+    pub(crate) capturing: Option<Capturing>,
 }
 
 pub(crate) struct SettingsPane {
@@ -105,12 +106,15 @@ impl SettingsPane {
                 code_regenerated: false,
                 pairing_shown: false,
                 own_server_asked: false,
+                earlier_plays_asked: false,
+                finding_holds_the_caret: false,
                 reset_everything_landed: false,
                 vault_named: None,
                 newer: None,
                 looking_for_updates: Task::ready(()),
                 trying: None,
                 heard: None,
+                capturing: None,
             },
             accounts: Accounts {
                 spotify: SpotifyState::default(),
@@ -123,10 +127,8 @@ impl SettingsPane {
             },
             remotely: Remotely {
                 songs: Vec::new(),
-                collapsed: false,
-                fits_from: None,
-                expanded_by_hand: false,
-                heading_pressed_at: None,
+                collapsed: cx.global::<ResonateApp>().other_devices_folded,
+                room_left: None,
                 controls: Controls::default(),
                 driving: None,
                 driving_redraws: Pulse::default(),

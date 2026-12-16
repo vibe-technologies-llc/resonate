@@ -209,6 +209,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
         match reader.read_line(&mut header) {
             Ok(0) | Err(_) => return,
             Ok(_) if header == "\r\n" => break,
+
             Ok(_) => {
                 if let Some((name, value)) = header.split_once(':')
                     && name.eq_ignore_ascii_case("range")
@@ -236,6 +237,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
     for (name, value) in &canned.headers {
         written.push_str(&format!("{name}: {value}\r\n"));
     }
+
     written.push_str("\r\n");
 
     let mut stream = reader.into_inner();
@@ -245,15 +247,18 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
         Sent::Whole => {
             let _ = stream.write_all(&canned.body);
         }
+
         Sent::CutAfter(bytes) => {
             let _ = stream.write_all(&canned.body[..bytes]);
         }
+
         Sent::StallingAfter(bytes) => {
             let _ = stream.write_all(&canned.body[..bytes]);
             let _ = stream.flush();
 
             thread::sleep(STALLED_FOR);
         }
+
         Sent::Dripping { bytes, apart } => {
             for drop in canned.body.chunks(bytes) {
                 let _ = stream.write_all(drop);
@@ -319,6 +324,7 @@ fn streamed(obtained: Obtained) -> Option<(String, Vec<u8>)> {
             reader.read_to_end(&mut bytes).expect("the stream reads");
             Some((key.into_string(), bytes))
         }
+
         Obtained::Found(Delivery::File(_)) | Obtained::Nothing => None,
     }
 }
@@ -644,9 +650,11 @@ fn a_served_library(asked: &Asked) -> Canned {
         ("getSong", Some("so-1")) => ok(
             r#""song":{"id":"so-1","title":"Paper Boats","album":"Low Tide","suffix":"flac","coverArt":"mf-so-1"}"#,
         ),
+
         ("star" | "unstar", Some("so-1" | "6")) => {
             Canned::json(r#"{"subsonic-response":{"status":"ok","version":"1.16.1"}}"#.to_owned())
         }
+
         ("getCoverArt", Some("al-1")) => Canned {
             status: 200,
             headers: vec![("Content-Type", "image/jpeg".to_owned())],
@@ -738,6 +746,7 @@ fn a_crowded_artist(albums: usize, songs_in_each: usize) -> impl Fn(&Asked, usiz
                 listed.join(",")
             ))
         }
+
         ("getAlbum", Some(album)) => {
             let listed: Vec<String> = (0..songs_in_each)
                 .map(|each| format!(r#"{{"id":"{album}-{each}","title":"Song {each}"}}"#))
@@ -747,6 +756,7 @@ fn a_crowded_artist(albums: usize, songs_in_each: usize) -> impl Fn(&Asked, usiz
                 listed.join(",")
             ))
         }
+
         _ => not_held(),
     }
 }

@@ -9,7 +9,7 @@ use resonate_core::{
 };
 use resonate_engine::QueueItem;
 use resonate_library::{Quality, SongHeard, TheSong, VersionSought};
-use resonate_providers::{Named, PlaysInPlace, Song};
+use resonate_providers::{ArtistNames, Named, PlaysInPlace, Song};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{
@@ -115,9 +115,11 @@ fn nothing_said(search: VersionSearch, why: Nothing, title: &str, services: &[St
         (VersionSearch::Better, Nothing::AlreadyLossless) => {
             words::versions::already_lossless(title)
         }
+
         (VersionSearch::Better, Nothing::NowhereToAsk) => {
             words::versions::none_held_and_nowhere_to_ask(title)
         }
+
         (VersionSearch::Better, Nothing::NoneOn) => words::versions::NoneFound {
             title,
             services: &services,
@@ -166,7 +168,7 @@ pub(crate) fn quality_of(track: &Track) -> Quality {
 fn heard_served(song: &Song) -> SongHeard<'_> {
     SongHeard {
         title: &song.title,
-        artist: song.artist.as_deref(),
+        artist: song.artists.as_ref().map(ArtistNames::lead),
         length: song.length,
         lossless: song
             .suffix
@@ -187,10 +189,12 @@ pub(crate) fn better_held(track: &Track, found: impl IntoIterator<Item = Track>)
             && !better.iter().any(|kept| kept.id == copy.id)
             && song.names(heard_of(&copy))
             && quality_of(&copy).is_above(held);
+
         if fits {
             better.push(copy);
         }
     }
+
     better.sort_by_key(|copy| quality_of(copy).best_first());
     better
 }
@@ -198,6 +202,7 @@ pub(crate) fn better_held(track: &Track, found: impl IntoIterator<Item = Track>)
 fn held_versions(track: &Track, search: VersionSearch, found: Vec<Track>) -> Vec<Track> {
     match search.sought() {
         VersionSought::Better => better_held(track, found),
+
         VersionSought::Rated(wanted) => {
             let song = TheSong::new(heard_of(track));
             found
@@ -250,6 +255,7 @@ fn served_label(search: VersionSearch, service: &str, song: &Song) -> String {
                 None => words::versions::DownloadServed { codec, service }.said(),
             }
         }
+
         VersionSearch::Clean | VersionSearch::Explicit => match album {
             Some(album) => words::versions::DownloadItFromAlbum { album, service }.said(),
             None => words::versions::download_it_from(service),
@@ -286,7 +292,7 @@ fn served_song_of(location: &MediaLocation, song: &Song) -> ServedSong {
     ServedSong {
         uri: location.to_uri(),
         title: song.title.clone(),
-        artist: song.artist.clone(),
+        artist: song.artist_line(),
         album: song.album.clone(),
         track: song.track,
         duration_ms: song
@@ -335,11 +341,13 @@ pub(crate) fn asked_of(
                     });
                 }
             }
+
             Err(error) => {
                 tracing::warn!(%error, service = %service, "a service could not be asked for another version");
                 asked.refused.push(service.clone());
             }
         }
+
         asked.services.push(service);
     }
     asked
@@ -425,6 +433,7 @@ pub(crate) fn kept_as_a_variant(
         connection.execute(FORGOTTEN, params![song as i64])?;
         return Ok(());
     }
+
     connection.execute(HELD_BESIDE, params![song as i64, variant as i64, at])?;
     connection.execute(CHOSEN, params![song as i64, variant as i64, at])?;
     Ok(())
@@ -505,6 +514,7 @@ impl MobilePlayer {
                 (!answered.is_empty())
                     .then(|| nothing_said(search, Nothing::NoneOn, &title, &answered))
             }
+
             found => Some(
                 words::versions::Found {
                     count: found,
@@ -535,6 +545,7 @@ impl MobilePlayer {
                     download: None,
                 })
             }
+
             SongVersion::Served { uri } => {
                 let wanted = self.served_version_wanted(&track, &uri)?;
 
@@ -627,6 +638,7 @@ impl MobilePlayer {
         if !held.iter().any(|kept| kept.id == variant) {
             return Err(Error::NotAVariant);
         }
+
         self.catalog.keep_a_variant(original, variant)?;
         Ok(words::versions::chosen(title))
     }
@@ -722,6 +734,7 @@ impl MobilePlayer {
         for item in &items {
             chosen.push(self.chosen_for(item.id)?);
         }
+
         if chosen.iter().all(Option::is_none) {
             return Ok(items);
         }

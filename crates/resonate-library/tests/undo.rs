@@ -236,6 +236,7 @@ fn a_rename_is_a_step_that_holds_a_name_rather_than_the_rows_beneath_it() -> Res
         .collect();
 
     library.add_to_playlist(evening, &rows)?;
+
     for step in 1..=32 {
         library.rename_playlist(evening, &format!("hold {step}"))?;
     }

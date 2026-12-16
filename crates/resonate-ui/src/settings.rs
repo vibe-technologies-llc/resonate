@@ -14,13 +14,14 @@ use crossbeam_channel::Sender;
 use futures_channel::oneshot;
 use gpui::{Pixels, Size, px, size};
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, ConfigKey, Frames, HeadYaw, Icon, Pictured, PlaylistId, Presence,
-    RemoteTrust, ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation, Spectral, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Switch, SyncedSongs, TextSize, Theme, Trim, Volume,
+    Accent, AppId, ArtistsDrawn, ChannelFold, ConfigKey, Frames, HeadYaw, Icon, Pictured,
+    PlaylistId, Presence, RemoteTrust, ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation,
+    Spectral, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch,
+    SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learning, Learnt, NodeName, NoiseShaping, Plays,
-    PreviousRestarts, Quality, ReplayGainMode, Restoration, ShuffleStyle, SinkInfo,
+    PreviousRestarts, Quality, ReplayGainMode, Restoration, Setup, Setups, ShuffleStyle, SinkInfo,
     SkipUnderRepeat, Unlearnt,
 };
 use resonate_eq::Binding;
@@ -190,6 +191,7 @@ pub enum Setting {
     TruePeak(bool),
     Restoration(Restoration),
     Crossfeed(Crossfeed),
+    ChannelFold(ChannelFold),
     Dither(DitherKind),
     NoiseShaping(NoiseShaping),
     ReplayGain(ReplayGainMode),
@@ -205,6 +207,9 @@ pub enum Setting {
     BluetoothAwake(Duration),
     Buffer(Duration),
     Volume(Volume),
+    Speed(Speed),
+    SpeedPitch(SpeedPitch),
+    SingAlong(bool),
     Theme(Theme),
     Accent(Option<Accent>),
     TextSize(TextSize),
@@ -250,6 +255,8 @@ pub enum Setting {
     OrganiseAs(String),
     RecompressTo(Ceiling),
     UpdateDismissed(String),
+    WrappedReminded(i64),
+    Welcomed(bool),
     MinimiseButton(bool),
     MaximiseButton(bool),
     ReducedMotion(bool),
@@ -263,6 +270,7 @@ pub enum Setting {
     TabCounts(bool),
     LastTab(crate::Pane),
     ArtistsDrawn(ArtistsDrawn),
+    OtherDevicesFolded(bool),
     WindowSize(WindowSize),
     LastSettingsCategory(SettingsCategory),
     Inbox(PathBuf),
@@ -311,10 +319,25 @@ pub enum Setting {
     OfferName(String),
     SyncSongs(SyncedSongs),
     SyncControl(RemoteTrust),
+    KeysFor {
+        action: crate::KeyAction,
+        chords: Option<Vec<crate::ChordSpelling>>,
+    },
+    OutputSetupsFor {
+        sink: NodeName,
+        setups: Setups<Setup<Binding>>,
+    },
 }
 
 pub const fn is_the_zones_own(key: ConfigKey) -> bool {
-    matches!(key, ConfigKey::Sink | ConfigKey::Volume)
+    matches!(
+        key,
+        ConfigKey::Sink
+            | ConfigKey::Volume
+            | ConfigKey::Speed
+            | ConfigKey::SpeedPitch
+            | ConfigKey::SingAlong
+    )
 }
 
 impl Setting {
@@ -327,6 +350,7 @@ impl Setting {
             Self::TruePeak(_) => ConfigKey::TruePeak,
             Self::Restoration(_) => ConfigKey::RestoreLossy,
             Self::Crossfeed(_) => ConfigKey::Crossfeed,
+            Self::ChannelFold(_) => ConfigKey::Channels,
             Self::Dither(_) => ConfigKey::Dither,
             Self::NoiseShaping(_) => ConfigKey::NoiseShaping,
             Self::ReplayGain(_) => ConfigKey::ReplayGain,
@@ -342,6 +366,9 @@ impl Setting {
             Self::BluetoothAwake(_) => ConfigKey::BluetoothAwakeS,
             Self::Buffer(_) => ConfigKey::BufferMs,
             Self::Volume(_) => ConfigKey::Volume,
+            Self::Speed(_) => ConfigKey::Speed,
+            Self::SpeedPitch(_) => ConfigKey::SpeedPitch,
+            Self::SingAlong(_) => ConfigKey::SingAlong,
             Self::Theme(_) => ConfigKey::Theme,
             Self::Accent(_) => ConfigKey::Accent,
             Self::TextSize(_) => ConfigKey::TextSize,
@@ -378,6 +405,8 @@ impl Setting {
             Self::OrganiseAs(_) => ConfigKey::OrganiseAs,
             Self::RecompressTo(_) => ConfigKey::RecompressTo,
             Self::UpdateDismissed(_) => ConfigKey::UpdateDismissed,
+            Self::WrappedReminded(_) => ConfigKey::WrappedReminded,
+            Self::Welcomed(_) => ConfigKey::Welcomed,
             Self::MinimiseButton(_) => ConfigKey::MinimiseButton,
             Self::MaximiseButton(_) => ConfigKey::MaximiseButton,
             Self::ReducedMotion(_) => ConfigKey::ReducedMotion,
@@ -391,6 +420,7 @@ impl Setting {
             Self::TabCounts(_) => ConfigKey::TabCounts,
             Self::LastTab(_) => ConfigKey::LastTab,
             Self::ArtistsDrawn(_) => ConfigKey::ArtistsDrawn,
+            Self::OtherDevicesFolded(_) => ConfigKey::OtherDevicesFolded,
             Self::WindowSize(_) => ConfigKey::WindowSize,
             Self::LastSettingsCategory(_) => ConfigKey::LastSettingsCategory,
             Self::Inbox(_) => ConfigKey::Inbox,
@@ -436,6 +466,8 @@ impl Setting {
             Self::OfferName(_) => ConfigKey::OfferName,
             Self::SyncSongs(_) => ConfigKey::SyncSongs,
             Self::SyncControl(_) => ConfigKey::SyncControl,
+            Self::KeysFor { .. } => ConfigKey::Keys,
+            Self::OutputSetupsFor { .. } => ConfigKey::OutputSetups,
         }
     }
 }
@@ -452,6 +484,8 @@ pub struct Online {
     pub download_on_metered: bool,
     pub studies: bool,
     pub lyrics: bool,
+    pub new_releases: bool,
+    pub new_releases_favourites_only: bool,
     pub acoustid_key: String,
     pub audd_token: String,
     pub listenbrainz_token: String,
@@ -563,6 +597,8 @@ impl fmt::Debug for Online {
             download_on_metered,
             studies,
             lyrics,
+            new_releases,
+            new_releases_favourites_only,
             acoustid_key,
             audd_token,
             listenbrainz_token,
@@ -614,6 +650,8 @@ impl fmt::Debug for Online {
             .field("download_on_metered", download_on_metered)
             .field("studies", studies)
             .field("lyrics", lyrics)
+            .field("new_releases", new_releases)
+            .field("new_releases_favourites_only", new_releases_favourites_only)
             .field("acoustid_key", &withheld(acoustid_key))
             .field("audd_token", &withheld(audd_token))
             .field("listenbrainz_token", &withheld(listenbrainz_token))
@@ -819,6 +857,7 @@ impl Measurers {
             Some(measurer) => {
                 self.by_sink.insert(sink, measurer);
             }
+
             None => {
                 self.by_sink.remove(&sink);
             }
@@ -895,11 +934,14 @@ impl Bindings {
         match sink {
             Some(sink) => {
                 self.by_sink.retain(|(held, _)| held != sink);
+
                 if let Some(binding) = binding {
                     self.by_sink.push((sink.clone(), binding));
                 }
+
                 self.by_sink.sort_by(|one, other| one.0.cmp(&other.0));
             }
+
             None => self.fallback = binding,
         }
     }
@@ -958,6 +1000,7 @@ pub struct Stored {
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
     pub convolution: Option<PathBuf>,
+    pub setups: crate::SetupsHeld,
     pub speaker_angle: SpeakerAngle,
     pub speaker_elevation: SpeakerElevation,
     pub head_yaw: HeadYaw,
@@ -976,6 +1019,7 @@ pub struct Stored {
     pub remember_tab: bool,
     pub last_tab: Option<crate::Pane>,
     pub artists_drawn: ArtistsDrawn,
+    pub other_devices_folded: bool,
     pub remember_window_size: bool,
     pub window_size: Option<WindowSize>,
     pub remember_settings_category: bool,
@@ -993,6 +1037,9 @@ pub struct Stored {
     pub updates: Option<Arc<dyn Updates>>,
     pub check_for_updates: bool,
     pub update_dismissed: Option<String>,
+    pub wrapped_reminded: Option<i64>,
+    pub welcome: bool,
+    pub keys: crate::Rebinding,
 }
 
 #[derive(Clone, Debug)]
@@ -1384,6 +1431,7 @@ impl Batch {
             Some(landed) => {
                 let _ = landed.send(written);
             }
+
             None => {
                 if let Err(error) = written {
                     tracing::error!(%error, "the settings changed at the close could not be saved");
@@ -1427,6 +1475,17 @@ impl SettingsWriter {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn in_place(settings: Arc<dyn Settings>) -> Self {
+        Self {
+            settings,
+            pending: Vec::new(),
+            writing: false,
+            sent: None,
+            worker: None,
+        }
+    }
+
     pub(crate) fn change(&mut self, change: SettingChange) {
         self.pending.push(change);
     }
@@ -1449,6 +1508,7 @@ impl SettingsWriter {
         if let Some(batch) = unsent {
             batch.written_by(self.settings.as_ref());
         }
+
         self.writing = true;
         Some(heard)
     }
@@ -1474,6 +1534,7 @@ impl Drop for SettingsWriter {
         if let Some(batch) = unsent {
             batch.written_by(self.settings.as_ref());
         }
+
         if let Some(worker) = self.worker.take()
             && worker.join().is_err()
         {
@@ -1636,6 +1697,7 @@ mod tests {
 
         assert!(printed.contains("listener"));
         assert!(printed.contains("<withheld>"));
+
         for secret in [
             "subsonic-sesame",
             "jellyfin-sesame",

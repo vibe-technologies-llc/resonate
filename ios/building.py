@@ -1,9 +1,20 @@
+import os
 import re
+import subprocess
 
 STYLE = re.compile(r"\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\")
 WARNING = re.compile(r"^(?:\S.*?:\d+:\d+: |ld: )?warning: ")
 ERROR = re.compile(r"^(?:\S.*?:\d+:\d+: |ld: )?error: ")
 COMPLETE = re.compile(r"^Build complete!", re.MULTILINE)
+SWEEP = ["xtask", "sweep", "--budget-only", "--refuse-under-floor"]
+NATIVE_TRIPLE = "aarch64-apple-ios"
+LAB_FEATURE = "lab"
+LAB_ARGUMENT = "-lab"
+
+
+class LabInRelease(ValueError):
+    def __init__(self):
+        super().__init__("a lab build is a debug build: the scenes never ship in a release")
 
 
 def widget_info(app):
@@ -33,3 +44,29 @@ def errors_in(output):
 
 def completed(output):
     return COMPLETE.search(plain(output)) is not None
+
+
+def native_command(cargo, profile, lab=False):
+    if lab and profile == "release":
+        raise LabInRelease()
+    command = [cargo, "rustc", "--locked", "-p", "resonate-mobile", "--lib", "--target", NATIVE_TRIPLE, "--crate-type", "staticlib"]
+    if lab:
+        command += ["--features", LAB_FEATURE]
+    if profile == "release":
+        command.append("--release")
+    return command
+
+
+def lab_arguments(scene):
+    return [LAB_ARGUMENT, scene]
+
+
+def sweep_command(cargo, floor=None):
+    return [cargo, *SWEEP, *(["--floor", floor] if floor else [])]
+
+
+def swept_before_building(script, cargo, repository, floor=None):
+    if os.environ.get("CI"):
+        return
+    if subprocess.run(sweep_command(cargo, floor), cwd=repository).returncode != 0:
+        raise SystemExit(f"{script}: not building, since `cargo xtask sweep` refused above")

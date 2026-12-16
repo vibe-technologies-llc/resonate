@@ -13,10 +13,14 @@ enum Judgement {
 
 impl Engine {
     pub(super) fn seek(&mut self, to: Frames) -> Result<()> {
+        self.leave_a_loop_sought_past(to);
+
         if self.opening.is_none() && self.judge_the_seek(to)? == Judgement::StaysWhereItIs {
             return Ok(());
         }
+
         self.take_the_boundary_back();
+
         if let Some(opening) = self.opening.as_mut() {
             opening.at = OpensAt::Frame(to);
             return Ok(());
@@ -48,9 +52,11 @@ impl Engine {
     pub(super) fn seek_to_moment(&mut self, at: Duration) -> Result<()> {
         if self.opening.is_some() {
             self.take_the_boundary_back();
+
             if let Some(opening) = self.opening.as_mut() {
                 opening.at = OpensAt::Moment(at);
             }
+
             return Ok(());
         }
 
@@ -80,12 +86,15 @@ impl Engine {
                 duration,
             });
         }
+
         if track.info.is_seekable {
             return Ok(Judgement::Goes);
         }
+
         if self.position() == to {
             return Ok(Judgement::StaysWhereItIs);
         }
+
         if to == Frames::ZERO {
             return Ok(Judgement::Goes);
         }
@@ -133,6 +142,7 @@ impl Engine {
                 tracing::debug!("a setting is kept for the device the row waits for");
                 Ok(())
             }
+
             rebound => rebound,
         }
     }
@@ -156,12 +166,14 @@ impl Engine {
         }
 
         if let Some(output) = self.output.as_mut() {
+            output.seams.clear();
             output.chain.reset();
             output.recall.forget();
             output.start_the_arms_over();
             output.recall_spoiled = false;
             output.producer.discard_buffered();
             output.discarding_since = Some(Instant::now());
+
             if let Some(tapping) = output.tapping.as_ref() {
                 tapping.forget();
             }
@@ -184,6 +196,7 @@ impl Engine {
         }
 
         let at = self.position();
+
         if let Err(error) = self.rebind_on_a_new_stream(Some(at), None) {
             self.fail(error);
         }
@@ -198,6 +211,7 @@ impl Engine {
             output.discarding_since = None;
             return None;
         }
+
         if !playing {
             return Some(Unanswered::NothingPulling);
         }

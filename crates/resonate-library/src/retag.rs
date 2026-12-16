@@ -15,7 +15,7 @@ use resonate_codec::{
     CoverArt, ImageFormat, Pictured, Picturing, Popularity, Rated, Standing, TagEdit, TagField,
     TagSet, TagSink, Writing,
 };
-use resonate_core::{AlbumId, MediaLocation, TrackId};
+use resonate_core::{AlbumId, Feel, MediaLocation, MusicalKey, Tempo, TrackId};
 use rusqlite::{OptionalExtension as _, Transaction, params};
 
 use crate::{
@@ -38,6 +38,7 @@ pub enum Unwritten {
     Unconfirmed,
     SheetChanged,
     NoLyricsKept,
+    NothingMeasured,
 }
 
 impl Unwritten {
@@ -55,6 +56,7 @@ impl Unwritten {
             Self::Unconfirmed => words::retag::unconfirmed(),
             Self::SheetChanged => words::retag::sheet_changed(),
             Self::NoLyricsKept => words::retag::no_lyrics_kept(),
+            Self::NothingMeasured => words::retag::nothing_measured(),
         }
     }
 }
@@ -132,6 +134,7 @@ pub struct RetagOptions {
     pub apply: bool,
     pub undo: bool,
     pub lyrics: Vec<TrackId>,
+    pub tempo_and_key: Vec<TrackId>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -250,9 +253,11 @@ fn run(
             .walked
             .fetch_add(kept_sheets.len() as u64, Ordering::Relaxed);
         retagging.sheets = sheets;
+
         for (sheet, why) in unread {
             retagging.pass_over(&sheet, why, progress);
         }
+
         noted.walking_back = Some(
             kept.into_iter()
                 .map(|kept| (kept.path.clone(), kept))
@@ -265,12 +270,14 @@ fn run(
                 .collect(),
         );
         noted.begun = true;
+
         if options.apply {
             let landed = apply(library, tags, &mut retagging, progress, &mut noted)?;
             let finished = retagging.passed_over.is_empty() && !progress.is_cancelled();
 
             library.retag_walked_back(&landed.files, &landed.sheets, finished)?;
         }
+
         return Ok(RetagSummary {
             stats: progress.snapshot(),
             retagging,
@@ -278,12 +285,17 @@ fn run(
         });
     }
 
-    if !options.lyrics.is_empty() {
+    if !options.lyrics.is_empty() || !options.tempo_and_key.is_empty() {
         let mut retagging = lyrics_planned(library, &options.lyrics, tags, progress)?;
+        let felt = felt_planned(library, &options.tempo_and_key, tags, progress)?;
+
+        retagging.writes.extend(felt.writes);
+        retagging.passed_over.extend(felt.passed_over);
 
         if options.apply {
             apply(library, tags, &mut retagging, progress, &mut noted)?;
         }
+
         return Ok(RetagSummary {
             stats: progress.snapshot(),
             retagging,
@@ -310,9 +322,11 @@ fn run(
         if options.apply {
             apply(library, tags, &mut planned, progress, &mut noted)?;
         }
+
         for write in &mut planned.writes {
             write.was.picture = None;
         }
+
         retagging.writes.append(&mut planned.writes);
         retagging.sheets.append(&mut planned.sheets);
         retagging.passed_over.append(&mut planned.passed_over);
@@ -376,6 +390,7 @@ impl Sleeve {
             self.album = Some(album);
             self.picture = match library.cover_art(album) {
                 Ok(held) => held.map(Arc::new),
+
                 Err(source) => {
                     tracing::warn!(
                         %source,
@@ -405,6 +420,7 @@ fn planned(
         }
 
         RetagProgress::step(&progress.walked);
+
         if group.iter().any(|row| row.vaulted) {
             retagging.pass_over(&group[0].path, Unwritten::Vaulted, progress);
             continue;
@@ -442,6 +458,7 @@ fn planned(
         };
         let standing = match tags.standing(&location, picturing) {
             Ok(standing) => standing,
+
             Err(source) => {
                 tracing::debug!(
                     path = %row.path.display(),
@@ -538,6 +555,7 @@ fn lyrics_planned(
 
         let held = match tags.read(&location, Picturing::Whether) {
             Ok(held) => held.tags,
+
             Err(source) => {
                 tracing::debug!(
                     path = %row.path.display(),
@@ -572,6 +590,114 @@ fn lyrics_planned(
     Ok(retagging)
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct FeelToTag {
+    pub path: PathBuf,
+    pub cut: bool,
+    pub vaulted: bool,
+    pub feel: Option<Feel>,
+}
+
+const MEASURED_FIELDS: [TagField; 2] = [TagField::BeatsPerMinute, TagField::InitialKey];
+
+fn felt_planned(
+    library: &Library,
+    tracks: &[TrackId],
+    tags: &dyn TagSink,
+    progress: &RetagProgress,
+) -> Result<Retagging> {
+    let mut retagging = Retagging::default();
+
+    for &track in tracks {
+        if progress.is_cancelled() {
+            break;
+        }
+
+        let Some(row) = library.feel_to_tag(track)? else {
+            continue;
+        };
+
+        RetagProgress::step(&progress.walked);
+
+        let measured = row
+            .feel
+            .filter(|feel| feel.tempo.is_some() || feel.key.is_some());
+        let why = match (measured, row.cut, row.vaulted) {
+            (_, true, _) => Some(Unwritten::Cut),
+            (_, _, true) => Some(Unwritten::Vaulted),
+            (None, ..) => Some(Unwritten::NothingMeasured),
+            (Some(_), false, false) => None,
+        };
+        let location = MediaLocation::local(&row.path);
+
+        let why = why.or_else(|| (!tags.writes(&location)).then_some(Unwritten::Unsupported));
+
+        if let Some(why) = why {
+            retagging.pass_over(&row.path, why, progress);
+            continue;
+        }
+
+        let Some(feel) = measured else {
+            continue;
+        };
+
+        let held = match tags.read(&location, Picturing::Whether) {
+            Ok(held) => held.tags,
+
+            Err(source) => {
+                tracing::debug!(
+                    path = %row.path.display(),
+                    %source,
+                    "a file's own tags could not be read, so no tempo or key is written to it"
+                );
+                retagging.pass_over(&row.path, Unwritten::Unreadable, progress);
+                continue;
+            }
+        };
+
+        let edits = measured_edits(&feel, &held);
+
+        if edits.is_empty() {
+            RetagProgress::step(&progress.unchanged);
+            continue;
+        }
+
+        retagging.writes.push(Written {
+            track,
+            path: row.path,
+            edits,
+            taken: Vec::new(),
+            picture: None,
+            unpictured: false,
+            popularity: None,
+            was: Held::of(&held, MEASURED_FIELDS, None),
+        });
+    }
+
+    Ok(retagging)
+}
+
+fn measured_edits(feel: &Feel, held: &TagSet) -> Vec<TagEdit> {
+    let tempo = feel
+        .tempo
+        .map(Tempo::whole_beats)
+        .filter(|beats| held.beats_per_minute != Some(*beats))
+        .map(|beats| TagEdit {
+            field: TagField::BeatsPerMinute,
+            value: beats.to_string(),
+        });
+    let key = feel
+        .key
+        .map(|heard| heard.key)
+        .filter(|key| held.initial_key.as_deref().and_then(MusicalKey::parse) != Some(*key))
+        .map(|key| TagEdit {
+            field: TagField::InitialKey,
+            value: key.spelled(),
+        });
+
+    tempo.into_iter().chain(key).collect()
+}
+
 fn sheet_planned(retagging: &mut Retagging, rows: &[TrackToTag], progress: &RetagProgress) {
     match sheeted::planned(rows) {
         sheeted::Planned::Write(write) => retagging.sheets.push(write),
@@ -587,6 +713,7 @@ fn rated_otherwise(
 ) -> (Option<Popularity>, Option<Rated>) {
     match held {
         Ok(held) => (held.differs_from(wanted).then_some(wanted), Some(held)),
+
         Err(source) => {
             tracing::debug!(
                 %location,
@@ -606,6 +733,7 @@ fn offered_picture(
         Pictured::Copied(held) if bettered(&held, sleeved.as_deref()) => {
             (sleeved, Some(Arc::new(held)))
         }
+
         Pictured::Copied(_) | Pictured::Carried => (None, None),
         Pictured::Bare | Pictured::StoodIn => (sleeved, None),
     }
@@ -663,6 +791,7 @@ pub(crate) fn offered(row: &TrackToTag) -> Vec<(TagField, String)> {
     if row.album_answered {
         offer(&mut offered, TagField::Album, row.album.as_deref());
     }
+
     if row.album_answered && (!row.pressing_fitted || row.pressing_counted) {
         counted(&mut offered, TagField::TrackTotal, row.track_total);
         counted(&mut offered, TagField::DiscTotal, row.disc_total);
@@ -693,6 +822,7 @@ pub(crate) fn offered(row: &TrackToTag) -> Vec<(TagField, String)> {
     );
     offer(&mut offered, TagField::Date, row.date.as_deref());
     offer(&mut offered, TagField::Label, row.label.as_deref());
+
     if !row.pressing_fitted {
         offer_the_pressing(&mut offered, row);
     }
@@ -889,22 +1019,27 @@ fn apply(
                     (write.edits.len() + write.taken.len()) as u64,
                     Ordering::Relaxed,
                 );
+
                 if write.picture.is_some() {
                     RetagProgress::step(&progress.pictures);
                 }
+
                 if write.popularity.is_some() {
                     RetagProgress::step(&progress.ratings);
                 }
+
                 followed.push(follow);
                 landed.push(write.path.clone());
                 retagging.writes.push(write);
             }
+
             Err(why) => {
                 if noted.keeps_a_note_of(why) {
                     unconfirmed.push(write.path.clone());
                 } else {
                     unwritten.push(write.path.clone());
                 }
+
                 retagging.pass_over(&write.path, why, progress);
             }
         }
@@ -956,10 +1091,12 @@ fn sheets_written(
                 landed.push(write.sheet.clone());
                 retagging.sheets.push(write);
             }
+
             Err(why) => {
                 if !noted.keeps_a_note_of(why) {
                     unwritten.push(write.sheet.clone());
                 }
+
                 retagging.pass_over(&write.sheet, why, progress);
             }
         }
@@ -1015,6 +1152,7 @@ fn written(tags: &dyn TagSink, write: &Written) -> std::result::Result<Followed,
             return Err(Unwritten::Unconfirmed);
         }
     }
+
     for field in &write.taken {
         if field.read(&held.tags).is_some() {
             tracing::warn!(
@@ -1035,6 +1173,7 @@ fn written(tags: &dyn TagSink, write: &Written) -> std::result::Result<Followed,
             );
             Unwritten::Unconfirmed
         })?;
+
         if rated.differs_from(popularity) {
             tracing::warn!(
                 path = %write.path.display(),
@@ -1046,6 +1185,7 @@ fn written(tags: &dyn TagSink, write: &Written) -> std::result::Result<Followed,
 
     if let Some(picture) = write.picture.as_deref() {
         let back = held.picture.into_copied();
+
         if back.as_ref() != Some(picture) {
             tracing::warn!(
                 path = %write.path.display(),
@@ -1136,6 +1276,7 @@ pub(crate) fn files_retagged(
             .map_err(|source| Error::store(StoreOp::Update, source))?;
         kept.put_back(follow.track)?;
     }
+
     kept.done()?;
 
     forget_the_notes_of(tx, unwritten)?;
@@ -1177,6 +1318,7 @@ impl Kept {
     const fn rows_of_the_track(self) -> &'static str {
         match self {
             Self::Studies | Self::Unstudied => "SELECT k.* FROM {from} k WHERE k.track_id = ?1",
+
             Self::Lyrics | Self::LyricRefusals => {
                 "SELECT k.* FROM {from} k
                    JOIN main.tracks t ON k.path = t.path AND k.span_start = t.span_start
@@ -1283,6 +1425,7 @@ fn note_again(tx: &Transaction<'_>, kept: &[KeptRetag]) -> Result<()> {
             statement.execute(params![path, held.pictured, held.rated, held.picture])
         })
         .map_err(|source| Error::store(StoreOp::Insert, source))?;
+
         for kept in &held.fields {
             let (wrote, known) = match &kept.wrote {
                 Wrote::Unrecorded => (None, false),
@@ -1322,6 +1465,7 @@ fn forget_the_notes_of(tx: &Transaction<'_>, unwritten: &[PathBuf]) -> Result<()
 
     for path in unwritten {
         let path = store::path_text(path);
+
         for statement in [&mut noted, &mut fields] {
             statement
                 .execute(params![path])
@@ -1370,6 +1514,7 @@ pub(crate) fn note_what_was_there(
         .map_err(|source| Error::store(StoreOp::Delete, source))?;
         pictures.recent.clear();
     }
+
     for held in undoing {
         let path = store::path_text(&held.path);
         let picture = held
@@ -1392,6 +1537,7 @@ pub(crate) fn note_what_was_there(
             ])
         })
         .map_err(|source| Error::store(StoreOp::Insert, source))?;
+
         for (field, was) in &held.was.fields {
             tx.execute(
                 "INSERT OR REPLACE INTO retagged_fields (path, field, was, wrote, wrote_known)
@@ -1466,6 +1612,7 @@ fn undone(
         if progress.is_cancelled() {
             break;
         }
+
         RetagProgress::step(&progress.walked);
 
         let Some(track) = library.track_at(&kept.path, None)?.map(|track| track.id) else {
@@ -1475,6 +1622,7 @@ fn undone(
         let location = MediaLocation::local(&kept.path);
         let held = match tags.read(&location, Picturing::Whether) {
             Ok(held) => held,
+
             Err(source) => {
                 tracing::debug!(
                     path = %kept.path.display(),
@@ -1595,6 +1743,7 @@ pub(crate) fn last_retag(connection: &rusqlite::Connection) -> Result<Vec<KeptRe
                 fields: Vec::new(),
             });
         }
+
         if let (Some(last), Some(field)) =
             (kept.last_mut(), field.as_deref().and_then(TagField::named))
         {
@@ -1807,6 +1956,7 @@ mod tests {
             assert!(!withholding.contains(&withheld), "{withheld:?} was offered");
             assert!(matched.contains(&withheld), "{withheld:?} was not offered");
         }
+
         for kept in [
             TagField::Album,
             TagField::MusicBrainzReleaseGroupId,
@@ -1835,6 +1985,7 @@ mod tests {
         for written in [TagField::TrackTotal, TagField::DiscTotal, TagField::Album] {
             assert!(offering.contains(&written), "{written:?} was not offered");
         }
+
         for withheld in [
             TagField::MusicBrainzAlbumId,
             TagField::CatalogNumber,
@@ -1890,6 +2041,7 @@ mod tests {
     fn a_rating_is_kept_and_read_back_as_the_popularity_that_puts_it_back() {
         assert_eq!(rating_kept(None), None);
         assert_eq!(rating_kept(Some(Rated::Unrateable)), None);
+
         for (rated, back) in [
             (Rated::Unrated { plays: None }, Popularity::default()),
             (Rated::Unrated { plays: Some(0) }, Popularity::default()),

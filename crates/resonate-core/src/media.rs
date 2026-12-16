@@ -165,6 +165,7 @@ impl MediaLocation {
     pub fn stem(&self) -> Option<Cow<'_, str>> {
         match &self.locator {
             Locator::Path(path) => path.file_stem().map(|stem| stem.to_string_lossy()),
+
             Locator::Key(key) => {
                 let (stem, _) = stem_and_extension(leaf_of(key));
                 (!stem.is_empty()).then_some(Cow::Borrowed(stem))
@@ -177,6 +178,7 @@ impl MediaLocation {
             Locator::Path(path) => {
                 format!("{FILE_SCHEME}{}", uri_rest_of_path(path))
             }
+
             Locator::Key(key) => {
                 format!(
                     "{}{SOURCE_SEPARATOR}{}",
@@ -248,6 +250,7 @@ impl MediaLocation {
             if path.contains(&NO_PATH_HOLDS) {
                 return None;
             }
+
             return Some(Self::local(os_bytes::os_string_from(path)));
         }
 
@@ -314,6 +317,7 @@ pub fn uri_escaped(text: &[u8]) -> String {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
                 escaped.push(char::from(byte));
             }
+
             other => {
                 escaped.push(char::from(PERCENT));
                 escaped.push_str(&format!("{other:02X}"));
@@ -433,6 +437,7 @@ mod tests {
     #[test]
     fn a_key_named_by_a_leading_dot_is_split_the_way_a_path_of_that_name_is() {
         let source = SourceId::new("radio").expect("a lowercase name");
+
         for name in [
             ".hidden",
             "streams/.hidden",

@@ -23,6 +23,7 @@ fn crates_under(folder: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             crates_under(&entry.path(), found);
@@ -63,6 +64,7 @@ fn what_is_wrong_with(krate: &Path) -> Option<String> {
     if files.len() < 2 && !gathered {
         return None;
     }
+
     if !gathered {
         return Some(format!(
             "has {} test files, each its own binary: {}",

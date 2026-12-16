@@ -1,6 +1,7 @@
 use std::{
     cmp::{Ordering, Reverse},
     collections::{HashMap, HashSet},
+    ops::Range,
     sync::{Arc, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -8,10 +9,11 @@ use std::{
 use parking_lot::Mutex;
 use resonate_analysis::Verdict;
 use resonate_codec::Codec;
-use resonate_core::{folded_letters, is_lettered};
+use resonate_core::{Energy, MusicalKey, Tempo, folded_letters, is_lettered};
 use resonate_library::{
-    Agreement, ArtistHeard, Column, Compare, Condition, Direction, Grain, Reach, SavedQuery,
-    Search, Shape, SortOrder, Spellings, Term, disc_in_folder,
+    Agreement, ArtistHeard, Column, Compare, Condition, Direction, FeltSong, Grain, HeardFigures,
+    KnownArtists, Reach, SONGS_FELT_OF_LATE_AT_MOST, SavedQuery, Search, Shape, SortOrder,
+    Spellings, Term, Tuning, disc_in_folder,
 };
 use rusqlite::{Connection, params};
 
@@ -122,6 +124,14 @@ pub struct LibrarySearch {
     pub reads: Vec<String>,
     pub did_you_mean: Option<String>,
     pub completions: Vec<String>,
+    #[uniffi(default)]
+    pub sung: Option<SungOffer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SungOffer {
+    pub query: String,
+    pub songs: u32,
 }
 
 #[uniffi::export]
@@ -313,9 +323,10 @@ impl Searching {
             .collect();
         let albums = index.albums_among(&found, &asking, shown);
         let artists = index.artists_among(&found, &asking, shown);
+        let sung_offer = self.sung_offer(catalog, &index, &search)?;
         let spellings = index.spellings();
-        let did_you_mean = found
-            .is_empty()
+
+        let did_you_mean = (found.is_empty() && sung_offer.is_none())
             .then(|| spellings.did_you_mean(text))
             .flatten();
         let completions = spellings
@@ -332,7 +343,29 @@ impl Searching {
             reads: search.reads(),
             did_you_mean,
             completions,
+            sung: sung_offer,
         })
+    }
+
+    fn sung_offer(
+        &self,
+        catalog: &Catalog,
+        index: &Index,
+        search: &Search,
+    ) -> Result<Option<SungOffer>> {
+        let Some(sung) = search.as_sung() else {
+            return Ok(None);
+        };
+
+        let asking = self.asking(catalog, &sung)?;
+        let words = self.sung_for(catalog, &asking)?;
+
+        let songs = index.ranked(&asking, words.as_deref()).len();
+
+        Ok((songs > 0).then(|| SungOffer {
+            query: sung.to_string(),
+            songs: counted(songs),
+        }))
     }
 
     pub(crate) fn ranked_tracks(
@@ -438,6 +471,7 @@ impl Searching {
                 asked: now,
             }),
         }
+
         if walked.len() > WALKS_PINNED_AT_MOST {
             walked.sort_by_key(|pin| std::cmp::Reverse(pin.asked));
             walked.truncate(WALKS_PINNED_AT_MOST);
@@ -483,6 +517,40 @@ impl Searching {
             .map_err(read_error)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(read_error)
+    }
+
+    pub(crate) fn felt_lately(&self, catalog: &Catalog, since: i64) -> Result<Vec<FeltSong>> {
+        let connection = catalog.0.lock();
+        let mut felt = connection
+            .prepare_cached(
+                "SELECT d.title, s.musical_key, s.tempo, sum(l.heard_ms) AS heard
+                   FROM listens l
+                   JOIN documents d ON d.id = l.track
+                   JOIN studies s ON s.track = d.id
+                  WHERE l.counted = 1 AND l.began >= ?1 AND d.missing = 0
+                    AND s.musical_key IS NOT NULL AND trim(d.title) <> ''
+                  GROUP BY d.id
+                  ORDER BY heard DESC, d.id
+                  LIMIT ?2",
+            )
+            .map_err(read_error)?;
+
+        let rows = felt
+            .query_map(params![since, SONGS_FELT_OF_LATE_AT_MOST], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<f64>>(2)?,
+                ))
+            })
+            .map_err(read_error)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(read_error)?;
+
+        Ok(rows
+            .into_iter()
+            .filter_map(|(title, code, bpm)| FeltSong::kept(&title, code, bpm))
+            .collect())
     }
 
     pub(crate) fn saved_page(
@@ -533,7 +601,12 @@ impl Searching {
         let index = index()?;
         let asking = self.asking(catalog, &search)?;
         let sung = self.sung_for(catalog, &asking)?;
-        let ranked = query.sort == SortOrder::Relevance && !asking.ranked.is_empty();
+        let ranked = matches!(query.sort, SortOrder::Relevance | SortOrder::Later(_))
+            && !asking.ranked.is_empty();
+        let tuning = match query.sort {
+            SortOrder::InTune => Tuning::of(&search),
+            _ => Tuning::default(),
+        };
 
         let mut found: Vec<(Standing, usize)> = index
             .rows
@@ -552,7 +625,7 @@ impl Searching {
             let ordered = if ranked {
                 in_ranked_order((*one_standing, one), (*other_standing, other))
             } else {
-                in_saved_order(query.sort, one, other, asking.now)
+                in_saved_order(query.sort, (one, other), &asking, tuning)
             };
             let directed = match query.reading {
                 Direction::Ascending => ordered,
@@ -795,7 +868,7 @@ impl Searching {
         Ok(asking)
     }
 
-    fn studied_by(&self, catalog: &Catalog) -> Result<Arc<Studied>> {
+    pub(crate) fn studied_by(&self, catalog: &Catalog) -> Result<Arc<Studied>> {
         let connection = catalog.0.lock();
         let stamp =
             Studied::stamp_of(&connection).map_err(|source| Error::store(StoreOp::Read, source))?;
@@ -1013,6 +1086,7 @@ impl Worded {
                     Some((fit, *field))
                 })
                 .max(),
+
             Reach::Begins => {
                 let named = reached()
                     .filter_map(|(field, name)| {
@@ -1101,6 +1175,7 @@ impl Asking {
                                 sings |= word.column == Some(Column::Lyrics);
                                 Asks::Word(Worded::of(word.column, word.reach, &word.text, false))
                             }
+
                             Condition::Term(term) => {
                                 asks_of_studies |= is_studied(*term);
                                 Asks::Term(*term)
@@ -1238,6 +1313,11 @@ fn is_studied(term: Term) -> bool {
     matches!(
         term,
         Term::Shape(Shape::Fake | Shape::Suspect | Shape::Misnamed)
+            | Term::Tempo { .. }
+            | Term::TempoBeside { .. }
+            | Term::Key { .. }
+            | Term::KeyBeside { .. }
+            | Term::Energy { .. }
     )
 }
 
@@ -1246,6 +1326,7 @@ fn term_holds(term: Term, row: &Row, now: i64, studied: Option<&Studied>) -> boo
         Term::Added { compare, age } => row
             .added
             .is_some_and(|at| compared(compare.flipped(), at, now.saturating_sub(seconds_of(age)))),
+
         Term::Plays {
             compare,
             plays,
@@ -1256,10 +1337,12 @@ fn term_holds(term: Term, row: &Row, now: i64, studied: Option<&Studied>) -> boo
                     let since = now.saturating_sub(seconds_of(age));
                     row.heard.iter().filter(|at| **at >= since).count()
                 }
+
                 None => row.heard.len(),
             };
             compared(compare, counted as u64, u64::from(plays))
         }
+
         Term::Played { compare, age } => row
             .played()
             .is_some_and(|at| compared(compare.flipped(), at, now.saturating_sub(seconds_of(age)))),
@@ -1276,6 +1359,49 @@ fn term_holds(term: Term, row: &Row, now: i64, studied: Option<&Studied>) -> boo
             .is_some_and(|held| compared(compare, held, u32::from(bits))),
         Term::Codec(codec) => row.codec == codec,
         Term::Shape(shape) => shaped(shape, row, studied),
+        Term::Tempo { compare, bpm } => felt(studied, row, |felt| {
+            felt.tempo
+                .is_some_and(|tempo| within_bounds(tempo, compare, Tempo::read_as(u32::from(bpm))))
+        }),
+        Term::TempoBeside { bpm } => felt(studied, row, |felt| {
+            felt.tempo.is_some_and(|tempo| {
+                Tempo::beside(u32::from(bpm))
+                    .into_iter()
+                    .any(|near| tempo >= f64::from(near.start) && tempo < f64::from(near.end))
+            })
+        }),
+        Term::Key { key, .. } => felt(studied, row, |felt| felt.key == Some(key.code())),
+        Term::KeyBeside { key, .. } => felt(studied, row, |felt| {
+            felt.key.is_some_and(|held| {
+                [key]
+                    .into_iter()
+                    .chain(key.neighbours())
+                    .map(MusicalKey::code)
+                    .any(|code| code == held)
+            })
+        }),
+        Term::Energy { compare, level } => felt(studied, row, |felt| {
+            felt.energy
+                .is_some_and(|energy| within_bounds(energy, compare, Energy::read_as(level)))
+        }),
+    }
+}
+
+fn felt(studied: Option<&Studied>, row: &Row, holds: impl Fn(&Felt) -> bool) -> bool {
+    studied
+        .and_then(|studied| studied.felt.get(&row.track.id))
+        .is_some_and(holds)
+}
+
+fn within_bounds(held: f64, compare: Compare, read_as: Range<f32>) -> bool {
+    let (from, past) = (f64::from(read_as.start), f64::from(read_as.end));
+
+    match compare {
+        Compare::Below => held < from,
+        Compare::AtMost => held < past,
+        Compare::Exactly => held >= from && held < past,
+        Compare::AtLeast => held >= from,
+        Compare::Above => held >= past,
     }
 }
 
@@ -1288,11 +1414,13 @@ fn shaped(shape: Shape, row: &Row, studied: Option<&Studied>) -> bool {
         Shape::Mono => track.channels == 1,
         Shape::Stereo => track.channels == 2,
         Shape::Multichannel => track.channels > 2,
+
         Shape::HiRes => {
             row.codec.is_lossless()
                 && (track.rate > CD_SAMPLE_RATE
                     || track.bits.is_some_and(|bits| bits > CD_SAMPLE_DEPTH))
         }
+
         Shape::Favourite => track.favourite,
         Shape::Fake => studied.is_some_and(|studied| studied.fake.contains(&track.id)),
         Shape::Suspect => studied.is_some_and(|studied| studied.suspect.contains(&track.id)),
@@ -1337,6 +1465,8 @@ pub(crate) struct Row {
     pub(crate) filed_album_artist: String,
     pub(crate) filed_album: String,
     pub(crate) filed_genre: String,
+    credited: Vec<String>,
+    credited_album: Vec<String>,
     year: Option<i32>,
     pub(crate) codec: Codec,
     heard: Vec<i64>,
@@ -1363,6 +1493,8 @@ impl Row {
             filed_album_artist: folded_letters(track.album_artist.trim()),
             filed_album: folded_letters(track.album.trim()),
             filed_genre: folded_letters(track.genre.trim()),
+            credited: Vec::new(),
+            credited_album: Vec::new(),
             year: year_of(&track.date),
             codec: codec_named(&track.codec),
             heard,
@@ -1391,9 +1523,32 @@ impl Row {
         self.heard.iter().max().copied()
     }
 
-    fn credited_album_artist(&self) -> Option<&String> {
-        (!self.filed_album_artist.is_empty() && self.filed_album_artist != self.filed_artist)
-            .then_some(&self.filed_album_artist)
+    fn artists_credited(&self) -> impl Iterator<Item = &String> {
+        self.credited.iter().chain(&self.credited_album)
+    }
+
+    fn credit(&mut self, known: &KnownArtists) -> Vec<(String, String)> {
+        let own = named_apart(known, &self.track.artist, &self.filed_artist);
+        let album = match self.filed_album_artist.is_empty() {
+            true => Vec::new(),
+            false => named_apart(known, &self.track.album_artist, &self.filed_album_artist),
+        };
+
+        self.credited = own.iter().map(|(key, _)| key.clone()).collect();
+        self.credited_album = album
+            .iter()
+            .map(|(key, _)| key.clone())
+            .filter(|key| !self.credited.contains(key))
+            .collect();
+
+        let mut credits = own;
+
+        for (key, spelling) in album {
+            if !credits.iter().any(|(held, _)| *held == key) {
+                credits.push((key, spelling));
+            }
+        }
+        credits
     }
 
     fn grouping_artist(&self) -> (&str, &str) {
@@ -1454,6 +1609,7 @@ impl AlbumGroup {
 
         owners.sort_unstable();
         owners.dedup();
+
         if owners.len() > 1 {
             let various = words::search::various_artists();
 
@@ -1602,6 +1758,7 @@ impl Index {
             };
 
             after = last;
+
             for (_, track, began) in page {
                 heard.entry(track).or_default().push(began);
             }
@@ -1647,24 +1804,24 @@ impl Index {
 
         let mut artists: Vec<ArtistGroup> = Vec::new();
         let mut artist_at: HashMap<String, usize> = HashMap::new();
+        let known = KnownArtists::holding(
+            rows.iter()
+                .flat_map(|row| [row.track.artist.as_str(), row.track.album_artist.as_str()]),
+        );
 
-        for (at, row) in rows.iter().enumerate() {
-            let credits = [
-                Some((&row.filed_artist, &row.track.artist)),
-                row.credited_album_artist()
-                    .map(|filed| (filed, &row.track.album_artist)),
-            ];
-            for (filed, spelling) in credits.into_iter().flatten() {
+        for (at, row) in rows.iter_mut().enumerate() {
+            for (filed, spelling) in row.credit(&known) {
                 let group = *artist_at.entry(filed.clone()).or_insert_with(|| {
-                    artists.push(ArtistGroup::named(filed.clone()));
+                    artists.push(ArtistGroup::named(filed));
                     artists.len() - 1
                 });
                 let artist = &mut artists[group];
 
                 artist.rows.push(at);
-                *artist.spellings.entry(spelling.clone()).or_default() += 1;
+                *artist.spellings.entry(spelling).or_default() += 1;
             }
         }
+
         for artist in &mut artists {
             artist.settle(&rows, &albums);
         }
@@ -1702,6 +1859,7 @@ impl Index {
 
         for row in &self.rows {
             let (artist, genre) = (row.track.artist.trim(), row.track.genre.trim());
+
             if !artist.is_empty() && !genre.is_empty() {
                 shelved.insert((artist, genre));
             }
@@ -1728,6 +1886,7 @@ impl Index {
 
         for row in &self.rows {
             let genre = row.track.genre.trim();
+
             if !genre.is_empty() {
                 *held.entry(genre).or_default() += 1;
             }
@@ -1743,6 +1902,7 @@ impl Index {
 
         for row in &self.rows {
             let genre = row.track.genre.trim();
+
             if let Some(year) = row.year
                 && !genre.is_empty()
             {
@@ -1760,6 +1920,7 @@ impl Index {
 
         for row in &self.rows {
             let genre = row.track.genre.trim();
+
             if !genre.is_empty() && row.plays() > 0 {
                 *played.entry(genre).or_default() += row.plays() as u64;
             }
@@ -1820,6 +1981,7 @@ impl Index {
             let Some(album) = self.rows[at].album_group else {
                 continue;
             };
+
             if !pictured.contains(&album) && self.albums[album].has_a_picture(&self.rows) {
                 pictured.push(album);
             }
@@ -1848,9 +2010,7 @@ impl Index {
     fn artists_among(&self, found: &[usize], asking: &Asking, most: usize) -> Vec<ArtistHit> {
         let credited = found.iter().flat_map(|row| {
             let row = &self.rows[*row];
-            [Some(&row.filed_artist), row.credited_album_artist()]
-                .into_iter()
-                .flatten()
+            row.artists_credited()
                 .filter_map(|filed| self.artist_at.get(filed).copied())
         });
         let held = first_seen(credited, self.artists.len());
@@ -1874,26 +2034,63 @@ struct Stored {
     added: Option<i64>,
 }
 
-struct Studied {
+pub(crate) struct Studied {
     stamp: StudiedStamp,
     fake: HashSet<u64>,
     suspect: HashSet<u64>,
     misnamed: HashSet<u64>,
+    felt: HashMap<u64, Felt>,
 }
 
-type StudiedStamp = (i64, i64, i64, i64);
+struct Felt {
+    tempo: Option<f64>,
+    key: Option<u8>,
+    energy: Option<f64>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct StudiedStamp {
+    judged: (i64, i64, i64, i64),
+    felt: (f64, f64, f64),
+}
 
 impl Studied {
     fn stamp_of(connection: &Connection) -> rusqlite::Result<StudiedStamp> {
         connection.query_row(
-            "SELECT count(*), coalesce(sum(CASE verdict WHEN ?1 THEN track ELSE 0 END), 0), coalesce(sum(CASE verdict WHEN ?2 THEN track ELSE 0 END), 0), coalesce(sum(CASE agreement WHEN ?3 THEN track ELSE 0 END), 0) FROM studies",
+            "SELECT count(*), coalesce(sum(CASE verdict WHEN ?1 THEN track ELSE 0 END), 0), coalesce(sum(CASE verdict WHEN ?2 THEN track ELSE 0 END), 0), coalesce(sum(CASE agreement WHEN ?3 THEN track ELSE 0 END), 0), total(track * tempo), total(track * (musical_key + 1)), total(track * energy) FROM studies",
             params![
                 Verdict::Fake.as_str(),
                 Verdict::Suspect.as_str(),
                 Agreement::Disagrees.as_str()
             ],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| {
+                Ok(StudiedStamp {
+                    judged: (row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?),
+                    felt: (row.get(4)?, row.get(5)?, row.get(6)?),
+                })
+            },
         )
+    }
+
+    fn felt_of(connection: &Connection) -> rusqlite::Result<HashMap<u64, Felt>> {
+        connection
+            .prepare(
+                "SELECT track, tempo, musical_key, energy FROM studies
+                  WHERE tempo IS NOT NULL OR musical_key IS NOT NULL OR energy IS NOT NULL",
+            )?
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)? as u64,
+                    Felt {
+                        tempo: row.get(1)?,
+                        key: row
+                            .get::<_, Option<i64>>(2)?
+                            .and_then(|code| u8::try_from(code).ok()),
+                        energy: row.get(3)?,
+                    },
+                ))
+            })?
+            .collect()
     }
 
     fn read(connection: &Connection, stamp: StudiedStamp) -> rusqlite::Result<Self> {
@@ -1925,6 +2122,7 @@ impl Studied {
             fake: held(Verdict::Fake),
             suspect: held(Verdict::Suspect),
             misnamed,
+            felt: Self::felt_of(connection)?,
         })
     }
 }
@@ -1993,7 +2191,7 @@ impl Narrowing {
 
     fn admits(&self, row: &Row) -> bool {
         (self.genre.is_empty() || row.filed_genre == self.genre)
-            && (self.artist.is_empty() || row.filed_artist == self.artist)
+            && (self.artist.is_empty() || row.credited.contains(&self.artist))
             && (self.album.is_empty() || row.filed_album == self.album)
             && row.track.rate >= self.minimum_rate
             && row.track.bits.unwrap_or(0) >= self.minimum_bits
@@ -2029,13 +2227,29 @@ fn in_ranked_order(one: (Standing, &Row), other: (Standing, &Row)) -> Ordering {
         .then_with(|| one.filed_title.cmp(&other.filed_title))
 }
 
-fn in_saved_order(sort: SortOrder, one: &Row, other: &Row, now: i64) -> Ordering {
+fn in_saved_order(
+    sort: SortOrder,
+    (one, other): (&Row, &Row),
+    asking: &Asking,
+    tuning: Tuning,
+) -> Ordering {
     let titles_falling = || other.filed_title.cmp(&one.filed_title);
 
     match sort {
-        SortOrder::Relevance | SortOrder::AlbumThenTrack => {
-            in_track_order(TrackOrder::Album, one, other)
+        SortOrder::Relevance
+        | SortOrder::Later(_)
+        | SortOrder::AlbumThenTrack
+        | SortOrder::Album => in_track_order(TrackOrder::Album, one, other),
+
+        SortOrder::InTune => {
+            let studied = asking.studied.as_deref();
+
+            tuning
+                .nearer(figures_of(studied, one), figures_of(studied, other))
+                .then(other.plays().cmp(&one.plays()))
+                .then_with(|| in_track_order(TrackOrder::Album, one, other))
         }
+
         SortOrder::Title => in_track_order(TrackOrder::Title, one, other),
         SortOrder::Artist => in_track_order(TrackOrder::Artist, one, other),
         SortOrder::DateAdded => one
@@ -2054,8 +2268,9 @@ fn in_saved_order(sort: SortOrder, one: &Row, other: &Row, now: i64) -> Ordering
             .cmp(&in_format_order(other))
             .then_with(|| placed(one).cmp(&placed(other)))
             .then(one.track.id.cmp(&other.track.id)),
+
         SortOrder::PlaysThisMonth => {
-            let since = now.saturating_sub(seconds_of(A_MONTH_OF_PLAYS));
+            let since = asking.now.saturating_sub(seconds_of(A_MONTH_OF_PLAYS));
             let lately = |row: &Row| row.heard.iter().filter(|at| **at >= since).count();
             lately(one)
                 .cmp(&lately(other))
@@ -2063,6 +2278,15 @@ fn in_saved_order(sort: SortOrder, one: &Row, other: &Row, now: i64) -> Ordering
                 .then_with(titles_falling)
         }
     }
+}
+
+fn figures_of(studied: Option<&Studied>, row: &Row) -> HeardFigures {
+    studied
+        .and_then(|studied| studied.felt.get(&row.track.id))
+        .map_or_else(HeardFigures::default, |felt| HeardFigures {
+            key: felt.key.and_then(MusicalKey::from_code),
+            tempo: felt.tempo,
+        })
 }
 
 fn in_format_order(row: &Row) -> (bool, i64, u32, u32) {
@@ -2201,6 +2425,7 @@ fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
             for meeting in meetings(&rows[*at]) {
                 match met.get(&meeting) {
                     Some(other) => gathering.join(*other, provisional),
+
                     None => {
                         met.insert(meeting, provisional);
                     }
@@ -2215,6 +2440,7 @@ fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
     let mut by_size: Vec<usize> = (0..keys.len()).collect();
 
     by_size.sort_by_key(|provisional| (Reverse(keyed_rows[*provisional].len()), *provisional));
+
     for provisional in by_size {
         let root = gathering.root(provisional);
         let group = *group_of_root.entry(root).or_insert_with(|| {
@@ -2225,11 +2451,13 @@ fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
         });
 
         album_at.insert(keys[provisional].clone(), group);
+
         for at in &keyed_rows[provisional] {
             albums[group].rows.push(*at);
             rows[*at].album_group = Some(group);
         }
     }
+
     for album in &mut albums {
         album.settle(rows);
     }
@@ -2290,6 +2518,7 @@ impl Gathering {
 
     fn join(&mut self, one: usize, other: usize) {
         let (one, other) = (self.root(one), self.root(other));
+
         if one != other {
             self.parent[one.max(other)] = one.min(other);
         }
@@ -2314,6 +2543,7 @@ fn sleeve_of(uri: &str) -> Option<String> {
             }
             folder.to_owned()
         }
+
         None => {
             let (_, held) = uri.split_once(SCHEME_ENDS)?;
             let (folder, _) = held.rsplit_once('/')?;
@@ -2351,6 +2581,7 @@ fn unescaped(text: &str) -> String {
                 kept.push(byte);
                 at += 3;
             }
+
             None => {
                 kept.push(bytes[at]);
                 at += 1;
@@ -2358,6 +2589,16 @@ fn unescaped(text: &str) -> String {
         }
     }
     String::from_utf8_lossy(&kept).into_owned()
+}
+
+fn named_apart(known: &KnownArtists, credit: &str, filed: &str) -> Vec<(String, String)> {
+    match known.credited(credit.trim()).as_slice() {
+        named @ [_, _, ..] => named
+            .iter()
+            .map(|name| (folded_letters(name), (*name).to_owned()))
+            .collect(),
+        _ => vec![(filed.to_owned(), credit.to_owned())],
+    }
 }
 
 fn keyed(filed_album: &str, filed_artist: &str) -> String {
@@ -2766,6 +3007,67 @@ mod tests {
     }
 
     #[test]
+    fn songs_are_found_by_the_tempo_key_and_energy_their_study_heard_and_a_new_feel_is_seen_at_once()
+     {
+        let catalog = library();
+        let feeling = |title: &str, bpm: Option<f64>, key: Option<&str>, energy: Option<f64>| {
+            catalog
+                .0
+                .lock()
+                .execute(
+                    "INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, felt_under, tempo, musical_key, key_confidence, energy)
+                     SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 1, ?2, ?3, 0.5, ?4 FROM documents WHERE title = ?1
+                     ON CONFLICT(track) DO UPDATE SET tempo = excluded.tempo, musical_key = excluded.musical_key, energy = excluded.energy",
+                    params![
+                        title,
+                        bpm,
+                        key.and_then(MusicalKey::parse).map(MusicalKey::code),
+                        energy
+                    ],
+                )
+                .expect("a feel");
+        };
+        let searching = Searching::default();
+
+        let searched = |text: &str| {
+            let mut found: Vec<String> = searching
+                .search(&catalog, text, 100)
+                .expect("a search")
+                .tracks
+                .into_iter()
+                .map(|track| track.title)
+                .collect();
+
+            found.sort_unstable();
+            found
+        };
+
+        feeling("Time", Some(124.4), Some("Am"), Some(0.85));
+        feeling("Money", Some(61.8), Some("C"), Some(0.2));
+        feeling("Lúna", None, None, None);
+
+        let at_124 = searched("bpm:124");
+        let beside_124 = searched("bpm:~124");
+        let a_minor = searched("key:Am");
+        let beside_a_minor = searched("key:~8A");
+        let lively = searched("energy:>=7");
+        let calm = searched("energy:<=4");
+        let not_at_124 = searched("-bpm:124").len();
+
+        feeling("Lúna", Some(128.0), Some("Em"), Some(0.95));
+
+        assert_eq!(at_124, vec!["Time"]);
+        assert_eq!(beside_124, vec!["Money", "Time"]);
+        assert_eq!(a_minor, vec!["Time"]);
+        assert_eq!(beside_a_minor, vec!["Money", "Time"]);
+        assert_eq!(lively, vec!["Time"]);
+        assert_eq!(calm, vec!["Money"]);
+        assert_eq!(not_at_124, 8);
+        assert_eq!(searched("energy:>=7"), vec!["Lúna", "Time"]);
+        assert_eq!(searched("key:~8A bpm:~124"), vec!["Lúna", "Money", "Time"]);
+    }
+
+    #[test]
     fn songs_whose_audio_was_heard_as_another_song_are_misnamed_and_a_new_hearing_is_seen_at_once()
     {
         let catalog = library();
@@ -2954,6 +3256,7 @@ mod tests {
                     ..UNTAGGED
                 },
             );
+
             if !uri.ends_with("three.flac") {
                 catalog
                     .0
@@ -3180,6 +3483,7 @@ mod tests {
                     ..UNTAGGED
                 },
             );
+
             if artwork {
                 catalog
                     .0
@@ -3259,6 +3563,67 @@ mod tests {
     }
 
     #[test]
+    fn a_collaboration_is_listed_under_each_artist_it_credits_and_a_band_stays_one() {
+        let catalog = catalog();
+        let searching = Searching::default();
+
+        for (title, artist, album_artist) in [
+            ("Two", "bbno$", ""),
+            ("And", "bbno$ & Ironmouse", "bbno$ & Ironmouse"),
+            ("Comma", "bbno$, Ironmouse", ""),
+            ("Cross", "bbno$ x Ironmouse", ""),
+            ("Guest", "Ironmouse feat. bbno$", ""),
+            ("Duo", "Simon & Garfunkel", ""),
+            ("Listed", "Ada; Bea", ""),
+        ] {
+            song(
+                &catalog,
+                Tagged {
+                    title,
+                    artist,
+                    album: title,
+                    album_artist,
+                    ..UNTAGGED
+                },
+            );
+        }
+
+        let artists: Vec<(String, u32)> = searching
+            .artists(&catalog, CollectionOrder::Alphabetical)
+            .expect("artists")
+            .into_iter()
+            .map(|artist| (artist.name, artist.songs))
+            .collect();
+        let ironmouse = searching
+            .artist_tracks(&catalog, "Ironmouse")
+            .expect("Ironmouse's songs");
+        let filtered = searching
+            .filtered(
+                &catalog,
+                &TrackFilter {
+                    artist: "Ironmouse".into(),
+                    ..TrackFilter::default()
+                },
+                0,
+                10,
+            )
+            .expect("the songs filtered by artist");
+
+        assert_eq!(
+            artists,
+            vec![
+                ("Ada".to_owned(), 1),
+                ("bbno$".to_owned(), 5),
+                ("Bea".to_owned(), 1),
+                ("Ironmouse".to_owned(), 4),
+                ("Simon & Garfunkel".to_owned(), 1),
+            ]
+        );
+        assert_eq!(titles(&ironmouse), vec!["And", "Comma", "Cross", "Guest"]);
+        assert_eq!(filtered.len(), 4);
+    }
+
+    #[test]
     fn a_search_is_read_a_page_at_a_time_in_the_order_it_ranks() {
         let catalog = catalog();
         let searching = Searching::default();
@@ -3332,6 +3697,61 @@ mod tests {
         assert_eq!(before.track_count, 0);
         assert_eq!(titles(&after.tracks), vec!["Money"]);
         assert_eq!(stamp.track_count, 0);
+    }
+
+    #[test]
+    fn words_typed_bare_are_offered_as_the_lyrics_that_sing_them() {
+        let catalog = library();
+        let searching = Searching::default();
+
+        let money = searching
+            .search(&catalog, "money", 1)
+            .expect("a search")
+            .tracks
+            .remove(0);
+
+        let before = searching
+            .search(&catalog, "carry the light", 10)
+            .expect("a search");
+
+        catalog
+            .keep_lyrics(
+                money.id,
+                Some("[00:01.00]Slow water, hold on\n[00:05.00]Carry the light"),
+                None,
+                "embedded",
+            )
+            .expect("kept lyrics");
+
+        let after = searching
+            .search(&catalog, "carry the light", 10)
+            .expect("a search");
+        let out_of_order = searching
+            .search(&catalog, "light the carry", 10)
+            .expect("a search");
+        let columned = searching
+            .search(&catalog, "title:carry", 10)
+            .expect("a search");
+
+        assert_eq!(before.sung, None);
+        assert_eq!(after.track_count, 0);
+        assert_eq!(after.did_you_mean, None);
+        assert_eq!(
+            after.sung,
+            Some(SungOffer {
+                query: "lyrics:\"carry the light\"".to_owned(),
+                songs: 1,
+            })
+        );
+        assert_eq!(out_of_order.sung, None);
+        assert_eq!(columned.sung, None);
+
+        let offered = after.sung.expect("an offer");
+        let sung = searching
+            .search(&catalog, &offered.query, 10)
+            .expect("a lyric search");
+
+        assert_eq!(titles(&sung.tracks), vec!["Money"]);
     }
 
     #[test]
@@ -3730,8 +4150,10 @@ mod tests {
                     )
                     .expect("a synthetic song");
             }
+
             transaction.commit().expect("the synthetic library");
         }
+
         searching
             .search(&catalog, "warm", 50)
             .expect("the index is built");

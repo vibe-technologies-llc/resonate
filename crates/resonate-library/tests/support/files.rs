@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    env, fs, io,
     num::NonZeroUsize,
     path::{Path, PathBuf},
     process,
@@ -60,23 +60,33 @@ pub(crate) const MUSICBRAINZ_ARTIST: &str = "MusicBrainz Artist Id";
 
 pub(crate) const MUSICBRAINZ_RELEASE_GROUP: &str = "MusicBrainz Release Group Id";
 
+pub(crate) fn fresh_folder_in(parent: &Path, named: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    loop {
+        let folder = parent.join(format!(
+            "{named}-{}-{}",
+            process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+
+        match fs::create_dir(&folder) {
+            Ok(()) => return folder.canonicalize().expect("a canonical path"),
+            Err(left_by_an_earlier_process)
+                if left_by_an_earlier_process.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(refused) => panic!("a writable temporary directory: {refused}"),
+        }
+    }
+}
+
 pub(crate) struct Tree {
     pub(crate) root: PathBuf,
 }
 
 impl Tree {
     pub(crate) fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-
-        let root = env::temp_dir().join(format!(
-            "resonate-library-{}-{}",
-            process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-
-        fs::create_dir_all(&root).expect("a writable temporary directory");
         Self {
-            root: root.canonicalize().expect("a canonical path"),
+            root: fresh_folder_in(&env::temp_dir(), "resonate-library"),
         }
     }
 
@@ -86,6 +96,7 @@ impl Tree {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         fs::write(&path, bytes).expect("a writable temporary file");
         path
     }
@@ -247,6 +258,7 @@ impl Wav {
         } else {
             file.extend_from_slice(&tag);
         }
+
         file.extend_from_slice(b"RIFF");
         file.extend_from_slice(&(body.len() as u32).to_le_bytes());
         file.extend_from_slice(&body);
@@ -274,6 +286,7 @@ pub(crate) fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -309,6 +322,7 @@ const A_BATCH_IS_WRITTEN_WITHIN: Duration = Duration::from_secs(120);
 
 pub(crate) fn many_short_songs(folder: &Path) {
     fs::create_dir_all(folder).expect("a writable folder");
+
     for number in 0..MORE_THAN_A_BATCH {
         fs::write(
             folder.join(format!("{number:04}.wav")),
@@ -332,6 +346,7 @@ pub(crate) fn cancelled_once_a_batch_is_written(
     while progress.snapshot().processed == 0 && Instant::now() < deadline {
         thread::yield_now();
     }
+
     progress.cancel();
 
     let summary = handle.join()?;

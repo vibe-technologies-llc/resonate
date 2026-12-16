@@ -6,7 +6,8 @@ use symphonia::core::audio::Position;
 use crate::{
     Error, Result,
     dsd::{
-        BitOrder, Container, DsdChunk, DsdField, Edited, Interleave, Layout, placed, rate::DsdRate,
+        BitOrder, Container, DsdChunk, DsdField, Edited, Interleave, Layout, TagRoom, placed,
+        rate::DsdRate,
     },
     prescan::read_exact,
     source::MediaStream,
@@ -16,6 +17,7 @@ const DSD_HEADER_BYTES: u64 = 28;
 const FMT_BODY_BYTES: u64 = 52;
 const DATA_HEADER_BYTES: u64 = 12;
 const BLOCK_BYTES: u64 = 4_096;
+const FMT_AND_DATA_HEADER_BYTES: usize = (FMT_BODY_BYTES + DATA_HEADER_BYTES) as usize;
 
 const FORMAT_VERSION: u32 = 1;
 const FORMAT_ID_RAW: u32 = 0;
@@ -30,25 +32,57 @@ const FOUR: u32 = 5;
 const FIVE: u32 = 6;
 const FIVE_ONE: u32 = 7;
 
-pub(crate) fn read(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Result<Layout> {
+struct Headed {
+    head: [u8; DSD_HEADER_BYTES as usize],
+    fmt: [u8; FMT_AND_DATA_HEADER_BYTES],
+}
+
+fn headed(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Result<Headed> {
     bytes.seek(SeekFrom::Start(0)).map_err(|source| Error::Io {
         location: location.clone(),
         source,
     })?;
 
-    let head = read_exact::<28, _>(bytes).ok_or_else(|| missing(location, DsdChunk::Format))?;
+    let head = read_exact::<{ DSD_HEADER_BYTES as usize }, _>(bytes)
+        .ok_or_else(|| missing(location, DsdChunk::Format))?;
 
     if !head.starts_with(b"DSD ") || u64::from_le_bytes(take8(&head, 4)) != DSD_HEADER_BYTES {
         return Err(missing(location, DsdChunk::Format));
     }
 
-    let metadata_at = u64::from_le_bytes(take8(&head, 20));
-
-    let fmt = read_exact::<64, _>(bytes).ok_or_else(|| missing(location, DsdChunk::Format))?;
+    let fmt = read_exact::<FMT_AND_DATA_HEADER_BYTES, _>(bytes)
+        .ok_or_else(|| missing(location, DsdChunk::Format))?;
 
     if !fmt.starts_with(b"fmt ") || u64::from_le_bytes(take8(&fmt, 4)) != FMT_BODY_BYTES {
         return Err(missing(location, DsdChunk::Format));
     }
+    Ok(Headed { head, fmt })
+}
+
+pub(crate) fn tag_room(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Result<TagRoom> {
+    let Headed { head, fmt } = headed(bytes, location)?;
+
+    if !fmt.get(52..56).is_some_and(|id| id == b"data") {
+        return Err(missing(location, DsdChunk::Data));
+    }
+
+    let total = u64::from_le_bytes(take8(&head, 12));
+    let metadata_at = u64::from_le_bytes(take8(&head, 20));
+    let declared = u64::from_le_bytes(take8(&fmt, 56));
+
+    Ok(TagRoom {
+        lands_at: match metadata_at {
+            0 => total,
+            at => at,
+        },
+        held_to: (DSD_HEADER_BYTES + FMT_BODY_BYTES).saturating_add(declared),
+    })
+}
+
+pub(crate) fn read(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Result<Layout> {
+    let Headed { head, fmt } = headed(bytes, location)?;
+
+    let metadata_at = u64::from_le_bytes(take8(&head, 20));
 
     let version = u32::from_le_bytes(take4(&fmt, 12));
 

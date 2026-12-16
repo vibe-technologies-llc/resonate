@@ -21,12 +21,12 @@ use crate::{
     stun::{Reflector, STUN_PORT},
 };
 
-pub(super) const PUBLIC_ADDRESS_KEPT_FOR: Duration = Duration::from_secs(30);
+pub(crate) const PUBLIC_ADDRESS_KEPT_FOR: Duration = Duration::from_secs(30);
 pub(super) const STUN_NAME_RESOLVED_WITHIN: Duration = Duration::from_secs(2);
 
-pub(super) type Resolver = Arc<dyn Fn(&str, u16) -> io::Result<Vec<SocketAddr>> + Send + Sync>;
+pub(crate) type Resolver = Arc<dyn Fn(&str, u16) -> io::Result<Vec<SocketAddr>> + Send + Sync>;
 
-pub(super) fn resolved_by_the_system() -> Resolver {
+pub(crate) fn resolved_by_the_system() -> Resolver {
     Arc::new(|host, port| (host, port).to_socket_addrs().map(Iterator::collect))
 }
 
@@ -80,7 +80,9 @@ impl Discovery {
             {
                 return Public::Known(public);
             }
+
             Learnt::Asking => {}
+
             Learnt::Never | Learnt::At { .. } => {
                 self.learnt = Learnt::Asking;
                 tokio::spawn(learn(
@@ -92,6 +94,7 @@ impl Discovery {
                 ));
             }
         }
+
         self.awaiting.insert(device);
         Public::Awaited
     }
@@ -122,6 +125,7 @@ async fn learn(
     };
     let public = match asked.await {
         Ok(public) => Some(public),
+
         Err(error) => {
             tracing::debug!(%error, %stun, "the public address could not be learned");
             None
@@ -130,7 +134,7 @@ async fn learn(
     let _ = events.send(Event::Discovered(public));
 }
 
-async fn resolved(
+pub(crate) async fn resolved(
     stun: &str,
     resolver: Resolver,
     resolving: &Arc<AtomicBool>,
@@ -163,13 +167,16 @@ async fn resolved(
 
     let addresses = match timeout(STUN_NAME_RESOLVED_WITHIN, answered).await {
         Ok(Ok(Ok(addresses))) => addresses,
+
         Ok(Ok(Err(source))) => {
             return Err(Error::Resolve {
                 server: stun.into(),
                 source,
             });
         }
+
         Ok(Err(_)) => Vec::new(),
+
         Err(_) => {
             return Err(Error::StunNameStalled {
                 server: stun.into(),

@@ -736,6 +736,7 @@ fn a_track_deleted_and_restored_gets_back_its_listens_as_they_were_and_tells_non
 
         library.listened(counted.listen, Duration::from_secs(2))?;
     }
+
     library.settle_listens_after(Duration::ZERO);
 
     let synced = library.listens_to_sync(0, 10)?;
@@ -1096,6 +1097,7 @@ fn an_album_takes_the_cover_any_of_its_tracks_carries_rather_than_only_the_first
         if index == 0 {
             file = file.picture(&art);
         }
+
         tree.write(&format!("{index}.wav"), &file.build());
     }
 
@@ -1133,6 +1135,7 @@ fn an_album_takes_the_year_any_of_its_tracks_declares_rather_than_only_the_first
         if index == 0 {
             file = file.text(YEAR, "1971-10-30");
         }
+
         tree.write(&format!("{index}.wav"), &file.build());
     }
 
@@ -2137,6 +2140,7 @@ fn a_volume_first_walked_by_a_scan_whose_write_failed_keeps_its_rows_and_favouri
 
     scan(&library, &following)?;
     fs::remove_file(&gone).expect("the file is taken away");
+
     for title in ["One", "Two"] {
         fs::write(
             elsewhere.0.join(format!("{title}.wav")),
@@ -2724,6 +2728,7 @@ fn the_hidden_tracks_are_listed_by_title_counted_past_the_list_and_shown_again_a
     for track in &hidden {
         library.hide_track(track.id, true)?;
     }
+
     hidden.sort_by_key(|track| track.title.to_lowercase());
 
     let listed = library.hidden_tracks(10)?;

@@ -41,9 +41,11 @@ impl RootView {
 
         self.library.update(cx, |library, _| {
             library.set_playing_playlist(None);
+
             for run in runs {
                 library.remember(run);
             }
+
             if let Some(track) = started {
                 library.ask_about(track.album_id, track.artist_id);
             }
@@ -80,6 +82,7 @@ impl RootView {
                     MixEntry::Suggested(offer) => suggested.push((**offer).clone()),
                 }
             }
+
             shuffle_slice(&mut local);
             shuffle_slice(&mut suggested);
             weave_mix(local, |track| track.artist.as_deref(), suggested)
@@ -107,6 +110,7 @@ impl RootView {
         self.library.update(cx, |library, _| {
             library.set_playing_playlist(None);
             library.remember(&local);
+
             if let Some(track) = started_local {
                 library.ask_about(track.album_id, track.artist_id);
             }
@@ -130,7 +134,7 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         let beside: Vec<QueueItem> = self
-            .player_acted_on()
+            .player_acted_on(cx)
             .read(cx)
             .queue()
             .iter()
@@ -143,7 +147,7 @@ impl RootView {
             return;
         }
 
-        let play = self.player_acted_on().read(cx).state().current.is_none();
+        let play = self.player_acted_on(cx).read(cx).state().current.is_none();
 
         self.server
             .update(cx, |server, _| server.remember_explored(&offers));
@@ -173,9 +177,11 @@ impl RootView {
         if offers.is_empty() {
             return;
         }
+
         if shuffle {
             shuffle_slice(&mut offers);
         }
+
         self.server
             .update(cx, |server, _| server.remember_explored(&offers));
 
@@ -194,6 +200,7 @@ impl RootView {
         if offers.is_empty() {
             return;
         }
+
         self.server
             .update(cx, |server, _| server.remember_explored(offers));
 
@@ -234,9 +241,11 @@ impl RootView {
             },
             cx,
         );
+
         if at != Frames::default() {
             self.send(Command::Seek(at), cx);
         }
+
         cx.notify();
     }
 }
@@ -270,6 +279,7 @@ fn mixed_items(
                 location: track.location.clone(),
                 span: track.span,
             }),
+
             MixEntry::Suggested(offer) => {
                 offers.push((**offer).clone());
                 items.push(QueueItem::whole(minting.mint(), offer.location.clone()));
@@ -288,6 +298,7 @@ fn shuffle_slice<T>(items: &mut [T]) {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0x9e37_79b9_7f4a_7c15_u64, |since| since.as_nanos() as u64)
         | 1;
+
     for index in (1..items.len()).rev() {
         state ^= state << 13;
         state ^= state >> 7;

@@ -182,10 +182,12 @@ fn command_for(player: &Player, command: RemoteCommand) -> Result<Command, Uncon
         RemoteCommand::Toggle => Command::TogglePlayPause,
         RemoteCommand::Next => Command::Next,
         RemoteCommand::Previous => Command::Previous,
+
         RemoteCommand::Seek(at) => {
             let track = player.state().current.ok_or(Uncontrolled::NoSuchRow)?;
             Command::Seek(Frames::from_duration(at, track.source.rate))
         }
+
         RemoteCommand::Volume(volume) => Command::SetVolume(volume.volume()),
         RemoteCommand::Move { from, to } => Command::Move {
             rows: Span::one(a_row(from, rows)?),
@@ -231,6 +233,7 @@ impl Controlled for Driven {
             Ok(()) | Err(Error::CommandPending { .. }) => Ok(()),
             Err(Error::QueueChanged { .. }) => Err(Uncontrolled::QueueMoved),
             Err(Error::NoSuchRow { .. }) => Err(Uncontrolled::NoSuchRow),
+
             Err(error) => {
                 tracing::debug!(%error, %zone, "an edit from another device was not taken");
                 Err(Uncontrolled::Failed)

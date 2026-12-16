@@ -102,12 +102,14 @@ fn ended_within(mut child: Child, patience: Duration) -> Option<Output> {
         if child.try_wait().expect("asked").is_some() {
             return Some(child.wait_with_output().expect("its output"));
         }
+
         if began.elapsed() > patience {
             let _ = child.kill();
             let _ = child.wait();
 
             return None;
         }
+
         thread::sleep(LOOKED_AGAIN_AFTER);
     }
 }
@@ -196,6 +198,7 @@ async fn a_staging_an_earlier_run_left_behind_is_reclaimed_as_the_server_opens()
     let store = folder.join("records.sqlite");
 
     a_space_touched_at(&store, now());
+
     {
         let earlier = Connection::open(&store).expect("the store");
 
@@ -290,6 +293,7 @@ async fn every_pass_of_a_sweep_that_fails_is_reported_by_name() {
             {
                 return said;
             }
+
             tokio::time::sleep(LOOKED_AGAIN_AFTER).await;
         }
     })

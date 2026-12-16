@@ -76,6 +76,16 @@ class HomeFeed(private val library: LibraryRepository, private val scope: Corout
         moment = null
     }
 
+    fun clear() {
+        moment = null
+        mutablePlayed.value = emptyList()
+        mutableRecent.value = emptyList()
+        mutableMixes.value = emptyList()
+        mutableArtists.value = emptyList()
+        mutableHeard.value = null
+        mutableDay.value = null
+    }
+
     fun ask(afresh: Boolean = false) {
         scope.launch { read(afresh) }
     }

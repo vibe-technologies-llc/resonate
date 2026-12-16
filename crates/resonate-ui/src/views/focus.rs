@@ -82,6 +82,7 @@ impl Controls {
         let Some(id) = control.interactivity().element_id.clone() else {
             return;
         };
+
         if let Some(wording) = hint::wording_of(&id) {
             self.captions.borrow_mut().insert(named.into(), wording);
         }

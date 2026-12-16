@@ -7,7 +7,7 @@ use std::{
 
 use resonate_providers::{Delivery, Opened};
 use resonate_tidal::HifiApi;
-use rustls::{crypto::ring::default_provider, version::TLS13};
+use rustls::version::TLS13;
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -129,11 +129,12 @@ pub struct Gateway {
 }
 
 pub fn gateway_tls(presented: Arc<Presented>) -> Result<TlsAcceptor> {
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
-        .with_protocol_versions(&[&TLS13])
-        .map_err(|source| Error::Tls(Box::new(source)))?
-        .with_no_client_auth()
-        .with_cert_resolver(presented);
+    let mut tls =
+        rustls::ServerConfig::builder_with_provider(Arc::new(crate::credentials::ring_provider()))
+            .with_protocol_versions(&[&TLS13])
+            .map_err(|source| Error::Tls(Box::new(source)))?
+            .with_no_client_auth()
+            .with_cert_resolver(presented);
 
     tls.alpn_protocols = vec![HTTP_ALPN.to_vec()];
     Ok(TlsAcceptor::from(Arc::new(tls)))
@@ -191,6 +192,7 @@ impl Gateway {
 
             tokio::spawn(async move {
                 let served = gateway.served(stream, acceptor, unproven).await;
+
                 if let Err(error) = served {
                     tracing::debug!(%peer, %error, "a hifi request ended");
                 }
@@ -242,6 +244,7 @@ impl Gateway {
     ) -> std::io::Result<()> {
         let admitted = match self.admitted(&head) {
             Ok(admitted) => admitted,
+
             Err(Refused::Unwelcome) => {
                 return reply(
                     &mut stream,
@@ -251,6 +254,7 @@ impl Gateway {
                 )
                 .await;
             }
+
             Err(Refused::Method) => {
                 return reply(
                     &mut stream,
@@ -260,6 +264,7 @@ impl Gateway {
                 )
                 .await;
             }
+
             Err(Refused::Route) => return reply(&mut stream, 404, &[], b"").await,
         };
 
@@ -277,11 +282,13 @@ impl Gateway {
                     if let Some(kind) = answer.content_type {
                         headers.push(("Content-Type", kind));
                     }
+
                     if let Some(wait) = answer.retry_after {
                         headers.push(("Retry-After", wait));
                     }
                     reply(&mut stream, answer.status, &headers, &answer.body).await
                 }
+
                 Err(unreached) => {
                     tracing::warn!(?unreached, upstream = %self.upstream, "the hifi-api did not answer");
                     reply(&mut stream, 502, &[], b"").await
@@ -357,11 +364,14 @@ impl Gateway {
                     Err(Unsatisfiable) => unsatisfiable(stream, length.unwrap_or_default()).await,
                 }
             }
+
             Ok((Ok(None), _)) => reply(stream, 404, &[], b"").await,
+
             Ok((Err(error), _)) => {
                 tracing::warn!(track = id, %error, "the hifi-api could not supply the track");
                 reply(stream, 502, &[], b"").await
             }
+
             Err(_) => reply(stream, 502, &[], b"").await,
         }
     }
@@ -463,6 +473,7 @@ async fn read_head<S: AsyncRead + Unpin>(stream: &mut S) -> std::io::Result<Opti
                     range,
                 }));
             }
+
             Ok(httparse::Status::Partial) if buffer.len() < HEAD_BYTES_AT_MOST => {}
             Ok(httparse::Status::Partial) | Err(_) => return Ok(None),
         }
@@ -474,6 +485,7 @@ async fn read_head<S: AsyncRead + Unpin>(stream: &mut S) -> std::io::Result<Opti
         if read == 0 {
             return Ok(None);
         }
+
         buffer.extend_from_slice(&chunk[..read]);
     }
 }
@@ -507,6 +519,7 @@ pub(crate) fn read_a_head(request: &[u8], total: u64) {
     let _ = is_search(&head.target);
     let _ = file_of(&head.target);
     let wanted = head.range.as_deref().and_then(Wanted::parse);
+
     if let Ok(Some(span)) = windowed(wanted, Some(total)) {
         assert!(span.first <= span.last);
         assert!(span.last < total);
@@ -612,6 +625,7 @@ async fn reply<S: AsyncWrite + Unpin>(
     for (name, value) in headers {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
+
     head.push_str("\r\n");
     stream.write_all(head.as_bytes()).await?;
     stream.write_all(body).await?;
@@ -699,8 +713,10 @@ fn pump_source(mut source: Source, window: Span, sender: &mpsc::Sender<io::Resul
                 if let Some(fill) = source.fill.take() {
                     kept_if_whole(fill, source.length, at);
                 }
+
                 break;
             }
+
             Ok(read) => {
                 chunk.truncate(read);
 
@@ -711,17 +727,21 @@ fn pump_source(mut source: Source, window: Span, sender: &mpsc::Sender<io::Resul
                         let _ =
                             sender.blocking_send(Err(io::Error::from(io::ErrorKind::FileTooLarge)));
                     }
+
                     break;
                 }
+
                 if !still_reads_as_flac(at, &chunk) {
                     source.fill = None;
                 }
+
                 if let Some(fill) = source.fill.as_mut()
                     && let Err(error) = fill.write(&chunk)
                 {
                     tracing::debug!(%error, "a track is no longer being cached");
                     source.fill = None;
                 }
+
                 if attached {
                     let from = window.first.saturating_sub(at).min(read as u64) as usize;
                     let to = window
@@ -729,18 +749,22 @@ fn pump_source(mut source: Source, window: Span, sender: &mpsc::Sender<io::Resul
                         .saturating_add(1)
                         .saturating_sub(at)
                         .min(read as u64) as usize;
+
                     if from < to {
                         chunk.truncate(to);
                         chunk.drain(..from);
                         attached = sender.blocking_send(Ok(chunk)).is_ok();
                     }
                 }
+
                 at = end;
             }
+
             Err(error) => {
                 if attached {
                     let _ = sender.blocking_send(Err(error));
                 }
+
                 break;
             }
         }
@@ -762,6 +786,7 @@ fn kept_if_whole(fill: Fill, promised: Option<u64>, read: u64) {
     if read < FLAC_MARKER.len() as u64 || promised.is_some_and(|promised| promised != read) {
         return;
     }
+
     if let Err(error) = fill.commit() {
         tracing::warn!(%error, "a downloaded track could not be put in the cache");
     }
@@ -823,17 +848,22 @@ async fn send_file<S: AsyncWrite + Unpin>(
         let chunk = chunk?;
 
         total += chunk.len() as u64;
+
         if promised.is_none() {
             written(stream, format!("{:x}\r\n", chunk.len()).as_bytes()).await?;
         }
+
         written(stream, &chunk).await?;
+
         if promised.is_none() {
             written(stream, b"\r\n").await?;
         }
     }
+
     if promised.is_some_and(|promised| promised != total) {
         return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
     }
+
     if promised.is_none() {
         written(stream, b"0\r\n\r\n").await?;
     }

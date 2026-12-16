@@ -5,6 +5,7 @@ use std::{
 };
 
 use resonate_codec::{CoverArt, Popularity, TagEdit, TagField};
+use resonate_core::TrackId;
 use resonate_library::{FileTags, Library, PassKind, RetagOptions, RetagSummary, SheetScope};
 use resonate_lyrics::{Beside, KeptSheet, Standing, plan_beside, write_beside};
 
@@ -27,11 +28,48 @@ pub(crate) fn tag(library: &Library, roots: &[PathBuf], apply: bool, undo: bool)
             apply,
             undo,
             lyrics: Vec::new(),
+            tempo_and_key: Vec::new(),
         },
     )
 }
 
 pub(crate) fn lyrics_into_tags(library: &Library, files: &[PathBuf], apply: bool) -> Result<()> {
+    let tracks = cataloged(library, files)?;
+
+    if tracks.is_empty() {
+        return Ok(());
+    }
+    retagged(
+        library,
+        RetagOptions {
+            apply,
+            lyrics: tracks,
+            ..RetagOptions::default()
+        },
+    )
+}
+
+pub(crate) fn tempo_and_key_into_tags(
+    library: &Library,
+    files: &[PathBuf],
+    apply: bool,
+) -> Result<()> {
+    let tracks = cataloged(library, files)?;
+
+    if tracks.is_empty() {
+        return Ok(());
+    }
+    retagged(
+        library,
+        RetagOptions {
+            apply,
+            tempo_and_key: tracks,
+            ..RetagOptions::default()
+        },
+    )
+}
+
+fn cataloged(library: &Library, files: &[PathBuf]) -> Result<Vec<TrackId>> {
     let mut tracks = Vec::new();
 
     for file in files {
@@ -44,18 +82,7 @@ pub(crate) fn lyrics_into_tags(library: &Library, files: &[PathBuf], apply: bool
             ),
         }
     }
-    if tracks.is_empty() {
-        return Ok(());
-    }
-
-    retagged(
-        library,
-        RetagOptions {
-            apply,
-            lyrics: tracks,
-            ..RetagOptions::default()
-        },
-    )
+    Ok(tracks)
 }
 
 fn retagged(library: &Library, options: RetagOptions) -> Result<()> {
@@ -104,6 +131,7 @@ pub(crate) fn lyrics_beside(
                 sheet: sheet.display().to_string(),
             }
             .said(),
+
             Sheeted::Beside(Beside::Written(sheet)) => {
                 planned += 1;
                 words::beside::WouldWrite {
@@ -112,6 +140,7 @@ pub(crate) fn lyrics_beside(
                 }
                 .said()
             }
+
             Sheeted::Beside(Beside::AlreadySaid(sheet)) => words::beside::AlreadySaid {
                 file: named,
                 sheet: sheet.display().to_string(),
@@ -120,6 +149,7 @@ pub(crate) fn lyrics_beside(
             Sheeted::NotInTheCatalog => words::beside::not_in_the_catalog(named),
             Sheeted::NotAFileOfItsOwn => words::beside::not_a_file_of_its_own(named),
             Sheeted::NothingKept => words::beside::nothing_kept(named),
+
             Sheeted::Refused(resonate_lyrics::Error::SidecarStands { path }) => {
                 words::beside::Stands {
                     file: named,
@@ -127,6 +157,7 @@ pub(crate) fn lyrics_beside(
                 }
                 .said()
             }
+
             Sheeted::Refused(resonate_lyrics::Error::SidecarOutranked { path }) => {
                 words::beside::Outranked {
                     file: named,
@@ -134,6 +165,7 @@ pub(crate) fn lyrics_beside(
                 }
                 .said()
             }
+
             Sheeted::Refused(error) => {
                 failed += 1;
                 unwritten_said(named, &error)
@@ -142,6 +174,7 @@ pub(crate) fn lyrics_beside(
 
         said!("{told}");
     }
+
     if !apply && planned > 0 {
         said!("{}", words::main::nothing_written());
     }
@@ -197,9 +230,11 @@ pub(crate) fn dedupe(library: &Library, apply: bool) -> Result<()> {
             .said()
         );
     }
+
     for differing in &copies.differing {
         said!("{}", words::main::differs(differing.display().to_string()));
     }
+
     if !apply {
         said!("{}", words::main::to_fold(copies.identical.len()));
         return Ok(());
@@ -208,15 +243,18 @@ pub(crate) fn dedupe(library: &Library, apply: bool) -> Result<()> {
     let deleted = library.fold_copies(&copies.identical)?;
 
     said!("{}", words::main::folded(deleted.files));
+
     if deleted.kept > 0 {
         said!("{}", words::main::trash_refused(deleted.kept));
     }
+
     for changed in &deleted.changed_since_found {
         said!(
             "{}",
             words::main::changed_since_found(changed.display().to_string())
         );
     }
+
     for left in &deleted.sidecars_kept {
         said!("{}", words::main::left_beside(left.display().to_string()));
     }
@@ -280,6 +318,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     shown(edit),
                 ]);
             }
+
             for field in &write.taken {
                 table.push(vec![
                     mem::take(&mut named),
@@ -287,6 +326,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     words::main::taken_away().to_owned(),
                 ]);
             }
+
             if let Some(picture) = &write.picture {
                 table.push(vec![
                     mem::take(&mut named),
@@ -294,6 +334,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     pictured(picture),
                 ]);
             }
+
             if write.unpictured {
                 table.push(vec![
                     mem::take(&mut named),
@@ -301,6 +342,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     words::main::taken_away().to_owned(),
                 ]);
             }
+
             if let Some(popularity) = write.popularity {
                 table.push(vec![
                     mem::take(&mut named),
@@ -309,8 +351,10 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                 ]);
             }
         }
+
         for write in &retagging.sheets {
             let mut named = under_its_root(&write.sheet, roots);
+
             for edit in &write.edits {
                 let field = match edit.scope {
                     SheetScope::Disc => edit.field.to_string(),
@@ -330,6 +374,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                 ]);
             }
         }
+
         told.push_str(&table.render());
     }
 
@@ -383,10 +428,12 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
         .said(),
     );
     told.push('\n');
+
     if !apply {
         told.push_str(words::main::nothing_written());
         told.push('\n');
     }
+
     if summary.cancelled {
         told.push_str(words::main::cancelled());
         told.push('\n');
@@ -557,6 +604,65 @@ mod tests {
         assert_eq!(written.as_deref(), Some(KEPT.trim_end()));
         assert!(!track.with_extension("lrc").exists());
         assert!(library.retag_walks_back().expect("the record"));
+    }
+
+    #[test]
+    fn the_tempo_and_key_are_written_for_the_files_named_and_never_beside_lyrics_or_a_root() {
+        let cli = parsed(&[
+            "resonate",
+            "tag",
+            "--tempo-and-key",
+            "a.flac",
+            "b.flac",
+            "--apply",
+        ]);
+        let with_lyrics = Cli::try_parse_from([
+            "resonate",
+            "tag",
+            "--tempo-and-key",
+            "a.flac",
+            "--lyrics",
+            "b.flac",
+        ]);
+        let with_a_root = Cli::try_parse_from([
+            "resonate",
+            "tag",
+            "--tempo-and-key",
+            "a.flac",
+            "--root",
+            "/m",
+        ]);
+
+        let Some(Sub::Tag {
+            tempo_and_key,
+            apply,
+            ..
+        }) = cli.command
+        else {
+            panic!("tag was not parsed");
+        };
+
+        assert_eq!(
+            tempo_and_key,
+            [PathBuf::from("a.flac"), PathBuf::from("b.flac")]
+        );
+        assert!(apply);
+        assert!(with_lyrics.is_err());
+        assert!(with_a_root.is_err());
+    }
+
+    #[test]
+    fn a_file_with_no_tempo_or_key_measured_is_passed_over_and_its_tags_left_alone() {
+        let (library, track) = kept_beside("tempo-unmeasured");
+
+        tempo_and_key_into_tags(&library, slice::from_ref(&track), true).expect("nothing failed");
+
+        let held = FileTags::default()
+            .read(&MediaLocation::local(&track), Picturing::Whether)
+            .expect("its tags")
+            .tags;
+
+        assert_eq!((held.beats_per_minute, held.initial_key), (None, None));
     }
 
     #[test]

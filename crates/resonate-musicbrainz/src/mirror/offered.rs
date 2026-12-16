@@ -64,6 +64,7 @@ impl Seek for OfferedFile {
 impl Drop for OfferedFile {
     fn drop(&mut self) {
         self.file = None;
+
         if let Some((held, path)) = self.snapshot.take() {
             drop(held);
 
@@ -113,6 +114,7 @@ impl Mirror {
         };
 
         swept_snapshots(folder);
+
         if self.amended_to().is_none() {
             return Ok(None);
         }
@@ -127,6 +129,7 @@ impl Mirror {
 
         let to = match taken {
             Ok(Some(to)) => to,
+
             Ok(None) | Err(_) => {
                 drop(held);
 
@@ -138,6 +141,7 @@ impl Mirror {
         let opened = File::open(&snapshot).and_then(|file| Ok((file.metadata()?.len(), file)));
         let (size, file) = match opened {
             Ok(opened) => opened,
+
             Err(error) => {
                 drop(held);
 
@@ -190,6 +194,7 @@ fn unlocked_uri_of(path: &Path) -> String {
             uri.push_str(&format!("%{byte:02X}"));
         }
     }
+
     uri.push_str(UNLOCKED);
     uri
 }
@@ -198,6 +203,7 @@ pub(crate) fn swept_snapshots(folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(stamp) = name
@@ -211,6 +217,7 @@ pub(crate) fn swept_snapshots(folder: &Path) {
             .split_once('-')
             .and_then(|(pid, _)| pid.parse().ok())
             .unwrap_or(0);
+
         if writer::writer_of(&entry.path(), stamped) == Writer::Gone {
             let _ = removed(&entry.path());
         }
@@ -262,6 +269,7 @@ pub fn received_amendments(folder: &Path, staged: &Path) -> Result<()> {
             copy: copy.made().dump.clone(),
         });
     }
+
     drop(held);
     drop(copy);
 

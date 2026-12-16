@@ -155,6 +155,7 @@ impl RootView {
             if given == account.held(&cx.global::<ResonateApp>().online) {
                 continue;
             }
+
             self.lastfm_field(account, cx)
                 .clone()
                 .update(cx, |field, cx| field.hold(given.clone(), cx));
@@ -174,6 +175,7 @@ impl RootView {
             let field = self.lastfm_field(account, cx).read(cx);
             let typed_apart = field.is_focused(window)
                 && field.text().trim() != account.held(&cx.global::<ResonateApp>().online);
+
             if typed_apart {
                 self.lastfm_given(account, window, cx);
                 return true;
@@ -190,6 +192,7 @@ impl RootView {
         for account in LastfmAccount::ALL {
             let stored = account.held(&cx.global::<ResonateApp>().online);
             let field = self.lastfm_field(account, cx).clone();
+
             if field.read(cx).is_focused(window) {
                 field.update(cx, |field, cx| field.hold(stored, cx));
             }
@@ -202,6 +205,7 @@ impl RootView {
                 .clone()
                 .update(cx, |field, cx| field.hold(String::new(), cx));
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.online.lastfm_key = String::new();
             global.online.lastfm_secret = String::new();
@@ -266,6 +270,7 @@ impl RootView {
                 .await;
             let approval = match asked_for {
                 Ok(approval) => approval,
+
                 Err(error) => {
                     let told = this.update(cx, |this, cx| this.lastfm_signed_in(Err(error), cx));
                     let _ = told;
@@ -331,6 +336,7 @@ impl RootView {
                 self.store(&Setting::LastfmSession(key), cx);
                 Notice::Done(words::settings_lastfm::signed_in_as(&name))
             }
+
             Ok(None)
                 if self
                     .settings_pane
@@ -343,10 +349,13 @@ impl RootView {
                 cx.notify();
                 return;
             }
+
             Ok(None) => Notice::Noted(words::settings_lastfm::ended().to_owned()),
+
             Err(Error::Refused { .. }) => {
                 Notice::Trouble(words::settings_lastfm::refused().to_owned())
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the Last.fm sign-in did not finish");
                 Notice::Trouble(words::settings_lastfm::unreached().to_owned())
@@ -402,6 +411,7 @@ impl RootView {
                 )))
                 .note(words::settings_lastfm::signed_in_note());
         }
+
         if let Some(address) = self.settings_pane.read(cx).accounts.lastfm.waiting.clone() {
             return body
                 .child(

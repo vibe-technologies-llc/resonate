@@ -22,6 +22,7 @@ members = [
     "crates/resonate-engine",
     "crates/resonate-eq",
     "crates/resonate-fetch",
+    "crates/resonate-lab",
     "crates/resonate-library",
     "crates/resonate-listen",
     "crates/resonate-lyrics",
@@ -42,6 +43,7 @@ members = [
     "crates/providers/tidal",
     "crates/providers/ytmusic",
     "crates/resonate-ui",
+    "crates/resonate-ui-lab",
     "crates/resonate-upnp",
     "crates/resonate-vault",
     "crates/resonate-words",
@@ -50,7 +52,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.20.0"
+version = "0.23.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 
@@ -86,8 +88,8 @@ objc2-core-audio-types = {
 }
 
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
-ahash = { version = "0.8.15", default-features = false, features = ["std", "runtime-rng"] }
-imbl = { version = "7.0.2", default-features = false }
+ahash = { version = "0.8.17", default-features = false, features = ["std", "runtime-rng"] }
+imbl = { version = "7.1.0", default-features = false }
 qrcode = { version = "0.15.0", default-features = false }
 parking_lot = { version = "0.13.0", default-features = false }
 rayon = { version = "1.12.0", default-features = false }
@@ -101,27 +103,29 @@ same-file = { version = "1.0.6", default-features = false }
 keepawake = { version = "0.6.1", default-features = false }
 fs4 = { version = "1.1.1", default-features = false }
 interprocess = { version = "2.4.11", default-features = false }
-ctrlc = { version = "3.5.3", default-features = false, features = ["termination"] }
+ctrlc = { version = "3.5.4", default-features = false, features = ["termination"] }
 crossterm = { version = "0.29.0", default-features = false, features = ["events", "windows"] }
-trash = { version = "5.4.0", default-features = false, features = ["coinit_apartmentthreaded"] }
+trash = { version = "5.4.2", default-features = false, features = ["coinit_apartmentthreaded"] }
 rtrb = { version = "0.4.1", default-features = false, features = ["std"] }
 smallvec = { version = "1.16.6", default-features = false, features = ["union", "const_generics"] }
-unicode-segmentation = { version = "1.13.3", default-features = false }
+unicode-segmentation = { version = "1.14.0", default-features = false }
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["hardcoded-data"] }
 unicode-width = { version = "0.2.3", default-features = false }
 win-resource-builder = { version = "0.2.0", default-features = false }
 unicode-normalization = { version = "0.1.26", default-features = false, features = ["std"] }
 encoding_rs = { version = "0.8.44", default-features = false, features = ["alloc"] }
 chardetng = { version = "1.0.0", default-features = false }
 fluent-bundle = { version = "0.16.0", default-features = false }
-fluent-syntax = { version = "0.12.0", default-features = false }
+fluent-syntax = "0.12.0"
 unic-langid = { version = "0.9.6", default-features = false }
 sys-locale = { version = "0.3.2", default-features = false }
 icu_decimal = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 icu_datetime = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 icu_calendar = { version = "2.4.0", default-features = false }
 icu_locale_core = { version = "2.4.0", default-features = false }
+icu_segmenter = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 jiff = {
-    version = "1.1.0",
+    version = "1.1.1",
     default-features = false,
     features = ["std", "tz-system", "tzdb-zoneinfo"]
 }
@@ -133,12 +137,12 @@ image = {
 
 png = { version = "0.18.1", default-features = false }
 x25519-dalek = { version = "3.0.0", default-features = false }
-resvg = { version = "0.49.0", default-features = false, features = ["text", "system-fonts"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts"] }
 
 realfft = { version = "3.5.1", default-features = false, features = ["avx", "sse", "neon"] }
 rustfft = { version = "6.4.1", default-features = false, features = ["avx", "sse", "neon"] }
 rusty-chromaprint = { version = "0.3.0", default-features = false }
-wide = { version = "1.7.1", default-features = false }
+wide = { version = "1.8.0", default-features = false }
 
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 allocation-counter = "0.8.1"
@@ -172,13 +176,13 @@ ape-decoder = { version = "0.3.2", default-features = false }
 
 opus-rs = { version = "0.1.42", default-features = false, features = ["std", "heap"] }
 
-lofty = { version = "0.25.5", default-features = false, features = ["id3v2_compression_support"] }
+lofty = { version = "0.26.0", default-features = false, features = ["id3v2_compression_support"] }
 
 flacenc = { version = "0.5.1", default-features = false, features = ["par"] }
 zstd = { version = "0.14.5", default-features = false }
-zune-core = { version = "0.5.4", default-features = false, features = ["std"] }
-zune-jpegxl = { version = "0.5.3", default-features = false, features = ["std", "threads"] }
-jxl-encoder = { version = "0.3.4", default-features = false, features = ["std", "jpeg-reencoding"] }
+zune-core = { version = "0.5.5", default-features = false, features = ["std"] }
+zune-jpegxl = { version = "0.5.4", default-features = false, features = ["std", "threads"] }
+jxl-encoder = { version = "0.4.0", default-features = false, features = ["std", "jpeg-reencoding"] }
 jxl-oxide = { version = "0.12.6", default-features = false }
 
 pipewire = { version = "0.10.1", default-features = false, features = ["v0_3_50"] }
@@ -190,11 +194,11 @@ rustix = {
     default-features = false,
     features = ["fs", "net", "process", "std", "termios"]
 }
-wasapi = { version = "0.27.0", default-features = false }
+wasapi = { version = "0.28.0", default-features = false }
 windows = { version = "0.62.2", default-features = false }
 windows-core = { version = "0.62.2", default-features = false, features = ["std"] }
 rusqlite = {
-    version = "0.43.0",
+    version = "0.44.0",
     default-features = false,
     features = ["bundled", "cache", "functions", "hooks"]
 }
@@ -205,38 +209,38 @@ md-5 = { version = "0.11.0", default-features = false }
 sha2 = { version = "0.11.3", default-features = false }
 crc32fast = { version = "1.5.6", default-features = false, features = ["std"] }
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
-roxmltree = { version = "0.21.2", default-features = false, features = ["std"] }
-ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip"] }
-rustls = { version = "0.23.47", default-features = false, features = ["std"] }
+roxmltree = { version = "0.21.3", default-features = false, features = ["std"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls", "gzip"] }
+rustls = { version = "0.23.49", default-features = false, features = ["std"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
 httparse = { version = "1.10.1", default-features = false, features = ["std"] }
-mio = { version = "1.2.5", default-features = false, features = ["net", "os-poll"] }
+mio = { version = "1.2.6", default-features = false, features = ["net", "os-poll"] }
 rustls-native-certs = { version = "0.8.5", default-features = false }
 webpki-root-certs = { version = "1.0.12", default-features = false }
 uuid = { version = "1.29.3", default-features = false, features = ["std", "v4"] }
 if-addrs = { version = "0.15.0", default-features = false }
-socket2 = { version = "0.6.5", default-features = false }
-mdns-sd = { version = "0.22.1", default-features = false, features = ["async"] }
+socket2 = { version = "0.6.7", default-features = false }
+mdns-sd = { version = "0.23.0", default-features = false, features = ["async"] }
 quinn = {
     version = "0.11.12",
     default-features = false,
     features = ["runtime-tokio", "rustls-ring"]
 }
-tokio = { version = "1.54.1", default-features = false }
-rcgen = { version = "0.14.10", default-features = false, features = ["ring"] }
+tokio = { version = "1.54.2", default-features = false }
+rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
 ring = { version = "0.17.14", default-features = false }
 rustls-pki-types = { version = "1.16.0", default-features = false }
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
-tar = { version = "0.4.46", default-features = false }
+tar = { version = "0.4.47", default-features = false }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 hdf5-reader = { version = "0.13.0", default-features = false }
 hdf5-writer = { version = "0.13.0", default-features = false }
-serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
-serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
-serde-saphyr = { version = "2.2.0", default-features = false, features = ["deserialize"] }
+serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std", "preserve_order"] }
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 
 zbus = {
     version = "6.6.0",
@@ -245,13 +249,13 @@ zbus = {
 }
 
 gpui = {
-    git = "https://github.com/zed-industries/zed",
-    rev = "6ba65ce3be7fc08eec910088ea1472174aa4a002",
+    git = "https://github.com/zed-industries/gpui",
+    rev = "50f2c28048ae1bd355b02e6791bb9938667927b2",
     default-features = false
 }
 gpui_platform = {
-    git = "https://github.com/zed-industries/zed",
-    rev = "6ba65ce3be7fc08eec910088ea1472174aa4a002",
+    git = "https://github.com/zed-industries/gpui",
+    rev = "50f2c28048ae1bd355b02e6791bb9938667927b2",
     default-features = false,
     features = ["wayland"]
 }
@@ -264,9 +268,9 @@ wayland-protocols = {
 
 tao = { version = "0.38.0", default-features = false, features = ["rwh_06"] }
 wry = { version = "0.58.2", default-features = false, features = ["os-webview"] }
-tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = {
-    version = "0.3.23",
+    version = "0.3.24",
     default-features = false,
     features = [
         "std",
@@ -291,53 +295,87 @@ clap = {
     ]
 }
 
-resonate-analysis = { version = "0.20.0", path = "crates/resonate-analysis" }
-resonate-apple = { version = "0.20.0", path = "crates/resonate-apple" }
-resonate-audio = { version = "0.20.0", path = "crates/resonate-audio" }
-resonate-cast = { version = "0.20.0", path = "crates/resonate-cast" }
-resonate-cli = { version = "0.20.0", path = "crates/resonate-cli" }
-resonate-core = { version = "0.20.0", path = "crates/resonate-core" }
-resonate-signin = { version = "0.20.0", path = "crates/resonate-signin", default-features = false }
-resonate-codec = { version = "0.20.0", path = "crates/resonate-codec" }
-resonate-coreaudio = { version = "0.20.0", path = "crates/resonate-coreaudio" }
-resonate-discord = { version = "0.20.0", path = "crates/resonate-discord" }
-resonate-driven = { version = "0.20.0", path = "crates/resonate-driven" }
-resonate-dsp = { version = "0.20.0", path = "crates/resonate-dsp" }
-resonate-pipewire = { version = "0.20.0", path = "crates/resonate-pipewire" }
-resonate-wasapi = { version = "0.20.0", path = "crates/resonate-wasapi" }
-resonate-win32 = { version = "0.20.0", path = "crates/resonate-win32" }
-resonate-linux = { version = "0.20.0", path = "crates/resonate-linux" }
-resonate-engine = { version = "0.20.0", path = "crates/resonate-engine" }
-resonate-eq = { version = "0.20.0", path = "crates/resonate-eq" }
-resonate-fetch = { version = "0.20.0", path = "crates/resonate-fetch" }
-resonate-library = { version = "0.20.0", path = "crates/resonate-library" }
-resonate-listen = { version = "0.20.0", path = "crates/resonate-listen" }
-resonate-lyrics = { version = "0.20.0", path = "crates/resonate-lyrics" }
-resonate-mcp = { version = "0.20.0", path = "crates/resonate-mcp" }
-resonate-mpris = { version = "0.20.0", path = "crates/resonate-mpris" }
-resonate-musicbrainz = { version = "0.20.0", path = "crates/resonate-musicbrainz" }
-resonate-online = { version = "0.20.0", path = "crates/resonate-online" }
-resonate-providers = { version = "0.20.0", path = "crates/resonate-providers" }
-resonate-sync = { version = "0.20.0", path = "crates/resonate-sync", default-features = false }
-resonate-dlna = { version = "0.20.0", path = "crates/providers/dlna" }
-resonate-inbox = { version = "0.20.0", path = "crates/providers/inbox" }
-resonate-jellyfin = { version = "0.20.0", path = "crates/providers/jellyfin" }
-resonate-monochrome = { version = "0.20.0", path = "crates/providers/monochrome" }
-resonate-spotify = { version = "0.20.0", path = "crates/providers/spotify" }
-resonate-subsonic = { version = "0.20.0", path = "crates/providers/subsonic" }
-resonate-tidal = { version = "0.20.0", path = "crates/providers/tidal" }
-resonate-ytmusic = { version = "0.20.0", path = "crates/providers/ytmusic" }
-resonate-ui = { version = "0.20.0", path = "crates/resonate-ui" }
-resonate-upnp = { version = "0.20.0", path = "crates/resonate-upnp" }
-resonate-vault = { version = "0.20.0", path = "crates/resonate-vault" }
-resonate-words = { version = "0.20.0", path = "crates/resonate-words" }
-resonate-words-build = { version = "0.20.0", path = "crates/resonate-words-build" }
+resonate-analysis = { version = "0.23.0", path = "crates/resonate-analysis" }
+resonate-apple = { version = "0.23.0", path = "crates/resonate-apple" }
+resonate-audio = { version = "0.23.0", path = "crates/resonate-audio" }
+resonate-cast = { version = "0.23.0", path = "crates/resonate-cast" }
+resonate-cli = { version = "0.23.0", path = "crates/resonate-cli" }
+resonate-core = { version = "0.23.0", path = "crates/resonate-core" }
+resonate-signin = { version = "0.23.0", path = "crates/resonate-signin", default-features = false }
+resonate-codec = { version = "0.23.0", path = "crates/resonate-codec" }
+resonate-coreaudio = { version = "0.23.0", path = "crates/resonate-coreaudio" }
+resonate-discord = { version = "0.23.0", path = "crates/resonate-discord" }
+resonate-driven = { version = "0.23.0", path = "crates/resonate-driven" }
+resonate-dsp = { version = "0.23.0", path = "crates/resonate-dsp" }
+resonate-pipewire = { version = "0.23.0", path = "crates/resonate-pipewire" }
+resonate-wasapi = { version = "0.23.0", path = "crates/resonate-wasapi" }
+resonate-win32 = { version = "0.23.0", path = "crates/resonate-win32" }
+resonate-linux = { version = "0.23.0", path = "crates/resonate-linux" }
+resonate-engine = { version = "0.23.0", path = "crates/resonate-engine" }
+resonate-eq = { version = "0.23.0", path = "crates/resonate-eq" }
+resonate-fetch = { version = "0.23.0", path = "crates/resonate-fetch" }
+resonate-lab = { version = "0.23.0", path = "crates/resonate-lab" }
+resonate-library = { version = "0.23.0", path = "crates/resonate-library" }
+resonate-listen = { version = "0.23.0", path = "crates/resonate-listen" }
+resonate-lyrics = { version = "0.23.0", path = "crates/resonate-lyrics" }
+resonate-mcp = { version = "0.23.0", path = "crates/resonate-mcp" }
+resonate-mpris = { version = "0.23.0", path = "crates/resonate-mpris" }
+resonate-musicbrainz = { version = "0.23.0", path = "crates/resonate-musicbrainz" }
+resonate-online = { version = "0.23.0", path = "crates/resonate-online" }
+resonate-providers = { version = "0.23.0", path = "crates/resonate-providers" }
+resonate-server = { version = "0.23.0", path = "crates/resonate-server" }
+resonate-sync = { version = "0.23.0", path = "crates/resonate-sync", default-features = false }
+resonate-dlna = { version = "0.23.0", path = "crates/providers/dlna" }
+resonate-inbox = { version = "0.23.0", path = "crates/providers/inbox" }
+resonate-jellyfin = { version = "0.23.0", path = "crates/providers/jellyfin" }
+resonate-monochrome = { version = "0.23.0", path = "crates/providers/monochrome" }
+resonate-spotify = { version = "0.23.0", path = "crates/providers/spotify" }
+resonate-subsonic = { version = "0.23.0", path = "crates/providers/subsonic" }
+resonate-tidal = { version = "0.23.0", path = "crates/providers/tidal" }
+resonate-ytmusic = { version = "0.23.0", path = "crates/providers/ytmusic" }
+resonate-ui = { version = "0.23.0", path = "crates/resonate-ui" }
+resonate-upnp = { version = "0.23.0", path = "crates/resonate-upnp" }
+resonate-vault = { version = "0.23.0", path = "crates/resonate-vault" }
+resonate-words = { version = "0.23.0", path = "crates/resonate-words" }
+resonate-words-build = { version = "0.23.0", path = "crates/resonate-words-build" }
 
 [profile.dev]
-opt-level = 1
+opt-level = 0
 debug = "line-tables-only"
+split-debuginfo = "unpacked"
 
 [profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+[profile.dev.package.resonate-core]
+opt-level = 1
+
+[profile.dev.package.resonate-audio]
+opt-level = 1
+
+[profile.dev.package.resonate-engine]
+opt-level = 1
+
+[profile.dev.package.resonate-pipewire]
+opt-level = 1
+
+[profile.dev.package.resonate-wasapi]
+opt-level = 1
+
+[profile.dev.package.resonate-coreaudio]
+opt-level = 1
+
+[profile.dev.package.resonate-apple]
+opt-level = 1
+
+[profile.dev.package.resonate-listen]
+opt-level = 1
+
+[profile.dev.package.resonate-upnp]
+opt-level = 1
+
+[profile.dev.package.resonate-mobile]
 opt-level = 1
 
 [profile.dev.package.resonate-dsp]

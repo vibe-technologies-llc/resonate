@@ -18,9 +18,11 @@ fn this_test() -> String {
         .to_owned()
 }
 
+mod arriving;
 mod cues;
 mod deletions;
 mod discography;
+mod felt;
 mod finding;
 mod grouping;
 mod history;
@@ -30,6 +32,7 @@ mod landing;
 mod links;
 mod lists;
 mod lossless;
+mod new_releases;
 mod organise;
 mod passes;
 mod playlists;
@@ -46,6 +49,7 @@ mod suggestions;
 mod support;
 mod synced;
 mod undo;
+mod unwalked;
 mod vault;
 mod wants;
 mod watching;

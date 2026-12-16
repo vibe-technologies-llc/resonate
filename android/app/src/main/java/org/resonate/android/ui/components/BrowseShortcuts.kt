@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,6 +64,7 @@ private val browseTiles =
 private val tileSpacing = 8.dp
 private val tileWidth = 146.dp
 private val gridWidth = 560.dp
+private val tilesWideFrom = 600.dp
 
 @Composable
 fun BrowseShortcuts(open: (Screen) -> Unit) {
@@ -88,6 +90,43 @@ fun BrowseShortcuts(open: (Screen) -> Unit) {
                                 open(tile.screen)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BrowseTiles(open: (Screen) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.search_browse))
+        BoxWithConstraints(Modifier.padding(horizontal = Sizes.gutter).fillMaxWidth()) {
+            val columns =
+                when {
+                    rememberLargeText() -> 1
+                    maxWidth >= tilesWideFrom -> 3
+                    else -> 2
+                }
+            Column(
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(CoverTiles.gap),
+            ) {
+                browseTiles.chunked(columns).forEach { tiles ->
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(CoverTiles.gap),
+                    ) {
+                        tiles.forEach { tile ->
+                            CoverTile(
+                                stringResource(tile.title),
+                                onClick = { open(tile.screen) },
+                                modifier = Modifier.weight(1f).fillMaxHeight().testTag("browse-tile"),
+                            ) { edge ->
+                                SymbolArt(tile.icon, edge)
+                            }
+                        }
+                        repeat(columns - tiles.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

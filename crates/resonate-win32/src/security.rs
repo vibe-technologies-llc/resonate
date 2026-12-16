@@ -241,6 +241,7 @@ mod tests {
             let mut reads = self.reads.lock();
 
             *reads += 1;
+
             if self.refusing_read_of == Some(usize::from(*reads)) {
                 return Err(HResult(-21));
             }
@@ -252,6 +253,7 @@ mod tests {
 
         fn is_protected(&self, descriptor: &Held) -> Raw<bool> {
             self.calls.lock().push(Call::IsProtected(descriptor.id));
+
             if self.refusing_protection {
                 return Err(HResult(-22));
             }
@@ -269,6 +271,7 @@ mod tests {
                 from: from.id,
                 laying,
             });
+
             if self.refusing_lay {
                 return Err(HResult(-23));
             }

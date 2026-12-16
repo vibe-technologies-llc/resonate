@@ -70,7 +70,7 @@ use crate::{
     },
 };
 
-mod discovery;
+pub(crate) mod discovery;
 mod unsent;
 
 pub const SERVER_PORT: u16 = 443;
@@ -109,12 +109,12 @@ const WATCH_LAPSES_AFTER: Duration = Duration::from_secs(30);
 const SERVER_ANSWERS_WITHIN: Duration = Duration::from_secs(15);
 const PUNCH_ANSWERED_AT_MOST_EVERY: Duration = Duration::from_secs(10);
 const LARGEST_CANDIDATES_OPENED: usize = 64 * 1024;
-const PUNCH_SEALED_WITHIN: Duration = Duration::from_secs(2 * 60);
-const PUNCHES_HEARD_AT_MOST: usize = 4096;
+pub(crate) const PUNCH_SEALED_WITHIN: Duration = Duration::from_secs(2 * 60);
+pub(crate) const PUNCHES_HEARD_AT_MOST: usize = 4096;
 const KNOWN_DEVICES_ANSWERED_AT_MOST: usize = 1024;
 const STRANGERS_ANSWERED_AT_MOST: usize = 16;
 const RELAY_DIAL_WITHIN: Duration = Duration::from_secs(20);
-const RELAYED_DATAGRAMS_QUEUED_AT_MOST: usize = 256;
+pub(crate) const RELAYED_DATAGRAMS_QUEUED_AT_MOST: usize = 256;
 const FRAMES_FROM_THE_SERVER_QUEUED_AT_MOST: usize = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -267,6 +267,7 @@ impl Shown {
         });
 
         change(&mut self.transfers[at]);
+
         while self.transfers.len() > TRANSFERS_SHOWN_AT_MOST {
             let Some(oldest) = self.transfers.iter().position(|transfer| {
                 matches!(
@@ -464,6 +465,7 @@ impl AskedToFetch {
             if let Some(at) = unanswered {
                 outcomes[at] = Some(outcome);
             }
+
             within = self.next_within;
         }
         self.asked
@@ -507,6 +509,7 @@ impl Claims {
         if keys.iter().any(|key| claimed.contains(key)) {
             return false;
         }
+
         claimed.extend(keys);
         true
     }
@@ -699,7 +702,9 @@ impl Pieces {
             self.frames.push(Vec::new());
             self.last_bytes = 0;
         }
+
         self.last_bytes += part.len();
+
         if let Some(last) = self.frames.last_mut() {
             last.push(part);
         }
@@ -738,6 +743,7 @@ impl InParts {
                 parts: frames.pop().unwrap_or_default(),
             };
         }
+
         self.waiting = Some(Staging {
             through,
             records_since,
@@ -1095,6 +1101,7 @@ impl Sync {
             Ok(beacon) => {
                 let _ = self.commands.send(Command::Heard(beacon));
             }
+
             Err(unheard) => tracing::debug!(%unheard, "a Bonjour record was passed over"),
         }
     }
@@ -1274,6 +1281,7 @@ impl Sync {
             .watched
             .lock()
             .insert(device, std::time::Instant::now());
+
         if !self.running.watching.lock().contains(&device) {
             let _ = self.commands.send(Command::Watch(device));
         }
@@ -1301,6 +1309,7 @@ impl Sync {
     pub fn stop(&self) {
         let mut thread = self.thread.lock();
         let _ = self.commands.send(Command::Stop);
+
         if let Some(thread) = thread.take() {
             let _ = thread.join();
         }
@@ -1317,6 +1326,7 @@ impl Running {
     async fn failed(&self, recording: &Recording) {
         let ledger = Arc::clone(&self.ledger);
         let refused = recording.clone();
+
         if let Err(error) = blocking(move || ledger.lock().refused(&refused)).await {
             tracing::warn!(%error, "a song refused here could not be remembered");
         }
@@ -1325,6 +1335,7 @@ impl Running {
     async fn asked_again(&self, recordings: &[Recording]) {
         let ledger = Arc::clone(&self.ledger);
         let asked = recordings.to_vec();
+
         if let Err(error) = blocking(move || ledger.lock().asked_again(&asked)).await {
             tracing::warn!(%error, "the songs asked for again could not be forgiven");
         }
@@ -1468,6 +1479,7 @@ fn swept(staging: &Path, untouched_for: Duration) {
     let Ok(entries) = std::fs::read_dir(staging) else {
         return;
     };
+
     for entry in entries.flatten() {
         let path = entry.path();
         let partial = path
@@ -1479,6 +1491,7 @@ fn swept(staging: &Path, untouched_for: Duration) {
             .ok()
             .and_then(|modified| SystemTime::now().duration_since(modified).ok())
             .is_some_and(|since| since >= untouched_for);
+
         if partial
             && untouched
             && let Err(error) = std::fs::remove_file(&path)
@@ -1612,21 +1625,26 @@ async fn run(running: Arc<Running>, mut inbound: Inbound) {
         if let Err(error) = outcome {
             tracing::warn!(%error, "sync could not carry on with something");
         }
+
         if (syncing.look_is_due() || syncing.looked_at.elapsed() >= LOOK_ANYWAY_EVERY)
             && let Err(error) = syncing.watched().await
         {
             tracing::warn!(%error, "sync could not look at the catalog");
         }
+
         if syncing.follow_again_is_due()
             && let Err(error) = syncing.follow_again().await
         {
             tracing::warn!(%error, "sync could not follow its devices again");
         }
     }
+
     syncing.bye().await;
+
     if let Some(bonjour) = bonjour {
         bonjour.end();
     }
+
     accepting.abort();
     leave(&running).await;
 }
@@ -1650,6 +1668,7 @@ async fn watch_tick(watch: Option<&mut tokio::time::Interval>) {
         Some(watch) => {
             watch.tick().await;
         }
+
         None => pending().await,
     }
 }
@@ -1675,6 +1694,7 @@ async fn beacon_heard(
     };
     match socket.recv_from(buffer).await {
         Ok(heard) => Some(heard),
+
         Err(error) => {
             tracing::debug!(%error, "a beacon could not be heard");
             None
@@ -1709,6 +1729,7 @@ pub(crate) fn peer_socket() -> Result<UdpSocket> {
         });
     match dual_stack {
         Ok(socket) => Ok(socket.into()),
+
         Err(error) => {
             tracing::debug!(%error, "no dual stack socket for peers; IPv4 alone");
             UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0))
@@ -1717,7 +1738,7 @@ pub(crate) fn peer_socket() -> Result<UdpSocket> {
     }
 }
 
-fn routed_candidates(server_address: SocketAddr, port: u16) -> Vec<SocketAddr> {
+pub(crate) fn routed_candidates(server_address: SocketAddr, port: u16) -> Vec<SocketAddr> {
     let mut candidates = Vec::new();
 
     if server_address.ip().is_loopback() {
@@ -1807,9 +1828,11 @@ fn host_and_port(server: &str) -> (String, u16) {
 
 fn may_answer(table: &mut BTreeMap<DeviceId, Instant>, device: DeviceId, at_most: usize) -> bool {
     table.retain(|_, at| at.elapsed() < PUNCH_ANSWERED_AT_MOST_EVERY);
+
     if table.contains_key(&device) || table.len() >= at_most {
         return false;
     }
+
     table.insert(device, Instant::now());
     true
 }
@@ -1854,6 +1877,7 @@ fn punched_candidates(
             asked: theirs.asked,
         });
     }
+
     punches
         .admit(heard.sealed, theirs.sealed_at, now)
         .map_err(Unpunched::Unfresh)?;
@@ -1863,6 +1887,7 @@ fn punched_candidates(
     if !heard.address.ip().is_unspecified() {
         candidates.push(heard.address);
     }
+
     candidates.extend(theirs.addresses);
     candidates.dedup();
 
@@ -1917,6 +1942,7 @@ async fn linked(running: Arc<Running>, server: String) -> Result<Link> {
                 .store(true, Ordering::Relaxed);
             linked_saying(&running, &server, PROTOCOL_VERSION).await
         }
+
         linked => linked,
     }
 }
@@ -1933,6 +1959,7 @@ async fn linked_saying(running: &Running, server: &str, version: u16) -> Result<
         cursor,
     } = match greeted {
         Ok(greeted) => greeted,
+
         Err(error) => {
             reading.abort();
             carrier.close();
@@ -1952,6 +1979,7 @@ async fn linked_saying(running: &Running, server: &str, version: u16) -> Result<
         carrier.close();
         return Err(error);
     }
+
     tracing::info!(%server, "syncing with the server");
 
     let (outgoing, queued) = mpsc::unbounded_channel();
@@ -2053,12 +2081,14 @@ async fn write_frames(
             },
             _ = keeping.tick() => send.keep_alive().await,
         };
+
         if let Err(error) = written {
             let _ = events.send(Event::Dropped(connection, error));
 
             return;
         }
     }
+
     send.finish().await;
 }
 
@@ -2091,6 +2121,7 @@ async fn read_frames(
         }
 
         let failed = frame.is_err();
+
         if frames.send(frame).await.is_err() || failed {
             return;
         }
@@ -2165,9 +2196,11 @@ impl Syncing {
 
     async fn link(&mut self, link: Link) -> Result<()> {
         self.server_online = link.online.iter().copied().collect();
+
         if link.caught_up {
             self.caught_up_once = true;
         }
+
         self.running
             .reflector
             .relay()
@@ -2180,6 +2213,7 @@ impl Syncing {
         self.running.stand(Standing::Connected);
         self.publish_devices();
         self.start_waiting().await?;
+
         for device in self.server_online.clone() {
             self.follow(device).await?;
         }
@@ -2193,11 +2227,15 @@ impl Syncing {
             if moved_on(link.caught_up, link.read_from, cursor, &parting) {
                 self.backoff.reset();
             }
+
             link.hang_up();
         }
+
         self.server_online.clear();
+
         match parting {
             Parting::Ended => self.running.stand(Standing::Unreachable),
+
             Parting::CatalogRefused(refused) => {
                 tracing::warn!(
                     ?refused,
@@ -2205,21 +2243,25 @@ impl Syncing {
                 );
                 self.running.stand(Standing::Connecting);
             }
+
             Parting::Failed(Error::SpaceMadeAnew) => {
                 tracing::info!("the sync server holds this space afresh; everything is sent again");
                 self.running.stand(Standing::Connecting);
                 self.backoff.reset();
             }
+
             Parting::Failed(Error::Refused(refusal)) => {
                 tracing::warn!(?refusal, "the sync server refused this device");
                 self.running.stand(Standing::Refused(refusal));
                 self.backoff.longest();
             }
+
             Parting::Failed(error) => {
                 tracing::debug!(%error, server = ?self.running.server, "the sync server could not be reached");
                 self.running.stand(Standing::Unreachable);
             }
         }
+
         self.retry_at = Some(Instant::now() + jittered(self.backoff.next()));
         self.publish_devices();
         self.publish_settled();
@@ -2251,6 +2293,7 @@ impl Syncing {
         self.running
             .transfers_allowed
             .store(allowed, Ordering::Relaxed);
+
         if allowed {
             self.start_waiting().await?;
         }
@@ -2261,9 +2304,11 @@ impl Syncing {
         match event {
             Event::Linked(Ok(link)) => self.link(link).await?,
             Event::Linked(Err(error)) => self.unlinked(Parting::Failed(error)),
+
             Event::Relayed(device, Some(connection)) if self.reached(device) => {
                 connection.close(0_u32.into(), b"reached directly");
             }
+
             Event::Punched(device, Some(connection)) | Event::Relayed(device, Some(connection)) => {
                 self.watch_closing(device, &connection);
                 self.send_unsent(device, &connection);
@@ -2274,18 +2319,23 @@ impl Syncing {
                 self.peers.insert(device, connection.clone());
                 self.touch_peer(device, &connection);
             }
+
             Event::Punched(device, None) => self.relayed_or_unreached(device),
             Event::Relayed(device, None) => self.unreached(device),
+
             Event::CutShort(device) => {
                 self.followed.remove(&device);
             }
+
             Event::Followed(device) => {
                 self.following.remove(&device);
+
                 if self.follow_owed.remove(&device) {
                     self.followed.remove(&device);
                     self.follow(device).await?;
                 }
             }
+
             Event::Unclaimed(passed) => {
                 let mut again: BTreeMap<(DeviceId, bool), Vec<Recording>> = BTreeMap::new();
 
@@ -2295,6 +2345,7 @@ impl Syncing {
                         .or_default()
                         .push(passed.recording);
                 }
+
                 for ((device, asked), recordings) in again {
                     self.want(
                         device,
@@ -2307,18 +2358,23 @@ impl Syncing {
                     .await?;
                 }
             }
+
             Event::Unmet(device) => {
                 self.unreached(device);
                 self.redial_later(device);
             }
+
             Event::Redial(device) => {
                 self.dialling_back.remove(&device);
+
                 if !self.neighbours.contains_key(&device) {
                     self.dial_neighbour(device);
                 }
             }
+
             Event::Met(device, connection) => self.met(device, connection, true, true).await?,
             Event::Discovered(public) => self.discovered(public)?,
+
             Event::Dropped(id, error) => {
                 if self
                     .server
@@ -2328,13 +2384,16 @@ impl Syncing {
                     self.unlinked(Parting::Failed(error));
                 }
             }
+
             Event::Told(device, id) => {
                 if let Some(neighbour) = self.neighbour_on(device, id) {
                     neighbour.retell_after = FIRST_RETELL;
                 }
             }
+
             Event::Untold(device, id) => self.retell_later(device, id),
             Event::Retell(device, id) => self.retell(device, id).await?,
+
             Event::Gone(device, id) => {
                 if self
                     .peers
@@ -2344,6 +2403,7 @@ impl Syncing {
                     self.peers.remove(&device);
                     self.peer_activity.remove(&device);
                 }
+
                 if self
                     .neighbours
                     .get(&device)
@@ -2366,11 +2426,13 @@ impl Syncing {
                 connection,
                 records,
             } => self.met(device, connection, records, false).await,
+
             Heard::Told { whole } => {
                 if whole && !self.neighbour_caught_up {
                     self.neighbour_caught_up = true;
                     self.look_at = Some(Instant::now());
                 }
+
                 self.follow_again_soon();
                 self.publish_devices();
                 Ok(())
@@ -2389,6 +2451,7 @@ impl Syncing {
                 blocking(move || ledger.lock().compacted(through)).await?;
                 self.caught_up_through(through);
             }
+
             FromServer::Records { entries } => {
                 let last = entries.iter().map(|entry| entry.seq).max();
                 let seqs = entries.iter().map(|entry| entry.seq).collect::<Vec<_>>();
@@ -2398,11 +2461,14 @@ impl Syncing {
                     Some(seqs),
                 )
                 .await?;
+
                 if let Some(last) = last {
                     self.caught_up_through(last);
                 }
+
                 self.compact().await?;
             }
+
             FromServer::Appended { .. } => {
                 self.unanswered = Unanswered::default();
 
@@ -2419,27 +2485,34 @@ impl Syncing {
 
                     self.sent(changes).await?;
                 }
+
                 self.push().await?;
                 self.compact().await?;
                 self.publish_settled();
             }
+
             FromServer::Arrived { device } => {
                 self.server_online.insert(device);
                 self.publish_devices();
+
                 if self.unsent.holds(device) {
                     self.punch(device)?;
                 }
+
                 self.follow(device).await?;
             }
+
             FromServer::Left { device } => {
                 self.server_online.remove(&device);
                 self.publish_devices();
             }
+
             FromServer::Punched {
                 device,
                 address,
                 sealed,
             } => self.punched(device, address, &sealed).await?,
+
             FromServer::Compacted { through } => {
                 let by_another = self
                     .server
@@ -2451,6 +2524,7 @@ impl Syncing {
                     let mut ledger = ledger.lock();
 
                     ledger.compacted(through)?;
+
                     if by_another {
                         ledger.owe_queries()?;
                     }
@@ -2459,6 +2533,7 @@ impl Syncing {
                 .await?;
                 self.push().await?;
             }
+
             FromServer::Staging => {
                 if let Some(link) = self.server.as_mut() {
                     for frame in link.in_parts.taken() {
@@ -2466,9 +2541,11 @@ impl Syncing {
                     }
                 }
             }
+
             FromServer::Refused(Refusal::Stale) => {
                 if let Some(link) = self.server.as_mut() {
                     link.compacting = None;
+
                     if let Some(oversized) = link.in_parts.refused_as_stale() {
                         tracing::warn!(
                             "the sync server takes no compaction past one frame, so it is tried again once the records since the last snapshot double"
@@ -2476,8 +2553,10 @@ impl Syncing {
                         self.oversized = oversized;
                     }
                 }
+
                 self.push().await?;
             }
+
             FromServer::Refused(Refusal::SpaceFull)
                 if self
                     .server
@@ -2486,6 +2565,7 @@ impl Syncing {
             {
                 self.compaction_refused_as_full().await?;
             }
+
             FromServer::Refused(Refusal::TooLarge) => {
                 self.unanswered = Unanswered::default();
 
@@ -2505,8 +2585,10 @@ impl Syncing {
                     );
                     self.sent(largest.changes).await?;
                 }
+
                 self.push().await?;
             }
+
             FromServer::Refused(refusal) => return Err(Error::Refused(refusal)),
             FromServer::Welcome { .. }
             | FromServer::Relayed { .. }
@@ -2517,7 +2599,8 @@ impl Syncing {
             | FromServer::RoomArrived { .. }
             | FromServer::RoomLeft { .. }
             | FromServer::RoomPong { .. }
-            | FromServer::RoomEnded => {}
+            | FromServer::RoomEnded
+            | FromServer::RoomRelaying => {}
         }
         Ok(())
     }
@@ -2543,6 +2626,7 @@ impl Syncing {
         let Some(link) = self.server.as_mut() else {
             return;
         };
+
         if !link.caught_up && through >= link.head {
             link.caught_up = true;
             self.caught_up_once = true;
@@ -2568,6 +2652,7 @@ impl Syncing {
     fn publish_devices(&self) {
         let notes = match self.running.ledger.lock().devices() {
             Ok(notes) => notes,
+
             Err(error) => {
                 tracing::warn!(%error, "the synced devices could not be read");
                 return;
@@ -2634,14 +2719,17 @@ impl Syncing {
                                     "synced changes that do not read were kept to carry forward beside the rest of their record"
                                 );
                             }
+
                             ledger.arrived(running.catalog.as_ref(), &read.changes)?;
                             ledger.unread_arrived(&read.unread)?;
                         }
+
                         Err(error) => {
                             tracing::warn!(%error, "a synced record could not be read");
                         }
                     }
                 }
+
                 if let Some(seq) = seqs.as_ref().and_then(|seqs| seqs.get(at)) {
                     ledger.passed(*seq, length)?;
                 }
@@ -2649,9 +2737,11 @@ impl Syncing {
             Ok(())
         })
         .await?;
+
         if from_elsewhere {
             self.follow_again_soon();
         }
+
         self.publish_devices();
         Ok(())
     }
@@ -2674,13 +2764,16 @@ impl Syncing {
         if let Some(follow) = self.follow_again_at {
             next = Some(next.map_or(follow, |at| at.min(follow)));
         }
+
         if let Some(sweep) = self.sweep_peers_at.filter(|_| !self.peers.is_empty()) {
             next = Some(next.map_or(sweep, |at| at.min(sweep)));
         }
+
         if notifies {
             let look_anyway = self.looked_at + LOOK_ANYWAY_EVERY;
 
             next = Some(next.map_or(look_anyway, |at| at.min(look_anyway)));
+
             if let Some(expiry) = self.unsent.next_expiry() {
                 let at = Instant::from_std(expiry);
 
@@ -2695,6 +2788,7 @@ impl Syncing {
 
         self.peer_activity
             .insert(device, (peer_frames(connection), now));
+
         if self.sweep_peers_at.is_none() {
             self.sweep_peers_at = Some(now + IDLE_PEERS_SWEPT_EVERY);
         }
@@ -2707,6 +2801,7 @@ impl Syncing {
             self.sweep_peers_at = None;
             return;
         }
+
         if self.sweep_peers_at.is_some_and(|at| at > now) {
             return;
         }
@@ -2736,6 +2831,7 @@ impl Syncing {
                 *entry = (frames, now);
                 continue;
             }
+
             if self.neighbours.contains_key(&device)
                 || self.running.still_watched(device)
                 || self.following.contains(&device)
@@ -2744,16 +2840,20 @@ impl Syncing {
                 entry.1 = now;
                 continue;
             }
+
             if now.duration_since(entry.1) >= IDLE_PEER_FOR {
                 close.push(device);
             }
         }
+
         for device in close {
             if let Some(connection) = self.peers.remove(&device) {
                 connection.close(0_u32.into(), b"idle");
             }
+
             self.peer_activity.remove(&device);
         }
+
         self.sweep_peers_at = (!self.peers.is_empty()).then_some(now + IDLE_PEERS_SWEPT_EVERY);
     }
 
@@ -2790,9 +2890,11 @@ impl Syncing {
         if revision != self.seen_revision && self.look_at.is_none() {
             self.look_at = Some(now + LOOK_AFTER);
         }
+
         if now.duration_since(self.looked_at) >= LOOK_ANYWAY_EVERY && self.look_at.is_none() {
             self.look_at = Some(now);
         }
+
         if self.may_look() && self.look_at.is_some_and(|at| at <= now) {
             self.look_at = None;
             self.looked_at = now;
@@ -2815,6 +2917,7 @@ impl Syncing {
         self.running.shown.write().owed = looked.owed;
         self.publish_devices();
         self.looked_once = true;
+
         if !self.running.follow.everything
             && self
                 .followed_again_at
@@ -2826,9 +2929,11 @@ impl Syncing {
         let owed = self.tell_neighbours().await?;
 
         self.push().await?;
+
         if self.running.server.is_none() {
             self.sent(owed).await?;
         }
+
         self.publish_settled();
         Ok(())
     }
@@ -2889,6 +2994,7 @@ impl Syncing {
                     ledger.sent(&changes)?;
                     continue;
                 }
+
                 sealed_bundles.push((changes, plain_digest(&plain), blob));
             }
             Ok(sealed_bundles)
@@ -2942,6 +3048,7 @@ impl Syncing {
                 .filter(|change| neighbour.told.insert(told_digest(change)))
                 .cloned()
                 .collect::<Vec<_>>();
+
             if !fresh.is_empty() {
                 spawn_tell(
                     self.running.events.clone(),
@@ -2990,6 +3097,7 @@ impl Syncing {
                     running.derived.space,
                     &plain,
                 )?);
+
                 if parts_refused && pieces.more_than_a_frame() {
                     tracing::warn!(
                         records_since,
@@ -3008,15 +3116,18 @@ impl Syncing {
 
         match snapshot {
             Snapshotted::Unneeded => {}
+
             Snapshotted::Oversized { records_since } => {
                 self.oversized = Oversized::found_at(records_since);
             }
+
             Snapshotted::Sealed {
                 through,
                 records_since,
                 pieces,
             } => {
                 self.oversized = Oversized::default();
+
                 if let Some(link) = self.server.as_mut() {
                     link.compacting = Some(through);
 
@@ -3047,6 +3158,7 @@ impl Syncing {
         {
             return Ok(());
         }
+
         self.followed.insert(device, now);
         self.want(device, Work::Follow).await
     }
@@ -3065,6 +3177,7 @@ impl Syncing {
         {
             return;
         }
+
         self.covers_asked.insert(device, now);
         spawn_covers(Arc::clone(&self.running), connection.clone());
     }
@@ -3076,6 +3189,7 @@ impl Syncing {
             .filter(|(_, connection)| connection.close_reason().is_none())
             .map(|(device, connection)| (*device, connection.clone()))
             .collect();
+
         for (device, connection) in standing {
             self.ask_for_kept(device, &connection);
         }
@@ -3098,6 +3212,7 @@ impl Syncing {
         {
             return;
         }
+
         self.kept_asked.insert(device, now);
 
         let asker = self.running.device;
@@ -3107,6 +3222,7 @@ impl Syncing {
             match kept_from(&connection, asker, device, consulted).await {
                 Ok(0) => {}
                 Ok(taken) => tracing::info!(taken, "lookup answers arrived from another device"),
+
                 Err(error) => {
                     tracing::debug!(%error, "a device was not asked for the answers it kept");
                 }
@@ -3128,6 +3244,7 @@ impl Syncing {
         {
             return;
         }
+
         self.lyricsfiles_asked.insert(device, now);
         spawn_lyricsfiles(Arc::clone(&self.running), device, connection.clone());
     }
@@ -3146,6 +3263,7 @@ impl Syncing {
         {
             return;
         }
+
         self.prints_asked.insert(device, now);
         spawn_prints(Arc::clone(&self.running), device, connection.clone());
     }
@@ -3158,22 +3276,26 @@ impl Syncing {
             self.unreached_work(device, work);
             return Ok(());
         }
+
         match &work {
             Work::Fetch { recordings, .. } => {
                 for recording in recordings {
                     self.running.queued(recording, device);
                 }
             }
+
             Work::Follow if self.following.contains(&device) => {
                 self.follow_owed.insert(device);
                 return Ok(());
             }
+
             Work::Follow
             | Work::Control { .. }
             | Work::Watch
             | Work::Consult { .. }
             | Work::Export(_) => {}
         }
+
         if let Some(connection) = self
             .peers
             .get(&device)
@@ -3195,9 +3317,11 @@ impl Syncing {
 
     fn spawn(&mut self, device: DeviceId, connection: Connection, work: Work) {
         self.touch_peer(device, &connection);
+
         if matches!(work, Work::Follow) {
             self.following.insert(device);
         }
+
         spawn_work(Arc::clone(&self.running), device, connection, work);
     }
 
@@ -3279,6 +3403,7 @@ impl Syncing {
             .await
             {
                 Ok(connection) => Some(connection),
+
                 Err(error) => {
                     tracing::debug!(%error, "a device could not be reached through the server either");
                     None
@@ -3292,6 +3417,7 @@ impl Syncing {
         if self.peers.contains_key(&device) {
             return;
         }
+
         for work in self.unsent.taken(device) {
             self.unreached_work(device, work);
         }
@@ -3305,15 +3431,18 @@ impl Syncing {
                 ..
             } => {
                 self.running.shown.write().unreached(&recordings, device);
+
                 if let Some(answers) = answers {
                     for recording in &recordings {
                         answers.told(recording, FetchOutcome::Unreachable);
                     }
                 }
             }
+
             Work::Watch => {
                 self.running.watching.lock().remove(&device);
             }
+
             Work::Follow | Work::Control { .. } | Work::Consult { .. } | Work::Export(_) => {}
         }
     }
@@ -3384,6 +3513,7 @@ impl Syncing {
                     .map(|ip| SocketAddr::new(ip, port)),
             );
         }
+
         candidates.extend(public);
         candidates
     }
@@ -3420,6 +3550,7 @@ impl Syncing {
             wall_seconds(),
         ) {
             Ok(candidates) => candidates,
+
             Err(unpunched) => {
                 tracing::debug!(%unpunched, "a punch was not acted on");
                 return Ok(());
@@ -3437,8 +3568,10 @@ impl Syncing {
             if !may_answer(table, device, at_most) {
                 return Ok(());
             }
+
             self.punch(device)?;
         }
+
         if self.running.relay_only {
             candidates.clear();
         }
@@ -3449,6 +3582,7 @@ impl Syncing {
             let connection =
                 match dialled(&running.endpoint, &running.to_peers, &candidates, device).await {
                     Ok(connection) => Some(connection),
+
                     Err(error) => {
                         tracing::debug!(%error, "a device could not be reached directly");
                         None
@@ -3483,10 +3617,12 @@ impl Syncing {
             } else {
                 vec![*told]
             };
+
             for told in sent_to {
                 let Some(bytes) = self.sealed_beacon(&beacon) else {
                     return Some(network.addresses);
                 };
+
                 if let Err(error) = socket.send_to(&bytes, told).await {
                     tracing::debug!(%error, %told, "a beacon could not be sent");
                 }
@@ -3542,6 +3678,7 @@ impl Syncing {
 
                 self.heard_nearby(resolved.beacon, seen_at, None).await;
             }
+
             Err(unheard) => tracing::debug!(%unheard, "a Bonjour record was passed over"),
         }
     }
@@ -3570,15 +3707,19 @@ impl Syncing {
 
         for candidate in seen.chain(named) {
             let dialled_here = candidate.is_ipv4() || self.running.endpoint_takes_ipv6();
+
             if dialled_here && !candidates.contains(&candidate) {
                 candidates.push(candidate);
             }
         }
+
         self.heard
             .insert(beacon.device, (candidates, Instant::now()));
+
         if self.neighbours.contains_key(&beacon.device) {
             return;
         }
+
         if !beacon.answering
             && let Some(from) = answer_to
             && let Some(socket) = self.running.beacon_socket_for(&from)
@@ -3590,6 +3731,7 @@ impl Syncing {
         {
             tracing::debug!(%error, %from, "a beacon could not be answered");
         }
+
         self.meet_soon(beacon.device);
     }
 
@@ -3605,6 +3747,7 @@ impl Syncing {
         let Some(redial) = self.dialled_at.get(&device).copied() else {
             return;
         };
+
         if self.dialling_back.insert(device) {
             self.send_later(redial.wait, Event::Redial(device));
         }
@@ -3644,6 +3787,7 @@ impl Syncing {
         tokio::spawn(async move {
             let event = match neighbour_dialled(&running, &at, device).await {
                 Ok((met, connection)) => Event::Met(met, connection),
+
                 Err(error) => {
                     tracing::debug!(%error, ?at, "a device on this network could not be reached");
                     Event::Unmet(device)
@@ -3734,15 +3878,18 @@ impl Syncing {
         self.kept_asked.clear();
         self.prints_asked.clear();
         self.dialled_at.clear();
+
         match self.server.take() {
             Some(link) => {
                 link.hang_up();
                 self.server_online.clear();
                 self.connect();
             }
+
             None if self.retry_at.is_some() => self.retry_at = Some(Instant::now()),
             None => {}
         }
+
         self.look_at = Some(Instant::now());
         self.beacon().await;
 
@@ -3759,6 +3906,7 @@ impl Syncing {
 
         if !self.neighbours.is_empty() {
             let (changes, told) = self.whole().await?;
+
             for (device, neighbour) in &mut self.neighbours {
                 neighbour.told.clone_from(&told);
                 spawn_tell(
@@ -3770,9 +3918,11 @@ impl Syncing {
                 );
             }
         }
+
         for device in self.neighbours.keys().copied().collect::<Vec<_>>() {
             self.follow(device).await?;
         }
+
         self.publish_devices();
         self.publish_settled();
         Ok(())
@@ -3788,6 +3938,7 @@ impl Syncing {
         if device == self.running.device {
             return Ok(());
         }
+
         if records
             && let Some(standing) = self.neighbours.get(&device)
             && standing.connection.stable_id() != connection.stable_id()
@@ -3802,8 +3953,10 @@ impl Syncing {
                 connection.close(0_u32.into(), b"met already");
                 return Ok(());
             }
+
             standing.connection.close(0_u32.into(), b"met already");
         }
+
         self.watch_closing(device, &connection);
         self.send_unsent(device, &connection);
         self.ask_for_covers(device, &connection);
@@ -3811,6 +3964,7 @@ impl Syncing {
         self.ask_for_lyricsfiles(device, &connection);
         self.ask_for_prints(device, &connection);
         self.peers.insert(device, connection.clone());
+
         if records {
             let (changes, told) = self.whole().await?;
 
@@ -3833,6 +3987,7 @@ impl Syncing {
             );
             tracing::info!("syncing with a device on this network");
         }
+
         self.publish_devices();
         self.follow(device).await
     }
@@ -3865,10 +4020,12 @@ fn spawn_tell(
         let id = connection.stable_id();
         let event = match tell(&connection, device, whole, changes).await {
             Ok(()) => Event::Told(device, id),
+
             Err(error @ Error::Oversized { .. }) => {
                 tracing::warn!(%error, "changes too large for one frame are not told to a device on this network");
                 return;
             }
+
             Err(error) => {
                 tracing::debug!(%error, "changes could not be told to a device on this network");
                 Event::Untold(device, id)
@@ -3890,6 +4047,7 @@ fn spawn_covers(running: Arc<Running>, connection: Connection) {
         let wanted = match wanted {
             Ok(wanted) if wanted.is_empty() => return,
             Ok(wanted) => wanted,
+
             Err(error) => {
                 tracing::debug!(%error, "the covers this catalog lacks could not be read");
                 return;
@@ -3921,6 +4079,7 @@ fn spawn_lyricsfiles(running: Arc<Running>, device: DeviceId, connection: Connec
         .await;
         let wanted = match wanted {
             Ok(wanted) => wanted,
+
             Err(error) => {
                 tracing::debug!(%error, "the lyricsfiles this catalog lacks could not be read");
                 return;
@@ -3933,6 +4092,7 @@ fn spawn_lyricsfiles(running: Arc<Running>, device: DeviceId, connection: Connec
         };
 
         running.lyricsfiles_skipped.lock().insert(device, next);
+
         if wanted.is_empty() {
             return;
         }
@@ -3962,6 +4122,7 @@ fn spawn_prints(running: Arc<Running>, device: DeviceId, connection: Connection)
         .await;
         let wanted = match wanted {
             Ok(wanted) => wanted,
+
             Err(error) => {
                 tracing::debug!(%error, "the prints this catalog lacks could not be read");
                 return;
@@ -3974,6 +4135,7 @@ fn spawn_prints(running: Arc<Running>, device: DeviceId, connection: Connection)
         };
 
         running.prints_skipped.lock().insert(device, next);
+
         if wanted.is_empty() {
             return;
         }
@@ -3990,6 +4152,7 @@ fn spawn_work(running: Arc<Running>, device: DeviceId, connection: Connection, w
         let following = matches!(work, Work::Follow);
 
         worked(&running, device, &connection, work).await;
+
         if following {
             let _ = running.events.send(Event::Followed(device));
         }
@@ -4009,11 +4172,13 @@ async fn worked(running: &Arc<Running>, device: DeviceId, connection: &Connectio
 
             return;
         }
+
         Work::Consult { asked, answer } => {
             let _ = answer.send(consult(connection, asked).await);
 
             return;
         }
+
         Work::Export(asked) => {
             let staged = ExportStaged {
                 part: asked.part,
@@ -4033,21 +4198,26 @@ async fn worked(running: &Arc<Running>, device: DeviceId, connection: &Connectio
 
             return;
         }
+
         Work::Watch => {
             let still_watched = || running.still_watched(device);
 
             if let Err(error) = watch(connection, device, &running.mirrors, still_watched).await {
                 tracing::debug!(%error, "another device's zones could not be watched");
             }
+
             running.watching.lock().remove(&device);
+
             if still_watched() {
                 running.mirror_gone_quiet(device);
             } else {
                 running.watched.lock().remove(&device);
                 running.mirrors.write().remove(&device);
             }
+
             return;
         }
+
         Work::Fetch {
             recordings,
             asked: true,
@@ -4056,6 +4226,7 @@ async fn worked(running: &Arc<Running>, device: DeviceId, connection: &Connectio
             running.asked_again(&recordings).await;
             (recordings, true, answers)
         }
+
         Work::Fetch {
             recordings,
             asked: false,
@@ -4070,6 +4241,7 @@ async fn worked(running: &Arc<Running>, device: DeviceId, connection: &Connectio
             }
             (wanted, false, answers)
         }
+
         Work::Follow => match followed_songs(running, connection).await {
             Ok(recordings) => {
                 let recordings = running.not_failed_lately(recordings).await;
@@ -4079,6 +4251,7 @@ async fn worked(running: &Arc<Running>, device: DeviceId, connection: &Connectio
                 }
                 (recordings, false, None)
             }
+
             Err(error) => {
                 tracing::debug!(%error, "a device's songs could not be listed");
                 return;
@@ -4086,14 +4259,18 @@ async fn worked(running: &Arc<Running>, device: DeviceId, connection: &Connectio
         },
     };
     let mut left = recordings.into_iter();
+
     while let Some(recording) = left.next() {
         if connection.close_reason().is_some() || !running.transfers_allowed() {
             running.listed_waiting_as(&recording, device, TransferState::Failed);
+
             if let Some(answers) = &answers {
                 answers.told(&recording, FetchOutcome::Unreachable);
             }
+
             for unasked in left.by_ref() {
                 running.listed_waiting_as(&unasked, device, TransferState::Failed);
+
                 if let Some(answers) = &answers {
                     answers.told(&unasked, FetchOutcome::Unreachable);
                 }
@@ -4146,6 +4323,7 @@ async fn followed_songs(running: &Arc<Running>, connection: &Connection) -> Resu
                     missing.push(recording);
                 }
             }
+
             return Ok(missing);
         }
         Ok(wanted
@@ -4211,6 +4389,7 @@ async fn asked_back(running: &Arc<Running>, recording: &Recording) {
     let ledger = Arc::clone(&running.ledger);
     let catalog = Arc::clone(&running.catalog);
     let asked = recording.clone();
+
     if let Err(error) = blocking(move || ledger.lock().asked_back(catalog.as_ref(), &asked)).await {
         tracing::debug!(%error, "a song asked for could not answer its deletion everywhere");
     }
@@ -4298,11 +4477,13 @@ async fn fetch_claimed(
             refused_here = !matches!(landed, Ok(true));
             landed
         }
+
         Err(error) => Err(error),
     };
     let state = match landed {
         Ok(true) => TransferState::Landed,
         Ok(false) => TransferState::Failed,
+
         Err(error) => {
             tracing::warn!(%error, title = %recording.title, "a song could not be fetched from another device");
             TransferState::Failed
@@ -4312,6 +4493,7 @@ async fn fetch_claimed(
     if refused_here {
         running.failed(recording).await;
     }
+
     running.transfer(recording, device, |transfer| transfer.state = state);
     state == TransferState::Landed
 }
@@ -4340,7 +4522,7 @@ mod tests {
 
     use quinn::{ServerConfig, crypto::rustls::QuicServerConfig};
     use resonate_core::Mbid;
-    use rustls::{RootCertStore, crypto::ring::default_provider, version::TLS13};
+    use rustls::{RootCertStore, version::TLS13};
     use rustls_pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 
     use super::*;
@@ -4793,6 +4975,7 @@ mod tests {
 
             file.set_modified(old).expect("aged");
         }
+
         File::create(staging.join("fresh.part")).expect("a file");
 
         swept(&staging, A_PARTIAL_IS_SWEPT_AFTER);
@@ -4848,12 +5031,13 @@ mod tests {
 
         roots.add(certificate.der().clone()).expect("trusted");
 
-        let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
-            .with_protocol_versions(&[&TLS13])
-            .expect("TLS 1.3")
-            .with_no_client_auth()
-            .with_single_cert(vec![certificate.der().clone()], key)
-            .expect("a server configuration");
+        let mut tls =
+            rustls::ServerConfig::builder_with_provider(Arc::new(crate::quic::ring_provider()))
+                .with_protocol_versions(&[&TLS13])
+                .expect("TLS 1.3")
+                .with_no_client_auth()
+                .with_single_cert(vec![certificate.der().clone()], key)
+                .expect("a server configuration");
 
         tls.alpn_protocols = vec![SERVER_ALPN.to_vec()];
 
@@ -4869,6 +5053,7 @@ mod tests {
     fn accepting(server: Endpoint) -> JoinHandle<()> {
         tokio::spawn(async move {
             let mut held = Vec::new();
+
             while let Some(incoming) = server.accept().await {
                 if let Ok(connection) = incoming.await {
                     held.push(connection);
@@ -4948,6 +5133,7 @@ mod tests {
             if moved_on(false, 7, Some(7), &refused()) {
                 backoff.reset();
             }
+
             waits.push(backoff.next());
         }
 

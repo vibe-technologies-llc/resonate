@@ -15,7 +15,7 @@ use resonate_sync::{
         SERVER_ALPN, ToServer,
     },
 };
-use rustls::{RootCertStore, crypto::ring::default_provider, version::TLS13};
+use rustls::{RootCertStore, version::TLS13};
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::time::timeout;
 
@@ -40,7 +40,7 @@ fn client_trusting(certificate: CertificateDer<'static>) -> ClientConfig {
 
     roots.add(certificate).expect("a root");
 
-    let mut tls = rustls::ClientConfig::builder_with_provider(Arc::new(default_provider()))
+    let mut tls = rustls::ClientConfig::builder_with_provider(Arc::new(crate::ring_provider()))
         .with_protocol_versions(&[&TLS13])
         .expect("a version")
         .with_root_certificates(roots)

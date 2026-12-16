@@ -48,6 +48,7 @@ impl Conforming {
         if self.segment.is_none() {
             return interleaved;
         }
+
         self.conformed.clear();
         self.convert(interleaved);
         &self.conformed
@@ -101,6 +102,7 @@ impl Conforming {
             return;
         };
         let at_a_time = FRAMES_AT_A_TIME * segment.sounding_channels;
+
         for chunk in interleaved.chunks(at_a_time) {
             self.widened.clear();
             self.widened
@@ -115,6 +117,7 @@ impl Conforming {
                     remix.process(&self.widened, &mut self.remixed);
                     &self.remixed
                 }
+
                 None => &self.widened,
             };
             match &mut segment.resampler {
@@ -133,6 +136,7 @@ impl Conforming {
                     self.conformed
                         .extend(written.iter().map(|sample| *sample as f32));
                 }
+
                 None => self
                     .conformed
                     .extend(remixed.iter().map(|sample| *sample as f32)),
@@ -202,10 +206,12 @@ impl Walking {
                     samples: tail,
                 }))
             }
+
             DecodeStatus::Reformatted(sounding) => Ok(Some(Heard {
                 native: None,
                 samples: self.conforming.turn(sounding)?,
             })),
+
             DecodeStatus::Decoded => {
                 normalise(self.block.data(), &mut self.normalised);
 

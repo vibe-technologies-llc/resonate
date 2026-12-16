@@ -251,12 +251,12 @@ private struct FilterNamesReader: View {
                     guard !Task.isCancelled else { return }
                 }
                 let tracks = library.allTracks
-                let titles = library.albums.map(\.title)
+                let albums = library.albums
                 let read = await Task.detached(priority: .utility) {
                     FilterNames(
                         genres: FilterNames.distinct(tracks.map(\.genre)),
                         artists: FilterNames.distinct(tracks.map(\.artist)),
-                        albums: FilterNames.distinct(titles)
+                        albums: FilterNames.distinct(albums.map(\.title))
                     )
                 }.value
                 guard !Task.isCancelled else { return }
@@ -538,7 +538,7 @@ struct CollectionRow: View {
             }
             Spacer(minLength: 0)
             if disclosed {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
@@ -660,7 +660,7 @@ struct PlayableTrack: View {
     let play: () -> Void
 
     var body: some View {
-        let playingHere = current ?? (library.currentId == track.id)
+        let playingHere = current ?? library.isPlaying(track.id)
         Button(action: play) {
             HStack(spacing: 12) {
                 leading(playingHere)
@@ -742,6 +742,8 @@ struct StandardTrackMenus: ViewModifier {
 
 struct NowPlayingIndicator: View {
     @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
+    @Environment(\.liftedField) private var liftedField
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @ScaledMetric(relativeTo: .callout) private var height: CGFloat = 14
@@ -750,7 +752,7 @@ struct NowPlayingIndicator: View {
     var body: some View {
         PlayingBarsLayers(
             features: library.features,
-            following: phase == .active && library.transport == .playing && !reduceMotion,
+            following: phase == .active && library.transport == .playing && !reduceMotion && (liftedField || !navigation.nowPlaying),
             calm: reduceMotion,
             ink: ink
         )

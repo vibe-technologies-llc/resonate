@@ -154,6 +154,7 @@ pub fn written(jar: &Path, cookies: &[Cookie]) -> Result<()> {
 
     let placement = match placed {
         Ok(placement) => placement,
+
         Err(error) => {
             let _ = fs::remove_file(&staged);
 

@@ -80,6 +80,7 @@ fn named(url: &str) -> Option<&str> {
     if let Some(name) = rest.strip_prefix(FILE_PAGE) {
         return name.split(['?', '#']).next();
     }
+
     if let Some(name) = rest.strip_prefix(SCALED) {
         return name.split(['?', '#']).next();
     }

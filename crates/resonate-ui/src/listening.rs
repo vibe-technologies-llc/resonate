@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{Context, Image, ImageFormat, Task};
+use gpui::{Context, Image, ImageFormat, ScrollHandle, Task, point, px};
 use resonate_core::folded_letters;
 use resonate_listen::{
     Error as ListenError, Heard, Hearing, Listener, Listening, PictureFormat, Recognisers,
@@ -116,13 +116,16 @@ fn then(purpose: Purpose, answer: Answer, standing: Option<&Heard>) -> Then {
         {
             Then::KeepWhatWasNamed
         }
+
         (_, Answer::Named(heard)) => Then::Tell(heard),
         (Purpose::Following, Answer::Missed | Answer::Fell(_)) => Then::KeepWhatWasNamed,
+
         (Purpose::Naming { nth }, Answer::Missed | Answer::Fell(ListenError::NothingHeard))
             if nth < TRIES_ON_A_MISS =>
         {
             Then::ListenAgain { nth: nth + 1 }
         }
+
         (Purpose::Naming { .. }, Answer::Missed) => Then::Settle(Stage::Unknown),
         (Purpose::Naming { .. }, Answer::Fell(error)) => Then::Settle(stage_after(&error)),
     }
@@ -162,10 +165,12 @@ pub(crate) struct ListenModel {
     stage: Stage,
     heard: Vec<Found>,
     microphones: Vec<(String, String)>,
+    microphones_scroll: ScrollHandle,
     looked_for_microphones: bool,
     microphones_read: bool,
     keeps_listening: bool,
     following: Following,
+    open: bool,
     running: Task<()>,
     ticking: Task<()>,
     listing: Task<()>,
@@ -180,14 +185,42 @@ impl ListenModel {
             stage: Stage::Idle,
             heard: Vec::new(),
             microphones: Vec::new(),
+            microphones_scroll: ScrollHandle::new(),
             looked_for_microphones: false,
             microphones_read: false,
             keeps_listening: false,
             following: Following::Off,
+            open: false,
             running: Task::ready(()),
             ticking: Task::ready(()),
             listing: Task::ready(()),
         }
+    }
+
+    pub(crate) const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    pub(crate) const fn open(&mut self) {
+        self.open = true;
+    }
+
+    pub(crate) fn close(&mut self) {
+        self.open = false;
+        self.rewind_the_microphones();
+    }
+
+    pub(crate) fn microphones_scroll(&self) -> &ScrollHandle {
+        &self.microphones_scroll
+    }
+
+    fn rewind_the_microphones(&self) {
+        self.microphones_scroll.set_offset(point(px(0.0), px(0.0)));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("listen-microphones", self.microphones_scroll.clone())]
     }
 
     pub(crate) fn stage(&self) -> Stage {
@@ -243,11 +276,20 @@ impl ListenModel {
         self.listing = Task::ready(());
     }
 
+    #[cfg(test)]
+    pub(crate) fn heard_in_run(&mut self, heard: Heard, cx: &mut Context<Self>) {
+        self.landed(heard, cx);
+    }
+
     pub(crate) const fn is_listening(&self) -> bool {
         matches!(self.stage, Stage::Recording { .. } | Stage::Asking)
     }
 
     pub(crate) fn choose(&mut self, from: Listening, cx: &mut Context<Self>) {
+        if !from.is_a_microphone() {
+            self.rewind_the_microphones();
+        }
+
         self.from = from;
         cx.notify();
     }
@@ -259,11 +301,13 @@ impl ListenModel {
 
     pub(crate) fn keep_listening(&mut self, keeps: bool, cx: &mut Context<Self>) {
         self.keeps_listening = keeps;
+
         if !keeps {
             self.stop_following();
         } else if matches!(self.stage, Stage::Found(_) | Stage::Unknown) {
             self.follow_after(FOLLOWED_EVERY, cx);
         }
+
         cx.notify();
     }
 
@@ -278,6 +322,7 @@ impl ListenModel {
         self.listing = cx.spawn(async move |this, cx| {
             let found = match found.await {
                 Ok(found) => found,
+
                 Err(error) => {
                     tracing::debug!(%error, "the microphones could not be listed");
                     return;
@@ -298,18 +343,21 @@ impl ListenModel {
         if self.is_listening() {
             return;
         }
+
         if !online {
             self.stop_following();
             self.stage = Stage::Offline;
             cx.notify();
             return;
         }
+
         if self.listens.recognisers.is_empty() {
             self.stop_following();
             self.stage = Stage::NoService;
             cx.notify();
             return;
         }
+
         self.stop_following();
         self.record_and_ask(Purpose::Naming { nth: 1 }, cx);
     }
@@ -327,6 +375,7 @@ impl ListenModel {
                     nth,
                 };
             }
+
             Purpose::Following => {
                 self.following = Following::Listening {
                     hearing: Arc::clone(&hearing),
@@ -345,6 +394,7 @@ impl ListenModel {
         self.running = cx.spawn(async move |this, cx| {
             let clip = match recorded.await {
                 Ok(clip) => clip,
+
                 Err(error) => {
                     let _ = this.update(cx, |this, cx| {
                         this.answered(purpose, Answer::Fell(error), cx);
@@ -385,21 +435,26 @@ impl ListenModel {
 
         match then(purpose, answer, standing.as_deref()) {
             Then::Tell(heard) => self.landed(heard, cx),
+
             Then::ListenAgain { nth } => {
                 if online(cx) {
                     self.record_and_ask(Purpose::Naming { nth }, cx);
                     return;
                 }
+
                 self.stage = Stage::Offline;
             }
+
             Then::Settle(stage) => self.stage = stage,
             Then::KeepWhatWasNamed => {}
         }
+
         if matches!(self.stage, Stage::Found(_) | Stage::Unknown) && self.keeps_listening {
             self.follow_after(FOLLOWED_EVERY, cx);
         } else {
             self.following = Following::Off;
         }
+
         cx.notify();
     }
 
@@ -414,6 +469,7 @@ impl ListenModel {
                     cx.notify();
                     return;
                 }
+
                 this.record_and_ask(Purpose::Following, cx);
             });
         });
@@ -423,9 +479,11 @@ impl ListenModel {
         if let Following::Listening { hearing } = &self.following {
             hearing.stop();
         }
+
         if !matches!(self.following, Following::Off) {
             self.running = Task::ready(());
         }
+
         self.following = Following::Off;
     }
 
@@ -433,11 +491,14 @@ impl ListenModel {
         if let Stage::Recording { hearing, .. } = &self.stage {
             hearing.stop();
         }
+
         self.stop_following();
+
         if self.is_listening() {
             self.running = Task::ready(());
             self.stage = Stage::Idle;
         }
+
         cx.notify();
     }
 
@@ -455,6 +516,7 @@ impl ListenModel {
                     }
                     moving
                 });
+
                 if !matches!(moving, Ok(true)) {
                     return;
                 }
@@ -467,8 +529,8 @@ impl ListenModel {
 
         let picture = heard.picture.as_ref().map(|picture| {
             let format = match picture.format {
-                PictureFormat::Jpeg => ImageFormat::Jpeg,
-                PictureFormat::Png => ImageFormat::Png,
+                PictureFormat::Jpeg => ImageFormat::JPEG,
+                PictureFormat::Png => ImageFormat::PNG,
             };
             Arc::new(Image::from_bytes(format, picture.bytes.clone()))
         });
@@ -498,14 +560,17 @@ fn noted(error: &ListenError) {
         | ListenError::OnlyDropsHeard { .. } => {
             tracing::warn!(%error, "nothing could be listened to");
         }
+
         #[cfg(any(windows, target_os = "macos"))]
         ListenError::NoSuchMicrophone { .. } => {
             tracing::warn!(%error, "the microphone chosen is not on this machine");
         }
+
         #[cfg(target_os = "macos")]
         ListenError::DesktopUnheard => {
             tracing::warn!(%error, "the desktop was asked for on a macOS older than 14.2, which cannot tap it");
         }
+
         ListenError::Unreachable { .. }
         | ListenError::Refused { .. }
         | ListenError::Unreadable { .. }
@@ -513,6 +578,7 @@ fn noted(error: &ListenError) {
         | ListenError::Unsigned { .. } => {
             tracing::warn!(%error, "what was heard could not be named");
         }
+
         ListenError::Stopped | ListenError::NothingHeard => {}
     }
 }

@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, sync::Arc, time::SystemTime};
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, ScrollHandle, SharedString, Stateful, Task,
-    div, prelude::*, px, rgb,
+    div, prelude::*, px, rems, rgb,
 };
 use resonate_core::{Calendar, MediaLocation};
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
@@ -21,7 +21,7 @@ use crate::{
     theme,
     views::{
         hint::Names,
-        kit::{self, Casts as _, EndsInAnEllipsis as _, Press, Tone},
+        kit::{self, Casts as _, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         listing,
         mosaic::{self, Mosaic},
         pointed::{self, LitUnderThePointer as _},
@@ -114,6 +114,11 @@ pub(super) enum MixPage {
 }
 
 impl ExplorePane {
+    #[cfg(test)]
+    pub(super) fn opened_scroll(&self) -> ScrollHandle {
+        self.opened_scroll.clone()
+    }
+
     pub(super) fn opened_playlist(&self) -> Option<&str> {
         self.opened_playlist.as_deref()
     }
@@ -128,6 +133,7 @@ impl ExplorePane {
 
     pub(super) fn toggle_mix_mode(&mut self) {
         self.mix_mode = !self.mix_mode;
+
         if !self.mix_mode {
             self.mix_task = None;
         }
@@ -157,6 +163,7 @@ impl SuggestionsPane {
         if self.explore.blueprints_key == Some((day, revision)) {
             return;
         }
+
         self.explore.blueprints_key = Some((day, revision));
 
         let library = Arc::clone(&self.catalog);
@@ -166,6 +173,7 @@ impl SuggestionsPane {
                 .background_executor()
                 .spawn(async move { library.explore_blueprints() })
                 .await;
+
             if let Ok(blueprints) = read {
                 let _ = this.update(cx, |this, cx| {
                     this.explore.blueprints = blueprints.into();
@@ -202,9 +210,11 @@ impl SuggestionsPane {
         let sources = request.sources.clone();
 
         self.explore.playlists_asked = Some(request);
+
         if refresh || !matches!(self.explore.playlists_page, PlaylistsPage::Ready(_)) {
             self.explore.playlists_page = PlaylistsPage::Loading;
         }
+
         self.explore.playlists_task = Some(cx.spawn(async move |this, cx| {
             let page = cx
                 .background_executor()
@@ -213,6 +223,7 @@ impl SuggestionsPane {
             let _ = this.update(cx, |this, cx| {
                 this.explore.playlists_page = match page {
                     Ok(found) => PlaylistsPage::Ready(Arc::new(found)),
+
                     Err(error) => {
                         tracing::warn!(%error, "the explore playlists could not be read");
                         PlaylistsPage::Failed
@@ -248,9 +259,11 @@ impl SuggestionsPane {
         let sources = request.sources.clone();
 
         self.explore.mix_asked = Some(request);
+
         if refresh || !matches!(self.explore.mix_page, MixPage::Ready(_)) {
             self.explore.mix_page = MixPage::Loading;
         }
+
         self.explore.mix_task = Some(cx.spawn(async move |this, cx| {
             let page = cx
                 .background_executor()
@@ -259,6 +272,7 @@ impl SuggestionsPane {
             let _ = this.update(cx, |this, cx| {
                 this.explore.mix_page = match page {
                     Ok(found) => MixPage::Ready(Arc::new(found)),
+
                     Err(error) => {
                         tracing::warn!(%error, "mix explore suggestions could not be read");
                         MixPage::Failed
@@ -357,6 +371,7 @@ impl RootView {
                     .cloned()
                     .collect()
             }
+
             _ => Vec::new(),
         };
         (page, offers)
@@ -386,16 +401,19 @@ impl RootView {
                 false,
                 false,
             ),
+
             MixPage::Ready(found) if count == 0 && found.failed > 0 => {
                 (words::suggestions::explore_failed().to_owned(), true, false)
             }
+
             MixPage::Ready(_) if count == 0 => {
                 (words::suggestions::explore_empty().to_owned(), false, true)
             }
+
             MixPage::Ready(_) => (words::suggestions::explore_mix_active(count), false, true),
         };
         let mut bar = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_between()
@@ -404,7 +422,7 @@ impl RootView {
             .pb_2()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(icons::icon(
@@ -465,7 +483,8 @@ impl RootView {
         });
         let cover = framed_cover(art, theme::row_cover());
         let title = SharedString::from(offer.song.title.clone());
-        let artist = SharedString::from(offer.song.artist.clone().unwrap_or_default());
+        let artist = SharedString::from(offer.song.artist_line().unwrap_or_default());
+        let album = SharedString::from(offer.song.album.clone().unwrap_or_default());
         let badge = SharedString::from(words::suggestions::explore_suggested_badge(
             offer.service.as_str(),
         ));
@@ -483,7 +502,7 @@ impl RootView {
             .hover(|entry| entry.bg(rgb(theme::hover())))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .justify_center()
@@ -503,6 +522,9 @@ impl RootView {
             .child(listing::artist_cell(
                 div().truncate().ends_in_an_ellipsis().child(artist),
             ))
+            .when(fitted.album, |entry| {
+                entry.child(listing::album_cell(album))
+            })
             .when(fitted.format, |entry| {
                 entry.child(
                     div()
@@ -513,13 +535,10 @@ impl RootView {
                         .child(kit::figure(badge).text_color(rgb(theme::accent()))),
                 )
             })
-            .when(fitted.heard, |entry| {
-                entry.child(listing::heard(0, None, self.drawn_at()))
-            })
             .child(listing::length_cell(SharedString::from(length)))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .gap_1()
@@ -588,7 +607,7 @@ impl RootView {
         });
 
         let mut heading = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_between()
@@ -621,6 +640,7 @@ impl RootView {
             PlaylistsPage::Offline => {
                 shelf = shelf.child(kit::figure(words::suggestions::explore_offline()));
             }
+
             PlaylistsPage::Loading => {
                 if !blueprints.is_empty() {
                     let cards: Vec<AnyElement> = blueprints
@@ -634,7 +654,7 @@ impl RootView {
 
                     shelf = shelf.child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_wrap()
                             .content_start()
                             .gap(px(theme::grid_gap()))
@@ -644,11 +664,13 @@ impl RootView {
                     shelf = shelf.child(kit::figure(words::suggestions::explore_loading()));
                 }
             }
+
             PlaylistsPage::Failed => {
                 shelf = shelf
                     .child(kit::figure(words::suggestions::explore_failed()))
                     .child(self.explore_retry(cx));
             }
+
             PlaylistsPage::Ready(found) => {
                 if found.services == 0 {
                     shelf = shelf.child(kit::figure(words::suggestions::explore_no_services()));
@@ -666,7 +688,7 @@ impl RootView {
 
                         shelf = shelf.child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .flex_wrap()
                                 .content_start()
                                 .gap(px(theme::grid_gap()))
@@ -825,6 +847,7 @@ impl RootView {
 
         let mut rows = div()
             .id("explore-playlist-rows")
+            .debug_selector(|| "explore-playlist-rows".to_owned())
             .flex()
             .flex_col()
             .flex_1()
@@ -897,8 +920,8 @@ impl RootView {
                         div()
                             .absolute()
                             .top_1()
-                            .right_1()
-                            .flex()
+                            .inset_at_the_end(rems(0.25))
+                            .flex_in_reading_order()
                             .rounded_md()
                             .bg(kit::cover_veil())
                             .opacity(0.0)
@@ -923,7 +946,7 @@ impl RootView {
                         )
                         .absolute()
                         .bottom_2()
-                        .right_2()
+                        .inset_at_the_end(rems(0.5))
                         .opacity(0.0)
                         .group_hover(EXPLORE_CARD, |mark| mark.opacity(1.0))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -1034,7 +1057,8 @@ impl RootView {
         });
         let cover = framed_cover(art, theme::row_cover());
         let title = SharedString::from(offer.song.title.clone());
-        let artist = SharedString::from(offer.song.artist.clone().unwrap_or_default());
+        let artist = SharedString::from(offer.song.artist_line().unwrap_or_default());
+        let album = SharedString::from(offer.song.album.clone().unwrap_or_default());
         let source = SharedString::from(offer.service.clone());
         let length = offer.song.length.map(format::spanned).unwrap_or_default();
         let offers = all_offers.to_vec();
@@ -1059,6 +1083,9 @@ impl RootView {
             .child(listing::artist_cell(
                 div().truncate().ends_in_an_ellipsis().child(artist),
             ))
+            .when(fitted.album, |entry| {
+                entry.child(listing::album_cell(album))
+            })
             .when(fitted.format, |entry| {
                 entry.child(
                     div()
@@ -1193,7 +1220,7 @@ impl RootView {
 
         let catalog = self.library.read(cx).catalog();
         let cache = self.suggestions.read(cx).explore.cache();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
         let upcoming_len = queued.rows.len().saturating_sub(position + 1);
 
         cx.spawn(async move |this, cx| {
@@ -1219,6 +1246,7 @@ impl RootView {
                     );
                     return;
                 }
+
                 this.server
                     .update(cx, |server, _| server.remember_explored(&fresh));
 
@@ -1241,7 +1269,7 @@ impl RootView {
                         .min(current_queue.rows.len() + inserted);
                     let item = QueueItem::whole(minting.mint(), offer.location);
 
-                    this.act_on_the_zone(zone, |this| {
+                    this.act_on_the_zone(zone, cx, |this, cx| {
                         this.send(
                             Command::Insert {
                                 items: vec![item],
@@ -1253,6 +1281,7 @@ impl RootView {
                     });
                     inserted += 1;
                 }
+
                 if inserted > 0 {
                     this.report(
                         Notice::Done(words::queue::mixed_in_suggestions(inserted)),

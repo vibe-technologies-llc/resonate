@@ -113,25 +113,31 @@ pub fn line_of(state: &PlayerState, billed: &str, typing: &str) -> String {
         line.push_str("  ");
         line.push_str(words::readout::shuffle());
     }
+
     match state.repeat {
         RepeatMode::Off => {}
+
         RepeatMode::Queue => {
             line.push_str("  ");
             line.push_str(words::readout::repeat_queue());
         }
+
         RepeatMode::Track => {
             line.push_str("  ");
             line.push_str(words::readout::repeat_track());
         }
     }
+
     if let Some(asleep) = state.sleeping {
         line.push_str("  ");
         line.push_str(&sleeping(asleep));
     }
+
     if !billed.is_empty() {
         line.push_str("  ");
         line.push_str(&on_one_line(billed));
     }
+
     if !typing.is_empty() {
         line.push_str("  > ");
         line.push_str(&on_one_line(typing));
@@ -182,9 +188,11 @@ fn within(line: &str, columns: usize) -> String {
         if taken + width > room {
             break;
         }
+
         taken += width;
         kept.push(letter);
     }
+
     kept.push(CUT_SHORT);
     kept
 }
@@ -240,6 +248,7 @@ mod tests {
                 source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
                 position: Frames::from_duration(Duration::from_secs(at_seconds), rate),
                 duration: Some(Frames::from_duration(Duration::from_secs(of_seconds), rate)),
+                looped: None,
             }),
             volume: Volume::new(0.8).expect("a volume"),
             ..PlayerState::default()

@@ -82,6 +82,7 @@ impl Renamed {
         {
             self.lost_through = Some(self.lost_through.map_or(lost.at, |was| was.max(lost.at)));
         }
+
         self.held.push_back(Retitled { at, track, added });
     }
 
@@ -89,6 +90,7 @@ impl Renamed {
         if then.still_holds_at(now) {
             return NamesMoved::Nothing;
         }
+
         if !then.written_here_alone_until(now)
             || self.lost_through.is_some_and(|lost| lost > then.named)
         {

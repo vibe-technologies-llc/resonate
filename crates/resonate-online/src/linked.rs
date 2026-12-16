@@ -20,6 +20,7 @@ pub(crate) fn named_at(client: &Client, link: &SongLink) -> Result<Option<LinkNa
     match link {
         SongLink::MusicBrainz(_) => Ok(None),
         SongLink::Deezer(track) => deezer::track_named(client, *track),
+
         SongLink::Elsewhere(_) => {
             let Some(page) = link
                 .page()
@@ -51,6 +52,7 @@ pub(crate) fn album_named_at(client: &Client, link: &AlbumLink) -> Result<Option
             None,
             deezer::album_named(client, *album)?,
         )),
+
         AlbumLink::Elsewhere(_) => {
             let Some(page) = link.page().filter(|page| page.starts_with(ALBUM_PAGES)) else {
                 return Ok(None);
@@ -137,6 +139,7 @@ impl Song {
     fn named_after(self, twin: Result<Option<LinkNames>>) -> Option<LinkNames> {
         let twin = match twin {
             Ok(twin) => twin,
+
             Err(error) => {
                 tracing::warn!(%error, "the song.link Deezer twin could not be read");
                 None
@@ -157,6 +160,7 @@ impl Song {
                     isrcs.push(isrc);
                 }
             }
+
             length = length.or(twin.length);
             title = title.or(twin.title);
             artist = artist.or(twin.artist);

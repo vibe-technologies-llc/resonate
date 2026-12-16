@@ -8,13 +8,17 @@ use crate::Sleeping;
 impl Engine {
     pub(super) fn doze(&mut self) {
         self.fade_toward_sleep();
+
         if !self.sleep.is_some_and(Sleeping::is_out) {
             return;
         }
+
         self.sleep = None;
+
         if self.track.is_none() && self.opening.is_none() {
             return;
         }
+
         if let Err(error) = self.pause() {
             tracing::warn!(%error, "the sleep timer could not pause the transport");
         }
@@ -90,6 +94,7 @@ impl Engine {
         {
             return;
         }
+
         output.sleep_fading = true;
         output
             .producer
@@ -103,6 +108,7 @@ impl Engine {
         {
             return;
         }
+
         self.lift_the_sleep_fade();
     }
 
@@ -114,6 +120,7 @@ impl Engine {
 
         output.sleep_fading = false;
         output.sleep_lifted = Some(Instant::now());
+
         if playing {
             output.producer.fade_in(output.fade());
         }

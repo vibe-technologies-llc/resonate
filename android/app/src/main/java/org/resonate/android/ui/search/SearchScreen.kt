@@ -1,7 +1,5 @@
 package org.resonate.android.ui.search
 
-import org.resonate.android.ui.components.LocalSheets
-import androidx.compose.material.icons.rounded.Hearing
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,14 +21,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,9 +36,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -56,8 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -68,23 +60,138 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
+import org.resonate.android.nativecore.AlbumHit
+import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.SavedSearch
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.LocalPageBottomPadding
+import org.resonate.android.ui.components.LocalSheets
+import org.resonate.android.ui.components.Selection
 import org.resonate.android.ui.components.SettingsAction
+import org.resonate.android.ui.components.Sheets
+import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongSelectionBar
 import org.resonate.android.ui.components.rememberSelection
-import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 
 val ContentWidth = 840.dp
 
-private const val CROWDED_FONT_SCALE = 1.5f
+data class SearchState(
+    val typed: String,
+    val library: LibraryShown,
+    val scope: LibraryScope,
+    val playing: ULong?,
+    val recent: List<String>,
+    val online: Boolean,
+    val onlineTop: OnlineTop? = null,
+    val loadingMoreSongs: Boolean = false,
+    val onlinePage: Boolean = false,
+)
+
+interface SearchPresses {
+    fun clearSearch()
+
+    fun submitSearch()
+
+    fun listen()
+
+    fun search(query: String)
+
+    fun forgetSearch(query: String)
+
+    fun forgetAllSearches()
+
+    fun turnOnline()
+
+    fun retryLibrary()
+
+    fun chooseScope(scope: LibraryScope)
+
+    fun playSearch(songs: List<Track>, index: Int)
+
+    fun moreSearchSongs()
+
+    fun saveSearch(name: String, search: SavedSearch)
+
+    fun openSearchAlbum(album: AlbumHit)
+
+    fun openSearchArtist(artist: ArtistHit)
+
+    fun openBrowse(screen: Screen)
+
+    fun songOptions(song: Track)
+
+    fun joinInvitation(link: String)
+
+    fun retryOnline()
+
+    fun openOnline(view: OnlineView)
+
+    fun actOnline(song: SearchSong)
+}
+
+private class ModelSearchPresses(
+    private val model: SearchViewModel,
+    private val navigator: Navigator,
+    private val sheets: Sheets,
+    private val act: (SearchSong) -> Unit,
+) : SearchPresses {
+    override fun clearSearch() = model.clear()
+
+    override fun submitSearch() = model.submit()
+
+    override fun listen() = sheets.listen()
+
+    override fun search(query: String) = model.search(query)
+
+    override fun forgetSearch(query: String) = model.forget(query)
+
+    override fun forgetAllSearches() = model.forgetAll()
+
+    override fun turnOnline() = model.turnOnline()
+
+    override fun retryLibrary() = model.retryLibrary()
+
+    override fun chooseScope(scope: LibraryScope) = model.choose(scope)
+
+    override fun playSearch(songs: List<Track>, index: Int) = model.play(songs, index)
+
+    override fun moreSearchSongs() = model.moreSongs()
+
+    override fun saveSearch(name: String, search: SavedSearch) = model.saveSearch(name, search)
+
+    override fun openSearchAlbum(album: AlbumHit) {
+        model.keep()
+        navigator.open(Screen.Album(album.key, album.title, album.artist, album.artworkTrack))
+    }
+
+    override fun openSearchArtist(artist: ArtistHit) {
+        model.keep()
+        navigator.open(Screen.Artist(artist.name, artist.artworkTrack))
+    }
+
+    override fun openBrowse(screen: Screen) = navigator.open(screen)
+
+    override fun songOptions(song: Track) = sheets.song(song)
+
+    override fun joinInvitation(link: String) = model.join(link)
+
+    override fun retryOnline() = model.retryOnline()
+
+    override fun openOnline(view: OnlineView) = model.open(view)
+
+    override fun actOnline(song: SearchSong) = act(song)
+}
 
 @Composable
 fun SearchScreen() {
     val model = resonateViewModel { SearchViewModel(it) }
+    val navigator = LocalNavigator.current
+    val sheets = LocalSheets.current
     val trail by model.trail.collectAsStateWithLifecycle()
     val typed by model.typed.collectAsStateWithLifecycle()
     val onlinePage = trail.nested || isOnlineLink(typed)
@@ -103,49 +210,60 @@ fun SearchScreen() {
             focus.clearFocus()
         }
     }
-    val footer = LocalPageBottomPadding.current
     val library by model.libraryShown.collectAsStateWithLifecycle()
     val chosen by model.scope.collectAsStateWithLifecycle()
+    val playing by model.playing.collectAsStateWithLifecycle()
+    val recent by model.recent.collectAsStateWithLifecycle()
+    val online by model.online.collectAsStateWithLifecycle()
+    val onlineFound by model.onlineTop.collectAsStateWithLifecycle()
+    val loadingMoreSongs by model.loadingMoreSongs.collectAsStateWithLifecycle()
     val songs = (library as? LibraryShown.Answered)?.let { shownSongs(chosen, it.answer.found) }.orEmpty()
     val selection = rememberSelection<ULong>()
-    LaunchedEffect(songs) { selection.retain(songs.map { it.id }) }
+    LaunchedEffect(songs) { selection.retain(songs) { it.id } }
     LaunchedEffect(onlinePage) { if (onlinePage) selection.clear() }
     BackHandler(enabled = trail.nested) { model.back() }
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-        topBar = {
-            if (selection.active) {
-                SongSelectionBar(
-                    tracks = selection.picked(songs) { it.id },
-                    onSelectAll = { selection.selectAll(songs.map { it.id }) },
-                    onClose = selection::clear,
-                )
-            } else {
-                SearchHeader(model)
-            }
-        },
-    ) { padding ->
-        AnimatedContent(
-            onlinePage,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
-            label = "search-place",
-            modifier = Modifier.fillMaxSize(),
-        ) { shown ->
-            val content = PaddingValues(top = padding.calculateTopPadding(), bottom = footer + 16.dp)
-            if (shown) {
-                OnlineResults(
-                    model = model,
-                    scroll = onlineScroll,
-                    padding = content,
-                    act = { acting = it },
-                )
-            } else {
-                LibraryResults(model, libraryGrid, content, selection, act = { acting = it })
-            }
+    val presses =
+        remember(model, navigator, sheets) {
+            ModelSearchPresses(model, navigator, sheets, act = { acting = it })
         }
-    }
+
+    SearchPage(
+        SearchState(
+            typed = typed,
+            library = library,
+            scope = chosen,
+            playing = playing,
+            recent = recent,
+            online = online,
+            onlineTop = onlineFound,
+            loadingMoreSongs = loadingMoreSongs,
+            onlinePage = onlinePage,
+        ),
+        field = model.field,
+        listState = libraryGrid,
+        selection = selection,
+        presses = presses,
+        selectionBar =
+            if (!selection.active) null
+            else {
+                {
+                    SongSelectionBar(
+                        tracks = selection.picked(songs) { it.id },
+                        onSelectAll = { selection.selectAll(songs.map { it.id }) },
+                        onClose = selection::clear,
+                    )
+                }
+            },
+        downloadCard = { DownloadCard(model.downloads) },
+        onlineContent = { content ->
+            OnlineResults(
+                model = model,
+                scroll = onlineScroll,
+                padding = content,
+                act = { acting = it },
+            )
+        },
+    )
 
     acting?.let { song ->
         OnlineSongSheet(
@@ -173,10 +291,52 @@ fun SearchScreen() {
 }
 
 @Composable
-private fun SearchHeader(model: SearchViewModel) {
-    val navigator = LocalNavigator.current
-    val library by model.libraryShown.collectAsStateWithLifecycle()
-    val busy = (library as? LibraryShown.Answered)?.asking == true
+fun SearchPage(
+    state: SearchState,
+    field: TextFieldState,
+    listState: LazyListState,
+    selection: Selection<ULong>,
+    presses: SearchPresses,
+    selectionBar: (@Composable () -> Unit)? = null,
+    downloadCard: @Composable () -> Unit = {},
+    onlineContent: @Composable (PaddingValues) -> Unit = {},
+) {
+    val footer = LocalPageBottomPadding.current
+    val busy = (state.library as? LibraryShown.Answered)?.asking == true
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+        topBar = {
+            if (selectionBar != null) {
+                selectionBar()
+            } else {
+                SearchHeader(field, state.typed, busy, presses)
+            }
+        },
+    ) { padding ->
+        AnimatedContent(
+            state.onlinePage,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
+            label = "search-place",
+            modifier = Modifier.fillMaxSize(),
+        ) { shown ->
+            val content = PaddingValues(top = padding.calculateTopPadding(), bottom = footer + 16.dp)
+            if (shown) {
+                onlineContent(content)
+            } else {
+                LibraryResults(state, listState, content, selection, presses, downloadCard)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchHeader(
+    field: TextFieldState,
+    typed: String,
+    busy: Boolean,
+    presses: SearchPresses,
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -193,9 +353,9 @@ private fun SearchHeader(model: SearchViewModel) {
                     Modifier.padding(start = Sizes.gutter, end = 4.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SearchField(model, Modifier.weight(1f))
+                    SearchField(field, typed, presses::clearSearch, presses::submitSearch, Modifier.weight(1f))
                     IconButton(
-                        onClick = LocalSheets.current::listen,
+                        onClick = presses::listen,
                         modifier = Modifier.testTag("listen"),
                     ) {
                         Icon(
@@ -216,12 +376,17 @@ private fun SearchHeader(model: SearchViewModel) {
 }
 
 @Composable
-private fun SearchField(model: SearchViewModel, modifier: Modifier) {
-    val typed by model.typed.collectAsStateWithLifecycle()
+private fun SearchField(
+    field: TextFieldState,
+    typed: String,
+    onClear: () -> Unit,
+    onSubmit: () -> Unit,
+    modifier: Modifier,
+) {
     val keyboard = LocalSoftwareKeyboardController.current
     val scheme = MaterialTheme.colorScheme
     TextField(
-        state = model.field,
+        state = field,
         modifier = modifier.heightIn(min = 56.dp).testTag("search-field"),
         placeholder = {
             Text(
@@ -232,9 +397,9 @@ private fun SearchField(model: SearchViewModel, modifier: Modifier) {
         },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
         trailingIcon =
-            if (typed.isNotEmpty() || model.field.text.isNotEmpty()) {
+            if (typed.isNotEmpty() || field.text.isNotEmpty()) {
                 {
-                    IconButton(onClick = model::clear, modifier = Modifier.testTag("search-clear")) {
+                    IconButton(onClick = onClear, modifier = Modifier.testTag("search-clear")) {
                         Icon(
                             Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.search_clear),
@@ -259,7 +424,7 @@ private fun SearchField(model: SearchViewModel, modifier: Modifier) {
                 imeAction = ImeAction.Search,
             ),
         onKeyboardAction = {
-            model.submit()
+            onSubmit()
             keyboard?.hide()
         },
     )

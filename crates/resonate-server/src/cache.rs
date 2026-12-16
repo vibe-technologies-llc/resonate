@@ -115,6 +115,7 @@ impl Shared {
             if let Some(evicted) = state.kept.remove(&oldest) {
                 state.bytes -= evicted.bytes;
             }
+
             if let Err(error) = fs::remove_file(self.kept_path(oldest)) {
                 tracing::warn!(track = oldest, %error, "an evicted track could not be removed");
             }
@@ -145,14 +146,17 @@ impl Cache {
 
                     found.push((id, metadata.len(), modified));
                 }
+
                 Some(Name::Filling(pid)) if writer_of(&path, pid) == Writer::Gone => {
                     if let Err(error) = fs::remove_file(&path) {
                         tracing::warn!(path = %path.display(), %error, "a stale cache fill could not be removed");
                     }
                 }
+
                 Some(Name::Filling(_)) | None => {}
             }
         }
+
         found.sort_by_key(|(_, _, modified)| *modified);
 
         let mut state = State::default();
@@ -197,6 +201,7 @@ impl Cache {
                 let _ = file.set_modified(SystemTime::now());
                 Some(Hit { file, bytes })
             }
+
             Err(error) => {
                 tracing::warn!(track = id, %error, "a cached track could not be opened");
                 state.kept.remove(&id);
@@ -210,8 +215,10 @@ impl Cache {
         if length.is_some_and(|length| length > self.0.one_track_at_most()) {
             return None;
         }
+
         {
             let mut state = self.0.state.lock();
+
             if state.kept.contains_key(&id) || !state.filling.insert(id) {
                 return None;
             }
@@ -227,6 +234,7 @@ impl Cache {
                 reserved: 0,
                 committed: false,
             }),
+
             Err(error) => {
                 tracing::warn!(track = id, %error, "a track could not be staged for the cache");
                 self.0.state.lock().filling.remove(&id);
@@ -252,14 +260,17 @@ impl Fill {
         if self.reserved + size > shared.one_track_at_most() {
             return Err(io::Error::from(io::ErrorKind::StorageFull));
         }
+
         {
             let mut state = shared.state.lock();
 
             if !shared.made_room_for(&mut state, size) {
                 return Err(io::Error::from(io::ErrorKind::StorageFull));
             }
+
             state.bytes += size;
         }
+
         self.reserved += size;
 
         let mut file = self.held.file();
@@ -296,6 +307,7 @@ impl Drop for Fill {
         if self.committed {
             return;
         }
+
         if let Err(error) = fs::remove_file(&self.part) {
             tracing::warn!(path = %self.part.display(), %error, "an abandoned cache fill could not be removed");
         }

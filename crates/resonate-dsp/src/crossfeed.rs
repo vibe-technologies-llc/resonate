@@ -122,6 +122,7 @@ impl Processor for Crossfeeder {
                 actual: spec.channel_count(),
             });
         }
+
         if let Some(feed) = self.crossfeed.feed() {
             let cross_over_direct = 10_f64.powf(-feed.level_db / 20.0);
 
@@ -141,6 +142,7 @@ impl Processor for Crossfeeder {
         for side in &mut self.sides {
             side.clear();
         }
+
         self.head = 0;
     }
 
@@ -330,6 +332,7 @@ mod tests {
     fn off_is_transparent_and_names_round_trip() {
         assert!(Crossfeeder::new(Crossfeed::Off).is_transparent());
         assert!(!Crossfeeder::new(Crossfeed::Light).is_transparent());
+
         for crossfeed in Crossfeed::ALL {
             assert_eq!(Crossfeed::named(crossfeed.as_str()), Some(crossfeed));
         }

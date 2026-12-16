@@ -10,9 +10,9 @@ use std::{
 };
 
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, Presence, RemoteTrust, ScrollbarMode,
-    Shown, SpeakerAngle, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, SpotifyQuality,
-    Switch, TextSize, Theme, Volume,
+    Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
+    ScrollbarMode, Shown, SpeakerAngle, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt,
+    SpotifyQuality, Switch, TextSize, Theme, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};
@@ -49,6 +49,7 @@ mod accounts;
 mod appearance;
 mod backends;
 mod equaliser;
+mod keys;
 mod man_page;
 mod places;
 mod reading;
@@ -92,6 +93,7 @@ impl Scratch {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         write(&self.path, text).expect("a writable temporary directory");
         self
     }

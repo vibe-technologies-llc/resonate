@@ -54,6 +54,7 @@ fn on_a_clock(written: &str) -> Option<u64> {
         if field >= SECONDS_A_MINUTE {
             return None;
         }
+
         seconds = seconds.checked_mul(SECONDS_A_MINUTE)?.checked_add(field)?;
     }
     Some(seconds)
@@ -78,6 +79,7 @@ fn in_units(written: &str) -> Option<u64> {
         if each >= coarsest_left {
             return None;
         }
+
         coarsest_left = each;
 
         seconds = seconds.checked_add(digits(count)?.checked_mul(each)?)?;

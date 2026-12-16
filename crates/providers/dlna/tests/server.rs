@@ -232,7 +232,7 @@ fn a_media_server_on_the_network_is_listed_by_name_and_browsed_down_to_its_songs
             .collect::<Vec<_>>(),
         [("One", Some(1)), ("Two", Some(2)), ("Three", Some(3))]
     );
-    assert_eq!(held.songs[1].artist.as_deref(), Some("The Band"));
+    assert_eq!(held.songs[1].artist_line().as_deref(), Some("The Band"));
     assert_eq!(held.songs[1].album.as_deref(), Some("First"));
     assert_eq!(held.songs[1].suffix.as_deref(), Some("flac"));
     assert_eq!(held.songs[1].length, Some(Duration::from_secs(200)));

@@ -137,7 +137,9 @@ impl Recognisers {
                         refused,
                     });
                 }
+
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::warn!(%error, service = %recogniser.service(), "a recogniser refused");
                     refused.push(recogniser.service().clone());

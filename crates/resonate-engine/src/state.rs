@@ -8,15 +8,15 @@ use parking_lot::{Condvar, Mutex, RwLock};
 use resonate_audio::{NodeName, SinkId, SinkInfo, StreamVolume, Words};
 use resonate_codec::{BoxLayout, MediaInfo, PacketSpan, StreamProfile};
 use resonate_core::{
-    AppliedGain, FrameSpan, Frames, MediaLocation, QueueStamp, SampleRate, StreamSpec, TrackId,
-    Volume,
+    AppliedGain, ChannelFold, FrameSpan, Frames, MediaLocation, PlaybackSpeed, QueueStamp,
+    SampleRate, Speed, StreamSpec, TrackId, Volume,
 };
 
 use crate::{
     Asleep, BluetoothWake, CommandKind, Crossfeed, DitherKind, EngineConfig, Equalisation, Error,
-    FilterPhase, HeardClock, Levelling, NoiseShaping, OutputMode, PreviousRestarts, Quality,
-    Queued, RepeatMode, ReplayGainMode, Restoration, SkipUnderRepeat, SmartShuffle, Stepping,
-    Tapped,
+    FilterPhase, HeardClock, Levelling, Loop, NoiseShaping, OutputMode, PreviousRestarts, Quality,
+    Queued, RepeatMode, ReplayGainMode, Restoration, SingAlongRefused, SkipUnderRepeat,
+    SmartShuffle, Stages, Stepping, Tapped,
 };
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -46,6 +46,7 @@ pub struct TrackState {
     pub source: StreamSpec,
     pub position: Frames,
     pub duration: Option<Frames>,
+    pub looped: Option<Loop>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -63,6 +64,7 @@ pub struct OutputStatus {
     pub negotiated: StreamSpec,
     pub words: Option<Words>,
     pub mode: OutputMode,
+    pub stages: Stages,
     pub graph_rate: Option<SampleRate>,
     pub latency: Frames,
     pub underruns: u64,
@@ -92,11 +94,27 @@ impl OutputStatus {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub struct SpeedState {
+    pub chosen: PlaybackSpeed,
+    pub heard: Speed,
+    pub held: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub struct SingAlongState {
+    pub chosen: bool,
+    pub heard: bool,
+    pub refused: Option<SingAlongRefused>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayerState {
     pub playback: PlaybackState,
     pub current: Option<TrackState>,
     pub volume: Volume,
+    pub speed: SpeedState,
+    pub sing_along: SingAlongState,
     pub repeat: RepeatMode,
     pub skip_under_repeat: SkipUnderRepeat,
     pub previous_restarts: PreviousRestarts,
@@ -117,6 +135,8 @@ impl Default for PlayerState {
             playback: PlaybackState::Idle,
             current: None,
             volume: Volume::MAX,
+            speed: SpeedState::default(),
+            sing_along: SingAlongState::default(),
             repeat: RepeatMode::Off,
             skip_under_repeat: SkipUnderRepeat::default(),
             previous_restarts: PreviousRestarts::default(),
@@ -133,6 +153,27 @@ impl Default for PlayerState {
     }
 }
 
+impl PlayerState {
+    pub(crate) fn opened_under(config: &EngineConfig) -> Self {
+        Self {
+            volume: config.volume,
+            speed: SpeedState {
+                chosen: config.speed,
+                heard: config.speed_in_force().speed,
+                held: config.speed_held,
+            },
+            sing_along: SingAlongState {
+                chosen: config.sing_along,
+                ..SingAlongState::default()
+            },
+            skip_under_repeat: config.skip_under_repeat,
+            previous_restarts: config.previous_restarts,
+            smart_shuffle: config.smart_shuffle,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputSettings {
     pub sink: Option<NodeName>,
@@ -141,6 +182,7 @@ pub struct OutputSettings {
     pub true_peak: bool,
     pub restoration: Restoration,
     pub crossfeed: Crossfeed,
+    pub channel_fold: ChannelFold,
     pub dither: DitherKind,
     pub noise_shaping: NoiseShaping,
     pub replay_gain: ReplayGainMode,
@@ -164,6 +206,7 @@ impl OutputSettings {
             true_peak: config.true_peak,
             restoration: config.restoration,
             crossfeed: config.crossfeed,
+            channel_fold: config.channel_fold,
             dither: config.dither,
             noise_shaping: config.noise_shaping,
             replay_gain: config.replay_gain,
@@ -187,6 +230,7 @@ impl OutputSettings {
             true_peak: self.true_peak,
             restoration: self.restoration,
             crossfeed: self.crossfeed,
+            channel_fold: self.channel_fold,
             dither: self.dither,
             noise_shaping: self.noise_shaping,
             replay_gain: self.replay_gain,
@@ -210,6 +254,7 @@ impl OutputSettings {
             && self.true_peak == config.true_peak
             && self.restoration == config.restoration
             && self.crossfeed == config.crossfeed
+            && self.channel_fold == config.channel_fold
             && self.dither == config.dither
             && self.noise_shaping == config.noise_shaping
             && self.replay_gain == config.replay_gain
@@ -399,6 +444,10 @@ mod tests {
         note("crossfeed", config);
         *config = EngineConfig::default();
 
+        config.channel_fold = ChannelFold::Stereo;
+        note("channel_fold", config);
+        *config = EngineConfig::default();
+
         config.dither = DitherKind::None;
         note("dither", config);
         *config = EngineConfig::default();
@@ -481,7 +530,7 @@ mod tests {
 
         assert_eq!(
             moved.len(),
-            18,
+            19,
             "a field OutputSettings publishes but already_says does not compare would stop the \
              engine publishing it; noticed {moved:?}"
         );

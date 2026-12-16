@@ -8,7 +8,7 @@ use super::{
     CHAIN_BLOCK, Output, Track, carried_samples,
     splicing::{SPLICE_BLENDED_OVER, SPLICED_AHEAD_AT_LEAST, Splicing, recall_for},
 };
-use crate::{Audition, EngineConfig, Error, OutputPlan, Result, audition::plans_of};
+use crate::{Audition, EngineConfig, Error, OutputPlan, Result, Stages, audition::plans_of};
 
 pub(super) struct Other {
     chain: Chain,
@@ -22,6 +22,7 @@ pub(super) struct Other {
 impl Other {
     fn run(&mut self, frames: usize, channels_in: usize, channels_out: usize) {
         let mut done = 0;
+
         while done < frames {
             let Some(input) = self.widened.get(done * channels_in..frames * channels_in) else {
                 return;
@@ -31,15 +32,18 @@ impl Other {
             if let Some(made) = self.carrier.get(..count.frames_out * channels_out) {
                 self.rendered.enter(made);
             }
+
             if count.frames_in == 0 {
                 return;
             }
+
             done += count.frames_in;
         }
     }
 
     fn flush(&mut self, channels_out: usize) {
         let mut tail = vec![0.0; self.chain.max_flush_frames() * channels_out];
+
         if let Ok(frames) = self.chain.flush(&mut tail)
             && let Some(made) = tail.get(..frames * channels_out)
         {
@@ -170,6 +174,7 @@ impl Output {
         ) else {
             return;
         };
+
         for (heard, other) in heard.iter_mut().zip(other.iter_mut()) {
             *other = *heard * arms.other.gain;
             *heard *= arms.heard_gain;
@@ -186,6 +191,7 @@ impl Output {
         if let Some(rendered) = self.carrier.get(..made * channels_out) {
             arms.heard_rendered.enter(rendered);
         }
+
         arms.other.run(taken, channels_in, channels_out);
     }
 
@@ -198,6 +204,7 @@ impl Output {
         if let Some(rendered) = self.carrier.get(..made * channels_out) {
             arms.heard_rendered.enter(rendered);
         }
+
         arms.other.flush(channels_out);
     }
 
@@ -224,6 +231,7 @@ impl Output {
         if !renders_in_place {
             return Splicing::Unspliceable;
         }
+
         if self.producer.is_splicing() {
             self.switch_owed = true;
             return Splicing::Owed;
@@ -259,6 +267,7 @@ impl Output {
                 self.switch_waits_for_room = true;
                 return Splicing::Owed;
             }
+
             return Splicing::Unspliceable;
         }
 
@@ -287,6 +296,7 @@ impl Output {
         let mut before = vec![0.0; CHAIN_BLOCK * channels];
         let mut staged = AudioBuffer::silence(self.plan.stream, CHAIN_BLOCK);
         let mut next = blend.from;
+
         while next < entered {
             let frames = rendered.recalled(next, &mut taken);
 
@@ -302,6 +312,7 @@ impl Output {
                 let widened = self
                     .producer
                     .widen_what_was_written(blend.at + (next - blend.from), old);
+
                 for (offset, (new, old)) in taken
                     .get_mut(..widened * channels)
                     .unwrap_or_default()
@@ -310,12 +321,15 @@ impl Output {
                     .enumerate()
                 {
                     let weight = blend.weight_of_the_new(next + offset as u64);
+
                     for (new, old) in new.iter_mut().zip(old) {
                         *new = *old + (*new - *old) * weight;
                     }
                 }
             }
+
             staged.set_frames(frames);
+
             if let Some(laid) = taken.get(..frames * channels) {
                 staged.data_mut().write_f64(laid);
             }
@@ -326,9 +340,11 @@ impl Output {
                 tapping.rendered_at(self.producer.rendering());
                 tapping.record(&staged, 0, written);
             }
+
             if written < frames {
                 return;
             }
+
             next += frames as u64;
         }
     }
@@ -341,13 +357,16 @@ impl Output {
 
         mem::swap(&mut self.chain, &mut arms.other.chain);
         mem::swap(&mut self.plan, &mut arms.other.plan);
+        self.status.stages = Stages::of(&self.plan);
         mem::swap(&mut arms.heard_gain, &mut arms.other.gain);
         mem::swap(&mut arms.heard_rendered, &mut arms.other.rendered);
         mem::swap(&mut self.carrier, &mut arms.other.carrier);
         arms.heard = arms.heard.other();
+
         if !fronts_alike {
             self.recall_spoiled = true;
         }
+
         self.staged = AudioBuffer::silence(self.plan.stream, self.chain.max_output_frames());
     }
 

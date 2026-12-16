@@ -20,15 +20,19 @@ pub fn run(library: &Library, vault: &Arc<Vault>, args: &VaultArgs) -> Result<()
     if args.verify {
         return verify(library, args.apply);
     }
+
     if args.prune {
         return prune(library, args);
     }
+
     if args.import {
         return import(library, args);
     }
+
     if args.release {
         return release(library, args);
     }
+
     if args.compact {
         return compact(library, args.apply);
     }
@@ -59,9 +63,11 @@ fn release(library: &Library, args: &VaultArgs) -> Result<()> {
             .said()
         }
     );
+
     if !args.apply && released.released > 0 {
         said!("{}", words::vault::nothing_released());
     }
+
     if args.apply && released.released > 0 {
         said!("{}", words::vault::prune_after());
     }
@@ -102,6 +108,7 @@ fn compact(library: &Library, apply: bool) -> Result<()> {
             .said()
         }
     );
+
     if !apply && compacted.covers > 0 {
         said!("{}", words::vault::nothing_swapped());
     }
@@ -146,6 +153,7 @@ fn standing(library: &Library, vault: &Arc<Vault>) -> Result<()> {
             bytes_text(was.saturating_sub(bytes)),
         ]);
     }
+
     said_on!("{}", table.render());
 
     let bytes: u64 = objects.iter().map(|held| held.bytes).sum();
@@ -165,6 +173,7 @@ fn standing(library: &Library, vault: &Arc<Vault>) -> Result<()> {
         }
         .said()
     );
+
     if unvalidated > 0 || loose > 0 {
         said!(
             "{}",
@@ -231,7 +240,9 @@ fn imported(summary: &ImportSummary, apply: bool) -> String {
                     },
                 ]);
             }
+
             told.push_str(&table.render());
+
             if plan.vaulted.len() > WRITES_SHOWN {
                 told.push_str(&words::vault::more(plan.vaulted.len() - WRITES_SHOWN));
                 told.push('\n');
@@ -255,7 +266,9 @@ fn imported(summary: &ImportSummary, apply: bool) -> String {
                 kept_as(wanted),
             ]);
         }
+
         told.push_str(&table.render());
+
         if plan.wanted.len() > WRITES_SHOWN {
             told.push_str(&words::vault::more(plan.wanted.len() - WRITES_SHOWN));
             told.push('\n');
@@ -287,6 +300,7 @@ fn imported(summary: &ImportSummary, apply: bool) -> String {
             .said(),
         );
         told.push('\n');
+
         if stats.covers_passed > 0 {
             told.push_str(&words::vault::covers_not_kept(stats.covers_passed));
             told.push('\n');
@@ -322,6 +336,7 @@ fn verify(library: &Library, mending: bool) -> Result<()> {
             words::vault::did_not_read_back(path.display().to_string())
         );
     }
+
     for unreached in &weighed.unreached {
         said!(
             "{}",
@@ -332,6 +347,7 @@ fn verify(library: &Library, mending: bool) -> Result<()> {
             .said()
         );
     }
+
     said!(
         "{}",
         words::vault::Weighed {
@@ -371,6 +387,7 @@ fn verify(library: &Library, mending: bool) -> Result<()> {
             }),
         };
     }
+
     if failing > 0 {
         said!("{}", words::vault::nothing_mended());
     }
@@ -396,6 +413,7 @@ fn told_reframing(weighed: &VaultWeighing, mending: bool) {
             words::vault::did_not_repack(path.display().to_string())
         );
     }
+
     said!(
         "{}",
         words::vault::Repacked {
@@ -433,6 +451,7 @@ fn prune(library: &Library, args: &VaultArgs) -> Result<()> {
             .said()
         }
     );
+
     if !args.apply && pruned.objects + pruned.covers + pruned.staged > 0 {
         said!("{}", words::vault::nothing_taken());
     }

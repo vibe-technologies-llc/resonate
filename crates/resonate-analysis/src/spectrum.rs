@@ -166,12 +166,14 @@ impl Transforming {
     pub(crate) fn note(&mut self, interleaved: &[f32], mut each: impl FnMut(&[f32])) {
         let whole = self.points * self.channels;
         let mut rest = interleaved;
+
         while !rest.is_empty() {
             let room = whole - self.gathered.len();
             let (taken, left) = rest.split_at(room.min(rest.len()));
 
             self.gathered.extend_from_slice(taken);
             rest = left;
+
             if self.gathered.len() == whole {
                 self.transform();
                 each(&self.powers);
@@ -192,6 +194,7 @@ impl Transforming {
         let loud = decibels(squares / weighed) >= SILENT_BELOW_DB;
 
         self.powers.fill(0.0);
+
         for pair in self.heard.chunks(2) {
             let first = pair[0];
             let second = pair.get(1).copied();
@@ -206,6 +209,7 @@ impl Transforming {
 
                 *slot = Complex::new(frame[first] * weight, beside);
             }
+
             self.fft
                 .process_with_scratch(&mut self.buffer, &mut self.scratch);
             add_the_powers(&self.buffer, second.is_some(), &mut self.powers);
@@ -217,10 +221,12 @@ impl Transforming {
             let heard = f64::from(*power) * share;
 
             *power = heard as f32;
+
             if loud {
                 *sum += heard;
             }
         }
+
         if loud {
             self.loud += 1;
             self.count_the_bands();
@@ -304,6 +310,7 @@ pub(crate) fn heard_channels(placements: &[Placement]) -> Vec<usize> {
 
 fn add_the_powers(transformed: &[Complex<f32>], packs_two: bool, into: &mut [f32]) {
     let points = transformed.len();
+
     for (bin, power) in into.iter_mut().enumerate() {
         *power += if packs_two {
             let mirrored = transformed[(points - bin) % points];

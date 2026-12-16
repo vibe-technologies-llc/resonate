@@ -53,8 +53,12 @@ impl AppIcon {
     }
 
     pub fn png(&self, side: u32) -> Result<Vec<u8>, IconUndrawn> {
-        let tree = usvg::Tree::from_str(&self.0, &usvg::Options::default())
-            .map_err(IconUndrawn::Unreadable)?;
+        let tree = usvg::Tree::from_str(
+            &self.0,
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )
+        .map_err(IconUndrawn::Unreadable)?;
         let mut canvas =
             tiny_skia::Pixmap::new(side, side).ok_or(IconUndrawn::NoCanvas { side })?;
         let drawn = tree.size();
@@ -110,6 +114,7 @@ mod tests {
     #[test]
     fn the_packaged_icon_opens_and_is_graded_the_way_the_recolouring_expects() {
         assert!(PACKAGED.starts_with(OPENS));
+
         for packaged in PACKAGED_STOPS {
             assert_eq!(PACKAGED.matches(packaged).count(), 1, "{packaged}");
         }
@@ -141,6 +146,7 @@ mod tests {
 
             assert!(AppIcon::drawn_here(drawn.as_bytes()));
             assert_eq!(marks(drawn), marks(PACKAGED));
+
             for packaged in PACKAGED_STOPS {
                 assert!(!drawn.contains(packaged), "{drawn}");
             }

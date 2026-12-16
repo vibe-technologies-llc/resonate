@@ -75,6 +75,7 @@ pub(super) fn folders_filed_in(
                 else {
                     continue;
                 };
+
                 if !folders.contains(&folder) {
                     folders.push(folder);
                 }

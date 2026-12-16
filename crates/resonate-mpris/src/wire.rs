@@ -241,6 +241,7 @@ impl Request {
         let mut out = Writer::default();
 
         out.u8(self.call() as u8);
+
         match self {
             Self::CanRaise
             | Self::Playback
@@ -256,13 +257,16 @@ impl Request {
             | Self::Device => {}
             Self::Told(act) => out.u8(*act as u8),
             Self::Seek(micros) => out.i64(*micros),
+
             Self::SetPosition { track, micros } => {
                 out.u64(track.get());
                 out.i64(*micros);
             }
+
             Self::SetVolume(volume) => out.f64(*volume),
             Self::Described(tracks) => out.tracks(tracks),
             Self::RemoveTrack(track) => out.u64(track.get()),
+
             Self::Playlists {
                 order,
                 reverse,
@@ -274,24 +278,32 @@ impl Request {
                 out.u32(*from);
                 out.u32(*most);
             }
+
             Self::ActivatePlaylist(playlist) => out.u64(playlist.get()),
+
             Self::SetSleep { mode, seconds } => {
                 out.text(mode);
                 out.u64(*seconds);
             }
+
             Self::AddTracks { uris, after, play } => {
                 out.count(uris.len());
+
                 for uri in uris {
                     out.text(uri);
                 }
+
                 out.maybe_id(after.map(TrackId::get));
                 out.bool(*play);
             }
+
             Self::Relocate(pairs) | Self::Tune(pairs) => out.pairs(pairs),
+
             Self::Reload { group, settings } => {
                 out.text(group);
                 out.text(settings);
             }
+
             Self::HandOver(zone) => out.u32(*zone),
         }
         out.finish()
@@ -304,10 +316,12 @@ impl Request {
         let call = Call::of(tag).ok_or(WireFault::NoSuchRequest { tag })?;
         let request = match call {
             Call::CanRaise => Self::CanRaise,
+
             Call::Told => {
                 let tag = reader.u8()?;
                 Self::Told(Act::of(tag).ok_or(WireFault::NoSuchAct { tag })?)
             }
+
             Call::Seek => Self::Seek(reader.i64()?),
             Call::SetPosition => Self::SetPosition {
                 track: reader.track()?,
@@ -323,6 +337,7 @@ impl Request {
             Call::PlayOrder => Self::PlayOrder,
             Call::Described => Self::Described(reader.tracks()?),
             Call::RemoveTrack => Self::RemoveTrack(reader.track()?),
+
             Call::Playlists => {
                 let name = reader.text()?;
                 Self::Playlists {
@@ -332,12 +347,14 @@ impl Request {
                     most: reader.u32()?,
                 }
             }
+
             Call::ActivatePlaylist => Self::ActivatePlaylist(reader.playlist()?),
             Call::Sleep => Self::Sleep,
             Call::SetSleep => Self::SetSleep {
                 mode: reader.text()?,
                 seconds: reader.u64()?,
             },
+
             Call::AddTracks => {
                 let mut uris = Vec::new();
 
@@ -350,6 +367,7 @@ impl Request {
                     play: reader.bool()?,
                 }
             }
+
             Call::Relocate => Self::Relocate(reader.pairs()?),
             Call::Tune => Self::Tune(reader.pairs()?),
             Call::Reload => Self::Reload {
@@ -402,57 +420,71 @@ impl Reply {
 
         match self {
             Self::Done => out.u8(Self::DONE),
+
             Self::Flag(flag) => {
                 out.u8(Self::FLAG);
                 out.bool(*flag);
             }
+
             Self::Real(real) => {
                 out.u8(Self::REAL);
                 out.f64(*real);
             }
+
             Self::Micros(micros) => {
                 out.u8(Self::MICROS);
                 out.i64(*micros);
             }
+
             Self::Text(text) => {
                 out.u8(Self::TEXT);
                 out.text(text);
             }
+
             Self::Count(count) => {
                 out.u8(Self::COUNT);
                 out.u32(*count);
             }
+
             Self::Tracks(tracks) => {
                 out.u8(Self::TRACKS);
                 out.tracks(tracks);
             }
+
             Self::Rows(rows) => {
                 out.u8(Self::ROWS);
                 out.count(rows.len());
+
                 for row in rows {
                     out.described(row);
                 }
             }
+
             Self::Row(row) => {
                 out.u8(Self::ROW);
                 out.bool(row.is_some());
+
                 if let Some(row) = row {
                     out.described(row);
                 }
             }
+
             Self::Listed(playlists) => {
                 out.u8(Self::LISTED);
                 out.count(playlists.len());
+
                 for playlist in playlists {
                     out.u64(playlist.id.get());
                     out.text(&playlist.name);
                 }
             }
+
             Self::Sleeping { mode, seconds } => {
                 out.u8(Self::SLEEPING);
                 out.text(mode);
                 out.u64(*seconds);
             }
+
             Self::Faulted(fault) => {
                 out.u8(Self::FAULTED);
                 out.u8(*fault as u8);
@@ -473,6 +505,7 @@ impl Reply {
             Self::TEXT => Self::Text(reader.text()?),
             Self::COUNT => Self::Count(reader.u32()?),
             Self::TRACKS => Self::Tracks(reader.tracks()?),
+
             Self::ROWS => {
                 let mut rows = Vec::new();
 
@@ -481,10 +514,12 @@ impl Reply {
                 }
                 Self::Rows(rows)
             }
+
             Self::ROW => Self::Row(match reader.bool()? {
                 true => Some(reader.described()?),
                 false => None,
             }),
+
             Self::LISTED => {
                 let mut playlists = Vec::new();
 
@@ -496,14 +531,17 @@ impl Reply {
                 }
                 Self::Listed(playlists)
             }
+
             Self::SLEEPING => Self::Sleeping {
                 mode: reader.text()?,
                 seconds: reader.u64()?,
             },
+
             Self::FAULTED => {
                 let tag = reader.u8()?;
                 Self::Faulted(Fault::of(tag).ok_or(WireFault::NoSuchFault { tag })?)
             }
+
             tag => return Err(WireFault::NoSuchReply { tag }),
         };
 
@@ -640,6 +678,7 @@ impl Writer {
 
     fn maybe_text(&mut self, text: Option<&str>) {
         self.bool(text.is_some());
+
         if let Some(text) = text {
             self.text(text);
         }
@@ -647,6 +686,7 @@ impl Writer {
 
     fn maybe_id(&mut self, id: Option<u64>) {
         self.bool(id.is_some());
+
         if let Some(id) = id {
             self.u64(id);
         }
@@ -654,6 +694,7 @@ impl Writer {
 
     fn tracks(&mut self, tracks: &[TrackId]) {
         self.count(tracks.len());
+
         for track in tracks {
             self.u64(track.get());
         }
@@ -661,6 +702,7 @@ impl Writer {
 
     fn pairs(&mut self, pairs: &[(String, String)]) {
         self.count(pairs.len());
+
         for (first, second) in pairs {
             self.text(first);
             self.text(second);
@@ -849,14 +891,17 @@ pub(crate) fn read_frame(from: &mut impl Read) -> Result<Option<Vec<u8>>> {
     while filled < HEADER_BYTES {
         match from.read(&mut header[filled..]) {
             Ok(0) if filled == 0 => return Ok(None),
+
             Ok(0) => {
                 return Err(Error::pipe(
                     PipeOp::Read,
                     io::ErrorKind::UnexpectedEof.into(),
                 ));
             }
+
             Ok(read) => filled += read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+
             Err(error)
                 if filled == 0
                     && matches!(
@@ -866,6 +911,7 @@ pub(crate) fn read_frame(from: &mut impl Read) -> Result<Option<Vec<u8>>> {
             {
                 return Ok(None);
             }
+
             Err(source) => return Err(Error::pipe(PipeOp::Read, source)),
         }
     }

@@ -21,10 +21,12 @@ impl LibraryModel {
             if let Some(track) = named.track.as_mut() {
                 track.favourite = favourite.then(SystemTime::now);
             }
+
             self.naming.named.insert(id, named);
             self.revision = self.revision.wrapping_add(1);
             named_before = Some((id, before));
         }
+
         cx.notify();
 
         self.edited_then(
@@ -45,9 +47,11 @@ impl LibraryModel {
         named_before: Option<(TrackId, Named)>,
     ) {
         self.favours.favoured.remove(&what);
+
         if let Some((id, before)) = named_before {
             self.naming.named.insert(id, before);
         }
+
         self.revision = self.revision.wrapping_add(1);
     }
 
@@ -57,6 +61,7 @@ impl LibraryModel {
             Ok(None) => {}
             Err(error) => tracing::warn!(%error, "a renamed track could not be read back"),
         }
+
         self.read(Wanted::Everything, cx);
     }
 

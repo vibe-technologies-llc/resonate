@@ -47,6 +47,7 @@ pub enum Named {
     MissingTrack,
     WantedTrack,
     UnheldRelease,
+    NewRelease,
 }
 
 impl fmt::Display for Named {
@@ -57,6 +58,7 @@ impl fmt::Display for Named {
             Self::MissingTrack => "missing track",
             Self::WantedTrack => "wanted track",
             Self::UnheldRelease => "release not held",
+            Self::NewRelease => "new release",
         })
     }
 }
@@ -140,6 +142,14 @@ pub enum Error {
 
     #[error("{key} in {path} is not one of the settings it accepts", path = path.display())]
     ConfigValue { path: PathBuf, key: ConfigKey },
+
+    #[cfg(feature = "ui")]
+    #[error("the keys in {path} would not bind", path = path.display())]
+    KeysRefused {
+        path: PathBuf,
+        #[source]
+        source: Box<resonate_ui::Error>,
+    },
 
     #[error(
         "TIDAL rotated the refresh token and it could not be written to {path}; sign in again \
@@ -847,6 +857,7 @@ const fn pass_named(pass: PassKind) -> &'static str {
         PassKind::TakeIn => "copy into the music folder",
         PassKind::Weigh => "check of the vault",
         PassKind::Recompress => "re-compression",
+        PassKind::NewReleases => "look for new releases",
     }
 }
 

@@ -1,0 +1,4466 @@
+{
+  "albumCount": 3,
+  "albums": [
+    {
+      "artist": "שירי אור",
+      "artworkTrack": 11,
+      "durationMs": 1050000,
+      "key": "tel aviv nights\u001fשירי אור",
+      "songs": 5,
+      "title": "Tel Aviv Nights",
+      "variousArtists": false,
+      "year": 2001
+    },
+    {
+      "artist": "להקת הנמל",
+      "artworkTrack": 1,
+      "durationMs": 1250000,
+      "key": "אור ראשון\u001fלהקת הנמל",
+      "songs": 5,
+      "title": "אור ראשון",
+      "variousArtists": false,
+      "year": 2013
+    },
+    {
+      "artist": "נועה בן־דוד",
+      "artworkTrack": 6,
+      "durationMs": 1091000,
+      "key": "רחוב הזיכרון\u001fנועה בן־דוד",
+      "songs": 5,
+      "title": "רחוב הזיכרון",
+      "variousArtists": false,
+      "year": 2014
+    }
+  ],
+  "artistCount": 3,
+  "artists": [
+    {
+      "albums": 1,
+      "artworkTrack": 1,
+      "name": "להקת הנמל",
+      "songs": 5
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 6,
+      "name": "נועה בן־דוד",
+      "songs": 5
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 11,
+      "name": "שירי אור",
+      "songs": 5
+    }
+  ],
+  "bookmarks": [
+    {
+      "atMs": 12000,
+      "id": 1,
+      "name": "הפזמון",
+      "track": 1
+    },
+    {
+      "atMs": 48000,
+      "id": 2,
+      "name": null,
+      "track": 1
+    }
+  ],
+  "collectionPages": {
+    "album": {
+      "album": {
+        "artist": "להקת הנמל",
+        "artworkTrack": 1,
+        "durationMs": 1250000,
+        "key": "אור ראשון\u001fלהקת הנמל",
+        "songs": 5,
+        "title": "אור ראשון",
+        "variousArtists": false,
+        "year": 2013
+      },
+      "tracks": [
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 321000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 1,
+          "name": "שיר לבוקר.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "שיר לבוקר",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 297000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 2,
+          "name": "מים שקטים.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "מים שקטים",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 322000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 3,
+          "name": "הדרך הביתה.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "הדרך הביתה",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 154000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 4,
+          "name": "לילה 1999.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "לילה 1999",
+          "trackNumber": 4,
+          "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 156000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 5,
+          "name": "Midnight בתל אביב.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Midnight בתל אביב",
+          "trackNumber": 5,
+          "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+        }
+      ]
+    },
+    "artist": {
+      "albums": [
+        {
+          "artist": "להקת הנמל",
+          "artworkTrack": 1,
+          "durationMs": 1250000,
+          "key": "אור ראשון\u001fלהקת הנמל",
+          "songs": 5,
+          "title": "אור ראשון",
+          "variousArtists": false,
+          "year": 2013
+        }
+      ],
+      "artist": {
+        "albums": 1,
+        "artworkTrack": 1,
+        "name": "להקת הנמל",
+        "songs": 5
+      },
+      "tracks": [
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 321000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 1,
+          "name": "שיר לבוקר.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "שיר לבוקר",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 297000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 2,
+          "name": "מים שקטים.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "מים שקטים",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 322000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 3,
+          "name": "הדרך הביתה.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "הדרך הביתה",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 154000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 4,
+          "name": "לילה 1999.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "לילה 1999",
+          "trackNumber": 4,
+          "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 156000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 5,
+          "name": "Midnight בתל אביב.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Midnight בתל אביב",
+          "trackNumber": 5,
+          "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+        }
+      ]
+    },
+    "playlist": {
+      "playlist": {
+        "covers": [
+          1,
+          11,
+          6
+        ],
+        "followed": false,
+        "id": 1,
+        "name": "שירים לדרך הביתה",
+        "revision": 0,
+        "shared": false,
+        "songs": 7
+      },
+      "tracks": [
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 321000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 1,
+          "name": "שיר לבוקר.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "שיר לבוקר",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 297000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 2,
+          "name": "מים שקטים.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "מים שקטים",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 322000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 3,
+          "name": "הדרך הביתה.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "הדרך הביתה",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 154000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 4,
+          "name": "לילה 1999.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "לילה 1999",
+          "trackNumber": 4,
+          "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 156000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 5,
+          "name": "Midnight בתל אביב.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Midnight בתל אביב",
+          "trackNumber": 5,
+          "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 153000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 11,
+          "name": "Neon Sea.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Neon Sea",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/002/00.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 201000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 6,
+          "name": "רחוב הזיכרון.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "רחוב הזיכרון",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/001/00.wav"
+        }
+      ]
+    }
+  },
+  "coverOf": {
+    "1": 1,
+    "10": 2,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "2": 1,
+    "3": 1,
+    "4": 1,
+    "5": 1,
+    "6": 2,
+    "7": 2,
+    "8": 2,
+    "9": 2
+  },
+  "covers": [
+    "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"
+  ],
+  "equaliser": {
+    "bandsAtMost": 32,
+    "frequencies": [
+      31.25,
+      62.5,
+      125.0,
+      250.0,
+      500.0,
+      1000.0,
+      2000.0,
+      4000.0,
+      8000.0,
+      16000.0
+    ],
+    "gainAtMostDb": 24.0,
+    "highestHz": 20000.0,
+    "lowestHz": 20.0,
+    "preampAtMostDb": 24.0,
+    "presets": [
+      {
+        "curve": {
+          "bands": [],
+          "name": "",
+          "preampDb": 0.0
+        },
+        "detail": "נקודת התחלה ניטרלית.",
+        "name": "שטוח"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "חיזוק בס",
+          "preampDb": -6.0
+        },
+        "detail": "יותר משקל ועוצמה בקצה התחתון.",
+        "name": "חיזוק בס"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "בס בלבד",
+          "preampDb": 0.0
+        },
+        "detail": "יותר בס. הטווח האמצעי, הגבוהים והגבר היציאה נשארים ללא שינוי.",
+        "name": "בס בלבד"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -5.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": -3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "הנמכת בס",
+          "preampDb": 0.0
+        },
+        "detail": "פחות רעם, ושאר הצליל נשאר צלול.",
+        "name": "הנמכת בס"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "שירה",
+          "preampDb": -5.0
+        },
+        "detail": "הבלטת קולות וכלים מובילים.",
+        "name": "שירה"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "חם",
+          "preampDb": -5.0
+        },
+        "detail": "תחתיות מלאות יותר וקצה עליון רך יותר.",
+        "name": "חם"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "בהיר",
+          "preampDb": -5.0
+        },
+        "detail": "מעט יותר נצנוץ ופירוט.",
+        "name": "בהיר"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": -3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": -4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -5.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "הנמכת גבוהים",
+          "preampDb": 0.0
+        },
+        "detail": "גבוהים רכים יותר להקלטות צורמות, ושאר הצליל נשאר צלול.",
+        "name": "הנמכת גבוהים"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "רוק",
+          "preampDb": -5.0
+        },
+        "detail": "תחתיות חזקות, גיטרות ותופים חדים.",
+        "name": "רוק"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "אלקטרוני",
+          "preampDb": -6.0
+        },
+        "detail": "בס עמוק עם קצה עליון חי ופתוח.",
+        "name": "אלקטרוני"
+      }
+    ],
+    "qAtLeast": 0.10000000149011612,
+    "qAtMost": 40.0,
+    "response": [
+      -3.77,
+      -3.67,
+      -3.56,
+      -3.44,
+      -3.31,
+      -3.17,
+      -3.03,
+      -2.87,
+      -2.71,
+      -2.55,
+      -2.38,
+      -2.22,
+      -2.07,
+      -1.93,
+      -1.81,
+      -1.72,
+      -1.66,
+      -1.64,
+      -1.64,
+      -1.68,
+      -1.75,
+      -1.83,
+      -1.92,
+      -2.02,
+      -2.13,
+      -2.22,
+      -2.31,
+      -2.39,
+      -2.46,
+      -2.51,
+      -2.55,
+      -2.57,
+      -2.58,
+      -2.58,
+      -2.57,
+      -2.55,
+      -2.52,
+      -2.49,
+      -2.47,
+      -2.45,
+      -2.45,
+      -2.46,
+      -2.5,
+      -2.55,
+      -2.62,
+      -2.71,
+      -2.81,
+      -2.93,
+      -3.05,
+      -3.18,
+      -3.31,
+      -3.44,
+      -3.56,
+      -3.67,
+      -3.79,
+      -3.89,
+      -3.99,
+      -4.08,
+      -4.17,
+      -4.25,
+      -4.32,
+      -4.39,
+      -4.46,
+      -4.52,
+      -4.58,
+      -4.64,
+      -4.69,
+      -4.74,
+      -4.79,
+      -4.84,
+      -4.89,
+      -4.94,
+      -4.99,
+      -5.04,
+      -5.08,
+      -5.13,
+      -5.19,
+      -5.24,
+      -5.29,
+      -5.35,
+      -5.41,
+      -5.47,
+      -5.54,
+      -5.61,
+      -5.68,
+      -5.75,
+      -5.82,
+      -5.9,
+      -5.97,
+      -6.04,
+      -6.1,
+      -6.15,
+      -6.2,
+      -6.24,
+      -6.27,
+      -6.29,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.31,
+      -6.32,
+      -6.34,
+      -6.37,
+      -6.41,
+      -6.45,
+      -6.5,
+      -6.56,
+      -6.63,
+      -6.7,
+      -6.77,
+      -6.85,
+      -6.92,
+      -6.98,
+      -7.03,
+      -7.06,
+      -7.07,
+      -7.06,
+      -7.03,
+      -6.97,
+      -6.9,
+      -6.81,
+      -6.7,
+      -6.59,
+      -6.48,
+      -6.36,
+      -6.24,
+      -6.13,
+      -6.02,
+      -5.92,
+      -5.82,
+      -5.72,
+      -5.64,
+      -5.55,
+      -5.47,
+      -5.4,
+      -5.33,
+      -5.26,
+      -5.19,
+      -5.12,
+      -5.06,
+      -5.0,
+      -4.94,
+      -4.87,
+      -4.81,
+      -4.75,
+      -4.68,
+      -4.61,
+      -4.54,
+      -4.47,
+      -4.39,
+      -4.31,
+      -4.22,
+      -4.13,
+      -4.04,
+      -3.93,
+      -3.82,
+      -3.71,
+      -3.58,
+      -3.46,
+      -3.33,
+      -3.19,
+      -3.06,
+      -2.93,
+      -2.8,
+      -2.69,
+      -2.6,
+      -2.52,
+      -2.46,
+      -2.42,
+      -2.4,
+      -2.4,
+      -2.41,
+      -2.43,
+      -2.45,
+      -2.47,
+      -2.49,
+      -2.49,
+      -2.49,
+      -2.47,
+      -2.44,
+      -2.39,
+      -2.33,
+      -2.25,
+      -2.15,
+      -2.04,
+      -1.92,
+      -1.8,
+      -1.67,
+      -1.54,
+      -1.42,
+      -1.32,
+      -1.25,
+      -1.2,
+      -1.19,
+      -1.21,
+      -1.26,
+      -1.34,
+      -1.44,
+      -1.55,
+      -1.66,
+      -1.77,
+      -1.87,
+      -1.96,
+      -2.03,
+      -2.09,
+      -2.12,
+      -2.13,
+      -2.12,
+      -2.09,
+      -2.04,
+      -1.97,
+      -1.88,
+      -1.78,
+      -1.67,
+      -1.57,
+      -1.47,
+      -1.4,
+      -1.36,
+      -1.36,
+      -1.41,
+      -1.5,
+      -1.64,
+      -1.81,
+      -2.0,
+      -2.2,
+      -2.41,
+      -2.61,
+      -2.79,
+      -2.96,
+      -3.1,
+      -3.23,
+      -3.34,
+      -3.42,
+      -3.48,
+      -3.52,
+      -3.53,
+      -3.52,
+      -3.48,
+      -3.41,
+      -3.3,
+      -3.17,
+      -3.01,
+      -2.86,
+      -2.77,
+      -2.77,
+      -2.91,
+      -3.16,
+      -3.48,
+      -3.8,
+      -4.09,
+      -4.32,
+      -4.51,
+      -4.65
+    ],
+    "shownPreset": 8
+  },
+  "failure": null,
+  "favourites": 0,
+  "home": {
+    "artists": [
+      {
+        "cover": 1,
+        "name": "להקת הנמל",
+        "plays": 10
+      },
+      {
+        "cover": 6,
+        "name": "נועה בן־דוד",
+        "plays": 10
+      },
+      {
+        "cover": 11,
+        "name": "שירי אור",
+        "plays": 10
+      }
+    ],
+    "day": "2026-06-15",
+    "heard": {
+      "days": [
+        {
+          "listenedMs": 201000,
+          "plays": 1,
+          "starts": 1780358400
+        },
+        {
+          "listenedMs": 474000,
+          "plays": 2,
+          "starts": 1780531200
+        },
+        {
+          "listenedMs": 798000,
+          "plays": 3,
+          "starts": 1780617600
+        },
+        {
+          "listenedMs": 221000,
+          "plays": 1,
+          "starts": 1780790400
+        },
+        {
+          "listenedMs": 622000,
+          "plays": 2,
+          "starts": 1780876800
+        },
+        {
+          "listenedMs": 1473000,
+          "plays": 6,
+          "starts": 1780963200
+        },
+        {
+          "listenedMs": 221000,
+          "plays": 1,
+          "starts": 1781049600
+        },
+        {
+          "listenedMs": 823000,
+          "plays": 3,
+          "starts": 1781136000
+        },
+        {
+          "listenedMs": 1272000,
+          "plays": 5,
+          "starts": 1781222400
+        },
+        {
+          "listenedMs": 518000,
+          "plays": 2,
+          "starts": 1781395200
+        },
+        {
+          "listenedMs": 1000000,
+          "plays": 4,
+          "starts": 1781481600
+        }
+      ],
+      "firstHeard": 1780398000,
+      "listenedMs": 7623000,
+      "plays": 30,
+      "songs": 15,
+      "songsHeard": 9
+    },
+    "mixes": [
+      {
+        "accents": {
+          "from": "Green",
+          "to": "Teal"
+        },
+        "covers": [
+          1,
+          6,
+          11
+        ],
+        "detail": "החדשים ביותר בספרייה",
+        "durationMs": 3391000,
+        "id": "4.1.0.added:<1mo",
+        "name": "נוספו לאחרונה",
+        "reason": "RecentlyAdded",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "added:<1mo"
+        },
+        "shelf": "Listening",
+        "shelfName": "מתוך ההאזנות שלך",
+        "songs": 15
+      }
+    ],
+    "played": [
+      {
+        "artist": "שירי אור",
+        "cover": 11,
+        "key": "tel aviv nights\u001fשירי אור",
+        "title": "Tel Aviv Nights"
+      },
+      {
+        "artist": "להקת הנמל",
+        "cover": 1,
+        "key": "אור ראשון\u001fלהקת הנמל",
+        "title": "אור ראשון"
+      },
+      {
+        "artist": "נועה בן־דוד",
+        "cover": 6,
+        "key": "רחוב הזיכרון\u001fנועה בן־דוד",
+        "title": "רחוב הזיכרון"
+      }
+    ],
+    "recent": [
+      {
+        "artist": "שירי אור",
+        "artworkTrack": 11,
+        "durationMs": 1050000,
+        "key": "tel aviv nights\u001fשירי אור",
+        "songs": 5,
+        "title": "Tel Aviv Nights",
+        "variousArtists": false,
+        "year": 2001
+      },
+      {
+        "artist": "נועה בן־דוד",
+        "artworkTrack": 6,
+        "durationMs": 1091000,
+        "key": "רחוב הזיכרון\u001fנועה בן־דוד",
+        "songs": 5,
+        "title": "רחוב הזיכרון",
+        "variousArtists": false,
+        "year": 2014
+      },
+      {
+        "artist": "להקת הנמל",
+        "artworkTrack": 1,
+        "durationMs": 1250000,
+        "key": "אור ראשון\u001fלהקת הנמל",
+        "songs": 5,
+        "title": "אור ראשון",
+        "variousArtists": false,
+        "year": 2013
+      }
+    ]
+  },
+  "language": "he",
+  "largest": [
+    {
+      "bytes": 59096052,
+      "track": {
+        "album": "רחוב הזיכרון",
+        "albumArtist": "נועה בן־דוד",
+        "artRevision": 1,
+        "artist": "נועה בן־דוד",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2014",
+        "discNumber": null,
+        "durationMs": 335000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 8,
+        "name": "גשם ראשון.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "גשם ראשון",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/001/02.wav"
+      }
+    },
+    {
+      "bytes": 57332024,
+      "track": {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 325000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 12,
+        "name": "יפו בלילה.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "יפו בלילה",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/002/01.wav"
+      }
+    },
+    {
+      "bytes": 56802886,
+      "track": {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 322000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 3,
+        "name": "הדרך הביתה.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "הדרך הביתה",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+      }
+    },
+    {
+      "bytes": 56626960,
+      "track": {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 321000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 1,
+        "name": "שיר לבוקר.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "שיר לבוקר",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+      }
+    },
+    {
+      "bytes": 52392884,
+      "track": {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 297000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2,
+        "name": "מים שקטים.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "מים שקטים",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+      }
+    },
+    {
+      "bytes": 47100828,
+      "track": {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 267000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 14,
+        "name": "אור של רחוב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "אור של רחוב",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/hebrew-rtl/002/03.wav"
+      }
+    },
+    {
+      "bytes": 38986452,
+      "track": {
+        "album": "רחוב הזיכרון",
+        "albumArtist": "נועה בן־דוד",
+        "artRevision": 1,
+        "artist": "נועה בן־דוד",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2014",
+        "discNumber": null,
+        "durationMs": 221000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 7,
+        "name": "חלון פתוח.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "חלון פתוח",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/001/01.wav"
+      }
+    },
+    {
+      "bytes": 35987650,
+      "track": {
+        "album": "רחוב הזיכרון",
+        "albumArtist": "נועה בן־דוד",
+        "artRevision": 1,
+        "artist": "נועה בן־דוד",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2014",
+        "discNumber": null,
+        "durationMs": 204000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 10,
+        "name": "שבע בערב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "שבע בערב",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/001/04.wav"
+      }
+    },
+    {
+      "bytes": 35458458,
+      "track": {
+        "album": "רחוב הזיכרון",
+        "albumArtist": "נועה בן־דוד",
+        "artRevision": 1,
+        "artist": "נועה בן־דוד",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2014",
+        "discNumber": null,
+        "durationMs": 201000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 6,
+        "name": "רחוב הזיכרון.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "רחוב הזיכרון",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/001/00.wav"
+      }
+    },
+    {
+      "bytes": 28931620,
+      "track": {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 164000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 15,
+        "name": "Last Bus Home.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Last Bus Home",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/002/04.wav"
+      }
+    },
+    {
+      "bytes": 27520490,
+      "track": {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 156000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 5,
+        "name": "Midnight בתל אביב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight בתל אביב",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+      }
+    },
+    {
+      "bytes": 27167680,
+      "track": {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 154000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 4,
+        "name": "לילה 1999.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "לילה 1999",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+      }
+    }
+  ],
+  "library": [
+    {
+      "album": "Tel Aviv Nights",
+      "albumArtist": "שירי אור",
+      "artRevision": 1,
+      "artist": "שירי אור",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2001",
+      "discNumber": null,
+      "durationMs": 141000,
+      "favourite": false,
+      "genre": "Soul",
+      "id": 13,
+      "name": "Dizengoff 4AM.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Dizengoff 4AM",
+      "trackNumber": 3,
+      "uri": "content://resonate.lab/hebrew-rtl/002/02.wav"
+    },
+    {
+      "album": "Tel Aviv Nights",
+      "albumArtist": "שירי אור",
+      "artRevision": 1,
+      "artist": "שירי אור",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2001",
+      "discNumber": null,
+      "durationMs": 164000,
+      "favourite": false,
+      "genre": "Soul",
+      "id": 15,
+      "name": "Last Bus Home.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Last Bus Home",
+      "trackNumber": 5,
+      "uri": "content://resonate.lab/hebrew-rtl/002/04.wav"
+    },
+    {
+      "album": "אור ראשון",
+      "albumArtist": "להקת הנמל",
+      "artRevision": 1,
+      "artist": "להקת הנמל",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2013",
+      "discNumber": null,
+      "durationMs": 156000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 5,
+      "name": "Midnight בתל אביב.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Midnight בתל אביב",
+      "trackNumber": 5,
+      "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+    },
+    {
+      "album": "Tel Aviv Nights",
+      "albumArtist": "שירי אור",
+      "artRevision": 1,
+      "artist": "שירי אור",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2001",
+      "discNumber": null,
+      "durationMs": 153000,
+      "favourite": false,
+      "genre": "Soul",
+      "id": 11,
+      "name": "Neon Sea.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Neon Sea",
+      "trackNumber": 1,
+      "uri": "content://resonate.lab/hebrew-rtl/002/00.wav"
+    },
+    {
+      "album": "Tel Aviv Nights",
+      "albumArtist": "שירי אור",
+      "artRevision": 1,
+      "artist": "שירי אור",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2001",
+      "discNumber": null,
+      "durationMs": 267000,
+      "favourite": false,
+      "genre": "Soul",
+      "id": 14,
+      "name": "אור של רחוב.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "אור של רחוב",
+      "trackNumber": 4,
+      "uri": "content://resonate.lab/hebrew-rtl/002/03.wav"
+    },
+    {
+      "album": "רחוב הזיכרון",
+      "albumArtist": "נועה בן־דוד",
+      "artRevision": 1,
+      "artist": "נועה בן־דוד",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2014",
+      "discNumber": null,
+      "durationMs": 335000,
+      "favourite": false,
+      "genre": "Folk",
+      "id": 8,
+      "name": "גשם ראשון.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "גשם ראשון",
+      "trackNumber": 3,
+      "uri": "content://resonate.lab/hebrew-rtl/001/02.wav"
+    },
+    {
+      "album": "אור ראשון",
+      "albumArtist": "להקת הנמל",
+      "artRevision": 1,
+      "artist": "להקת הנמל",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2013",
+      "discNumber": null,
+      "durationMs": 322000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 3,
+      "name": "הדרך הביתה.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "הדרך הביתה",
+      "trackNumber": 3,
+      "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+    },
+    {
+      "album": "רחוב הזיכרון",
+      "albumArtist": "נועה בן־דוד",
+      "artRevision": 1,
+      "artist": "נועה בן־דוד",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2014",
+      "discNumber": null,
+      "durationMs": 221000,
+      "favourite": false,
+      "genre": "Folk",
+      "id": 7,
+      "name": "חלון פתוח.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "חלון פתוח",
+      "trackNumber": 2,
+      "uri": "content://resonate.lab/hebrew-rtl/001/01.wav"
+    },
+    {
+      "album": "Tel Aviv Nights",
+      "albumArtist": "שירי אור",
+      "artRevision": 1,
+      "artist": "שירי אור",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2001",
+      "discNumber": null,
+      "durationMs": 325000,
+      "favourite": false,
+      "genre": "Soul",
+      "id": 12,
+      "name": "יפו בלילה.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "יפו בלילה",
+      "trackNumber": 2,
+      "uri": "content://resonate.lab/hebrew-rtl/002/01.wav"
+    },
+    {
+      "album": "אור ראשון",
+      "albumArtist": "להקת הנמל",
+      "artRevision": 1,
+      "artist": "להקת הנמל",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2013",
+      "discNumber": null,
+      "durationMs": 154000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 4,
+      "name": "לילה 1999.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "לילה 1999",
+      "trackNumber": 4,
+      "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+    },
+    {
+      "album": "אור ראשון",
+      "albumArtist": "להקת הנמל",
+      "artRevision": 1,
+      "artist": "להקת הנמל",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2013",
+      "discNumber": null,
+      "durationMs": 297000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 2,
+      "name": "מים שקטים.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "מים שקטים",
+      "trackNumber": 2,
+      "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+    },
+    {
+      "album": "רחוב הזיכרון",
+      "albumArtist": "נועה בן־דוד",
+      "artRevision": 1,
+      "artist": "נועה בן־דוד",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2014",
+      "discNumber": null,
+      "durationMs": 130000,
+      "favourite": false,
+      "genre": "Folk",
+      "id": 9,
+      "name": "מכתב שלא נשלח.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "מכתב שלא נשלח",
+      "trackNumber": 4,
+      "uri": "content://resonate.lab/hebrew-rtl/001/03.wav"
+    },
+    {
+      "album": "רחוב הזיכרון",
+      "albumArtist": "נועה בן־דוד",
+      "artRevision": 1,
+      "artist": "נועה בן־דוד",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2014",
+      "discNumber": null,
+      "durationMs": 201000,
+      "favourite": false,
+      "genre": "Folk",
+      "id": 6,
+      "name": "רחוב הזיכרון.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "רחוב הזיכרון",
+      "trackNumber": 1,
+      "uri": "content://resonate.lab/hebrew-rtl/001/00.wav"
+    },
+    {
+      "album": "רחוב הזיכרון",
+      "albumArtist": "נועה בן־דוד",
+      "artRevision": 1,
+      "artist": "נועה בן־דוד",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2014",
+      "discNumber": null,
+      "durationMs": 204000,
+      "favourite": false,
+      "genre": "Folk",
+      "id": 10,
+      "name": "שבע בערב.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "שבע בערב",
+      "trackNumber": 5,
+      "uri": "content://resonate.lab/hebrew-rtl/001/04.wav"
+    },
+    {
+      "album": "אור ראשון",
+      "albumArtist": "להקת הנמל",
+      "artRevision": 1,
+      "artist": "להקת הנמל",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "2013",
+      "discNumber": null,
+      "durationMs": 321000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 1,
+      "name": "שיר לבוקר.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "שיר לבוקר",
+      "trackNumber": 1,
+      "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+    }
+  ],
+  "listeningTest": {
+    "lengths": [
+      8,
+      16,
+      32
+    ],
+    "resampling": {
+      "aPhase": "Linear",
+      "aQuality": "High",
+      "bPhase": "Linear",
+      "bQuality": "LowLatency"
+    }
+  },
+  "looped": {
+    "endMs": null,
+    "startMs": 20000
+  },
+  "lyrics": {
+    "detail": "Lines",
+    "lines": [
+      {
+        "atMs": 0,
+        "text": ""
+      },
+      {
+        "atMs": 8500,
+        "text": "הבוקר עולה מעל הגגות"
+      },
+      {
+        "atMs": 14200,
+        "text": "והעיר עוד ישנה בשקט"
+      },
+      {
+        "atMs": 19800,
+        "text": "אני שר לך שיר לבוקר"
+      },
+      {
+        "atMs": 25400,
+        "text": "שיר קטן, בלי מילים גדולות"
+      },
+      {
+        "atMs": 31000,
+        "text": ""
+      },
+      {
+        "atMs": 33600,
+        "text": "פתחי את החלון, תני לאור להיכנס"
+      },
+      {
+        "atMs": 39100,
+        "text": "הקפה כבר על האש, היום רק מתחיל"
+      },
+      {
+        "atMs": 44700,
+        "text": "שיר לבוקר, שיר לבוקר"
+      },
+      {
+        "atMs": 50200,
+        "text": "כל מה שצריך זה עוד בוקר אחד"
+      },
+      {
+        "atMs": 55800,
+        "text": ""
+      }
+    ]
+  },
+  "measurementOffers": {
+    "bytesAtMost": 4194304,
+    "targets": [
+      {
+        "label": "שטוח",
+        "name": "flat",
+        "recommended": false
+      },
+      {
+        "label": "Harman לאוזניות חופות 2018",
+        "name": "harman-over-ear-2018",
+        "recommended": true
+      },
+      {
+        "label": "Harman לאוזניות תוך-אוזן 2019",
+        "name": "harman-in-ear-2019",
+        "recommended": false
+      }
+    ]
+  },
+  "online": true,
+  "party": null,
+  "playlists": [
+    {
+      "covers": [
+        1,
+        11,
+        6
+      ],
+      "followed": false,
+      "id": 1,
+      "name": "שירים לדרך הביתה",
+      "revision": 0,
+      "shared": false,
+      "songs": 7
+    }
+  ],
+  "preferences": {
+    "bufferMs": 500,
+    "carriesTheQueueOver": true,
+    "channelFold": "Source",
+    "crossfeed": "Off",
+    "dsdLikePcm": false,
+    "equaliser": {
+      "bands": [],
+      "name": "",
+      "preampDb": 0.0
+    },
+    "equaliserEnabled": false,
+    "phase": "Linear",
+    "previousRestarts": true,
+    "quality": "High",
+    "replayGain": "Off",
+    "restoration": "Off",
+    "shuffle": "Smart",
+    "shuffleFreshFirst": true,
+    "shuffleSpreadsAlbums": true,
+    "shuffleSpreadsArtists": true,
+    "skipRepeatsTheQueue": true,
+    "truePeak": true
+  },
+  "queue": {
+    "playing": true,
+    "positionMs": 27000,
+    "row": 0,
+    "tracks": [
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 321000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 1,
+        "name": "שיר לבוקר.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "שיר לבוקר",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 297000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2,
+        "name": "מים שקטים.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "מים שקטים",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 322000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 3,
+        "name": "הדרך הביתה.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "הדרך הביתה",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 154000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 4,
+        "name": "לילה 1999.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "לילה 1999",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 156000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 5,
+        "name": "Midnight בתל אביב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight בתל אביב",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+      }
+    ]
+  },
+  "rightToLeft": true,
+  "scene": "hebrew-rtl",
+  "search": {
+    "albums": [
+      {
+        "artist": "להקת הנמל",
+        "artworkTrack": 1,
+        "durationMs": 1250000,
+        "key": "אור ראשון\u001fלהקת הנמל",
+        "songs": 5,
+        "title": "אור ראשון",
+        "variousArtists": false,
+        "year": 2013
+      },
+      {
+        "artist": "שירי אור",
+        "artworkTrack": 11,
+        "durationMs": 1050000,
+        "key": "tel aviv nights\u001fשירי אור",
+        "songs": 5,
+        "title": "Tel Aviv Nights",
+        "variousArtists": false,
+        "year": 2001
+      }
+    ],
+    "artists": [
+      {
+        "albums": 1,
+        "artworkTrack": 11,
+        "name": "שירי אור",
+        "songs": 5
+      },
+      {
+        "albums": 1,
+        "artworkTrack": 1,
+        "name": "להקת הנמל",
+        "songs": 5
+      }
+    ],
+    "completions": [
+      "אור ראשון"
+    ],
+    "didYouMean": null,
+    "lit": [
+      {
+        "column": "Title",
+        "ranges": [
+          {
+            "end": 3,
+            "start": 0
+          }
+        ],
+        "text": "אור של רחוב"
+      },
+      {
+        "column": "Artist",
+        "ranges": [
+          {
+            "end": 8,
+            "start": 5
+          }
+        ],
+        "text": "שירי אור"
+      },
+      {
+        "column": "Album",
+        "ranges": [
+          {
+            "end": 3,
+            "start": 0
+          }
+        ],
+        "text": "אור ראשון"
+      }
+    ],
+    "query": "אור",
+    "reads": [],
+    "sung": null,
+    "trackCount": 10,
+    "tracks": [
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 267000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 14,
+        "name": "אור של רחוב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "אור של רחוב",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/hebrew-rtl/002/03.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 321000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 1,
+        "name": "שיר לבוקר.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "שיר לבוקר",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 322000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 3,
+        "name": "הדרך הביתה.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "הדרך הביתה",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 297000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2,
+        "name": "מים שקטים.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "מים שקטים",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 156000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 5,
+        "name": "Midnight בתל אביב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight בתל אביב",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 154000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 4,
+        "name": "לילה 1999.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "לילה 1999",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 153000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 11,
+        "name": "Neon Sea.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Neon Sea",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/002/00.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 141000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 13,
+        "name": "Dizengoff 4AM.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Dizengoff 4AM",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/002/02.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 325000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 12,
+        "name": "יפו בלילה.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "יפו בלילה",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/002/01.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 164000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 15,
+        "name": "Last Bus Home.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Last Bus Home",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/002/04.wav"
+      }
+    ]
+  },
+  "signalPath": {
+    "foldedThrough": null,
+    "mode": "BitPerfect",
+    "route": {
+      "format": {
+        "bits": 16,
+        "channels": 2,
+        "float": false,
+        "rate": 44100
+      },
+      "kind": null,
+      "name": null,
+      "path": null
+    },
+    "source": {
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "lossless": true,
+      "rate": 44100
+    },
+    "stages": []
+  },
+  "songPages": {
+    "favourites": [
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 141000,
+        "favourite": true,
+        "genre": "Soul",
+        "id": 13,
+        "name": "Dizengoff 4AM.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Dizengoff 4AM",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/002/02.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 164000,
+        "favourite": true,
+        "genre": "Soul",
+        "id": 15,
+        "name": "Last Bus Home.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Last Bus Home",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/002/04.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 156000,
+        "favourite": true,
+        "genre": "Jazz",
+        "id": 5,
+        "name": "Midnight בתל אביב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight בתל אביב",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+      }
+    ],
+    "identical": [],
+    "inspector": {
+      "comment": "",
+      "container": "WAVE",
+      "copyright": "",
+      "encoder": "",
+      "feel": {
+        "beatsAMinute": null,
+        "energyOutOfTen": null,
+        "key": null
+      },
+      "isrc": "",
+      "sampleFormat": "S16LE",
+      "seekable": true,
+      "track": {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 321000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 1,
+        "name": "שיר לבוקר.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "שיר לבוקר",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+      }
+    },
+    "mix": {
+      "covers": [
+        1,
+        6,
+        11
+      ],
+      "detail": "החדשים ביותר בספרייה",
+      "name": "נוספו לאחרונה",
+      "tracks": [
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 321000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 1,
+          "name": "שיר לבוקר.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "שיר לבוקר",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 297000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 2,
+          "name": "מים שקטים.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "מים שקטים",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 322000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 3,
+          "name": "הדרך הביתה.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "הדרך הביתה",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 154000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 4,
+          "name": "לילה 1999.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "לילה 1999",
+          "trackNumber": 4,
+          "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 156000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 5,
+          "name": "Midnight בתל אביב.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Midnight בתל אביב",
+          "trackNumber": 5,
+          "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 201000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 6,
+          "name": "רחוב הזיכרון.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "רחוב הזיכרון",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/001/00.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 221000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 7,
+          "name": "חלון פתוח.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "חלון פתוח",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/001/01.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 335000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 8,
+          "name": "גשם ראשון.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "גשם ראשון",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/001/02.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 130000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 9,
+          "name": "מכתב שלא נשלח.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "מכתב שלא נשלח",
+          "trackNumber": 4,
+          "uri": "content://resonate.lab/hebrew-rtl/001/03.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 204000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 10,
+          "name": "שבע בערב.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "שבע בערב",
+          "trackNumber": 5,
+          "uri": "content://resonate.lab/hebrew-rtl/001/04.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 153000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 11,
+          "name": "Neon Sea.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Neon Sea",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/002/00.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 325000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 12,
+          "name": "יפו בלילה.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "יפו בלילה",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/002/01.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 141000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 13,
+          "name": "Dizengoff 4AM.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Dizengoff 4AM",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/002/02.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 267000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 14,
+          "name": "אור של רחוב.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "אור של רחוב",
+          "trackNumber": 4,
+          "uri": "content://resonate.lab/hebrew-rtl/002/03.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 164000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 15,
+          "name": "Last Bus Home.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Last Bus Home",
+          "trackNumber": 5,
+          "uri": "content://resonate.lab/hebrew-rtl/002/04.wav"
+        }
+      ]
+    },
+    "organise": {
+      "layout": "{albumartist}/{album}/{disc}{track} {title}",
+      "moves": [
+        {
+          "from": "content:////resonate.lab/document/Lab%2F02.wav",
+          "id": 13,
+          "to": [
+            "שירי אור",
+            "Tel Aviv Nights",
+            "03 Dizengoff 4AM.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F04.wav",
+          "id": 15,
+          "to": [
+            "שירי אור",
+            "Tel Aviv Nights",
+            "05 Last Bus Home.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F04.wav",
+          "id": 5,
+          "to": [
+            "להקת הנמל",
+            "אור ראשון",
+            "05 Midnight בתל אביב.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F00.wav",
+          "id": 11,
+          "to": [
+            "שירי אור",
+            "Tel Aviv Nights",
+            "01 Neon Sea.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F03.wav",
+          "id": 14,
+          "to": [
+            "שירי אור",
+            "Tel Aviv Nights",
+            "04 אור של רחוב.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F02.wav",
+          "id": 8,
+          "to": [
+            "נועה בן־דוד",
+            "רחוב הזיכרון",
+            "03 גשם ראשון.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F02.wav",
+          "id": 3,
+          "to": [
+            "להקת הנמל",
+            "אור ראשון",
+            "03 הדרך הביתה.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F01.wav",
+          "id": 7,
+          "to": [
+            "נועה בן־דוד",
+            "רחוב הזיכרון",
+            "02 חלון פתוח.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F01.wav",
+          "id": 12,
+          "to": [
+            "שירי אור",
+            "Tel Aviv Nights",
+            "02 יפו בלילה.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F03.wav",
+          "id": 4,
+          "to": [
+            "להקת הנמל",
+            "אור ראשון",
+            "04 לילה 1999.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F01.wav",
+          "id": 2,
+          "to": [
+            "להקת הנמל",
+            "אור ראשון",
+            "02 מים שקטים.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F03.wav",
+          "id": 9,
+          "to": [
+            "נועה בן־דוד",
+            "רחוב הזיכרון",
+            "04 מכתב שלא נשלח.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F00.wav",
+          "id": 6,
+          "to": [
+            "נועה בן־דוד",
+            "רחוב הזיכרון",
+            "01 רחוב הזיכרון.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F04.wav",
+          "id": 10,
+          "to": [
+            "נועה בן־דוד",
+            "רחוב הזיכרון",
+            "05 שבע בערב.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F00.wav",
+          "id": 1,
+          "to": [
+            "להקת הנמל",
+            "אור ראשון",
+            "01 שיר לבוקר.wav"
+          ]
+        }
+      ],
+      "rootId": "Lab",
+      "taken": 0,
+      "unchanged": 0,
+      "unplaced": 0
+    }
+  },
+  "songs": 15,
+  "speakerLimits": {
+    "angleLeastDegrees": 5,
+    "angleMostDegrees": 90,
+    "angleStandardDegrees": 30,
+    "elevationLeastDegrees": -30,
+    "elevationMostDegrees": 60,
+    "yawLeastDegrees": -90,
+    "yawMostDegrees": 90
+  },
+  "speed": {
+    "pitchFollowsSpeed": false,
+    "speed": 1.0,
+    "speedHeard": 1.0,
+    "speedHeld": null,
+    "steps": [
+      0.5,
+      0.75,
+      0.9,
+      1.0,
+      1.1,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+    ]
+  },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 2341000,
+          "name": "שנות ה-⁨2010⁩",
+          "songs": 10
+        },
+        {
+          "durationMs": 1050000,
+          "name": "שנות ה-⁨2000⁩",
+          "songs": 5
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 3391000,
+          "name": "PCM",
+          "songs": 15
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 1091000,
+          "name": "Folk",
+          "songs": 5
+        },
+        {
+          "durationMs": 1250000,
+          "name": "Jazz",
+          "songs": 5
+        },
+        {
+          "durationMs": 1050000,
+          "name": "Soul",
+          "songs": 5
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 3391000,
+          "name": "⁨44.1⁩ kHz",
+          "songs": 15
+        }
+      ]
+    },
+    "detail": {
+      "albums": [
+        {
+          "by": "להקת הנמל",
+          "key": "אור ראשון\u001fלהקת הנמל",
+          "listenedMs": 3141000,
+          "name": "אור ראשון",
+          "plays": 10
+        },
+        {
+          "by": "נועה בן־דוד",
+          "key": "רחוב הזיכרון\u001fנועה בן־דוד",
+          "listenedMs": 2472000,
+          "name": "רחוב הזיכרון",
+          "plays": 10
+        },
+        {
+          "by": "שירי אור",
+          "key": "tel aviv nights\u001fשירי אור",
+          "listenedMs": 2010000,
+          "name": "Tel Aviv Nights",
+          "plays": 10
+        }
+      ],
+      "artists": [
+        {
+          "by": "",
+          "key": "להקת הנמל",
+          "listenedMs": 3141000,
+          "name": "להקת הנמל",
+          "plays": 10
+        },
+        {
+          "by": "",
+          "key": "נועה בן־דוד",
+          "listenedMs": 2472000,
+          "name": "נועה בן־דוד",
+          "plays": 10
+        },
+        {
+          "by": "",
+          "key": "שירי אור",
+          "listenedMs": 2010000,
+          "name": "שירי אור",
+          "plays": 10
+        }
+      ],
+      "days": [
+        {
+          "listenedMs": 201000,
+          "plays": 1,
+          "starts": 1780358400
+        },
+        {
+          "listenedMs": 474000,
+          "plays": 2,
+          "starts": 1780531200
+        },
+        {
+          "listenedMs": 798000,
+          "plays": 3,
+          "starts": 1780617600
+        },
+        {
+          "listenedMs": 221000,
+          "plays": 1,
+          "starts": 1780790400
+        },
+        {
+          "listenedMs": 622000,
+          "plays": 2,
+          "starts": 1780876800
+        },
+        {
+          "listenedMs": 1473000,
+          "plays": 6,
+          "starts": 1780963200
+        },
+        {
+          "listenedMs": 221000,
+          "plays": 1,
+          "starts": 1781049600
+        },
+        {
+          "listenedMs": 823000,
+          "plays": 3,
+          "starts": 1781136000
+        },
+        {
+          "listenedMs": 1272000,
+          "plays": 5,
+          "starts": 1781222400
+        },
+        {
+          "listenedMs": 518000,
+          "plays": 2,
+          "starts": 1781395200
+        },
+        {
+          "listenedMs": 1000000,
+          "plays": 4,
+          "starts": 1781481600
+        }
+      ],
+      "firstHeard": 1780398000,
+      "songsHeard": 9
+    },
+    "totals": {
+      "albums": 3,
+      "artists": 3,
+      "durationMs": 3391000,
+      "listenedMs": 7623000,
+      "plays": 30,
+      "songs": 15,
+      "topTracks": [
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 321000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 1,
+          "name": "שיר לבוקר.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "שיר לבוקר",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 335000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 8,
+          "name": "גשם ראשון.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "גשם ראשון",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/001/02.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 325000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 12,
+          "name": "יפו בלילה.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "יפו בלילה",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/002/01.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 322000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 3,
+          "name": "הדרך הביתה.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "הדרך הביתה",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+        },
+        {
+          "album": "אור ראשון",
+          "albumArtist": "להקת הנמל",
+          "artRevision": 1,
+          "artist": "להקת הנמל",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2013",
+          "discNumber": null,
+          "durationMs": 297000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 2,
+          "name": "מים שקטים.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "מים שקטים",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 201000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 6,
+          "name": "רחוב הזיכרון.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "רחוב הזיכרון",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/001/00.wav"
+        },
+        {
+          "album": "רחוב הזיכרון",
+          "albumArtist": "נועה בן־דוד",
+          "artRevision": 1,
+          "artist": "נועה בן־דוד",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2014",
+          "discNumber": null,
+          "durationMs": 221000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 7,
+          "name": "חלון פתוח.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "חלון פתוח",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/hebrew-rtl/001/01.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 153000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 11,
+          "name": "Neon Sea.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Neon Sea",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/hebrew-rtl/002/00.wav"
+        },
+        {
+          "album": "Tel Aviv Nights",
+          "albumArtist": "שירי אור",
+          "artRevision": 1,
+          "artist": "שירי אור",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2001",
+          "discNumber": null,
+          "durationMs": 141000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 13,
+          "name": "Dizengoff 4AM.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Dizengoff 4AM",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/hebrew-rtl/002/02.wav"
+        }
+      ]
+    }
+  },
+  "suggestions": [
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        1,
+        6,
+        11
+      ],
+      "detail": "החדשים ביותר בספרייה",
+      "durationMs": 3391000,
+      "id": "4.1.0.added:<1mo",
+      "name": "נוספו לאחרונה",
+      "reason": "RecentlyAdded",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "added:<1mo"
+      },
+      "shelf": "Listening",
+      "shelfName": "מתוך ההאזנות שלך",
+      "songs": 15
+    }
+  ],
+  "syncControl": {
+    "asked": "מה המכשירים האחרים שלך רשאים לעשות כאן",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "הכול",
+        "meaning": "ניגון, השהיה, דילוג, דילוג למיקום, קביעת עוצמה ושינוי התור"
+      },
+      {
+        "control": "Transport",
+        "label": "נגינה בלבד",
+        "meaning": "ניגון, השהיה, דילוג, דילוג למיקום וקביעת עוצמה, אבל לא העברה או הסרה של שירים"
+      },
+      {
+        "control": "Nothing",
+        "label": "כלום",
+        "meaning": "הם לא יכולים לראות או לשנות את מה שמתנגן כאן"
+      }
+    ],
+    "title": "שליטה מהמכשירים האחרים שלך",
+    "told": "המכשירים האחרים שלך שולטים במכשיר הזה מתוך רשימת המכשירים שלהם."
+  },
+  "wanted": [
+    {
+      "held": true,
+      "id": 3,
+      "song": {
+        "album": "אור ראשון",
+        "artist": "להקת הנמל",
+        "durationMs": 156000,
+        "recording": "lab-wanted-2",
+        "title": "Midnight בתל אביב"
+      }
+    },
+    {
+      "held": false,
+      "id": 2,
+      "song": {
+        "album": "Tel Aviv Nights",
+        "artist": "להקת הנמל",
+        "durationMs": 164000,
+        "recording": "lab-wanted-1",
+        "title": "Last Bus Home"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Tel Aviv Nights",
+        "artist": "שירי אור",
+        "durationMs": 141000,
+        "recording": "lab-wanted-0",
+        "title": "Dizengoff 4AM"
+      }
+    }
+  ],
+  "wrapped": {
+    "slides": [
+      {
+        "bars": [],
+        "detail": "⁨⁨9⁩ שירים · ⁨3⁩ אמנים · ⁨3⁩ אלבומים⁩, לאורך ⁨⁨11⁩ ימים⁩",
+        "eyebrow": "Resonate Wrapped 2026",
+        "headline": "⁨שעתיים⁩ של מוזיקה",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "להקת הנמל",
+        "eyebrow": "השיר שלך של השנה",
+        "headline": "שיר לבוקר",
+        "rows": [
+          {
+            "by": "להקת הנמל",
+            "figure": "⁨21⁩ דקות",
+            "name": "שיר לבוקר"
+          },
+          {
+            "by": "נועה בן־דוד",
+            "figure": "⁨16⁩ דקות",
+            "name": "גשם ראשון"
+          },
+          {
+            "by": "שירי אור",
+            "figure": "⁨16⁩ דקות",
+            "name": "יפו בלילה"
+          },
+          {
+            "by": "להקת הנמל",
+            "figure": "⁨16⁩ דקות",
+            "name": "הדרך הביתה"
+          },
+          {
+            "by": "להקת הנמל",
+            "figure": "⁨14⁩ דקות",
+            "name": "מים שקטים"
+          }
+        ]
+      },
+      {
+        "bars": [],
+        "detail": "הדירוגים סופרים את השירים שעדיין נמצאים בספרייה שלך.",
+        "eyebrow": "האמן שלך של השנה",
+        "headline": "להקת הנמל",
+        "rows": [
+          {
+            "by": null,
+            "figure": "⁨52⁩ דקות",
+            "name": "להקת הנמל"
+          },
+          {
+            "by": null,
+            "figure": "⁨41⁩ דקות",
+            "name": "נועה בן־דוד"
+          },
+          {
+            "by": null,
+            "figure": "⁨33⁩ דקות",
+            "name": "שירי אור"
+          }
+        ]
+      },
+      {
+        "bars": [],
+        "detail": "להקת הנמל",
+        "eyebrow": "האלבום שלך של השנה",
+        "headline": "אור ראשון",
+        "rows": [
+          {
+            "by": "להקת הנמל",
+            "figure": "⁨52⁩ דקות",
+            "name": "אור ראשון"
+          },
+          {
+            "by": "נועה בן־דוד",
+            "figure": "⁨41⁩ דקות",
+            "name": "רחוב הזיכרון"
+          },
+          {
+            "by": "שירי אור",
+            "figure": "⁨33⁩ דקות",
+            "name": "Tel Aviv Nights"
+          }
+        ]
+      },
+      {
+        "bars": [],
+        "detail": null,
+        "eyebrow": "הז׳אנר שלך של השנה",
+        "headline": "Jazz",
+        "rows": [
+          {
+            "by": null,
+            "figure": "⁨52⁩ דקות",
+            "name": "Jazz"
+          },
+          {
+            "by": null,
+            "figure": "⁨41⁩ דקות",
+            "name": "Folk"
+          },
+          {
+            "by": null,
+            "figure": "⁨33⁩ דקות",
+            "name": "Soul"
+          }
+        ]
+      },
+      {
+        "bars": [
+          {
+            "label": "ינו׳",
+            "peak": false,
+            "said": "ינו׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "פבר׳",
+            "peak": false,
+            "said": "פבר׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "מרץ",
+            "peak": false,
+            "said": "מרץ: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "אפר׳",
+            "peak": false,
+            "said": "אפר׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "מאי",
+            "peak": false,
+            "said": "מאי: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "יוני",
+            "peak": true,
+            "said": "יוני: שעתיים",
+            "sharePermille": 1000
+          },
+          {
+            "label": "יולי",
+            "peak": false,
+            "said": "יולי: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "אוג׳",
+            "peak": false,
+            "said": "אוג׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "ספט׳",
+            "peak": false,
+            "said": "ספט׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "אוק׳",
+            "peak": false,
+            "said": "אוק׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "נוב׳",
+            "peak": false,
+            "said": "נוב׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "דצמ׳",
+            "peak": false,
+            "said": "דצמ׳: ⁨0⁩ דקות",
+            "sharePermille": 0
+          }
+        ],
+        "detail": null,
+        "eyebrow": "השנה שלך",
+        "headline": "החודש הגדול ביותר שלך היה ⁨יוני⁩",
+        "rows": []
+      },
+      {
+        "bars": [
+          {
+            "label": "00",
+            "peak": false,
+            "said": "00: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "01",
+            "peak": false,
+            "said": "01: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "02",
+            "peak": false,
+            "said": "02: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "03",
+            "peak": false,
+            "said": "03: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "04",
+            "peak": false,
+            "said": "04: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "05",
+            "peak": false,
+            "said": "05: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "06",
+            "peak": false,
+            "said": "06: ⁨3⁩ דקות",
+            "sharePermille": 82
+          },
+          {
+            "label": "07",
+            "peak": false,
+            "said": "07: ⁨10⁩ דקות",
+            "sharePermille": 262
+          },
+          {
+            "label": "08",
+            "peak": false,
+            "said": "08: ⁨10⁩ דקות",
+            "sharePermille": 257
+          },
+          {
+            "label": "09",
+            "peak": false,
+            "said": "09: ⁨25⁩ דקות",
+            "sharePermille": 613
+          },
+          {
+            "label": "10",
+            "peak": true,
+            "said": "10: ⁨40⁩ דקות",
+            "sharePermille": 1000
+          },
+          {
+            "label": "11",
+            "peak": false,
+            "said": "11: ⁨36⁩ דקות",
+            "sharePermille": 896
+          },
+          {
+            "label": "12",
+            "peak": false,
+            "said": "12: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "13",
+            "peak": false,
+            "said": "13: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "14",
+            "peak": false,
+            "said": "14: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "15",
+            "peak": false,
+            "said": "15: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "16",
+            "peak": false,
+            "said": "16: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "17",
+            "peak": false,
+            "said": "17: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "18",
+            "peak": false,
+            "said": "18: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "19",
+            "peak": false,
+            "said": "19: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "20",
+            "peak": false,
+            "said": "20: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "21",
+            "peak": false,
+            "said": "21: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "22",
+            "peak": false,
+            "said": "22: ⁨0⁩ דקות",
+            "sharePermille": 0
+          },
+          {
+            "label": "23",
+            "peak": false,
+            "said": "23: ⁨0⁩ דקות",
+            "sharePermille": 0
+          }
+        ],
+        "detail": "לבקרים שלך יש פסקול.",
+        "eyebrow": "היום שלך",
+        "headline": "הכי הרבה האזנת בשעה ⁨10⁩:00",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "החל מתאריך ⁨7 ביוני⁩. ⁨היום הגדול ביותר שלך היה ⁨9 ביוני⁩: ⁨⁨24⁩ דקות⁩⁩",
+        "eyebrow": "הרצף שלך",
+        "headline": "⁨⁨6⁩ ימים⁩ ברציפות",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": null,
+        "eyebrow": "חדש בספרייה שלך",
+        "headline": "נוספו לספרייה שלך: ⁨⁨15⁩ שירים⁩.",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "⁨0%⁩ מעל איכות CD. נספר מתוך השירים שבספרייה שלך.",
+        "eyebrow": "הצליל שלך",
+        "headline": "⁨100%⁩ ללא אובדן",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "⁨נועה בן־דוד⁩, בתאריך ⁨2 ביוני⁩",
+        "eyebrow": "איפה הכול התחיל",
+        "headline": "רחוב הזיכרון",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "⁨שעתיים⁩ של מוזיקה",
+        "eyebrow": "Resonate Wrapped 2026",
+        "headline": "זו הייתה שנת ⁨2026⁩ שלך",
+        "rows": []
+      }
+    ],
+    "summary": "שנת ⁨2026⁩ שלי ב-Resonate\n⁨שעתיים⁩ של מוזיקה\n⁨9⁩ שירים · ⁨3⁩ אמנים · ⁨3⁩ אלבומים\nהשיר המוביל: ⁨⁨שיר לבוקר⁩ מאת ⁨להקת הנמל⁩⁩\nהאמן המוביל: ⁨להקת הנמל⁩\nהאלבום המוביל: ⁨⁨אור ראשון⁩ מאת ⁨להקת הנמל⁩⁩\nהז׳אנר המוביל: ⁨Jazz⁩\nהרצף הארוך ביותר: ⁨6⁩ ימים\n⁨100%⁩ ללא אובדן",
+    "year": 2026,
+    "years": [
+      2026
+    ]
+  },
+  "zones": [
+    {
+      "device": 0,
+      "id": 1,
+      "name": "אזור ⁨1⁩",
+      "playing": "שיר לבוקר",
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": true,
+      "transport": "Playing",
+      "volume": 1.0
+    },
+    {
+      "device": 7,
+      "id": 2,
+      "name": "מטבח",
+      "playing": null,
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": false,
+      "transport": "Stopped",
+      "volume": 1.0
+    }
+  ]
+}

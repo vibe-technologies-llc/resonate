@@ -1,14 +1,17 @@
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    collections::BTreeSet,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use ahash::{AHashMap, AHashSet};
 use resonate_codec::LISTED_APART_BY;
-use resonate_core::{Accent, AlbumId};
+use resonate_core::{Accent, AlbumId, MusicalKey, Tempo};
 use rusqlite::{Connection, Row, params};
 use smallvec::smallvec;
 
 use crate::{
-    Asked, Clause, Column, Compare, Condition, Direction, Error, Grain, Reach, Result, SavedQuery,
-    Search, Shape, SortOrder, StoreOp, Term, TrackQuery, Word,
+    Asked, Clause, Column, Compare, Condition, Direction, Error, Grain, KeySpelling, Reach, Result,
+    SavedQuery, Search, Shape, SortOrder, StoreOp, Term, TrackQuery, Word,
     db::{self, Inner},
     search::Conditions,
     store, words,
@@ -32,6 +35,10 @@ const ARTISTS_TO_DISCOVER_IN_TURN: usize = 2;
 const ARTISTS_TO_GO_BACK_TO_IN_TURN: usize = 2;
 const UNHEARD_GENRES: usize = 2;
 const KINDRED_ARTISTS_AT_MOST: usize = 6;
+const IN_TUNE_IN_TURN: usize = 2;
+pub const SONGS_FELT_OF_LATE_AT_MOST: i64 = 6;
+const CALM_AT_MOST: u8 = 4;
+const LIVELY_AT_LEAST: u8 = 7;
 
 const ARTISTS_WEIGHED_AT_MOST: usize = 24;
 pub const ARTISTS_OF_LATE_AT_MOST: i64 = 6;
@@ -96,6 +103,15 @@ const THE_GENRES_OF_THE_ARTISTS: &str = "SELECT DISTINCT r.name, t.genre
       WHERE trim(g.name) <> '' AND trim(r.name) <> ''
         AND EXISTS (SELECT 1 FROM tracks t WHERE t.artist_id = r.id)";
 
+const THE_SONGS_FELT_LATELY: &str = "SELECT t.title, s.musical_key, s.tempo, sum(l.heard) AS heard
+       FROM listens l
+       JOIN tracks t ON t.id = l.track_id
+       JOIN track_studies s ON s.track_id = t.id
+      WHERE l.at >= ?1 AND s.musical_key IS NOT NULL AND trim(t.title) <> ''
+      GROUP BY t.id
+      ORDER BY heard DESC, t.id
+      LIMIT ?2";
+
 const THE_GENRES_PLAYED: &str = "SELECT genre, sum(plays) FROM tracks
       WHERE genre IS NOT NULL AND trim(genre) <> '' AND plays > 0
       GROUP BY genre";
@@ -138,6 +154,9 @@ pub enum Reason {
     ShortAndSharp,
     Surround,
     Mono,
+    InTune,
+    Calm,
+    Lively,
 }
 
 impl Reason {
@@ -146,9 +165,11 @@ impl Reason {
             Self::Decade(decade) => {
                 words::suggest::reason_decade(words::suggest::the_decade(*decade))
             }
+
             Self::GenreOfADecade(decade) => {
                 words::suggest::reason_genre_of_a_decade(words::suggest::the_decade(*decade))
             }
+
             Self::Genre => words::suggest::reason_genre().to_owned(),
             Self::Artist => words::suggest::reason_artist().to_owned(),
             Self::NeverHeard => words::suggest::reason_never_heard().to_owned(),
@@ -172,6 +193,9 @@ impl Reason {
             Self::ShortAndSharp => words::suggest::reason_short_and_sharp().to_owned(),
             Self::Surround => words::suggest::reason_surround().to_owned(),
             Self::Mono => words::suggest::reason_mono().to_owned(),
+            Self::InTune => words::suggest::reason_in_tune().to_owned(),
+            Self::Calm => words::suggest::reason_calm(CALM_AT_MOST),
+            Self::Lively => words::suggest::reason_lively(LIVELY_AT_LEAST),
         }
     }
 }
@@ -183,14 +207,21 @@ impl Reason {
             Self::NeverHeard | Self::UnheardGenre => (Accent::Teal, Accent::Blue),
             Self::MostPlayed | Self::OnRepeat => (Accent::Red, Accent::Peach),
             Self::RecentlyAdded | Self::FreshArrivals => (Accent::Green, Accent::Teal),
+
             Self::BackCatalogue | Self::OldFlames | Self::SecondChances => {
                 (Accent::Amber, Accent::Mauve)
             }
+
             Self::ForgottenFavourites | Self::StarredUnheard => (Accent::Mauve, Accent::Red),
             Self::HiRes | Self::Surround | Self::Mono => (Accent::Green, Accent::Blue),
+
             Self::LongPlayers | Self::SlowBurners | Self::ShortAndSharp => {
                 (Accent::Blue, Accent::Mauve)
             }
+
+            Self::InTune => (Accent::Mauve, Accent::Teal),
+            Self::Calm => (Accent::Blue, Accent::Teal),
+            Self::Lively => (Accent::Red, Accent::Amber),
             Self::Genre
             | Self::Artist
             | Self::KindredArtists
@@ -243,16 +274,19 @@ impl Reason {
             | Self::KindredArtists
             | Self::DeepCuts
             | Self::ArtistToDiscover
-            | Self::UnheardGenre => Kind::ForYou,
+            | Self::UnheardGenre
+            | Self::InTune => Kind::ForYou,
             Self::BackCatalogue
             | Self::ForgottenFavourites
             | Self::OldFlames
             | Self::SecondChances
             | Self::StarredUnheard
             | Self::ArtistLeftBehind => Kind::Rediscover,
+
             Self::NeverHeard | Self::MostPlayed | Self::RecentlyAdded | Self::FreshArrivals => {
                 Kind::Listening
             }
+
             Self::Decade(_) | Self::GenreOfADecade(_) => Kind::Eras,
             Self::Genre => Kind::Genres,
             Self::Artist => Kind::Artists,
@@ -261,7 +295,9 @@ impl Reason {
             | Self::SlowBurners
             | Self::ShortAndSharp
             | Self::Surround
-            | Self::Mono => Kind::Sound,
+            | Self::Mono
+            | Self::Calm
+            | Self::Lively => Kind::Sound,
         }
     }
 }
@@ -333,6 +369,7 @@ impl Spelt {
 
         for (spelling, rows) in &self.spellings {
             let weighed = (*rows, store::marks_in(spelling), spelling.as_str());
+
             if billed.is_none_or(|held| weighed > held) {
                 billed = Some(weighed);
             }
@@ -498,6 +535,49 @@ pub(crate) fn the_artists_as_heard(inner: &Inner) -> Result<Vec<ArtistHeard>> {
         })
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct FeltSong {
+    pub title: String,
+    pub key: MusicalKey,
+    pub tempo: Option<Tempo>,
+}
+
+impl FeltSong {
+    pub fn kept(title: &str, key_code: i64, bpm: Option<f64>) -> Option<Self> {
+        Some(Self {
+            title: title.trim().to_owned(),
+            key: MusicalKey::from_code(u8::try_from(key_code).ok()?)?,
+            tempo: bpm.and_then(|bpm| Tempo::from_bpm(bpm as f32)),
+        })
+    }
+}
+
+pub(crate) fn songs_felt_lately(inner: &Inner, now: SystemTime) -> Result<Vec<FeltSong>> {
+    let of_late = store::to_nanos(now.checked_sub(OF_LATE).unwrap_or(UNIX_EPOCH));
+
+    inner.read(|connection| {
+        let mut statement = connection
+            .prepare(THE_SONGS_FELT_LATELY)
+            .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+
+        let felt = statement
+            .query_map(params![of_late, SONGS_FELT_OF_LATE_AT_MOST], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<f64>>(2)?,
+                ))
+            })
+            .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
+            .map_err(|source| Error::store(StoreOp::Query, source))?;
+
+        Ok(felt
+            .into_iter()
+            .filter_map(|(title, code, tempo)| FeltSong::kept(&title, code, tempo))
+            .collect())
+    })
+}
+
 pub(crate) fn suggestions(
     inner: &Inner,
     filing: &Filing,
@@ -506,8 +586,9 @@ pub(crate) fn suggestions(
 ) -> Result<Vec<Suggestion>> {
     let heard = the_artists_as_heard(inner)?;
     let (lately, played_most) = what_you_play(inner, now)?;
+    let felt = songs_felt_lately(inner, now)?;
 
-    let candidates = lists_to_offer(filing, &heard, &lately, &played_most, today, now);
+    let candidates = lists_to_offer(filing, &heard, &lately, &played_most, &felt, today, now);
 
     worth_offering(candidates, |query| -> Result<Weighed> {
         let measured = db::measured(inner, &TrackQuery::from(query))?;
@@ -561,6 +642,7 @@ pub fn worth_offering<E>(
         {
             continue;
         }
+
         filled.insert(what_it_holds);
         offered.push((candidate, weighed));
     }
@@ -697,6 +779,7 @@ fn genres_of_decades_ranked_by(
         }
 
         let decade = (year / YEARS_IN_A_DECADE) * YEARS_IN_A_DECADE;
+
         for name in offerable_genres(&listed) {
             billed
                 .entry((decade, store::folded_letters(name)))
@@ -832,6 +915,7 @@ pub(crate) fn billed_as(name: &str) -> String {
         } else {
             billed.push(letter);
         }
+
         leads = !letter.is_alphanumeric();
     }
 
@@ -935,6 +1019,7 @@ pub fn lists_to_offer(
     heard: &[ArtistHeard],
     lately: &[String],
     played_most: &[String],
+    felt: &[FeltSong],
     today: i64,
     now: SystemTime,
 ) -> Vec<Candidate> {
@@ -952,9 +1037,35 @@ pub fn lists_to_offer(
         today,
         now,
     ));
+    candidates.extend(
+        taken_in_turn(felt, today, IN_TUNE_IN_TURN)
+            .iter()
+            .map(in_tune_with),
+    );
     candidates.extend(the_sounds_the_catalog_holds());
 
     candidates
+}
+
+fn in_tune_with(seed: &FeltSong) -> Candidate {
+    let mut all: Conditions = smallvec![Condition::Term(Term::KeyBeside {
+        key: seed.key,
+        spelling: KeySpelling::Camelot,
+    })];
+
+    if let Some(bpm) = seed
+        .tempo
+        .and_then(|tempo| u16::try_from(tempo.whole_beats()).ok())
+    {
+        all.push(Condition::Term(Term::TempoBeside { bpm }));
+    }
+
+    a_list_of(
+        &words::suggest::in_tune_with(seed.title.as_str()),
+        Reason::InTune,
+        all,
+        SortOrder::InTune,
+    )
 }
 
 fn listening_lists(
@@ -1045,10 +1156,12 @@ fn listening_lists(
 
     for seed in taken_in_turn(lately, today, KINDRED_MIXES_IN_TURN) {
         let kindred = kindred_to(kin, &seed, &known);
+
         if !kindred.is_empty() {
             candidates.push(more_like(&seed, &kindred));
         }
     }
+
     for artist in taken_in_turn(
         lately,
         today + DEEP_CUTS_BEGIN_DAYS_AFTER_THE_KINDRED,
@@ -1056,12 +1169,15 @@ fn listening_lists(
     ) {
         candidates.push(deep_cuts_of(&artist));
     }
+
     for artist in taken_in_turn(&never_played, today, ARTISTS_TO_DISCOVER_IN_TURN) {
         candidates.push(an_artist_to_discover(artist));
     }
+
     for artist in taken_in_turn(&left_behind, today, ARTISTS_TO_GO_BACK_TO_IN_TURN) {
         candidates.push(an_artist_left_behind(artist));
     }
+
     for genre in played_most.iter().take(UNHEARD_GENRES) {
         candidates.push(a_genre_unheard(genre));
     }
@@ -1097,7 +1213,7 @@ fn named_and_filed(connection: &Connection) -> Result<Vec<(String, String)>> {
         .map_err(|source| Error::store(StoreOp::Query, source))
 }
 
-type ArtistsFiled = AHashMap<String, (String, AHashSet<String>)>;
+type ArtistsFiled = AHashMap<String, (String, BTreeSet<String>)>;
 
 fn artists_and_who_shares_their_genres(
     shelved: &[(String, String)],
@@ -1114,7 +1230,8 @@ fn artists_and_who_shares_their_genres(
 
         let held = filed
             .entry(store::folded_letters(name))
-            .or_insert_with(|| (name.to_owned(), AHashSet::new()));
+            .or_insert_with(|| (name.to_owned(), BTreeSet::new()));
+
         for genre in offerable_genres(listed).map(store::folded_letters) {
             if held.1.insert(genre.clone()) {
                 *holders.entry(genre).or_default() += 1;
@@ -1298,6 +1415,28 @@ fn the_sounds_the_catalog_holds() -> Vec<Candidate> {
             ],
             SortOrder::Plays,
         ),
+        of_one_term(
+            words::suggest::calm(),
+            Reason::Calm,
+            Term::Energy {
+                compare: Compare::AtMost,
+                level: CALM_AT_MOST,
+            },
+            SortOrder::Plays,
+            SortOrder::Plays.reads(),
+        )
+        .only_if_it_adds_something(),
+        of_one_term(
+            words::suggest::lively(),
+            Reason::Lively,
+            Term::Energy {
+                compare: Compare::AtLeast,
+                level: LIVELY_AT_LEAST,
+            },
+            SortOrder::Plays,
+            SortOrder::Plays.reads(),
+        )
+        .only_if_it_adds_something(),
     ]
 }
 
@@ -1554,6 +1693,7 @@ mod tests {
                 "length:>=10m",
             ]
         );
+
         for text in &written {
             let read = Search::read(text);
 
@@ -1608,6 +1748,37 @@ mod tests {
     }
 
     #[test]
+    fn artists_sharing_the_same_genres_are_kin_in_name_order_every_time_asked() {
+        let every_genre = "Rock; Krautrock; Polka; Dub; Ambient; Folk; Bop; Fado";
+        let alike = [
+            "Ada", "Bela", "Cleo", "Dara", "Edie", "Faro", "Gwen", "Hale",
+        ];
+        let fillers: Vec<(String, String)> = every_genre
+            .split("; ")
+            .enumerate()
+            .flat_map(|(at, genre)| {
+                (0..at * at).map(move |one| (format!("{genre} {one}"), genre.to_owned()))
+            })
+            .collect();
+
+        let shelf: Vec<(&str, &str)> = std::iter::once("Seed")
+            .chain(alike)
+            .map(|name| (name, every_genre))
+            .chain(
+                fillers
+                    .iter()
+                    .map(|(name, genre)| (name.as_str(), genre.as_str())),
+            )
+            .collect();
+
+        for _ in 0..32 {
+            let kindred = kindred_to(&filed(&shelf).kin, "Seed", &AHashSet::new());
+
+            assert_eq!(kindred, alike[..KINDRED_ARTISTS_AT_MOST]);
+        }
+    }
+
+    #[test]
     fn a_kindred_artist_is_one_artist_however_spelled() {
         let shelf = filed(&[
             ("Seed", "Rock"),
@@ -1627,6 +1798,11 @@ mod tests {
             an_artist_left_behind("Seed"),
             a_genre_unheard("Rock"),
             a_genre_of_a_decade(1980, "Rock"),
+            in_tune_with(&FeltSong {
+                title: "Seed".to_owned(),
+                key: MusicalKey::parse("Bbm").expect("B flat minor"),
+                tempo: Tempo::from_bpm(87.0),
+            }),
         ]
         .into_iter()
         .chain(the_sounds_the_catalog_holds())
@@ -1647,12 +1823,16 @@ mod tests {
                 "artist:=\"Seed\"",
                 "genre:=\"Rock\" plays:0",
                 "year:1980-1989 genre:=\"Rock\"",
+                "key:~3A bpm:~87",
                 "length:<=2m",
                 "is:multichannel",
                 "is:mono",
                 "length:6m-10m",
+                "energy:<=4",
+                "energy:>=7",
             ]
         );
+
         for text in &written {
             assert_eq!(Search::read(text).to_string(), *text);
         }
@@ -1725,6 +1905,62 @@ mod tests {
         assert_eq!(lately.len(), ARTISTS_OF_LATE_AT_MOST as usize);
         assert_eq!(lately[0], "Silvo Mór");
         assert_eq!(lately[1], "Kestrel");
+    }
+
+    #[test]
+    fn a_song_felt_lately_is_mixed_from_in_turn_by_its_key_and_its_tempo_where_it_has_one() {
+        let song = |title: &str, key: &str, bpm: Option<f32>| FeltSong {
+            title: title.to_owned(),
+            key: MusicalKey::parse(key).expect("a key the reader knows"),
+            tempo: bpm.and_then(Tempo::from_bpm),
+        };
+        let felt = [
+            song("Lantern", "Am", Some(123.6)),
+            song("Drone", "F#", None),
+            song("Ember", "Em", Some(128.0)),
+        ];
+
+        let made = lists_to_offer(
+            &Filing::default(),
+            &[],
+            &[],
+            &[],
+            &felt,
+            0,
+            SystemTime::now(),
+        );
+        let in_tune: Vec<(&str, Option<&str>)> = made
+            .iter()
+            .filter(|candidate| candidate.reason == Reason::InTune)
+            .map(|candidate| (candidate.name.as_str(), candidate.query.text.as_deref()))
+            .collect();
+        let moods: Vec<Option<&str>> = made
+            .iter()
+            .filter(|candidate| matches!(candidate.reason, Reason::Calm | Reason::Lively))
+            .map(|candidate| candidate.query.text.as_deref())
+            .collect();
+
+        assert_eq!(
+            in_tune,
+            vec![
+                ("In tune with Lantern", Some("key:~8A bpm:~124")),
+                ("In tune with Drone", Some("key:~2B")),
+            ]
+        );
+        assert_eq!(moods, vec![Some("energy:<=4"), Some("energy:>=7")]);
+        assert!(
+            lists_to_offer(
+                &Filing::default(),
+                &[],
+                &[],
+                &[],
+                &felt,
+                1,
+                SystemTime::now()
+            )
+            .iter()
+            .any(|candidate| candidate.name == "In tune with Ember")
+        );
     }
 
     #[test]
@@ -1803,6 +2039,7 @@ mod tests {
                 transaction
                     .execute("INSERT INTO roots (id, path) VALUES (1, '/music')", [])
                     .map_err(store_failed)?;
+
                 for (place, shelf) in shelves.iter().enumerate() {
                     let artist: i64 = transaction
                         .query_row(
@@ -1813,6 +2050,7 @@ mod tests {
                             |row| row.get(0),
                         )
                         .map_err(store_failed)?;
+
                     for song in 0..shelf.songs {
                         let played = shelf.played_ago.and_then(|ago| now.checked_sub(ago));
                         let track: i64 = transaction
@@ -1853,6 +2091,7 @@ mod tests {
                                 ],
                             )
                             .map_err(store_failed)?;
+
                         for _ in 0..shelf.plays {
                             let Some(played) = played else { continue };
 

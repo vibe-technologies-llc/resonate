@@ -25,8 +25,10 @@ pub fn encoded(path: &Path) -> Cow<'_, str> {
             if letter == ESCAPE {
                 text.push(ESCAPE);
             }
+
             text.push(letter);
         }
+
         for byte in chunk.invalid() {
             text.push(ESCAPE);
             text.push_str(&format!("{byte:02X}"));
@@ -113,6 +115,7 @@ fn byte_after_escape(letters: &mut Peekable<Chars<'_>>) -> Option<u8> {
     for _ in 0..HEX_DIGITS {
         value = value * HEX_RADIX + ahead.next()?.to_digit(HEX_RADIX)?;
     }
+
     *letters = ahead;
     u8::try_from(value).ok()
 }

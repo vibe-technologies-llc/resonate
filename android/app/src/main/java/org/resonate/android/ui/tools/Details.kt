@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.ArtistInformation
@@ -73,6 +74,7 @@ import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.shownArtist
@@ -123,15 +125,49 @@ class DetailsViewModel(private val resonate: Resonate, private val id: ULong) : 
     fun open(link: String) = resonate.host.open(Uri.parse(link))
 }
 
+data class DetailsState(
+    val song: Track?,
+    val reading: InspectorState,
+    val artist: ArtistInformation?,
+    val online: Boolean,
+    val enriching: Boolean,
+)
+
+interface DetailsPresses {
+    fun retryDetails()
+    fun enrichDetails(song: Track)
+    fun refreshDetails(song: Track)
+    fun lookUpDetailsArtist()
+    fun openDetailsLink(link: String)
+}
+
+private class ModelDetailsPresses(private val model: DetailsViewModel) : DetailsPresses {
+    override fun retryDetails() = model.read()
+
+    override fun enrichDetails(song: Track) = model.enrich(song)
+
+    override fun refreshDetails(song: Track) = model.refresh(song)
+
+    override fun lookUpDetailsArtist() = model.lookUpArtist()
+
+    override fun openDetailsLink(link: String) = model.open(link)
+}
+
 @Composable
 fun DetailsScreen(track: ULong) {
     val song = rememberSong(track)
     val model = resonateViewModel(key = "details-$track") { DetailsViewModel(it, track) }
     val reading by model.inspector.collectAsStateWithLifecycle()
-    val inspector = (reading as? InspectorState.Read)?.inspector
     val artist by model.artist.collectAsStateWithLifecycle()
     val online by model.online.collectAsStateWithLifecycle()
     val enriching by model.enriching.collectAsStateWithLifecycle()
+    DetailsPage(DetailsState(song, reading, artist, online, enriching), ModelDetailsPresses(model))
+}
+
+@Composable
+fun DetailsPage(state: DetailsState, presses: DetailsPresses) {
+    val (song, reading, artist, online, enriching) = state
+    val inspector = (reading as? InspectorState.Read)?.inspector
     var askedArtist by rememberSaveable { mutableStateOf(false) }
     val words = words()
     Page(stringResource(R.string.details_title)) { padding ->
@@ -152,7 +188,7 @@ fun DetailsScreen(track: ULong) {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         FilledTonalButton(
-                            onClick = { model.enrich(song) },
+                            onClick = { presses.enrichDetails(song) },
                             enabled = online && !enriching,
                             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                         ) {
@@ -166,7 +202,7 @@ fun DetailsScreen(track: ULong) {
                             )
                         }
                         OutlinedButton(
-                            onClick = { model.refresh(song) },
+                            onClick = { presses.refreshDetails(song) },
                             enabled = online && !enriching,
                             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                             modifier = Modifier.testTag("details-refresh"),
@@ -179,7 +215,7 @@ fun DetailsScreen(track: ULong) {
                             OutlinedButton(
                                 onClick = {
                                     askedArtist = true
-                                    model.lookUpArtist()
+                                    presses.lookUpDetailsArtist()
                                 },
                                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                             ) {
@@ -206,7 +242,7 @@ fun DetailsScreen(track: ULong) {
                                     Text(stringResource(R.string.details_unread_detail))
                                 },
                                 trailingContent = {
-                                    TextButton(onClick = model::read) {
+                                    TextButton(onClick = presses::retryDetails) {
                                         Text(stringResource(R.string.details_try_again))
                                     }
                                 },
@@ -217,11 +253,16 @@ fun DetailsScreen(track: ULong) {
                     is InspectorState.Read -> Unit
                 }
                 details(technicalDetails(words, song, inspector), "audio")
+                val feel = feelDetails(words, inspector?.feel)
+                if (feel.isNotEmpty()) {
+                    item(key = "feel") { SectionHeader(stringResource(R.string.feel_heading)) }
+                    details(feel, "feel")
+                }
                 item(key = "tags") { SectionHeader(stringResource(R.string.details_tags)) }
                 details(taggedDetails(words, song, inspector), "tags")
                 val found = artist
                 if (askedArtist && found != null) {
-                    artistItems(words, found, model::open)
+                    artistItems(words, found, presses::openDetailsLink)
                 }
             }
         }
@@ -236,15 +277,15 @@ fun SongHeader(track: Track) {
     ) {
         Artwork(track, HEADER_ART, shape = MaterialTheme.shapes.extraLarge)
         Spacer(Modifier.height(16.dp))
-        Text(
+        SuppliedText(
             track.shownTitle,
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            listOf(track.shownArtist, track.album).filter { it.isNotBlank() }.joinToString(" · "),
+        SuppliedText(
+            listOf(track.shownArtist, track.album).filter { it.isNotBlank() }.let(Bidi::joined),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -271,7 +312,7 @@ private fun DetailRow(detail: Detail) {
         )
     }
     val value: @Composable (Modifier) -> Unit = { modifier ->
-        Text(
+        SuppliedText(
             detail.value,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 6,

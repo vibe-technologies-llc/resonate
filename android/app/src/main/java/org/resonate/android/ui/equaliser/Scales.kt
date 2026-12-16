@@ -8,6 +8,7 @@ import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.EqualiserCurve
@@ -139,12 +140,13 @@ fun describeRoom(words: Words, room: RoomCorrection?): String {
         }
     val kilohertz = String.format(Locale.ROOT, "%.1f", room.rate.toDouble() / 1000).removeSuffix(".0")
     val seconds = String.format(Locale.ROOT, "%.2f", room.lengthMs.toDouble() / 1000)
-    return listOf(
+    return Bidi.joined(
+        listOf(
             channels,
-            words.string(R.string.unit_kilohertz, kilohertz),
+            Bidi.leftToRight(words.string(R.string.unit_kilohertz, kilohertz)),
             words.string(R.string.equaliser_seconds, seconds),
         )
-        .joinToString(" · ")
+    )
 }
 
 data class Measured(val headphone: String, val source: String?)

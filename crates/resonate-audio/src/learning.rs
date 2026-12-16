@@ -63,6 +63,7 @@ impl Trial {
             Self::FlacAt192kHz | Self::FlacAt176kHz | Self::FlacAt384kHz | Self::FlacAt352kHz => {
                 ChannelLayout::Stereo
             }
+
             Self::SixChannels | Self::SixChannelsAt96kHz => ChannelLayout::Surround51,
             Self::EightChannels | Self::EightChannelsAt96kHz => ChannelLayout::Surround71,
         }

@@ -29,7 +29,7 @@ impl RootView {
         }
 
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         cx.spawn(async move |this, cx| {
             let read = cx
@@ -37,7 +37,8 @@ impl RootView {
                 .spawn(async move { library.playlist_entries(playlist, None) })
                 .await;
             let _ = this.update(cx, |this, cx| match read {
-                Ok(entries) => this.act_on_the_zone(zone, |this| then(this, entries, cx)),
+                Ok(entries) => this.act_on_the_zone(zone, cx, |this, cx| then(this, entries, cx)),
+
                 Err(error) => {
                     tracing::error!(%error, playlist = playlist.get(), "a playlist could not be read");
                     toast::tell(toast::could_not(words::root::read_that_playlist(), &error), cx);
@@ -83,7 +84,7 @@ impl RootView {
             return;
         };
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         cx.spawn(async move |this, cx| {
             let read = cx
@@ -98,7 +99,7 @@ impl RootView {
                 })
                 .await;
             let _ = this.update(cx, |this, cx| match read {
-                Ok(entries) => this.act_on_the_zone(zone, |this| {
+                Ok(entries) => this.act_on_the_zone(zone, cx, |this, cx| {
                     if now {
                         this.plays_in_order(cx);
                         this.play_playlist(first, &entries, 0, false, cx);
@@ -106,6 +107,7 @@ impl RootView {
                         this.queue(&entries, at, cx);
                     }
                 }),
+
                 Err(error) => {
                     tracing::error!(%error, "playlists could not be read");
                     toast::tell(
@@ -170,9 +172,10 @@ impl RootView {
         drawn_at: u64,
         cx: &mut Context<Self>,
     ) {
-        if !self.player_acted_on().read(cx).is_queued_at(drawn_at) {
+        if !self.player_acted_on(cx).read(cx).is_queued_at(drawn_at) {
             return;
         }
+
         self.queue_under(entries, Placement::At(row), Some(drawn_at), cx);
     }
 
@@ -183,7 +186,7 @@ impl RootView {
         drawn_at: Option<u64>,
         cx: &mut Context<Self>,
     ) {
-        let items = playlists::queue_items(entries, &self.player_acted_on().read(cx).queue());
+        let items = playlists::queue_items(entries, &self.player_acted_on(cx).read(cx).queue());
         let rows = items.len();
 
         if rows == 0 {
@@ -195,18 +198,21 @@ impl RootView {
             .filter_map(|entry| entry.track.clone())
             .collect();
 
-        let play = self.player_acted_on().read(cx).state().current.is_none();
+        let play = self.player_acted_on(cx).read(cx).state().current.is_none();
 
         self.library
             .update(cx, |library, _| library.remember(&scanned));
+
         match drawn_at {
             None => self.send(Command::Insert { items, at, play }, cx),
+
             Some(drawn_at) => {
                 let items = self.with_the_versions_chosen(items, cx);
 
                 self.send_by_position_at(drawn_at, Command::Insert { items, at, play }, cx);
             }
         }
+
         self.report(Notice::Done(queued(rows, at, play)), cx);
         cx.notify();
     }
@@ -220,9 +226,10 @@ impl RootView {
         if holding.rows.is_empty() {
             return;
         }
-        self.naming = None;
+
         self.change_the_orders(cx, |orders| orders.ordering = None);
-        self.adding = Some(holding);
+        self.sheets
+            .update(cx, |sheets, cx| sheets.hold_for_a_playlist(holding, cx));
         self.typed.name.update(cx, |name, cx| {
             name.clear(cx);
             name.take_focus(window, cx);
@@ -236,9 +243,9 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.adding = None;
         self.change_the_orders(cx, |orders| orders.ordering = None);
-        self.naming = Some(naming);
+        self.sheets
+            .update(cx, |sheets, cx| sheets.name_a_playlist(naming, cx));
 
         let found = naming
             .playlist()
@@ -289,9 +296,7 @@ impl RootView {
         at: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        self.naming = None;
-        self.adding = None;
-
+        self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
         self.read_the_kept_order(Some(playlist), cx);
         self.order_a_listing(Ordered::Rows(playlist), at, cx);
     }
@@ -354,9 +359,11 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         if self.pane == Pane::Queue && self.put_the_queue_back(cx) {
             return;
         }
+
         self.library.update(cx, |library, cx| library.undo(cx));
     }
 
@@ -364,9 +371,11 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         if self.pane == Pane::Queue && self.take_the_queue_out_again(cx) {
             return;
         }
+
         self.library.update(cx, |library, cx| library.redo(cx));
     }
 
@@ -395,8 +404,7 @@ impl RootView {
     }
 
     pub(crate) fn stop_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.naming = None;
-        self.adding = None;
+        self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
         self.typed.name.update(cx, |name, cx| name.clear(cx));
         window.focus(&self.focus, cx);
         cx.notify();
@@ -409,13 +417,18 @@ impl RootView {
             return;
         }
 
-        match (self.naming, self.adding.take()) {
+        let (naming, adding) = self.sheets.update(cx, |sheets, cx| {
+            (sheets.naming(), sheets.take_the_rows_held(cx))
+        });
+
+        match (naming, adding) {
             (_, Some(holding)) => self.library.update(cx, |library, cx| {
                 library.create_playlist(given, holding.rows.to_vec(), cx);
             }),
             (Some(Naming::New), None) => self.library.update(cx, |library, cx| {
                 library.create_playlist(given, Vec::new(), cx);
             }),
+
             (Some(Naming::Query(saved)), None) => {
                 let library = self.library.read(cx);
                 let text = library
@@ -436,15 +449,18 @@ impl RootView {
                     Some(playlist) => library.revise_query(playlist, given, query, cx),
                     None => library.save_query(given, query, cx),
                 });
+
                 if saved.is_some() {
                     self.set_pane(Pane::Playlists, cx);
                 }
             }
+
             (Some(Naming::Rename(playlist)), None) => self.library.update(cx, |library, cx| {
                 library.rename_playlist(playlist, given, cx);
             }),
             (None, None) => return,
         }
+
         self.stop_naming(window, cx);
     }
 }

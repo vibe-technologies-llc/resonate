@@ -11,6 +11,7 @@ use crate::words;
 impl LibraryModel {
     pub fn remember(&mut self, tracks: &[Track]) {
         self.revision = self.revision.wrapping_add(1);
+
         for track in tracks {
             self.naming.named.insert(track.id, Named::of(track));
         }
@@ -74,6 +75,7 @@ impl LibraryModel {
                     (true, false) => _ = this.versions.chosen.insert(track),
                     (false, _) => {}
                 }
+
                 this.read_the_versions_chosen(cx);
             },
             cx,
@@ -132,6 +134,7 @@ impl LibraryModel {
                         this.versions.varied = varied.into_iter().collect();
                         this.versions.read = true;
                     }
+
                     Err::<_, resonate_library::Error>(error) => {
                         tracing::warn!(%error, "the versions chosen could not be read");
                     }
@@ -146,6 +149,7 @@ impl LibraryModel {
     ) -> Option<(Option<AlbumId>, Option<ArtistId>)> {
         match self.library.track(track?) {
             Ok(held) => held.map(|held| (held.album_id, held.artist_id)),
+
             Err(error) => {
                 tracing::warn!(%error, "where a track stands now could not be read");
                 None

@@ -43,6 +43,7 @@ pub(crate) fn create_playlist(library: &Library, name: &str, filling: &Filling) 
     let id = match filling {
         Filling::Empty => library.create_playlist(name)?,
         Filling::Rows(wanted) => library.start_playlist(name, &cuts(library, wanted)?)?,
+
         Filling::Search { query, most } => {
             let sort = SortOrder::Relevance;
             library.save_query(
@@ -89,6 +90,7 @@ pub(crate) fn remove_from_playlist(
                 });
             }
         }
+
         Dropping::Matching(matching) => {
             library.remove_matching(found.id, matching)?;
         }

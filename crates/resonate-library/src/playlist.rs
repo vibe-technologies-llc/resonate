@@ -236,12 +236,15 @@ pub(crate) fn anywhere(word: &str) -> String {
     let mut held = String::with_capacity(word.len() + 2);
 
     held.push(ANY_RUN);
+
     for character in word.chars() {
         if matches!(character, ANY_RUN | '_' | LIKE_ESCAPE) {
             held.push(LIKE_ESCAPE);
         }
+
         held.push(character);
     }
+
     held.push(ANY_RUN);
     held
 }
@@ -385,12 +388,14 @@ pub fn remove(inner: &Inner, id: PlaylistId) -> Result<bool> {
     if !dropped {
         return Ok(false);
     }
+
     if inner
         .playing()
         .is_some_and(|playing| playing.playlist == id)
     {
         inner.set_playing(None);
     }
+
     inner.playlists_changed();
     Ok(true)
 }
@@ -515,6 +520,7 @@ fn beyond(these: &[Row], those: &[Row]) -> usize {
                 *left -= 1;
                 false
             }
+
             _ => true,
         })
         .count()
@@ -586,10 +592,12 @@ pub fn duplicate(inner: &Inner, id: PlaylistId) -> Result<PlaylistId> {
 
         match asked_in(transaction, id)? {
             Some(query) => write_query(transaction, copy, &query)?,
+
             None => {
                 if let Some(kept) = kept_in(transaction, id)? {
                     kept_as(transaction, copy, Some(kept))?;
                 }
+
                 append(transaction, copy, &rows(transaction, id)?)?;
             }
         }
@@ -629,6 +637,7 @@ fn a_free_copy_of(connection: &Connection, name: &str) -> Result<PlaylistName> {
         if !taken {
             return Ok(PlaylistName::new(wanted));
         }
+
         asked += 1;
     }
 }
@@ -657,6 +666,7 @@ pub fn played_now(inner: &Inner, id: PlaylistId) -> Result<()> {
     if played == 0 {
         return Err(Error::UnknownPlaylist(id));
     }
+
     inner.playlists_changed();
     Ok(())
 }
@@ -675,6 +685,7 @@ pub fn pin(inner: &Inner, id: PlaylistId, pinned: bool) -> Result<bool> {
     if changed == 0 {
         return Ok(false);
     }
+
     inner.playlists_changed();
     Ok(true)
 }
@@ -740,6 +751,7 @@ pub fn revise(inner: &Inner, id: PlaylistId, name: &str, query: &SavedQuery) -> 
                 Error::UnknownPlaylist(id)
             });
         }
+
         refuse_duplicate(transaction, &name, Some(id))?;
         renamed(transaction, id, &name)?;
         Ok(Change::Made(()))
@@ -808,6 +820,7 @@ pub fn entries_within(
                     .map_err(|source| Error::store(StoreOp::Query, source))
             })? as usize
         }
+
         None => 0,
     };
     let limit = match most {
@@ -860,10 +873,12 @@ fn held_rows(id: PlaylistId, matching: Option<&str>) -> Option<(Vec<String>, Vec
 
     match matching.map(|text| db::cuts_matching(text, ROW)) {
         None | Some(Narrowed::Unasked) => {}
+
         Some(Narrowed::To(narrowed)) => {
             filters.push(narrowed.sql);
             binds.extend(narrowed.binds);
         }
+
         Some(Narrowed::Nothing) => return None,
     }
     Some((filters, binds))
@@ -1071,6 +1086,7 @@ pub fn insert_at(
     let added = undo::edited(inner, id, Edit::Added, Reach::From(at), |transaction| {
         only_a_list(transaction, id)?;
         stands_as_drawn(transaction, id, drawn)?;
+
         if wanted.rows.is_empty() {
             return Ok(Change::Nothing(0));
         }
@@ -1099,6 +1115,7 @@ fn add_as(inner: &Inner, id: PlaylistId, edit: Edit, cuts: &[Cut]) -> Result<usi
     let wanted = Adding::of(cuts)?;
     let added = undo::edited(inner, id, edit, Reach::Appended, |transaction| {
         only_a_list(transaction, id)?;
+
         if wanted.rows.is_empty() {
             return Ok(Change::Nothing(0));
         }
@@ -1115,9 +1132,11 @@ fn append(transaction: &Transaction<'_>, id: PlaylistId, wanted: &[Row]) -> Resu
     for (position, row) in (tail(transaction, id)?..).zip(wanted) {
         insert(transaction, id, position, row)?;
     }
+
     if let Some(kept) = kept_in(transaction, id)? {
         in_order(transaction, id, kept)?;
     }
+
     touch(transaction, id)?;
     Ok(wanted.len())
 }
@@ -1155,6 +1174,7 @@ pub fn copy(
     if from == into {
         return Err(Error::IntoItself { playlist: from });
     }
+
     refuse_an_unknown(inner, from)?;
 
     let taken = match matching {
@@ -1195,6 +1215,7 @@ pub fn remove_rows(
         if dropped == 0 {
             return Ok(Change::Nothing(false));
         }
+
         closed_up(transaction, id, rows.last() as i64 + 1, dropped as i64)?;
         touch(transaction, id)?;
         Ok(Change::Made(true))
@@ -1245,9 +1266,11 @@ pub fn gather_rows(
                 params![id.get() as i64, first as i64],
             )
             .map_err(|source| Error::store(StoreOp::Delete, source))?;
+
         for (position, row) in (first..).zip(&order[first..]) {
             insert(transaction, id, position as i64, &held[*row].1)?;
         }
+
         touch(transaction, id)?;
 
         Ok(Change::Made(true))
@@ -1311,6 +1334,7 @@ pub fn sort_rows(
         if moved == 0 {
             return Ok(Change::Nothing(0));
         }
+
         touch(transaction, id)?;
         Ok(Change::Made(moved))
     })?;
@@ -1381,6 +1405,7 @@ pub(crate) fn in_order(transaction: &Transaction<'_>, id: PlaylistId, kept: Kept
             params![id.get() as i64, from],
         )
         .map_err(|source| Error::store(StoreOp::Delete, source))?;
+
     for (position, row) in (from..).zip(&wanted[first..]) {
         insert(transaction, id, position, row)?;
     }
@@ -1442,16 +1467,19 @@ fn asked_of(
             .iter()
             .map(|(_, row)| gone.contains(&row.path))
             .collect(),
+
         Going::Doubled => {
             let mut seen = AHashSet::with_capacity(held.len());
             held.iter().map(|(_, row)| !seen.insert(row)).collect()
         }
+
         Going::Unwanted(gone) => {
             let mut seen = AHashSet::with_capacity(held.len());
             held.iter()
                 .map(|(_, row)| gone.contains(&row.path) || !seen.insert(row))
                 .collect()
         }
+
         Going::Matching(text) => {
             let matched = matched_in(transaction, id, text)?;
             held.iter()
@@ -1523,6 +1551,7 @@ fn dropped_where(
         for (position, row) in (from..).zip(&kept) {
             insert(transaction, id, position, row)?;
         }
+
         touch(transaction, id)?;
 
         Ok(Change::Made(tail.len() - kept.len()))
@@ -1584,6 +1613,7 @@ pub fn import(inner: &Inner, path: &Path, name: Option<&str>) -> Result<Imported
                 *times -= 1;
                 already += 1;
             }
+
             _ => fresh.push(cut),
         }
     }
@@ -1709,6 +1739,7 @@ impl Settling {
                 .folders
                 .entry(folder.to_path_buf())
                 .or_insert_with(|| folder.canonicalize().ok());
+
             if let Some(reached) = reached.as_ref()
                 && self.roots.contains(reached)
             {
@@ -1822,12 +1853,14 @@ fn held_named(connection: &Connection, names: &HashSet<&str>) -> Result<HeldName
             .query_map(params![name], paths_with_rates)
             .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
             .map_err(|source| Error::store(StoreOp::Query, source))?;
+
         for (path, rate) in rows {
             held.entry(name.to_owned())
                 .or_default()
                 .push((trailing_components(&path), path, rate));
         }
     }
+
     drop(statement);
 
     if names.iter().all(|name| name.is_ascii()) {
@@ -1847,6 +1880,7 @@ fn held_named(connection: &Connection, names: &HashSet<&str>) -> Result<HeldName
         let name = path
             .file_name()
             .map(|name| name.to_string_lossy().to_lowercase());
+
         if let Some(name) = name.filter(|name| beyond_ascii(name)) {
             held.entry(name)
                 .or_default()
@@ -1872,6 +1906,7 @@ fn first_catalogued(connection: &Connection, named: &[PathBuf]) -> Result<Option
             })
             .optional()
             .map_err(|source| Error::store(StoreOp::Query, source))?;
+
         if let Some(rate) = rate {
             return Ok(Some(Catalogued {
                 at,
@@ -1889,6 +1924,7 @@ fn probed_rate(
     *rates.entry(location.clone()).or_insert_with(|| {
         match resonate_codec::probe(&Sources::local(), location) {
             Ok(info) => Some(info.spec.rate),
+
             Err(error) => {
                 tracing::debug!(
                     %error,
@@ -2369,6 +2405,7 @@ fn wanted_name(name: &str) -> Result<PlaylistName> {
     if trimmed.is_empty() {
         return Err(Error::UnnamedPlaylist);
     }
+
     if trimmed.chars().nth(MOST_PLAYLIST_NAME_CHARS).is_some() {
         return Err(Error::PlaylistNameTooLong {
             limit: MOST_PLAYLIST_NAME_CHARS,
@@ -2409,6 +2446,7 @@ fn rows_in_order(order: RowOrder, direction: Direction) -> String {
     if order.reads_the_catalog() {
         reading.push(UNSCANNED_LAST.to_owned());
     }
+
     reading.extend(
         sorted_by(order)
             .iter()
@@ -2448,6 +2486,7 @@ fn order_by(order: PlaylistOrder, direction: Direction) -> String {
         PlaylistOrder::Modified => "p.modified",
         PlaylistOrder::Played => "p.played",
         PlaylistOrder::Plays => "p.plays",
+
         PlaylistOrder::PlaysThisMonth => {
             "(SELECT count(*) FROM playlist_plays pp
                WHERE pp.playlist_id = p.id

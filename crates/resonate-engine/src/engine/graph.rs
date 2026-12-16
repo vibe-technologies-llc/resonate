@@ -40,6 +40,7 @@ impl Engine {
         if let Some(output) = self.output.as_mut() {
             output.close();
         }
+
         self.output = None;
         self.unbound = Some(at);
         self.transport = TransportState::Loading;
@@ -75,6 +76,7 @@ impl Engine {
             self.wait_for_the_graph_in_line(since, at);
             return;
         }
+
         if since.elapsed() >= GRAPH_BACK_WITHIN {
             let away = self
                 .graph_still_away
@@ -84,9 +86,11 @@ impl Engine {
             self.give_up_on_the_graph(away);
             return;
         }
+
         if !self.surveying.as_ref().is_some_and(Surveying::is_asked) {
             self.stale_sinks = true;
         }
+
         self.transport = TransportState::Loading;
     }
 
@@ -104,16 +108,19 @@ impl Engine {
                     "the sink list moved while it was surveyed; the row waits for the next survey"
                 );
             }
+
             Ok(()) if self.waits_on_a_stream() => {
                 tracing::debug!("the graph took the row; it is back once the stream opens");
                 self.unbound = None;
             }
+
             Ok(()) => {
                 tracing::info!("the graph is back; the row plays on from where it was heard");
                 self.unbound = None;
                 self.graph_lost = None;
                 self.graph_still_away = None;
             }
+
             Err(error) => {
                 tracing::debug!(%error, "the graph is not back yet");
                 self.graph_still_away = Some(error);
@@ -138,15 +145,18 @@ impl Engine {
                     "the sink list moved while it was surveyed; the row waits for the next survey"
                 );
             }
+
             Ok(()) => {
                 tracing::info!("the graph is back; the row plays on from where it was heard");
                 self.unbound = None;
                 self.graph_lost = None;
             }
+
             Err(error) if since.elapsed() < GRAPH_BACK_WITHIN => {
                 tracing::debug!(%error, "the graph is not back yet");
                 self.transport = TransportState::Loading;
             }
+
             Err(error) => self.give_up_on_the_graph(error),
         }
     }
@@ -181,18 +191,23 @@ impl Engine {
         if !playing || output.ended {
             return;
         }
+
         output.status.went_without = output.status.went_without.saturating_add(missing);
+
         if seen == 0 {
             return;
         }
+
         output.status.underruns = output.status.underruns.saturating_add(seen);
         self.missing_untold = self.missing_untold.saturating_add(missing);
+
         if self
             .underruns_told_at
             .is_some_and(|told| told.elapsed() < UNDERRUNS_TOLD_EVERY)
         {
             return;
         }
+
         self.underruns_told_at = Some(Instant::now());
 
         let missing = mem::replace(&mut self.missing_untold, Frames::ZERO);
@@ -226,14 +241,17 @@ impl Engine {
                 StreamEvent::FormatChanged { spec, words } => {
                     output.format_owed_since = None;
                     output.status.words = Some(words);
+
                     if spec != output.plan.stream {
                         renegotiated = Some(spec);
                     }
                 }
+
                 StreamEvent::VolumeChanged(volume) => {
                     output.status.stream_volume = volume;
                     output.status.hears(output.plan.mode);
                 }
+
                 StreamEvent::Drained if output.tail == Tail::Asked => output.tail = Tail::Played,
                 StreamEvent::Drained => {}
                 StreamEvent::StateChanged {
@@ -256,6 +274,7 @@ impl Engine {
             }));
             return;
         }
+
         if let Some(previous) = failed {
             self.fail(Error::Sink(resonate_audio::Error::StreamFailed {
                 node,
@@ -263,16 +282,19 @@ impl Engine {
             }));
             return;
         }
+
         if let Some(spec) = renegotiated {
             self.downgrade(spec);
             return;
         }
+
         if format_went_unanswered {
             tracing::warn!(
                 "the graph never settled the format a reshaped stream asked for; it is reopened"
             );
 
             let at = self.position();
+
             if let Err(error) = self.rebind_on_a_new_stream(Some(at), None) {
                 self.fail(error);
             }
@@ -288,10 +310,12 @@ impl Engine {
             match stream.events().try_recv() {
                 Ok(event) => events.push(event),
                 Err(TryRecvError::Empty) => return events,
+
                 Err(TryRecvError::Disconnected) => {
                     if !output.deaf {
                         tracing::warn!("the sink stream stopped reporting; nothing is on its loop");
                     }
+
                     output.deaf = true;
                     return events;
                 }
@@ -305,6 +329,7 @@ impl Engine {
         };
 
         self.renegotiations = self.renegotiations.saturating_add(1);
+
         if self.renegotiations > MAX_RENEGOTIATIONS {
             let Some(track) = self.track.as_ref().map(|track| track.id) else {
                 return;
@@ -326,6 +351,7 @@ impl Engine {
         );
 
         let at = self.position();
+
         if let Err(error) = self.rebind(Some(at), Some(negotiated)) {
             self.fail(error);
         }
@@ -339,9 +365,11 @@ impl Engine {
             };
 
             at_a_change = output.ends_at_a_change;
+
             if !output.ended {
                 return;
             }
+
             if !self.playing {
                 output.silent_until = None;
                 return;
@@ -359,16 +387,21 @@ impl Engine {
         if self.transport == TransportState::Playing {
             self.transport = TransportState::Draining;
         }
+
         if !finished {
             return;
         }
+
         if at_a_change {
             if let Err(error) = self.reopen_at_the_change() {
                 self.fail(error);
             }
+
             return;
         }
+
         self.failures = 0;
+
         if let Err(error) = self.skip(true) {
             tracing::warn!(%error, "could not advance past the finished track");
             self.fail(error);
@@ -410,6 +443,7 @@ impl Engine {
             if let Some(output) = self.output.as_mut() {
                 output.close();
             }
+
             self.output = None;
             self.unbound = Some(at);
             self.transport = if self.playing {
@@ -439,6 +473,7 @@ impl Engine {
             if again {
                 return Err(error);
             }
+
             self.device_last_lost = Some(Instant::now());
         }
 
@@ -449,6 +484,7 @@ impl Engine {
         if let Some(output) = self.output.as_mut() {
             output.close();
         }
+
         self.output = None;
         self.unbound = Some(at);
         self.transport = if self.playing {
@@ -486,15 +522,18 @@ impl Engine {
                 );
                 self.waiting_for_a_device = true;
             }
+
             Ok(()) => {
                 tracing::info!("a device is there again; the row plays on from where it was heard");
                 self.unbound = None;
                 self.waiting_for_a_device = false;
             }
+
             Err(Error::Sink(resonate_audio::Error::NoSink)) => {
                 tracing::debug!("still no device to play through");
                 self.transport = TransportState::Loading;
             }
+
             Err(error) => {
                 self.waiting_for_a_device = false;
                 self.fail(error);
@@ -517,6 +556,7 @@ impl Engine {
                     self.past_the_boundary = Some(PastTheBoundary::Failing(error));
                     return;
                 }
+
                 if !self.pass_every_boundary() {
                     tracing::warn!(%error, "a row failed after the queue had moved past it");
                     return;
@@ -533,12 +573,14 @@ impl Engine {
                 Err(error) => error,
             };
             tracing::error!(%error, "playback failed");
+
             match self.track.as_ref().map(|track| track.id).or(error.track()) {
                 Some(track) => self.emit(Event::Failed { track, error }),
                 None => drop(error),
             }
 
             self.failures = self.failures.saturating_add(1);
+
             if self.failures > self.queue.len() {
                 self.finish_the_queue();
                 return;

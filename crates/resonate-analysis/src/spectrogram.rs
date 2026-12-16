@@ -24,6 +24,7 @@ impl Absorbs for Slice {
         for (held, arrived) in self.power.iter_mut().zip(&later.power) {
             *held += arrived;
         }
+
         self.transforms += later.transforms;
     }
 }
@@ -109,6 +110,7 @@ impl Ramp {
             .map(|level| match stops {
                 [] => [0, 0, 0],
                 [only] => *only,
+
                 _ => {
                     let at = level as f32 / (LEVELS - 1) as f32 * (stops.len() - 1) as f32;
                     let lower = (at.floor() as usize).min(stops.len() - 2);

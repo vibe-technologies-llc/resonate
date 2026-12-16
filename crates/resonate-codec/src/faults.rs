@@ -31,10 +31,12 @@ pub(crate) fn before_laying_a_run() -> io::Result<()> {
             armed.set(None);
             Err(io::Error::from(io::ErrorKind::StorageFull))
         }
+
         Some(left) => {
             armed.set(Some(left - 1));
             Ok(())
         }
+
         None => Ok(()),
     })
 }

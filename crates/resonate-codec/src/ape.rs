@@ -88,6 +88,7 @@ impl<'s> ApeReader<'s> {
 
         let file = match ape_decoder::format::parse(&mut reader) {
             Ok(file) => file,
+
             Err(error) => {
                 tracing::debug!(%error, "a Monkey's Audio header would not parse");
                 return decode_error("ape: the header would not parse");
@@ -97,6 +98,7 @@ impl<'s> ApeReader<'s> {
         if file.header.total_frames == 0 {
             return decode_error("ape: the stream holds no frames");
         }
+
         if !seek_table_holds(&file) {
             return decode_error("ape: the seek table does not run forward through the file");
         }
@@ -114,6 +116,7 @@ impl<'s> ApeReader<'s> {
             (24, false) => SampleFormat::S24,
             (32, false) => SampleFormat::S32,
             (32, true) => SampleFormat::F32,
+
             _ => {
                 return unsupported_error("ape: the sample width is not one Monkey's Audio writes");
             }
@@ -193,6 +196,7 @@ impl<'s> ApeReader<'s> {
 
         data.push(remainder as u8);
         (&mut self.reader).take(wanted).read_to_end(&mut data)?;
+
         if (data.len() as u64) < 1 + bytes + remainder {
             return decode_error("ape: a frame is cut short");
         }
@@ -203,6 +207,7 @@ impl<'s> ApeReader<'s> {
 fn audio_end<S: Read + Seek>(source: &mut S, file: &ApeFileInfo) -> u64 {
     let after_the_tags = match tags_at_the_end(source, file.file_bytes) {
         Ok(tags) => file.file_bytes.saturating_sub(tags),
+
         Err(error) => {
             tracing::debug!(%error, "the tags at the end of a Monkey's Audio file would not read");
             file.file_bytes
@@ -219,15 +224,18 @@ fn tags_at_the_end<S: Read + Seek>(source: &mut S, file_bytes: u64) -> std::io::
 
         source.seek(SeekFrom::Start(start))?;
         source.read_exact(&mut magic)?;
+
         if &magic == ID3V1_MAGIC {
             end = start;
         }
     }
+
     if let Some(start) = end.checked_sub(APE_TAG_FOOTER_BYTES) {
         let mut footer = [0_u8; APE_TAG_FOOTER_BYTES as usize];
 
         source.seek(SeekFrom::Start(start))?;
         source.read_exact(&mut footer)?;
+
         if footer.starts_with(APE_TAG_MAGIC) {
             let size = u64::from(u32::from_le_bytes(
                 footer[APE_TAG_SIZE_AT..APE_TAG_SIZE_AT + 4]
@@ -246,6 +254,7 @@ fn tags_at_the_end<S: Read + Seek>(source: &mut S, file_bytes: u64) -> std::io::
             };
 
             let whole = size.saturating_add(header);
+
             if size >= APE_TAG_FOOTER_BYTES && whole <= end {
                 end = end.saturating_sub(whole);
             }
@@ -303,6 +312,7 @@ fn wave_mask(header: &[u8]) -> Option<u32> {
 
             return Some(u32::from_le_bytes(mask.try_into().ok()?));
         }
+
         at = body.checked_add(size)?.checked_add(size % 2)?;
     }
 }
@@ -370,6 +380,7 @@ impl FormatReader for ApeReader<'_> {
         {
             return seek_error(SeekErrorKind::OutOfRange);
         }
+
         self.next = frame as u32;
         Ok(SeekedTo {
             track_id: TRACK,
@@ -427,6 +438,7 @@ impl Planes {
             SampleFormat::S24 => Self::Wide(AudioBuffer::new(spec, capacity)),
             SampleFormat::S32 => Self::Whole(AudioBuffer::new(spec, capacity)),
             SampleFormat::F32 => Self::Floats(AudioBuffer::new(spec, capacity)),
+
             _ => {
                 return unsupported_error(
                     "ape: the sample format is not one Monkey's Audio writes",
@@ -486,14 +498,18 @@ fn spread<S: Sample>(
     let frames = pcm.len() / (width * channels);
 
     buffer.clear();
+
     if frames > buffer.capacity() {
         buffer.grow_capacity(frames);
     }
+
     buffer.render_uninit(Some(frames));
+
     for channel in 0..channels {
         let Some(plane) = buffer.plane_mut(channel) else {
             continue;
         };
+
         for (frame, sample) in plane.iter_mut().enumerate() {
             let at = (frame * channels + channel) * width;
 
@@ -506,6 +522,7 @@ const fn float_of(stored: u32) -> u32 {
     let mut out = stored & FLOAT_KEPT;
 
     out |= !(stored & FLOAT_FLIPPED) ^ FLOAT_KEPT;
+
     if out & SIGN != 0 {
         out = !out | SIGN;
     }
@@ -553,6 +570,7 @@ impl Ape {
             level,
         ) {
             Ok(frames) => frames,
+
             Err(error) => {
                 tracing::debug!(%error, "a Monkey's Audio decoder would not be built");
                 return unsupported_error("ape: the stream is not one this decoder reads");
@@ -598,6 +616,7 @@ impl AudioDecoder for Ape {
             .decode_frame(frame, u32::from(remainder), blocks)
         {
             Ok(pcm) => pcm,
+
             Err(error) => {
                 self.planes.clear();
                 tracing::debug!(%error, "a Monkey's Audio frame would not decode");
@@ -655,6 +674,7 @@ mod tests {
 
         file.extend_from_slice(&3990_u16.to_le_bytes());
         file.extend_from_slice(&0_u16.to_le_bytes());
+
         for field in [
             52,
             24,
@@ -666,18 +686,23 @@ mod tests {
         ] {
             file.extend_from_slice(&le32(field));
         }
+
         file.extend_from_slice(&[0; 16]);
         file.extend_from_slice(&2000_u16.to_le_bytes());
         file.extend_from_slice(&0_u16.to_le_bytes());
+
         for field in [73_728, 100, frames as u32] {
             file.extend_from_slice(&le32(field));
         }
+
         file.extend_from_slice(&16_u16.to_le_bytes());
         file.extend_from_slice(&2_u16.to_le_bytes());
         file.extend_from_slice(&le32(44_100));
+
         for frame in 0..frames {
             file.extend_from_slice(&le32((frame_at + frame * FRAME_BYTES) as u32));
         }
+
         file.extend_from_slice(&vec![0xAB; FRAME_BYTES * frames]);
         file.extend_from_slice(trailer);
         file
@@ -690,6 +715,7 @@ mod tests {
             tag.extend_from_slice(APE_TAG_MAGIC);
             tag.extend_from_slice(&[0; 24]);
         }
+
         tag.extend_from_slice(&[b'x'; 40]);
         tag.extend_from_slice(APE_TAG_MAGIC);
         tag.extend_from_slice(&le32(2000));

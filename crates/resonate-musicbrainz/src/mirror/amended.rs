@@ -143,6 +143,7 @@ pub(crate) fn made_at(path: &Path, dump: &str, sequence: u64, at: u64) -> Result
         Some(to) if to.dump == dump && to.sequence == sequence => {
             return laying.commit().map_err(failed(StoreOp::Write));
         }
+
         Some(to) => tracing::info!(
             amended = %to.dump,
             amended_to = to.sequence,
@@ -152,6 +153,7 @@ pub(crate) fn made_at(path: &Path, dump: &str, sequence: u64, at: u64) -> Result
         ),
         None => {}
     }
+
     cleared_out(&laying)?;
     laying
         .execute_batch(AMENDED_SCHEMA)
@@ -210,6 +212,7 @@ impl Amending<'_> {
             Some((_, dictionary)) => {
                 zstd::bulk::Compressor::with_prepared_dictionary(dictionary).map_err(pack)?
             }
+
             None => zstd::bulk::Compressor::new(BLOCKS_PACKED_AT).map_err(pack)?,
         };
         compressor.compress(bytes).map_err(pack)
@@ -235,6 +238,7 @@ impl Amending<'_> {
                 .and_then(|mut statement| statement.execute([id]))
                 .map_err(write())?;
         }
+
         self.connection
             .prepare_cached(&format!(
                 "DELETE FROM amended.{} WHERE rowid = ?1",
@@ -258,6 +262,7 @@ impl Amending<'_> {
                     .map_err(write())?;
                 id
             }
+
             None => {
                 self.connection
                     .prepare_cached(
@@ -282,6 +287,7 @@ impl Amending<'_> {
                     .map_err(write())?;
             }
         }
+
         self.connection
             .prepare_cached(&format!(
                 "INSERT INTO amended.{} (rowid, words) VALUES (?1, ?2)",

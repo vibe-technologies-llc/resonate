@@ -25,3 +25,8 @@ mod sync;
 mod together;
 mod upkeep;
 mod web;
+
+#[expect(deprecated)]
+fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}

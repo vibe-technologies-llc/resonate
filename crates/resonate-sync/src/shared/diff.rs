@@ -146,11 +146,13 @@ fn paired_with(
     for (at, row) in base.iter().enumerate() {
         let found = (0..named.len())
             .find(|at| !taken[*at] && named[*at].1.names_the_same_song_as(&row.recording));
+
         if let Some(found) = found {
             taken[found] = true;
             pairs[at] = Some(found);
         }
     }
+
     for (at, row) in base.iter().enumerate() {
         if pairs[at].is_some() || taken.iter().all(|taken| *taken) {
             continue;
@@ -161,6 +163,7 @@ fn paired_with(
         };
         let found =
             (0..named.len()).find(|at| !taken[*at] && named[*at].1.names_the_same_song_as(&own));
+
         if let Some(found) = found {
             taken[found] = true;
             pairs[at] = Some(found);

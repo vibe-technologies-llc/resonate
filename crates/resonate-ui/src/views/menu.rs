@@ -1,3 +1,5 @@
+mod context;
+
 use std::{
     cell::Cell,
     collections::BTreeSet,
@@ -5,26 +7,27 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
-    time::Duration,
 };
 
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, Div, ElementId, Global, MouseButton,
-    MouseDownEvent, Pixels, Point, Role, SharedString, Size, Stateful, Task, Window, anchored,
-    canvas, deferred, div, point, prelude::*, px, rgb,
+    MouseDownEvent, MouseMoveEvent, Pixels, Point, Role, SharedString, Size, Stateful, Window,
+    anchored, canvas, deferred, div, point, prelude::*, px, rgb,
 };
 use resonate_core::{AlbumId, ArtistId, FrameSpan, MediaLocation, PlaylistId, TrackId, titles};
 use resonate_engine::Placement;
 use resonate_library::{Favoured, Library, PlaylistEntry, Track, Variants};
 use resonate_lyrics::Standing;
 
+pub(crate) use self::context::{ContextMenu, HeldBack, ReadForAMenu};
 use crate::{
-    ResonateApp, Selection, Syncing, clipboard, format,
+    Selection, Syncing, clipboard, format,
     icons::{self, Icon},
     motion, theme,
     views::{
         better,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Side},
+        looping::Marks,
         playlists::{Held, PlaylistSynced},
         reorder::Shift,
         root::RootView,
@@ -37,7 +40,6 @@ const MENU_GROUP: &str = "menu-entry";
 const OPENED_IN_FROM_THE_ROWS_EDGE: f32 = 24.0;
 const BESIDE_ITS_ROW: f32 = 4.0;
 const PANEL_PADDING: f32 = 4.0;
-const STAYS_OPEN_FOR_THE_POINTER_CROSSING: Duration = Duration::from_millis(250);
 
 type Doing = dyn Fn(&mut RootView, &mut Window, &mut Context<RootView>);
 
@@ -83,12 +85,14 @@ pub(crate) enum Awaited {
     Copies(TrackId),
     Versions(TrackId),
     Synced(PlaylistId),
+    Marks(TrackId),
 }
 
 pub(crate) enum MenuRead {
     Copies(TrackId, Vec<Track>),
     Variants(TrackId, Option<Box<Variants>>),
     Synced(PlaylistId, PlaylistSynced),
+    Marks(TrackId, Arc<Marks>),
 }
 
 impl Awaited {
@@ -101,6 +105,7 @@ impl Awaited {
                 });
                 MenuRead::Copies(track, copies)
             }
+
             Self::Versions(track) => {
                 let variants = library.variants_of(track).unwrap_or_else(|error| {
                     tracing::warn!(%error, "the versions of a song could not be read");
@@ -108,12 +113,14 @@ impl Awaited {
                 });
                 MenuRead::Variants(track, variants.map(Box::new))
             }
+
             Self::Synced(playlist) => MenuRead::Synced(
                 playlist,
                 syncing.map_or_else(PlaylistSynced::default, |syncing| {
                     PlaylistSynced::read(syncing, playlist)
                 }),
             ),
+            Self::Marks(track) => MenuRead::Marks(track, Arc::new(Marks::read(library, track))),
         }
     }
 }
@@ -141,11 +148,16 @@ enum Takes {
         entries: Rc<[Entry]>,
         drawn: Rc<Cell<Bounds<Pixels>>>,
     },
+    SlidesTheSpeed,
 }
 
 impl Entry {
     const fn is_apart(&self) -> bool {
         matches!(self.takes, Takes::Nothing)
+    }
+
+    const fn is_reachable(&self) -> bool {
+        matches!(self.takes, Takes::Press(_) | Takes::Opens { .. })
     }
 }
 
@@ -160,7 +172,7 @@ fn stepped(entries: &[Entry], reached: Option<usize>, step: isize) -> Option<usi
     let taking: Vec<usize> = entries
         .iter()
         .enumerate()
-        .filter(|(_, entry)| !entry.is_apart())
+        .filter(|(_, entry)| entry.is_reachable())
         .map(|(at, _)| at)
         .collect();
     let last = taking.len().checked_sub(1)?;
@@ -206,6 +218,20 @@ impl Menu {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn offering_under(&self, nest: &str, label: &str) -> Option<Offered> {
+        self.entries
+            .iter()
+            .enumerate()
+            .find_map(|(at, entry)| match &entry.takes {
+                Takes::Opens { entries, .. } if entry.label == nest => entries
+                    .iter()
+                    .position(|under| under.label == label)
+                    .map(|under| Offered::Beneath(at, under)),
+                _ => None,
+            })
+    }
+
     pub(crate) fn at(at: Point<Pixels>) -> Self {
         Self {
             at,
@@ -227,6 +253,11 @@ impl Menu {
         self
     }
 
+    pub(crate) const fn awaiting_the_marks_of(mut self, track: TrackId) -> Self {
+        self.awaiting = Some(Awaited::Marks(track));
+        self
+    }
+
     pub(crate) const fn awaiting_what_is_synced_of(mut self, playlist: PlaylistId) -> Self {
         self.awaiting = Some(Awaited::Synced(playlist));
         self
@@ -234,6 +265,27 @@ impl Menu {
 
     pub(crate) const fn awaited(&self) -> Option<Awaited> {
         self.awaiting
+    }
+
+    pub(crate) const fn at_where_opened(&self) -> Point<Pixels> {
+        self.at
+    }
+
+    pub(crate) fn slides(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| matches!(entry.takes, Takes::SlidesTheSpeed))
+    }
+
+    pub(crate) fn slides_the_speed(mut self, label: impl Into<SharedString>) -> Self {
+        self.entries.push(Entry {
+            icon: None,
+            label: label.into(),
+            key: None,
+            chosen: None,
+            takes: Takes::SlidesTheSpeed,
+        });
+        self
     }
 
     pub(crate) fn opened_on(mut self, owner: Option<ElementId>) -> Self {
@@ -308,6 +360,7 @@ impl Menu {
         does: impl Fn(&mut RootView, &mut Window, &mut Context<RootView>) + 'static,
     ) -> Self {
         self = self.does(icon, label, does);
+
         if let Some(last) = self.entries.last_mut() {
             last.key = Some(SharedString::new_static(key));
         }
@@ -360,6 +413,7 @@ impl Menu {
         if self.entries_beneath(at).is_none() {
             return false;
         }
+
         if self.beneath.map(|beneath| beneath.at) != Some(at) {
             self.beneath = Some(Beneath { at, reached: None });
         }
@@ -379,6 +433,7 @@ impl Menu {
             self.beneath = Some(Beneath { at, reached: moved });
             return;
         }
+
         self.beneath = None;
         self.reached = stepped(&self.entries, self.reached, step);
     }
@@ -480,10 +535,11 @@ impl RootView {
     }
 
     pub(crate) fn hand_the_reader_the_menu(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let held = self.menu_focus.is_focused(window);
+        let menu = self.menu.read(cx);
+        let focus = menu.focus().clone();
 
-        match Handing::of(spoken::listening(), self.menu.as_ref(), held) {
-            Handing::ToTheMenu => window.focus(&self.menu_focus, cx),
+        match Handing::of(spoken::listening(), menu.opened(), focus.is_focused(window)) {
+            Handing::ToTheMenu => window.focus(&focus, cx),
             Handing::BackToTheWindow => window.focus(&self.focus, cx),
             Handing::Stays => {}
         }
@@ -493,84 +549,47 @@ impl RootView {
         if !menu.offers_anything() {
             return;
         }
+
         self.attention.moved();
-        self.naming = None;
-        self.adding = None;
-        self.record = None;
-        self.menu = Some(menu.without_a_last_line());
+        self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
+        self.close_the_record(cx);
+        self.menu
+            .update(cx, |opened, cx| opened.open(menu.without_a_last_line(), cx));
         cx.notify();
+    }
+
+    pub(crate) fn menu_is_open(&self, cx: &App) -> bool {
+        self.menu.read(cx).is_open()
     }
 
     pub(crate) fn close_the_menu(&mut self, cx: &mut Context<Self>) -> bool {
-        let opened = self.menu.take().is_some();
-
-        if opened {
-            self.beneath_closes = Task::ready(());
-            cx.notify();
-        }
-        opened
+        self.menu.update(cx, ContextMenu::close)
     }
 
     pub(crate) fn back_out_of_the_menu(&mut self, cx: &mut Context<Self>) -> bool {
-        let stepped_out = self.menu.as_mut().is_some_and(Menu::steps_out);
-
-        if stepped_out {
-            cx.notify();
-        }
-        stepped_out
+        self.menu.update(cx, ContextMenu::steps_out)
     }
 
     pub(crate) fn step_into_the_menu(&mut self, cx: &mut Context<Self>) -> bool {
-        let stepped_in = self.menu.as_mut().is_some_and(Menu::steps_in);
-
-        if stepped_in {
-            cx.notify();
-        }
-        stepped_in
+        self.menu.update(cx, ContextMenu::steps_in)
     }
 
-    fn opens_beneath_the_menu(&mut self, at: usize, cx: &mut Context<Self>) {
-        self.beneath_closes = Task::ready(());
-        if self
-            .menu
-            .as_mut()
-            .is_some_and(|menu| menu.opens_beneath(at))
-        {
-            cx.notify();
-        }
+    fn opens_beneath_the_menu(&self, at: usize, cx: &mut Context<Self>) {
+        self.menu
+            .update(cx, |opened, cx| opened.opens_beneath(at, cx));
     }
 
-    fn keeps_what_is_beneath(&mut self) {
-        self.beneath_closes = Task::ready(());
+    fn keeps_what_is_beneath(&self, cx: &mut Context<Self>) {
+        self.menu
+            .update(cx, |opened, _| opened.keeps_what_is_beneath());
     }
 
-    fn closes_beneath_the_menu(&mut self, cx: &mut Context<Self>) {
-        if self.menu.as_ref().is_none_or(|menu| menu.beneath.is_none()) {
-            return;
-        }
-        self.beneath_closes = cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(STAYS_OPEN_FOR_THE_POINTER_CROSSING)
-                .await;
-
-            let closed = this.update(cx, |this, cx| {
-                if let Some(menu) = this.menu.as_mut() {
-                    menu.beneath = None;
-                    cx.notify();
-                }
-            });
-            let _ = closed;
-        });
+    fn closes_beneath_the_menu(&self, cx: &mut Context<Self>) {
+        self.menu.update(cx, ContextMenu::closes_beneath);
     }
 
     pub(crate) fn step_the_menu(&mut self, step: isize, cx: &mut Context<Self>) -> bool {
-        let Some(menu) = self.menu.as_mut() else {
-            return false;
-        };
-
-        menu.steps(step);
-        cx.notify();
-        true
+        self.menu.update(cx, |opened, cx| opened.steps(step, cx))
     }
 
     pub(crate) fn press_the_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -578,14 +597,14 @@ impl RootView {
             return true;
         }
 
-        let Some(menu) = self.menu.as_ref() else {
+        let Some(reached) = self.menu.read(cx).opened().map(Menu::reached) else {
             return false;
         };
-        let Some(does) = menu.reached() else {
+        let Some(does) = reached else {
             return self.close_the_menu(cx);
         };
 
-        self.menu = None;
+        self.menu.update(cx, ContextMenu::put_away);
         does(self, window, cx);
         cx.notify();
         true
@@ -596,19 +615,23 @@ impl RootView {
         room: Size<Pixels>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let menu = self.menu.clone()?;
+        let opened = self.menu.read(cx);
+        let menu = opened.opened()?.clone();
+        let focus = opened.focus().clone();
         let entries = menu
             .entries
             .iter()
-            .filter(|entry| !entry.is_apart())
+            .filter(|entry| entry.is_reachable())
             .count();
-        let mut panel = menu_panel("menu").track_focus(&self.menu_focus);
+        let mut panel = menu_panel("menu").track_focus(&focus);
 
         let mut offered = 0;
 
         for (at, entry) in menu.entries.iter().enumerate() {
             panel = panel.child(if entry.is_apart() {
                 apart().into_any_element()
+            } else if matches!(entry.takes, Takes::SlidesTheSpeed) {
+                self.custom_speed(&entry.label, cx)
             } else {
                 offered += 1;
                 self.menu_entry(
@@ -629,6 +652,11 @@ impl RootView {
                 .absolute()
                 .inset_0()
                 .occlude()
+                .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                    if event.pressed_button.is_some() {
+                        this.drag(event.position, event.modifiers, cx);
+                    }
+                }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _: &MouseDownEvent, _, cx| {
@@ -644,6 +672,7 @@ impl RootView {
                 .child(
                     deferred(
                         anchored()
+                            .anchor(kit::opening_corner())
                             .position(menu.at)
                             .snap_to_window_with_margin(px(8.0))
                             .child(motion::lifted_in(panel, "menu-arrives")),
@@ -667,9 +696,9 @@ impl RootView {
         };
         let offered = entries.iter().filter(|entry| !entry.is_apart()).count();
         let mut panel =
-            menu_panel("menu-beneath").on_hover(cx.listener(|this, hovered: &bool, _, _| {
+            menu_panel("menu-beneath").on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                 if *hovered {
-                    this.keeps_what_is_beneath();
+                    this.keeps_what_is_beneath(cx);
                 }
             }));
 
@@ -696,7 +725,7 @@ impl RootView {
         Some(
             deferred(
                 anchored()
-                    .position(beside_its_row(drawn.get(), room))
+                    .position(beside_its_row(drawn.get(), room, Side::end()))
                     .snap_to_window_with_margin(px(8.0))
                     .child(motion::lifted_in(panel, "menu-beneath-arrives")),
             )
@@ -733,7 +762,7 @@ impl RootView {
             .focused_while(reached)
             .group(MENU_GROUP)
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::menu_row()))
@@ -791,6 +820,7 @@ impl RootView {
                             this.opens_beneath_the_menu(at, cx);
                         }))
                 }
+
                 (Takes::Press(does), row) => {
                     let pressed = Rc::clone(does);
 
@@ -803,11 +833,12 @@ impl RootView {
                             }))
                         })
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                            this.menu = None;
+                            this.menu.update(cx, ContextMenu::put_away);
                             pressed(this, window, cx);
                             cx.notify();
                         }))
                 }
+
                 _ => element,
             })
             .into_any_element()
@@ -824,6 +855,7 @@ impl Row {
     fn id(self) -> ElementId {
         match self {
             Self::Of { at } => ("menu-entry", at).into(),
+
             Self::Beneath { at, under } => {
                 ElementId::NamedInteger(format!("menu-beneath-{at}").into(), under as u64)
             }
@@ -838,14 +870,20 @@ impl Row {
     }
 }
 
-fn beside_its_row(row: Bounds<Pixels>, room: Size<Pixels>) -> Point<Pixels> {
+fn beside_its_row(row: Bounds<Pixels>, room: Size<Pixels>, toward: Side) -> Point<Pixels> {
     let wide = px(theme::menu_width());
     let gap = px(BESIDE_ITS_ROW);
 
-    let x = if row.right() + gap + wide <= room.width {
-        row.right() + gap
-    } else {
-        row.left() - gap - wide
+    let on_the_right = row.right() + gap;
+    let on_the_left = row.left() - gap - wide;
+    let right_has_room = on_the_right + wide <= room.width;
+    let left_has_room = on_the_left >= px(0.0);
+
+    let x = match toward {
+        Side::Right if right_has_room => on_the_right,
+        Side::Left if left_has_room => on_the_left,
+        Side::Right => on_the_left,
+        Side::Left => on_the_right,
     };
 
     point(x, row.top() - px(PANEL_PADDING))
@@ -901,7 +939,10 @@ pub(crate) fn offered_at_the_reach(
         .filter(|kept| kept.reach == reach)
         .map(|kept| (kept.drawn, Rc::clone(&kept.offers)))?;
     let at = point(
-        drawn.left() + px(OPENED_IN_FROM_THE_ROWS_EDGE),
+        match Side::start() {
+            Side::Left => drawn.left() + px(OPENED_IN_FROM_THE_ROWS_EDGE),
+            Side::Right => drawn.right() - px(OPENED_IN_FROM_THE_ROWS_EDGE),
+        },
         drawn.center().y,
     );
 
@@ -913,6 +954,7 @@ pub(crate) fn offered_at_the_reach(
         this.open_once_read(awaited, offers, at, None, 1, cx);
         return None;
     }
+
     menu.steps(1);
     Some(menu)
 }
@@ -955,22 +997,8 @@ impl RootView {
         }
     }
 
-    fn forget_what_menus_read(&mut self, cx: &mut Context<Self>) {
-        self.library
-            .update(cx, |library, _| library.forget_the_copies());
-        self.synced_read = None;
-    }
-
-    fn keep_what_a_menu_read(&mut self, read: MenuRead, cx: &mut Context<Self>) {
-        match read {
-            MenuRead::Copies(track, copies) => self
-                .library
-                .update(cx, |library, _| library.keep_the_copies(track, copies)),
-            MenuRead::Variants(track, variants) => self.library.update(cx, |library, _| {
-                library.keep_the_variants(track, variants.map(|variants| *variants));
-            }),
-            MenuRead::Synced(playlist, synced) => self.synced_read = Some((playlist, synced)),
-        }
+    fn forget_what_menus_read(&self, cx: &mut Context<Self>) {
+        self.menu.update(cx, ContextMenu::forget_what_was_read);
     }
 
     fn open_once_read(
@@ -982,33 +1010,33 @@ impl RootView {
         steps: isize,
         cx: &mut Context<Self>,
     ) {
-        let pressed = self.press_a_lookup();
-        let library = self.library.read(cx).catalog();
-        let syncing = cx.global::<ResonateApp>().syncing.clone();
+        let opening = HeldBack {
+            offers,
+            at,
+            owner,
+            steps,
+            pressed: self.press_a_lookup(),
+        };
 
-        let reading = cx
-            .background_executor()
-            .spawn(async move { awaited.read(&library, syncing.as_deref()) });
+        self.menu.update(cx, |opened, cx| {
+            opened.read_before_opening(awaited, opening, cx);
+        });
+    }
 
-        cx.spawn(async move |this, cx| {
-            let read = reading.await;
-            let _ = this.update(cx, |this, cx| {
-                this.keep_what_a_menu_read(read, cx);
-                if this.window_has_moved_on_from(pressed, cx) {
-                    return;
-                }
+    pub(crate) fn open_what_was_read(&mut self, opening: &HeldBack, cx: &mut Context<Self>) {
+        if self.window_has_moved_on_from(opening.pressed, cx) {
+            return;
+        }
 
-                let mut menu = offers(this, at, cx).opened_on(owner);
+        let mut menu = (opening.offers)(self, opening.at, cx).opened_on(opening.owner.clone());
 
-                if steps != 0 {
-                    menu.steps(steps);
-                }
-                if menu.awaited().is_none() {
-                    this.open_a_menu(menu, cx);
-                }
-            });
-        })
-        .detach();
+        if opening.steps != 0 {
+            menu.steps(opening.steps);
+        }
+
+        if menu.awaited().is_none() {
+            self.open_a_menu(menu, cx);
+        }
     }
 }
 
@@ -1063,12 +1091,14 @@ impl Menu {
                         move |this, _, cx| {
                             let now = this.library.read(cx).standing_of(track);
                             let artist = now.map_or(Some(artist), |(_, artist)| artist);
+
                             if let Some(artist) = artist {
                                 this.opened(Selection::Artist(artist), cx);
                             }
                         },
                     );
                 }
+
                 if let Some(album) = album {
                     menu = menu.does(
                         Icon::Albums,
@@ -1076,6 +1106,7 @@ impl Menu {
                         move |this, _, cx| {
                             let now = this.library.read(cx).standing_of(track);
                             let album = now.map_or(Some(album), |(album, _)| album);
+
                             if let Some(album) = album {
                                 this.opened(Selection::Album(album), cx);
                             }
@@ -1193,6 +1224,22 @@ impl Menu {
         })
     }
 
+    pub(crate) fn tags_the_tempo_and_key(self, tracks: Vec<TrackId>) -> Self {
+        if tracks.is_empty() {
+            return self;
+        }
+
+        self.does(
+            Icon::Rename,
+            words::menu::tempo_and_key_into_the_tags(),
+            move |this, _, cx| {
+                this.library.update(cx, |library, cx| {
+                    library.tag_the_tempo_and_key(tracks.clone(), cx);
+                });
+            },
+        )
+    }
+
     pub(crate) fn offers_the_other_copies(self, (own, copies): (Track, Vec<Track>)) -> Self {
         let labels = copy_labels(&own, &copies);
 
@@ -1264,6 +1311,7 @@ impl Menu {
                         clipboard::copy(written.clone(), cx);
                     })
                 }
+
                 None => menu,
             };
 
@@ -1531,13 +1579,23 @@ mod tests {
         let wide = gpui::size(px(1200.0), px(800.0));
         let narrow = gpui::size(px(500.0), px(800.0));
 
+        let far_row = Bounds::new(point(px(520.0), px(50.0)), gpui::size(px(236.0), px(30.0)));
+
         assert_eq!(
-            beside_its_row(row, wide),
+            beside_its_row(row, wide, Side::Right),
             point(px(100.0 + 236.0 + BESIDE_ITS_ROW), px(50.0 - PANEL_PADDING))
         );
         assert_eq!(
-            beside_its_row(row, narrow).x,
+            beside_its_row(row, narrow, Side::Right).x,
             px(100.0 - BESIDE_ITS_ROW - theme::menu_width())
+        );
+        assert_eq!(
+            beside_its_row(far_row, wide, Side::Left).x,
+            px(520.0 - BESIDE_ITS_ROW - theme::menu_width())
+        );
+        assert_eq!(
+            beside_its_row(row, wide, Side::Left).x,
+            px(100.0 + 236.0 + BESIDE_ITS_ROW)
         );
     }
 

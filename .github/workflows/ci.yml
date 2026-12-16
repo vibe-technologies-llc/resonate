@@ -91,7 +91,7 @@ jobs:
           shared-key: linux
           cache-on-failure: "true"
           save-if: ${{ github.ref == 'refs/heads/master' }}
-      - run: cargo nextest run --locked --profile ci -p resonate -p resonate-ui
+      - run: cargo nextest run --locked --profile ci -p resonate -p resonate-ui -p resonate-ui-lab --features resonate-ui-lab/window
         env:
           RESONATE_TERMINAL_TESTS: required
           RESONATE_YTMUSIC_FFMPEG_TESTS: required
@@ -277,6 +277,14 @@ jobs:
           reached_only_by resonate-sync resonate resonate-driven resonate-mobile resonate-server
           refuse resonate-driven gpui resonate-library ureq serde serde_json
           reached_only_by resonate-driven resonate resonate-mobile
+          refuse resonate-lab gpui resonate-engine resonate-pipewire pipewire libspa resonate-library resonate-online resonate-fetch ureq quinn tokio
+          only resonate-lab resonate-core resonate-audio resonate-codec resonate-linux resonate-words
+          reached_only_by resonate-lab resonate resonate-ui resonate-mobile
+          refuse_shipped resonate resonate-lab
+          refuse_shipped resonate-ui resonate-lab
+          refuse_shipped resonate-mobile resonate-lab
+          only resonate-ui-lab
+          reached_only_by resonate-ui-lab
           reached_by_the_binary_alone resonate-mcp
           reached_by_the_binary_alone resonate-discord
           refuse_headless resonate serde_json gpui ureq quinn tokio
@@ -560,7 +568,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 36]
+        api: [34, 36]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

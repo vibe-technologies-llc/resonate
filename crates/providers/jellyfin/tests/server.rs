@@ -301,6 +301,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
         match reader.read_line(&mut header) {
             Ok(0) | Err(_) => return,
             Ok(_) if header == "\r\n" => break,
+
             Ok(_) => {
                 let Some((name, value)) = header.split_once(':') else {
                     continue;
@@ -312,6 +313,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
                             .strip_prefix("bytes=")
                             .and_then(|range| range.trim_end_matches('-').parse().ok());
                     }
+
                     "content-length" => length = value.parse().unwrap_or(0),
                     "authorization" => asked.authorization = Some(value),
                     "accept-encoding" => asked.accept_encoding = Some(value),
@@ -327,6 +329,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
     if reader.read_exact(&mut body).is_err() {
         return;
     }
+
     asked.body = String::from_utf8_lossy(&body).into_owned();
 
     let nth = heard.lock().len();
@@ -343,6 +346,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
     for (name, value) in &canned.headers {
         written.push_str(&format!("{name}: {value}\r\n"));
     }
+
     written.push_str("\r\n");
 
     let mut stream = reader.into_inner();
@@ -352,15 +356,18 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
         Sent::Whole => {
             let _ = stream.write_all(&canned.body);
         }
+
         Sent::CutAfter(bytes) => {
             let _ = stream.write_all(&canned.body[..bytes]);
         }
+
         Sent::StallingAfter(bytes) => {
             let _ = stream.write_all(&canned.body[..bytes]);
             let _ = stream.flush();
 
             thread::sleep(STALLED_FOR);
         }
+
         Sent::Dripping { bytes, apart } => {
             for drop in canned.body.chunks(bytes) {
                 let _ = stream.write_all(drop);
@@ -405,6 +412,7 @@ fn library(asked: &Asked, _: usize) -> Canned {
     if asked.is("POST", "/Users/AuthenticateByName") {
         return signed_in();
     }
+
     if asked.is("POST", "/Sessions/Logout") {
         return if asked.token() == Some(TOKEN) {
             Canned::status(204)
@@ -412,6 +420,7 @@ fn library(asked: &Asked, _: usize) -> Canned {
             Canned::status(401)
         };
     }
+
     if !asked.carries_the_token() {
         return Canned::status(401);
     }
@@ -440,9 +449,11 @@ fn library(asked: &Asked, _: usize) -> Canned {
                    {"Id":"al-2","Name":"Obscured by Clouds","Type":"MusicAlbum","ProductionYear":1972}"#,
                 2,
             ),
+
             Some("MusicAlbum") => {
                 items(r#"{"Id":"al-1","Name":"Low Tide","Type":"MusicAlbum"}"#, 1)
             }
+
             Some("Audio") if asked.parameter("ParentId") == Some("al-1") => items(
                 r#"{"Id":"so-1","Name":"Paper Boats","Type":"Audio","IndexNumber":1,"Container":"flac"},
                    {"Id":"so-2","Name":"Small Mercies","Type":"Audio","IndexNumber":2,"Container":"mp3"}"#,
@@ -455,20 +466,25 @@ fn library(asked: &Asked, _: usize) -> Canned {
             Some("Audio") => items(r#"{"Id":"so-2","Name":"Small Mercies","Type":"Audio"}"#, 1),
             _ => Canned::status(400),
         },
+
         ("GET", path) if path == format!("{user}/al-2") => {
             Canned::json(r#"{"Id":"al-2","Name":"Obscured by Clouds","Type":"MusicAlbum"}"#)
         }
+
         ("GET", "/Audio/so-1/stream") => match asked.range {
             Some(from) => Canned::audio_from(from),
             None => Canned::audio(),
         },
         ("GET", "/Items/al-1/Images/Primary") => Canned::picture(),
+
         ("POST", path) if path == format!("/Users/{USER_ID}/FavoriteItems/so-1") => {
             Canned::json(r#"{"IsFavorite":true}"#)
         }
+
         ("DELETE", path) if path == format!("/Users/{USER_ID}/FavoriteItems/so-1") => {
             Canned::json(r#"{"IsFavorite":false}"#)
         }
+
         _ => Canned::status(404),
     }
 }
@@ -634,6 +650,7 @@ fn a_crowded_artist(albums: usize, songs_in_each: usize) -> impl Fn(&Asked, usiz
         if asked.is("POST", "/Users/AuthenticateByName") {
             return signed_in();
         }
+
         if !asked.carries_the_token() {
             return Canned::status(401);
         }
@@ -648,6 +665,7 @@ fn a_crowded_artist(albums: usize, songs_in_each: usize) -> impl Fn(&Asked, usiz
                         .collect();
                         items(&listed.join(","), albums)
                     }
+
                     Some("Audio") => {
                         let parent = asked.parameter("ParentId").unwrap_or_default();
                         let listed: Vec<String> = (0..songs_in_each)
@@ -657,9 +675,11 @@ fn a_crowded_artist(albums: usize, songs_in_each: usize) -> impl Fn(&Asked, usiz
                         .collect();
                         items(&listed.join(","), songs_in_each)
                     }
+
                     _ => Canned::status(400),
                 }
             }
+
             ("GET", path) if path.starts_with(&format!("{user}/")) => {
                 let item = path.rsplit('/').next().unwrap_or_default();
                 let kind = if item == "ar-many" {
@@ -671,6 +691,7 @@ fn a_crowded_artist(albums: usize, songs_in_each: usize) -> impl Fn(&Asked, usiz
                     r#"{{"Id":"{item}","Name":"{item}","Type":"{kind}"}}"#
                 ))
             }
+
             _ => Canned::status(404),
         }
     }
@@ -789,6 +810,7 @@ fn a_token_the_server_turned_down_is_signed_in_for_again_once() {
             *counted.lock() += 1;
             return signed_in();
         }
+
         if *counted.lock() < 2 {
             return Canned::status(401);
         }
@@ -857,6 +879,7 @@ fn an_emby_server_that_lacks_the_plain_route_is_signed_in_to_under_its_own() {
             under.path = path.to_owned();
             library(&under, nth)
         }
+
         None => Canned::status(404),
     });
     let jellyfin = fake.jellyfin();
@@ -892,6 +915,7 @@ fn an_address_that_names_the_emby_route_is_signed_in_to_there_alone() {
             under.path = path.to_owned();
             library(&under, nth)
         }
+
         None => Canned::status(404),
     });
     let jellyfin = Jellyfin::at(Server {
@@ -931,6 +955,7 @@ fn a_server_asking_to_be_asked_later_is_asked_again_and_then_answers() {
         if asked.is("POST", "/Users/AuthenticateByName") {
             return signed_in();
         }
+
         if nth < 3 {
             return Canned {
                 status: 503,
@@ -1019,6 +1044,7 @@ fn the_token_is_in_a_query_only_where_a_stream_is_reopened_by_its_address() {
     let heard = fake.heard();
 
     assert!(heard.len() > 8);
+
     for asked in &heard {
         assert_eq!(asked.token(), Some(TOKEN), "{asked:?}");
         assert_eq!(
@@ -1218,6 +1244,7 @@ fn a_stream_redirected_within_the_server_is_followed_with_its_range() {
             "/Audio/so-1/stream" if !moved => {
                 Canned::redirecting_to(&format!("/Audio/so-1/stream?moved=1&api_key={TOKEN}"))
             }
+
             _ => library(asked, nth),
         }
     });
@@ -1449,15 +1476,18 @@ fn quick_connect(approved_after: usize) -> (Fake, Arc<Mutex<usize>>) {
         if asked.is("GET", "/QuickConnect/Enabled") {
             return Canned::json("true");
         }
+
         if asked.is("POST", "/QuickConnect/Initiate") {
             return initiated();
         }
+
         if asked.is("GET", "/QuickConnect/Connect") && asked.parameter("secret") == Some(SECRET) {
             let mut polled = counted.lock();
 
             *polled += 1;
             return connected(*polled > approved_after);
         }
+
         if asked.is("POST", "/Users/AuthenticateWithQuickConnect") {
             return signed_in_by_quick_connect();
         }
@@ -1619,6 +1649,7 @@ fn a_vast_library(asked: &Asked, _: usize) -> Canned {
     if asked.is("POST", "/Users/AuthenticateByName") {
         return signed_in();
     }
+
     if !asked.carries_the_token() {
         return Canned::status(401);
     }
@@ -1641,12 +1672,15 @@ fn a_vast_library(asked: &Asked, _: usize) -> Canned {
         ("GET", "/Artists/AlbumArtists" | "/Artists") => {
             items(&entries("MusicArtist"), CLAIMED_TOTAL)
         }
+
         ("GET", path) if path == format!("{user}/ar-1") => {
             Canned::json(r#"{"Id":"ar-1","Name":"Example Band","Type":"MusicArtist"}"#)
         }
+
         ("GET", path) if path == format!("{user}/al-1") => {
             Canned::json(r#"{"Id":"al-1","Name":"Low Tide","Type":"MusicAlbum"}"#)
         }
+
         ("GET", path) if path == user => match asked.parameter("IncludeItemTypes") {
             Some("MusicAlbum") => items(&entries("MusicAlbum"), CLAIMED_TOTAL),
             Some("Audio") => items(&entries("Audio"), CLAIMED_TOTAL),

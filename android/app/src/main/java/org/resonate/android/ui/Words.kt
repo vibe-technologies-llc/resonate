@@ -2,6 +2,7 @@ package org.resonate.android.ui
 
 import androidx.compose.runtime.Composable
 import java.util.Locale
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.Track
@@ -23,30 +24,53 @@ val Track.albumOwner: String
     get() = albumArtist.ifBlank { artist }
 
 fun Track.byline(words: Words): String =
-    if (album.isBlank()) shownArtist(words) else "${shownArtist(words)} · $album"
+    if (album.isBlank()) shownArtist(words) else Bidi.joined(listOf(shownArtist(words), album))
 
 val Track.byline: String
     @Composable get() = byline(words())
 
 fun Track.quality(words: Words): String =
-    listOfNotNull(
+    Bidi.joined(
+        listOfNotNull(
             codec.takeIf { it.isNotBlank() },
             rate.takeIf { it > 0u }?.let { kilohertz(words, it) },
             bits?.let { words.string(R.string.unit_bits, it.toInt()) },
         )
-        .joinToString(" · ")
+    )
 
 val Track.quality: String
     @Composable get() = quality(words())
 
-fun kilohertz(words: Words, rate: UInt): String {
+fun kilohertzFigure(rate: UInt): String {
     val khz = rate.toDouble() / 1000
-    val figure =
-        if (khz % 1.0 == 0.0) khz.toInt().toString() else String.format(Locale.ROOT, "%.1f", khz)
-    return words.string(R.string.unit_kilohertz, figure)
+    return if (khz % 1.0 == 0.0) khz.toInt().toString() else String.format(Locale.ROOT, "%.1f", khz)
 }
 
+fun kilohertz(words: Words, rate: UInt): String =
+    Bidi.leftToRight(words.string(R.string.unit_kilohertz, kilohertzFigure(rate)))
+
 @Composable fun kilohertz(rate: UInt): String = kilohertz(words(), rate)
+
+fun kilohertzToTenths(words: Words, kilohertz: Float): String =
+    Bidi.leftToRight(words.string(R.string.unit_kilohertz_tenths, kilohertz))
+
+fun hertzReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.equaliser_hertz, figure))
+
+fun decibelsReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.equaliser_decibels, figure))
+
+fun decibelsToTenths(words: Words, decibels: Float): String =
+    Bidi.leftToRight(words.string(R.string.unit_decibels_tenths, decibels))
+
+fun millisecondsReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.unit_milliseconds, figure))
+
+fun kibibytes(words: Words, bytes: ULong): String =
+    Bidi.leftToRight(words.string(R.string.unit_kibibytes, (bytes / 1024uL).toString()))
+
+fun gigabytesReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.unit_gigabytes, figure))
 
 fun clock(milliseconds: Long): String {
     val seconds = (milliseconds / 1000).coerceAtLeast(0)
@@ -71,9 +95,12 @@ fun length(words: Words, milliseconds: ULong): String {
 @Composable fun length(milliseconds: ULong): String = length(words(), milliseconds)
 
 fun songsAndLength(words: Words, tracks: List<Track>): String =
-    words.plural(R.plurals.count_songs, tracks.size, tracks.size) +
-        " · " +
-        length(words, tracks.sumOf { it.durationMs })
+    Bidi.joined(
+        listOf(
+            words.plural(R.plurals.count_songs, tracks.size, tracks.size),
+            length(words, tracks.sumOf { it.durationMs }),
+        )
+    )
 
 @Composable fun songsAndLength(tracks: List<Track>): String = songsAndLength(words(), tracks)
 

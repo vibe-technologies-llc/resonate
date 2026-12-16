@@ -3,7 +3,7 @@ use std::{mem, sync::Arc, time::Duration};
 use crossbeam_channel::Receiver;
 use parking_lot::{Mutex, MutexGuard};
 use resonate_audio::Moment;
-use resonate_core::{Frames, MediaLocation, QueueStamp, Resumable, Resumption, Span};
+use resonate_core::{Frames, MediaLocation, QueueStamp, Resumable, Resumption, Span, Speed};
 
 use crate::{
     Command, Error, HeardAt, HeardClock, Placement, PlaybackState, Player, PlayerState, QueueItem,
@@ -59,6 +59,14 @@ pub struct Seat {
     moved: Mutex<Vec<(QueueStamp, QueueStamp)>>,
 }
 
+impl Drop for Seat {
+    fn drop(&mut self) {
+        if let Err(error) = self.player.send(Command::HoldTheSpeed(false)) {
+            tracing::debug!(%error, "a player left by its party was gone before its speed was let go");
+        }
+    }
+}
+
 fn row_stamp(row: &Resumable) -> QueueStamp {
     QueueStamp::of([(&row.location, row.span)])
 }
@@ -69,6 +77,9 @@ fn seconds_of(frames: Frames, rate: u32) -> Duration {
 
 impl Seat {
     pub fn on(player: Arc<Player>) -> Self {
+        if let Err(error) = player.send(Command::HoldTheSpeed(true)) {
+            tracing::warn!(%error, "a party's player could not be held at its own speed");
+        }
         Self {
             moves: player.moves_watched(),
             player,
@@ -131,6 +142,7 @@ impl Seat {
 
     fn remember_what_was_here(&self) {
         let mut before = self.before.lock();
+
         if before.is_none() {
             let state = self.player.state();
 
@@ -176,6 +188,7 @@ impl Seat {
         match started {
             Ok(true) => Ok(TakenUp::InStep),
             Ok(false) => Ok(TakenUp::Queued),
+
             Err(error) => {
                 tracing::debug!(%error, "the rows taken up stand in the queue without starting");
                 Ok(TakenUp::Queued)
@@ -222,6 +235,7 @@ impl Seat {
                 frame: Frames::from_duration(here, rate),
                 at: now,
                 rate,
+                speed: Speed::NORMAL,
             }));
             self.player
                 .send(Command::KeepInStepWith(self.clock.clone()))?;
@@ -265,6 +279,7 @@ impl Seat {
                 Frames(length.get().saturating_sub(track.position.get())),
                 rate,
             );
+
             if left < TOO_NEAR_THE_END_TO_CHANGE_WHAT_FOLLOWS {
                 return Ok(false);
             }
@@ -300,6 +315,7 @@ impl Seat {
             if now.queue_position != Some(playing) || after.rows.len() != first_unlike {
                 return Ok(false);
             }
+
             revision = after.revision;
             rows = after.rows;
         }
@@ -351,6 +367,7 @@ impl Seat {
             frame: Frames::from_duration(position, heard.rate),
             at,
             rate: heard.rate,
+            speed: Speed::NORMAL,
         }));
 
         self.player.send(Command::Nudge(self.clock.clone()))
@@ -384,6 +401,7 @@ impl Seat {
 
         for relocated in self.moves.try_iter() {
             moved.extend_from_slice(&relocated.rows);
+
             if let Some(before) = self.before.lock().as_mut() {
                 before.follow(&relocated.moved);
             }

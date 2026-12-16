@@ -217,6 +217,7 @@ fn what_a_killed_writer_left_is_swept_by_the_next_and_nothing_else() {
     for path in &left {
         assert!(!path.exists(), "{} was left", path.display());
     }
+
     for path in &kept {
         assert!(path.exists(), "{} was swept", path.display());
     }

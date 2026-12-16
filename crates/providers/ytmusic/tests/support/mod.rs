@@ -27,6 +27,7 @@ fn runs_once_no_fork_holds_it_open(program: &Path) {
 
                 thread::yield_now();
             }
+
             answered => {
                 answered.expect("the fake tool runs");
                 return;

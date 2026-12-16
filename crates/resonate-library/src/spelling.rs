@@ -52,9 +52,11 @@ impl Held {
     fn take(&mut self, folded: String, spelling: &str) {
         if let Some(held) = self.entries.get_mut(folded.as_str()) {
             held.rows = held.rows.saturating_add(1);
+
             if better_spelt(spelling, &held.spelling) {
                 held.spelling = spelling.to_owned();
             }
+
             return;
         }
 
@@ -66,6 +68,7 @@ impl Held {
         if self.by_letters.len() <= letters {
             self.by_letters.resize_with(letters + 1, Vec::new);
         }
+
         self.by_letters[letters].push((Signature::of(&key), Arc::clone(&key)));
         self.entries.insert(
             key,
@@ -181,6 +184,7 @@ impl Vocabulary {
             if !whole.is_empty() {
                 whole.push(BETWEEN_RUNS);
             }
+
             whole.push_str(&folded);
             self.spelled.take(folded, spelling);
         }
@@ -227,6 +231,7 @@ fn nearest_in<'a>(held: &'a Held, run: &str) -> Option<(&'a str, Nearness)> {
         let takes = nearest.is_none_or(|(spelling, standing)| {
             (weighed, spelt.spelling.as_str()) < (standing, spelling)
         });
+
         if takes {
             nearest = Some((spelt.spelling.as_str(), weighed));
         }
@@ -408,11 +413,13 @@ impl Spellings {
                 let Some(held) = self.whole(&piece, column) else {
                     continue;
                 };
+
                 for pieces in 1..=MOST_PIECES {
                     let Some(before) = reached[from][pieces - 1] else {
                         continue;
                     };
                     let rows = before.rows.saturating_add(held.rows);
+
                     if reached[to][pieces].is_none_or(|standing: Reached| rows > standing.rows) {
                         reached[to][pieces] = Some(Reached { rows, from });
                     }
@@ -464,6 +471,7 @@ impl Spellings {
                 widened: false,
             });
         }
+
         if let Some(written) = self.instead_of(&runs[at].1, column) {
             return Some(Instead {
                 written,
@@ -501,6 +509,7 @@ impl Spellings {
                     }
                 }
             }
+
             for (folded, spelt) in vocabulary.spelled.iter() {
                 if folded.starts_with(&last.folded) {
                     offered.push(Offered {
@@ -548,6 +557,7 @@ impl Spellings {
                 if asked.denied {
                     continue;
                 }
+
                 for condition in &mut asked.all {
                     let Condition::Word(word) = condition else {
                         continue;
@@ -605,6 +615,7 @@ impl Spellings {
             if word.column.is_some() && written.contains(char::is_whitespace) {
                 word.reach = word.reach.at_least_a_phrase();
             }
+
             word.text = written;
             search.clauses.drain(at + 1..at + span);
             named = true;
@@ -646,6 +657,7 @@ impl Spellings {
                 .map(|(folded, _)| folded.as_str())
                 .collect::<Vec<_>>()
                 .join(&BETWEEN_RUNS.to_string());
+
             if let Some(written) = self.instead_of_the_name(&whole, column) {
                 return Some((span, written));
             }
@@ -691,12 +703,14 @@ impl Spellings {
             widened |= instead.widened;
             at = taken + 1;
         }
+
         if !corrected {
             return false;
         }
 
         written.push_str(word.text.get(after..).unwrap_or_default());
         word.text = written;
+
         if widened && word.column.is_some() {
             word.reach = word.reach.at_least_a_phrase();
         }
@@ -811,12 +825,15 @@ fn edits_between<T: PartialEq>(left: &[T], right: &[T], furthest: usize) -> Opti
             {
                 steps = steps.min(last[across - 1] + 1);
             }
+
             row[across + 1] = steps;
             nearest = nearest.min(steps);
         }
+
         if nearest > furthest {
             return None;
         }
+
         std::mem::swap(&mut last, &mut before);
         std::mem::swap(&mut before, &mut row);
     }

@@ -1,0 +1,9 @@
+would-write = { $file }: המילים היו נכתבות אל הקובץ { $sheet }
+written = { $file }: המילים נכתבו אל הקובץ { $sheet }
+already-said = { $file }: הקובץ { $sheet } כבר מכיל את המילים
+not-in-the-catalog = { $file }: אינו בקטלוג
+not-a-file-of-its-own = { $file }: לשורה שנחתכה מקובץ משותף או שנשמרת בכספת אין קובץ מילים משלה
+nothing-kept = { $file }: לא נשמרו עבורו מילים שהורדו
+stands = { $file }: הקובץ { $sheet } כבר נמצא לידו; לכתיבה מעליו: --replace
+outranked = { $file }: הקובץ { $sheet } נקרא לפני כל קובץ מילים שנכתב לידו, ולכן לא נכתב דבר
+unwritten = { $file }: לא ניתן היה לכתוב את המילים ({ $error })

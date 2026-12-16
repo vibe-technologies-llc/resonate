@@ -1,1 +1,1 @@
-tidal-token-not-kept = La nouvelle connexion de TIDAL n’a pas pu être enregistrée — connectez-vous à TIDAL une fois que le fichier de paramètres peut être écrit
+tidal-token-not-kept = La nouvelle connexion à TIDAL n’a pas pu être enregistrée — reconnectez-vous à TIDAL une fois que le fichier de paramètres pourra être écrit

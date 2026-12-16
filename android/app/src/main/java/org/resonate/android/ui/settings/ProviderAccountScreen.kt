@@ -1,5 +1,8 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.ui.navigation.Navigator
+import org.resonate.android.nativecore.TidalAuthorization
+import androidx.compose.runtime.remember
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
@@ -217,6 +220,77 @@ private fun supportOf(field: ProviderField, provider: MusicProvider): Int? =
 private val secretFields =
     setOf(ProviderField.PASSWORD, ProviderField.CLIENT_SECRET, ProviderField.REFRESH_TOKEN)
 
+data class ProviderAccountState(
+    val provider: MusicProvider,
+    val openedUnsaved: Boolean,
+    val adding: Boolean,
+    val draft: DownloadAccount?,
+    val stored: DownloadAccount?,
+    val authorization: TidalAuthorization?,
+    val busy: Boolean,
+    val jellyfinCode: String?,
+    val jellyfinBusy: Boolean,
+)
+
+interface ProviderAccountPresses {
+    fun editAccount(field: ProviderField, value: String)
+
+    fun saveAccount()
+
+    fun removeAccount()
+
+    fun signInToTidal()
+
+    fun openVerification()
+
+    fun copyVerificationCode()
+
+    fun cancelTidalSignIn()
+
+    fun quickConnect()
+
+    fun cancelQuickConnect()
+}
+
+private class ModelProviderAccountPresses(
+    private val model: ProviderAccountViewModel,
+    private val navigator: Navigator,
+    private val copy: (String) -> Unit,
+) : ProviderAccountPresses {
+    override fun editAccount(field: ProviderField, value: String) =
+        model.edit { it.with(field, value) }
+
+    override fun saveAccount() {
+        model.save()
+        navigator.back()
+    }
+
+    override fun removeAccount() {
+        model.remove()
+        navigator.back()
+    }
+
+    override fun signInToTidal() = model.signIn()
+
+    override fun openVerification() {
+        model.authorization.value?.verifyAt?.let(model::open)
+    }
+
+    override fun copyVerificationCode() {
+        model.authorization.value?.userCode?.let(copy)
+    }
+
+    override fun cancelTidalSignIn() {
+        model.cancelSignIn()
+    }
+
+    override fun quickConnect() = model.quickConnect()
+
+    override fun cancelQuickConnect() {
+        model.cancelQuickConnect()
+    }
+}
+
 @Composable
 fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
     val navigator = LocalNavigator.current
@@ -231,21 +305,46 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
         }
     val stored by model.stored.collectAsStateWithLifecycle()
     val kept by model.kept.collectAsStateWithLifecycle()
-    val draft = model.draft
     val authorization by model.authorization.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val jellyfinCode by model.jellyfinCode.collectAsStateWithLifecycle()
     val jellyfinBusy by model.jellyfinBusy.collectAsStateWithLifecycle()
     val copy = rememberCopy()
-    var removing by rememberSaveable { mutableStateOf(false) }
-    val adding = kept == ProviderAccountBook.UNSAVED
-    val words = words()
     val tidalCode = stringResource(R.string.provider_tidal_code)
+    val presses =
+        remember(model, navigator, copy, tidalCode) {
+            ModelProviderAccountPresses(model, navigator) { copy(tidalCode, it) }
+        }
+    ProviderAccountPage(
+        ProviderAccountState(
+            provider = provider,
+            openedUnsaved = screen.id == ProviderAccountBook.UNSAVED,
+            adding = kept == ProviderAccountBook.UNSAVED,
+            draft = model.draft,
+            stored = stored,
+            authorization = authorization,
+            busy = busy,
+            jellyfinCode = jellyfinCode,
+            jellyfinBusy = jellyfinBusy,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun ProviderAccountPage(state: ProviderAccountState, presses: ProviderAccountPresses) {
+    val provider = state.provider
+    val draft = state.draft
+    val stored = state.stored
+    val busy = state.busy
+    val adding = state.adding
+    var removing by rememberSaveable { mutableStateOf(false) }
+    val words = words()
     val title =
-        if (screen.id == ProviderAccountBook.UNSAVED)
+        if (state.openedUnsaved)
             stringResource(R.string.provider_add_named, providerName(provider))
         else providerName(provider)
-    Page(title) { padding ->
+    Page(title, supplied = true) { padding ->
         val account = draft
         if (account == null) {
             Loading(padding)
@@ -258,7 +357,7 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
                 item(key = "field-${field.name}") {
                     Field(
                         value = account.valueOf(field),
-                        onValueChange = { value -> model.edit { it.with(field, value) } },
+                        onValueChange = { value -> presses.editAccount(field, value) },
                         label = stringResource(fieldLabel(field, provider)),
                         supporting = supportOf(field, provider)?.let { stringResource(it) },
                         secret = field in secretFields,
@@ -273,11 +372,11 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
                     TidalSignIn(
                         signedIn = stored?.refreshToken?.isNotEmpty() == true,
                         busy = busy,
-                        code = authorization?.userCode?.takeIf { busy },
-                        onSignIn = model::signIn,
-                        onOpen = { authorization?.verifyAt?.let(model::open) },
-                        onCopy = { authorization?.userCode?.let { copy(tidalCode, it) } },
-                        onCancel = { model.cancelSignIn() },
+                        code = state.authorization?.userCode?.takeIf { busy },
+                        onSignIn = presses::signInToTidal,
+                        onOpen = presses::openVerification,
+                        onCopy = presses::copyVerificationCode,
+                        onCancel = presses::cancelTidalSignIn,
                     )
                 }
             }
@@ -286,10 +385,10 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
                     JellyfinQuickConnect(
                         signedIn = stored?.holdsAQuickConnectSession() == true,
                         canAsk = account.server.isNotBlank(),
-                        busy = jellyfinBusy,
-                        code = jellyfinCode,
-                        onSignIn = model::quickConnect,
-                        onCancel = { model.cancelQuickConnect() },
+                        busy = state.jellyfinBusy,
+                        code = state.jellyfinCode,
+                        onSignIn = presses::quickConnect,
+                        onCancel = presses::cancelQuickConnect,
                     )
                 }
             }
@@ -304,10 +403,7 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
                         }
                     }
                     Button(
-                        onClick = {
-                            model.save()
-                            navigator.back()
-                        },
+                        onClick = presses::saveAccount,
                         enabled = unsaved,
                         modifier = Modifier.testTag("save-provider"),
                     ) {
@@ -331,10 +427,7 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
             confirm = stringResource(R.string.provider_remove),
             icon = Icons.Rounded.Delete,
             destructive = true,
-            onConfirm = {
-                model.remove()
-                navigator.back()
-            },
+            onConfirm = presses::removeAccount,
             onDismiss = { removing = false },
         )
     }

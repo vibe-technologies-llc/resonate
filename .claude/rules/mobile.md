@@ -173,7 +173,17 @@ engine already knows. The thread and `snapshot` both drain the events (whichever
 reads one stores its failure or wait through `take_in`); a poll that finds none was just told
 (`engine_events_that_change_what_is_shown_tell_the_watch_once_however_many_arrive`,
 `an_underrun_alone_does_not_wake_the_watch`,
-`a_command_another_device_carried_out_tells_the_watch_and_a_refused_one_does_not`).
+`a_command_another_device_carried_out_tells_the_watch_and_a_refused_one_does_not`). **A front end
+may rest its own clock on the watch's**: `tell_while_playing(told)`, a free function (a process-wide
+flag, off by default), makes every zone's watch also call `moved()` once each
+`COUNTED_EVERY_WHILE_PLAYING` while that zone plays and once as it stops playing (`WatchPace`; a tell
+an event already made counts as the period's), after the count, so a backgrounded phone wakes once
+per period rather than once for the count and again for its own poll. iOS sets it while its scene is
+in the background (`ios.md`); Android never does, so its watch tells only what it told before
+(`a_front_end_resting_its_own_clock_is_told_once_each_count_period_while_a_zone_plays`,
+`a_zone_that_stops_playing_tells_once_and_then_rests`,
+`a_front_end_keeping_its_own_clock_is_told_nothing_while_a_zone_plays_or_stops`). Listening is
+counted exactly as without it.
 
 **A song being opened is the song a snapshot names.** The engine opens every row off its thread and
 publishes no `current` meanwhile (`audio.md`'s *Every track opens off the engine thread*), so a
@@ -380,6 +390,51 @@ its bytes (only what `ImageFormat::sniff` knows), no network
 `a_release_that_becomes_held_is_no_longer_asked_for_and_an_artist_without_an_id_is_never_asked`,
 `a_catalog_of_before_unheld_sleeves_were_kept_keeps_its_discography_and_gains_an_empty_table`).
 
+## New releases
+
+`new_releases.rs` is the phones' half of `library.md`'s *New releases*, over the document catalog,
+weighing what is new by the library's own `new_since`, `is_new` and `released_on`, never a copy of
+them. The step `HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED` made `new_releases_asked` (an artist's
+MusicBrainz id and when it was last asked, in Unix seconds) and `new_releases` (the release group,
+the artist's id and the name it was found under, title, kind, first release date, `found`, and the
+`told`, `offered` and `dismissed` stamps), with no foreign key, since an artist is no row of its own
+here (`a_catalog_from_before_new_releases_were_looked_for_keeps_its_songs_and_asks_each_artist_afresh`).
+
+- **A held artist is an id a visible song carries** (`documents.artist_mbid`), never Various Artists
+  (`VARIOUS_ARTISTS`), due where never asked or asked at least `NEW_RELEASES_ASKED_AGAIN_AFTER` ago,
+  never asked first, then the longest waiting; its name is its profile's, else the one most of its
+  songs carry, so the release opens the artist page that name keys
+  (`an_artist_of_no_song_held_or_various_artists_is_never_asked`,
+  `an_artist_is_asked_again_only_a_day_later_and_then_from_a_month_before_it_was_last_asked`).
+- **`look_for_new_releases` asks at most `ARTISTS_ASKED_AT_ONCE` (8) artists a call** and answers
+  `NewReleasesLooked` (`asked`, `found`, and `stopped`, an `EnrichmentStop`: `None` while artists
+  are still due, so a front end calls again, `Finished` once none is). It asks MusicBrainz itself,
+  never the layered reference (a kept answer would answer with what was known before), over the
+  shared client's yielding twin, gated like every lookup: online off answers `Offline` asking
+  nothing; offline, metered and unreachable end the call with the artist left due; a refusal counts
+  the artist as asked, and a call whose every artist was refused (or `RefusedInARow`) ends `Refused`
+  (`a_look_offline_or_metered_ends_at_once_and_leaves_the_artist_due`,
+  `a_refusal_counts_the_artist_as_asked_and_a_look_refused_whole_ends`,
+  `more_artists_than_one_look_asks_leave_the_look_to_go_on`). A release group is found once, never
+  where a visible song or a matched album (`album_art`) carries it, and after the artists the call
+  asks the Cover Art Archive for the sleeves of up to eight found releases with none held and none
+  asked within `COVERS_ASKED_AGAIN_AFTER`, kept in `unheld_covers` as an artist page's are
+  (`a_new_release_is_asked_for_its_sleeve_once`).
+- **The reads make no request.** `new_releases` lists what stands (not told away, wanted, dismissed
+  or held since: `a_release_found_and_then_held_leaves_the_shelf`), newest first, at most
+  `NEW_RELEASES_LISTED_AT_MOST`, each a `NewReleaseFound` (group, artist, title, kind, `released`
+  worded as the desktop's cell words it, the day in the phone's language and region or the year
+  alone, and `covered`, its sleeve read by `unheld_release_cover`); `new_releases_untold` is what
+  no notice has named, and `tell_of_new_releases(groups)` marks those told, so each is told once
+  (`a_held_artists_new_release_is_found_listed_newest_first_and_told_once`).
+- **`want_new_release(group)` wants it as a phone wants an album**: the group's pressing is read
+  where it was not (`learned_group`, refused with `OnlineOff` while offline), the songs the library
+  lacks (`release_songs_not_held`) are saved as wants and the release is marked offered, answering
+  how many were saved; `dismiss_new_release(group)` takes it off for good
+  (`wanting_a_new_release_wants_the_songs_not_held_and_dismissing_one_takes_it_off_for_good`,
+  `a_release_unread_is_not_wanted_while_offline`). Both phones draw them on Home and look now and
+  then (`android.md`'s *New releases*, `ios.md`'s *New releases*).
+
 ## Re-compressing a song and the songs by size
 
 `recompressing.rs` is the phones' half of `library.md`'s *Re-compressing a FLAC* and *Files by
@@ -582,6 +637,8 @@ only for a timed sheet
 (`a_sheet_moved_earlier_lights_its_lines_sooner_and_seeks_to_where_they_are_heard`,
 `a_sheet_moved_later_is_kept_for_its_song_and_put_back_as_written`).
 
+**Words typed bare are offered as the lyrics that sing them**, as the desktop's search offers them: `search_library` answers `LibrarySearch.sung`, a `SungOffer` (the `lyrics:"…"` query and how many songs it finds) where every clause is a lone word with no column or quote and some song's kept words hold them in that order (`Searching::sung_offer`, over the library's `Search::as_sung`), and no *did you mean* is offered beside it; a bare word still never ranks a song by its lyrics (`words_typed_bare_are_offered_as_the_lyrics_that_sing_them`). Android draws it as a chip among the search's hints and iOS as a chip of `SearchHints`, each searching the query when pressed.
+
 `kept_lyric_frame` is the same frame answered only from a kept sheet (`None` where none is, unlit
 for a `Wordless` song), never the catalog, so a front end may ask it inside a display tick
 (`a_kept_frame_answers_only_from_a_sheet_already_held`).
@@ -593,6 +650,22 @@ the catalog holds no words for is kept `Wordless`, so its frames ask SQLite once
 `cached_lyrics` (behind `lyrics` and the keeping calls) reads the catalog again past `Wordless`. A catalog read that
 fails is not kept: the frame is unlit for that call and the next frame asks again
 (`a_failed_reread_is_asked_again_by_the_next_frame`).
+
+**A zone sings along on its own** (`singing.rs`, `audio.md`'s *A zone sings along*). `set_sing_along(on)`
+sends `Command::SetSingAlong` to the zone shown and keeps the choice in the catalog's `zones` row
+(the `ZONES_KEEP_WHETHER_THEY_SING_ALONG` step: `sing_along`, 0 or 1, none by default), upserting the
+row as `keep_volume` does without touching its name, route or volume (`keep_sing_along`), so the first
+zone, which has no row until something is given, gets one. `MobilePlayer::new` sends it again to each
+zone that kept it once every kept zone is open (`restore_sing_along`, `zones_singing_along`), since
+`OutputSettings::applied_to` carries none of it; a zone added later starts off. The snapshot publishes
+the shown zone's `SingAlongState` as `sing_along` (what was chosen), `sing_along_heard` and
+`sing_along_refused`, a `SingAlongRefusal` (`MonoSource`, `SurroundSource`, `OutputNotStereo`,
+`ReachesTheDeviceUntouched`) the phone words from its own resources, as the desktop's pane words
+`SingAlongRefused`; the boundary makes no sentence of it
+(`a_zone_sings_along_on_its_own_and_the_choice_is_published_for_the_zone_shown`,
+`a_zone_that_sang_along_sings_along_again_after_a_relaunch_and_one_that_did_not_does_not`,
+`a_catalog_of_before_zones_kept_a_zone_sing_nothing_along`,
+`every_reason_the_engine_gives_is_a_reason_the_phones_can_word`).
 
 ## Saving lyrics beside a song or into its tags
 
@@ -729,8 +802,8 @@ weigh; the ledger still passes it on in its snapshot.
 - **Words.** `lyrics_to_share` lists every `lyrics` row with text of a visible document, in
   `(asked, track)` order (`at` is `asked` in nanoseconds, the `id` of `AnswerKind::id_of_row` the
   document's), timed or not by `is_synced`, travelling or not (the ledger's look leaves out what
-  `Answer::travels` refuses); studies and their peaks are listed in `(studied, track)` order the
-  same way, so answers kept in one second are listed past a page
+  `Answer::travels` refuses); studies, their peaks and their feel are listed the same way at
+  `coalesce(measured_alone, studied)`, so answers kept in one second are listed past a page
   (`answers_kept_in_one_second_are_listed_past_a_page_by_their_document_and_kind`). `take_lyrics` lands only on a document the recording is held strictly by (the in-memory
   `Indexed` resolves it, else `songs_received` does, through `resolved_in`, then the document's recording id is the recording's, or both lengths are
   known and within 2 s), parsed first, as a row with no Lyricsfile and origin `SHARED_LYRICS`, and
@@ -769,6 +842,45 @@ weigh; the ledger still passes it on in its snapshot.
   measures them (`the_peaks_of_a_study_land_on_every_studied_copy_of_the_same_file_and_never_over_peaks_held`,
   `peaks_of_another_encode_judgement_or_layout_are_written_nowhere`,
   `the_peaks_a_phone_kept_are_listed_beside_its_study_with_the_file_it_measured`).
+  **The tempo, key and energy travel as an answer of their own too** (`SharedFeel`, `sync.md`): step
+  46 (`STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC`) gave `studies` the desktop's `felt_under`, `tempo`,
+  `musical_key` (0 to 23, held by a `CHECK`), `key_confidence` and `energy` (0 to 1), all cleared by
+  the `documents_forget_how_they_felt` trigger when a document's `size` or `modified` moves, a study
+  kept before it reading as never felt
+  (`a_catalog_of_before_the_feel_keeps_its_studies_unfelt_and_takes_only_a_key_the_wheel_holds`).
+  `keep_studied` writes the feel its study measured under `FELT_UNDER`, so the pass's study and the
+  analysis pane's both keep it; `land_study` clears it where it replaces a study of another
+  judgement. `feel_to_share` lists a row judged under this build and felt under this `FELT_UNDER` on
+  a document with a kept identity, after its study and peaks, and `take_feel` writes it on every
+  visible copy of that file studied under this judgement whose feel is not already this
+  `FELT_UNDER`'s (`land_feel`), never over one; another method, a key no wheel holds or a figure out
+  of range is settled and written nowhere, and a copy not yet studied takes nothing
+  (`the_feel_of_a_study_lands_on_every_studied_copy_of_the_same_file_and_never_over_a_feel_held`,
+  `a_feel_of_another_encode_another_method_or_a_figure_out_of_range_is_written_nowhere`,
+  `the_feel_a_phone_measured_is_listed_beside_its_study_with_the_file_it_measured`). **A study kept
+  unfelt is felt alone, as the desktop's `felt_now` does**: a study kept before the step, or felt
+  under another `FELT_UNDER`, is measured by the pass's study thread (`feel_the_unfelt`, `android.md`'s
+  *The pass studies and recognises beside it*) through `resonate_analysis::feel` and written by
+  `keep_feel`, which leaves every other figure of the study and its `studied` stamp where they stood
+  and stamps `measured_alone` (`keep_bands` does the same for bands measured alone, a whole study
+  clearing it). The `STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE` step added the column, every study
+  carried forward with none
+  (`a_catalog_of_before_studies_kept_when_they_were_measured_alone_stamps_a_feel_measured_later`), so
+  a device told the study before is told the feel or the peaks measured alone once, and what is
+  read again with them unchanged is not owed (`sync.md`'s *A part measured alone is told again*,
+  `a_study_kept_unfelt_is_felt_alone_and_then_listed_beside_it_with_the_file_it_measured`,
+  `a_feel_felt_alone_after_its_study_was_told_is_told_once_and_not_sent_back`,
+  `peaks_measured_alone_after_their_study_was_told_are_told_once`).
+  **What the phones show of it** is `SongFeel`, carried by the `Inspector` a song's details read
+  (`Catalog::feel_kept`, nothing where the study was never felt) and by the `AnalysisReport` the
+  analysis pane draws (the feel its study measured): the tempo as whole beats
+  (`Tempo::whole_beats`), the key as `HeardKey` (its name said by core's catalog in the language
+  spoken, so a phone never spells a key itself, its Camelot form and `Tonality::sure_percent`) and
+  the energy as `Energy::on_a_scale_of_ten`, each absent where it was not heard
+  (`the_details_say_the_feel_a_study_kept_and_nothing_where_none_was_felt`,
+  `a_feel_heard_without_a_tempo_or_a_key_hands_the_phones_only_what_was_heard`,
+  `the_analysis_pane_says_the_feel_it_measured_and_the_details_then_say_the_same`). The figures'
+  words (*BPM*, *out of 10*, *sure*) are each phone's own (`android.md`, `ios.md`).
   (`a_study_lands_on_every_copy_that_is_the_same_file_and_on_no_other_encode`,
   `a_study_of_another_encode_another_length_or_another_rate_is_never_written`,
   `a_study_never_lands_over_one_at_this_judgement_but_replaces_one_of_another`,
@@ -813,6 +925,63 @@ queues of every zone only where `carries_queues_over` says so. The queues are st
 is off (a handoff to another device reads them), as on the desktop. The phones give no kinship, so
 Smart shuffles as Random until they do (`audio.md`'s *Shuffle orders by kin*).
 
+**The channels asked of the output are a preference like crossfeed**: `PlaybackPreferences`'
+`channel_fold` is the boundary's `ChannelFold` (`Source`, the default, `Stereo`, `Mono`), sent as
+`SetChannelFold` where it moved (`audio.md`'s *Channel layout*;
+`a_channel_fold_is_sent_where_it_moved_and_reads_as_the_files_own_channels_until_chosen`) and kept
+in a named setup (*Setups of an output*). Each phone stores it as `channel-fold` beside `crossfeed`,
+a missing or unknown value reading `Source`, and offers it on its output page.
+
+## An A-B loop and the places kept in a song
+
+**The loop is the engine's, on the zone shown, in milliseconds at the boundary** (`looping.rs`,
+`audio.md`'s *An A-B loop*): `set_loop_start(at_ms)` and `set_loop_end(at_ms)` send `Command::Loop`
+with `StartAt` or `EndAt`, a moment named turned into frames at the rate the playing song opened at
+(`TrackState::source`, the clock `position_ms` is read by) and none naming the frame the zone is
+heard at now (`TrackState::position`), which is what both phones send for *here*, since the place
+they draw is a poll old; with no song open nothing is sent, as `seek` sends nothing. `nudge_loop(LoopSide, LoopNudge)` moves either end by `LOOP_NUDGED_BY` and
+`clear_loop()` lets it go. The engine's arithmetic stands alone (`Loop::edited`): an end too near the
+start or a nudge with no loop is refused through `Cause::LoopTooShort` or `Cause::NoLoop`, which
+`Snapshot.failure` says as any refused command, and the loop ends with its row. `Snapshot.looped` is
+a `LoopedPassage` (`start_ms`, `end_ms` once B is set, `LoopedPassage::of` the published
+`TrackState::looped` read back at that rate), `None` while no loop is held
+(`a_loop_set_on_the_zone_shown_is_published_by_its_ends_in_milliseconds`,
+`a_loop_set_with_no_moment_named_is_set_where_the_zone_is_heard`,
+`a_loop_is_nudged_a_step_at_either_end_and_cleared`,
+`an_end_too_near_the_start_is_refused_by_a_sentence_and_the_loop_stays`,
+`a_loop_ends_with_its_song`).
+
+**A bookmark is a place in one document, kept under its id as the desktop's is under its row's**
+(`bookmarks.rs`, `library.md`'s *Bookmarks*). The catalog step `PLACES_IN_A_SONG_ARE_KEPT` made
+`bookmarks` (`id`, `track` referring to `documents(id)` `ON DELETE CASCADE`, `at_ms` from the song's
+start, `name` NULL or not blank, `made`) and `bookmarks_by_track`, so a deleted song takes its
+bookmarks with it and a document handed over to the file that takes its place (`handed_over`,
+which moves every table `referring_tables` finds) brings them along
+(`a_bookmark_goes_with_its_song_and_follows_it_to_the_file_that_takes_its_place`,
+`a_catalog_from_before_places_were_kept_keeps_its_songs_and_gains_bookmarks_that_go_with_them`).
+`add_bookmark(track, at_ms)` answers the `Bookmark` kept, unnamed, or `None` for a document the
+catalog does not hold (a song played in place has none); `bookmark_here()` keeps one in the document
+the zone shown plays, where it is heard now (`heard_in_a_document`), and answers `None` with no song
+open or one played in place; `bookmarks_of(track)` lists them by place;
+`rename_bookmark(id, name)` trims the name, a blank one clearing it back to the time alone, and
+`forget_bookmark(id)` answer whether anything moved; `jump_to_bookmark(id)` seeks the zone shown to
+the place only while that document is what it plays (the row being opened included) and answers
+whether it did
+(`a_place_kept_in_a_song_is_listed_in_order_named_renamed_cleared_and_forgotten`,
+`a_bookmark_kept_here_is_kept_in_the_song_heard_at_the_place_it_is_heard`,
+`a_bookmark_jumps_to_its_place_only_while_its_song_plays`). **A bookmark travels as the desktop's
+does** (`sync.md`'s *A bookmark travels*): `bookmarks` is one of the tables sync reads
+(`TABLES_SYNC_READS`), so keeping, naming or forgetting one moves the catalog's revision, and the
+phones' half of the seam (`sync/bookmarks.rs`) lists each with its document's recording and
+`duration_ms`, keeps one from another device on a document the recording resolves to (a visible
+one before a withdrawn one) whose length agrees within `BOOKMARK_LENGTHS_AGREE_WITHIN`, and renames
+or forgets only the bookmark of that `id` and `made`. One kept on a copy of another length is not
+listed, so neither phone's sheet draws it, until a document as long arrives; it waits in the
+ledger, so the catalog took no step for it
+(`a_bookmark_from_the_desk_shows_on_a_song_as_long_and_waits_unseen_beside_one_that_is_not`,
+`a_bookmark_kept_on_the_phone_is_told_with_its_songs_length_and_a_name_given_elsewhere_reaches_it`,
+`a_bookmark_kept_on_one_phone_reaches_another_and_leaves_with_a_deleted_song_unforgotten`).
+
 ## The equaliser
 
 The room correction reads a SOFA set at the speaker pair the boundary holds (`room.rs`:
@@ -826,6 +995,33 @@ it, corrections on pages of their own), every call that page needs already on th
 (`equaliser_limits`, `response_curve`, `parse_eq_profile`, `measurement_offers`, `fit_measurement`,
 `fit_recorded_sweep`, `fitted_preamp`, AutoEq's search and profile, room correction and the listening
 test).
+
+## Setups of an output
+
+An output route keeps named setups (`eq.md`'s *Setups of one output*) in the catalog, so both
+phones share one model: Step 53 (`OUTPUTS_KEEP_NAMED_SETUPS`) made `output_setups` (a route's id,
+the name, the curve as EqualizerAPO text and its name, ReplayGain's mode, quality, phase,
+restoration and crossfeed spelt as words, and whether room correction is on) and
+`output_setups_chosen` (a route's chosen setup, gone with it); Step 54
+(`OUTPUT_SETUPS_KEEP_THEIR_CHANNELS`) added `channels`, the setup's `ChannelFold` spelt as the
+desktop's `channels` key is (`source`, `stereo`, `mono`), a setup kept before it reading `source`
+(`a_setup_kept_before_setups_held_their_channels_plays_the_files_own_and_keeps_the_rest`). A curve
+or name that will not read passes the setup over and a word no build knows reads as its default
+(`a_catalog_laid_before_setups_opens_with_its_data_and_none_kept`). `output_setups.rs` is the
+boundary, every rule of a name being core's `Setups`: `output_setups(route)`,
+`save_output_setup(route, name, room_correction)` (what plays now, chosen), `rename_output_setup`,
+`forget_output_setup`, `choose_output_setup(route, name)` (`None` the standard settings),
+`worn_output_setup(route, standard)` (the chosen setup laid over the standard preferences, and its
+room, `None` where the standard plays), `keep_in_output_setup(route, preferences, room)` (a change
+made while a setup is chosen kept in it, `true` where one was; a room of `None` leaves the setup's)
+and `standard_beside_a_setup(changed, standard)` (what a phone writes to its own store then: the
+change, but for the setup's values, which stay the standard's). A switch is `configure_playback`
+with what `worn_output_setup` answers, so `PlaybackPreferences::commands` sends only what moved
+(`a_second_setup_kept_for_a_route_is_worn_over_the_standard_and_its_switch_sends_what_moved`,
+`two_setups_apart_only_in_their_channels_switch_by_that_one_command`,
+`a_setting_changed_while_a_setup_is_chosen_is_kept_in_it_and_the_standard_keeps_its_own`,
+`a_setup_is_renamed_refused_a_clashing_name_and_forgotten`). Each phone follows its route through
+it (`android.md`, `ios.md`): a phone with no setup kept plays its stored preferences as before.
 
 ## Output
 
@@ -924,6 +1120,39 @@ On both phones `output::beside` wraps the platform's backend in `resonate_upnp::
 also lists the renderers and Google Cast receivers found; the host build leaves PipeWire unwrapped
 and its tests wrap their fake backends instead (`upnp.md`'s *On the phones*, `cast.md`'s *On the
 phones*).
+
+## The signal path
+
+**What reaches the output is one record, `Snapshot.signal_path`** (`signal_path.rs`), so both
+phones draw the same path from the same facts and it moves with the snapshot the watch already
+tells: a song change (`TrackStarted`), a reopened or reshaped stream and a setting that adds or
+drops a stage (`OutputChanged`, `audio.md`'s *The stages a plan runs are published with it*). A
+`SignalPath` is the `SignalSource` (codec, lossless, rate, coded depth, channels, from the playing
+row's `StreamDigest`, so it is `None` until the digest names the row the engine plays), the
+`SignalStage`s the plan runs in the chain's order (`OutputStatus::stages`), `folded_through` (the
+channel count a remix folded through, `Stages::folded_through`, `None` for a direct remix or none:
+`a_stereo_song_folded_to_mono_for_a_stereo_route_names_the_fold_its_remix_passes_through`), a `SignalMode` and the
+`SignalRoute`: its `RouteKind` and name where known, the negotiated `SignalFormat` (rate, valid bits,
+float, channels) and Android's `OutputPath` while an Oboe stream is open. **The mode is the engine's
+unless the system mixes**: an Android stream opened `Mixed` is `SignalMode::Mixed` whatever the plan
+did, since the mixer has the last word on the samples
+(`a_system_mixer_between_the_stream_and_the_route_is_the_mode_whatever_the_plan_did`).
+
+**A renderer names itself; a phone's device is described by the phone.** A sink named as a UPnP
+renderer or a Cast receiver (`names_a_upnp_renderer`, `names_a_cast_receiver`) is the route,
+`RouteKind::Renderer` or `CastReceiver`, named by its `SinkInfo` description (its friendly name).
+Anything else is the phone's: `describe_output_devices` hands the boundary every output as an
+`OutputDevice` (the Android device id, 0 on iOS, its kind, its name and whether the system chose it
+for music), kept in `Services` (`Devices`), and a zone's route is the device its `Routing` opened on,
+else the one it asked for, else the system's choice (`Devices::reached`); with none described the
+kind and name are `None`. A description that differs from the last tells the watch once, so a USB DAC
+plugged in or Bluetooth taken up is drawn with no poll waiting; the same list told again tells
+nothing (`a_song_the_route_takes_as_it_is_reaches_it_bit_perfect_with_nothing_done_to_it`,
+`a_song_resampled_for_the_route_with_the_equaliser_on_names_each_stage_in_the_chains_order`,
+`a_route_described_anew_tells_the_watch_once_and_the_path_names_it`,
+`the_device_a_zone_opened_on_names_its_route_before_the_one_the_system_would_choose`,
+`a_zone_playing_on_a_renderer_names_it_as_the_route_and_the_phone_again_once_it_comes_back`). The
+record carries no words: each platform says it from its own resources (`android.md`, `ios.md`).
 
 ## Zones
 
@@ -1056,11 +1285,40 @@ last kept, upserting the zone's row without touching its name or route (so the f
 no row until something is given, gets one only when its volume leaves full); `MobilePlayer::new`
 starts the first zone's engine at it (`first_zones_volume`) and `zone_opened` opens each later zone
 at its row's, so `set_volume`, which addresses the zone shown, is each zone's own and survives the
-next start. `PlayerZone.volume` hands it to a front end; iOS reads its slider's first position from it and keeps no
+next start. `save` reads the engine's published volume, which a new engine answers from its config
+before its first pass (`audio.md`), so a save as the player opens keeps the volume it opened at
+rather than full
+(`a_player_saved_as_it_opens_keeps_each_zones_volume_where_it_was_left`). `PlayerZone.volume` hands it to a front end; iOS reads its slider's first position from it and keeps no
 volume preference of its own
 (`each_zones_volume_is_kept_where_it_moved_and_a_zone_opens_at_the_volume_it_was_kept_at`,
 `the_first_zone_reopens_at_the_volume_kept_beside_it_and_full_without_one`,
 `a_catalog_of_before_zones_kept_their_volume_gains_a_full_one_for_each`).
+
+**Each zone plays at a speed of its own, kept beside its volume** (`pacing.rs`, `audio.md`'s *A zone
+plays at a speed*): `set_speed(rate)` takes the rate as a phone's media session hands it (Android's
+`setPlaybackSpeed`, iOS's `changePlaybackRateCommand`), read to the hundredth by `Speed::from_rate` and
+refused outside 0.5 to 2 as `Error::SpeedOutOfRange`, and `set_pitch_follows_speed(follows)` chooses
+`SpeedPitch::Tape` or `Kept`; both send to the zone shown (`Command::SetSpeed`, `SetSpeedPitch`) and
+keep the choice at once (`Catalog::keep_speed`, under the zone's `Keeping` lock and only while the
+zone is listed, as `select_zone_output` keeps its route), so a speed outlives the next start as
+the desktop's `speed` key does. `speed_steps()` is `Speed::STEPS`' rates, the nine the desktop steps
+faster and slower through, so a front end never keeps its own list. The catalog's step 48 (`ZONES_KEEP_THEIR_SPEED`) gave `zones` a
+`speed` in hundredths (50 to 200, 100 by default) and a `pitch` (0 kept, 1 as a tape, `KeptSpeed`);
+`MobilePlayer::new` starts the first zone's engine at it (`first_zones_speed`) and `zone_opened`
+opens each later zone at its row's (`Opening::speed`)
+(`a_speed_and_its_pitch_reach_the_zone_shown_and_the_snapshot_says_what_is_heard`,
+`each_zone_reopens_at_the_speed_and_pitch_it_was_left_at`,
+`a_catalog_from_before_zones_kept_their_speed_keeps_its_zones_at_the_normal_speed`). **The snapshot
+says what is heard and why a speed is held**: `Snapshot.speed` and `pitch_follows_speed` are the
+zone's `SpeedState::chosen`, `speed_heard` its `heard` (what the position advances at, so a front
+end extrapolates by it), and `speed_held` a `SpeedHold` where `SpeedState::held` is set: `Party`
+where a listening party is seated on the zone (`party_seated_on`), `ListeningTest` while a setting
+test the boundary began runs on it (`Zoned::auditioning`, set by `begin_setting_test` and cleared by
+`end_listening_test`), else `Stream` (a DoP stream or a speed the plan refused). A chosen speed is
+kept through a hold, so the zone plays at it again once the party or the test is over
+(`a_seat_holds_its_zones_speed_and_the_snapshot_says_a_party_holds_it`,
+`a_setting_test_holds_the_speed_at_normal_and_says_so_until_it_ends`). `HeardElsewhere.speed_heard`
+is the other zone's, for a lock screen speaking for it.
 
 **Another device drives every zone, not the zone shown** (`MobilePlayer::driven`, `sync.md`'s *A phone is driven too*): it reaches each through `Zones::send`, and the watch, the save and the front end's poll follow as for a press here.
 
@@ -1222,11 +1480,17 @@ step would move them.
 `search_parity.rs` (test-only) scans a table of songs into a real `resonate-library` catalog, shapes their
 rows by SQL, builds the same songs in the document catalog and asks both every kind of term the grammar
 reads (`added`, `plays` with and without a window, `played`, `year`, `length`, `rate`, `depth`, every
-`Codec`, every `Shape`, each under all five comparisons, ranges, denials and mixes), requiring the same
-songs back from the desktop's SQL and the phones' `term_holds` and `shaped`
-(`the_desktops_sql_and_the_phones_memory_answer_every_term_of_the_grammar_alike`); a `Term` added to one and
-not the other fails there, and the table must ask every kind
-(`the_table_asks_every_kind_of_term_the_grammar_has`). The two reads of a year differ by design (the album's
+`Codec`, every `Shape`, the feel's `bpm`, `key` and `energy` with their `~` forms (a table of songs
+felt, one felt and heard nothing, a few never studied), each under all five comparisons, ranges,
+denials and mixes), requiring the same songs back from the desktop's SQL and the phones' `term_holds`
+and `shaped` (`the_desktops_sql_and_the_phones_memory_answer_every_term_of_the_grammar_alike`); a `Term`
+added to one and not the other fails there, and the table must ask every kind
+(`the_table_asks_every_kind_of_term_the_grammar_has`). The phones read the feel from `Studied`, the
+studies the search keeps in memory under a stamp of their verdicts, agreements and figures, and
+weigh a tempo or an energy against the bounds the desktop binds (`Tempo::read_as`, `Tempo::beside`,
+`Energy::read_as`, compared as the column's `f64`), so a song at a bound falls on the same side
+(`songs_are_found_by_the_tempo_key_and_energy_their_study_heard_and_a_new_feel_is_seen_at_once`).
+The two reads of a year differ by design (the album's
 and the song's own `date`), so the table gives an album one song.
 `every_word_the_phones_show_is_said_through_the_catalog` refuses a prose literal anywhere in the
 crate's sources (`language.md`'s *The checks*). The queue edit tests drive a real engine over
@@ -1236,8 +1500,9 @@ whose stream nothing pulls, for a queue that plays) and WAVE documents through t
 analysis, snapshot and listening tests. `Harness::over_the_catalog_in` opens it over a catalog file
 (`CatalogFile`, a folder of its own that outlives each harness), so a save and shutdown are read back
 by the next harness as by the next start. `Harness::launched_over` goes the whole way a start does: `MobilePlayer::launched`
-(`launch.rs`, which `MobilePlayer::new` calls with `Launch::on_the_phone`: the network rendering, the offering and the
-platform's engine) opens the catalog folder, resumes the first zone and opens each kept zone, the harness giving
+(`launch.rs`, which `MobilePlayer::new` calls with `Launch::on_the_phone`: the network rendering, the offering,
+the platform's engine, the catalog file and no provider beside the documents; `MobilePlayer::staged` passes an
+in-memory catalog and a lab scene's songs instead, `lab.md`) opens the catalog, resumes the first zone and opens each kept zone, the harness giving
 `Launch` a backend with no device and no network, so `relaunch_tests.rs` reads each zone's queue, shuffle order,
 play-next span, volume and the carry-over switch off a new player over the saved catalog. A snapshot names
 the row still opening as `current` with a position of 0, so a test that reads where a restore landed waits on
@@ -1510,7 +1775,14 @@ friend is flagged in the transaction that writes it, a followed one refuses `edi
 (`Error::PlaylistFollowed`), and `shared.sqlite` lives beside the ledger, started and stopped by `sync_start`
 and `sync_stop`, so sync must be on. `together_named` keeps the typed name, empty until asked. `together_server(server)` keeps the server the sync settings name whether sync runs or not (each phone tells it whenever it applies those settings), so a party reaches the listener's own server with sync off: an invitation's server, else the running sync's, else this, else the hosted one (`a_party_reaches_the_server_chosen_even_while_sync_has_never_run`). `playlists()` marks a followed one (`MusicPlaylist.followed`, the flag `edit_playlist` refuses by), so a front end hides its edit controls with sync off too (`a_followed_list_is_told_from_the_others_with_sync_off`). `MusicPlaylist.shared` is any `playlist_shares` row, so a front end knows a list is shared while `shared_playlists()` is empty with sync off (`a_shared_list_is_listed_as_shared_whether_or_not_the_service_runs_and_a_personal_one_is_not`). A party
 follows the zone shown when it began, and `save_zone` leaves that zone's kept queue alone while following
-(`shared-playlists.md`, `party.md`).
+(`shared-playlists.md`, `party.md`). A song streamed from the host is a `party:` row, opened and hinted
+through the `PartyStreaming` that `Together` holds and every playing `Sources` is made through, named by
+the host's tags and never saved or counted, its cover and lyrics read off the streamed bytes
+(`streamed_cover`, the lyric calls under a `StreamedKey`; `party.md`); a phone host serves its whole
+granted documents, and a phone guest serves them to another guest the host points to it (`party.md`'s
+*A song the guest holds no copy of*). The test of two phones at one party starts a
+`resonate-server` on loopback in-process, so `resonate-server` and `tokio` are this crate's
+dev-dependencies (`dependencies.md`).
 
 ## Made for you
 
@@ -1535,7 +1807,17 @@ desktop's: the artists are the index's groups (an album artist's songs count for
 `artist:` reads them), not the desktop's `artists` rows; a year is the song's own `date` (its first
 four digits), not the album's release year; and the ranked genres and the genres each artist is filed
 under are the songs' own `genre` tags alone, since the phones keep no enriched `artist_genres`, so a
-genre only an artist's profile names is neither offered nor a kinship. **A list opened is kept as a
+genre only an artist's profile names is neither offered nor a kinship. The songs felt lately are
+`Searching::felt_lately`: the songs with a key heard most within `OF_LATE` by counted listens, at most
+`SONGS_FELT_OF_LATE_AT_MOST`, each made a `FeltSong` by `FeltSong::kept` as the desktop makes its own,
+so *In tune with* (opened in `SortOrder::InTune`, the song's key first, then its neighbours round the
+wheel, then the nearest tempo, compared in memory as `android.md`'s saved search says), *Calm* and
+*Lively* are offered as on the desktop, each with a `SuggestionReason` of
+its own (`InTune`, `Calm`, `Lively`), which Android draws as a piano, a spa and a bolt and iOS as
+`pianokeys`, `leaf.fill` and `bolt.fill`. A study's figures move no index, so the offer is kept under
+the `Studied` it was weighed with too, and a feel landing or measured offers again
+(`songs_heard_lately_with_a_key_are_mixed_from_and_the_calm_and_lively_are_offered_each_with_its_own_reason`).
+**A list opened is kept as a
 playlist that fills itself** by `keep_search_as_playlist(name, search)`: it answers the playlist
 already filling itself from that same search (`playlist_filling_from`, so keeping twice makes one),
 else makes the saved search under the first free `Name`, `Name (2)`, ... (`KeptSearch`: its id and the
@@ -1547,6 +1829,8 @@ name taken). Held by `the_eras_genres_artists_and_sounds_of_the_catalog_are_offe
 ## Resonate Wrapped
 
 `MobilePlayer::wrapped(year, time_zone, utc_offset_seconds)` answers a `WrappedYear` (the year, every year heard, `WrappedSlide`s, the summary) or nothing where no listen was ever kept; `resonate-mobile`'s `wrapped.rs` fills `resonate_core::wrapped::YearReview` from the document catalog (`library.md`), and the screens draw the slides as they come. The catalog's twenty-seventh step indexes `listens(began)`, since a year is read by time alone. Its thirty-second step, `A_YEAR_OVER_IS_KEPT_AS_IT_WAS_HEARD`, made `wrapped_years` (`library.md`'s *A year that is over is frozen*): `Catalog::wrapped` answers a kept year's review, keeps a finished year that holds something the first time it is shown, and lists kept years among those heard, the same rules as the desktop's (`a_year_over_is_frozen_when_first_shown_and_a_later_listen_or_deleted_song_leaves_it_as_it_was`, `a_year_still_running_is_read_afresh_and_a_year_with_nothing_in_it_is_never_kept`, `a_year_kept_by_a_later_build_is_shown_afresh_and_left_and_a_damaged_one_is_kept_again`, `a_catalog_of_before_years_were_kept_keeps_its_listens_and_gains_an_empty_table`). Neither phone changes: a front end still asks for a year and draws the slides.
+
+**Wrapped is recalled once in December, as the desktop recalls it** (`ui.md`): `MobilePlayer::year_to_remind_of(reminded, time_zone, utc_offset_seconds)` answers core's `year_to_remind_of` on the phone's calendar, reading `years_heard` only where `reminder_due` finds December with its year not yet reminded, so the other eleven months and a year already told ask the catalog nothing (`the_year_heard_is_recalled_in_december_until_it_was_reminded`, `a_december_with_nothing_heard_that_year_recalls_nothing`, `outside_december_or_once_reminded_the_catalog_is_not_read`). The year reminded is passed in, never kept here: each phone keeps it as `wrapped-reminded` in its own `library-features` preferences, beside its other one-shot choices, as the desktop keeps it in its settings file, so the catalog took no step for it (`android.md`, `ios.md`).
 
 A share lookup propagates service failures to the caller instead of returning an empty share after logging them.
 
@@ -1564,4 +1848,9 @@ local track IDs as `QueueSong`s for mixed playback, `MobilePlayer::mix_suggestio
 weaves streamed suggestions into the active queue, and `MobilePlayer::explore_download_for` hands
 back the remembered download payload (carrying the original catalog namespace so replacing a service
 account's server cannot silently substitute another song under the same ID) for queue and Now
-Playing download buttons.
+Playing download buttons. Step 52 (`EXPLORED_SONGS_NAME_EACH_ARTIST_APART`) renamed
+`explore_songs.artist` to `artists`, every artist the service named one a line
+(`ArtistNames::kept`), so a song cached before reads as its one artist
+(`a_song_explored_before_each_artist_was_named_apart_reads_as_its_one_artist`). The boundary
+carries no list: `ServedSong::artist` is the joined line (`Song::artist_line`), and an offer a phone
+hands back carries that line as one name.

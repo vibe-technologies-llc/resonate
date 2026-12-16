@@ -57,11 +57,14 @@ enum class TitleSize {
 
 val LocalPageBottomPadding = compositionLocalOf { 0.dp }
 
+private const val TALL_BAR_TITLE_LINES = 2
+
 @Composable
 fun Page(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    supplied: Boolean = false,
     size: TitleSize = TitleSize.MEDIUM,
     back: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
@@ -107,7 +110,7 @@ fun Page(
         },
         topBar = {
             if (selectionBar != null) selectionBar()
-            else PageBar(title, subtitle, size, scrollBehavior, navigation, actions)
+            else PageBar(title, subtitle, supplied, size, scrollBehavior, navigation, actions)
         },
     ) { padding ->
         val direction = LocalLayoutDirection.current
@@ -126,22 +129,35 @@ fun Page(
 private fun PageBar(
     title: String,
     subtitle: String?,
+    supplied: Boolean,
     size: TitleSize,
     scrollBehavior: TopAppBarScrollBehavior,
     navigation: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    val titleLines = rememberTitleMaxLines()
+    val scaledLines = rememberTitleMaxLines()
+    val titleLines =
+        if (size == TitleSize.SMALL || subtitle != null) scaledLines
+        else maxOf(scaledLines, TALL_BAR_TITLE_LINES)
     val titleText: @Composable () -> Unit = {
-        Text(
-            title,
-            maxLines = titleLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
-        )
+        if (supplied) {
+            SuppliedText(
+                title,
+                maxLines = titleLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        } else {
+            Text(
+                title,
+                maxLines = titleLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
     }
     val subtitleText: (@Composable () -> Unit)? =
-        subtitle?.let { { Text(it, maxLines = titleLines, overflow = TextOverflow.Ellipsis) } }
+        subtitle?.let { { Text(it, maxLines = scaledLines, overflow = TextOverflow.Ellipsis) } }
     val surface = MaterialTheme.colorScheme.surface
     val colors =
         TopAppBarDefaults.topAppBarColors(containerColor = surface, scrolledContainerColor = surface)

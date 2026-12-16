@@ -115,6 +115,7 @@ pub(crate) fn files_of(connection: &Connection, tracks: &[TrackId]) -> Result<BT
             )
             .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
             .map_err(|source| Error::store(StoreOp::Query, source))?;
+
         for (id, path) in found {
             if let Some(track) = u64::try_from(id).ok().and_then(|id| TrackId::new(id).ok()) {
                 paths.insert(track, path);
@@ -165,6 +166,7 @@ fn sent_to_the_hand_written_trash(path: &Path, data_home: Option<&Path>, run: &m
             source,
             ..
         }) if source.kind() == io::ErrorKind::NotFound => Removal::AlreadyGone,
+
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "a file asked to be deleted could not be moved to the trash");
             Removal::Kept
@@ -176,6 +178,7 @@ fn sent_to_the_hand_written_trash(path: &Path, data_home: Option<&Path>, run: &m
 fn sent_to_the_hand_written_trash(path: &Path, _: Option<&Path>, _: &mut Run) -> Removal {
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Removal::AlreadyGone,
+
         _ => {
             tracing::warn!(path = %path.display(), "a file asked to be deleted has no trash to go to");
             Removal::Kept
@@ -260,9 +263,11 @@ pub(crate) fn note_before_removing(
 
         store::cached(tx, NOTE_A_REMOVAL_UNDER_WAY, params![text, why.stored()])
             .map_err(|source| Error::store(StoreOp::Insert, source))?;
+
         if !why.marks() {
             continue;
         }
+
         for key in synced::keys_deleted_with(tx, &text)? {
             let anew = !synced::is_marked_deleted(tx, &key)?;
 
@@ -300,6 +305,7 @@ pub(crate) fn found_at(path: &Path, out_of_reach: &mut OutOfReach) -> Found {
     if fs::symlink_metadata(path).is_ok() {
         return Found::Stands;
     }
+
     if out_of_reach.has_gone(path) {
         return Found::Gone;
     }
@@ -347,6 +353,7 @@ fn take_back_for(tx: &Transaction<'_>, kept: &[PathBuf]) -> Result<()> {
         made_anew.extend(marks);
         no_longer_under_way(tx, &text)?;
     }
+
     for key in made_anew {
         let held_by_another: bool =
             store::queried(tx, A_MARK_ANOTHER_REMOVAL_HOLDS, params![key], |row| {
@@ -376,6 +383,7 @@ fn tell_every_device(tx: &Transaction<'_>, gone: &[PathBuf]) -> Result<()> {
         if why != Some(DELETED_EVERYWHERE) {
             continue;
         }
+
         for recording in synced::recordings_at(tx, &text)? {
             everywhere::to_be_told(tx, &recording)?;
         }

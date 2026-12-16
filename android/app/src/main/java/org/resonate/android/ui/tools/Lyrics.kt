@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,83 +81,145 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.resonate.android.R
-import org.resonate.android.nativecore.LyricDetail
+import org.resonate.android.lyricsKey
+import org.resonate.android.nativecore.LyricFrame
 import org.resonate.android.nativecore.LyricNudge
 import org.resonate.android.nativecore.LyricSheet
+import org.resonate.android.nativecore.LyricTiming
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
-import org.resonate.android.ui.library.snapshotPart
+import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.rememberCalm
+import org.resonate.android.ui.library.snapshotPart
 
 private const val FOLLOW_PAUSE_MS = 5_000L
 private const val FOLLOWED_AT = 0.35f
 const val QUIET_ALPHA = 0.85f
 private const val RESTING_SCALE = 0.94f
 
-@Composable
-fun LyricsPane(track: Track, modifier: Modifier = Modifier) {
-    LyricsView(track, MaterialTheme.typography.headlineSmall, modifier)
+data class LyricsState(
+    val song: ULong,
+    val sheet: LyricSheet?,
+    val frame: State<LyricFrame?>?,
+    val following: Boolean,
+    val loading: Boolean,
+    val unread: Boolean,
+    val online: Boolean,
+)
+
+interface LyricsPresses {
+    fun retryLyrics()
+
+    fun seek(positionMs: Long)
+
+    fun singAlong(enabled: Boolean)
+}
+
+internal class ModelLyricsPresses(
+    private val resonate: Resonate,
+    private val song: ULong,
+) : LyricsPresses {
+    override fun retryLyrics() = resonate.features.loadLyrics(song, refresh = true)
+
+    override fun seek(positionMs: Long) = resonate.playback.seek(positionMs)
+
+    override fun singAlong(enabled: Boolean) {
+        resonate.library.request { it.setSingAlong(enabled) }
+    }
 }
 
 @Composable
-fun LyricsView(track: Track, style: TextStyle, modifier: Modifier = Modifier) {
+fun LyricsPane(track: Track, modifier: Modifier = Modifier) {
     val resonate = LocalResonate.current
+    val song = track.lyricsKey
+    val singing by resonate.snapshotPart { it?.singingAlong() }
+    val presses = remember(resonate, song) { ModelLyricsPresses(resonate, song) }
+    LyricsPane(rememberLyricsState(resonate, song), singing, presses, modifier)
+}
+
+@Composable
+fun LyricsPane(
+    state: LyricsState,
+    singing: SingingAlong?,
+    presses: LyricsPresses,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        LyricsContent(
+            state,
+            MaterialTheme.typography.headlineSmall,
+            presses,
+            Modifier.weight(1f).fillMaxWidth(),
+        )
+        if (singing != null) SingAlongSwitch(singing, presses::singAlong)
+    }
+}
+
+@Composable
+internal fun rememberLyricsState(resonate: Resonate, song: ULong): LyricsState {
     val features = resonate.features
     val sheet by features.lyrics.collectAsStateWithLifecycle()
     val loading by features.lyricsLoading.collectAsStateWithLifecycle()
     val unread by features.lyricsUnread.collectAsStateWithLifecycle()
     val online by features.online.collectAsStateWithLifecycle()
-    var held by remember(track.id) { mutableStateOf<LyricSheet?>(null) }
-    val current = sheet?.takeIf { it.trackId == track.id }
+    var held by remember(song) { mutableStateOf<LyricSheet?>(null) }
+    val current = sheet?.takeIf { it.trackId == song }
     val mine = current ?: held
     LaunchedEffect(current) {
         if (current != null) held = current
     }
-    LaunchedEffect(track.id, sheet?.trackId, loading, unread) {
-        if (!loading && mine == null && unread != track.id && features.lyrics.value?.trackId != track.id)
-            features.loadLyrics(track.id)
+    LaunchedEffect(song, sheet?.trackId, loading, unread) {
+        if (
+            !loading &&
+                mine == null &&
+                unread != song &&
+                features.lyrics.value?.trackId != song
+        )
+            features.loadLyrics(song)
     }
     DisposableEffect(Unit) {
         features.watchLyrics(true)
         onDispose { features.watchLyrics(false) }
     }
     val shown = mine?.takeIf { it.lines.isNotEmpty() }
+    if (shown == null) return LyricsState(song, null, null, false, loading, unread == song, online)
+    val playingId by resonate.snapshotPart { it?.current?.lyricsKey }
+    val frame = features.lyricFrame.collectAsStateWithLifecycle()
+    return LyricsState(song, shown, frame, playingId == song, loading, unread == song, online)
+}
+
+@Composable
+internal fun LyricsContent(state: LyricsState, style: TextStyle, presses: LyricsPresses, modifier: Modifier) {
+    val shown = state.sheet
     Box(modifier.testTag("lyrics"), contentAlignment = Alignment.Center) {
         when {
-            loading && shown == null -> LoadingIndicator()
-            shown == null && unread == track.id ->
+            state.loading && shown == null -> LoadingIndicator()
+            shown == null && state.unread ->
                 NoLyrics(
                     stringResource(R.string.lyrics_unread),
                     detail = stringResource(R.string.lyrics_unread_detail),
                     action = stringResource(R.string.lyrics_try_again),
-                    onAction = { features.loadLyrics(track.id, refresh = true) },
+                    onAction = presses::retryLyrics,
                 )
             shown == null ->
                 NoLyrics(
                     stringResource(R.string.lyrics_none),
                     detail =
                         stringResource(
-                            if (online) R.string.lyrics_none_online
+                            if (state.online) R.string.lyrics_none_online
                             else R.string.lyrics_none_offline
                         ),
-                    action = if (online) stringResource(R.string.lyrics_search_again) else null,
-                    onAction = { features.loadLyrics(track.id, refresh = true) },
+                    action = if (state.online) stringResource(R.string.lyrics_search_again) else null,
+                    onAction = presses::retryLyrics,
                 )
-            else -> LyricLines(track, shown, style)
+            else -> LyricLines(state, shown, style, presses)
         }
     }
 }
 
 @Composable
-fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
-    val features = LocalResonate.current.features
-    val sheet by features.lyrics.collectAsStateWithLifecycle()
-    val shown =
-        sheet?.takeIf {
-            it.trackId == track.id && it.lines.isNotEmpty() && it.detail != LyricDetail.UNSYNCED
-        } ?: return
-    val timing = shown.timing
+fun LyricTiming(timing: LyricTiming, nudge: (LyricNudge) -> Unit, modifier: Modifier = Modifier) {
     val putBack = stringResource(R.string.lyrics_as_written)
     Row(
         modifier.fillMaxWidth().testTag("lyric-timing"),
@@ -164,7 +227,7 @@ fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
-            onClick = { features.nudgeLyrics(track.id, LyricNudge.EARLIER) },
+            onClick = { nudge(LyricNudge.EARLIER) },
             modifier = Modifier.testTag("lyrics-earlier"),
         ) {
             Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.lyrics_earlier))
@@ -181,13 +244,13 @@ fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
                         enabled = timing.moved,
                         role = Role.Button,
                         onClickLabel = putBack,
-                        onClick = { features.nudgeLyrics(track.id, LyricNudge.AS_WRITTEN) },
+                        onClick = { nudge(LyricNudge.AS_WRITTEN) },
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .testTag("lyrics-as-written"),
         )
         IconButton(
-            onClick = { features.nudgeLyrics(track.id, LyricNudge.LATER) },
+            onClick = { nudge(LyricNudge.LATER) },
             modifier = Modifier.testTag("lyrics-later"),
         ) {
             Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.lyrics_later))
@@ -213,14 +276,11 @@ private fun NoLyrics(title: String, detail: String, action: String?, onAction: (
 }
 
 @Composable
-private fun LyricLines(track: Track, sheet: LyricSheet, style: TextStyle) {
-    val resonate = LocalResonate.current
-    val playingId by resonate.snapshotPart { it?.current?.id }
-    val frame by resonate.features.lyricFrame.collectAsStateWithLifecycle()
-    val playing = playingId == track.id
+private fun LyricLines(state: LyricsState, sheet: LyricSheet, style: TextStyle, presses: LyricsPresses) {
+    val playing = state.following
     val calm = rememberCalm()
     val listState = rememberLazyListState()
-    var touching by remember(track.id) { mutableStateOf(false) }
+    var touching by remember(state.song) { mutableStateOf(false) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collectLatest { interaction ->
             when (interaction) {
@@ -233,7 +293,7 @@ private fun LyricLines(track: Track, sheet: LyricSheet, style: TextStyle) {
             }
         }
     }
-    val reading = FrameReading(sheet, frame.takeIf { playing }, following = playing)
+    val reading = FrameReading(sheet, state.frame?.value.takeIf { playing }, following = playing)
     val followed = reading.followed
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height = constraints.maxHeight
@@ -267,7 +327,7 @@ private fun LyricLines(track: Track, sheet: LyricSheet, style: TextStyle) {
                     blurred = !calm.reduced && !calm.spoken,
                     reduced = calm.reduced,
                     seekAt = seekAt,
-                    onSeek = resonate.playback::seek,
+                    onSeek = presses::seek,
                 )
             }
             item(key = "origin") {

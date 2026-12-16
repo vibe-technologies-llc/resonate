@@ -65,6 +65,7 @@ fn jobs(text: &str) -> Vec<Job<'_>> {
             inside = true;
             continue;
         }
+
         if !inside || line.trim().is_empty() {
             continue;
         }
@@ -92,6 +93,7 @@ fn jobs(text: &str) -> Vec<Job<'_>> {
                 step.push_str(line);
                 step.push('\n');
             }
+
             None => job.header.push(line),
         }
     }
@@ -147,6 +149,7 @@ fn no_job_that_builds_holds_a_signing_secret_and_every_job_that_signs_names_the_
                         job.name
                     );
                 }
+
                 if step.contains(KEYSTORE_DECODED) {
                     assert!(
                         step.contains("apksigner\" sign"),

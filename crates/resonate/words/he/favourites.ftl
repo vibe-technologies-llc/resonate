@@ -1,0 +1,9 @@
+favourited = נוסף למועדפים: { $shown }
+already = { $shown } כבר נמצא במועדפים
+took-off = { $shown } הוסר מהמועדפים
+no-favourite = { $shown } אינו מועדף
+by = { $title } מאת { $artist }
+tracks = רצועות
+albums = אלבומים
+artists = אמנים
+none-yet = עדיין אין כאן מועדפים

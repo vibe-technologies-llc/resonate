@@ -213,12 +213,14 @@ impl Layout {
             let at = start;
 
             start += text.len() + SEGMENT_SEPARATOR.len_utf8();
+
             if text.is_empty() {
                 return Err(Error::LayoutSyntax {
                     at,
                     fault: LayoutFault::EmptySegment,
                 });
             }
+
             segments.push(read_segment(text, at)?);
         }
 
@@ -287,6 +289,7 @@ impl Layout {
                 if index == last {
                     return Err(Refusal::Unidentified);
                 }
+
                 continue;
             }
 
@@ -332,6 +335,7 @@ impl fmt::Display for Layout {
             if at > 0 {
                 write!(f, "{SEGMENT_SEPARATOR}")?;
             }
+
             write!(f, "{segment}")?;
         }
         Ok(())
@@ -375,10 +379,12 @@ fn read_segment(text: &str, start: usize) -> Result<Segment> {
                 literal.push('{');
                 at += 2;
             }
+
             b'}' if bytes.get(at + 1) == Some(&b'}') => {
                 literal.push('}');
                 at += 2;
             }
+
             b'{' => {
                 let Some(width) = text[at + 1..].find('}') else {
                     return Err(Error::LayoutSyntax {
@@ -405,12 +411,14 @@ fn read_segment(text: &str, start: usize) -> Result<Segment> {
                 pieces.push(Piece::Named(field));
                 at += width + 2;
             }
+
             b'}' => {
                 return Err(Error::LayoutSyntax {
                     at: start + at,
                     fault: LayoutFault::Unopened,
                 });
             }
+
             _ => {
                 let next = text[at..]
                     .find(['{', '}'])
@@ -451,21 +459,25 @@ fn write_field(field: Field, named: &Named<'_>, into: &mut String) {
         Field::Artist => into.push_str(named.artist.unwrap_or_default()),
         Field::Album => into.push_str(named.album.unwrap_or_default()),
         Field::Title => into.push_str(named.title),
+
         Field::Year => {
             if let Some(year) = named.year {
                 into.push_str(&format!("{year:04}"));
             }
         }
+
         Field::Disc => {
             if let Some(disc) = named.disc.filter(|_| named.discs > 1) {
                 into.push_str(&format!("{disc}-"));
             }
         }
+
         Field::Track => {
             if let Some(track) = named.track {
                 into.push_str(&format!("{track:02}"));
             }
         }
+
         Field::Extension => into.push_str(named.extension.unwrap_or_default()),
     }
 }
@@ -499,6 +511,7 @@ impl Naming {
     pub(crate) fn of(root: &Path) -> Self {
         match fs::read_to_string(crate::volumes::MOUNT_TABLE) {
             Ok(table) => Self::in_table(&table, root),
+
             Err(error) => {
                 tracing::debug!(%error, "no mount table to say what a root's volume will take");
                 Self::Anything
@@ -510,6 +523,7 @@ impl Naming {
     pub(crate) fn of(root: &Path) -> Self {
         match rustix::fs::statfs(root) {
             Ok(volume) => Self::of_a_volume_typed(&type_named_in(&volume.f_fstypename)),
+
             Err(error) => {
                 tracing::debug!(%error, "the root's volume would not say what it will take");
                 Self::Anything
@@ -828,10 +842,12 @@ fn run(
             let roots: AHashSet<PathBuf> = library.roots()?.into_iter().collect();
 
             apply(library, &mut plan, &roots, progress, Noting::Not);
+
             if let Err(error) = library.note_organised(&still_to_walk_back(noted, &plan.moves)) {
                 tracing::warn!(%error, "what the walk back left to put back was not noted");
             }
         }
+
         return Ok(OrganiseSummary {
             stats: progress.snapshot(),
             plan,
@@ -852,6 +868,7 @@ fn run(
 
     if options.only.is_empty() {
         let mut paging = Paging::by(ROWS_A_PAGE);
+
         while !progress.is_cancelled() {
             let Some(page) = paging.next(
                 |after, at_most| {
@@ -874,10 +891,12 @@ fn run(
             .filter(|path| named.insert(path.as_path()))
             .cloned()
             .collect();
+
         for files in only.chunks(ROWS_A_PAGE) {
             if progress.is_cancelled() {
                 break;
             }
+
             planner.plan(&rows_of(files)?, rows_of)?;
         }
     }
@@ -966,6 +985,7 @@ impl<'a> Catalogued<'a> {
     fn among(&self, paths: &[&Path]) -> AHashSet<PathBuf> {
         match self.catalog.among(paths) {
             Ok(tracked) => tracked,
+
             Err(error) => {
                 self.fault.lock().get_or_insert(error);
                 paths.iter().map(|path| path.to_path_buf()).collect()
@@ -1017,6 +1037,7 @@ impl Beside {
                 Ok(Ok(kind)) if !kind.is_dir() => {
                     files.push(entry.expect("an entry that answered its kind").path());
                 }
+
                 _ => nothing_but_files = false,
             }
         }
@@ -1212,6 +1233,7 @@ impl<'a> Planner<'a> {
             self.volumes
                 .insert(filing.root.clone(), Volume::of(&filing.root));
         }
+
         if let Some(album) = filing.album {
             let declared = album_discs.get(&(album.get() as i64)).copied().unwrap_or(0);
             let counted = self.discs.entry(album).or_default();
@@ -1247,6 +1269,7 @@ impl<'a> Planner<'a> {
             if self.filed.remove(&first.path) {
                 continue;
             }
+
             self.keep_listings_around(first.path.parent());
 
             if let Some(sheet) = self.sheet_above(first) {
@@ -1296,6 +1319,7 @@ impl<'a> Planner<'a> {
                 self.refuse_the_sheets(&held, &tied, None);
                 continue;
             }
+
             self.file_together(&held, &tied);
             self.tracks.failed()?;
         }
@@ -1306,6 +1330,7 @@ impl<'a> Planner<'a> {
         if self.around.as_deref() == folder {
             return;
         }
+
         self.around = folder.map(Path::to_path_buf);
 
         let Some(folder) = folder else {
@@ -1324,6 +1349,7 @@ impl<'a> Planner<'a> {
         };
         let rendered = match self.rendered(group) {
             Ok(rendered) => rendered,
+
             Err(refusal) => {
                 self.refuse(first, refusal);
                 return;
@@ -1348,12 +1374,14 @@ impl<'a> Planner<'a> {
                 self.refuse(first, refusal);
                 return;
             }
+
             Some(InTheWay::MayGo(vacating)) => vec![vacating],
             None => Vec::new(),
         };
 
         let sheets = match self.sheets_travelling(&first.path, &destination) {
             Ok(sheets) => sheets,
+
             Err(refusal) => {
                 self.refuse(first, refusal);
                 return;
@@ -1362,6 +1390,7 @@ impl<'a> Planner<'a> {
 
         self.claimed.insert(destination.clone(), first.path.clone());
         self.going.insert(first.path.clone());
+
         for sheet in &sheets {
             self.claimed.insert(sheet.to.clone(), sheet.from.clone());
             self.going.insert(sheet.from.clone());
@@ -1404,10 +1433,12 @@ impl<'a> Planner<'a> {
                 .filter(|claiming| claiming.files.contains(&next))
                 .map(|claiming| (claiming.sheet.clone(), claiming.files.clone()))
                 .collect();
+
             for (sheet, files) in claimed {
                 if !tied.sheets.contains(&sheet) {
                     tied.sheets.push(sheet);
                 }
+
                 for named in files {
                     if !tied.files.contains(&named) {
                         tied.files.push(named);
@@ -1426,6 +1457,7 @@ impl<'a> Planner<'a> {
         owned: Option<(&Path, Refusal)>,
     ) {
         let sheet = tied.sheets.first().cloned().unwrap_or_default();
+
         for member in group {
             let Some(first) = member.first() else {
                 continue;
@@ -1451,6 +1483,7 @@ impl<'a> Planner<'a> {
             };
             let rendered = match self.rendered(member) {
                 Ok(rendered) => rendered,
+
                 Err(refusal) => {
                     self.refuse_the_sheets(group, tied, Some((&first.path, refusal)));
                     return;
@@ -1469,6 +1502,7 @@ impl<'a> Planner<'a> {
                 self.refuse_the_sheets(group, tied, None);
                 return;
             }
+
             landing = folder;
             destinations.push((first, member.len() as u32, destination));
         }
@@ -1487,6 +1521,7 @@ impl<'a> Planner<'a> {
         self.progress
             .unchanged
             .fetch_add(unchanged, Ordering::Relaxed);
+
         if moving.is_empty() {
             return;
         }
@@ -1499,6 +1534,7 @@ impl<'a> Planner<'a> {
                     self.refuse_the_sheets(group, tied, Some((&first.path, refusal)));
                     return;
                 }
+
                 Some(InTheWay::MayGo(vacating)) => waits_for.push(vacating),
                 None => {}
             }
@@ -1533,6 +1569,7 @@ impl<'a> Planner<'a> {
             self.claimed.insert(destination.clone(), first.path.clone());
             self.going.insert(first.path.clone());
         }
+
         for sheet in &sheets {
             self.claimed.insert(sheet.to.clone(), sheet.from.clone());
             self.going.insert(sheet.from.clone());
@@ -1612,6 +1649,7 @@ impl<'a> Planner<'a> {
             match agreed {
                 None => agreed = Some(under),
                 Some(ref held) if *held == under => {}
+
                 Some(ref held) => {
                     tracing::debug!(
                         track = %row.id,
@@ -1657,6 +1695,7 @@ impl<'a> Planner<'a> {
                 with: to.to_path_buf(),
             }));
         }
+
         if let Some(winner) = self.claimed.get(to) {
             return Some(InTheWay::Stands(Refusal::Collided {
                 with: winner.clone(),
@@ -1664,15 +1703,19 @@ impl<'a> Planner<'a> {
         }
 
         fs::symlink_metadata(to).ok()?;
+
         if fs::symlink_metadata(from).is_err() {
             return Some(InTheWay::Stands(Refusal::SourceGone));
         }
+
         if file_facts::is_the_same_entry(from, to) {
             return None;
         }
+
         if already_copied(from, to) {
             return None;
         }
+
         if self.tracks.holds(to) {
             return Some(InTheWay::MayGo(to.to_path_buf()));
         }
@@ -1725,6 +1768,7 @@ impl<'a> Planner<'a> {
                     with: sheet.to.clone(),
                 });
             }
+
             if let Some(standing) = self.in_the_way(&sheet.from, &sheet.to) {
                 let with = match standing {
                     InTheWay::Stands(Refusal::Collided { with }) => with,
@@ -1758,11 +1802,13 @@ impl<'a> Planner<'a> {
 
                     claimed.extend(scan::claimed_beside(&cut.named, candidates).cloned());
                 }
+
                 read.push(Claiming {
                     sheet: sheet.clone(),
                     files: claimed,
                 });
             }
+
             self.sheets.insert(folder.to_path_buf(), read);
         }
         self.sheets.get(folder).map_or(&[], Vec::as_slice)
@@ -1928,6 +1974,7 @@ impl<'a> Planner<'a> {
                     .collect();
                 match movers {
                     Some(movers) => waits.push(movers),
+
                     None => {
                         waits.push(Vec::new());
                         state[at] = Step::Doomed;
@@ -1945,12 +1992,14 @@ impl<'a> Planner<'a> {
 
             moves.push(taken.planned);
         }
+
         self.plan.moves = moves;
 
         for left in held.into_iter().flatten() {
             for (from, _) in left.planned.files() {
                 self.going.remove(from);
             }
+
             for sidecar in &left.planned.sidecars {
                 self.going.remove(&sidecar.from);
             }
@@ -1972,6 +2021,7 @@ impl<'a> Planner<'a> {
                 .files()
                 .map(|(from, _)| from.to_path_buf())
                 .collect();
+
             for member in members {
                 self.stands(member, Refusal::Collided { with: with.clone() });
             }
@@ -2015,6 +2065,7 @@ impl<'a> Planner<'a> {
                 .all(|file| self.going.contains(file));
 
             self.beside.remove(&folder);
+
             if !every_track_goes {
                 continue;
             }
@@ -2075,6 +2126,7 @@ fn parked_out_of_their_cycles(mut asked: Vec<Planned>) -> Parked {
                             && asked[*mover].waits_for.len() == 1
                     })
                 }
+
                 _ => None,
             })
             .collect()
@@ -2095,9 +2147,11 @@ fn parked_out_of_their_cycles(mut asked: Vec<Planned>) -> Parked {
                 broken.push(at);
                 break;
             }
+
             if seen[at] != 0 {
                 break;
             }
+
             seen[at] = walk;
             match one_step[at] {
                 Some(next) => at = next,
@@ -2120,6 +2174,7 @@ fn parked_out_of_their_cycles(mut asked: Vec<Planned>) -> Parked {
             members.push(member);
             next = one_step[member];
         }
+
         members[1..].reverse();
         members.push(asked.len());
         cycles.push(members);
@@ -2167,10 +2222,12 @@ fn each_cycle_together(order: &[usize], cycles: &[Vec<usize>], moves: usize) -> 
     for &at in order {
         match cycle_of[at] {
             None => together.push(at),
+
             Some(number) if !placed[number] => {
                 placed[number] = true;
                 together.extend_from_slice(&cycles[number]);
             }
+
             Some(_) => {}
         }
     }
@@ -2205,6 +2262,7 @@ fn walked(waits: &[Vec<usize>], state: &mut [Step]) -> Vec<usize> {
         state[start] = Step::Walking;
 
         let mut walking: Vec<(usize, usize)> = vec![(start, 0)];
+
         while let Some((at, next)) = walking.last_mut() {
             let at = *at;
             let Some(&vacating) = waits[at].get(*next) else {
@@ -2221,7 +2279,9 @@ fn walked(waits: &[Vec<usize>], state: &mut [Step]) -> Vec<usize> {
                     state[vacating] = Step::Walking;
                     walking.push((vacating, 0));
                 }
+
                 Step::Ordered => {}
+
                 Step::Walking | Step::Doomed => {
                     for (waiting, _) in walking.drain(..) {
                         state[waiting] = Step::Doomed;
@@ -2272,9 +2332,11 @@ fn counted(progress: &OrganiseProgress, refusal: &Refusal) {
         Refusal::Unidentified | Refusal::Loose | Refusal::OutOfReach => {
             progress.unidentified.fetch_add(1, Ordering::Relaxed)
         }
+
         Refusal::Collided { .. }
         | Refusal::SharesASheet { .. }
         | Refusal::NamedFromAbove { .. } => progress.collided.fetch_add(1, Ordering::Relaxed),
+
         Refusal::SourceGone | Refusal::Unmoved { .. } => {
             progress.failed.fetch_add(1, Ordering::Relaxed)
         }
@@ -2396,6 +2458,7 @@ fn in_batches(
         if !applied.landed.is_empty() {
             noting = noting.past(applied.landed.len());
         }
+
         landed.extend(applied.landed);
         refused.extend(applied.refused);
     }
@@ -2430,8 +2493,10 @@ fn batches(moves: &[Move], at_most: usize) -> Vec<&[Move]> {
             batches.push(&moves[start..at]);
             start = at;
         }
+
         at = next;
     }
+
     if start < moves.len() {
         batches.push(&moves[start..]);
     }
@@ -2479,6 +2544,7 @@ fn batch_landing(
         let mark = done.len();
         match unit_landed(library, unit, &mut done, made) {
             Ok(moved) => landed.extend(moved),
+
             Err(stopped) => {
                 let standing = taken_back(&mut done, mark, stopped.begun);
 
@@ -2499,6 +2565,7 @@ fn batch_landing(
     }
 
     settle(&landed, made);
+
     if let Err(error) = library.files_moved(&landed, noting) {
         tracing::warn!(
             %error,
@@ -2574,6 +2641,7 @@ fn unit_landed(
             planned,
             first_step,
         });
+
         if let Err(error) = renamed {
             tracing::warn!(%error, "a track could not be moved, so what its move began is put back");
             return Err(Stopped {
@@ -2668,6 +2736,7 @@ fn with_the_sidecars_that_can_go(planned: &Move) -> Move {
             tracing::debug!(sidecar = %sidecar.from.display(), "a sidecar has gone, and its track moves without it");
             return false;
         }
+
         if fs::symlink_metadata(&sidecar.to).is_ok() {
             tracing::debug!(sidecar = %sidecar.from.display(), with = %sidecar.to.display(), "a sidecar was left where it stands rather than renamed over a file");
             return false;
@@ -2711,6 +2780,7 @@ fn renamed_onto(
     for (from, to) in planned.files() {
         done.push(landed_onto(library, from, to)?);
     }
+
     for sidecar in &planned.sidecars {
         done.push(landed_onto(library, &sidecar.from, &sidecar.to)?);
     }
@@ -2734,12 +2804,14 @@ fn landed_onto(library: &Library, from: &Path, to: &Path) -> Result<Renamed> {
     };
     let how = match renamed {
         Ok(()) => Landing::Renamed,
+
         Err(source) if source.kind() == io::ErrorKind::CrossesDevices => {
             if !already_copied(from, to) {
                 copying(library, from, to)?;
             }
             Landing::Copied
         }
+
         Err(source) => {
             return Err(Error::Move {
                 op: MoveOp::Rename,
@@ -2787,6 +2859,7 @@ pub(crate) fn staged_left(library: &Library, staged: &Path) {
                 tracing::warn!(%error, "a staging file taken away is still noted as left behind");
             }
         }
+
         Err(source) => {
             let error = Error::Move {
                 op: MoveOp::Sweep,
@@ -2815,6 +2888,7 @@ pub(crate) fn swept(staged: &Path) -> io::Result<()> {
 pub(crate) fn sweep_what_a_dead_writer_staged(library: &Library) {
     let left = match library.staged_writes() {
         Ok(left) => left,
+
         Err(error) => {
             tracing::warn!(%error, "what an earlier run staged went unread");
             return;
@@ -2825,6 +2899,7 @@ pub(crate) fn sweep_what_a_dead_writer_staged(library: &Library) {
         if writer::writer_of(&write.path, write.pid) == Writer::Living {
             continue;
         }
+
         tracing::info!(
             staged = %write.path.display(),
             "taking away what a run that did not finish staged"
@@ -2894,6 +2969,7 @@ fn noted_from(tx: &Transaction<'_>, landed: &[Move], first_unit: usize) -> Resul
                         .iter()
                         .map(|sidecar| (CARRIED_ALONG, 0, &sidecar.from, &sidecar.to)),
                 );
+
         for (part, rows, from, to) in parts {
             noted
                 .execute(params![
@@ -2935,9 +3011,11 @@ pub(crate) fn last_organised(connection: &Connection) -> Result<Vec<Move>> {
             (MOVED_BESIDE, Some((held, planned))) if *held == unit => {
                 planned.companions.push(Companion { from, to, rows });
             }
+
             (CARRIED_ALONG, Some((held, planned))) if *held == unit => {
                 planned.sidecars.push(Sidecar { from, to });
             }
+
             _ => moves.push((
                 unit,
                 Move {
@@ -3074,7 +3152,9 @@ fn same_bytes(one: &Path, other: &Path) -> io::Result<bool> {
         if read == 0 {
             return Ok(other.read(&mut theirs)? == 0);
         }
+
         other.read_exact(&mut theirs[..read])?;
+
         if ours[..read] != theirs[..read] {
             return Ok(false);
         }
@@ -3166,6 +3246,7 @@ fn sheets_follow_their_audio(library: &Library, landed: &[Move]) {
 fn sheet_renamed(library: &Library, sheet: &Path, named: &str, naming: &str) {
     let held = match fs::read(sheet) {
         Ok(held) => held,
+
         Err(source) => {
             let error = Error::Move {
                 op: MoveOp::Rewrite,
@@ -3221,11 +3302,13 @@ fn staged_over(library: &Library, sheet: &Path, written: &[u8]) -> Result<()> {
         });
 
     drop(held);
+
     if landed.is_ok()
         && let Some(folder) = sheet.parent()
     {
         settled_folder(folder);
     }
+
     staged_left(library, &staged);
     landed
 }
@@ -3370,7 +3453,9 @@ pub(crate) fn files_moved(tx: &Transaction<'_>, landed: &[Move]) -> Result<()> {
         if from_path != to_path && names_one_file(from_path, to_path) {
             history_follows_the_file(tx, &from, &to)?;
         }
+
         forget_rows(tx, Forgetting::Displaced, &[Rows::AtPath(&to)])?;
+
         for statement in [
             &mut stale_lyrics,
             &mut stale_offsets,
@@ -3383,6 +3468,7 @@ pub(crate) fn files_moved(tx: &Transaction<'_>, landed: &[Move]) -> Result<()> {
                 .execute(params![to])
                 .map_err(|source| Error::store(StoreOp::Delete, source))?;
         }
+
         for statement in [
             &mut lyrics,
             &mut offsets,
@@ -3398,6 +3484,7 @@ pub(crate) fn files_moved(tx: &Transaction<'_>, landed: &[Move]) -> Result<()> {
                 .execute(params![from, to])
                 .map_err(|source| Error::store(StoreOp::Update, source))?;
         }
+
         sheeted::notes_follow_the_file(tx, from_path, to_path)?;
 
         let renamed = entries
@@ -3448,6 +3535,7 @@ fn history_follows_the_file(tx: &Transaction<'_>, from: &str, to: &str) -> Resul
             TrackId::new(standing as u64)?,
         )?;
     }
+
     tx.execute(
         "UPDATE songs_received SET path = ?1 WHERE path = ?2",
         params![from, to],
@@ -3482,6 +3570,7 @@ pub(crate) fn re_key_the_sleeves(tx: &Transaction<'_>, landed: &[Move]) -> Resul
         if named == album.key {
             continue;
         }
+
         if already_held(tx, &named, album.id)? {
             tracing::debug!(
                 album = album.id,
@@ -3601,6 +3690,7 @@ fn prune(landed: &[Move], roots: &AHashSet<PathBuf>, progress: &OrganiseProgress
     }
 
     folders.sort_by(|one, other| deepest_first(one, other));
+
     for folder in folders {
         climb_out_of(folder, roots, progress);
     }
@@ -3613,6 +3703,7 @@ pub(crate) fn prune_the_emptied(folders: &[PathBuf], roots: &AHashSet<PathBuf>) 
     deepest_first_of_each.dedup();
 
     let progress = OrganiseProgress::default();
+
     for folder in deepest_first_of_each {
         climb_out_of(folder, roots, &progress);
     }
@@ -3620,11 +3711,13 @@ pub(crate) fn prune_the_emptied(folders: &[PathBuf], roots: &AHashSet<PathBuf>) 
 
 fn climb_out_of(folder: &Path, roots: &AHashSet<PathBuf>, progress: &OrganiseProgress) {
     let mut at = folder;
+
     while under_a_root(at, roots) {
         match taken_away(at) {
             Pruning::Went => {
                 progress.pruned.fetch_add(1, Ordering::Relaxed);
             }
+
             Pruning::WasNotThere => {}
             Pruning::Holds => return,
         }
@@ -3646,6 +3739,7 @@ fn taken_away(folder: &Path) -> Pruning {
         Ok(()) => Pruning::Went,
         Err(source) if source.kind() == io::ErrorKind::NotFound => Pruning::WasNotThere,
         Err(source) if source.kind() == io::ErrorKind::DirectoryNotEmpty => Pruning::Holds,
+
         Err(source) => {
             let error = Error::Move {
                 op: MoveOp::Prune,
@@ -3907,6 +4001,7 @@ mod tests {
                 "a {kind} volume was named as if it took anything"
             );
         }
+
         for kind in ["apfs", "hfs", "nfs", ""] {
             assert_eq!(typed(kind), Naming::Anything);
         }
@@ -4544,6 +4639,7 @@ mod tests {
                 &discs,
             );
         }
+
         planner
             .plan(rows, |_| Ok(Vec::new()))
             .expect("a plan of rows held in memory");
@@ -4659,6 +4755,7 @@ mod tests {
         let mut planner = Planner::new(&layout, progress, &tracked);
 
         planner.claimed.blind = blind;
+
         for row in rows {
             planner.knows(
                 &Filing {
@@ -4670,6 +4767,7 @@ mod tests {
                 &discs,
             );
         }
+
         planner
             .plan(rows, |_| Ok(Vec::new()))
             .expect("a plan of rows held in memory");
@@ -4818,10 +4916,12 @@ mod tests {
                 );
                 true
             }
+
             Ok(ran) if ran.status.code() == Some(NO_CASEFOLD_VOLUME) => {
                 eprintln!("skipped: no casefold tmpfs to mount in a user namespace");
                 true
             }
+
             Ok(ran) => {
                 let status = ran.status;
 
@@ -4835,6 +4935,7 @@ mod tests {
                 eprintln!("skipped: no user namespace to mount a volume in");
                 true
             }
+
             Err(_) => {
                 eprintln!("skipped: no unshare to mount a casefold volume with");
                 true
@@ -5166,6 +5267,7 @@ mod tests {
         let folder = a_folder_of_its_own();
 
         fs::create_dir_all(folder.join("Tideline")).expect("a writable temporary directory");
+
         for named in ["Lantern", "Paper Boats"] {
             fs::write(folder.join(format!("Tideline/{named}.wav")), b"held")
                 .expect("a writable temporary file");
@@ -5252,6 +5354,7 @@ mod tests {
         fs::create_dir_all(folder.join("Tideline")).expect("a writable temporary directory");
         fs::write(folder.join("tideline/lantern.wav"), b"held").expect("a writable temporary file");
         fs::write(folder.join("tideline/Time.wav"), b"held").expect("a writable temporary file");
+
         for (spelled, as_the_layout_spells_it) in [
             ("tideline/lantern.wav", "Tideline/Lantern.wav"),
             ("tideline/Time.wav", "Tideline/Time.wav"),
@@ -5528,6 +5631,7 @@ mod tests {
             fs::write(left, bytes).expect("a writable folder");
             library.staging(left).expect("it is noted");
         }
+
         left_long_ago(&killed);
         left_long_ago(&not_ours);
 
@@ -5595,6 +5699,7 @@ mod tests {
             fs::write(left, b"part of a stream").expect("a writable folder");
             library.staging(left).expect("it is noted");
         }
+
         Connection::open(&catalog)
             .expect("the same catalog")
             .execute(
@@ -5925,6 +6030,7 @@ mod tests {
         let folder = a_folder_of_its_own();
 
         fs::create_dir_all(folder.join("Tideline")).expect("a writable temporary directory");
+
         for named in ["Lantern", "Paper Boats", "Marlow"] {
             fs::write(folder.join(format!("Tideline/{named}.wav")), b"held")
                 .expect("a writable temporary file");
@@ -6219,6 +6325,7 @@ mod tests {
             });
             renamed_onto(&library, planned, &mut done, &mut made).expect("a step of the swap");
         }
+
         fs::write(&swap.other, b"stranger").expect("a stranger's file");
 
         let standing = taken_back(&mut done, 0, begun);

@@ -143,6 +143,7 @@ impl Grid for Mp2 {
                 &samples[from..from + POLYPHASE_TAPS],
                 at + from as u64,
             );
+
             for (subband, value) in vector.iter().enumerate() {
                 into[subband * PART + nth] = *value;
             }
@@ -193,12 +194,14 @@ mod tests {
             for samples in subbands.iter_mut().take(CODED_SUBBANDS) {
                 let levels = LEVELS[(wandering.next() * LEVELS_DRAWN as f64) as usize];
                 let top = f64::from(levels / 2);
+
                 for part in 0..PARTS_A_FRAME {
                     let factor = FACTORS_DRAWN.start
                         + (wandering.next() * FACTORS_DRAWN.len() as f64) as usize;
                     let scale = f64::from(LOUDEST_SCALE_FACTOR * SIXTEEN_BIT_STEPS)
                         * (-(factor as f64) / f64::from(SCALE_FACTOR_STEPS_AN_OCTAVE)).exp2();
                     let step = 2.0 * scale / f64::from(levels);
+
                     for nth in 0..PART {
                         let drawn = wandering.laplacian(top / 2.0);
                         let level = if on_the_steps {
@@ -215,6 +218,7 @@ mod tests {
             let vectors: Vec<[f64; SUBBANDS]> = (0..PART * PARTS_A_FRAME)
                 .map(|at| std::array::from_fn(|subband| subbands[subband][at]))
                 .collect();
+
             for vector in &vectors {
                 synthesis.sounded(vector, &mut out);
             }

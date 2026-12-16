@@ -86,6 +86,7 @@ pub(crate) fn before_telling(
         seen.failed.push(told);
         return Err(io::Error::from(io::ErrorKind::BrokenPipe));
     }
+
     seen.told.push(told);
     Ok(())
 }

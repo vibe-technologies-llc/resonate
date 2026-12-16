@@ -44,7 +44,6 @@ private struct SearchTabContent: View {
                         Section {
                             SearchHeading(title: said("search.heading.library"), first: true)
                             LibraryFindings(search: search, seeAll: $seeAll, chosen: stowKeyboard)
-                                .equatable()
                         }
                         .listSectionSeparator(.hidden)
                     }
@@ -96,8 +95,8 @@ struct SearchHeading: View {
 
     var body: some View {
         Text(title)
-            .font(.title3.weight(.bold))
-            .listRowInsets(EdgeInsets(top: first ? 8 : 20, leading: 16, bottom: 2, trailing: 16))
+            .font(.title2.weight(.bold))
+            .listRowInsets(EdgeInsets(top: first ? 8 : 36, leading: 16, bottom: 2, trailing: 16))
             .listRowSeparator(.hidden)
             .environment(\.defaultMinListRowHeight, 1)
             .accessibilityAddTraits(.isHeader)
@@ -232,7 +231,6 @@ struct LibraryFindings: View, Equatable {
                 scope: Binding(get: { .top }, set: { seeAll = $0 }),
                 chosen: chosen
             )
-            .equatable()
         }
     }
 }
@@ -243,7 +241,7 @@ struct LibrarySearchPage: View {
 
     var body: some View {
         List {
-            SearchResults(search: library.tabSearch, scope: .constant(scope)).equatable().themedRows()
+            SearchResults(search: library.tabSearch, scope: .constant(scope)).themedRows()
         }
         .listStyle(.plain)
         .navigationTitle(scope.label)

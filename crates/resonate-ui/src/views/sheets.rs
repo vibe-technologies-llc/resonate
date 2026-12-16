@@ -1,6 +1,9 @@
 use gpui::{App, Context, FocusHandle, WeakFocusHandle, Window};
 
+pub(crate) use self::asked::Sheets;
 use crate::views::root::RootView;
+
+mod asked;
 
 const TAB_STOPS_AT_MOST: usize = 128;
 
@@ -32,6 +35,12 @@ pub(crate) const REPLACING_PANEL: &str = "replacing-panel";
 
 pub(crate) const PALETTE_PANEL: &str = "command-palette-panel";
 
+pub(crate) const SHORTCUTS_PANEL: &str = "shortcuts-panel";
+
+pub(crate) const WELCOME_PANEL: &str = "welcome-panel";
+
+pub(crate) const WELCOME_NEXT: &str = "welcome-next";
+
 pub(crate) const KEEP_THE_TRACK: &str = "keep-the-track";
 
 pub(crate) const KEEP_THE_LOSSY_SONGS: &str = "keep-the-lossy-songs";
@@ -55,8 +64,10 @@ pub(crate) enum Sheet {
     Recording,
     Wrapped,
     Sharing,
+    Shortcuts,
     Ordering,
     CommandPalette,
+    Welcome,
     Menu,
 }
 
@@ -81,8 +92,10 @@ impl Sheet {
             Self::Recording => Some(RECORD_PANEL),
             Self::Wrapped => Some(WRAPPED_PANEL),
             Self::Sharing => Some(SHARING_PANEL),
+            Self::Shortcuts => Some(SHORTCUTS_PANEL),
             Self::Ordering => Some(ORDER_PANEL),
             Self::CommandPalette => Some(PALETTE_PANEL),
+            Self::Welcome => Some(WELCOME_PANEL),
             Self::Menu => None,
         }
     }
@@ -98,7 +111,9 @@ impl Sheet {
             Self::Recording => Welcome::Panel(RECORD_PANEL),
             Self::Wrapped => Welcome::Panel(WRAPPED_PANEL),
             Self::Sharing => Welcome::Panel(SHARING_PANEL),
+            Self::Shortcuts => Welcome::Panel(SHORTCUTS_PANEL),
             Self::Ordering => Welcome::Panel(ORDER_PANEL),
+            Self::Welcome => Welcome::Control(WELCOME_NEXT),
             Self::Naming | Self::Typing | Self::CommandPalette | Self::Menu => Welcome::Nowhere,
         }
     }
@@ -158,6 +173,37 @@ impl Standing {
         self.opener.take().and_then(|opener| opener.upgrade())
     }
 
+    fn changed(
+        &mut self,
+        change: Change,
+        now: Option<Sheet>,
+        focused: Option<FocusHandle>,
+    ) -> Option<FocusHandle> {
+        self.sheet = now;
+        match change {
+            Change::Unchanged => None,
+
+            Change::Opened => {
+                self.opened(focused);
+                None
+            }
+
+            Change::Replaced => {
+                self.replaced();
+                None
+            }
+
+            Change::Closed => self.closed(),
+        }
+    }
+
+    fn welcome_tried(&mut self, landed: bool) -> bool {
+        let tries_again = !landed && self.tried_to_welcome();
+
+        self.welcomed = !tries_again;
+        tries_again
+    }
+
     fn tried_to_welcome(&mut self) -> bool {
         self.tries += 1;
         self.tries <= WELCOMING_TRIES
@@ -166,33 +212,39 @@ impl Standing {
 
 impl RootView {
     pub(crate) fn sheet_in_front(&self, cx: &App) -> Option<Sheet> {
-        if self.deleting.is_some() {
+        let asked = self.sheets.read(cx);
+
+        if asked.deleting().is_some() {
             Some(Sheet::Deleting)
-        } else if self.replacing.is_some() {
+        } else if asked.replacing().is_some() {
             Some(Sheet::Replacing)
-        } else if self.social.party_offered.is_some() {
+        } else if self.social.read(cx).party_offered.is_some() {
             Some(Sheet::Offering)
-        } else if self.social.list_offered.is_some() {
+        } else if self.social.read(cx).list_offered.is_some() {
             Some(Sheet::OfferingAList)
-        } else if self.listening_open {
+        } else if self.listen.read(cx).is_open() {
             Some(Sheet::Listening)
-        } else if self.magnified.is_some() {
+        } else if self.magnified(cx).is_some() {
             Some(Sheet::Magnifying)
-        } else if self.matching.is_some() {
+        } else if self.matching.read(cx).is_open() {
             Some(Sheet::Typing)
-        } else if self.adding.is_some() {
+        } else if asked.adding().is_some() {
             Some(Sheet::Naming)
-        } else if self.record.is_some() {
+        } else if self.record(cx).is_some() {
             Some(Sheet::Recording)
-        } else if self.social.wrapped.is_some() {
+        } else if self.social.read(cx).wrapped.is_some() {
             Some(Sheet::Wrapped)
-        } else if self.social.sharing.is_some() {
+        } else if self.social.read(cx).sharing.is_some() {
             Some(Sheet::Sharing)
+        } else if asked.shortcuts_open() {
+            Some(Sheet::Shortcuts)
         } else if self.command_palette.read(cx).is_open() {
             Some(Sheet::CommandPalette)
         } else if self.orders(cx).ordering.is_some() {
             Some(Sheet::Ordering)
-        } else if self.menu.is_some() {
+        } else if asked.welcome().is_some() {
+            Some(Sheet::Welcome)
+        } else if self.menu_is_open(cx) {
             Some(Sheet::Menu)
         } else {
             None
@@ -200,7 +252,10 @@ impl RootView {
     }
 
     pub(crate) fn remember_the_opener(&mut self, window: &Window, cx: &mut Context<Self>) {
-        self.sheets.offer(window.focused(cx));
+        let opener = window.focused(cx);
+
+        self.sheets
+            .update(cx, |sheets, _| sheets.standing.offer(opener));
     }
 
     pub(crate) fn keep_the_focus_with_the_sheets(
@@ -211,47 +266,49 @@ impl RootView {
         self.sheet_panels.opening();
 
         let now = self.sheet_in_front(cx);
+        let change = Change::of(self.sheets.read(cx).standing.sheet, now);
+        let focused = window.focused(cx);
 
-        match Change::of(self.sheets.sheet, now) {
-            Change::Unchanged => {}
-            Change::Opened => self.sheets.opened(window.focused(cx)),
-            Change::Replaced => self.sheets.replaced(),
-            Change::Closed => {
-                if let Some(opener) = self.sheets.closed() {
-                    self.return_the_focus_to(&opener, window, cx);
-                } else if self.focus_is_adrift(window, cx) {
-                    window.focus(&self.focus, cx);
-                }
+        let opener = self.sheets.update(cx, |sheets, _| {
+            sheets.standing.changed(change, now, focused)
+        });
+
+        if change == Change::Closed {
+            match opener {
+                Some(opener) => self.return_the_focus_to(&opener, window, cx),
+                None if self.focus_is_adrift(window, cx) => window.focus(&self.focus, cx),
+                None => {}
             }
         }
-        self.sheets.sheet = now;
 
         let Some(sheet) = now else {
             return;
         };
 
-        if self.sheets.welcomed {
+        if self.sheets.read(cx).standing.welcomed {
             return;
         }
+
         self.welcome_into(sheet, window, cx);
     }
 
     fn welcome_into(&mut self, sheet: Sheet, window: &mut Window, cx: &mut Context<Self>) {
         let wanted = match sheet.welcome() {
-            Welcome::Nowhere => {
-                self.sheets.welcomed = true;
-                return;
-            }
+            Welcome::Nowhere => None,
             Welcome::Control(named) => self.controls.handle(named),
             Welcome::Panel(named) => self.sheet_panels.handle(named),
         };
-        match wanted {
-            Some(handle) => {
-                window.focus(&handle, cx);
-                self.sheets.welcomed = true;
-            }
-            None if self.sheets.tried_to_welcome() => cx.notify(),
-            None => self.sheets.welcomed = true,
+        let landed = wanted.is_some() || sheet.welcome() == Welcome::Nowhere;
+
+        if let Some(handle) = wanted {
+            window.focus(&handle, cx);
+        }
+
+        if self
+            .sheets
+            .update(cx, |sheets, _| sheets.standing.welcome_tried(landed))
+        {
+            cx.notify();
         }
     }
 
@@ -269,9 +326,10 @@ impl RootView {
     fn focus_is_adrift(&self, window: &Window, cx: &Context<Self>) -> bool {
         match window.focused(cx) {
             None => true,
+
             Some(here) => {
                 here == self.focus
-                    || here == self.menu_focus
+                    || here == *self.menu.read(cx).focus()
                     || self.controls.owns(&here)
                     || self.standing_controls.owns(&here)
                     || self.settings_pane.read(cx).remotely.controls.owns(&here)
@@ -280,8 +338,10 @@ impl RootView {
         }
     }
 
-    pub(crate) fn front_panel(&self) -> Option<FocusHandle> {
+    pub(crate) fn front_panel(&self, cx: &App) -> Option<FocusHandle> {
         self.sheets
+            .read(cx)
+            .standing
             .sheet
             .and_then(Sheet::panel)
             .and_then(|named| self.sheet_panels.handle(named))
@@ -293,11 +353,12 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(panel) = self.front_panel() else {
+        let Some(panel) = self.front_panel(cx) else {
             match forward {
                 true => window.focus_next(cx),
                 false => window.focus_prev(cx),
             }
+
             return;
         };
 
@@ -306,17 +367,210 @@ impl RootView {
                 true => window.focus_next(cx),
                 false => window.focus_prev(cx),
             }
+
             if panel.contains_focused(window, cx) {
                 return;
             }
         }
+
         window.focus(&panel, cx);
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use gpui::{ScrollHandle, TestAppContext, px, size};
+    use resonate_core::PlaylistId;
+    use resonate_library::Library;
+
     use super::*;
+    use crate::{
+        driven::{Driven, WIDE},
+        views::wrapped::tests::a_deck,
+    };
+
+    const A_SHORT_WINDOW: f32 = 120.0;
+
+    const A_WINDOW_THE_SLIDE_FITS_BADLY: f32 = 250.0;
+
+    const SCROLLED_PAST_ANY_END: f32 = 100_000.0;
+
+    fn opened_short(cx: &mut TestAppContext) -> Driven {
+        opened_this_tall(cx, A_SHORT_WINDOW)
+    }
+
+    fn opened_this_tall(cx: &mut TestAppContext, height: f32) -> Driven {
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.cx.simulate_resize(size(px(WIDE), px(height)));
+        driven.settle();
+        driven
+    }
+
+    fn through_root(driven: &mut Driven, act: impl FnOnce(&mut RootView, &mut Context<RootView>)) {
+        let root = driven.root.clone();
+
+        driven.cx.update(|window, cx| {
+            root.update(cx, |root, cx| {
+                act(root, cx);
+                window.focus(&root.focus, cx);
+            });
+        });
+        driven.settle();
+    }
+
+    fn scrolled_down(driven: &mut Driven, selector: &'static str) -> ScrollHandle {
+        let handle = driven.scroll_handle_of(selector);
+
+        assert_eq!(handle.offset().y, px(0.0), "{selector} opened scrolled");
+
+        driven.scroll(selector, SCROLLED_PAST_ANY_END);
+
+        assert!(
+            handle.offset().y < px(0.0),
+            "{selector} did not scroll in the window it opened in"
+        );
+        handle
+    }
+
+    fn scrolled_just_past(
+        driven: &mut Driven,
+        pane: &'static str,
+        element: &'static str,
+    ) -> String {
+        let handle = driven.scroll_handle_of(pane);
+
+        let centre = driven.centre_of(element).y;
+        let by = centre - handle.bounds().top() + px(2.0);
+
+        driven.scroll(pane, f32::from(by));
+
+        driven.refusal_of_a_press_on(element)
+    }
+
+    fn a_deck_shown(root: &mut RootView, cx: &mut Context<RootView>) {
+        root.social
+            .update(cx, |social, _| social.show_the_deck(a_deck()));
+    }
+
+    #[gpui::test]
+    fn a_press_on_a_control_the_shortcuts_sheet_scrolled_out_of_view_is_refused(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::open_the_shortcuts);
+
+        let said = scrolled_just_past(&mut driven, "shortcuts-sheet", "shortcuts-close");
+
+        assert!(said.contains("shortcuts-close"), "{said}");
+        assert!(said.contains("scroll it into reach first"), "{said}");
+    }
+
+    #[gpui::test]
+    fn a_press_on_the_welcomes_body_scrolled_out_of_view_is_refused(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::welcome);
+
+        let said = scrolled_just_past(&mut driven, "welcome-body", "welcome-placed");
+
+        assert!(said.contains("welcome-placed"), "{said}");
+        assert!(said.contains("scroll it into reach first"), "{said}");
+    }
+
+    #[gpui::test]
+    fn the_shortcuts_sheet_opens_at_its_top_after_it_was_closed_scrolled(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::open_the_shortcuts);
+
+        let handle = scrolled_down(&mut driven, "shortcuts-sheet");
+
+        through_root(&mut driven, RootView::close_the_shortcuts);
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        through_root(&mut driven, RootView::open_the_shortcuts);
+
+        assert_eq!(
+            driven.scroll_handle_of("shortcuts-sheet").offset().y,
+            px(0.0)
+        );
+    }
+
+    #[gpui::test]
+    fn the_welcome_is_back_at_its_top_on_each_turn_and_each_time_it_opens(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::welcome);
+
+        let handle = scrolled_down(&mut driven, "welcome-body");
+
+        through_root(&mut driven, |root, cx| {
+            root.turn_the_welcome(1, cx);
+        });
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        driven.scroll("welcome-body", SCROLLED_PAST_ANY_END);
+
+        through_root(&mut driven, RootView::leave_the_welcome);
+        through_root(&mut driven, RootView::welcome);
+
+        assert_eq!(driven.scroll_handle_of("welcome-body").offset().y, px(0.0));
+    }
+
+    #[gpui::test]
+    fn wrapped_is_back_at_the_top_of_each_slide_and_each_time_it_opens(cx: &mut TestAppContext) {
+        let mut driven = opened_this_tall(cx, A_WINDOW_THE_SLIDE_FITS_BADLY);
+
+        through_root(&mut driven, a_deck_shown);
+
+        let handle = scrolled_down(&mut driven, "wrapped-slide-body");
+
+        through_root(&mut driven, |root, cx| {
+            root.turn_the_slide(1, cx);
+        });
+
+        assert!(
+            handle.max_offset().y.abs() > px(0.0),
+            "the next slide fits, so a clamped offset would pass"
+        );
+        assert_eq!(handle.offset().y, px(0.0));
+
+        driven.scroll("wrapped-slide-body", SCROLLED_PAST_ANY_END);
+
+        through_root(&mut driven, RootView::close_wrapped);
+        through_root(&mut driven, a_deck_shown);
+
+        assert_eq!(
+            driven.scroll_handle_of("wrapped-slide-body").offset().y,
+            px(0.0)
+        );
+    }
+
+    #[gpui::test]
+    fn the_sharing_sheet_opens_at_its_top_after_it_was_closed_scrolled(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        let playlist = PlaylistId::new(1).expect("an id above zero");
+
+        through_root(&mut driven, |root, cx| root.open_sharing(playlist, cx));
+
+        let handle = scrolled_down(&mut driven, "sharing-sheet");
+
+        through_root(&mut driven, RootView::close_sharing);
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        through_root(&mut driven, |root, cx| root.open_sharing(playlist, cx));
+
+        assert_eq!(driven.scroll_handle_of("sharing-sheet").offset().y, px(0.0));
+    }
 
     #[test]
     fn a_sheet_opening_replacing_or_closing_is_told_apart() {

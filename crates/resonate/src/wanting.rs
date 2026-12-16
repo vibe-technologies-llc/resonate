@@ -72,6 +72,7 @@ pub fn want(library: &Library, title: &str, narrowing: Narrowing<'_>) -> Result<
     let rows: Vec<ReleaseTrackId> = found.iter().map(|track| track.release_track).collect();
 
     library.want_release_tracks(&rows)?;
+
     for track in &found {
         said!(
             "{}",
@@ -91,6 +92,7 @@ pub fn dismiss(library: &Library, title: &str, narrowing: Narrowing<'_>) -> Resu
             words::wanting::dismissed(shown_of(&track.title, &track.album_title))
         );
     }
+
     said!("{}", words::wanting::tracks_dismissed(found.len()));
     Ok(())
 }
@@ -109,6 +111,7 @@ pub fn dismiss_release(library: &Library, title: &str, artist: Option<&str>) -> 
             given: Given::new(title),
         });
     }
+
     for release in &found {
         library.dismiss_release(release.artist, &release.mbid)?;
         said!(
@@ -120,6 +123,7 @@ pub fn dismiss_release(library: &Library, title: &str, artist: Option<&str>) -> 
             .said()
         );
     }
+
     said!("{}", words::wanting::releases_dismissed(found.len()));
     Ok(())
 }
@@ -139,6 +143,7 @@ pub fn unwant(library: &Library, title: &str, narrowing: Narrowing<'_>) -> Resul
             given: Given::new(title),
         });
     }
+
     for want in &found {
         library.unwant(want.id)?;
         said!(

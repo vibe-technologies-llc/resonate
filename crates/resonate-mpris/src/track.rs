@@ -240,6 +240,7 @@ pub(crate) fn metadata(
         "mpris:trackid",
         track_path(current.id).into_inner(),
     );
+
     if let Some(duration) = current.duration {
         insert(
             &mut fields,
@@ -247,6 +248,7 @@ pub(crate) fn metadata(
             micros(duration, current.source.rate.hz()),
         );
     }
+
     absorb_plays(&mut fields, heard);
 
     let Some(digest) = playing_digest(state, digest) else {
@@ -258,9 +260,11 @@ pub(crate) fn metadata(
         "xesam:url",
         digest.location.to_uri_within(digest.span),
     );
+
     if let Some(art) = art {
         insert(&mut fields, "mpris:artUrl", art);
     }
+
     title_by_file(&mut fields, &digest.location);
     absorb_tags(&mut fields, &digest.info.tags);
     fields
@@ -298,6 +302,7 @@ pub(crate) fn queued_metadata(
     );
     title_by_file(&mut fields, &item.location);
     absorb_plays(&mut fields, heard);
+
     if let Some(art) = art {
         insert(&mut fields, "mpris:artUrl", art);
     }
@@ -313,6 +318,7 @@ pub(crate) fn queued_metadata(
             micros(duration, media.spec.rate.hz()),
         );
     }
+
     absorb_tags(&mut fields, &media.tags);
     fields
 }
@@ -334,9 +340,11 @@ fn absorb_plays(fields: &mut HashMap<String, OwnedVariant>, heard: Option<Heard>
         "xesam:useCount",
         i32::try_from(heard.plays).unwrap_or(i32::MAX),
     );
+
     if let Some(played) = heard.played {
         insert(fields, "xesam:lastUsed", utc_stamp(played));
     }
+
     insert(
         fields,
         "xesam:userRating",
@@ -417,21 +425,27 @@ fn absorb_tags(fields: &mut HashMap<String, OwnedVariant>, tags: &TagSet) {
     if let Some(title) = tags.title.as_deref() {
         insert(fields, "xesam:title", field(title));
     }
+
     if let Some(artist) = tags.artist.as_deref() {
         insert(fields, "xesam:artist", listed(artist));
     }
+
     if let Some(album) = tags.album.as_deref() {
         insert(fields, "xesam:album", field(album));
     }
+
     if let Some(album_artist) = tags.album_artist.as_deref() {
         insert(fields, "xesam:albumArtist", listed(album_artist));
     }
+
     if let Some(genre) = tags.genre.as_deref() {
         insert(fields, "xesam:genre", listed(genre));
     }
+
     if let Some(created) = tags.date.as_deref().and_then(iso_8601) {
         insert(fields, "xesam:contentCreated", created);
     }
+
     if let Some(lyrics) = tags.lyrics.as_deref() {
         insert(
             fields,
@@ -439,24 +453,30 @@ fn absorb_tags(fields: &mut HashMap<String, OwnedVariant>, tags: &TagSet) {
             fitted(lyrics, LYRICS_BYTES_AT_MOST).into_owned(),
         );
     }
+
     if let Some(track) = tags
         .track_number
         .and_then(|value| i32::try_from(value).ok())
     {
         insert(fields, "xesam:trackNumber", track);
     }
+
     if let Some(disc) = tags.disc_number.and_then(|value| i32::try_from(value).ok()) {
         insert(fields, "xesam:discNumber", disc);
     }
+
     if let Some(composer) = tags.credits.composer.as_deref() {
         insert(fields, "xesam:composer", listed(composer));
     }
+
     if let Some(lyricist) = tags.credits.lyricist.as_deref() {
         insert(fields, "xesam:lyricist", listed(lyricist));
     }
+
     if let Some(comment) = tags.comment.as_deref() {
         insert(fields, "xesam:comment", vec![field(comment)]);
     }
+
     if let Some(beats) = tags
         .beats_per_minute
         .and_then(|value| i32::try_from(value).ok())
@@ -475,6 +495,7 @@ fn insert<'a, T: Into<Variant<'a>>>(
         Ok(owned) => {
             fields.insert(key.to_owned(), owned);
         }
+
         Err(error) => tracing::debug!(%error, key, "a metadata field would not convert"),
     }
 }

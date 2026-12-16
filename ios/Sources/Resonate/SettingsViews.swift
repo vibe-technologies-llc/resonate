@@ -88,6 +88,8 @@ private struct SettingsEntry: View {
             ExploreSwitch(matched: matched)
         case .version:
             ToolRow(title: place.title, detail: Self.version, symbol: place.symbol, detailLines: 1)
+        case .welcome:
+            WelcomeTourRow(matched: matched)
         case .erase:
             EraseRow(erase: erase)
         }
@@ -125,20 +127,26 @@ private struct SettingsStatusRow: View {
     }
 
     private var status: String {
+        match.place.status(in: library)
+    }
+}
+
+extension SettingsPlace {
+    @MainActor
+    func status(in library: Library) -> String {
         let features = library.features
-        let place = match.place
-        switch place {
+        switch self {
         case .equaliser:
-            guard let preferences = library.preferences else { return place.summary }
+            guard let preferences = library.preferences else { return summary }
             return preferences.equaliserEnabled ? said("settings.equaliser.on", preferences.equaliser.summary) : said("common.off")
         case .processing:
             switch library.preferences?.replayGain {
             case .track: return said("settings.processing.track-gain")
             case .album: return said("settings.processing.album-gain")
-            default: return place.summary
+            default: return summary
             }
         case .output:
-            return library.routeReading.outputs.first.map { said("settings.output.playing-through", $0.name) } ?? place.summary
+            return library.routeReading.outputs.first.map { said("settings.output.playing-through", $0.name) } ?? summary
         case .folders:
             let folders = library.folderList
             let readable = folders.filter(\.readable).count
@@ -152,7 +160,7 @@ private struct SettingsStatusRow: View {
             return MusicbrainzCopyReading(features.musicbrainzCopy, keeping: features.syncConfig?.musicbrainzCopy ?? false).line
         case .storage:
             let run = library.recompressing
-            guard run.running, run.total > 0 else { return place.summary }
+            guard run.running, run.total > 0 else { return summary }
             return said("storage.run.progress", min(run.tally.done + 1, run.total), run.total)
         case .providers:
             return providersDetail(features.downloadAccounts)
@@ -180,7 +188,7 @@ private struct SettingsStatusRow: View {
         case .roomCorrection:
             return RoomCorrectionRow.status(of: features.room)
         default:
-            return place.summary
+            return summary
         }
     }
 }
@@ -213,7 +221,7 @@ private struct NoticesStatus: View {
     }
 }
 
-private struct OnlineSwitch: View {
+struct OnlineSwitch: View {
     @Environment(Library.self) private var library
     let matched: String?
 
@@ -246,6 +254,23 @@ private struct ExploreSwitch: View {
     }
 }
 
+private struct WelcomeTourRow: View {
+    @Environment(Welcoming.self) private var welcoming
+    let matched: String?
+
+    var body: some View {
+        Button { welcoming.open() } label: {
+            ToolRow(
+                title: SettingsPlace.welcome.title,
+                detail: matched ?? SettingsPlace.welcome.summary,
+                symbol: SettingsPlace.welcome.symbol,
+                detailLines: 1
+            )
+        }
+        .accessibilityHint("settings.welcome.hint")
+    }
+}
+
 private struct EraseRow: View {
     @Environment(Library.self) private var library
     let erase: () -> Void
@@ -271,7 +296,7 @@ private struct SleepTimerButton: View {
 
     var body: some View {
         Button { navigation.sleepTimer = true } label: { SleepTimerRow(matched: matched) }
-            .disabled(library.playingTrack == nil)
+            .disabled(!library.loaded)
     }
 }
 
@@ -535,6 +560,9 @@ struct OutputView: View {
                     RoutePicker().frame(width: 44, height: 44)
                 }
             }
+            if let route = library.route {
+                OutputSetupsSection(route: route)
+            }
             Section {
                 LabeledContent("output.stream", value: said("output.stream.value", Int(library.clock.outputRate > 0 ? library.clock.outputRate : UInt32(reading.sampleRate))))
                 LabeledContent("output.hardware-rate", value: said("output.hertz", Int(reading.sampleRate)))
@@ -553,6 +581,20 @@ struct OutputView: View {
                     .onChange(of: followsSongRate) { library.nowPlaying.songRateFollowingChanged() }
             } footer: {
                 Text("output.follow-song-rate.footer")
+            }
+            if let settings = library.preferences {
+                Section {
+                    Picker("output.channels", selection: Binding(
+                        get: { settings.channelFold },
+                        set: { fold in library.updatePreferences { var next = $0; next.channelFold = fold; return next } }
+                    )) {
+                        Text("output.channels.source").tag(ChannelFold.source)
+                        Text("output.channels.stereo").tag(ChannelFold.stereo)
+                        Text("output.channels.mono").tag(ChannelFold.mono)
+                    }
+                } footer: {
+                    Text(said("output.channels.footer", Self.foldMeaning(settings.channelFold)))
+                }
             }
             Section {
                 Toggle("output.catalog.share", isOn: Binding(get: { library.catalogShared }, set: { library.shareCatalog($0) }))
@@ -591,6 +633,82 @@ struct OutputView: View {
         .navigationTitle("output.title")
         .onAppear { catalogName = library.catalogName }
         .onChange(of: library.catalogName) { _, kept in catalogName = kept }
+    }
+
+    private static func foldMeaning(_ fold: ChannelFold) -> String {
+        switch fold {
+        case .source: said("output.channels.source.meaning")
+        case .stereo: said("output.channels.stereo.meaning")
+        case .mono: said("output.channels.mono.meaning")
+        }
+    }
+}
+
+struct OutputSetupsSection: View {
+    @Environment(Library.self) private var library
+    let route: OutputRoute
+    @State private var typed = ""
+    @State private var removing: String?
+
+    var body: some View {
+        let setups = library.outputSetups
+        let blank = typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        Section {
+            setupChoice(said("output.setups.standard"), detail: said("output.setups.standard.detail"), chosen: setups.chosen == nil) {
+                library.chooseOutputSetup(nil)
+            }
+            ForEach(setups.names, id: \.self) { name in
+                setupChoice(name, detail: nil, chosen: setups.chosen == name) { library.chooseOutputSetup(name) }
+            }
+            TextField("output.setups.name", text: $typed)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+            Button("output.setups.save") {
+                library.saveOutputSetup(typed, roomCorrection: library.features.room.on)
+                typed = ""
+            }
+            .disabled(blank)
+            if let chosen = setups.chosen {
+                Button("output.setups.rename") {
+                    library.renameOutputSetup(chosen, to: typed)
+                    typed = ""
+                }
+                .disabled(blank)
+                Button("output.setups.remove", role: .destructive) { removing = chosen }
+            }
+        } header: {
+            Text(said("output.setups", route.name))
+        } footer: {
+            Text("output.setups.footer")
+        }
+        .confirmationDialog(
+            said("output.setups.remove.title", removing ?? ""),
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("output.setups.remove", role: .destructive) {
+                if let removing { library.forgetOutputSetup(removing) }
+                removing = nil
+            }
+        } message: {
+            Text("output.setups.remove.message")
+        }
+    }
+
+    private func setupChoice(_ title: String, detail: String?, chosen: Bool, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(title)
+                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if chosen { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 

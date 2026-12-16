@@ -128,9 +128,11 @@ impl ActiveStream {
 
     fn reshape(&mut self, request: &StreamRequest, source: Box<dyn AudioSource>) -> Reshaped {
         self.handing.let_go_of_the_spent();
+
         if let Some(because) = self.refuses(request) {
             return Reshaped::Refused { source, because };
         }
+
         if self.drain_asked {
             if !self.drained.get() {
                 return Reshaped::Refused {
@@ -138,6 +140,7 @@ impl ActiveStream {
                     because: Unreshapable::StillDraining,
                 };
             }
+
             if let Err(error) = self.opened.stream.set_active(true) {
                 tracing::debug!(%error, "the graph would not stop the stream's drain");
                 return Reshaped::Refused {
@@ -145,6 +148,7 @@ impl ActiveStream {
                     because: Unreshapable::DrainUnstopped,
                 };
             }
+
             self.drain_asked = false;
             self.drained.set(false);
         }
@@ -176,6 +180,7 @@ impl ActiveStream {
 
             self.taking.store(settled.took(asked));
             self.asked.set(asked);
+
             if let Err(error) = self.opened.stream.update_params(&mut params) {
                 tracing::debug!(%error, "the graph would not take the stream's new formats");
                 self.taking.store(settled.took(was));
@@ -195,6 +200,7 @@ impl ActiveStream {
                 because: Unreshapable::StillHandingOver,
             };
         }
+
         self.request = request.clone();
         Reshaped::Kept
     }
@@ -226,6 +232,7 @@ impl<D> Drop for Opened<D> {
         if let Err(error) = self.stream.disconnect() {
             tracing::debug!(%error, "the graph would not disconnect a stream let go of");
         }
+
         drop(self.listener.take());
     }
 }
@@ -290,28 +297,56 @@ struct OpenRequest {
     awaiting: Awaiting,
 }
 
-#[derive(Clone, Default)]
-struct Awaiting(Arc<AtomicU8>);
+#[derive(Clone)]
+struct Awaiting {
+    settled: Arc<AtomicU8>,
+    until: Option<Instant>,
+}
 
 impl Awaiting {
     const WAITED_ON: u8 = 0;
     const KEPT: u8 = 1;
     const GIVEN_UP: u8 = 2;
 
+    fn within(within: Duration) -> Self {
+        Self {
+            settled: Arc::new(AtomicU8::new(Self::WAITED_ON)),
+            until: Instant::now().checked_add(within),
+        }
+    }
+
     fn kept(&self) -> bool {
-        self.settle(Self::KEPT)
+        !self.given_up_for_want_of_time() && self.settle(Self::KEPT)
     }
 
     fn given_up(&self) -> bool {
-        self.settle(Self::GIVEN_UP)
+        self.settle(Self::GIVEN_UP) || self.is_given_up()
     }
 
     fn is_given_up(&self) -> bool {
-        self.0.load(Ordering::Acquire) == Self::GIVEN_UP
+        self.settled.load(Ordering::Acquire) == Self::GIVEN_UP
+    }
+
+    fn no_longer_waited_on(&self) -> bool {
+        self.is_given_up() || self.given_up_for_want_of_time()
+    }
+
+    fn given_up_for_want_of_time(&self) -> bool {
+        self.until.is_some_and(|until| Instant::now() >= until) && self.given_up()
+    }
+
+    fn answer(
+        &self,
+        outcome: &Receiver<Result<()>>,
+    ) -> std::result::Result<Result<()>, RecvTimeoutError> {
+        match self.until {
+            Some(until) => outcome.recv_deadline(until),
+            None => outcome.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        }
     }
 
     fn settle(&self, into: u8) -> bool {
-        self.0
+        self.settled
             .compare_exchange(Self::WAITED_ON, into, Ordering::AcqRel, Ordering::Acquire)
             .is_ok()
     }
@@ -407,6 +442,7 @@ impl SinkRecord {
         if was.is_none_or(|was| was == serial) {
             return false;
         }
+
         self.formats.clear();
         true
     }
@@ -417,6 +453,7 @@ impl SinkRecord {
         if was.is_none_or(|was| was == serial) {
             return false;
         }
+
         self.running_at = None;
         true
     }
@@ -487,6 +524,7 @@ impl Discovered {
                     moved = DefaultSink::Moved;
                 }
             }
+
             return moved;
         };
         self.heard_key(key, value)
@@ -497,18 +535,22 @@ impl Discovered {
             ALLOWED_RATES => {
                 self.allowed_rates = value.map(parse_allowed_rates).unwrap_or_default()
             }
+
             CLOCK_RATE => self.clock_rate = value.and_then(parse_rate),
             FORCED_RATE => self.forced_rate = value.and_then(parse_rate),
             DEFAULT_SOURCE => self.default_source = value.and_then(parse_default_sink),
+
             DEFAULT_SINK => {
                 let named = value.and_then(parse_default_sink);
 
                 if named == self.default_sink {
                     return DefaultSink::Stayed;
                 }
+
                 self.default_sink = named;
                 return DefaultSink::Moved;
             }
+
             _ => {}
         }
         DefaultSink::Stayed
@@ -657,7 +699,7 @@ impl Survey {
         let (events, incoming) = bounded(256);
         let clock = Arc::new(StreamClock::default());
         let (reply, outcome) = bounded(1);
-        let awaiting = Awaiting::default();
+        let awaiting = Awaiting::within(STREAM_OPENED_WITHIN);
         let stream = self.keys.next();
 
         self.commands
@@ -675,14 +717,7 @@ impl Survey {
             })))
             .map_err(|_| Error::LoopStopped)?;
 
-        match outcome.recv_timeout(STREAM_OPENED_WITHIN) {
-            Ok(opened) => opened?,
-            Err(RecvTimeoutError::Disconnected) => return Err(Error::LoopStopped),
-            Err(RecvTimeoutError::Timeout) if awaiting.given_up() => {
-                return Err(self.unanswered_open());
-            }
-            Err(RecvTimeoutError::Timeout) => outcome.recv().map_err(|_| Error::LoopStopped)??,
-        }
+        self.answer_to(&awaiting, &outcome)?;
 
         let steering = Steering {
             stream,
@@ -713,6 +748,20 @@ impl Survey {
             Error::LoopStopped
         } else {
             Error::Disconnected
+        }
+    }
+
+    fn answer_to(&self, awaiting: &Awaiting, outcome: &Receiver<Result<()>>) -> Result<()> {
+        match awaiting.answer(outcome) {
+            Ok(opened) => opened,
+
+            Err(RecvTimeoutError::Disconnected) if awaiting.is_given_up() => {
+                Err(self.unanswered_open())
+            }
+
+            Err(RecvTimeoutError::Disconnected) => Err(Error::LoopStopped),
+            Err(RecvTimeoutError::Timeout) if awaiting.given_up() => Err(self.unanswered_open()),
+            Err(RecvTimeoutError::Timeout) => outcome.recv().map_err(|_| Error::LoopStopped)?,
         }
     }
 
@@ -781,16 +830,19 @@ impl PipeWire {
                 thread: Some(thread),
                 changes,
             }),
+
             Ok(Err(error)) => {
                 let _ = thread.join();
 
                 Err(error)
             }
+
             Err(RecvTimeoutError::Disconnected) => {
                 let _ = thread.join();
 
                 Err(Error::LoopStopped)
             }
+
             Err(RecvTimeoutError::Timeout) => {
                 let _ = commands.send(Request::Shutdown);
 
@@ -837,7 +889,7 @@ impl PipeWire {
     ) -> Result<CaptureStream> {
         let (events, incoming) = bounded(64);
         let (reply, outcome) = bounded(1);
-        let awaiting = Awaiting::default();
+        let awaiting = Awaiting::within(within);
         let stream = self.survey.keys.next();
 
         self.survey
@@ -852,14 +904,7 @@ impl PipeWire {
             })))
             .map_err(|_| Error::LoopStopped)?;
 
-        match outcome.recv_timeout(within) {
-            Ok(opened) => opened?,
-            Err(RecvTimeoutError::Disconnected) => return Err(Error::LoopStopped),
-            Err(RecvTimeoutError::Timeout) if awaiting.given_up() => {
-                return Err(self.survey.unanswered_open());
-            }
-            Err(RecvTimeoutError::Timeout) => outcome.recv().map_err(|_| Error::LoopStopped)??,
-        }
+        self.survey.answer_to(&awaiting, &outcome)?;
 
         let control = self.survey.commands.clone();
         Ok(CaptureStream::new(
@@ -912,6 +957,7 @@ impl PipeWire {
 impl Drop for PipeWire {
     fn drop(&mut self) {
         let _ = self.survey.commands.send(Request::Shutdown);
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -998,6 +1044,7 @@ fn run(
             connected.store(true, Ordering::Release);
             Rc::new(RefCell::new(Some(graph)))
         }
+
         Err(error) => {
             tracing::warn!(%error, "no PipeWire daemon to reach yet; connecting once it is there");
             reaching.ask_again_later();
@@ -1031,6 +1078,7 @@ fn run(
                     Err(_) => drop(reply),
                 }
             }
+
             Request::Open(open) => {
                 let Some(core) = graph.borrow().as_ref().map(|held| held.core.clone()) else {
                     let _ = open.reply.send(Err(Error::Disconnected));
@@ -1040,6 +1088,7 @@ fn run(
 
                 open_stream(&core, *open, &active);
             }
+
             Request::Reshape(reshape) => {
                 let ReshapeRequest {
                     stream,
@@ -1057,6 +1106,7 @@ fn run(
                 };
                 let _ = reply.send(reshaped);
             }
+
             Request::Capture(open) => {
                 let Some(core) = graph.borrow().as_ref().map(|held| held.core.clone()) else {
                     let _ = open.reply.send(Err(Error::Disconnected));
@@ -1066,16 +1116,19 @@ fn run(
 
                 open_capture(&core, *open, &heard);
             }
+
             Request::StopCapture(stream) => {
                 let stopped = heard.borrow_mut().remove(&stream);
 
                 drop(stopped);
             }
+
             Request::SetActive { stream, active: wanted } => {
                 if let Some(playing) = active.borrow().get(&stream) {
                     let _ = playing.stream().set_active(wanted);
                 }
             }
+
             Request::Turn { sink, setting } => {
                 let turning = reaching.shared.lock().route_turning(sink, setting);
                 let Some((device, turned)) = turning else {
@@ -1091,6 +1144,7 @@ fn run(
                     None => tracing::warn!(%sink, device, "the device under this sink has left the graph"),
                 }
             }
+
             Request::Drain(stream) => {
                 if let Some(playing) = active.borrow_mut().get_mut(&stream) {
                     let _ = playing.stream().flush(true);
@@ -1099,11 +1153,13 @@ fn run(
                     playing.drained.set(false);
                 }
             }
+
             Request::Close(stream) => {
                 let closed = active.borrow_mut().remove(&stream);
 
                 drop(closed);
             }
+
             Request::Heartbeat => {
                 for playing in active.borrow_mut().values_mut() {
                     playing.handing.let_go_of_the_spent();
@@ -1117,6 +1173,7 @@ fn run(
 
                 match beating.as_ref().map(Beat::heard) {
                     Some(Heard::Waiting) => return,
+
                     Some(Heard::Never) => {
                         beating.take();
                         tracing::warn!(
@@ -1127,6 +1184,7 @@ fn run(
                         lose_the_graph(&graph, &connected, &active, &heard, &reaching);
                         return;
                     }
+
                     Some(Heard::Answered) | None => {}
                 }
 
@@ -1134,6 +1192,7 @@ fn run(
                 let mut sequence = sequence.borrow_mut();
 
                 *sequence = sequence.wrapping_add(1);
+
                 if let Ok(seq) = core.sync(*sequence) {
                     pending.borrow_mut().push((seq.seq(), reply));
                     *beating = Some(Beat {
@@ -1142,10 +1201,12 @@ fn run(
                     });
                 }
             }
+
             Request::Lost => {
                 beat.borrow_mut().take();
                 lose_the_graph(&graph, &connected, &active, &heard, &reaching);
             }
+
             Request::Reconnect => {
                 if graph.borrow().is_some() {
                     return;
@@ -1156,15 +1217,18 @@ fn run(
                         connected.store(true, Ordering::Release);
                         tracing::info!("reconnected to the PipeWire daemon");
                     }
+
                     Err(error) => {
                         tracing::debug!(%error, "the PipeWire daemon is not back yet");
                         reaching.ask_again_later();
                     }
                 }
             }
+
             Request::Shutdown => {
                 active.borrow_mut().clear();
                 heard.borrow_mut().clear();
+
                 if let Some(mainloop) = mainloop.upgrade() {
                     mainloop.quit();
                 }
@@ -1233,9 +1297,11 @@ impl Beat {
     fn heard(&self) -> Heard {
         match self.answer.try_recv() {
             Ok(()) | Err(TryRecvError::Disconnected) => Heard::Answered,
+
             Err(TryRecvError::Empty) if self.sent.elapsed() < DAEMON_ANSWERS_WITHIN => {
                 Heard::Waiting
             }
+
             Err(TryRecvError::Empty) => Heard::Never,
         }
     }
@@ -1294,6 +1360,7 @@ impl Reaching {
                     if id != CORE_ID {
                         return;
                     }
+
                     pending.borrow_mut().retain(|(wanted, reply)| {
                         if *wanted == seq.seq() {
                             let _ = reply.send(());
@@ -1308,6 +1375,7 @@ impl Reaching {
                 let commands = self.commands.clone();
                 move |id, _seq, res, message| {
                     tracing::debug!(id, res, message, "the PipeWire core reported an error");
+
                     if id == CORE_ID && is_a_broken_connection(res) {
                         let _ = commands.send(Request::Lost);
                     }
@@ -1336,6 +1404,7 @@ impl Reaching {
 
     fn forget_the_graph(&self) {
         let forgotten = mem::take(&mut *self.shared.lock());
+
         for id in forgotten.sinks.keys() {
             let _ = self
                 .announce
@@ -1352,6 +1421,7 @@ impl Reaching {
 
                 let _ = commands.send(Request::Reconnect);
             });
+
         if let Err(error) = spawned {
             tracing::warn!(%error, "no thread could be started to reconnect to PipeWire from");
         }
@@ -1402,6 +1472,7 @@ fn watch_the_registry(
                         );
                         return;
                     }
+
                     if class.as_deref() != Some("Audio/Sink") {
                         return;
                     }
@@ -1469,15 +1540,18 @@ fn watch_the_registry(
                                         if !moved {
                                             continue;
                                         }
+
                                         if let Some(node) = nodes.borrow().get(&id) {
                                             node.proxy.enum_params(0, Some(param), 0, u32::MAX);
                                         }
                                     }
+
                                     if offered_moved || running_moved {
                                         let _ = announce
                                             .try_send(SinkChange::Reformatted(SinkId::new(id)));
                                     }
                                 }
+
                                 if !info.change_mask().contains(NodeChangeMask::PROPS) {
                                     return;
                                 }
@@ -1486,6 +1560,7 @@ fn watch_the_registry(
                                     .props()
                                     .and_then(|props| props.get(CARD_PROFILE_DEVICE))
                                     .and_then(|seat| seat.parse().ok());
+
                                 if let Some(record) = shared.lock().sinks.get_mut(&id) {
                                     record.seat = seat;
                                 }
@@ -1501,8 +1576,10 @@ fn watch_the_registry(
                                     if let Some(record) = shared.lock().sinks.get_mut(&id) {
                                         record.running_at = running_rate(param);
                                     }
+
                                     return;
                                 }
+
                                 if param_type != ParamType::EnumFormat {
                                     return;
                                 }
@@ -1526,6 +1603,7 @@ fn watch_the_registry(
                                     layouts,
                                 } = advertised;
                                 let mut state = shared.lock();
+
                                 if let Some(record) = state.sinks.get_mut(&id) {
                                     record.formats.insert(
                                         index,
@@ -1552,10 +1630,12 @@ fn watch_the_registry(
 
                     let _ = announce.try_send(SinkChange::Added(SinkId::new(global.id)));
                 }
+
                 ObjectType::Device => {
                     if node_property(global, *keys::DEVICE_API).is_none() {
                         return;
                     }
+
                     shared.lock().driven.insert(global.id);
 
                     let Ok(device) = registry.bind::<Device, _>(global) else {
@@ -1570,6 +1650,7 @@ fn watch_the_registry(
                                 if !info.change_mask().contains(DeviceChangeMask::PARAMS) {
                                     return;
                                 }
+
                                 if let Some(device) = devices.borrow().get(&id) {
                                     device.proxy.enum_params(
                                         0,
@@ -1609,6 +1690,7 @@ fn watch_the_registry(
                                             let _ = announce.try_send(SinkChange::Switched(sink));
                                         }
                                     }
+
                                     return;
                                 }
 
@@ -1625,6 +1707,7 @@ fn watch_the_registry(
                                 let Some(seats) = turned else {
                                     return;
                                 };
+
                                 for sink in state.sinks_seated_on(id, &seats) {
                                     let _ = announce.try_send(SinkChange::Turned(sink));
                                 }
@@ -1644,6 +1727,7 @@ fn watch_the_registry(
                         .borrow_mut()
                         .insert(global.id, Listened::new(device, listener));
                 }
+
                 ObjectType::Metadata => {
                     let held = match node_property(global, METADATA_NAME).as_deref() {
                         Some("settings") => HeldIn::Settings,
@@ -1674,6 +1758,7 @@ fn watch_the_registry(
                         .borrow_mut()
                         .insert(global.id, (Listened::new(metadata, listener), held));
                 }
+
                 _ => {}
             }
         })
@@ -1699,6 +1784,7 @@ fn watch_the_registry(
                 state.profiles.remove(&id);
                 state.ports.remove(&id);
                 devices.borrow_mut().remove(&id);
+
                 if state.sinks.remove(&id).is_some() {
                     drop(state);
                     nodes.borrow_mut().remove(&id);
@@ -1715,6 +1801,7 @@ fn turn_the_route(device: &Device, turned: &RouteChange) {
         PodSerializer::serialize(std::io::Cursor::new(Vec::new()), &route_change(turned));
     let bytes = match serialized {
         Ok((cursor, _)) => cursor.into_inner(),
+
         Err(error) => {
             tracing::warn!(%error, "the route's volume could not be written as a POD");
             return;
@@ -1739,6 +1826,7 @@ fn format_pod(spec: StreamSpec, word: WireWord, id: u32) -> Result<Vec<u8>> {
     for (slot, channel) in position.iter_mut().zip(spa_position(spec.channels)) {
         *slot = channel;
     }
+
     info.set_position(position);
 
     pod_of(info, id)
@@ -1772,7 +1860,7 @@ fn open_stream(core: &pipewire::core::CoreRc, open: OpenRequest, active: &Playin
         awaiting,
     } = open;
 
-    if awaiting.is_given_up() {
+    if awaiting.no_longer_waited_on() {
         return;
     }
 
@@ -1782,11 +1870,13 @@ fn open_stream(core: &pipewire::core::CoreRc, open: OpenRequest, active: &Playin
 
             let _ = reply.send(Ok(()));
         }
+
         Ok(abandoned) => {
             tracing::debug!("a stream opened after its asker gave up waiting is closed");
 
             drop(abandoned);
         }
+
         Err(error) => {
             let _ = reply.send(Err(error));
         }
@@ -1803,7 +1893,7 @@ fn open_capture(core: &pipewire::core::CoreRc, open: CaptureOpen, heard: &Hearin
         awaiting,
     } = open;
 
-    if awaiting.is_given_up() {
+    if awaiting.no_longer_waited_on() {
         return;
     }
 
@@ -1813,11 +1903,13 @@ fn open_capture(core: &pipewire::core::CoreRc, open: CaptureOpen, heard: &Hearin
 
             let _ = reply.send(Ok(()));
         }
+
         Ok(abandoned) => {
             tracing::debug!("a capture opened after its asker gave up waiting is closed");
 
             drop(abandoned);
         }
+
         Err(error) => {
             let _ = reply.send(Err(error));
         }
@@ -1851,11 +1943,14 @@ fn build_stream(
     if let Some(target) = target {
         properties.insert(*keys::TARGET_OBJECT, target.as_str());
     }
+
     if request.force_graph_rate {
         properties.insert(*keys::NODE_RATE, format!("1/{}", spec.rate.hz()));
     }
+
     match request.latency {
         LatencyRequest::Auto => {}
+
         LatencyRequest::Duration(duration) => {
             let frames = (duration.as_secs_f64() * f64::from(spec.rate.hz())).round() as u64;
 
@@ -1917,11 +2012,13 @@ fn build_stream(
 
                     let _ = events.try_send(taken.changed());
                 }
+
                 sys::SPA_PARAM_Props => {
                     if let Some(heard) = param.and_then(|param| levels.absorb(param)) {
                         let _ = events.try_send(StreamEvent::VolumeChanged(heard));
                     }
                 }
+
                 _ => {}
             }
         })
@@ -1942,6 +2039,7 @@ fn build_stream(
     if request.realtime {
         flags |= StreamFlags::RT_PROCESS;
     }
+
     if request.no_convert {
         flags |= StreamFlags::NO_CONVERT;
     }
@@ -1991,10 +2089,12 @@ fn build_capture_stream(
     match &request.from {
         Capturing::Desktop { sink } => {
             properties.insert(*keys::STREAM_CAPTURE_SINK, "true");
+
             if let Some(sink) = sink {
                 properties.insert(*keys::TARGET_OBJECT, sink.as_str());
             }
         }
+
         Capturing::Microphone { source } => {
             if let Some(source) = source {
                 properties.insert(*keys::TARGET_OBJECT, source.as_str());
@@ -2022,6 +2122,7 @@ fn build_capture_stream(
                 if id != sys::SPA_PARAM_Format {
                     return;
                 }
+
                 if let Some(taken) = param.and_then(|param| negotiated(param, spec)) {
                     let _ = events.try_send(taken.changed());
                 }
@@ -2220,6 +2321,7 @@ mod tests {
         ]) {
             *slot = channel;
         }
+
         info.set_position(position);
 
         let six_oh = pod_of(info, sys::SPA_PARAM_Format).expect("a pod");
@@ -2235,6 +2337,7 @@ mod tests {
         for (slot, channel) in position.iter_mut().zip(sys::SPA_AUDIO_CHANNEL_AUX0..) {
             *slot = channel;
         }
+
         info.set_position(position);
 
         let auxiliary = pod_of(info, sys::SPA_PARAM_Format).expect("a pod");
@@ -2268,8 +2371,8 @@ mod tests {
 
     #[test]
     fn a_stream_its_asker_gave_up_on_is_not_kept_and_one_kept_is_still_waited_for() {
-        let abandoned = Awaiting::default();
-        let answered = Awaiting::default();
+        let abandoned = Awaiting::within(STREAM_OPENED_WITHIN);
+        let answered = Awaiting::within(STREAM_OPENED_WITHIN);
 
         assert!(abandoned.given_up());
         assert!(abandoned.is_given_up());
@@ -2278,6 +2381,36 @@ mod tests {
         assert!(answered.kept());
         assert!(!answered.given_up());
         assert!(!answered.is_given_up());
+    }
+
+    #[test]
+    fn an_ask_whose_time_has_run_out_is_given_up_before_anything_is_built_for_it() {
+        let ran_out = Awaiting::within(Duration::ZERO);
+        let never_runs_out = Awaiting::within(Duration::MAX);
+
+        assert!(ran_out.no_longer_waited_on());
+        assert!(!ran_out.kept());
+        assert!(ran_out.given_up());
+
+        assert!(!never_runs_out.no_longer_waited_on());
+        assert!(never_runs_out.kept());
+        assert!(!never_runs_out.no_longer_waited_on());
+    }
+
+    #[test]
+    fn an_ask_the_loop_gave_up_on_is_read_as_unanswered_and_not_as_a_stopped_loop() {
+        let (reply, outcome) = bounded::<Result<()>>(1);
+        let ran_out = Awaiting::within(Duration::ZERO);
+
+        assert!(ran_out.no_longer_waited_on());
+
+        drop(reply);
+
+        assert!(matches!(
+            ran_out.answer(&outcome),
+            Err(RecvTimeoutError::Disconnected)
+        ));
+        assert!(ran_out.is_given_up());
     }
 
     #[test]
@@ -2296,6 +2429,7 @@ mod tests {
                 "errno {errno} was not taken as lost"
             );
         }
+
         for errno in [EINVAL, ENOENT, EBUSY] {
             assert!(
                 !is_a_broken_connection(-errno),

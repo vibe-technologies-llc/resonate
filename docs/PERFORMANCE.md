@@ -9,7 +9,7 @@ are in [ROADMAP.md](ROADMAP.md).
 
 ## Performance and scale
 - [L · blocked: gpui] Every frame the visualiser or lyrics pane asks for is a whole-window GPU
-  paint: gpui 0.2.2, the latest release, draws the scene whole; damage tracking open upstream (zed
+  paint: gpui 0.3.0, its repository's `main`, draws the scene whole; damage tracking open upstream (zed
   #62455)
 
 ## Device sync
@@ -29,9 +29,9 @@ are in [ROADMAP.md](ROADMAP.md).
   workers keep the same throughput as eight at three quarters of the memory (442 MB against 582 MB
   on sixteen songs), but a worker also waits on recognition, which was not measured (retried on a machine
   at a load of 35, where a throughput comparison between four and eight workers means nothing)
-- [M] `Bank`'s forward pass, and `Metered` with it, are what a pass's wall time waits for. The reading of the
-  settled rows is parted across the crew now (`analysis.md`), which took a bank's stage from about 330 to
-  220 ms of 60 s of stereo at 44.1 kHz and `band_figures` from 0.31 to 0.24 s; what stands beside it is the
+- [M] `Bank`'s forward pass, and `Metered` with it, are what a pass's wall time waits for. A chunk settles a
+  segment at a time with the reading beside it, the chunks of a call across the crew (`analysis.md`,
+  `settle_body`), so `band_figures` takes about 0.26 s of 60 s of stereo at 44.1 kHz; what stands beside it is the
   forward pass (143 ms of one thread, which cannot be parted in time), `Metered` (160 ms) and the two
   `Coinciding` stages (100 ms each), and a lossless study waits for its grids instead (the weighing stages, 430
   to 830 ms, are its longest lanes). Left: the forward pass across edge groups, the 28 edges being independent
@@ -45,12 +45,14 @@ are in [ROADMAP.md](ROADMAP.md).
   and left a loud one as it was: `analysis.md`, *Loudness*); a read that costs less per window, not a
   better skip, is what is left of it, and parting its tiles across the crew would want each tile's meter
   primed by the samples before it without moving a read
+- [S] `BandGains::of` takes about 100 ms for a chain refused what came together, mostly 114
+  complex inverse FFTs of 65 536 points: `realfft`'s real inverse would take them from about 31 ms
+  to 17 but rounds differently, so a bound could fall by a rounding and the bit-for-bit check of
+  the factors would no longer hold, unless a margin of the rounding is added to every factor; the
+  phones' *Fit the preamp* was not timed on a phone
 - [S] `excerpt` walks on one thread: its decode is the 14 to 20 ms of it (20 s of 16/44.1 stereo FLAC) and
   the mono mix is two multiply-adds a frame, so handing slabs to another thread, as `peak_through` and `print`
   do now (`analysis.md`), could hide only the mix; not built
-- [S] The band splitter's buffers sit outside the queue's 8 MiB bound: about 224 bytes a frame for
-  1.7 s of each channel (`crates/resonate-analysis/src/split.rs:424-496`), about 440 MB for a 5.1
-  file at 192 kHz
 
 ## Later: DSP
 - [M] The resampler's Very high is level with SoXR VHQ at 2:1, not ahead (`docs/RESAMPLING.md`: 0.039 % of a
@@ -64,3 +66,9 @@ are in [ROADMAP.md](ROADMAP.md).
   48 kHz, `docs/RESAMPLING.md`'s *Deeper windows*): the overlap is a larger share of a block whose steep hop
   was held for latency. A hop swept again for each, or a hop of its own for each phase, since a shaped
   phase's latency moved both ways with the kernels (High minimum 57.89 ms for 34.60 ms at 192 to 48 kHz)
+
+## Later: Build
+- [L] An item added to `resonate-ui` costs about 26 CPU seconds to build again at `opt-level` 0 and 1
+  alike, so not code generation: its 158 000 lines are one crate, which every edit to the window
+  checks again and links into the binary. Panes split into crates of their own over the shell's
+  types would let an edit to one rebuild that pane alone

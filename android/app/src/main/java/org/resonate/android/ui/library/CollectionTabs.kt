@@ -47,7 +47,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
 import org.resonate.android.TogetherWords
+import org.resonate.android.nativecore.AlbumHit
+import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.CollectionOrder
+import org.resonate.android.nativecore.ListeningParty
+import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.SharedPlaylist
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.ArtistPortrait
 import org.resonate.android.ui.components.CollectionRow
@@ -57,6 +62,7 @@ import org.resonate.android.ui.components.ShortcutPair
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.bleeding
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.together.rememberPasteALink
 import org.resonate.android.words
@@ -115,14 +121,47 @@ private fun SortHeader(
     }
 }
 
+data class AlbumsState(
+    val albums: Loaded<List<AlbumHit>>,
+    val order: CollectionOrder,
+    val count: Int = albums.valueOrNull()?.size ?: 0,
+)
+
+interface AlbumsPresses {
+    fun retryAlbums()
+
+    fun orderAlbums(order: CollectionOrder)
+
+    fun openAlbum(album: AlbumHit)
+}
+
+private class ModelAlbumsPresses(
+    private val model: LibraryViewModel,
+    private val navigator: Navigator,
+) : AlbumsPresses {
+    override fun retryAlbums() = model.albumsRetry.again()
+
+    override fun orderAlbums(order: CollectionOrder) {
+        model.albumOrder.value = order
+    }
+
+    override fun openAlbum(album: AlbumHit) = navigator.open(album.screen)
+}
+
 @Composable
 fun AlbumsTab(model: LibraryViewModel, padding: PaddingValues) {
     val navigator = LocalNavigator.current
     val albums by model.albums.collectAsStateWithLifecycle()
     val order by model.albumOrder.collectAsStateWithLifecycle()
+    val presses = remember(model, navigator) { ModelAlbumsPresses(model, navigator) }
+    AlbumsShelf(AlbumsState(albums, order), padding, presses)
+}
+
+@Composable
+fun AlbumsShelf(state: AlbumsState, padding: PaddingValues, presses: AlbumsPresses) {
     val direction = LocalLayoutDirection.current
     val grid = rememberLazyGridState()
-    LoadedContent(albums, model.albumsRetry::again, Modifier.padding(padding)) { shown ->
+    LoadedContent(state.albums, presses::retryAlbums, Modifier.padding(padding)) { shown ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             state = grid,
@@ -138,18 +177,45 @@ fun AlbumsTab(model: LibraryViewModel, padding: PaddingValues) {
         ) {
             item("header", span = { GridItemSpan(maxLineSpan) }) {
                 SortHeader(
-                    pluralStringResource(R.plurals.count_albums, shown.size, shown.size),
-                    order,
+                    pluralStringResource(R.plurals.count_albums, state.count, state.count),
+                    state.order,
                     CollectionOrder.entries,
-                    { model.albumOrder.value = it },
+                    presses::orderAlbums,
                     inset = 0.dp,
                 )
             }
             items(shown, key = { it.key }) { album ->
-                AlbumCard(album, onClick = { navigator.open(album.screen) })
+                AlbumCard(album, onClick = { presses.openAlbum(album) })
             }
         }
     }
+}
+
+data class ArtistsState(
+    val artists: Loaded<List<ArtistHit>>,
+    val order: CollectionOrder,
+    val count: Int = artists.valueOrNull()?.size ?: 0,
+)
+
+interface ArtistsPresses {
+    fun retryArtists()
+
+    fun orderArtists(order: CollectionOrder)
+
+    fun openArtist(artist: ArtistHit)
+}
+
+private class ModelArtistsPresses(
+    private val model: LibraryViewModel,
+    private val navigator: Navigator,
+) : ArtistsPresses {
+    override fun retryArtists() = model.artistsRetry.again()
+
+    override fun orderArtists(order: CollectionOrder) {
+        model.artistOrder.value = order
+    }
+
+    override fun openArtist(artist: ArtistHit) = navigator.open(artist.screen)
 }
 
 @Composable
@@ -157,23 +223,29 @@ fun ArtistsTab(model: LibraryViewModel, padding: PaddingValues) {
     val navigator = LocalNavigator.current
     val artists by model.artists.collectAsStateWithLifecycle()
     val order by model.artistOrder.collectAsStateWithLifecycle()
+    val presses = remember(model, navigator) { ModelArtistsPresses(model, navigator) }
+    ArtistsShelf(ArtistsState(artists, order), padding, presses)
+}
+
+@Composable
+fun ArtistsShelf(state: ArtistsState, padding: PaddingValues, presses: ArtistsPresses) {
     val list = rememberLazyListState()
-    LoadedContent(artists, model.artistsRetry::again, Modifier.padding(padding)) { shown ->
+    LoadedContent(state.artists, presses::retryArtists, Modifier.padding(padding)) { shown ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxSize().testTag("artists")) {
                 item("header") {
                     SortHeader(
-                        pluralStringResource(R.plurals.count_artists, shown.size, shown.size),
-                        order,
+                        pluralStringResource(R.plurals.count_artists, state.count, state.count),
+                        state.order,
                         artistOrders,
-                        { model.artistOrder.value = it },
+                        presses::orderArtists,
                     )
                 }
                 items(shown, key = { "artist:${it.name}" }) { artist ->
                     CollectionRow(
                         title = artist.shownName,
                         supporting = artist.summary,
-                        onClick = { navigator.open(artist.screen) },
+                        onClick = { presses.openArtist(artist) },
                         leading = { ArtistPortrait(artist.artworkTrack, Sizes.rowArt) },
                     )
                 }
@@ -181,6 +253,36 @@ fun ArtistsTab(model: LibraryViewModel, padding: PaddingValues) {
             FastScroller(list, shown.size, Modifier.align(Alignment.TopEnd).padding(padding))
         }
     }
+}
+
+data class PlaylistsState(
+    val playlists: List<MusicPlaylist>,
+    val favourites: Int,
+    val sharedLists: List<SharedPlaylist>,
+    val party: ListeningParty?,
+)
+
+interface PlaylistsPresses {
+    fun openFavourites()
+
+    fun openParty()
+
+    fun pasteALink()
+
+    fun openPlaylist(playlist: MusicPlaylist)
+}
+
+private class ModelPlaylistsPresses(
+    private val navigator: Navigator,
+    private val paste: () -> Unit,
+) : PlaylistsPresses {
+    override fun openFavourites() = navigator.open(Screen.Favourites)
+
+    override fun openParty() = navigator.open(Screen.Party)
+
+    override fun pasteALink() = paste()
+
+    override fun openPlaylist(playlist: MusicPlaylist) = navigator.open(playlist.screen)
 }
 
 @Composable
@@ -192,9 +294,15 @@ fun PlaylistsTab(model: LibraryViewModel, padding: PaddingValues) {
     val sharedLists by model.sharedLists.collectAsStateWithLifecycle()
     val party by resonate.features.together.party.collectAsStateWithLifecycle()
     val paste = rememberPasteALink()
+    val presses = remember(navigator, paste) { ModelPlaylistsPresses(navigator, paste) }
+    LaunchedEffect(Unit) { model.refreshPlaylists() }
+    PlaylistsShelf(PlaylistsState(playlists, favourites, sharedLists, party), padding, presses)
+}
+
+@Composable
+fun PlaylistsShelf(state: PlaylistsState, padding: PaddingValues, presses: PlaylistsPresses) {
     val direction = LocalLayoutDirection.current
     val grid = rememberLazyGridState()
-    LaunchedEffect(Unit) { model.refreshPlaylists() }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         state = grid,
@@ -215,8 +323,8 @@ fun PlaylistsTab(model: LibraryViewModel, padding: PaddingValues) {
                     Shortcut(
                         icon = Icons.Rounded.Favorite,
                         title = stringResource(R.string.library_favourites),
-                        detail = pluralStringResource(R.plurals.count_songs, favourites, favourites),
-                        onClick = { navigator.open(Screen.Favourites) },
+                        detail = pluralStringResource(R.plurals.count_songs, state.favourites, state.favourites),
+                        onClick = presses::openFavourites,
                         modifier = modifier.testTag("favourites"),
                     )
                 },
@@ -225,9 +333,9 @@ fun PlaylistsTab(model: LibraryViewModel, padding: PaddingValues) {
                         icon = Icons.Rounded.Groups,
                         title = stringResource(R.string.library_party),
                         detail =
-                            party?.let { TogetherWords.partyLine(words(), it) }
+                            state.party?.let { TogetherWords.partyLine(words(), it) }
                                 ?: stringResource(R.string.library_listen_together),
-                        onClick = { navigator.open(Screen.Party) },
+                        onClick = presses::openParty,
                         modifier = modifier.testTag("listening-party"),
                     )
                 },
@@ -237,11 +345,11 @@ fun PlaylistsTab(model: LibraryViewModel, padding: PaddingValues) {
             SectionHeader(
                 stringResource(R.string.library_your_playlists),
                 action = stringResource(R.string.library_paste_a_link),
-                onAction = paste,
+                onAction = presses::pasteALink,
                 modifier = Modifier.bleeding(Sizes.gutter).testTag("playlists-heading"),
             )
         }
-        if (playlists.isEmpty()) {
+        if (state.playlists.isEmpty()) {
             item("none", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyCollection(
                     title = stringResource(R.string.library_no_playlists),
@@ -250,14 +358,14 @@ fun PlaylistsTab(model: LibraryViewModel, padding: PaddingValues) {
                 )
             }
         }
-        items(playlists, key = { "playlist:${it.id}" }) { playlist ->
+        items(state.playlists, key = { "playlist:${it.id}" }) { playlist ->
             PlaylistCard(
                 playlist,
-                onClick = { navigator.open(playlist.screen) },
+                onClick = { presses.openPlaylist(playlist) },
                 badge =
                     TogetherWords.badge(
                         words(),
-                        sharedLists.firstOrNull { it.playlist == playlist.id },
+                        state.sharedLists.firstOrNull { it.playlist == playlist.id },
                         playlist.followed,
                     ),
             )

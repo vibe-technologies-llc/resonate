@@ -12,7 +12,7 @@ brought-so-far = { $credited ->
 brought-in = { $credited ->
     [one] { $credited } écoute importée
    *[other] { $credited } écoutes importées
-} de { $service } : { $held ->
+} de { $service } : { $held ->
     [one] { $held } figurait déjà dans le catalogue
    *[other] { $held } figuraient déjà dans le catalogue
 }, et { $unmatched ->
@@ -22,7 +22,7 @@ brought-in = { $credited ->
 brought-in-from-file = { $credited ->
     [one] { $credited } écoute importée
    *[other] { $credited } écoutes importées
-} de { $file } : { $held ->
+} de { $file } : { $held ->
     [one] { $held } figurait déjà dans le catalogue
    *[other] { $held } figuraient déjà dans le catalogue
 }, et { $unmatched ->

@@ -10,7 +10,7 @@ use resonate_engine::{
 };
 use resonate_eq::Binding;
 use resonate_library::{HistoryKept, Library, ListeningService};
-use resonate_ui::{Setting, SettingChange, Settings};
+use resonate_ui::{ChordSpelling, KeyAction, Setting, SettingChange, Settings};
 use toml_edit::{Array, Value};
 
 #[cfg(feature = "online")]
@@ -22,6 +22,8 @@ use crate::{
     metered,
     vocabulary::Meaning,
 };
+
+mod setups;
 
 const MILLIBELS_PER_DECIBEL: f64 = 100.0;
 
@@ -63,6 +65,7 @@ impl File {
 
         match config::load(Some(&self.path)) {
             Ok(read) => *held = read,
+
             Err(error) => {
                 tracing::warn!(%error, "the settings file would not read again after a write; the last read stands")
             }
@@ -93,9 +96,11 @@ fn signs_out_of(change: &SettingChange) -> Option<ListeningService> {
         SettingChange::Store(Setting::ListenbrainzToken(token)) if token.trim().is_empty() => {
             Some(ListeningService::ListenBrainz)
         }
+
         SettingChange::Store(Setting::LastfmSession(session)) if session.trim().is_empty() => {
             Some(ListeningService::LastFm)
         }
+
         SettingChange::Forget(ConfigKey::ListenbrainzToken) => Some(ListeningService::ListenBrainz),
         SettingChange::Forget(ConfigKey::LastfmSession) => Some(ListeningService::LastFm),
         _ => None,
@@ -120,6 +125,7 @@ fn bound(
             sink.as_str(),
             config::written(binding),
         ),
+
         None => {
             editing.clear_in_table(ConfigKey::EqualiserFor, sink.as_str());
             Ok(())
@@ -139,6 +145,7 @@ fn preferred(
         Some(measurer) => {
             editing.store_in_table(ConfigKey::EqualiserMeasurerFor, sink.as_str(), measurer)
         }
+
         None => {
             editing.clear_in_table(ConfigKey::EqualiserMeasurerFor, sink.as_str());
             Ok(())
@@ -153,8 +160,28 @@ fn learnt(editing: &mut Editing<'_>, sink: &NodeName, plays: Option<&Plays>) -> 
             sink.as_str(),
             config::learnt_written(plays),
         ),
+
         None => {
             editing.clear_in_table(ConfigKey::FormatsLearntFor, sink.as_str());
+            Ok(())
+        }
+    }
+}
+
+fn rebound(
+    editing: &mut Editing<'_>,
+    action: KeyAction,
+    chords: Option<&[ChordSpelling]>,
+) -> crate::Result<()> {
+    match chords {
+        Some(chords) => editing.store_in_table(
+            ConfigKey::Keys,
+            action.as_str(),
+            chords.iter().map(ChordSpelling::as_str).collect::<Array>(),
+        ),
+
+        None => {
+            editing.clear_in_table(ConfigKey::Keys, action.as_str());
             Ok(())
         }
     }
@@ -171,11 +198,13 @@ impl Settings for File {
             for change in changes {
                 let applied = match change {
                     SettingChange::Store(setting) => stored(editing, setting),
+
                     SettingChange::Forget(key) => {
                         forgotten(editing, *key);
                         Ok(())
                     }
                 };
+
                 if let Err(error) = applied {
                     refused.get_or_insert(error);
                 }
@@ -189,32 +218,39 @@ impl Settings for File {
         }
 
         self.signed_out(changes);
+
         for change in changes {
             match change {
                 #[cfg(feature = "online")]
                 SettingChange::Store(Setting::Switched(Switch::Online, on)) => {
                     online::reach(&self.reread(), *on);
                 }
+
                 #[cfg(feature = "online")]
                 SettingChange::Forget(ConfigKey::Online) => {
                     online::reach(&self.reread(), ConfigKey::Online.switched(None));
                 }
+
                 #[cfg(feature = "online")]
                 SettingChange::Store(Setting::Switched(Switch::EnrichOnMetered, allowed)) => {
                     metered::allow_lookups(*allowed);
                 }
+
                 #[cfg(feature = "online")]
                 SettingChange::Forget(ConfigKey::EnrichOnMetered) => {
                     metered::allow_lookups(ConfigKey::EnrichOnMetered.switched(None));
                 }
+
                 #[cfg(feature = "online")]
                 SettingChange::Store(Setting::Switched(Switch::MusicbrainzMirror, mirrors)) => {
                     crate::musicbrainz::follow(&self.reread(), *mirrors);
                 }
+
                 #[cfg(feature = "online")]
                 SettingChange::Store(Setting::MusicbrainzReplicationToken(_)) => {
                     crate::musicbrainz::follow_the_changes(&self.reread());
                 }
+
                 #[cfg(feature = "online")]
                 SettingChange::Forget(ConfigKey::MusicbrainzMirror) => {
                     crate::musicbrainz::follow(
@@ -222,12 +258,15 @@ impl Settings for File {
                         ConfigKey::MusicbrainzMirror.switched(None),
                     );
                 }
+
                 SettingChange::Store(Setting::Switched(Switch::DownloadOnMetered, allowed)) => {
                     metered::allow_downloads(*allowed);
                 }
+
                 SettingChange::Forget(ConfigKey::DownloadOnMetered) => {
                     metered::allow_downloads(ConfigKey::DownloadOnMetered.switched(None));
                 }
+
                 _ => {}
             }
         }
@@ -247,9 +286,19 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::EqualiserMeasurerFor { sink, measurer } => {
             return written_as_a_binding(setting, preferred(editing, sink, measurer.as_deref()));
         }
+
         Setting::FormatsLearntFor { sink, plays } => {
             return written_as_a_binding(setting, learnt(editing, sink, plays.as_ref()));
         }
+
+        Setting::KeysFor { action, chords } => {
+            return written_as_a_binding(setting, rebound(editing, *action, chords.as_deref()));
+        }
+
+        Setting::OutputSetupsFor { sink, setups } => {
+            return written_as_a_binding(setting, setups::put(editing, sink, setups));
+        }
+
         Setting::EqualiserMeasurer(measurer) => given_or_cleared(measurer.as_deref().unwrap_or("")),
         Setting::EqualiserProfile(binding) => binding.as_ref().map(config::written),
         Setting::Sink(name) => name.as_ref().map(|name| name.as_str().into()),
@@ -258,6 +307,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TruePeak(guarded) => Some((*guarded).into()),
         Setting::Restoration(restoration) => Some(restoration.as_str().into()),
         Setting::Crossfeed(crossfeed) => Some(crossfeed.as_str().into()),
+        Setting::ChannelFold(fold) => Some(fold.as_str().into()),
         Setting::Dither(dither) => Some(dither_text(*dither).into()),
         Setting::NoiseShaping(shaping) => Some(shaping_text(*shaping).into()),
         Setting::ReplayGain(mode) => Some(replay_gain_text(*mode).into()),
@@ -269,23 +319,30 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::DeviceVolume(handed) => Some((*handed).into()),
         Setting::ForceGraphRate(forced) => Some((*forced).into()),
         Setting::BluetoothWake(on) => Some((*on).into()),
+
         Setting::BluetoothLead(lead) => {
             let millis = i64::try_from(lead.as_millis())
                 .map_err(|_| resonate_ui::Error::SettingNotStored { key: setting.key() })?;
             Some(millis.into())
         }
+
         Setting::BluetoothAwake(awake) => {
             let seconds = i64::try_from(awake.as_secs())
                 .map_err(|_| resonate_ui::Error::SettingNotStored { key: setting.key() })?;
             Some(seconds.into())
         }
+
         Setting::Buffer(held) => {
             let millis = i64::try_from(held.as_millis())
                 .map_err(|_| resonate_ui::Error::SettingNotStored { key: setting.key() })?;
             Some(millis.into())
         }
+
         Setting::Switched(_, on) => Some((*on).into()),
         Setting::Volume(volume) => Some(as_typed(volume.get()).into()),
+        Setting::Speed(speed) => Some(speed.rate().into()),
+        Setting::SpeedPitch(pitch) => Some(pitch.as_str().into()),
+        Setting::SingAlong(on) => Some((*on).into()),
         Setting::Theme(theme) => Some(theme.as_str().into()),
         Setting::Accent(accent) => accent.map(|accent| accent.as_str().into()),
         Setting::TextSize(size) => Some(size.as_str().into()),
@@ -294,37 +351,46 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::FollowDesktopScheme(follows) => Some((*follows).into()),
         Setting::FollowDesktopTextSize(follows) => Some((*follows).into()),
         Setting::SkipUnderRepeat(skip) => Some((*skip == SkipUnderRepeat::RepeatsTheQueue).into()),
+
         Setting::PreviousRestarts(previous) => {
             Some((*previous == PreviousRestarts::RestartsTheTrack).into())
         }
+
         Setting::ShuffleStyle(style) => Some(style.as_str().into()),
         Setting::RecompressTo(ceiling) => Some(ceiling.as_str().into()),
         Setting::ShuffleSpreadsArtists(spreads) => Some((*spreads).into()),
         Setting::ShuffleSpreadsAlbums(spreads) => Some((*spreads).into()),
         Setting::ShuffleFreshFirst(fresh) => Some((*fresh).into()),
+
         Setting::AcoustidKey(key) => {
             let key = key.trim();
             (!key.is_empty()).then(|| key.into())
         }
+
         Setting::MusicbrainzReplicationToken(token) => {
             let token = token.trim();
             (!token.is_empty()).then(|| token.into())
         }
+
         Setting::AuddToken(token) => {
             let token = token.trim();
             (!token.is_empty()).then(|| token.into())
         }
+
         Setting::ListenbrainzToken(token) => {
             let token = token.trim();
             (!token.is_empty()).then(|| token.into())
         }
+
         Setting::LastfmKey(key) => given_or_cleared(key),
         Setting::LastfmSecret(secret) => given_or_cleared(secret),
         Setting::LastfmSession(session) => given_or_cleared(session),
         Setting::ListenFrom(from) => Some(from.written().into()),
+
         Setting::ListenFor(length) => {
             Some(i64::try_from(length.as_secs()).unwrap_or(i64::MAX).into())
         }
+
         Setting::FlacAbove96kFor(renderers) => (!renderers.is_empty()).then(|| {
             Value::Array(
                 renderers
@@ -338,6 +404,8 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
             HistoryKept::Days(days) => i64::from(days.get()).into(),
         }),
         Setting::UpdateDismissed(version) => given_or_cleared(version),
+        Setting::WrappedReminded(year) => Some((*year).into()),
+        Setting::Welcomed(welcomed) => Some((*welcomed).into()),
         Setting::Discord(on) => Some((*on).into()),
         Setting::DiscordApp(app) => app.map(|app| app.to_string().into()),
         Setting::DiscordShows(shown) => Some(shown.as_str().into()),
@@ -350,9 +418,11 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::SyncDevice(given) => given_or_cleared(given),
         Setting::SharedName(given) => given_or_cleared(given),
         Setting::OfferName(given) => given_or_cleared(given),
+
         Setting::SyncSongs(songs) => {
             Some(Value::Array(songs.named().into_iter().collect::<Array>()))
         }
+
         Setting::SyncControl(trust) => Some(trust.as_str().into()),
         Setting::MinimiseButton(shown) => Some((*shown).into()),
         Setting::MaximiseButton(shown) => Some((*shown).into()),
@@ -367,21 +437,25 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TabCounts(shown) => Some((*shown).into()),
         Setting::LastTab(tab) => Some(tab.as_str().into()),
         Setting::ArtistsDrawn(drawn) => Some(drawn.as_str().into()),
+        Setting::OtherDevicesFolded(folded) => Some((*folded).into()),
         Setting::WindowSize(size) => Some(format!("{}x{}", size.width(), size.height()).into()),
         Setting::LastSettingsCategory(category) => Some(category.as_str().into()),
         Setting::OrganiseAs(template) => Some(template.as_str().into()),
+
         Setting::Inbox(folder) => {
             let folder = folder
                 .to_str()
                 .ok_or(resonate_ui::Error::SettingNotStored { key: setting.key() })?;
             Some(folder.into())
         }
+
         Setting::Vault(folder) => {
             let folder = folder
                 .to_str()
                 .ok_or(resonate_ui::Error::SettingNotStored { key: setting.key() })?;
             Some(folder.into())
         }
+
         Setting::MusicExtensions(extensions) => Some(Value::Array(
             extensions
                 .selected()
@@ -389,12 +463,14 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
                 .collect::<Array>(),
         )),
         Setting::MinimumLength(length) => Some(i64::from(length.seconds()).into()),
+
         Setting::MusicFolder(folder) => {
             let folder = folder
                 .to_str()
                 .ok_or(resonate_ui::Error::SettingNotStored { key: setting.key() })?;
             Some(folder.into())
         }
+
         Setting::Convolution(held) => {
             let held = held
                 .as_deref()
@@ -405,6 +481,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
                 .transpose()?;
             held.map(Into::into)
         }
+
         Setting::SpeakerAngle(angle) => Some(i64::from(angle.degrees()).into()),
         Setting::SpeakerElevation(elevation) => Some(i64::from(elevation.degrees()).into()),
         Setting::HeadYaw(yaw) => Some(i64::from(yaw.degrees()).into()),
@@ -443,14 +520,17 @@ fn forgotten(editing: &mut Editing<'_>, key: ConfigKey) {
             editing.clear(ConfigKey::RememberTab);
             editing.clear(ConfigKey::LastTab);
         }
+
         ConfigKey::RememberWindowSize => {
             editing.clear(ConfigKey::RememberWindowSize);
             editing.clear(ConfigKey::WindowSize);
         }
+
         ConfigKey::RememberSettingsCategory => {
             editing.clear(ConfigKey::RememberSettingsCategory);
             editing.clear(ConfigKey::LastSettingsCategory);
         }
+
         _ => editing.clear(key),
     }
 }
@@ -788,6 +868,30 @@ mod tests {
     }
 
     #[test]
+    fn the_year_wrapped_was_recalled_for_is_kept_beside_a_file_written_before_it() {
+        let folder = env::temp_dir().join(format!("resonate-settings-reminded-{}", process::id()));
+        let path = folder.join("config.toml");
+
+        fs::create_dir_all(&folder).expect("a writable temporary directory");
+        fs::write(&path, "update-dismissed = \"0.9.0\"\n").expect("a writable temporary file");
+
+        let older = config::load(Some(&path)).expect("a file from before the key reads");
+
+        File::at(path.clone(), older.clone())
+            .apply(&[SettingChange::Store(Setting::WrappedReminded(2026))])
+            .expect("a writable temporary directory");
+
+        let kept = config::load(Some(&path)).expect("the file reads back");
+        let written = fs::read_to_string(&path).expect("the file is there");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(older.wrapped_reminded, None);
+        assert_eq!(kept.wrapped_reminded, Some(2026));
+        assert_eq!(kept.update_dismissed.as_deref(), Some("0.9.0"));
+        assert!(written.contains("wrapped-reminded = 2026"), "{written}");
+    }
+
+    #[test]
     fn a_pre_amp_and_an_untagged_gain_the_pane_writes_read_back_as_themselves() {
         let folder = env::temp_dir().join(format!("resonate-settings-levels-{}", process::id()));
         let path = folder.join("config.toml");
@@ -1052,6 +1156,7 @@ mod tests {
 
             assert_eq!(read.sync_control, Some(trust));
         }
+
         file.apply(&[SettingChange::Forget(ConfigKey::SyncControl)])
             .expect("a writable temporary directory");
 
@@ -1254,6 +1359,34 @@ mod tests {
     }
 
     #[test]
+    fn the_other_devices_fold_is_kept_and_a_file_written_before_it_leaves_them_open() {
+        let folder = env::temp_dir().join(format!("resonate-settings-fold-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+
+        fs::create_dir_all(&folder).expect("a writable temporary directory");
+        fs::write(&path, "tab-counts = true\n").expect("a writable temporary directory");
+
+        let older = config::load(Some(&path)).expect("a file from before the fold reads");
+
+        file.apply(&[SettingChange::Store(Setting::OtherDevicesFolded(true))])
+            .expect("a writable temporary directory");
+
+        let folded = config::load(Some(&path)).expect("the file reads back");
+
+        file.apply(&[SettingChange::Store(Setting::OtherDevicesFolded(false))])
+            .expect("a writable temporary directory");
+
+        let opened = config::load(Some(&path)).expect("the file reads back");
+        let _ = fs::remove_dir_all(folder);
+
+        assert!(!older.other_devices_folded());
+        assert!(folded.other_devices_folded());
+        assert!(folded.tabs().counts);
+        assert!(!opened.other_devices_folded());
+    }
+
+    #[test]
     fn the_name_the_catalog_is_offered_under_is_written_and_read_back_and_cleared_when_blank() {
         let folder = env::temp_dir().join(format!("resonate-settings-offer-{}", process::id()));
         let path = folder.join("config.toml");
@@ -1299,9 +1432,11 @@ mod tests {
         for theme in Theme::ALL {
             assert_eq!(Theme::parse(theme.as_str()), Some(theme));
         }
+
         for accent in Accent::ALL {
             assert_eq!(Accent::parse(accent.as_str()), Some(accent));
         }
+
         for size in TextSize::ALL {
             assert_eq!(TextSize::parse(size.as_str()), Some(size));
         }

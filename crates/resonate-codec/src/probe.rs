@@ -81,6 +81,7 @@ fn stood_in(
             stood.told_over(&mut info);
             Some(info)
         }
+
         Err(error) => {
             tracing::debug!(%error, %location, "what stands in for a row would not open; reading the row itself");
             None
@@ -109,6 +110,7 @@ pub fn probe_span(
     {
         info.tags = track.titled();
     }
+
     info.duration = held.frames();
 
     Ok(info)
@@ -164,6 +166,7 @@ pub(crate) fn probe_pictured_from(
     let pictured = match picturing {
         Picturing::Whether if carries_cover_art(opened.pictures_mut()) => Pictured::Carried,
         Picturing::Whether => Pictured::Bare,
+
         Picturing::Copied => {
             cover_art(opened.pictures_mut()).map_or(Pictured::Bare, Pictured::Copied)
         }
@@ -215,6 +218,7 @@ fn digest_of_the_first_packets(
         let packet = match reader.next_packet() {
             Ok(Some(packet)) => packet,
             Ok(None) => break,
+
             Err(error) => {
                 tracing::debug!(%error, %location, "the packets a scan digests stopped early");
                 break;
@@ -224,9 +228,11 @@ fn digest_of_the_first_packets(
         if packet.track_id != track {
             continue;
         }
+
         for byte in packet.data.iter() {
             digest = (digest ^ u64::from(*byte)).wrapping_mul(FNV_PRIME);
         }
+
         digested += 1;
     }
     (digested > 0).then_some(PacketDigest(digest))
@@ -261,6 +267,7 @@ fn picture<T>(pictures: Pictures<'_>, taken: &dyn Fn(ImageFormat, &[u8]) -> T) -
     if let Some(art) = attached_cover(reader.attachments(), taken) {
         return Some(art);
     }
+
     if let Some(art) = choose(chunk, taken) {
         return Some(art);
     }

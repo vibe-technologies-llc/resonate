@@ -108,9 +108,11 @@ impl Area {
         let mut bundle = bundle_for(language.identifier());
 
         bundle.set_formatter(Some(crate::figures::fluent));
+
         if let Err(errors) = bundle.add_builtins() {
             tracing::warn!(%language, ?errors, "builtin functions that were not all taken");
         }
+
         if let Err(errors) = bundle.add_resource(resource) {
             tracing::warn!(%language, ?errors, "words that were not all taken");
         }
@@ -145,10 +147,12 @@ impl Area {
                 }
                 said
             }
+
             None if language != Language::English => {
                 tracing::warn!(%language, id, "a message said in English, lacking in this language");
                 self.said_in(Language::English, index, args)
             }
+
             None => id.to_owned(),
         }
     }
@@ -247,6 +251,30 @@ mod tests {
             "تشغيل \u{2068}Slow Water (Live)\u{2069} الآن"
         );
         assert!(errors.is_empty());
+    }
+
+    static HEBREW_SONGS: Area = Area::new(
+        &["songs"],
+        &[(
+            Language::Hebrew,
+            "songs = { $count ->\n    [one] שיר אחד\n    [two] שני שירים\n   *[other] { $count } שירים\n}\n",
+        )],
+    );
+
+    #[test]
+    fn a_hebrew_count_is_one_two_or_other_and_a_round_ten_falls_to_other() {
+        let said = |count: i64| {
+            let mut args = FluentArgs::new();
+
+            args.set("count", count);
+            HEBREW_SONGS.said_in(Language::Hebrew, 0, Some(&args))
+        };
+
+        assert_eq!(said(1), "שיר אחד");
+        assert_eq!(said(2), "שני שירים");
+        assert_eq!(said(3), "\u{2068}3\u{2069} שירים");
+        assert_eq!(said(20), "\u{2068}20\u{2069} שירים");
+        assert_eq!(said(0), "\u{2068}0\u{2069} שירים");
     }
 
     #[test]

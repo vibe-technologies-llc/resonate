@@ -165,7 +165,17 @@ public final class SearchModel {
 
 extension String {
     public var searchFolded: String {
-        foldedText(text: self)
+        if isEmpty { return "" }
+        if utf8.allSatisfy({ $0 < 0x80 }) {
+            var uppercase = false
+            for byte in utf8 where byte >= 0x41 && byte <= 0x5A {
+                uppercase = true
+                break
+            }
+            if !uppercase { return self }
+            return String(decoding: utf8.map { $0 >= 0x41 && $0 <= 0x5A ? $0 &+ 32 : $0 }, as: UTF8.self)
+        }
+        return foldedText(text: self)
     }
 }
 

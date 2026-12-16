@@ -79,6 +79,7 @@ fn allocations_of(stage: &Stage) -> u64 {
     for _ in 0..SWEEPS_WARMED_UP {
         sweep(processor.as_mut(), &mut buffers);
     }
+
     processor.reset();
     processor.flush(&mut buffers.tail);
     sweep(processor.as_mut(), &mut buffers);
@@ -170,6 +171,11 @@ fn the_crossfeed_allocates_nothing() {
 }
 
 #[test]
+fn the_sing_along_allocates_nothing() {
+    allocates_nothing_in("sing-along");
+}
+
+#[test]
 fn remix_allocates_nothing() {
     allocates_nothing_in("remix");
 }
@@ -187,4 +193,9 @@ fn the_low_latency_resampler_allocates_nothing() {
 #[test]
 fn the_balanced_resampler_allocates_nothing() {
     allocates_nothing_in("resampler Balanced");
+}
+
+#[test]
+fn the_time_stretch_allocates_nothing() {
+    allocates_nothing_in("stretch");
 }

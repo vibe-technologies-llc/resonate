@@ -179,6 +179,7 @@ impl Udn {
             if group > 0 {
                 written.push('-');
             }
+
             written.push_str(&hex[at..at + length]);
             at += length;
         }
@@ -323,6 +324,7 @@ impl Write for Before<'_> {
         if left.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
+
         self.stream.set_write_timeout(Some(left))?;
 
         let mut stream = self.stream;
@@ -366,18 +368,22 @@ fn tell_each_change<C: Catalog>(shared: &Weak<Shared<C>>, heard: &Receiver<()>) 
         if shared.stopped.load(Ordering::Acquire) {
             return;
         }
+
         if read_at.is_none_or(|read_at| read_at.elapsed() >= REVISION_READ_EVERY) {
             revision = shared.catalog.revision();
             read_at = Some(Instant::now());
         }
+
         if shared.subscribers.directory_heard() {
             shared.watched.print_new(shared.catalog.as_ref(), revision);
         }
+
         if shared.subscribers.awaits_a_change(revision) {
             let changed = shared.watched.changed(shared.catalog.as_ref(), revision);
 
             shared.subscribers.note(&changed);
         }
+
         for telling in shared.subscribers.due(revision) {
             told_apart(&shared, telling);
         }
@@ -478,6 +484,7 @@ pub(crate) fn routed(held: &[u8]) -> Routed {
     let allowed = match route {
         Route::Control(_) => method == Method::Post,
         Route::Event(_) => matches!(method, Method::Subscribe | Method::Unsubscribe),
+
         Route::Description | Route::Scpd(_) | Route::Song(_) | Route::Cover(_) => {
             matches!(method, Method::Get | Method::Head)
         }
@@ -570,17 +577,21 @@ pub(crate) fn route_of(path: &str) -> Option<Route> {
     if path == presented::DESCRIBED_AT {
         return Some(Route::Description);
     }
+
     for service in Service::ALL {
         if path == presented::description_path(service) {
             return Some(Route::Scpd(service));
         }
+
         if path == presented::control_path(service) {
             return Some(Route::Control(service));
         }
+
         if path == presented::event_path(service) {
             return Some(Route::Event(service));
         }
     }
+
     if let Some(named) = path.strip_prefix(SONGS_UNDER) {
         let (song, extension) = named.split_once('.')?;
         let well_formed =
@@ -649,6 +660,7 @@ impl<C: Catalog> Door for Hall<C> {
                     head_only,
                 )
             }
+
             Route::Scpd(service) => {
                 let described = presented::service(service);
                 said(
@@ -659,6 +671,7 @@ impl<C: Catalog> Door for Hall<C> {
                     head_only,
                 )
             }
+
             Route::Control(service) => controlled(shared, service, &stream, &held),
             Route::Event(service) => subscribed(shared, service, task.method, &stream, &held),
             Route::Song(id) => match shared.catalog.bytes_of(id) {
@@ -666,7 +679,9 @@ impl<C: Catalog> Door for Hall<C> {
                     let range = header_in(&held, "Range");
                     poured(shared, &stream, opened, range.as_deref(), head_only)
                 }
+
                 Ok(None) => shared.answering(&stream).write_all(NOT_HERE),
+
                 Err(error) => {
                     tracing::warn!(%error, song = id.get(), "a song asked for could not be opened");
                     shared.answering(&stream).write_all(FAILED)
@@ -681,6 +696,7 @@ impl<C: Catalog> Door for Hall<C> {
                     head_only,
                 ),
                 Ok(None) => shared.answering(&stream).write_all(NOT_HERE),
+
                 Err(error) => {
                     tracing::warn!(%error, album = album.get(), "a cover asked for could not be read");
                     shared.answering(&stream).write_all(FAILED)
@@ -718,6 +734,7 @@ fn said(
     );
 
     stream.write_all(head.as_bytes())?;
+
     if head_only {
         return Ok(());
     }
@@ -742,16 +759,20 @@ fn subscribed<C: Catalog>(
     let (sid, kept) = match events::subscribing(held, method, peer) {
         Subscribing::Malformed => return answering.write_all(MALFORMED),
         Subscribing::Unmet => return answering.write_all(UNMET),
+
         Subscribing::Ended { sid } => {
             if !subscribers.end(service, &sid) {
                 return answering.write_all(UNMET);
             }
+
             return answering.write_all(ENDED);
         }
+
         Subscribing::Renewed { sid, kept } => match subscribers.renew(service, &sid, kept) {
             Kept::Granted(kept) => (sid, kept),
             Kept::Unknown => return answering.write_all(UNMET),
         },
+
         Subscribing::New { callback, kept } => {
             match subscribers.subscribe(service, peer, callback, kept) {
                 Some(sid) => (sid, kept),
@@ -807,11 +828,14 @@ fn controlled<C: Catalog>(
         if left.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
+
         stream.set_read_timeout(Some(left))?;
+
         if http::read_more(&mut reading, &mut body)? == 0 {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
     }
+
     body.truncate(length);
 
     let base = match stream.local_addr()? {
@@ -835,6 +859,7 @@ fn controlled<C: Catalog>(
 
     match answered {
         Answered::Said(envelope) => said(&mut answering, "200 OK", XML, envelope.as_bytes(), false),
+
         Answered::Faulted(fault) => {
             let envelope = directory::fault_envelope(fault);
             said(
@@ -919,6 +944,7 @@ fn poured<C>(
     let (status, from, to) = match wanted(range, length) {
         Wanted::Whole => ("200 OK", 0, length.checked_sub(1)),
         Wanted::Part { from, to } => ("206 Partial Content", from, Some(to)),
+
         Wanted::Unsatisfiable => {
             let refusal = format!(
                 "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{length}\r\n\
@@ -941,8 +967,10 @@ fn poured<C>(
     if let (Wanted::Part { .. }, Some(to)) = (wanted(range, length), to) {
         let _ = write!(head, "Content-Range: bytes {from}-{to}/{length}\r\n");
     }
+
     head.push_str("\r\n");
     answering.write_all(head.as_bytes())?;
+
     if head_only || carried == 0 {
         return Ok(());
     }
@@ -963,6 +991,7 @@ fn poured<C>(
         if read == 0 {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
+
         Before::from_now(stream, shared.bounds.a_listener_waits_at_most)
             .write_all(&buffer[..read])?;
         left -= read as u64;
@@ -1019,6 +1048,7 @@ mod tests {
         assert_eq!(Udn::read(minted.as_str()), Some(minted.clone()));
         assert_ne!(Udn::minted(), minted);
         assert_eq!(minted.as_str().len(), UUID_PREFIX.len() + 36);
+
         for unread in [
             "",
             "uuid:",
@@ -1087,6 +1117,7 @@ mod tests {
         ] {
             assert_eq!(host(named, at), Addressed::Here, "{named}");
         }
+
         for (named, at) in [
             ("evil.example", four),
             ("evil.example:8200", four),
@@ -1098,6 +1129,7 @@ mod tests {
         ] {
             assert_eq!(host(named, at), Addressed::Elsewhere, "{named}");
         }
+
         for (named, at) in [
             ("", four),
             (":8200", four),
@@ -1145,6 +1177,7 @@ mod tests {
             Some(Route::Song(song))
         );
         assert_eq!(route_of("/cover/album-4"), Some(Route::Cover(album)));
+
         for refused in [
             "/",
             "/resonate/song-9",

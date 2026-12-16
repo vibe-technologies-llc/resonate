@@ -73,13 +73,19 @@ cargo xtask check                     # the gate: format check, the advisory aud
 cargo xtask lint                      # every clippy line CI runs, -D warnings
 cargo xtask audit                     # cargo audit over Cargo.lock, a new advisory fails; the known ones are ignored by id in .cargo/audit.toml
 cargo xtask test                      # cargo nextest run --workspace, under dbus-run-session where there is one
+cargo xtask unified                   # headless packages' tests with every direct dependency feature the workspace unifies in; local only
 cargo nextest run --workspace --exclude resonate-ui --no-default-features   # the usual inner loop; never `cargo test`
 cargo nextest run --workspace                                               # everything, gpui included
 dbus-run-session -- cargo nextest run -p resonate-mpris bus::              # the session-bus tests, on a bus of their own
+cargo clippy -p resonate-ui-lab --features window --all-targets -- -D warnings   # the UI lab, which no --workspace line builds (build.md)
+cargo nextest run -p resonate-ui-lab --features window                      # its grammar, the last-shown file and the comparison
+cargo ui-lab shoot playing-with-lyrics --pane lyrics --out lyrics.png         # a scene drawn in a hosted KWin to a PNG; local only (the ui-lab skill)
+cargo ui-lab check                                                          # every reference shot again and compared pixel by pixel, a marked copy of each change; `cargo ui-lab record` accepts them; local only
 RESONATE_BENCH_CEILINGS=1 cargo bench -p resonate-dsp --bench stages  # DSP costs under ceilings
 RUSTFLAGS= cargo xwin check --target x86_64-pc-windows-msvc --workspace --exclude resonate-mobile --exclude resonate-bindgen --exclude resonate-pipewire --all-targets   # Windows; CI's `windows` job runs it natively; `--target aarch64-pc-windows-msvc` is ARM64
 RUSTFLAGS= SDKROOT=<MacOSX.sdk> CC_aarch64_apple_darwin=clang AR_aarch64_apple_darwin=llvm-ar CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos13.0 -isysroot <MacOSX.sdk>" cargo xtask lint --target aarch64-apple-darwin   # macOS, types alone; CI's `macos` jobs build and test it natively (`macos.md` has the SDK and the shader file)
 cargo xtask fmt --check                                               # rust-formatter --check of the workspace, fuzz/ and dsp-lab/; local only, not in CI
+cargo xtask sweep --dry-run                                           # what the build folders' sweep would remove: unused for 7 days, then the oldest past each budget; local only
 cd fuzz && cargo +nightly fuzz build                                  # the parsers' fuzz targets
 cargo xtask android                                                   # :app:assembleDebug :app:lintDebug :app:testDebugUnitTest, then check-native.py
 python3 android/check-release.py --sdk "$ANDROID_HOME"               # after :app:assembleRelease

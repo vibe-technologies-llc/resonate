@@ -1,1 +1,1 @@
-liked-songs = Chansons aimées
+liked-songs = Titres « J’aime »

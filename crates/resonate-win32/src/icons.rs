@@ -39,6 +39,7 @@ impl<T: Iconing> Worn<T> {
         let big = self.iconing.icon_of(big).map_err(refused(Op::MakeIcon))?;
         let small = match self.iconing.icon_of(small) {
             Ok(small) => small,
+
             Err(source) => {
                 self.iconing.destroy(big);
                 return Err(refused(Op::MakeIcon)(source));
@@ -47,6 +48,7 @@ impl<T: Iconing> Worn<T> {
 
         let windows = match self.iconing.top_level_windows() {
             Ok(windows) => windows,
+
             Err(source) => {
                 self.iconing.destroy(big);
                 self.iconing.destroy(small);
@@ -66,7 +68,9 @@ impl<T: Iconing> Worn<T> {
             answered &= self.iconing.set(*window, Size::Big, big);
             answered &= self.iconing.set(*window, Size::Small, small);
         }
+
         self.unanswered.extend(self.worn.replace([big, small]));
+
         if answered {
             for icon in self.unanswered.drain(..).flatten() {
                 self.iconing.destroy(icon);
@@ -224,6 +228,7 @@ mod tests {
             let icon = png[0];
 
             self.calls.lock().push(Call::Made(icon));
+
             if self.refusing_the_icon == Some(icon) {
                 return Err(HResult(-3));
             }
@@ -232,6 +237,7 @@ mod tests {
 
         fn top_level_windows(&self) -> Raw<Vec<(u8, u32)>> {
             self.calls.lock().push(Call::Listed);
+
             if self.refusing_the_list {
                 return Err(HResult(-4));
             }

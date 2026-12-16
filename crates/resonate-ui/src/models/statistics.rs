@@ -76,6 +76,7 @@ impl LibraryModel {
         if self.window == window {
             return;
         }
+
         self.window = window;
         self.reload(cx);
     }

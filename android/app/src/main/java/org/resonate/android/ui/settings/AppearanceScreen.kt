@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import org.resonate.android.Accent
 import org.resonate.android.Appearance
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.ThemeMode
 import org.resonate.android.words
@@ -82,7 +83,7 @@ class AppearanceViewModel(resonate: Resonate) : ViewModel() {
     fun chooseNowPlayingIntensity(intensity: Float) = store.chooseNowPlayingIntensity(intensity)
 }
 
-private val ThemeMode.icon
+internal val ThemeMode.icon
     get() =
         when (this) {
             ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
@@ -96,10 +97,46 @@ private val SWATCH_HIGHLIGHT_CORNER = 16.dp
 private val SLIDER_TRACK = 4.dp
 private const val SWATCHES_A_ROW = 4
 
+interface AppearancePresses {
+    fun chooseMode(mode: ThemeMode)
+
+    fun chooseAccent(accent: Accent?)
+
+    fun choosePitchBlack(pitchBlack: Boolean)
+
+    fun chooseHighContrast(highContrast: Boolean)
+
+    fun chooseBackgroundStrength(strength: Float)
+
+    fun chooseNowPlayingIntensity(intensity: Float)
+}
+
+private class ModelAppearancePresses(private val model: AppearanceViewModel) : AppearancePresses {
+    override fun chooseMode(mode: ThemeMode) = model.chooseMode(mode)
+
+    override fun chooseAccent(accent: Accent?) = model.chooseAccent(accent)
+
+    override fun choosePitchBlack(pitchBlack: Boolean) = model.choosePitchBlack(pitchBlack)
+
+    override fun chooseHighContrast(highContrast: Boolean) = model.chooseHighContrast(highContrast)
+
+    override fun chooseBackgroundStrength(strength: Float) =
+        model.chooseBackgroundStrength(strength)
+
+    override fun chooseNowPlayingIntensity(intensity: Float) =
+        model.chooseNowPlayingIntensity(intensity)
+}
+
 @Composable
 fun AppearanceScreen() {
     val model = resonateViewModel { AppearanceViewModel(it) }
     val appearance by model.appearance.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelAppearancePresses(model) }
+    AppearancePage(appearance, presses)
+}
+
+@Composable
+fun AppearancePage(appearance: Appearance, presses: AppearancePresses) {
     Page(stringResource(R.string.settings_appearance_title)) { padding ->
         SettingsList(padding, Modifier.testTag("appearance-list")) {
             item(key = "theme") { SectionHeader(stringResource(R.string.settings_inner_theme)) }
@@ -107,7 +144,7 @@ fun AppearanceScreen() {
                 RadioRow(
                     title = stringResource(mode.label),
                     selected = appearance.mode == mode,
-                    onClick = { model.chooseMode(mode) },
+                    onClick = { presses.chooseMode(mode) },
                     icon = mode.icon,
                     supporting = stringResource(mode.detail),
                     modifier = Modifier.testTag("theme-${mode.name.lowercase()}"),
@@ -117,7 +154,7 @@ fun AppearanceScreen() {
                 SwitchRow(
                     title = stringResource(R.string.settings_inner_pitch_black),
                     checked = appearance.pitchBlack,
-                    onCheckedChange = model::choosePitchBlack,
+                    onCheckedChange = presses::choosePitchBlack,
                     icon = Icons.Rounded.Contrast,
                     supporting = stringResource(R.string.appearance_pitch_black_detail),
                     modifier = Modifier.testTag("pitch-black"),
@@ -127,7 +164,7 @@ fun AppearanceScreen() {
                 SwitchRow(
                     title = stringResource(R.string.settings_inner_high_contrast),
                     checked = appearance.highContrast,
-                    onCheckedChange = model::chooseHighContrast,
+                    onCheckedChange = presses::chooseHighContrast,
                     icon = Icons.Rounded.InvertColors,
                     supporting = stringResource(R.string.appearance_high_contrast_detail),
                     modifier = Modifier.testTag("high-contrast"),
@@ -136,7 +173,7 @@ fun AppearanceScreen() {
             item(key = "accent") {
                 SectionHeader(stringResource(R.string.settings_inner_accent_colour))
             }
-            item(key = "swatches") { Swatches(appearance, model::chooseAccent) }
+            item(key = "swatches") { Swatches(appearance, presses::chooseAccent) }
             item(key = "note") {
                 Footnote(stringResource(R.string.appearance_accent_note))
             }
@@ -144,7 +181,7 @@ fun AppearanceScreen() {
                 SectionHeader(stringResource(R.string.settings_inner_player_background))
             }
             item(key = "strength") {
-                BackgroundStrength(appearance.backgroundStrength, model::chooseBackgroundStrength)
+                BackgroundStrength(appearance.backgroundStrength, presses::chooseBackgroundStrength)
             }
             item(key = "strength-note") {
                 Footnote(stringResource(R.string.appearance_strength_note))
@@ -152,7 +189,7 @@ fun AppearanceScreen() {
             item(key = "intensity") {
                 NowPlayingIntensity(
                     appearance.nowPlayingIntensity,
-                    model::chooseNowPlayingIntensity,
+                    presses::chooseNowPlayingIntensity,
                 )
             }
             item(key = "intensity-note") {
@@ -161,6 +198,9 @@ fun AppearanceScreen() {
         }
     }
 }
+
+internal fun percentReading(share: Float): String =
+    Bidi.leftToRight("${(share * 100).roundToInt()} %")
 
 @Composable
 private fun PercentSetting(
@@ -180,7 +220,7 @@ private fun PercentSetting(
             icon = icon,
             trailing = {
                 Text(
-                    "${(shown * 100).roundToInt()} %",
+                    percentReading(shown),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -243,7 +283,7 @@ private fun NowPlayingIntensity(stored: Float, onCommit: (Float) -> Unit) {
 }
 
 @Composable
-private fun Swatches(appearance: Appearance, onChoose: (Accent?) -> Unit) {
+internal fun Swatches(appearance: Appearance, onChoose: (Accent?) -> Unit) {
     val context = LocalContext.current
     val dark = LocalDarkTheme.current
     val wallpaper = remember(context, dark) { schemeOf(wallpaperSeed(context), dark).primary }

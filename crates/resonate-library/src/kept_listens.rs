@@ -82,6 +82,7 @@ impl Iterator for HistoryLines<'_> {
                     self.from = read.next;
                     self.page = read.heard.into_iter();
                 }
+
                 Err(error) => return Some(Err(error)),
             }
         }
@@ -167,6 +168,7 @@ fn brought_in_pages(
             _ => Ok(()),
         }
     })?;
+
     if !page.is_empty() {
         landed(&mut page)?;
     }
@@ -407,6 +409,7 @@ mod tests {
                     self.at = 0;
                     Ok(0)
                 }
+
                 SeekFrom::Start(_) | SeekFrom::End(_) | SeekFrom::Current(_) => {
                     Err(io::ErrorKind::Unsupported.into())
                 }

@@ -104,6 +104,7 @@ impl Shelf {
         if let Some(row) = held.lists.iter_mut().find(|row| row.at == at) {
             row.entries = titles.iter().map(|title| Some(song(title))).collect();
         }
+
         drop(held);
         self.revision.fetch_add(1, Ordering::Relaxed);
     }
@@ -114,6 +115,7 @@ impl Shelf {
         if let Some(row) = held.lists.iter_mut().find(|row| row.at == at) {
             row.name = name.to_owned();
         }
+
         drop(held);
         self.revision.fetch_add(1, Ordering::Relaxed);
     }
@@ -382,6 +384,7 @@ impl Doorman {
                 } else {
                     tokio::spawn(async move {
                         let mut client = client;
+
                         if let Ok(mut upstream) = TcpStream::connect(server).await {
                             let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
                         }
@@ -429,9 +432,11 @@ fn standing_after_forcing(person: &Person, until: impl Fn(SharedStanding) -> boo
         let standing = shown_on(person).first().map(|shown| shown.standing);
 
         ever_too_old |= standing == Some(SharedStanding::ServerTooOld);
+
         if standing.is_some_and(&until) {
             break;
         }
+
         thread::sleep(Duration::from_millis(20));
     }
 
@@ -472,6 +477,7 @@ fn a_server_that_closes_every_connection_reads_as_too_old() {
 
 fn eventually(what: &str, person: &Person, done: impl Fn() -> bool) {
     let deadline = Instant::now() + SETTLES_WITHIN;
+
     while !done() {
         person.shared.force();
 
@@ -1292,9 +1298,11 @@ fn a_full_space(heard: &ToServer) -> Vec<FromServer> {
         ToServer::Append { blobs } => vec![FromServer::Appended {
             count: u32::try_from(blobs.len()).expect("a count"),
         }],
+
         ToServer::Compact { .. } | ToServer::Stage => {
             vec![FromServer::Refused(Refusal::SpaceFull)]
         }
+
         _ => Vec::new(),
     }
 }
@@ -1438,9 +1446,11 @@ fn a_server_before_incarnations(heard: &ToServer) -> Vec<FromServer> {
                 })
                 .collect(),
         }],
+
         ToServer::Share { version, .. } if *version != PROTOCOL_VERSION => {
             vec![FromServer::Refused(Refusal::Version)]
         }
+
         ToServer::Share { .. } => vec![FromServer::Welcome {
             online: Vec::new(),
             seen_at: SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
@@ -1610,9 +1620,11 @@ fn a_viewed_server_before_incarnations(heard: &ToServer) -> Vec<FromServer> {
                 })
                 .collect(),
         }],
+
         ToServer::View { version, .. } if *version != PROTOCOL_VERSION => {
             vec![FromServer::Refused(Refusal::Version)]
         }
+
         ToServer::View { .. } => vec![FromServer::Welcome {
             online: Vec::new(),
             seen_at: SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),

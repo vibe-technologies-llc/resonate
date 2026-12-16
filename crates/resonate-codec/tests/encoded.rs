@@ -29,6 +29,7 @@ use resonate_core::{
     AudioBuffer, ChannelCount, ChannelLayout, ChannelPosition, FrameSpan, Frames, MediaLocation,
     Places, SampleFormat, SampleRate, SourceId, StreamSpec,
 };
+use rustfft::{FftPlanner, num_complex::Complex};
 
 const REQUIRED_BY: &str = "RESONATE_CODEC_ENCODED_TESTS";
 const RATE: u32 = 44_100;
@@ -103,6 +104,7 @@ fn dsf(rate: u32, channels: u16, hertz: f64, bits: BitsPerSample) -> Vec<u8> {
                 BitsPerSample::LeastFirst => set << within,
                 BitsPerSample::MostFirst => set << (7 - within),
             };
+
             if within == 7 {
                 plane.push(byte);
                 byte = 0;
@@ -209,6 +211,7 @@ fn blocks(path: &Path) -> Vec<FlacBlock> {
         found.push(FlacBlock::of(kind));
 
         at += FLAC_BLOCK_HEADER + size;
+
         if header[0] & FLAC_LAST_BLOCK != 0 {
             break;
         }
@@ -328,6 +331,7 @@ fn tone(shape: Shape) -> Vec<i32> {
 
     for frame in 0..shape.frames() {
         let time = frame as f64 / f64::from(shape.rate);
+
         for channel in 0..shape.channels {
             let hz = 440.0 * 1.26_f64.powi(i32::from(channel));
             let wave = (2.0 * std::f64::consts::PI * hz * time).sin();
@@ -377,6 +381,7 @@ fn wave_fmt(shape: Shape) -> Vec<u8> {
     fmt.extend_from_slice(&(shape.rate * u32::from(align)).to_le_bytes());
     fmt.extend_from_slice(&align.to_le_bytes());
     fmt.extend_from_slice(&shape.bits.to_le_bytes());
+
     if extensible {
         fmt.extend_from_slice(&22_u16.to_le_bytes());
         fmt.extend_from_slice(&shape.bits.to_le_bytes());
@@ -434,6 +439,7 @@ fn wide_wave(path: &Path, wide: Wide, shape: Shape, samples: &[i32]) {
             file.extend_from_slice(&body);
             file
         }
+
         Wide::Wave64 => {
             let mut body = Vec::new();
 
@@ -458,6 +464,7 @@ fn wave64_chunk(into: &mut Vec<u8>, id: [u8; 4], payload: &[u8]) {
     into.extend_from_slice(&WAVE64_TAIL);
     into.extend_from_slice(&(payload.len() as u64 + WAVE64_HEADER).to_le_bytes());
     into.extend_from_slice(payload);
+
     while !into.len().is_multiple_of(8) {
         into.push(0);
     }
@@ -467,6 +474,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -531,6 +539,7 @@ fn caf_length(value: u64) -> Vec<u8> {
         bytes.push(((left & 0x7F) as u8) | 0x80);
         left >>= 7;
     }
+
     bytes.reverse();
     bytes
 }
@@ -552,6 +561,7 @@ fn caf(shape: Shape, packets: &[&[u8]], music: u64, priming: u32, remainder: u32
     table.extend_from_slice(&(music as i64).to_be_bytes());
     table.extend_from_slice(&(priming as i32).to_be_bytes());
     table.extend_from_slice(&(remainder as i32).to_be_bytes());
+
     for packet in packets {
         table.extend_from_slice(&caf_length(packet.len() as u64));
     }
@@ -559,6 +569,7 @@ fn caf(shape: Shape, packets: &[&[u8]], music: u64, priming: u32, remainder: u32
     let mut audio = Vec::new();
 
     audio.extend_from_slice(&CAF_NO_EDITS.to_be_bytes());
+
     for packet in packets {
         audio.extend_from_slice(packet);
     }
@@ -568,6 +579,7 @@ fn caf(shape: Shape, packets: &[&[u8]], music: u64, priming: u32, remainder: u32
     held.extend_from_slice(b"caff");
     held.extend_from_slice(&CAF_VERSION.to_be_bytes());
     held.extend_from_slice(&0_u16.to_be_bytes());
+
     for (kind, body) in [
         (b"desc", &description),
         (b"pakt", &table),
@@ -702,6 +714,7 @@ fn tagged(tree: &Tree, name: &str, codec: &[&str], tags: &[&str]) -> Option<Path
 
     command.args(["-y", "-v", "error", "-i"]).arg(&source);
     command.args(codec);
+
     for tag in tags {
         command.args(["-metadata", tag]);
     }
@@ -1074,6 +1087,7 @@ fn chapter_comments_cut_a_flac_or_an_ogg_where_they_start() {
         "CHAPTER002=00:00:01.250",
         "CHAPTER002NAME=A Quilt of Winds",
     ];
+
     for (name, codec) in [("book.flac", "flac"), ("book.ogg", "libvorbis")] {
         let tree = Tree::new();
         let mut arguments = vec!["-c:a", codec];
@@ -1374,6 +1388,7 @@ fn a_variable_rate_mp3_naming_no_length_is_as_long_as_it_decodes_and_seeks_to_it
 #[test]
 fn a_backward_seek_into_mpeg_audio_hears_what_a_seek_from_a_fresh_open_hears() {
     let tree = Tree::new();
+
     for (name, codec, exact) in [
         ("long.mp3", ["-c:a", "libmp3lame", "-q:a", "0"], true),
         ("long.aac", ["-c:a", "aac", "-b:a", "192k"], false),
@@ -2156,6 +2171,7 @@ fn tagged_after(tree: &Tree, name: &str, after: &[u8]) -> Option<(PathBuf, Vec<i
     let path = tree.at(name);
 
     wav(&source, CD, &samples);
+
     if !ran(
         "ffmpeg",
         &[
@@ -2436,6 +2452,381 @@ fn a_lame_encoded_rip_declares_the_priming_its_xing_header_carries() {
     assert!(
         drift(&decoded.samples, &wanted) < drift(&decoded.samples, &wanted[primed..]),
         "the priming came off twice, once inside the decoder and once here"
+    );
+}
+
+#[test]
+fn the_lowpass_a_lame_tag_declares_reaches_the_probe() {
+    if !ffmpeg() || !tool("lame", "--version") {
+        passed_over!("no lame to build an mp3 that declares its lowpass");
+        return;
+    }
+
+    let tree = Tree::new();
+    let source = tree.at("cut.wav");
+
+    wav(&source, CD, &tone(CD));
+
+    let target = tree.at("cut.mp3");
+    let encoded = ran(
+        "lame",
+        &[
+            "--quiet",
+            "-b",
+            "128",
+            "--lowpass",
+            "17",
+            &source.to_string_lossy(),
+            &target.to_string_lossy(),
+        ],
+    );
+
+    if !encoded {
+        passed_over!("lame would not build the mp3");
+        return;
+    }
+
+    let info = probe(&Sources::local(), &MediaLocation::local(&target)).expect("an mp3 probes");
+
+    assert_eq!(
+        info.declared_lowpass.map(|lowpass| lowpass.hertz()),
+        Some(17_000.0),
+        "the LAME tag's lowpass never reached the probe"
+    );
+}
+
+#[test]
+fn the_lowpass_libvorbis_keeps_for_its_nominal_bitrate_reaches_the_probe_and_flac_declares_none() {
+    let tree = Tree::new();
+    let Some((vorbis, _)) = fixture(&tree, "cut.ogg", &["-c:a", "libvorbis", "-b:a", "128k"])
+    else {
+        return;
+    };
+    let Some((flac, _)) = fixture(&tree, "whole.flac", &["-c:a", "flac"]) else {
+        return;
+    };
+
+    let sources = Sources::local();
+    let cut = probe(&sources, &MediaLocation::local(&vorbis)).expect("an ogg probes");
+    let whole = probe(&sources, &MediaLocation::local(&flac)).expect("a flac probes");
+
+    assert_eq!(
+        cut.declared_lowpass.map(|lowpass| lowpass.hertz()),
+        Some(18_900.0),
+        "libvorbis's lowpass for 64 kbit/s a channel at 44.1 kHz was not inferred"
+    );
+    assert_eq!(whole.declared_lowpass, None);
+}
+
+const NOISE_SEED: u64 = 0x5265_736F_6E61_7465;
+const NOISE_LEVEL: f64 = 0.4;
+const SPECTRUM_WINDOW: usize = 1_024;
+const REFERENCE_FROM_HZ: f64 = 1_000.0;
+const REFERENCE_TO_HZ: f64 = 3_500.0;
+const CUT_UNDER_REFERENCE_DB: f64 = 20.0;
+const SILENT_POWER: f64 = 1e-30;
+const TRIMMED_EDGE_DIVISOR: usize = 4;
+const LARGE_OPUS_TAG_BYTES: usize = 32_768;
+
+fn broadband_noise(shape: Shape) -> Vec<i32> {
+    let mut state = NOISE_SEED;
+    let amplitude = shape.full_scale() * NOISE_LEVEL;
+    let mut samples = Vec::with_capacity(shape.frames() * usize::from(shape.channels));
+
+    for _ in 0..shape.frames() * usize::from(shape.channels) {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+
+        let unit = ((state >> 11) as f64 / (1_u64 << 53) as f64) * 2.0 - 1.0;
+
+        samples.push((unit * amplitude) as i32);
+    }
+    samples
+}
+
+fn measured_cutoff_hz(path: &Path) -> f64 {
+    let decoded = decode(path);
+    let channels = usize::from(decoded.spec.channels.count().get());
+    let rate = f64::from(decoded.spec.rate.hz());
+
+    let mono: Vec<f64> = decoded
+        .samples
+        .chunks_exact(channels)
+        .map(|frame| f64::from(frame[0]))
+        .collect();
+    let edge = (decoded.spec.rate.hz() as usize) / TRIMMED_EDGE_DIVISOR;
+
+    let body = mono
+        .get(edge..mono.len().saturating_sub(edge))
+        .unwrap_or(&mono);
+
+    let mut planner = FftPlanner::<f64>::new();
+
+    let fft = planner.plan_fft_forward(SPECTRUM_WINDOW);
+    let hann: Vec<f64> = (0..SPECTRUM_WINDOW)
+        .map(|n| 0.5 - 0.5 * (std::f64::consts::TAU * n as f64 / SPECTRUM_WINDOW as f64).cos())
+        .collect();
+    let mut psd = vec![0.0; SPECTRUM_WINDOW / 2 + 1];
+    let mut windows = 0_usize;
+    let mut at = 0;
+
+    while at + SPECTRUM_WINDOW <= body.len() {
+        let mut spectrum: Vec<Complex<f64>> = (0..SPECTRUM_WINDOW)
+            .map(|n| Complex::new(body[at + n] * hann[n], 0.0))
+            .collect();
+
+        fft.process(&mut spectrum);
+
+        for (sum, bin) in psd.iter_mut().zip(&spectrum) {
+            *sum += bin.norm_sqr();
+        }
+
+        windows += 1;
+        at += SPECTRUM_WINDOW / 2;
+    }
+
+    let bin_hz = rate / SPECTRUM_WINDOW as f64;
+    let decibels: Vec<f64> = psd
+        .iter()
+        .map(|power| 10.0 * (power / windows.max(1) as f64).max(SILENT_POWER).log10())
+        .collect();
+
+    let mut reference_bins: Vec<f64> = decibels
+        .iter()
+        .enumerate()
+        .filter(|(bin, _)| {
+            let hz = *bin as f64 * bin_hz;
+            (REFERENCE_FROM_HZ..=REFERENCE_TO_HZ).contains(&hz)
+        })
+        .map(|(_, level)| *level)
+        .collect();
+
+    reference_bins.sort_by(f64::total_cmp);
+
+    let reference = reference_bins[reference_bins.len() / 2];
+    let highest = decibels
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(bin, level)| (*level >= reference - CUT_UNDER_REFERENCE_DB).then_some(bin))
+        .unwrap_or_default();
+    highest as f64 * bin_hz
+}
+
+#[test]
+fn ffmpegs_aac_lowpass_reaches_the_probe_and_matches_the_cut_it_makes() {
+    if !ffmpeg() {
+        passed_over!("no ffmpeg to encode AAC with");
+        return;
+    }
+
+    let tree = Tree::new();
+    let source = tree.at("noise.wav");
+
+    wav(&source, CD, &broadband_noise(CD));
+
+    let sources = Sources::local();
+
+    for bitrate in ["64k", "128k", "192k"] {
+        let target = tree.at(&format!("ffmpeg-{bitrate}.m4a"));
+        let encoded = ran(
+            "ffmpeg",
+            &[
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                &source.to_string_lossy(),
+                "-c:a",
+                "aac",
+                "-b:a",
+                bitrate,
+                &target.to_string_lossy(),
+            ],
+        );
+
+        assert!(encoded, "ffmpeg failed to encode AAC at {bitrate}");
+
+        let info = probe(&sources, &MediaLocation::local(&target)).expect("an m4a probes");
+        let declared = info
+            .declared_lowpass
+            .unwrap_or_else(|| {
+                panic!(
+                    "ffmpeg AAC at {bitrate} ({:?}) declared no lowpass",
+                    info.tags.encoder
+                )
+            })
+            .hertz();
+        let measured = measured_cutoff_hz(&target);
+
+        assert!(
+            (declared - 500.0..=declared + 1_500.0).contains(&measured),
+            "ffmpeg AAC at {bitrate} declared {declared:.0} Hz but cut at {measured:.0} Hz"
+        );
+    }
+}
+
+#[test]
+fn faacs_lowpass_reaches_the_probe_and_matches_the_cut_it_makes() {
+    let tree = Tree::new();
+    let source = tree.at("noise.wav");
+
+    wav(&source, CD, &broadband_noise(CD));
+
+    let sources = Sources::local();
+
+    for bitrate in ["64", "96", "128", "256"] {
+        let target = tree.at(&format!("faac-{bitrate}.m4a"));
+        let status = Command::new("faac")
+            .args(["-v0", "-b", bitrate, "-o"])
+            .arg(&target)
+            .arg(&source)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+
+        let Ok(status) = status else {
+            eprintln!("skipped: no faac to encode AAC with");
+            return;
+        };
+
+        assert!(status.success(), "faac failed at {bitrate} kbit/s");
+
+        let info = probe(&sources, &MediaLocation::local(&target)).expect("a faac m4a probes");
+        let declared = info
+            .declared_lowpass
+            .unwrap_or_else(|| {
+                panic!(
+                    "FAAC at {bitrate} kbit/s ({:?}) declared no lowpass",
+                    info.tags.encoder
+                )
+            })
+            .hertz();
+        let measured = measured_cutoff_hz(&target);
+
+        assert!(
+            (declared - 500.0..=declared + 2_500.0).contains(&measured),
+            "FAAC at {bitrate} kbit/s declared {declared:.0} Hz but cut at {measured:.0} Hz"
+        );
+    }
+
+    let vbr = tree.at("faac-q100.m4a");
+    let encoded = ran(
+        "faac",
+        &[
+            "-v0",
+            "-q",
+            "100",
+            "-o",
+            &vbr.to_string_lossy(),
+            &source.to_string_lossy(),
+        ],
+    );
+
+    assert!(encoded, "faac failed at -q 100");
+
+    let info = probe(&sources, &MediaLocation::local(&vbr)).expect("a faac VBR m4a probes");
+    let declared = info
+        .declared_lowpass
+        .expect("FAAC VBR declares a lowpass")
+        .hertz();
+    let measured = measured_cutoff_hz(&vbr);
+
+    assert!(
+        measured >= declared - 500.0,
+        "FAAC VBR declared {declared:.0} Hz above its measured cut {measured:.0} Hz"
+    );
+}
+
+#[test]
+fn libopus_lowpass_reaches_the_probe_matches_its_bands_and_ignores_header_tags() {
+    if !ffmpeg() {
+        passed_over!("no ffmpeg to encode libopus with");
+        return;
+    }
+
+    let tree = Tree::new();
+    let source = tree.at("noise48.wav");
+
+    wav(&source, BROADCAST, &broadband_noise(BROADCAST));
+
+    let sources = Sources::local();
+
+    for (bitrate, expected_declared, expected_cut) in [
+        ("6k", 4_000.0, 3_500.0..=5_000.0),
+        ("12k", 8_000.0, 7_500.0..=9_500.0),
+        ("64k", 20_000.0, 19_500.0..=21_000.0),
+        ("128k", 20_000.0, 19_500.0..=21_000.0),
+    ] {
+        let target = tree.at(&format!("opus-{bitrate}.opus"));
+        let encoded = ran(
+            "ffmpeg",
+            &[
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                &source.to_string_lossy(),
+                "-c:a",
+                "libopus",
+                "-b:a",
+                bitrate,
+                &target.to_string_lossy(),
+            ],
+        );
+
+        assert!(encoded, "ffmpeg failed to encode libopus at {bitrate}");
+
+        let info = probe(&sources, &MediaLocation::local(&target)).expect("an opus probes");
+        let declared = info
+            .declared_lowpass
+            .map(resonate_core::eq::Frequency::hertz);
+
+        assert_eq!(
+            declared,
+            Some(expected_declared),
+            "libopus at {bitrate} did not declare {expected_declared} Hz"
+        );
+
+        let measured = measured_cutoff_hz(&target);
+
+        assert!(
+            expected_cut.contains(&measured),
+            "libopus at {bitrate} cut at {measured:.0} Hz outside {expected_cut:?}"
+        );
+    }
+
+    let heavy = tree.at("opus-6k-tagged.opus");
+    let big_comment = format!("comment={}", "x".repeat(LARGE_OPUS_TAG_BYTES));
+
+    let encoded = ran(
+        "ffmpeg",
+        &[
+            "-y",
+            "-v",
+            "error",
+            "-i",
+            &source.to_string_lossy(),
+            "-c:a",
+            "libopus",
+            "-b:a",
+            "6k",
+            "-metadata",
+            &big_comment,
+            &heavy.to_string_lossy(),
+        ],
+    );
+
+    assert!(encoded, "ffmpeg failed to encode a heavily tagged opus");
+
+    let info = probe(&sources, &MediaLocation::local(&heavy)).expect("a tagged opus probes");
+
+    assert_eq!(
+        info.declared_lowpass
+            .map(resonate_core::eq::Frequency::hertz),
+        Some(4_000.0),
+        "a large OpusTags header inflated the bitrate libopus was read at"
     );
 }
 
@@ -2728,6 +3119,7 @@ fn edit_list_box(listed: &[Listed], movie_timescale: u32) -> Vec<u8> {
     let mut elst = vec![0, 0, 0, 0];
 
     elst.extend_from_slice(&(listed.len() as u32).to_be_bytes());
+
     for edit in listed {
         let ticks = u64::from(edit.frames) * u64::from(movie_timescale);
 
@@ -2768,6 +3160,7 @@ fn with_edit_list(file: &[u8], listed: &[Listed]) -> Vec<u8> {
                 ));
                 movie.extend(boxed(kind, body));
             }
+
             b"trak" => {
                 let timescale = timescale.expect("the movie header ahead of its tracks");
                 let mut track = Vec::new();
@@ -2775,15 +3168,19 @@ fn with_edit_list(file: &[u8], listed: &[Listed]) -> Vec<u8> {
                 for (inner, held) in boxes_within(body) {
                     match inner {
                         b"edts" => {}
+
                         b"tkhd" => {
                             track.extend(boxed(inner, held));
                             track.extend(edit_list_box(listed, timescale));
                         }
+
                         _ => track.extend(boxed(inner, held)),
                     }
                 }
+
                 movie.extend(boxed(kind, &track));
             }
+
             _ => movie.extend(boxed(kind, body)),
         }
     }
@@ -2793,6 +3190,7 @@ fn with_edit_list(file: &[u8], listed: &[Listed]) -> Vec<u8> {
     for (kind, body) in &top[..top.len() - 1] {
         rewritten.extend(boxed(kind, body));
     }
+
     rewritten.extend(boxed(b"moov", &movie));
     rewritten
 }
@@ -2867,6 +3265,7 @@ fn a_spliced_m4a_plays_every_edit_in_the_order_its_list_names_them() {
 
     let (mut decoder, info) = Decoder::open(&Sources::local(), &MediaLocation::local(&spliced))
         .expect("a spliced m4a opens");
+
     for target in [40_000_usize, 35_000, 10_000, 0] {
         assert_eq!(
             decoder.seek(Frames(target as u64)).expect("a seek inside"),
@@ -2906,6 +3305,7 @@ fn a_seek_in_an_aac_m4a_hears_what_playing_through_to_there_hears() {
 
     let (mut decoder, info) =
         Decoder::open(&Sources::local(), &MediaLocation::local(&path)).expect("an aac m4a opens");
+
     for target in [20_000_usize, 20_480, 30_001, 5_000, 0] {
         assert_eq!(
             decoder.seek(Frames(target as u64)).expect("a seek inside"),
@@ -3029,6 +3429,7 @@ fn collect(at: &Path, into: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(at) else {
         return;
     };
+
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -3055,6 +3456,7 @@ fn a_span_of_a_real_container_decodes_exactly_the_slice_it_names() {
     };
 
     let channels = usize::from(CHANNELS);
+
     for (start, end) in [(0_u64, 9_000_u64), (9_000, 21_337), (21_337, 44_100)] {
         let span = FrameSpan::between(Frames(start), Frames(end));
         let (mut decoder, info) =
@@ -3135,6 +3537,7 @@ fn a_dsd_file_decodes_to_the_tone_its_bits_carry() {
 
     let rate = f64::from(SampleRate::HZ_176400.hz());
     let tone = energy_at(&settled, 1_000.0, rate);
+
     for elsewhere in [400.0, 2_500.0, 6_000.0, 15_000.0] {
         let other = energy_at(&settled, elsewhere, rate);
 
@@ -3180,8 +3583,10 @@ fn a_dsd_file_asked_for_dop_carries_the_marker_a_dac_locks_onto() {
     let resonate_core::SampleData::S24(samples) = out.data() else {
         panic!("a DoP stream is not twenty-four bits deep");
     };
+
     for (frame, pair) in samples.as_chunks::<2>().0.iter().enumerate().take(64) {
         let wanted = if frame % 2 == 0 { 0x05 } else { 0xFA };
+
         for sample in pair {
             let marker = (sample.to_le_bytes())[2];
 
@@ -3220,10 +3625,12 @@ fn a_dsf_declaring_the_other_bit_order_decodes_to_the_same_tone() {
                 other => panic!("the decoder ignored the requested output format: {other:?}"),
             }
         }
+
         held.push(decoded);
     }
 
     let rate = f64::from(SampleRate::HZ_176400.hz());
+
     for decoded in &held {
         let settled: Vec<f32> = decoded.iter().skip(4_000).step_by(2).copied().collect();
         let tone = energy_at(&settled, 1_000.0, rate);
@@ -3366,6 +3773,7 @@ fn a_cuesheet_comment_names_its_tracks_and_wins_over_the_block_beside_it() {
     let sheet = tree.at("cut.cue");
 
     fs::write(&sheet, CUT_SHEET).expect("a writable temporary file");
+
     if !import_cuesheet(&sheet, &target) {
         passed_over!("metaflac would not embed the sheet");
         return;
@@ -3506,6 +3914,7 @@ fn a_dsf_places_its_channels_by_the_type_it_declares_rather_than_their_count() {
     ];
 
     let tree = Tree::new();
+
     for (channels, kind, layout) in cases {
         let path = tree.at(&format!("{channels}-{kind}.dsf"));
         let mut file = dsf(DSD64, channels, 1_000.0, BitsPerSample::LeastFirst);
@@ -4426,6 +4835,7 @@ fn a_monkeys_audio_files_fractional_rating_outlasts_a_count_and_still_takes_a_fa
 #[test]
 fn a_seek_landing_ahead_of_the_music_does_not_hear_the_priming() {
     let lanes = usize::from(CHANNELS);
+
     for (name, codec) in [
         ("primed.mp3", &["-c:a", "libmp3lame"][..]),
         ("primed.ogg", &["-c:a", "libvorbis"][..]),
@@ -4549,6 +4959,7 @@ fn awkward_floats(frames: usize) -> Vec<f32> {
                 3 => f32::from_bits((state & 0x807f_ffff) | 0x0d00_0000),
                 4 => 1.0,
                 5 => -1.5,
+
                 _ => {
                     let time = frame as f32 / 48_000.0;
                     0.8 * (std::f32::consts::TAU * 440.0 * time).sin()
@@ -4574,6 +4985,7 @@ fn drain_floats(decoder: &mut Decoder, spec: StreamSpec) -> Vec<u32> {
             resonate_core::SampleData::F32(store) => {
                 samples.extend(store.iter().map(|sample| sample.to_bits()));
             }
+
             other => panic!("the decoder ignored the requested output format: {other:?}"),
         }
     }
@@ -4839,6 +5251,7 @@ fn a_wavpack_carries_its_ape_tags_into_the_set_and_seeks_where_asked() {
 
     let whole = decode(&target).samples;
     let lanes = usize::from(CHANNELS);
+
     for target in [
         Frames(u64::from(RATE)),
         Frames(u64::from(RATE) / 3),
@@ -5188,6 +5601,7 @@ fn a_monkeys_audio_takes_its_tags_and_seeks_where_asked() {
     assert!(info.is_seekable);
 
     let lanes = usize::from(CHANNELS);
+
     for target in [
         Frames(u64::from(RATE) * 2),
         Frames(u64::from(RATE) / 3),
@@ -5353,6 +5767,7 @@ fn runs_of(decoder: &mut Decoder, spec: StreamSpec) -> Vec<Run> {
 
                 run.samples.extend_from_slice(samples);
             }
+
             DecodeStatus::Reformatted(spec) => runs.push(Run {
                 spec,
                 samples: Vec::new(),
@@ -5985,6 +6400,42 @@ fn a_matroska_file_is_tagged_and_every_audio_packet_stays_as_it_was() {
 }
 
 #[test]
+fn artists_written_apart_into_a_matroska_or_an_m4a_file_read_back_as_listed_apart() {
+    let tree = Tree::new();
+    let edits = [
+        TagEdit {
+            field: TagField::Artist,
+            value: "Tideline".to_owned(),
+        },
+        TagEdit {
+            field: TagField::Artist,
+            value: "Rain Paris".to_owned(),
+        },
+    ];
+    let Some(mka) = opus_as_youtube_sends_it(&tree, "song.mka") else {
+        return;
+    };
+    let Some((m4a, _)) = fixture(&tree, "song.m4a", &["-c:a", "aac"]) else {
+        return;
+    };
+
+    for path in [mka, m4a] {
+        let location = MediaLocation::local(&path);
+
+        FileTags::over(Sources::local())
+            .write(&location, only_edits(&edits))
+            .expect("a written file");
+
+        assert_eq!(
+            tags_of(&location).artist.as_deref(),
+            Some("Tideline; Rain Paris"),
+            "{}",
+            path.display()
+        );
+    }
+}
+
+#[test]
 fn a_matroska_tag_written_twice_is_replaced_and_lands_in_the_room_left_for_it() {
     let tree = Tree::new();
     let Some(path) = opus_as_youtube_sends_it(&tree, "song.mka") else {
@@ -6021,6 +6472,7 @@ fn a_matroska_tag_written_twice_is_replaced_and_lands_in_the_room_left_for_it() 
 #[test]
 fn a_matroska_seek_head_still_finds_every_element_after_a_write() {
     let tree = Tree::new();
+
     for (name, path) in [
         ("packed.mka", opus_as_youtube_sends_it(&tree, "packed.mka")),
         ("ffmpeg.mka", opus_in_webm(&tree, "ffmpeg.mka")),
@@ -6048,6 +6500,7 @@ fn a_matroska_seek_head_still_finds_every_element_after_a_write() {
             entries.iter().any(|(id, _)| *id == EBML_TAGS),
             "{name} does not index its tags"
         );
+
         for (id, position) in entries {
             assert_eq!(
                 ebml_element(&bytes, segment.body + position).id,
@@ -6067,6 +6520,7 @@ fn a_cover_written_into_a_matroska_file_is_read_back_and_leaves_the_audio_and_th
         bytes: ONE_PIXEL_PNG.to_vec(),
     };
     let tree = Tree::new();
+
     for (name, path) in [
         ("packed.mka", opus_as_youtube_sends_it(&tree, "packed.mka")),
         ("ffmpeg.mka", opus_in_webm(&tree, "ffmpeg.mka")),
@@ -6150,6 +6604,7 @@ fn every_seek_lands_on_its_element(bytes: &[u8], name: &str) {
         entries.iter().any(|(id, _)| *id == EBML_ATTACHMENTS),
         "{name} does not index its picture"
     );
+
     for (id, position) in entries {
         assert_eq!(
             ebml_element(bytes, segment.body + position).id,
@@ -6207,6 +6662,7 @@ fn a_matroska_file_whose_attachments_hold_no_cover_takes_the_picture_beside_them
         bytes: ONE_PIXEL_PNG.to_vec(),
     };
     let tree = Tree::new();
+
     for (name, path, narrowed) in [
         (
             "packed.mka",
@@ -6236,9 +6692,11 @@ fn a_matroska_file_whose_attachments_hold_no_cover_takes_the_picture_beside_them
             &[0x46, 0xAE, 0x81, 0x01],
             &[0x46, 0xAE, 0x81, 0x02],
         );
+
         if narrowed {
             bytes = with_the_attachments_sized_narrowly(&bytes);
         }
+
         fs::write(&path, &bytes).expect("the attachment renamed");
 
         let before = packets_of(&path);
@@ -6282,6 +6740,7 @@ fn a_matroska_file_with_no_seek_head_is_given_one_in_the_room_before_its_cluster
         bytes: ONE_PIXEL_PNG.to_vec(),
     };
     let tree = Tree::new();
+
     for (name, path) in [
         ("packed.mka", opus_as_youtube_sends_it(&tree, "packed.mka")),
         ("ffmpeg.mka", opus_in_webm(&tree, "ffmpeg.mka")),
@@ -6404,6 +6863,7 @@ fn tags_written_with_a_picture_a_matroska_file_refuses_leave_the_file_as_it_stoo
 #[test]
 fn a_matroska_cue_still_points_at_its_cluster_after_a_write() {
     let tree = Tree::new();
+
     for path in [
         opus_as_youtube_sends_it(&tree, "packed.mka"),
         opus_in_webm(&tree, "ffmpeg.mka"),
@@ -6562,6 +7022,7 @@ fn ebml_narrow(id: u32, body: &[u8]) -> Vec<u8> {
     } else {
         bytes.extend_from_slice(&(EBML_TWO_BYTE_SIZE | body.len() as u16).to_be_bytes());
     }
+
     bytes.extend_from_slice(body);
     bytes
 }

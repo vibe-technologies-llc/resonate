@@ -65,6 +65,7 @@ pub(crate) fn standing_of(want: &Want, now: SystemTime) -> String {
     if want.is_answered() {
         return words::main::held().to_owned();
     }
+
     if want.gave_up() {
         return words::main::gave_up(TRIES_BEFORE_GIVING_UP);
     }
@@ -110,6 +111,7 @@ fn linked_through(want: &Want) -> String {
 
     for link in &want.links {
         let name = link.service.name();
+
         if !named.contains(&name) {
             named.push(name);
         }
@@ -167,6 +169,7 @@ pub(crate) fn missing(library: &Library, artist: Option<&str>) -> Result<()> {
             let counted = library.missing_counted(None)?;
             (counted.tracks, counted.releases)
         }
+
         Some(named) => {
             let wanted = folded_name(named);
 
@@ -186,6 +189,7 @@ pub(crate) fn missing(library: &Library, artist: Option<&str>) -> Result<()> {
             None => said!("{}", words::main::nothing_missing()),
             Some(named) => said!("{}", words::main::nothing_of_missing(named)),
         }
+
         return Ok(());
     }
 
@@ -208,6 +212,7 @@ pub(crate) fn missing(library: &Library, artist: Option<&str>) -> Result<()> {
 
     said!();
     said!("{}", words::main::tracks_missing());
+
     if tracks.is_empty() {
         said!("{}", words::main::every_track_held());
     } else {
@@ -216,11 +221,13 @@ pub(crate) fn missing(library: &Library, artist: Option<&str>) -> Result<()> {
 
     said!();
     said!("{}", words::main::releases_not_held());
+
     if releases.is_empty() {
         said!("{}", words::main::every_release_held());
     } else {
         said_on!("{}", unheld_releases_table(&releases).render());
     }
+
     if let Some(named) = artist
         && let Some(id) = library.artist_named(named)?
         && let Some(detail) = library.artist_detail(id)?
@@ -354,9 +361,11 @@ pub(crate) fn poll(
         }
         .said()
     );
+
     if summary.cancelled {
         said!("{}", words::main::cancelled());
     }
+
     finished(PassKind::Poll, summary.cancelled)?;
     keeping.unkept().map_or(Ok(()), Err)
 }

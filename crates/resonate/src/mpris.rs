@@ -208,6 +208,7 @@ impl Host for Desktop {
         let Some(raise) = self.serving.raise.as_ref() else {
             return;
         };
+
         if raise.try_send(()).is_err() {
             tracing::debug!("a raise from the session bus arrived while one was already pending");
         }
@@ -239,6 +240,7 @@ impl Host for Desktop {
         let Some(quit) = self.serving.quit.as_ref() else {
             return;
         };
+
         if quit.try_send(()).is_err() {
             tracing::debug!("a quit from the session bus arrived while one was already pending");
         }
@@ -284,6 +286,7 @@ impl Host for Desktop {
 
         match self.player.send(insert) {
             Ok(()) => Opened::Accepted,
+
             Err(error) => {
                 tracing::warn!(%error, "a file opened from the session bus did not reach the engine");
                 Opened::Refused
@@ -301,6 +304,7 @@ impl Host for Desktop {
                 played: track.played,
                 favourite: track.favourite.is_some(),
             }),
+
             Err(error) => {
                 tracing::debug!(%error, "a play count asked for on the session bus could not be read");
                 None
@@ -319,6 +323,7 @@ impl Host for Desktop {
 
         match self.send(command) {
             Ok(()) => Tuned::Applied,
+
             Err(error) => {
                 tracing::warn!(%error, "a setting handed over the session bus did not reach the engine");
                 Tuned::Refused
@@ -333,9 +338,11 @@ impl Host for Desktop {
 
         match group {
             Reloadable::Equaliser => self.equalised_again(Path::new(settings)),
+
             Reloadable::Submission | Reloadable::Sync if self.serving.library.is_some() => {
                 Reloaded::Applied
             }
+
             Reloadable::Submission | Reloadable::Sync => Reloaded::Refused,
             Reloadable::Tidal => self.tidal_signed_in_again(Path::new(settings)),
             Reloadable::Spotify => self.spotify_signed_in_again(Path::new(settings)),
@@ -349,6 +356,7 @@ impl Host for Desktop {
         };
         match zones.hand_over(from, to) {
             Ok(_) => HandedOver::Moving,
+
             Err(error) => {
                 tracing::warn!(%error, %from, %to, "playback asked over the session bus to move was not");
                 HandedOver::Refused
@@ -386,6 +394,7 @@ impl Desktop {
     fn equalised_again(&self, settings: &Path) -> Reloaded {
         let config = match config::load(Some(settings)) {
             Ok(config) => config,
+
             Err(error) => {
                 tracing::warn!(%error, "the equaliser could not be read again from the settings");
                 return Reloaded::Refused;
@@ -398,6 +407,7 @@ impl Desktop {
                 self.tell_the_window_of_the_bindings(&config);
                 Reloaded::Applied
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the equaliser read again did not reach the engine");
                 Reloaded::Refused
@@ -415,6 +425,7 @@ impl Desktop {
 
         match window.send(followed) {
             Ok(()) => Reloaded::Applied,
+
             Err(error) => {
                 tracing::debug!(%error, "the window was not told of a change to the settings");
                 Reloaded::Refused
@@ -434,6 +445,7 @@ impl Desktop {
                     refresh_token: config.spotify_refresh_token.clone().unwrap_or_default(),
                 }))
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the Spotify account could not be read again from the settings");
                 Reloaded::Refused
@@ -446,6 +458,7 @@ impl Desktop {
             Ok(config) => {
                 self.tell_the_window(resonate_ui::Followed::Tidal(tidal_sign_in(&config)))
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the TIDAL account could not be read again from the settings");
                 Reloaded::Refused
@@ -458,6 +471,7 @@ impl Desktop {
             Ok(config) => self.tell_the_window(resonate_ui::Followed::Learnt(
                 config.formats_learnt_for().clone(),
             )),
+
             Err(error) => {
                 tracing::warn!(%error, "what renderers play could not be read again from the settings");
                 Reloaded::Refused
@@ -503,13 +517,17 @@ fn tuning_command(setting: Tunable, value: &str) -> Option<Command> {
     Some(match setting {
         Tunable::Sink => Command::SetSink(Some(NodeName::new(value))),
         Tunable::Quality => Command::SetQuality(spelled::<QualityArg>(value)?.meaning()),
+
         Tunable::FilterPhase => {
             Command::SetFilterPhase(spelled::<FilterPhaseArg>(value)?.meaning())
         }
+
         Tunable::Dither => Command::SetDither(spelled::<DitherArg>(value)?.meaning()),
+
         Tunable::NoiseShaping => {
             Command::SetNoiseShaping(spelled::<NoiseShapingArg>(value)?.meaning())
         }
+
         Tunable::BitPerfect => Command::SetBitPerfect(value.parse().ok()?),
     })
 }
@@ -525,18 +543,23 @@ pub(crate) fn tuning_of(cli: &crate::cli::Cli) -> Vec<(Tunable, String)> {
     if let Some(sink) = &cli.sink {
         tuning.push((Tunable::Sink, sink.clone()));
     }
+
     if let Some(quality) = cli.quality {
         tuning.push((Tunable::Quality, name_of(quality)));
     }
+
     if let Some(phase) = cli.filter_phase {
         tuning.push((Tunable::FilterPhase, name_of(phase)));
     }
+
     if let Some(dither) = cli.dither {
         tuning.push((Tunable::Dither, name_of(dither)));
     }
+
     if let Some(shaping) = cli.noise_shaping {
         tuning.push((Tunable::NoiseShaping, name_of(shaping)));
     }
+
     if cli.bit_perfect || cli.no_bit_perfect {
         tuning.push((Tunable::BitPerfect, cli.bit_perfect.to_string()));
     }
@@ -558,6 +581,7 @@ pub(crate) fn held_as(
 ) -> Option<TrackId> {
     match library.track_at(location.as_path()?, span) {
         Ok(track) => track.map(|track| track.id),
+
         Err(error) => {
             tracing::debug!(%error, "whether the catalog holds a queued file could not be read");
             None
@@ -616,6 +640,7 @@ fn serve(
 
     match Mpris::start(zone, Arc::clone(player), Arc::new(host), playlists) {
         Ok(mpris) => Some(mpris),
+
         Err(error) => {
             tracing::warn!(%error, %zone, "media keys and desktop controls are unavailable");
             None
@@ -742,6 +767,7 @@ mod tests {
                 "{kind} is missing from the metainfo"
             );
         }
+
         for kind in provided {
             assert!(
                 MIME_TYPES.contains(&kind),
@@ -770,6 +796,7 @@ mod tests {
         for kind in MIME_TYPES {
             assert!(declared.contains(&kind), "{kind} is missing from the entry");
         }
+
         for kind in declared {
             assert!(
                 MIME_TYPES.contains(&kind),

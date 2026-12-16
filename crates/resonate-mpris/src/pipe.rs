@@ -114,11 +114,13 @@ impl Severable for Client {
 
         Ok(Box::new(move || {
             traffic.severed.store(true, Ordering::SeqCst);
+
             while traffic.moving.load(Ordering::SeqCst) {
                 if let Err(error) = resonate_win32::cancel_pipe_io(stream.as_handle()) {
                     tracing::debug!(%error, "a pipe's waiting read could not be cancelled");
                     break;
                 }
+
                 thread::yield_now();
             }
         }))
@@ -182,6 +184,7 @@ pub(crate) fn serving() -> Result<Vec<(WellKnownName<'static>, Arc<dyn Peer>)>> 
 
                 found.push((name, peer));
             }
+
             Err(error) => {
                 tracing::debug!(%error, %player, "a player named in the registry did not answer on its pipe");
             }
@@ -215,6 +218,7 @@ impl Serving {
                 Some((claim, listener)) => {
                     return Self::begun(name, player, claim, listener, answering);
                 }
+
                 None => last = Some(name),
             }
         }
@@ -228,6 +232,7 @@ impl Serving {
     fn taking(folder: &Path, player: &str) -> Result<Option<(Claim, Listener)>> {
         let listener = match listen(player) {
             Ok(listener) => listener,
+
             Err(error) => {
                 tracing::warn!(%error, %player, "the pipe is already taken; trying the next name");
                 return Ok(None);
@@ -236,10 +241,12 @@ impl Serving {
 
         match Claim::make(folder, player) {
             Ok(claim) => Ok(Some((claim, listener))),
+
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 tracing::debug!(%player, "another player already holds this name");
                 Ok(None)
             }
+
             Err(source) => Err(Error::pipe(PipeOp::Claim, source)),
         }
     }
@@ -279,6 +286,7 @@ impl Serving {
     pub(crate) fn rest(&mut self) {
         self.stop.store(true, Ordering::Release);
         self.answering.close();
+
         if let Some(thread) = self.thread.take() {
             let _ = Stream::connect_by_path_with_wait_mode(
                 pipe_path(&self.player),
@@ -286,6 +294,7 @@ impl Serving {
             );
             let _ = thread.join();
         }
+
         drop(self.claim.take());
     }
 }

@@ -7,7 +7,8 @@ use std::{
 
 use crossbeam_channel::{bounded, never, select, tick};
 use resonate_core::{
-    FrameSpan, Frames, MediaLocation, PlaylistId, SampleRate, Switch, TrackId, Volume, elapsed,
+    FrameSpan, Frames, MediaLocation, PlaybackSpeed, PlaylistId, SampleRate, Speed, Switch,
+    TrackId, Volume, elapsed,
 };
 use resonate_engine::{
     Command, Counting, Event, Listening, Placement, Player, QueueItem, RepeatMode, Until, stamp_of,
@@ -95,9 +96,11 @@ pub(crate) fn queue_onto_a_running_player(
     if let Some(to) = wanted.move_to.as_deref().map(ZoneAsked::read) {
         return move_the_playback(&running, to);
     }
+
     if wanted.show {
         return show_the_queue(&running);
     }
+
     if let Some(name) = wanted.activate.as_deref() {
         return activate_the_playlist(&running, name);
     }
@@ -262,6 +265,7 @@ pub(crate) fn players() -> Result<()> {
         .iter()
         .filter_map(|player| match player.standing() {
             Ok(standing) => Some(standing),
+
             Err(error) => {
                 tracing::debug!(
                     %error,
@@ -347,6 +351,8 @@ fn play_queue_here(
         engine.volume = at_percent(percent)?;
     }
 
+    engine.speed = paced_as_asked(transport, engine.speed);
+
     let wanted = wanted_sink(cli, config);
     let player = Arc::new(
         Rendering::of(config, wanted.as_ref(), Asked::Nothing)
@@ -365,14 +371,17 @@ fn play_queue_here(
     for command in set_out(transport, items, start_at) {
         player.send(command)?;
     }
+
     if place != Frames::default()
         && let Err(error) = player.send(Command::Seek(place))
     {
         tracing::warn!(%error, "the place the other device was at could not be reached");
     }
+
     if let Some(library) = library.as_ref() {
         library.set_playing_playlist(playing.map(|playlist| Playing { playlist, queue }));
     }
+
     if asleep.is_some() {
         player.send(Command::SleepUntil(asleep))?;
     }
@@ -492,23 +501,30 @@ fn play_queue_here(
             recv(quitting) -> _ => break,
         }
     }
+
     readout.clear();
     drop(keyed);
 
     if let Some(keeper) = keeper.as_mut() {
         keeper.keep_on_leaving(&player, library.as_deref());
     }
+
     count_a_play(&player, library.as_deref(), &mut listening, &mut counted);
+
     if let Some(library) = library.as_deref() {
         record_a_play(library, listening.leaves(), &mut counted);
     }
+
     presenter.leave();
+
     if let Some(syncing) = syncing {
         syncing.leave();
     }
+
     if let Some(submitting) = submitting {
         submitting.leave();
     }
+
     drop(mpris);
     drop(player);
     acted?;
@@ -545,6 +561,16 @@ impl Played {
 
 fn at_percent(percent: u8) -> Result<Volume> {
     Ok(Volume::new(f32::from(percent) / 100.0)?)
+}
+
+fn paced_as_asked(transport: &TransportArgs, configured: PlaybackSpeed) -> PlaybackSpeed {
+    PlaybackSpeed {
+        speed: transport
+            .speed
+            .and_then(Speed::from_hundredths)
+            .unwrap_or(configured.speed),
+        pitch: transport.pitch.map_or(configured.pitch, Meaning::meaning),
+    }
 }
 
 fn anywhere_in(rows: usize) -> usize {
@@ -596,12 +622,14 @@ fn record_a_play(library: &Library, counting: Option<Counting>, counted: &mut Op
         Counting::Counts(played) => {
             *counted = match library.track_played(&played.location, played.span, played.heard) {
                 Ok(row) => row.map(|row| row.listen),
+
                 Err(error) => {
                     tracing::warn!(%error, "a play was not counted");
                     None
                 }
             };
         }
+
         Counting::Hears(played) => {
             if let Some(listen) = *counted
                 && let Err(error) = library.listened(listen, played.heard)
@@ -609,6 +637,7 @@ fn record_a_play(library: &Library, counting: Option<Counting>, counted: &mut Op
                 tracing::warn!(%error, "how long a play has been heard for was not kept");
             }
         }
+
         Counting::Settles(played) => {
             if let Some(listen) = counted.take()
                 && let Err(error) = library.listened(listen, played.heard)
@@ -616,6 +645,7 @@ fn record_a_play(library: &Library, counting: Option<Counting>, counted: &mut Op
                 tracing::warn!(%error, "how long a play was heard for was not kept");
             }
         }
+
         Counting::Passes(heard) => {
             if let Err(error) = library.passed(heard) {
                 tracing::warn!(%error, "how long a passing listen lasted was not kept");
@@ -629,9 +659,11 @@ fn announce(event: Event, player: &Player) -> bool {
         Event::TrackStarted(track) => {
             said!("{}", words::main::started(readout::billing(player, track)))
         }
+
         Event::TrackFinished(track) => {
             said!("{}", words::main::finished(readout::billing(player, track)))
         }
+
         Event::OutputChanged(status) => said!(
             "{}",
             words::main::Output {
@@ -642,18 +674,22 @@ fn announce(event: Event, player: &Player) -> bool {
             .said()
         ),
         Event::Underrun { missing } => told!("{}", words::main::underrun(missing.to_string())),
+
         Event::Failed { track, error } => {
             told!("{}", words::main::failed(readout::billing(player, track)));
             report(&error);
         }
+
         Event::Waiting { track, error } => {
             told!("{}", words::main::waits(readout::billing(player, track)));
             report(&error);
         }
+
         Event::CommandFailed { command, error } => {
             told!("{}", words::main::rejected(format!("{command:?}")));
             report(&error);
         }
+
         Event::PlaybackChanged(_) => {}
         Event::QueueFinished => return true,
     }
@@ -669,23 +705,28 @@ fn act(player: &Player, action: Action, help: &str) -> Result<()> {
         Action::Next => Command::Next,
         Action::Previous => Command::Previous,
         Action::Stop => Command::Stop,
+
         Action::SeekTo(moment) => {
             let Some(rate) = rate else { return Ok(()) };
             Command::Seek(Frames::from_duration(moment, rate))
         }
+
         Action::SeekForward(span) => {
             let Some(rate) = rate else { return Ok(()) };
             Command::SeekBy(frames_in(span, rate))
         }
+
         Action::SeekBack(span) => {
             let Some(rate) = rate else { return Ok(()) };
             Command::SeekBy(-frames_in(span, rate))
         }
+
         Action::VolumeBy(step) => {
             let percent = (state.volume.get() * 100.0).round() as i32;
             let wanted = percent.saturating_add(step).clamp(0, 100);
             Command::SetVolume(Volume::new(wanted as f32 / 100.0)?)
         }
+
         Action::ToggleShuffle => Command::SetShuffle(!state.shuffle),
         Action::CycleRepeat => Command::SetRepeat(match state.repeat {
             RepeatMode::Off => RepeatMode::Queue,
@@ -693,10 +734,12 @@ fn act(player: &Player, action: Action, help: &str) -> Result<()> {
             RepeatMode::Track => RepeatMode::Off,
         }),
         Action::Sleep(wanted) => Command::SleepUntil(wanted.until()),
+
         Action::Help => {
             said!("{help}");
             return Ok(());
         }
+
         Action::Quit => return Ok(()),
     };
 
@@ -729,6 +772,7 @@ pub(crate) fn launch(cli: Cli, config: Config, _library: Arc<Library>) -> Result
 #[cfg(test)]
 mod tests {
     use clap::Parser as _;
+    use resonate_core::SpeedPitch;
 
     use super::*;
     use crate::{
@@ -866,6 +910,35 @@ mod tests {
         assert!(!refused("100"));
         assert_eq!(at_percent(40).ok(), Volume::new(0.4).ok());
         assert_eq!(at_percent(100).ok(), Some(Volume::MAX));
+    }
+
+    #[test]
+    fn play_takes_a_speed_and_its_pitch_for_the_run_over_the_setting() {
+        let configured = PlaybackSpeed {
+            speed: Speed::from_hundredths(90).expect("a speed in range"),
+            pitch: SpeedPitch::Tape,
+        };
+        let bare = transport_of(&["resonate", "play", "a.flac"]);
+        let set = transport_of(&[
+            "resonate", "play", "a.flac", "--speed", "150", "--pitch", "kept",
+        ]);
+        let refused = |speed: &str| {
+            Cli::try_parse_from(["resonate", "play", "a.flac", "--speed", speed]).is_err()
+        };
+
+        assert_eq!(paced_as_asked(&bare, configured), configured);
+        assert_eq!(
+            paced_as_asked(&set, configured),
+            PlaybackSpeed {
+                speed: Speed::from_hundredths(150).expect("a speed in range"),
+                pitch: SpeedPitch::Kept,
+            }
+        );
+        assert!(refused("49"));
+        assert!(refused("201"));
+        assert!(refused("1.5"));
+        assert!(!refused("50"));
+        assert!(!refused("200"));
     }
 
     #[test]

@@ -32,11 +32,23 @@ struct SavedSearchSheet: View {
                 } footer: {
                     Text("saved-search.text.footer")
                 }
-                Section("saved-search.order") {
-                    Picker("saved-search.order", selection: Binding(get: { draft.order }, set: { draft.choose($0) })) {
-                        ForEach(SearchOrder.offered, id: \.self) { Text($0.label).tag($0) }
+                Section {
+                    Picker(
+                        "saved-search.order",
+                        selection: Binding<SearchOrder?>(
+                            get: { draft.keptOrder == nil ? draft.order : nil },
+                            set: { if let chosen = $0 { draft.choose(chosen) } }
+                        )
+                    ) {
+                        ForEach(SearchOrder.offered, id: \.self) { Text($0.label).tag(Optional($0)) }
                     }
                     Toggle("saved-search.descending", isOn: $draft.descending)
+                } header: {
+                    Text("saved-search.order")
+                } footer: {
+                    if draft.keptOrder != nil {
+                        Text("search.order.kept")
+                    }
                 }
                 Section {
                     TextField("saved-search.limit.none", text: $draft.cap)

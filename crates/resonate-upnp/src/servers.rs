@@ -79,6 +79,7 @@ impl Addresses {
         if let Some(admitted) = tried.get(&host) {
             return *admitted;
         }
+
         if tried.len() >= OTHER_ADDRESSES_TRIED_AT_MOST {
             tracing::debug!(%at, udn = %self.udn, "a media server names more addresses of its own than are tried");
             return false;
@@ -94,10 +95,12 @@ impl Addresses {
         let asked_at = self.described_at.on_host_of(at);
         match description::server_described(&asked_at) {
             Ok(described) if is_the_same_device(&described.udn, &self.udn) => true,
+
             Ok(described) => {
                 tracing::debug!(%asked_at, udn = %self.udn, other = %described.udn, "another address a media server names describes another device");
                 false
             }
+
             Err(error) => {
                 tracing::debug!(%error, %asked_at, udn = %self.udn, "another address a media server names does not describe it");
                 false
@@ -140,9 +143,11 @@ impl ServerFound {
             {
                 return Ok(server);
             }
+
             Ok(server) => {
                 tracing::debug!(at = %sender, udn = %server.udn, "the address that answered the search describes another media server than it named");
             }
+
             Err(error) => {
                 tracing::debug!(%error, at = %sender, "a media server naming another address does not describe itself where it answered");
             }
@@ -307,6 +312,7 @@ impl ServerFound {
             let whole = returned == 0
                 || paged.total.is_some_and(|total| from >= total)
                 || listing.len() >= ENTRIES_A_LISTING_AT_MOST;
+
             if whole {
                 break;
             }
@@ -417,12 +423,14 @@ impl MediaServers {
                 tracing::debug!(%location, "a media server answering the search was not described: enough are held");
                 continue;
             }
+
             if Instant::now() >= deadline {
                 tracing::debug!(%location, "a media server answering the search was not described: the round has run out of time");
                 continue;
             }
             match ServerFound::reached(&answered, deadline) {
                 Ok(server) => reached.push((server, answered.location)),
+
                 Err(error) => {
                     tracing::debug!(%error, %location, "a device answering the search for media servers is not one");
                 }
@@ -434,11 +442,13 @@ impl MediaServers {
         for held in known.values_mut() {
             held.missed = held.missed.saturating_add(1);
         }
+
         for udn in &seen {
             if let Some(held) = known.get_mut(udn) {
                 held.missed = 0;
             }
         }
+
         for (server, heard) in reached {
             known.insert(
                 server.udn.clone(),
@@ -449,6 +459,7 @@ impl MediaServers {
                 },
             );
         }
+
         known.retain(|udn, held| {
             let kept = held.missed < SEARCHES_MISSED_BEFORE_GONE;
 

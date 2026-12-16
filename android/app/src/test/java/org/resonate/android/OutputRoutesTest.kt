@@ -7,6 +7,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.nativecore.OutputDevice
+import org.resonate.android.nativecore.RouteKind
 import org.resonate.android.ui.settings.standsFor
 
 class OutputRoutesTest {
@@ -143,5 +145,27 @@ class OutputRoutesTest {
         assertTrue(standsFor(offered, 30, listed))
         assertFalse(standsFor(offered, 32, listed))
         assertFalse(standsFor(output(33, null), 34, listed))
+    }
+
+    @Test
+    fun eachOutputIsDescribedByItsKindAndNameAndTheOneTheSystemPlaysMusicOnIsMarked() {
+        val speaker =
+            AudioOutput(2, "Pixel", "Built-in speaker", emptyList(), emptyList(), emptyList(), null, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        val dac =
+            AudioOutput(7, "FiiO K5", "USB audio", emptyList(), emptyList(), emptyList(), null, AudioDeviceInfo.TYPE_USB_DEVICE)
+        val buds =
+            AudioOutput(9, "Buds", "Bluetooth audio", emptyList(), emptyList(), emptyList(), null, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+
+        val described = outputDevices(listOf(speaker, dac, buds), expected = listOf(11, 7))
+
+        assertEquals(
+            listOf(
+                OutputDevice(2, RouteKind.BUILT_IN, "Built-in speaker", false),
+                OutputDevice(7, RouteKind.USB, "FiiO K5", true),
+                OutputDevice(9, RouteKind.BLUETOOTH, "Buds", false),
+            ),
+            described,
+        )
+        assertEquals(RouteKind.CAR, routeKindOf(AudioDeviceInfo.TYPE_BUS))
     }
 }

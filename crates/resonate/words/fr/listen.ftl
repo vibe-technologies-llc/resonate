@@ -1,12 +1,12 @@
-what-the-desktop-plays = ce que le bureau joue
+what-the-desktop-plays = ce que lit le bureau
 the-default-microphone = le microphone par défaut
-listening = écouter { $heard } pour { $seconds } s
-nothing-known = rien { $asked } ne sait qu’on a entendu
+listening = écoute de { $heard } pendant { $seconds } s
+nothing-known = rien de ce que connaît { $asked } n’a été entendu
 title = titre
 artist = artiste
 album = album
 year = année
-isrc = l’espèce
+isrc = isrc
 recording = enregistrement
 link = lien
-heard-by = entendus par
+heard-by = reconnu par

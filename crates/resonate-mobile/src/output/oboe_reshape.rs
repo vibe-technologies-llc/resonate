@@ -56,6 +56,7 @@ pub(crate) fn reshaper(
         let mut handing = handing.lock();
 
         handing.let_go_of_the_spent();
+
         if let Some(because) = opened.refuses(request, &routing) {
             return Reshaped::Refused { source, because };
         }
@@ -74,6 +75,7 @@ fn refused_or_kept(
             because: Unreshapable::StillHandingOver,
         };
     }
+
     if orders.send(Order::Reshaped).is_err() {
         return Reshaped::Refused {
             source,

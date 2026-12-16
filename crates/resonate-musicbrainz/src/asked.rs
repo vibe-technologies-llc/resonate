@@ -107,15 +107,19 @@ impl Asked {
             (Self::Release(id), Answer::Release(release)) => {
                 release.as_ref().is_none_or(|release| release.id == *id)
             }
+
             (Self::Recording(id), Answer::Recording(recording)) => recording
                 .as_ref()
                 .is_none_or(|recording| recording.id == *id),
+
             (Self::Group(id), Answer::Group(group)) => {
                 group.as_ref().is_none_or(|group| group.id == *id)
             }
+
             (Self::Artist(id), Answer::Artist(artist)) => {
                 artist.as_ref().is_none_or(|artist| artist.mbid == *id)
             }
+
             (Self::Isrc(isrc), Answer::Recordings(recordings)) => recordings
                 .iter()
                 .all(|recording| recording.isrcs.contains(isrc)),
@@ -174,59 +178,73 @@ impl Asked {
                 writer.byte(0);
                 writer.mbid(id);
             }
+
             Self::FindRelease(asked) => {
                 writer.byte(1);
                 writer.release_asked(asked);
             }
+
             Self::Barcode(barcode) => {
                 writer.byte(2);
                 writer.barcode(barcode);
             }
+
             Self::Recording(id) => {
                 writer.byte(3);
                 writer.mbid(id);
             }
+
             Self::Isrc(isrc) => {
                 writer.byte(4);
                 writer.text(isrc.as_str());
             }
+
             Self::FindRecording(asked) => {
                 writer.byte(5);
                 writer.recording_asked(asked);
             }
+
             Self::FindSongs(asked) => {
                 writer.byte(6);
                 writer.songs_asked(asked);
             }
+
             Self::Group(id) => {
                 writer.byte(7);
                 writer.mbid(id);
             }
+
             Self::FindGroup(asked) => {
                 writer.byte(8);
                 writer.group_asked(asked);
             }
+
             Self::FindAlbums(words) => {
                 writer.byte(9);
                 writer.text(words);
             }
+
             Self::Artist(id) => {
                 writer.byte(10);
                 writer.mbid(id);
             }
+
             Self::FindArtist(name) => {
                 writer.byte(11);
                 writer.text(name);
             }
+
             Self::GroupsOf { artist, from } => {
                 writer.byte(12);
                 writer.mbid(artist);
                 writer.number(u64::from(*from));
             }
+
             Self::ReleasesOfGroup(id) => {
                 writer.byte(13);
                 writer.mbid(id);
             }
+
             Self::ReleasesOfArtist { artist, from } => {
                 writer.byte(14);
                 writer.mbid(artist);
@@ -270,59 +288,73 @@ impl Answer {
         let mut writer = Writer::new();
 
         writer.byte(ENCODED_AS);
+
         match self {
             Self::Release(release) => {
                 writer.byte(0);
                 maybe(&mut writer, release.as_ref(), Writer::release);
             }
+
             Self::Releases(found) => {
                 writer.byte(1);
                 writer.release_matches(found);
             }
+
             Self::Barcoded(found) => {
                 writer.byte(2);
                 writer.barcode_matches(found);
             }
+
             Self::Recording(recording) => {
                 writer.byte(3);
                 maybe(&mut writer, recording.as_ref(), Writer::recording);
             }
+
             Self::Recordings(recordings) => {
                 writer.byte(4);
                 writer.recordings(recordings);
             }
+
             Self::RecordingMatches(found) => {
                 writer.byte(5);
                 writer.recording_matches(found);
             }
+
             Self::Group(group) => {
                 writer.byte(6);
                 maybe(&mut writer, group.as_ref(), Writer::group);
             }
+
             Self::Groups(found) => {
                 writer.byte(7);
                 writer.group_matches(found);
             }
+
             Self::Albums(found) => {
                 writer.byte(8);
                 writer.album_matches(found);
             }
+
             Self::Artist(artist) => {
                 writer.byte(9);
                 maybe(&mut writer, artist.as_ref(), Writer::artist);
             }
+
             Self::Artists(found) => {
                 writer.byte(10);
                 writer.artist_matches(found);
             }
+
             Self::Discography(discography) => {
                 writer.byte(11);
                 writer.discography(discography);
             }
+
             Self::Pressings(pressings) => {
                 writer.byte(12);
                 writer.releases(pressings);
             }
+
             Self::ArtistPressings(pressings) => {
                 writer.byte(13);
                 writer.pressings(pressings);
@@ -388,6 +420,7 @@ fn maybe<T>(writer: &mut Writer, value: Option<&T>, write: impl FnOnce(&mut Writ
             writer.byte(1);
             write(writer, value);
         }
+
         None => writer.byte(0),
     }
 }

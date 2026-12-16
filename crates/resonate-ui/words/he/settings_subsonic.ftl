@@ -1,0 +1,12 @@
+subsonic-note = שרת Subsonic משלך, כמו Navidrome, Airsonic או Gonic, נשאל על כל רצועה שסומנה כמבוקשת, לפי מזהה MusicBrainz של ההקלטה או ה-ISRC שלה ולעולם לא לפי כותרת, ומה שהוא מחזיק נשמר בכספת. השאלה נשלחת ברגע שנמסרו שלושת הפרטים, ורק כל עוד מצב מקוון פעיל; הסיסמה נשלחת כאסימון מומלח, לעולם לא כפי שהוקלדה.
+jellyfin-note = שרת Jellyfin או Emby משלך נסקר ומנוגן במקומו, בחלונית שירותים, בלי להוריד דבר. השאלה נשלחת ברגע שנמסרו שלושת הפרטים, ורק כל עוד מצב מקוון פעיל; הסיסמה נשלחת רק להתחברות, וכל בקשה אחריה נושאת את האסימון שהשרת השיב.
+not-a-server = כתובת שרת מתחילה ב-http:// או ב-https://, כמו http://music.local:4533
+the-servers-address-as-http-music = כתובת השרת, כמו http://music.local:4533, ואז Enter
+the-servers-address-as-http-music-2 = כתובת השרת, כמו http://music.local:8096, ואז Enter
+the-name-you-sign-in-with = שם ההתחברות, ואז Enter
+its-password-then-press-enter = הסיסמה שלו, ואז Enter
+server = שרת
+user = משתמש
+password = סיסמה
+server-no-longer-asked = השרת של { $service } אינו נשאל עוד
+server-asked-from-now-on = השרת של { $service } נשאל מעכשיו

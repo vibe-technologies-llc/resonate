@@ -55,6 +55,7 @@ impl Rendering {
         if let Err(error) = kinds.upnp.look(FirstSearch::Behind) {
             tracing::warn!(%error, "the network could not be searched for renderers");
         }
+
         if let Err(error) = kinds.cast.look(FirstSearch::Behind) {
             tracing::warn!(%error, "the network could not be browsed for Cast receivers");
         }
@@ -215,6 +216,7 @@ impl MobilePlayer {
             .upnp;
 
         network.unlocate(&Located::parse(&address).map_err(renderer_address)?);
+
         if network.located().is_empty() && !network.is_looking() {
             network.rest();
         }
@@ -259,6 +261,7 @@ impl MobilePlayer {
             .cast;
 
         casting.unlocate(receiver_given(&address)?);
+
         if casting.located().is_empty() && !casting.is_looking() {
             casting.rest();
         }
@@ -301,6 +304,7 @@ impl MobilePlayer {
             .name;
         let chosen = match renderer {
             None => None,
+
             Some(node) => {
                 let listed = self.rendering.named(&node).ok_or(Error::UnknownRenderer)?;
                 Some(KeptRenderer {
@@ -334,7 +338,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        Transport,
+        RouteKind, Transport,
         harness::{Harness, LOOKED_AGAIN_AFTER, SETTLED_WITHIN},
         zoning::KeptZone,
     };
@@ -407,6 +411,7 @@ mod tests {
 
         fn until_heard(&self, action: &str, times: usize) {
             let began = Instant::now();
+
             while self.heard(action) < times {
                 assert!(
                     began.elapsed() < SETTLED_WITHIN,
@@ -421,12 +426,14 @@ mod tests {
 
     fn answer_searches(ssdp: &UdpSocket, described_at: SocketAddr, searched: &AtomicUsize) {
         let mut buffer = [0; 2048];
+
         while let Ok((read, from)) = ssdp.recv_from(&mut buffer) {
             let asked = String::from_utf8_lossy(&buffer[..read]).into_owned();
 
             if !asked.starts_with("M-SEARCH") {
                 continue;
             }
+
             searched.fetch_add(1, Ordering::SeqCst);
 
             let answer = format!(
@@ -654,6 +661,51 @@ mod tests {
     }
 
     #[test]
+    fn a_zone_playing_on_a_renderer_names_it_as_the_route_and_the_phone_again_once_it_comes_back() {
+        let fake = Fake::start();
+        let harness = Harness::beside_renderers(fake.searching());
+
+        harness.player.look_for_renderers(true).expect("looking");
+
+        let renderer = found(&harness);
+
+        harness.resumed("abc", 0, 0);
+        harness
+            .player
+            .select_zone_renderer(1, Some(renderer.node))
+            .expect("the first zone on the renderer");
+        harness.player.play().expect("played");
+        fake.until_heard("Play", 1);
+
+        let on_the_renderer = harness.settled(|snapshot| {
+            snapshot
+                .signal_path
+                .as_ref()
+                .is_some_and(|path| path.route.kind == Some(RouteKind::Renderer))
+        });
+
+        harness
+            .player
+            .select_zone_renderer(1, None)
+            .expect("back on the phone");
+
+        let on_the_phone = harness.settled(|snapshot| {
+            snapshot
+                .signal_path
+                .as_ref()
+                .is_some_and(|path| path.route.kind.is_none())
+        });
+
+        let heard_there = on_the_renderer.signal_path.expect("a signal path");
+        let heard_here = on_the_phone.signal_path.expect("a signal path");
+
+        assert_eq!(heard_there.route.name.as_deref(), Some(NAME));
+        assert_eq!(heard_there.route.path, None);
+        assert_eq!(heard_here.route.name, None);
+        assert_eq!(heard_here.source, heard_there.source);
+    }
+
+    #[test]
     fn a_renderer_added_by_address_is_listed_without_a_search_and_forgotten_with_it() {
         let fake = Fake::start();
         let harness = Harness::beside_renderers(fake.searching());
@@ -817,6 +869,7 @@ mod tests {
             name: "Study".into(),
             route: String::new(),
             volume: Volume::MAX,
+            speed: resonate_core::PlaybackSpeed::NORMAL,
             renderer: Some(KeptRenderer {
                 node: format!("upnp:{UDN}"),
                 name: NAME.to_owned(),

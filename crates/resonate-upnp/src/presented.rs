@@ -247,9 +247,12 @@ pub(crate) fn service(service: Service) -> String {
                 argument.related,
             );
         }
+
         written.push_str("</argumentList></action>");
     }
+
     written.push_str("</actionList><serviceStateTable>");
+
     for variable in variables {
         let _ = write!(
             written,
@@ -261,13 +264,17 @@ pub(crate) fn service(service: Service) -> String {
 
         if !variable.allowed.is_empty() {
             written.push_str("<allowedValueList>");
+
             for allowed in variable.allowed {
                 let _ = write!(written, "<allowedValue>{allowed}</allowedValue>");
             }
+
             written.push_str("</allowedValueList>");
         }
+
         written.push_str("</stateVariable>");
     }
+
     written.push_str("</serviceStateTable></scpd>");
     written
 }
@@ -310,6 +317,7 @@ mod tests {
                 .any(|node| node.tag_name().name() == "friendlyName"
                     && node.text() == Some("Name & <more>"))
         );
+
         for kind in Service::ALL {
             assert!(document(&service(kind), Asked::Description).is_ok());
         }

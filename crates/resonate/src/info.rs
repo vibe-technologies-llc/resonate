@@ -75,6 +75,7 @@ pub(crate) fn heading(title: &str) {
 
 pub(crate) fn pairs(rows: Vec<(&str, String)>) {
     let width = rows.iter().map(|(name, _)| name.width()).max().unwrap_or(0);
+
     for (name, value) in rows {
         let padding = " ".repeat(width - name.width());
 
@@ -157,6 +158,7 @@ fn cut_table(cut: &CueFile, rate: Option<(SampleRate, Option<Frames>)>) {
             length,
         ]);
     }
+
     said!("{}", table.render());
 }
 
@@ -290,6 +292,7 @@ fn boxes(layout: &resonate_codec::BoxLayout) {
             bytes_text(entry.bytes),
         ]);
     }
+
     said_on!("{}", table.render());
 }
 
@@ -401,6 +404,7 @@ fn tags(tags: &[RawTag]) {
             on_one_line(&tag.value),
         ]);
     }
+
     said_on!("{}", table.render());
 }
 

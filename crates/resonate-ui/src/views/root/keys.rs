@@ -62,6 +62,7 @@ impl RootView {
         {
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -74,6 +75,7 @@ impl RootView {
             self.acoustid_key_given(window, cx);
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -152,6 +154,7 @@ impl RootView {
         {
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -167,6 +170,7 @@ impl RootView {
             self.replication_token_given(window, cx);
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -253,12 +257,14 @@ impl RootView {
         {
             return;
         }
+
         if self.settings_fields.read(cx).audd.read(cx).text().trim()
             != cx.global::<ResonateApp>().online.audd_token
         {
             self.audd_token_given(window, cx);
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -360,6 +366,7 @@ impl RootView {
         {
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -372,6 +379,7 @@ impl RootView {
             self.listenbrainz_token_given(window, cx);
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -430,6 +438,7 @@ impl RootView {
         {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -444,6 +453,7 @@ impl RootView {
         {
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -456,6 +466,7 @@ impl RootView {
             self.layout_given(window, cx);
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }

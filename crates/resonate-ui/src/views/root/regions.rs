@@ -13,7 +13,7 @@ use crate::{
     views::{
         chrome,
         hint::Names,
-        kit::{self, EndsInAnEllipsis},
+        kit::{self, EndsInAnEllipsis, Reading as _},
         listing::Pictured,
         part::Region,
         settings::Page,
@@ -31,11 +31,7 @@ impl RootView {
                 words::root::enriching_label(),
                 words::root::enriching_hint(),
             )
-            .flex()
-            .when(
-                resonate_words::spoken().is_right_to_left(),
-                Styled::flex_row_reverse,
-            )
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))
@@ -105,11 +101,7 @@ impl RootView {
             .debug_selector(|| format!("tab-{}", pane.as_str()))
             .group(PANE_GROUP)
             .relative()
-            .flex()
-            .when(
-                resonate_words::spoken().is_right_to_left(),
-                Styled::flex_row_reverse,
-            )
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))
@@ -212,7 +204,7 @@ impl RootView {
         });
     }
 
-    pub(super) fn magnified_art(
+    pub(crate) fn magnified_art(
         &self,
         magnified: &Magnified,
         cx: &mut Context<Self>,
@@ -278,14 +270,19 @@ impl RootView {
         match region {
             Region::Header => self.header(window, cx).into_any_element(),
             Region::Sidebar => self.sidebar(window, cx).into_any_element(),
+
             Region::Pane => {
                 self.rooms.grid_width.seen_in(window.viewport_size().width);
-                self.finding_holds_the_caret = self
+
+                let finding = self
                     .settings_fields
                     .read(cx)
                     .finding
                     .read(cx)
                     .is_focused(window);
+
+                self.settings_pane
+                    .update(cx, |pane, _| pane.shown.finding_holds_the_caret = finding);
 
                 let shown = self.pane_shown(cx);
                 let named = match self.search_in_front(cx) {
@@ -305,7 +302,10 @@ impl RootView {
                 )
                 .into_any_element()
             }
+
             Region::Transport => self.transport(chrome::rounded_within_the_frame(window), cx),
+            Region::Backdrop => self.listening_backdrop(window, cx),
+            Region::Stage => self.listening_stage_drawn(window, cx),
         }
     }
 
@@ -322,6 +322,7 @@ impl RootView {
 
     pub(super) fn content(&mut self, cx: &mut Context<Self>) -> AnyElement {
         self.controls.opening();
+
         if let Some(shows) = self.search_in_front(cx) {
             return self.search_pane(shows, cx);
         }

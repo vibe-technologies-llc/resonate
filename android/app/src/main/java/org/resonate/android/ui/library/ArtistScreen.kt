@@ -66,12 +66,13 @@ import org.resonate.android.ui.components.ArtistPortrait
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Picture
 import org.resonate.android.ui.components.SectionHeader
-import org.resonate.android.ui.components.SongSelectionBar
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberArtwork
 import org.resonate.android.ui.components.rememberPicture
 import org.resonate.android.ui.components.rememberSelection
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.search.DownloadChooser
@@ -158,7 +159,55 @@ class ArtistViewModel(private val resonate: Resonate, name: String) : ViewModel(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+data class ArtistScreenState(
+    val name: String,
+    val portraitSong: ULong?,
+    val page: Loaded<ArtistPage>,
+    val information: ArtistInformation?,
+    val playing: ULong?,
+    val standings: Map<String, DownloadState>,
+)
+
+interface ArtistPresses : CollectionPresses {
+    fun retryArtist()
+    fun addToPlaylist(songs: List<Track>)
+    fun openArtistAlbum(album: AlbumHit)
+    fun openUnheldRelease(release: ReleaseNotHeld)
+    fun downloadPageSong(song: SearchSong)
+    fun pageSongOptions(song: SearchSong)
+    fun openArtistLink(link: String)
+}
+
+private class ModelArtistPresses(
+    private val resonate: Resonate,
+    private val model: ArtistViewModel,
+    private val navigator: Navigator,
+    private val sheets: Sheets,
+    private val openRelease: (ReleaseNotHeld) -> Unit,
+    private val choose: (List<SearchSong>) -> Unit,
+    private val act: (SearchSong) -> Unit,
+) : ArtistPresses, CollectionPresses by ModelCollectionPresses(resonate, sheets) {
+    override fun retryArtist() = model.retry.again()
+
+    override fun addToPlaylist(songs: List<Track>) = sheets.addToPlaylist(songs)
+
+    override fun openArtistAlbum(album: AlbumHit) {
+        navigator.open(album.screen)
+    }
+
+    override fun openUnheldRelease(release: ReleaseNotHeld) = openRelease(release)
+
+    override fun downloadPageSong(song: SearchSong) {
+        model.downloads.request(listOf(song)) { choose(listOf(song)) }
+    }
+
+    override fun pageSongOptions(song: SearchSong) = act(song)
+
+    override fun openArtistLink(link: String) {
+        resonate.host.open(Uri.parse(link))
+    }
+}
+
 @Composable
 fun ArtistScreen(screen: Screen.Artist) {
     val model = resonateViewModel(key = "artist:${screen.name}") { ArtistViewModel(it, screen.name) }
@@ -169,206 +218,18 @@ fun ArtistScreen(screen: Screen.Artist) {
     val information by model.information.collectAsStateWithLifecycle()
     val playing by model.playing.collectAsStateWithLifecycle()
     val standings by model.standings.collectAsStateWithLifecycle()
-    var everySong by rememberSaveable { mutableStateOf(false) }
-    var everySongLacked by rememberSaveable { mutableStateOf(false) }
     var openRelease by remember { mutableStateOf<ReleaseNotHeld?>(null) }
     var choosing by remember { mutableStateOf<List<SearchSong>?>(null) }
     var acting by remember { mutableStateOf<SearchSong?>(null) }
-    val page = loaded.valueOrNull()
-    val portraitSong = screen.artworkTrack ?: page?.tracks?.firstOrNull()?.id
+    val portraitSong = screen.artworkTrack ?: loaded.valueOrNull()?.tracks?.firstOrNull()?.id
     val name = screen.name.ifBlank { stringResource(R.string.unknown_artist) }
-    val portraitEdge = with(LocalDensity.current) { NARROW_HEADER_COVER_AT_MOST.roundToPx() }
-    val picture = rememberPicture(information?.picture, portraitEdge)
-    val seed = rememberSeedOf(picture ?: rememberArtwork(portraitSong, 0u, 96))
     LaunchedEffect(portraitSong) { portraitSong?.let(model::learn) }
-    val every = page?.tracks.orEmpty()
-    val listed = if (everySong || every.size <= SONGS_FOLDED) every else every.take(SONGS_FOLDED)
-    val selection = rememberSelection<ULong>()
-    LaunchedEffect(listed) { selection.retain(listed.map { it.id }) }
-    ArtworkTheme(seed) {
-        CollectionPage(
-            name,
-            loaded,
-            model.retry::again,
-            tag = "artist",
-        selectionBar =
-            if (!selection.active) null
-            else {
-                {
-                    SongSelectionBar(
-                        tracks = selection.picked(listed) { it.id },
-                        onSelectAll = { selection.selectAll(listed.map { it.id }) },
-                        onClose = selection::clear,
-                    )
-                }
-            },
-            actions = {
-                val tracks = page?.tracks.orEmpty()
-                OverflowMenu(
-                    listOf(
-                        listOf(
-                            MenuEntry.Action(
-                                stringResource(R.string.library_play_next),
-                                Icons.AutoMirrored.Rounded.PlaylistPlay,
-                            ) {
-                                resonate.playNext(tracks)
-                            },
-                            MenuEntry.Action(
-                                stringResource(R.string.library_add_to_queue),
-                                Icons.AutoMirrored.Rounded.QueueMusic,
-                            ) {
-                                resonate.addToQueue(tracks)
-                            },
-                            MenuEntry.Action(
-                                stringResource(R.string.library_add_to_playlist),
-                                Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            ) {
-                                sheets.addToPlaylist(tracks)
-                            },
-                        )
-                    ),
-                    description = stringResource(R.string.library_artist_options),
-                )
-            },
-        ) { shown ->
-            val tracks = shown.tracks
-            val about = information
-            item("header") {
-                CollectionHeader(
-                    title = name,
-                    overline =
-                        about?.let { artistLine(it.kind, it.country, it.area) }?.ifBlank { null }
-                            ?: stringResource(R.string.library_overline_artist),
-                    summary =
-                        collectionSummary(
-                            words(),
-                            shown.albums.size.takeIf { it > 0 }?.let {
-                                pluralStringResource(R.plurals.count_albums, it, it)
-                            },
-                            tracks = tracks,
-                        ),
-                    onPlay = { resonate.playInOrder(tracks) },
-                    onShuffle = { resonate.playShuffled(tracks) },
-                    playable = tracks.isNotEmpty(),
-                    extra =
-                        about?.genres?.takeIf { it.isNotEmpty() }?.let { genres ->
-                            { _ ->
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp, androidx.compose.ui.Alignment.CenterHorizontally),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    genres.take(GENRES_SHOWN).forEach { Tag(it) }
-                                }
-                            }
-                        },
-                    coverShape = CircleShape,
-                ) { side ->
-                    Portrait(picture, portraitSong, side)
-                }
-            }
-            if (shown.albums.isNotEmpty()) {
-                item("albums-title") { SectionHeader(stringResource(R.string.library_shelf_albums)) }
-                item("albums") {
-                    Shelf(shown.albums, key = { it.key }) { album ->
-                        AlbumCard(
-                            album,
-                            onClick = { navigator.open(album.screen) },
-                            modifier = Modifier.width(Shelves.albumWidth),
-                            detail = album.year?.toString(),
-                        )
-                    }
-                }
-            }
-            if (shown.releasesLacked.isNotEmpty()) {
-                item("releases-lacked-title") {
-                    val count = shown.releasesLacked.size
-                    SectionHeader(pluralStringResource(R.plurals.library_not_held_releases, count, count))
-                }
-                item("releases-lacked") {
-                    Shelf(shown.releasesLacked, key = { it.group }) { release ->
-                        UnheldReleaseCard(
-                            release,
-                            onClick = { openRelease = release },
-                            modifier = Modifier.width(Shelves.albumWidth),
-                        )
-                    }
-                }
-            }
-            if (tracks.isEmpty()) {
-                item("empty") { EmptyCollection(detail = stringResource(R.string.library_artist_no_songs)) }
-            }
-            else {
-                val showing = if (everySong || tracks.size <= SONGS_FOLDED) tracks else tracks.take(SONGS_FOLDED)
-                item("songs-title") {
-                    SectionHeader(
-                        stringResource(R.string.library_shelf_songs),
-                        action =
-                            when {
-                                tracks.size <= SONGS_FOLDED -> null
-                                everySong -> stringResource(R.string.library_show_fewer)
-                                else -> stringResource(R.string.library_show_all, tracks.size)
-                            },
-                        onAction = { everySong = !everySong },
-                    )
-                }
-                showing.forEachIndexed { index, track ->
-                    item("song:$index:${track.id}") {
-                        TrackRow(
-                            track,
-                            onClick = { resonate.playback.play(tracks, index) },
-                            playing = track.id == playing,
-                            supporting = track.album.ifBlank { track.artist },
-                            onMore = { sheets.song(track) },
-                            selection = selection.row(track.id),
-                        )
-                    }
-                }
-            }
-            if (shown.songsLacked.isNotEmpty()) {
-                val lacked = shown.songsLacked
-                item("songs-lacked-title") {
-                    SectionHeader(
-                        pluralStringResource(R.plurals.library_not_held_songs, lacked.size, lacked.size),
-                        action =
-                            when {
-                                lacked.size <= SONGS_LACKED_FOLDED -> null
-                                everySongLacked -> stringResource(R.string.library_show_fewer)
-                                else -> stringResource(R.string.library_show_all, lacked.size)
-                            },
-                        onAction = { everySongLacked = !everySongLacked },
-                    )
-                }
-                firstOf(lacked, everySongLacked).forEachIndexed { index, song ->
-                    item("song-lacked:$index:${song.recording}:${song.title}") {
-                        NotHeldSongRow(
-                            song,
-                            standing = standings[song.heldKey()],
-                            onDownload = { model.downloads.request(listOf(song)) { choosing = listOf(song) } },
-                            onMore = { acting = song },
-                            withAlbum = true,
-                        )
-                    }
-                }
-            }
-            val links = about?.links.orEmpty().distinct()
-            if (links.isNotEmpty()) {
-                item("links-title") { SectionHeader(stringResource(R.string.library_artist_elsewhere)) }
-                links.forEach { link ->
-                    item("link:$link") {
-                        ListItem(
-                            modifier = Modifier.clickable { resonate.host.open(Uri.parse(link)) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            leadingContent = { Icon(Icons.Rounded.Link, contentDescription = null) },
-                            supportingContent = { Text(link, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        ) {
-                            Text(siteOf(link), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-    }
+    ArtistScreen(
+        ArtistScreenState(name, portraitSong, loaded, information, playing, standings),
+        ModelArtistPresses(
+            resonate, model, navigator, sheets, { openRelease = it }, { choosing = it }, { acting = it },
+        ),
+    )
 
     openRelease?.let { release ->
         UnheldReleaseSheet(
@@ -395,6 +256,204 @@ fun ArtistScreen(screen: Screen.Artist) {
         )
     }
     choosing?.let { songs -> DownloadChooser(songs, model.downloads) { choosing = null } }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ArtistScreen(state: ArtistScreenState, presses: ArtistPresses) {
+    var everySong by rememberSaveable { mutableStateOf(false) }
+    var everySongLacked by rememberSaveable { mutableStateOf(false) }
+    val page = state.page.valueOrNull()
+    val portraitSong = state.portraitSong
+    val portraitEdge = with(LocalDensity.current) { NARROW_HEADER_COVER_AT_MOST.roundToPx() }
+    val picture = rememberPicture(state.information?.picture, portraitEdge)
+    val seed = rememberSeedOf(picture ?: rememberArtwork(portraitSong, 0u, 96))
+    val every = page?.tracks.orEmpty()
+    val listed = if (everySong || every.size <= SONGS_FOLDED) every else every.take(SONGS_FOLDED)
+    val selection = rememberSelection<ULong>()
+    LaunchedEffect(listed) { selection.retain(listed) { it.id } }
+    ArtworkTheme(seed) {
+        CollectionPage(
+            state.name,
+            state.page,
+            presses::retryArtist,
+            tag = "artist",
+            selectionBar =
+                if (!selection.active) null
+                else {
+                    {
+                        presses.SelectionBar(
+                            tracks = selection.picked(listed) { it.id },
+                            onSelectAll = { selection.selectAll(listed.map { it.id }) },
+                            onClose = selection::clear,
+                        )
+                    }
+                },
+            actions = {
+                val tracks = page?.tracks.orEmpty()
+                OverflowMenu(
+                    listOf(
+                        listOf(
+                            MenuEntry.Action(
+                                stringResource(R.string.library_play_next),
+                                Icons.AutoMirrored.Rounded.PlaylistPlay,
+                            ) {
+                                presses.playNext(tracks)
+                            },
+                            MenuEntry.Action(
+                                stringResource(R.string.library_add_to_queue),
+                                Icons.AutoMirrored.Rounded.QueueMusic,
+                            ) {
+                                presses.addToQueue(tracks)
+                            },
+                            MenuEntry.Action(
+                                stringResource(R.string.library_add_to_playlist),
+                                Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            ) {
+                                presses.addToPlaylist(tracks)
+                            },
+                        )
+                    ),
+                    description = stringResource(R.string.library_artist_options),
+                )
+            },
+        ) { shown ->
+            val tracks = shown.tracks
+            val about = state.information
+            item("header") {
+                CollectionHeader(
+                    title = state.name,
+                    overline =
+                        about?.let { artistLine(it.kind, it.country, it.area) }?.ifBlank { null }
+                            ?: stringResource(R.string.library_overline_artist),
+                    summary =
+                        collectionSummary(
+                            words(),
+                            shown.albums.size.takeIf { it > 0 }?.let {
+                                pluralStringResource(R.plurals.count_albums, it, it)
+                            },
+                            tracks = tracks,
+                        ),
+                    onPlay = { presses.playInOrder(tracks) },
+                    onShuffle = { presses.playShuffled(tracks) },
+                    playable = tracks.isNotEmpty(),
+                    extra =
+                        about?.genres?.takeIf { it.isNotEmpty() }?.let { genres ->
+                            { _ ->
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp, androidx.compose.ui.Alignment.CenterHorizontally),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    genres.take(GENRES_SHOWN).forEach { Tag(it) }
+                                }
+                            }
+                        },
+                    coverShape = CircleShape,
+                ) { side ->
+                    Portrait(picture, portraitSong, side)
+                }
+            }
+            if (shown.albums.isNotEmpty()) {
+                item("albums-title") { SectionHeader(stringResource(R.string.library_shelf_albums)) }
+                item("albums") {
+                    Shelf(shown.albums, key = { it.key }) { album ->
+                        AlbumCard(
+                            album,
+                            onClick = { presses.openArtistAlbum(album) },
+                            modifier = Modifier.width(Shelves.albumWidth),
+                            detail = album.year?.toString(),
+                        )
+                    }
+                }
+            }
+            if (shown.releasesLacked.isNotEmpty()) {
+                item("releases-lacked-title") {
+                    val count = shown.releasesLacked.size
+                    SectionHeader(pluralStringResource(R.plurals.library_not_held_releases, count, count))
+                }
+                item("releases-lacked") {
+                    Shelf(shown.releasesLacked, key = { it.group }) { release ->
+                        UnheldReleaseCard(
+                            release,
+                            onClick = { presses.openUnheldRelease(release) },
+                            modifier = Modifier.width(Shelves.albumWidth),
+                        )
+                    }
+                }
+            }
+            if (tracks.isEmpty()) {
+                item("empty") { EmptyCollection(detail = stringResource(R.string.library_artist_no_songs)) }
+            } else {
+                item("songs-title") {
+                    SectionHeader(
+                        stringResource(R.string.library_shelf_songs),
+                        action =
+                            when {
+                                tracks.size <= SONGS_FOLDED -> null
+                                everySong -> stringResource(R.string.library_show_fewer)
+                                else -> stringResource(R.string.library_show_all, tracks.size)
+                            },
+                        onAction = { everySong = !everySong },
+                    )
+                }
+                listed.forEachIndexed { index, track ->
+                    item("song:$index:${track.id}") {
+                        TrackRow(
+                            track,
+                            onClick = { presses.play(tracks, index) },
+                            playing = track.id == state.playing,
+                            supporting = track.album.ifBlank { track.artist },
+                            onMore = { presses.songOptions(track) },
+                            selection = selection.row(track.id),
+                        )
+                    }
+                }
+            }
+            if (shown.songsLacked.isNotEmpty()) {
+                val lacked = shown.songsLacked
+                item("songs-lacked-title") {
+                    SectionHeader(
+                        pluralStringResource(R.plurals.library_not_held_songs, lacked.size, lacked.size),
+                        action =
+                            when {
+                                lacked.size <= SONGS_LACKED_FOLDED -> null
+                                everySongLacked -> stringResource(R.string.library_show_fewer)
+                                else -> stringResource(R.string.library_show_all, lacked.size)
+                            },
+                        onAction = { everySongLacked = !everySongLacked },
+                    )
+                }
+                firstOf(lacked, everySongLacked).forEachIndexed { index, song ->
+                    item("song-lacked:$index:${song.recording}:${song.title}") {
+                        NotHeldSongRow(
+                            song,
+                            standing = state.standings[song.heldKey()],
+                            onDownload = { presses.downloadPageSong(song) },
+                            onMore = { presses.pageSongOptions(song) },
+                            withAlbum = true,
+                        )
+                    }
+                }
+            }
+            val links = about?.links.orEmpty().distinct()
+            if (links.isNotEmpty()) {
+                item("links-title") { SectionHeader(stringResource(R.string.library_artist_elsewhere)) }
+                links.forEach { link ->
+                    item("link:$link") {
+                        ListItem(
+                            modifier = Modifier.clickable { presses.openArtistLink(link) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            leadingContent = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                            supportingContent = { Text(link, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        ) {
+                            Text(siteOf(link), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -91,6 +91,7 @@ keys! {
     TruePeak = "true-peak";
     RestoreLossy = "restore-lossy";
     Crossfeed = "crossfeed";
+    Channels = "channels";
     Dither = "dither";
     NoiseShaping = "noise-shaping";
     ReplayGain = "replay-gain";
@@ -105,6 +106,9 @@ keys! {
     BluetoothLeadMs = "bluetooth-lead-ms";
     BluetoothAwakeS = "bluetooth-awake-s";
     Volume = "volume";
+    Speed = "speed";
+    SpeedPitch = "speed-pitch";
+    SingAlong = "sing-along";
     BufferMs = "buffer-ms";
     Theme = "theme";
     Accent = "accent";
@@ -123,6 +127,8 @@ keys! {
     DownloadOnMetered = "download-on-metered", on;
     Study = "study", on;
     FetchLyrics = "fetch-lyrics", on;
+    NewReleases = "new-releases", on;
+    NewReleasesFavouritesOnly = "new-releases-favourites-only", off;
     LyricsLanguageFromLocale = "lyrics-language-from-locale", off;
     IdentifyBySound = "identify-by-sound", off;
     Equaliser = "equaliser", off;
@@ -130,6 +136,7 @@ keys! {
     EqualiserMeasurer = "equaliser-measurer";
     EqualiserMeasurerFor = "equaliser-measurer-for";
     EqualiserProfile = "equaliser-profile";
+    OutputSetups = "output-setups";
     Convolution = "convolution";
     SpeakerAngle = "speaker-angle";
     SpeakerElevation = "speaker-elevation";
@@ -153,6 +160,8 @@ keys! {
     Notify = "notify", on;
     CheckForUpdates = "check-for-updates", on;
     UpdateDismissed = "update-dismissed";
+    WrappedReminded = "wrapped-reminded";
+    Welcomed = "welcomed";
     MinimiseButton = "minimise-button";
     MaximiseButton = "maximise-button";
     ScrollVolume = "scroll-volume", on;
@@ -169,10 +178,12 @@ keys! {
     RememberTab = "remember-tab", on;
     LastTab = "last-tab";
     ArtistsDrawn = "artists-drawn";
+    OtherDevicesFolded = "other-devices-folded";
     RememberWindowSize = "remember-window-size", on;
     WindowSize = "window-size";
     RememberSettingsCategory = "remember-settings-category", on;
     LastSettingsCategory = "last-settings-category";
+    Keys = "keys";
     Inbox = "inbox";
     MusicFolder = "music-folder";
     MusicExtensions = "music-extensions";
@@ -367,6 +378,7 @@ mod tests {
             assert_eq!(switch.as_str(), switch.key().as_str());
             assert_eq!(switch.key().sorted(), Sorted::Switch(switch));
         }
+
         for key in ConfigKey::ALL {
             assert_eq!(key.switch().is_some(), key.on_unless_said().is_some());
             match key.sorted() {

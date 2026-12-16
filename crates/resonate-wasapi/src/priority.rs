@@ -35,8 +35,10 @@ impl Priority {
                     tracing::warn!(%error, "the stream thread would not leave MMCSS's Pro Audio class");
                 }
             }
+
             Held::Raised => {
                 let normal = ThreadPriority::Os(WinAPIThreadPriority::Normal.into());
+
                 if let Err(error) = set_current_thread_priority(normal) {
                     tracing::warn!(
                         ?error,
@@ -44,6 +46,7 @@ impl Priority {
                     );
                 }
             }
+
             Held::Ordinary => {}
         }
     }
@@ -52,10 +55,12 @@ impl Priority {
 fn raised() -> Held {
     match ProAudioClass::join() {
         Ok(class) => Held::Scheduled(class),
+
         Err(error) => {
             tracing::warn!(%error, "MMCSS refused the stream thread; raising its priority instead");
             match set_current_thread_priority(ThreadPriority::Max) {
                 Ok(()) => Held::Raised,
+
                 Err(error) => {
                     tracing::warn!(?error, "the stream thread's priority could not be raised");
                     Held::Ordinary

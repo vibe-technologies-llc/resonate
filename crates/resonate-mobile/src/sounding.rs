@@ -10,6 +10,8 @@ pub struct HeardElsewhere {
     pub current: Option<Track>,
     pub position_ms: u64,
     pub duration_ms: u64,
+    #[uniffi(default = 1.0)]
+    pub speed_heard: f64,
 }
 
 pub(crate) struct Heard {
@@ -64,6 +66,7 @@ impl MobilePlayer {
                     current: heard.current,
                     position_ms: heard.position_ms,
                     duration_ms: heard.duration_ms,
+                    speed_heard: state.speed.heard.rate(),
                 })
             })
     }
@@ -136,6 +139,7 @@ mod tests {
 
     fn settled_at(harness: &Harness, zone: ZoneId, wanted: Transport) {
         let began = Instant::now();
+
         while transport_of_zone(harness, zone) != wanted {
             assert!(
                 began.elapsed() < SETTLED_WITHIN,

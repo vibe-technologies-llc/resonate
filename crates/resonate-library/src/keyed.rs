@@ -17,13 +17,16 @@ pub(crate) fn terms(order: &str) -> Vec<Term<'_>> {
         match letter {
             '(' => depth += 1,
             ')' => depth = depth.saturating_sub(1),
+
             ',' if depth == 0 => {
                 terms.push(term(&order[began..at]));
                 began = at + 1;
             }
+
             _ => {}
         }
     }
+
     terms.push(term(&order[began..]));
     terms
 }
@@ -98,6 +101,7 @@ pub(crate) fn seeks(terms: &[Term<'_>], key: &[Value]) -> Vec<Seek> {
 
     for at in (0..rest.len()).rev() {
         let (term, held) = (rest[at], &rest_key[at]);
+
         for past in past(term, held) {
             let untied = &terms[at + usize::from(past.ties)..];
             let mut seek = Seek::tied_on(&rest[..at], &rest_key[..at], untied);

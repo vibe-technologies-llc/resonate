@@ -55,6 +55,7 @@ impl Sweep {
                 rate,
             });
         }
+
         if length < SHORTEST_SWEEP || length > LONGEST_SWEEP {
             return Err(Error::SweepLength {
                 frames: frames_of(length, rate),
@@ -161,6 +162,7 @@ impl Sweep {
         if let Some(first) = divided.first_mut() {
             first.im = 0.0;
         }
+
         if let Some(last) = divided.last_mut() {
             last.im = 0.0;
         }
@@ -234,6 +236,7 @@ fn noise_floor_of(taps: &mut [f64]) -> f64 {
     if taps.is_empty() {
         return 0.0;
     }
+
     for tap in taps.iter_mut() {
         *tap = tap.abs();
     }

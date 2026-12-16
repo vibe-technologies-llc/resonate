@@ -54,6 +54,8 @@ pub(crate) fn synced(cli: &Cli, config: &Config, args: &SyncArgs) -> Result<()> 
         shuffle: false,
         repeat: None,
         volume: None,
+        speed: None,
+        pitch: None,
     };
     play_queue(
         cli,
@@ -83,6 +85,7 @@ fn remote_command(args: &SyncArgs) -> Result<Option<resonate_sync::RemoteCommand
             cli::PressArg::Previous => RemoteCommand::Previous,
         }));
     }
+
     if let Some(given) = args.seek.as_deref() {
         let at =
             lasting::lasting(given, lasting::Bare::Seconds).ok_or_else(|| Error::NotAPlace {
@@ -91,6 +94,7 @@ fn remote_command(args: &SyncArgs) -> Result<Option<resonate_sync::RemoteCommand
 
         return Ok(Some(RemoteCommand::Seek(at)));
     }
+
     if let Some(percent) = args.set_volume {
         return Ok(Some(RemoteCommand::Volume(Permille::new(
             u16::from(percent) * 10,

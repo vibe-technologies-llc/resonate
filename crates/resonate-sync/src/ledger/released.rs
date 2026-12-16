@@ -30,6 +30,7 @@ const STEPS_RELEASED: &[(&str, u64)] = &[
         "RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES",
         0xa664_ad7d_e861_246e,
     ),
+    ("BOOKMARKS_TRAVEL", 0x3c4e_92fd_6f12_26fe),
 ];
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -61,9 +62,11 @@ fn a_ledger_counted_at_any_released_step_opens_and_is_carried_to_the_last() {
         let connection = Connection::open_in_memory().expect("a ledger in memory");
 
         refolding_on(&connection).expect("the refold");
+
         for step in &MIGRATIONS[..counted] {
             connection.execute_batch(step).expect("a released step");
         }
+
         connection
             .pragma_update(
                 None,

@@ -103,7 +103,9 @@ impl Fingerprinters {
                         refused: false,
                     };
                 }
+
                 Ok(Printed::Recognised(_) | Printed::Nothing) => {}
+
                 Err(error) => {
                     tracing::warn!(
                         %error,

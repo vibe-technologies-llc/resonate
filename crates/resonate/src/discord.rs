@@ -32,6 +32,7 @@ impl Releases for Catalogued {
 
         match released {
             Ok(release) => cover_of(release?),
+
             Err(error) => {
                 tracing::debug!(%error, "the release a cover is drawn from could not be read");
                 None
@@ -60,6 +61,7 @@ impl Presenter {
     pub(crate) fn follow(&self, presence: &Presence) {
         #[cfg(feature = "discord")]
         self.discord.follow(presence);
+
         #[cfg(not(feature = "discord"))]
         if presence.active() {
             tracing::warn!("this build carries no Discord presence, so nothing is shown there");

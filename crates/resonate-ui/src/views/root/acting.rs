@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
-use gpui::{Context, Window};
+use gpui::{App, Context, Task, Window};
 use resonate_core::{Span, TrackId};
 use resonate_engine::{Command, Placement};
-use resonate_library::{SavedQuery, Track};
+use resonate_library::{Cut, SavedQuery, Track};
 
 use super::{RootView, listed, read_each};
 use crate::{
     Selection,
     toast::{self},
     views::{
+        playlists::Held,
         queue::took_out,
         reorder::{Chosen, Listed, Reach, Shift, Step},
     },
@@ -40,19 +41,24 @@ impl RootView {
         let landed = chosen.gathered_by(to, held);
 
         self.shift_chosen(shift, &chosen, to, cx);
+
         match (chosen.single(), landed) {
             (Some(rows), _) if rows == reach.rows() => {
                 self.set_reach(Some(reach.stepped(step)), cx);
             }
+
             (Some(_), Some(landed)) => {
                 self.set_reach(
                     Some(Reach::spanning(shift, landed.first(), landed.last())),
                     cx,
                 );
             }
+
             _ => {}
         }
-        self.typing.landed_by_a_jump = None;
+
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         self.show_row(shift, to, cx);
         cx.notify();
     }
@@ -82,8 +88,19 @@ impl RootView {
             return;
         }
 
+        self.play_reached_row(shift, row, window, cx);
+    }
+
+    pub(super) fn play_reached_row(
+        &mut self,
+        shift: Shift,
+        row: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match shift {
             Shift::Queue => self.send_by_position(Command::JumpTo(row), cx),
+
             Shift::Playlist(playlist) => {
                 let library = self.library.read(cx);
                 let narrowed = library.narrowing().is_some();
@@ -91,9 +108,10 @@ impl RootView {
 
                 self.play_playlist(playlist, &entries, row, !narrowed, cx);
             }
+
             Shift::Listing(Listed::Tracks) => {
                 if let Some(found) = self.library.read(cx).found_at(row) {
-                    let zone = self.zone_acted_on();
+                    let zone = self.zone_acted_on(cx);
 
                     self.library
                         .update(cx, |library, cx| library.fetch_and_play(found, zone, cx));
@@ -106,6 +124,7 @@ impl RootView {
 
                 self.play_the_listing_from(&played, start, window, cx);
             }
+
             Shift::Listing(Listed::Albums) => {
                 let Some(album) = self.library.read(cx).albums().get(row).map(|held| held.id)
                 else {
@@ -114,6 +133,7 @@ impl RootView {
 
                 self.opened(Selection::Album(album), cx);
             }
+
             Shift::Listing(Listed::Artists) => {
                 let Some(artist) = self.library.read(cx).artists().get(row).map(|held| held.id)
                 else {
@@ -122,6 +142,7 @@ impl RootView {
 
                 self.opened(Selection::Artist(artist), cx);
             }
+
             Shift::Listing(Listed::Playlists) => {
                 let Some(playlist) = self
                     .library
@@ -135,11 +156,13 @@ impl RootView {
 
                 self.show_playlist(Some(playlist), cx);
             }
+
             Shift::Listing(Listed::Favourites) => {
                 let tracks = self.library.read(cx).favourite_tracks();
 
                 self.play(&tracks, row, cx);
             }
+
             Shift::Listing(Listed::FavouriteArtists) => {
                 let Some(artist) = self
                     .library
@@ -153,6 +176,7 @@ impl RootView {
 
                 self.opened(Selection::Artist(artist), cx);
             }
+
             Shift::Listing(Listed::FavouriteAlbums) => {
                 let Some(album) = self
                     .library
@@ -166,8 +190,10 @@ impl RootView {
 
                 self.opened(Selection::Album(album), cx);
             }
+
             Shift::Listing(Listed::Missing) => self.open_what_is_missing_at(row, cx),
             Shift::Listing(Listed::Top) => self.press_at_the_top(row, window, cx),
+
             Shift::Listing(Listed::Suggested) => {
                 let Some(tracks) = self
                     .suggestions
@@ -180,6 +206,7 @@ impl RootView {
 
                 self.play(&tracks, row, cx);
             }
+
             Shift::Listing(Listed::Offered) => {
                 let Some(query) = self.offered_in_shelf_order(cx).into_iter().nth(row) else {
                     return;
@@ -187,6 +214,7 @@ impl RootView {
 
                 self.open_offered(query, cx);
             }
+
             Shift::Listing(Listed::Heard) => self.open_what_was_heard_at(row, cx),
         }
     }
@@ -210,6 +238,7 @@ impl RootView {
                     cx,
                 );
             }
+
             Shift::Listing(Listed::Artists | Listed::FavouriteArtists) => {
                 let artists = self.artists_chosen(shift, chosen, cx);
 
@@ -221,11 +250,13 @@ impl RootView {
                     cx,
                 );
             }
+
             Shift::Listing(Listed::Playlists) => {
                 let playlists = self.library.read(cx).playlists_at(chosen.rows());
 
                 self.queue_the_playlists(playlists, Placement::Queued, true, cx);
             }
+
             _ => {
                 let tracks = self.tracks_chosen(shift, chosen, cx);
 
@@ -244,12 +275,15 @@ impl RootView {
             Reach::after_dropping_runs(Shift::Queue, &runs, queued.len()),
             cx,
         );
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
 
         self.send_by_position(Command::RemoveAll(runs), cx);
+
         if let Some(kept) = kept {
             toast::tell(took_out(kept), cx);
         }
+
         cx.notify();
     }
 
@@ -261,12 +295,14 @@ impl RootView {
 
         match shift {
             Shift::Queue => self.drop_queue_runs(chosen.runs().to_vec(), cx),
+
             Shift::Playlist(playlist) => {
                 let held = self.library.read(cx).entries().len();
                 let runs = chosen.runs().to_vec();
 
                 self.set_reach(Reach::after_dropping_runs(shift, &runs, held), cx);
-                self.typing.landed_by_a_jump = None;
+                self.typed_ahead
+                    .update(cx, |typed, _| typed.forget_the_jump());
                 self.library.update(cx, |library, cx| {
                     let drawn = library.playlist_as_drawn();
 
@@ -274,6 +310,7 @@ impl RootView {
                 });
                 cx.notify();
             }
+
             Shift::Listing(_) => {}
         }
     }
@@ -284,6 +321,7 @@ impl RootView {
                 self.drop_queue_runs(vec![rows], cx);
                 return;
             }
+
             Shift::Playlist(playlist) => {
                 let held = self.library.read(cx).entries().len();
 
@@ -294,12 +332,19 @@ impl RootView {
                 });
                 held
             }
+
             Shift::Listing(_) => return,
         };
 
         self.set_reach(Reach::after_dropping(shift, rows, held), cx);
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         cx.notify();
+    }
+
+    fn gathers(&self, reading: Task<()>, cx: &mut App) {
+        self.gathering
+            .update(cx, |gathering, _| gathering.reads(reading));
     }
 
     pub(crate) fn with_everything_listed(
@@ -310,18 +355,19 @@ impl RootView {
     ) {
         let (library, asked) = self.library.read(cx).listing_whole();
         let drawn = self.library.read(cx).as_drawn();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { library.tracks(&asked) })
                 .await;
 
             let outcome = this.update_in(cx, |this, window, cx| match read {
-                Ok(listing) => this.act_on_the_zone(zone, |this| {
+                Ok(listing) => this.act_on_the_zone(zone, cx, |this, cx| {
                     then(this, drawn.ordered(listing.into()), window, cx);
                 }),
+
                 Err(error) => {
                     tracing::error!(%error, "the whole listing could not be read");
                     toast::tell(
@@ -332,6 +378,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(super) fn with_the_whole_library(
@@ -341,9 +389,9 @@ impl RootView {
         then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let (library, asked) = self.library.read(cx).whole_library();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { library.tracks(&asked) })
@@ -351,8 +399,11 @@ impl RootView {
 
             let outcome = this.update_in(cx, |this, window, cx| match read {
                 Ok(tracks) => {
-                    this.act_on_the_zone(zone, |this| then(this, tracks.into(), window, cx));
+                    this.act_on_the_zone(zone, cx, |this, cx| {
+                        then(this, tracks.into(), window, cx)
+                    });
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "the whole library could not be read");
                     toast::tell(
@@ -363,6 +414,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(crate) fn play_the_listing_from(
@@ -386,10 +439,12 @@ impl RootView {
             });
             return;
         }
+
         if self.library.read(cx).is_the_whole_listing(held) {
             self.play(held, start, cx);
             return;
         }
+
         self.play_from_the_listing_read_whole(pressed, start, window, cx);
     }
 
@@ -426,16 +481,19 @@ impl RootView {
         then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let (library, asked) = self.library.read(cx).rows_of(query);
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { library.tracks(&asked) })
                 .await;
 
             let outcome = this.update_in(cx, |this, window, cx| match read {
-                Ok(rows) => this.act_on_the_zone(zone, |this| then(this, rows.into(), window, cx)),
+                Ok(rows) => {
+                    this.act_on_the_zone(zone, cx, |this, cx| then(this, rows.into(), window, cx))
+                }
+
                 Err(error) => {
                     tracing::error!(%error, "a suggestion's rows could not be read");
                     toast::tell(
@@ -446,6 +504,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(crate) fn plays_everything_in(
@@ -468,19 +528,20 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { read_each(&library, scopes) })
                 .await;
 
             let outcome = this.update(cx, |this, cx| match read {
-                Ok(listing) => this.act_on_the_zone(zone, |this| match now {
+                Ok(listing) => this.act_on_the_zone(zone, cx, |this, cx| match now {
                     true => this.play(&listing, 0, cx),
                     false => this.queue(&listed(&listing), at, cx),
                 }),
+
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
                     toast::tell(
@@ -491,5 +552,85 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
+    }
+
+    pub(crate) fn shuffle_everything_in(
+        &mut self,
+        scoped: Selection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.shuffle_everything_in_each(vec![scoped], window, cx);
+    }
+
+    pub(crate) fn shuffle_everything_in_each(
+        &mut self,
+        scopes: Vec<Selection>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let library = self.library.read(cx).catalog();
+        let zone = self.zone_acted_on(cx);
+
+        let reading = cx.spawn_in(window, async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move { read_each(&library, scopes) })
+                .await;
+
+            let outcome = this.update(cx, |this, cx| match read {
+                Ok(listing) => {
+                    this.act_on_the_zone(zone, cx, |this, cx| this.play_shuffled(&listing, cx))
+                }
+
+                Err(error) => {
+                    tracing::error!(%error, "a scoped listing could not be read");
+                    toast::tell(
+                        toast::could_not(words::root::read_those_tracks(), &error),
+                        cx,
+                    );
+                }
+            });
+            let _ = outcome;
+        });
+
+        self.gathers(reading, cx);
+    }
+
+    pub(crate) fn hold_scopes_for_a_playlist(
+        &mut self,
+        scopes: Vec<Selection>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let library = self.library.read(cx).catalog();
+
+        let reading = cx.spawn_in(window, async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move { read_each(&library, scopes) })
+                .await;
+
+            let outcome = this.update_in(cx, |this, window, cx| match read {
+                Ok(listing) => {
+                    let cuts: Arc<[Cut]> = listing.iter().map(Cut::of).collect();
+
+                    this.hold_for_a_playlist(Held::of(cuts), window, cx);
+                }
+
+                Err(error) => {
+                    tracing::error!(%error, "a scoped listing could not be read");
+                    toast::tell(
+                        toast::could_not(words::root::read_those_tracks(), &error),
+                        cx,
+                    );
+                }
+            });
+            let _ = outcome;
+        });
+
+        self.gathers(reading, cx);
     }
 }

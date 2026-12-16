@@ -70,6 +70,7 @@ pub(crate) fn zones(players: &dyn Reach) -> Result<Value> {
         .iter()
         .filter_map(|zone| match zone_standing(&**zone) {
             Ok(standing) => Some((zone.zone_number(), standing)),
+
             Err(error) => {
                 tracing::debug!(
                     %error,
@@ -237,6 +238,7 @@ pub(crate) fn queue(player: &dyn Controlling, most: usize) -> Result<Value> {
                 if Some(described.track) == playing {
                     fields.insert("playing".to_owned(), Value::Bool(true));
                 }
+
                 if let Some(position) = play_positions.get(&described.track) {
                     fields.insert("play_position".to_owned(), json!(position));
                 }
@@ -299,6 +301,7 @@ fn partway(
             asked,
             source,
         },
+
         Err(unread) => {
             tracing::debug!(%unread, "the queue could not be read back after a failed queueing");
             Error::Mpris(source)
@@ -310,6 +313,7 @@ pub(crate) fn remove(player: &dyn Controlling, track: TrackId) -> Result<Value> 
     if !player.queued()?.contains(&track) {
         return Err(Error::NotInTheQueue { track });
     }
+
     player.remove_track(track)?;
 
     Ok(json!({

@@ -187,6 +187,7 @@ mod tests {
                 "{text}"
             );
         }
+
         for unread in ["", "PT", "23M16S", "PT1D", "PT5", "PTMS", "PT-5S"] {
             assert_eq!(lasting(unread), None, "{unread}");
         }

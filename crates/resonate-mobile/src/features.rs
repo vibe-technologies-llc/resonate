@@ -8,7 +8,8 @@ use parking_lot::Mutex;
 use resonate_analysis::{Finding, Watch};
 use resonate_codec::{Container, ImageFormat, probe};
 use resonate_core::{
-    Chromaprint, Gate, Mbid, Meter, Metering, TrackId, folded_letters, words_of_a_name,
+    Chromaprint, Energy, Feel, Gate, Mbid, Meter, Metering, Tempo, TrackId, folded_letters,
+    words_of_a_name,
 };
 use resonate_engine::{Counting, Tapped};
 use resonate_library::{
@@ -50,6 +51,7 @@ pub(crate) struct Services {
     pub(crate) stages: crate::recompressing::Stages,
     pub(crate) removals: crate::deleting::HandedForRemoval,
     pub(crate) history_kept: Mutex<resonate_library::HistoryKept>,
+    pub(crate) devices: crate::signal_path::Devices,
 }
 
 impl Services {
@@ -92,6 +94,7 @@ impl Default for Services {
             stages: crate::recompressing::Stages::default(),
             removals: crate::deleting::HandedForRemoval::default(),
             history_kept: Mutex::default(),
+            devices: crate::signal_path::Devices::default(),
         }
     }
 }
@@ -208,6 +211,35 @@ pub struct AnalysisReport {
     pub spectrum: Vec<f32>,
     pub spectrum_step_hz: f32,
     pub findings: Vec<String>,
+    pub feel: SongFeel,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct SongFeel {
+    pub beats_a_minute: Option<u32>,
+    pub key: Option<HeardKey>,
+    pub energy_out_of_ten: Option<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct HeardKey {
+    pub name: String,
+    pub camelot: String,
+    pub sure_percent: u8,
+}
+
+impl From<&Feel> for SongFeel {
+    fn from(feel: &Feel) -> Self {
+        Self {
+            beats_a_minute: feel.tempo.map(Tempo::whole_beats),
+            key: feel.key.map(|heard| HeardKey {
+                name: heard.key.said(),
+                camelot: heard.key.camelot().to_string(),
+                sure_percent: heard.sure_percent(),
+            }),
+            energy_out_of_ten: feel.energy.map(Energy::on_a_scale_of_ten),
+        }
+    }
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -220,6 +252,7 @@ pub struct Inspector {
     pub copyright: String,
     pub comment: String,
     pub isrc: String,
+    pub feel: SongFeel,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
@@ -343,7 +376,9 @@ impl MobilePlayer {
         if device < 0 {
             return Err(Error::OutputUnavailable);
         }
+
         self.playing.refusing_a_device_held(shown, device)?;
+
         if !routing.select(device) {
             return Err(Error::OutputUnavailable);
         }
@@ -360,6 +395,7 @@ impl MobilePlayer {
 
     pub fn output_route_changed(&self, rate: u32, latency_ms: f64, rebind: bool) -> Result<()> {
         self.follow_the_formats(self.playing.route_changed(rate, latency_ms))?;
+
         if rebind {
             for zone in self.playing.listed() {
                 let sink = self.playing.wanted_sink(zone.id)?;
@@ -477,6 +513,18 @@ impl MobilePlayer {
         )
     }
 
+    pub fn year_to_remind_of(
+        &self,
+        reminded: Option<i64>,
+        time_zone: String,
+        utc_offset_seconds: i32,
+    ) -> Result<Option<i64>> {
+        self.catalog.year_to_remind_of(
+            reminded,
+            &the_listeners_calendar(&time_zone, utc_offset_seconds),
+        )
+    }
+
     pub fn artwork(&self, id: u64) -> Result<Option<Vec<u8>>> {
         self.catalog.pictured(id)
     }
@@ -512,6 +560,7 @@ impl MobilePlayer {
             copyright: info.tags.copyright.unwrap_or_default(),
             comment: info.tags.comment.unwrap_or_default(),
             isrc: info.tags.isrc.unwrap_or_default(),
+            feel: SongFeel::from(&self.catalog.feel_kept(id)?),
         })
     }
 
@@ -526,6 +575,7 @@ impl MobilePlayer {
         let cached = self.services.analyses.lock().get(&id).cloned();
         let analysis = match cached {
             Some(analysis) => analysis,
+
             None => {
                 let analysis = Arc::new(resonate_analysis::analyse(
                     &self.sources,
@@ -538,6 +588,7 @@ impl MobilePlayer {
                 if held.len() >= 8 {
                     held.pop_first();
                 }
+
                 held.insert(id, Arc::clone(&analysis));
                 analysis
             }
@@ -563,6 +614,7 @@ impl MobilePlayer {
             spectrum: study.spectrum.levels().to_vec(),
             spectrum_step_hz: study.spectrum.bin_hz(),
             findings: study.judgement.findings.iter().map(Finding::told).collect(),
+            feel: SongFeel::from(&study.feel),
         };
 
         self.catalog.keep_studied(id, study)?;
@@ -588,12 +640,17 @@ impl MobilePlayer {
 
         player.listen_in(enabled);
 
+        if !enabled {
+            return Ok(Vec::new());
+        }
+
         let mut left = vec![0.0; 256];
 
-        if enabled && let Tapped::Samples(tap) = player.tap() {
-            let mut right = vec![0.0; 256];
+        if let Tapped::Samples(tap) = player.tap() {
+            let mut right = [0.0; 256];
 
             tap.around(Instant::now(), &mut left, &mut right);
+
             for (left, right) in left.iter_mut().zip(right) {
                 *left = (*left + right) / 2.0;
             }
@@ -603,6 +660,7 @@ impl MobilePlayer {
 
     pub fn search_online(&self, text: String) -> Result<Vec<SearchSong>> {
         self.require_online()?;
+
         if let Some(link) = SongLink::read(&text) {
             if let SongLink::MusicBrainz(id) = &link {
                 return self
@@ -633,6 +691,7 @@ impl MobilePlayer {
                     .online
                     .recordings_of_isrc(isrc)
                     .map_err(|source| Error::reference(LookupOp::Isrc, source))?;
+
                 if !recordings.is_empty() {
                     let songs = recordings
                         .into_iter()
@@ -686,6 +745,7 @@ impl MobilePlayer {
         acoustid_key: String,
     ) -> Result<Vec<RecognitionCandidate>> {
         self.require_online()?;
+
         if !self.services.analyses.lock().contains_key(&id) {
             self.analyse_track(id)?;
         }
@@ -741,6 +801,7 @@ impl MobilePlayer {
         if let Some(kept) = self.catalog.kept_artist(artist.as_str())? {
             return Ok(Some(kept));
         }
+
         self.require_online()?;
 
         let Some(found) = self.online_artist(artist.to_string())? else {
@@ -766,6 +827,7 @@ impl MobilePlayer {
         };
         let picture = match self.services.online.portrait(&artist.links) {
             Ok(picture) => picture.map(|art| art.bytes),
+
             Err(error) => {
                 tracing::debug!(%error, "the artist portrait could not be fetched");
                 None
@@ -856,7 +918,9 @@ impl MobilePlayer {
                 let began = now.saturating_sub(played.heard.as_secs() as i64);
                 let heard_ms = milliseconds(played.heard).min(i64::MAX as u64) as i64;
 
-                let inserted = if crate::served::Served::names(&played.location) {
+                let inserted = if crate::party_streamed::names(&played.location) {
+                    Ok(0)
+                } else if crate::served::Served::names(&played.location) {
                     connection.execute(
                         "INSERT INTO listens(track, began, heard_ms, counted, served) VALUES (NULL, ?2, ?3, 1, ?1)",
                         params![played.location.to_uri(), began, heard_ms],
@@ -871,6 +935,7 @@ impl MobilePlayer {
 
                 *visit = (inserted > 0).then(|| connection.last_insert_rowid());
             }
+
             Some(Counting::Hears(played) | Counting::Settles(played)) => {
                 if let Some(id) = visit {
                     connection
@@ -881,9 +946,11 @@ impl MobilePlayer {
                         .map_err(|source| Error::store(StoreOp::Write, source))?;
                 }
             }
+
             Some(Counting::Passes(heard)) => {
                 connection.execute("INSERT INTO listens(track, began, heard_ms, counted) VALUES (NULL, unixepoch(), ?1, 0)", [milliseconds(heard).min(i64::MAX as u64) as i64]).map_err(|source| Error::store(StoreOp::Write, source))?;
             }
+
             None => {}
         }
         Ok(())
@@ -1199,6 +1266,7 @@ mod tests {
                     source: StreamSpec::new(RATE, ChannelLayout::Stereo, SampleFormat::S16),
                     position: seconds(position),
                     duration: whole.map(seconds),
+                    looped: None,
                 }),
                 queue_position: Some(row),
                 ..PlayerState::default()
@@ -1321,7 +1389,12 @@ mod tests {
     mod reports {
         use std::{fs, thread, time::Instant};
 
-        use crate::harness::{Harness, LOOKED_AGAIN_AFTER, SETTLED_WITHIN, silence};
+        use resonate_core::{Energy, Feel};
+
+        use crate::{
+            features::{HeardKey, SongFeel},
+            harness::{Harness, LOOKED_AGAIN_AFTER, SETTLED_WITHIN, silence},
+        };
 
         fn with_info(wave: &[u8], entries: &[(&[u8; 4], &str)]) -> Vec<u8> {
             let mut list = b"INFO".to_vec();
@@ -1333,6 +1406,7 @@ mod tests {
                 list.extend_from_slice(*id);
                 list.extend_from_slice(&(value.len() as u32).to_le_bytes());
                 list.extend_from_slice(&value);
+
                 if value.len() % 2 == 1 {
                     list.push(0);
                 }
@@ -1436,6 +1510,92 @@ mod tests {
 
             assert!(harness.player.analyse_track(gone).is_err());
             assert!(harness.player.analyse_track(song + 1_000).is_err());
+        }
+
+        #[test]
+        fn the_details_say_the_feel_a_study_kept_and_nothing_where_none_was_felt() {
+            let harness = Harness::new();
+            let song = harness.song('a').id;
+
+            let unstudied = harness.player.inspector(song).expect("an inspector");
+
+            harness
+                .player
+                .catalog
+                .0
+                .lock()
+                .execute(
+                    "INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped)
+                     VALUES (?1, 'genuine', 0.5, 0.1, 0.6, 0)",
+                    [song as i64],
+                )
+                .expect("a study kept before the feel");
+
+            let unfelt = harness.player.inspector(song).expect("an inspector");
+
+            harness
+                .player
+                .catalog
+                .0
+                .lock()
+                .execute(
+                    "UPDATE studies SET felt_under = 1, tempo = 126.4, musical_key = 21,
+                            key_confidence = 0.7, energy = 0.5
+                      WHERE track = ?1",
+                    [song as i64],
+                )
+                .expect("a feel");
+
+            let felt = harness.player.inspector(song).expect("an inspector");
+
+            assert_eq!(unstudied.feel, SongFeel::default());
+            assert_eq!(unfelt.feel, SongFeel::default());
+            assert_eq!(
+                felt.feel,
+                SongFeel {
+                    beats_a_minute: Some(126),
+                    key: Some(HeardKey {
+                        name: "A minor".to_owned(),
+                        camelot: "8A".to_owned(),
+                        sure_percent: 70,
+                    }),
+                    energy_out_of_ten: Some(6),
+                }
+            );
+        }
+
+        #[test]
+        fn a_feel_heard_without_a_tempo_or_a_key_hands_the_phones_only_what_was_heard() {
+            let feel = Feel {
+                tempo: None,
+                key: None,
+                energy: Energy::from_fraction(0.0),
+            };
+
+            assert_eq!(
+                SongFeel::from(&feel),
+                SongFeel {
+                    beats_a_minute: None,
+                    key: None,
+                    energy_out_of_ten: Some(1),
+                }
+            );
+            assert_eq!(SongFeel::from(&Feel::default()), SongFeel::default());
+        }
+
+        #[test]
+        fn the_analysis_pane_says_the_feel_it_measured_and_the_details_then_say_the_same() {
+            let harness = Harness::new();
+            let song = harness.song('c').id;
+
+            let report = harness.player.analyse_track(song).expect("a report");
+            let inspected = harness.player.inspector(song).expect("an inspector");
+
+            assert_eq!(report.feel, inspected.feel);
+            assert_eq!(
+                report.feel,
+                SongFeel::from(&harness.player.catalog.feel_kept(song).expect("a feel"))
+            );
         }
 
         #[test]

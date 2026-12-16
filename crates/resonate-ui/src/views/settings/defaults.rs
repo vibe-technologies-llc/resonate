@@ -74,6 +74,7 @@ pub(crate) struct Standing {
     pub(crate) backends_moved: bool,
     pub(crate) convolving: bool,
     pub(crate) speakers_moved: bool,
+    pub(crate) keys_rebound: bool,
 }
 
 impl Standing {
@@ -119,6 +120,7 @@ impl Standing {
             backends_moved: false,
             convolving: false,
             speakers_moved: false,
+            keys_rebound: false,
         }
     }
 }
@@ -143,19 +145,24 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::Device => worn.sink != built.sink,
         Group::DeviceVolume => worn.device_volume != built.device_volume,
         Group::SampleRate => worn.prefer_bit_perfect != built.prefer_bit_perfect,
+        Group::Channels => worn.channel_fold != built.channel_fold,
         Group::GraphRate => worn.force_graph_rate != built.force_graph_rate,
         Group::Buffer => worn.buffer != built.buffer,
         Group::Dop => worn.dop != built.dop || worn.dsd_like_pcm != built.dsd_like_pcm,
         Group::Bluetooth => worn.bluetooth != built.bluetooth,
+
         Group::Resampler => {
             worn.quality != built.quality || worn.filter_phase != built.filter_phase
         }
+
         Group::Dither => worn.dither != built.dither,
         Group::NoiseShaping => worn.noise_shaping != built.noise_shaping,
         Group::Crossfeed => worn.crossfeed != built.crossfeed,
+
         Group::ReplayGain => {
             worn.replay_gain != built.replay_gain || worn.levelling != built.levelling
         }
+
         Group::TruePeak => worn.true_peak != built.true_peak,
         Group::LossySources => worn.restoration != built.restoration,
         Group::BoundTo => worn.equaliser.binds_anything(),
@@ -168,10 +175,12 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::Repeating => standing.skip_under_repeat != SkipUnderRepeat::default(),
         Group::PreviousButton => standing.previous_restarts != PreviousRestarts::default(),
         Group::Shuffling => standing.smart_shuffle != SmartShuffle::default(),
+
         Group::Discord => {
             let (worn, off) = (&standing.presence, &Presence::OFF);
             worn.enabled != off.enabled || worn.app != off.app
         }
+
         Group::DiscordShows => {
             let (worn, off) = (&standing.presence, &Presence::OFF);
             worn.shown != off.shown
@@ -180,26 +189,32 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
                 || worn.progress != off.progress
                 || worn.while_paused != off.while_paused
         }
+
         Group::SyncConnection => {
             let (worn, built) = (&standing.synchronised, &AS_BUILT.synchronised);
             worn.nearby_only != built.nearby_only
                 || worn.server != built.server
                 || worn.device != built.device
         }
+
         Group::SyncedSongs => standing.synchronised.songs != AS_BUILT.synchronised.songs,
+
         Group::SyncControl => {
             let (worn, built) = (&standing.synchronised, &AS_BUILT.synchronised);
             worn.control != built.control || worn.takes_deletions != built.takes_deletions
         }
+
         Group::SharedCatalog => standing.offer_name_given,
         Group::Measurers => standing.measurer_given,
         Group::Recognition => standing.key_given || standing.token_given,
         Group::Submitting => standing.submitting_given,
         Group::Lastfm => standing.lastfm_given,
+
         Group::Listening => {
             standing.listening_from != Listening::default()
                 || standing.listening_for != CLIP_BY_DEFAULT
         }
+
         Group::Organising => standing.template_given,
         Group::Inbox => standing.inbox_given,
         Group::Folders => standing.music_folder_given,
@@ -217,16 +232,19 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
                 || standing.appearance.accent != Appearance::DEFAULT.accent
                 || standing.appearance.follows.scheme != Appearance::DEFAULT.follows.scheme
         }
+
         Group::Layout => {
             standing.appearance.text_size != Appearance::DEFAULT.text_size
                 || standing.appearance.follows.text != Appearance::DEFAULT.follows.text
         }
+
         Group::WindowButtons => standing.window_buttons != WINDOW_BUTTONS,
         Group::Motion => standing.reduced_motion != REDUCED_MOTION,
         Group::Scrollbars => standing.scrollbars != SCROLLBARS,
         Group::Language => standing.language != LANGUAGE || standing.region != REGION,
         Group::LiveSpectrum => standing.spectral != SPECTRAL,
         Group::Tabs => standing.tabs != TABS,
+        Group::KeyBindings => standing.keys_rebound,
         Group::Equalising
         | Group::Syncing
         | Group::Lookups
@@ -234,6 +252,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         | Group::Metered
         | Group::Studies
         | Group::Lyrics
+        | Group::NewReleases
         | Group::Resuming
         | Group::Notifications
         | Group::Updates
@@ -256,6 +275,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         | Group::Vault
         | Group::Build
         | Group::Places
+        | Group::Setups
         | Group::Everything => false,
     }
 }
@@ -267,6 +287,7 @@ pub(crate) fn puts_back(group: Group) -> Vec<Command> {
         Group::Device => vec![Command::SetSink(built.sink)],
         Group::DeviceVolume => vec![Command::SetDeviceVolume(built.device_volume)],
         Group::SampleRate => vec![Command::SetBitPerfect(built.prefer_bit_perfect)],
+        Group::Channels => vec![Command::SetChannelFold(built.channel_fold)],
         Group::GraphRate => vec![Command::SetForceGraphRate(built.force_graph_rate)],
         Group::Buffer => vec![Command::SetBuffer(built.buffer)],
         Group::Dop => vec![
@@ -288,13 +309,17 @@ pub(crate) fn puts_back(group: Group) -> Vec<Command> {
         Group::TruePeak => vec![Command::SetTruePeak(built.true_peak)],
         Group::LossySources => vec![Command::SetRestoration(built.restoration)],
         Group::Repeating => vec![Command::SetSkipUnderRepeat(SkipUnderRepeat::default())],
+
         Group::PreviousButton => {
             vec![Command::SetPreviousRestarts(PreviousRestarts::default())]
         }
+
         Group::Shuffling => vec![Command::SetSmartShuffle(SmartShuffle::default())],
+
         Group::Equalising | Group::BoundTo => {
             vec![Command::SetEqualisation(Arc::clone(&built.equaliser))]
         }
+
         _ => Vec::new(),
     }
 }
@@ -367,6 +392,7 @@ mod tests {
                 Group::Device
                     | Group::DeviceVolume
                     | Group::SampleRate
+                    | Group::Channels
                     | Group::GraphRate
                     | Group::Buffer
                     | Group::Dop

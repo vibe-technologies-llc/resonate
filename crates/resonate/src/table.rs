@@ -62,18 +62,22 @@ impl Table {
                 if column > 0 {
                     rendered.push_str(GAP);
                 }
+
                 rendered.push_str(cell);
 
                 let width = widths.get(column).copied().unwrap_or_default();
+
                 for _ in cell.width()..width {
                     rendered.push(' ');
                 }
             }
+
             out.push_str(rendered.trim_end());
             out.push('\n');
         };
 
         line(&mut out, &mut self.headers.iter().copied());
+
         for row in &self.rows {
             line(&mut out, &mut row.iter().map(String::as_str));
         }

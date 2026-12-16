@@ -83,6 +83,7 @@ pub(crate) fn packed(samples: &[i32], format: SampleFormat, into: &mut Vec<u8>) 
         SampleFormat::S24 => 3,
         SampleFormat::S32 | SampleFormat::F32 => 4,
     };
+
     for sample in samples {
         into.extend_from_slice(&sample.to_le_bytes()[..width]);
     }
@@ -96,16 +97,19 @@ pub(crate) fn little_endian(block: &AudioBuffer, into: &mut Vec<u8>) {
                 into.extend_from_slice(&sample.to_le_bytes());
             }
         }
+
         SampleData::S24(samples) => {
             for sample in samples {
                 into.extend_from_slice(&sample.to_le_bytes()[..3]);
             }
         }
+
         SampleData::S32(samples) => {
             for sample in samples {
                 into.extend_from_slice(&sample.to_le_bytes());
             }
         }
+
         SampleData::F32(samples) => {
             for sample in samples {
                 into.extend_from_slice(&sample.to_le_bytes());
@@ -116,6 +120,7 @@ pub(crate) fn little_endian(block: &AudioBuffer, into: &mut Vec<u8>) {
 
 pub(crate) fn in_full(samples: &[f64], into: &mut Vec<u8>) {
     into.clear();
+
     for sample in samples {
         into.extend_from_slice(&sample.to_le_bytes());
     }
@@ -149,6 +154,7 @@ mod tests {
         let mut block = AudioBuffer::empty(stereo(SampleFormat::S24));
 
         block.set_frames(1);
+
         if let SampleData::S24(samples) = block.data_mut() {
             samples[0] = -1;
             samples[1] = 0x0034_5678;

@@ -4,7 +4,7 @@ use resonate_core::{
     AppliedGain, ChannelLayout, Decibels, Gain, SampleFormat, SampleRate, StreamSpec, Volume,
     eq::Frequency,
 };
-use resonate_dsp::{Crossfeed, FilterPhase, Impulse, Quality, Remix, Restoration, Tuning};
+use resonate_dsp::{Crossfeed, FilterPhase, Impulse, Quality, Restoration, Tuning};
 use resonate_engine::{Decoded, EngineConfig, Equalisation, SinkFormats, Words};
 
 use crate::{
@@ -311,7 +311,7 @@ fn remixed_gain(played: &Played) -> f64 {
     played
         .plan()
         .remix
-        .and_then(|(from, to)| Remix::new(from, to).gain(0, 0))
+        .and_then(|remixing| remixing.stage().gain(0, 0))
         .unwrap_or(1.0)
 }
 

@@ -1,7 +1,7 @@
 use std::{ffi::OsStr, path::Path};
 
 use resonate_codec::{Sources, probe, read_cue_media, the_file_a_cue_names};
-use resonate_core::{FrameSpan, Frames, MediaLocation};
+use resonate_core::{Feel, FrameSpan, Frames, MediaLocation};
 use resonate_engine::{Analysis, Envelope, Spectrum, Watch, analyse};
 use resonate_library::{Fingerprinters, HeardAs, Sounded};
 
@@ -71,6 +71,7 @@ impl Analysed {
             };
             let location = MediaLocation::local(from_here(&named));
             let info = probe(sources, &location)?;
+
             if let Some(span) = file.span_of(index, info.spec.rate, info.duration) {
                 return Ok(Self {
                     location,
@@ -102,6 +103,9 @@ pub fn print(
 
     heading(words::analyse::levels());
     levels(&analysis);
+
+    heading(words::analyse::feel());
+    felt(&analysis.study.feel);
 
     heading(words::analyse::spectrum());
     spectrum(
@@ -167,6 +171,7 @@ fn verdict(analysis: &Analysis) {
     let judgement = &analysis.study.judgement;
 
     said!("  {}", judgement.verdict.told());
+
     for finding in &judgement.findings {
         said!("  · {}", finding.told());
     }
@@ -266,6 +271,40 @@ fn levels(analysis: &Analysis) {
     ]);
 }
 
+fn felt(feel: &Feel) {
+    pairs(vec![
+        (
+            words::analyse::tempo(),
+            feel.tempo.map_or_else(
+                || words::analyse::no_pulse().to_owned(),
+                |tempo| tempo.said(),
+            ),
+        ),
+        (
+            words::analyse::musical_key(),
+            feel.key.map_or_else(
+                || words::analyse::no_key().to_owned(),
+                |heard| {
+                    words::analyse::KeyHeard {
+                        camelot: heard.key.camelot().to_string(),
+                        key: heard.key.said(),
+                        open: heard.key.open_key().to_string(),
+                        sure: heard.confidence_said(),
+                    }
+                    .said()
+                },
+            ),
+        ),
+        (
+            words::analyse::energy(),
+            feel.energy.map_or_else(
+                || words::analyse::no_energy().to_owned(),
+                |energy| energy.said(),
+            ),
+        ),
+    ]);
+}
+
 fn bars(series: &[f32], floor: f32, top: f32, label: impl Fn(f32) -> String) {
     let span = (top - floor).max(f32::EPSILON);
 
@@ -281,6 +320,7 @@ fn bars(series: &[f32], floor: f32, top: f32, label: impl Fn(f32) -> String) {
 
         said!("  {:>9} │{line}", label(at));
     }
+
     said!("  {:>9} └{}", "", "─".repeat(series.len()));
 }
 
@@ -370,7 +410,9 @@ fn waveform(envelope: &Envelope) {
             format!("{:+.2}", (row + 1) as f32 / side)
         );
     }
+
     said!("  {:>9} ┼{}", "0", "─".repeat(columns.len()));
+
     for row in 0..WAVEFORM_ROWS_A_SIDE {
         let at = (row as f32 + 0.5) / side;
         let line: String = columns
@@ -383,6 +425,7 @@ fn waveform(envelope: &Envelope) {
             format!("{:+.2}", -((row + 1) as f32) / side)
         );
     }
+
     said!(
         "  {:>9}  {}",
         "",
@@ -441,6 +484,7 @@ fn recognised(analysis: &Analysis, analysed: &Analysed, fingerprinters: &Fingerp
         said!("  {}", words::analyse::recognition_refused());
         return;
     }
+
     if recognition.matches.is_empty() {
         said!("  {}", words::analyse::no_match());
         return;
@@ -463,6 +507,7 @@ fn recognised(analysis: &Analysis, analysed: &Analysed, fingerprinters: &Fingerp
             heard.recording.to_string(),
         ]);
     }
+
     said_on!("{}", table.render());
 }
 

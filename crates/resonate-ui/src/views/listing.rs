@@ -7,21 +7,21 @@ use std::{
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, MouseButton, Pixels, Role,
-    SharedString, Stateful, StyledText, div, prelude::*, px, rgb,
+    SharedString, Stateful, div, prelude::*, px, rems, rgb,
 };
 use resonate_core::{AlbumId, ArtistId, MediaLocation, StreamSpec, TrackId};
 use resonate_engine::MediaInfo;
 use resonate_library::{Codec, Direction, Lit, Track};
 
 use crate::{
-    Notice, Tone, format,
+    Notice, Selection, Tone, format,
     icons::{self, Icon},
     theme,
     views::{
         browser,
         focus::Controls,
         hint::Names as _,
-        kit::{self, EndsInAnEllipsis},
+        kit::{self, EndsInAnEllipsis, Reading as _},
         menu::{self, Menu},
         pointed::LitUnderThePointer,
         root::RootView,
@@ -44,8 +44,8 @@ pub(crate) enum Sortable {
     Marked,
     Title,
     Artist,
+    Album,
     Format,
-    Heard,
     Length,
 }
 
@@ -83,13 +83,12 @@ pub(crate) struct Row {
     pub(crate) artist: SharedString,
     pub(crate) artist_id: Option<ArtistId>,
     pub(crate) length: SharedString,
-    pub(crate) plays: u32,
-    pub(crate) played: Option<SystemTime>,
     pub(crate) album: Option<AlbumId>,
+    pub(crate) album_title: SharedString,
     pub(crate) shape: Option<(Codec, StreamSpec)>,
 }
 
-pub(crate) fn scanned(track: Track, favourite: bool) -> Row {
+pub(crate) fn scanned(track: Track, favourite: bool, album_title: SharedString) -> Row {
     Row {
         track: Some(track.id),
         favourite,
@@ -102,9 +101,8 @@ pub(crate) fn scanned(track: Track, favourite: bool) -> Row {
                 .map(|duration| format::clock(duration, track.spec.rate))
                 .unwrap_or_default(),
         ),
-        plays: track.plays,
-        played: track.played,
         album: track.album_id,
+        album_title,
         shape: Some((track.codec, track.spec)),
     }
 }
@@ -126,9 +124,8 @@ pub(crate) fn read(info: &MediaInfo, location: &MediaLocation) -> Row {
                 .map(|duration| format::clock(duration, info.spec.rate))
                 .unwrap_or_default(),
         ),
-        plays: 0,
-        played: None,
         album: None,
+        album_title: SharedString::from(info.tags.album.clone().unwrap_or_default()),
         shape: Some((Codec::from_id(info.codec), info.spec)),
     }
 }
@@ -141,9 +138,8 @@ pub(crate) fn unread(location: &MediaLocation) -> Row {
         artist: SharedString::new_static(""),
         artist_id: None,
         length: SharedString::new_static(""),
-        plays: 0,
-        played: None,
         album: None,
+        album_title: SharedString::new_static(""),
         shape: None,
     }
 }
@@ -177,7 +173,7 @@ pub(crate) fn noticed(notice: &Notice) -> Stateful<Div> {
     div()
         .id(NOTICE_LINE)
         .told(spoken::joined([word, notice.text()]), urgency_of(tone))
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_2()
         .child(kit::mode_dot(colour))
@@ -192,17 +188,17 @@ pub(crate) fn noticed(notice: &Notice) -> Stateful<Div> {
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(colour))
-                .child(SharedString::from(notice.text().to_owned())),
+                .child(kit::paragraph(SharedString::from(notice.text().to_owned()))),
         )
 }
 
 pub(crate) fn reads(clauses: &[String]) -> Div {
     let mut row = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(kit::eyebrow(words::listing::reads()).pr_1p5());
+        .child(kit::eyebrow(words::listing::reads()).end_padding(rems(0.375)));
 
     for clause in clauses {
         row = row.child(
@@ -226,26 +222,28 @@ pub(crate) const ROW_INSET: f32 = 24.0;
 
 const NAMES_AT_LEAST: f32 = 220.0;
 
+const ALBUM_AT_LEAST: f32 = 110.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Shown {
     pub(crate) format: bool,
-    pub(crate) heard: bool,
+    pub(crate) album: bool,
 }
 
 impl Shown {
     const EVERY_COLUMN: Self = Self {
         format: true,
-        heard: true,
+        album: true,
     };
 
-    const WITHOUT_HEARD: Self = Self {
-        format: true,
-        heard: false,
+    const WITHOUT_FORMAT: Self = Self {
+        format: false,
+        album: true,
     };
 
     const NAMES_ALONE: Self = Self {
         format: false,
-        heard: false,
+        album: false,
     };
 
     fn within(room: Pixels, with_cover: bool, controls: usize) -> Self {
@@ -253,7 +251,7 @@ impl Shown {
             return Self::EVERY_COLUMN;
         }
 
-        [Self::EVERY_COLUMN, Self::WITHOUT_HEARD]
+        [Self::EVERY_COLUMN, Self::WITHOUT_FORMAT]
             .into_iter()
             .find(|shown| shown.width(with_cover, controls) <= f32::from(room))
             .unwrap_or(Self::NAMES_ALONE)
@@ -265,8 +263,8 @@ impl Shown {
             with_cover.then(theme::row_cover),
             Some(NAMES_AT_LEAST),
             Some(COLUMN_GAP),
+            self.album.then_some(ALBUM_AT_LEAST),
             self.format.then(theme::row_format),
-            self.heard.then(theme::row_plays),
             Some(theme::row_length()),
             Some(browser::controls_width(controls)),
         ]
@@ -301,10 +299,6 @@ impl Fitting {
 
 pub(crate) fn heard(plays: u32, played: Option<SystemTime>, now: SystemTime) -> Div {
     heard_cell(how_often_and_how_lately(plays, played, now))
-}
-
-pub(crate) fn unheard() -> Div {
-    heard_cell(SharedString::new_static(""))
 }
 
 fn heard_cell(reading: SharedString) -> Div {
@@ -352,12 +346,15 @@ fn artist_room() -> Div {
 }
 
 pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
-    title_room().flex().items_center().child(titled(
-        div().min_w(px(0.0)).truncate().ends_in_an_ellipsis(),
-        title,
-        lit,
-        playing,
-    ))
+    title_room()
+        .flex_in_reading_order()
+        .items_center()
+        .child(titled(
+            div().min_w(px(0.0)).truncate().ends_in_an_ellipsis(),
+            title,
+            lit,
+            playing,
+        ))
 }
 
 fn titled(cell: Div, title: SharedString, lit: Lit, playing: bool) -> Div {
@@ -395,7 +392,7 @@ pub(crate) fn matched(text: SharedString, lit: Lit) -> Matched {
     if lit.is_empty() {
         return Matched {
             text: spelt,
-            drawn: text.into_any_element(),
+            drawn: kit::paragraph(text),
         };
     }
 
@@ -407,9 +404,7 @@ pub(crate) fn matched(text: SharedString, lit: Lit) -> Matched {
 
     Matched {
         text: spelt,
-        drawn: StyledText::new(text)
-            .with_highlights(lit.into_iter().map(|run| (run, struck)))
-            .into_any_element(),
+        drawn: kit::highlighted(text, lit.into_iter().map(|run| (run, struck))),
     }
 }
 
@@ -430,11 +425,65 @@ pub(crate) fn matched_within(cut: kit::Cut, lit: Lit) -> Matched {
 
 pub(crate) fn artist_cell(artist: impl IntoElement) -> Div {
     artist_room()
-        .flex()
+        .flex_in_reading_order()
         .text_color(rgb(theme::muted()))
         .truncate()
         .ends_in_an_ellipsis()
         .child(artist)
+}
+
+fn album_room() -> Div {
+    artist_room()
+}
+
+pub(crate) fn album_cell(album: impl IntoElement) -> Div {
+    album_room()
+        .flex_in_reading_order()
+        .text_color(rgb(theme::muted()))
+        .truncate()
+        .ends_in_an_ellipsis()
+        .child(album)
+}
+
+impl RootView {
+    pub(crate) fn album_titled(
+        &self,
+        album: Option<AlbumId>,
+        cx: &mut Context<RootView>,
+    ) -> SharedString {
+        album
+            .and_then(|album| {
+                self.library
+                    .update(cx, |library, _| library.album_title(album))
+            })
+            .map(SharedString::from)
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn album_link(
+        &self,
+        name: &'static str,
+        index: usize,
+        album: Option<AlbumId>,
+        title: SharedString,
+        lit: Lit,
+        cx: &mut Context<RootView>,
+    ) -> Div {
+        let selection = album.filter(|_| !title.is_empty()).map(Selection::Album);
+
+        album_cell(
+            self.opens(
+                (name, index),
+                matched(title, lit),
+                words::browser::open_album_hint(),
+                selection,
+                cx,
+            )
+            .debug_selector(move || format!("{name}-{index}"))
+            .flex_shrink(1.0)
+            .ends_in_an_ellipsis(),
+        )
+    }
 }
 
 pub(crate) fn format_cell(shape: Option<(Codec, StreamSpec)>) -> Div {
@@ -449,7 +498,7 @@ pub(crate) fn length_cell(length: SharedString) -> Div {
     kit::figure(length)
         .w(px(theme::row_length()))
         .flex_none()
-        .text_right()
+        .text_at_the_end()
 }
 
 pub(crate) fn number_cell(text: SharedString) -> Div {
@@ -511,6 +560,14 @@ pub(crate) fn columns(
         controls,
         cx,
     );
+    let album = heads(
+        Sortable::Album,
+        words::listing::album(),
+        album_room(),
+        sorted,
+        controls,
+        cx,
+    );
     let format = heads(
         Sortable::Format,
         words::listing::format(),
@@ -519,18 +576,13 @@ pub(crate) fn columns(
         controls,
         cx,
     );
-    let heard = heads(
-        Sortable::Heard,
-        words::listing::heard(),
-        div().w(px(theme::row_plays())).flex_none(),
-        sorted,
-        controls,
-        cx,
-    );
     let length = heads(
         Sortable::Length,
         words::listing::length(),
-        div().w(px(theme::row_length())).flex_none().justify_end(),
+        div()
+            .w(px(theme::row_length()))
+            .flex_none()
+            .justify_at_the_end(),
         sorted,
         controls,
         cx,
@@ -545,8 +597,8 @@ pub(crate) fn columns(
         })
         .child(title)
         .child(artist)
+        .when(shown.album, |header| header.child(album))
         .when(shown.format, |header| header.child(format))
-        .when(shown.heard, |header| header.child(heard))
         .child(length)
         .child(
             div()
@@ -563,7 +615,7 @@ fn heads(
     controls: &Controls,
     cx: &mut Context<RootView>,
 ) -> AnyElement {
-    let cell = cell.flex().items_center().gap_1();
+    let cell = cell.flex_in_reading_order().items_center().gap_1();
 
     if label.is_empty() || !sorted.offers.contains(&column) {
         return cell.child(label).into_any_element();
@@ -580,6 +632,7 @@ fn heads(
 
     let mut head = cell
         .id(label)
+        .debug_selector(move || key_of(column).to_owned())
         .named_as(Role::Button, label, sorted.saying)
         .cursor_pointer()
         .names(sorted.saying)
@@ -632,8 +685,8 @@ const fn key_of(column: Sortable) -> &'static str {
         Sortable::Marked => "sort-by-marked",
         Sortable::Title => "sort-by-title",
         Sortable::Artist => "sort-by-artist",
+        Sortable::Album => "sort-by-album",
         Sortable::Format => "sort-by-format",
-        Sortable::Heard => "sort-by-heard",
         Sortable::Length => "sort-by-length",
     }
 }
@@ -644,8 +697,8 @@ fn sorts_by(column: Sortable) -> &'static str {
         Sortable::Marked => words::listing::sort_by_marked(),
         Sortable::Title => words::listing::sort_by_title(),
         Sortable::Artist => words::listing::sort_by_artist(),
+        Sortable::Album => words::listing::sort_by_album(),
         Sortable::Format => words::listing::sort_by_format(),
-        Sortable::Heard => words::listing::sort_by_heard(),
         Sortable::Length => words::listing::sort_by_length(),
     }
 }
@@ -659,16 +712,16 @@ mod tests {
     }
 
     #[test]
-    fn a_narrowing_listing_gives_up_what_was_heard_then_the_format_before_the_names() {
+    fn a_narrowing_listing_gives_up_the_format_then_the_album_before_the_names() {
         let _worn = crate::theme::alongside();
 
         let every = Shown::EVERY_COLUMN.width(true, browser::TRACK_CONTROLS);
-        let without_heard = Shown::WITHOUT_HEARD.width(true, browser::TRACK_CONTROLS);
+        let without_format = Shown::WITHOUT_FORMAT.width(true, browser::TRACK_CONTROLS);
 
         assert_eq!(fitted_in(every), Shown::EVERY_COLUMN);
-        assert_eq!(fitted_in(every - 1.0), Shown::WITHOUT_HEARD);
-        assert_eq!(fitted_in(without_heard), Shown::WITHOUT_HEARD);
-        assert_eq!(fitted_in(without_heard - 1.0), Shown::NAMES_ALONE);
+        assert_eq!(fitted_in(every - 1.0), Shown::WITHOUT_FORMAT);
+        assert_eq!(fitted_in(without_format), Shown::WITHOUT_FORMAT);
+        assert_eq!(fitted_in(without_format - 1.0), Shown::NAMES_ALONE);
         assert_eq!(fitted_in(1.0), Shown::NAMES_ALONE);
     }
 
@@ -684,5 +737,68 @@ mod tests {
         let pane = theme::WINDOW_MIN_WIDTH - theme::sidebar_width();
 
         assert_eq!(fitted_in(pane), Shown::NAMES_ALONE);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    mod drawn_text {
+        use gpui::{Hsla, TestAppContext, TextAlign};
+        use resonate_words::Language;
+
+        use super::*;
+        use crate::views::kit::drawn;
+
+        #[gpui::test]
+        fn a_hebrew_title_a_search_lit_breaks_within_its_row_its_lit_letters_struck(
+            cx: &mut TestAppContext,
+        ) {
+            const TITLE: &str = "שירים ישנים מהלילה הארוך ביותר של השנה שעברה";
+
+            let _worn = crate::theme::alongside();
+
+            let found = TITLE.find("הלילה").expect("the word is there");
+            let lit: Lit = std::iter::once(found..found + "הלילה".len()).collect();
+            let held = lit.clone();
+            let mut shaped = drawn::shaped_as_on_screen(cx);
+
+            resonate_words::speak(Language::Hebrew);
+            drawn::in_a_box(&mut shaped, px(140.0), move || {
+                div()
+                    .text_color(rgb(theme::text()))
+                    .child(matched(SharedString::new_static(TITLE), held.clone()))
+                    .into_any_element()
+            });
+            resonate_words::speak(Language::English);
+
+            let drawn = drawn::last(TITLE).expect("the title was drawn");
+            let struck = |at: usize| {
+                drawn
+                    .lines
+                    .iter()
+                    .find(|line| line.holds(at))
+                    .and_then(|line| line.run_at(at))
+                    .is_some_and(|run| {
+                        run.color == Hsla::from(rgb(theme::accent()))
+                            && run.font.weight == FontWeight::MEDIUM
+                    })
+            };
+
+            assert!(drawn.lines.len() > 1, "{:?}", drawn.words());
+            assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
+            assert!(drawn.stands_as(TextAlign::Right));
+            assert!(drawn.goes_down_a_line_at_a_time());
+            assert!(
+                drawn
+                    .lines
+                    .iter()
+                    .all(drawn::DrawnLine::reads_from_the_right)
+            );
+            assert!(drawn.says(TITLE));
+            assert!(
+                TITLE
+                    .char_indices()
+                    .filter(|(_, letter)| !letter.is_whitespace())
+                    .all(|(at, _)| struck(at) == lit.iter().any(|run| run.contains(&at)))
+            );
+        }
     }
 }

@@ -114,9 +114,11 @@ pub(crate) fn rendered<F: Frame>(
 
         ahead = Frames(ahead.get().saturating_add(chunk.len() as u64));
         empty.store(filled == 0, Ordering::Release);
+
         if let Some(unfilled) = bytes.get_mut(filled..) {
             unfilled.fill(0);
         }
+
         for (frame, encoded) in chunk.iter_mut().zip(bytes.chunks_exact(F::BYTES)) {
             let Some(read) = F::read(encoded) else {
                 return false;

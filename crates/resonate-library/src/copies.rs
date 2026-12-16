@@ -92,8 +92,10 @@ pub(crate) fn found(connection: &Connection) -> Result<Copies> {
                 copy_id: copy.whole.id,
             });
         }
+
         held_in_a_class.insert(kept.path);
     }
+
     copies
         .identical
         .sort_by(|one, other| one.copy.cmp(&other.copy));
@@ -135,6 +137,7 @@ pub(crate) fn still_identical<'a>(
                     && kept_size == taken_size
                     && hold_the_same_bytes(&copy.kept, &copy.copy, kept_size)
             }
+
             _ => false,
         };
 
@@ -194,6 +197,7 @@ fn identical_classes(wholes: &BTreeMap<PathBuf, Whole>) -> Vec<Vec<Member<'_>>> 
             File::open(member.path).ok()
         }));
     }
+
     for class in &mut classes {
         class.sort_by_key(|member| (is_numbered(member.path), member.path));
     }
@@ -220,6 +224,7 @@ pub(crate) fn handed_over(transaction: &Transaction<'_>, over: &HandOver<'_>) ->
             params![kept_path, store::to_nanos(SystemTime::now())],
         )?;
     }
+
     changed(
         "UPDATE kept_songs SET landed = ?1 WHERE landed = ?2",
         params![kept_path, copy_path],
@@ -297,6 +302,7 @@ pub(crate) fn unreached_links_hand_over_their_history(
         let Some(held) = row_at(transaction, &named, span_start)? else {
             continue;
         };
+
         if held != link {
             history_handed_over(
                 transaction,

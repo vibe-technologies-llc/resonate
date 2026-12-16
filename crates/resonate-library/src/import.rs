@@ -215,9 +215,11 @@ fn run(
     let mut rows = library.tracks_to_vault(&options.roots)?;
 
     rows.retain(worth_weighing);
+
     if let Some(cap) = options.at_most {
         rows.truncate(cap.get());
     }
+
     progress.walked.store(rows.len() as u64, Ordering::Relaxed);
 
     let mut plan = ImportPlan::default();
@@ -249,6 +251,7 @@ fn run(
     let mut settled = thread::scope(|scope| shared.worked_through(scope, workers))?;
 
     settled.sort_by_key(|(at, _)| *at);
+
     for (_, outcome) in settled {
         match outcome {
             Outcome::Vaulted(vaulted) => plan.vaulted.push(vaulted),
@@ -299,6 +302,7 @@ impl<'a> Shared<'a> {
                 .spawn_scoped(scope, move || self.work(index))
             {
                 Ok(worker) => spawned.push(worker),
+
                 Err(source) => {
                     self.failed.store(true, Ordering::Relaxed);
                     return Err(Error::ThreadSpawn { source });
@@ -312,9 +316,11 @@ impl<'a> Shared<'a> {
         for worker in spawned {
             match worker.join() {
                 Ok(Ok(done)) => settled.extend(done),
+
                 Ok(Err(error)) => {
                     first_error.get_or_insert(error);
                 }
+
                 Err(_) => {
                     first_error.get_or_insert(Error::Stopped {
                         pass: PassKind::Import,
@@ -347,6 +353,7 @@ impl<'a> Shared<'a> {
             match kept {
                 Ok(None) => break,
                 Ok(Some(outcome)) => done.push((at, outcome)),
+
                 Err(error) => {
                     self.failed.store(true, Ordering::Relaxed);
                     return Err(error);
@@ -398,14 +405,17 @@ fn keep_one(
             path: row.path.clone(),
             source: Box::new(source),
         }),
+
         Err(source) => {
             tracing::warn!(path = %row.path.display(), %source, "the vault could not keep a track");
             Ok(Some(passed(progress, &asked, Passing::Unreadable)))
         }
+
         Ok(Keeping::Refused(refusal)) => {
             library.note_vault_refused(row)?;
             Ok(Some(passed(progress, &asked, Passing::Refused(refusal))))
         }
+
         Ok(Keeping::Kept(kept)) => {
             let asked = Wanted {
                 form: kept.form,
@@ -416,6 +426,7 @@ fn keep_one(
             library.note_vaulted(row, &kept)?;
             progress.vaulted.fetch_add(1, Ordering::Relaxed);
             progress.was_bytes.fetch_add(asked.bytes, Ordering::Relaxed);
+
             if kept.deduped {
                 progress.deduped.fetch_add(1, Ordering::Relaxed);
             } else {
@@ -440,16 +451,19 @@ fn cover_of(
     let art = match library.cover_the_vault_lacks(album) {
         Ok(Some(art)) => art,
         Ok(None) => return Ok(()),
+
         Err(error @ (Error::UntypedCoverArt { .. } | Error::UnknownImageFormat { .. })) => {
             tracing::warn!(album = album.get(), %error, "an album's cover names no format the vault can keep");
             progress.covers_passed.fetch_add(1, Ordering::Relaxed);
             return Ok(());
         }
+
         Err(error) => return Err(error),
     };
 
     let kept = match vault.keep_cover(&art) {
         Ok(kept) => kept,
+
         Err(source) => {
             tracing::warn!(album = album.get(), %source, "the vault could not keep an album's cover");
             progress.covers_passed.fetch_add(1, Ordering::Relaxed);
@@ -700,6 +714,7 @@ mod tests {
         for folder in ["b", "c"] {
             fs::create_dir_all(music.join(folder)).expect("a folder");
         }
+
         fs::write(music.join("b/hum.wav"), hummed(3)).expect("a written source");
         fs::write(music.join("c/other.wav"), hummed(5)).expect("a written source");
         scanned(&library, &music);

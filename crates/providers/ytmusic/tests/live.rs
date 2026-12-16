@@ -95,7 +95,7 @@ fn the_account_is_told_as_it_is_and_the_song_reads_as_a_song() {
 
     assert_ne!(connection, Connection::ToolMissing);
     assert!(!song.title.is_empty());
-    assert!(song.artist.is_some());
+    assert!(song.artists.is_some());
 }
 
 #[test]

@@ -32,6 +32,12 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · blocked: Apple] An iPhone signed for free offers its catalog on the network but nothing finds
   it: SSDP's answers and announcements are multicast, which need the same entitlement, and the
   server's port changes on every start, so a control point given its address loses it after the next
+- [M · blocked: Xcode's processor] Siri's model has no skills from Resonate: iOS 27.3 lets an app
+  ship a `Skills.skillsbundle` (a folder a skill, each a `SKILL.md` of YAML frontmatter, `name`,
+  `description` and `allowed-tools` naming its tool intents, over instructions in Markdown) that
+  Xcode's `appintentsskillsprocessor` compiles into a binary store of `LinkMetadataDT`'s
+  (`SkillsStorage`, a header, a schema version and tables), and that processor is an arm64 Mach-O
+  whose output nothing here can write or read back; the eight tool intents stand without one
 - [M · blocked: rust nightly] Pointer authentication (an `arm64e` slice) is not adopted: the Rust
   library builds for `aarch64-apple-ios` on stable, and `arm64e-apple-ios` needs a nightly
   `build-std`
@@ -105,10 +111,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   still closes the Oboe stream and opens another: an open stream's rate, format and channel count
   are fixed, and the callback is typed by them
 
-## The window
-
-## Sync and together
-
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:
   `ape-decoder` 0.3.2 narrows the side channel to 32 bits before undoing it
@@ -119,9 +121,9 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   families 2 and 3 would also need projection decoding
 
 ## Tagging
-- [M · blocked: lofty] `.caf` and the DSD containers have no writer (lofty 0.25.5 has no such file
-  type); `.oga` alone could be mapped to Vorbis by hand; `.mka` is written by hand (`library.md`) and
-  has no way to take a picture back out
+- [M · blocked: lofty] `.caf` has no writer (lofty 0.26.0 has no such file type); `.oga` alone could
+  be mapped to Vorbis by hand; `.mka` is written by hand (`library.md`) and has no way to take a
+  picture back out
 
 ## Providers and network
 - [L · 0.21.0] The phones do not browse Spotify or drive a Connect device: the desktop's Spotify
@@ -143,8 +145,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   audio features and `/browse/*` for apps made now, so *Discover* is only the top songs, the recently
   played, the followed artists' new albums and albums by the top artists not yet saved
 
-## Equaliser and DSP
-
 ## Search
 - [M · blocked: service] A pasted Spotify, TIDAL or Apple Music playlist link lists only the songs its
   public page holds (TIDAL's embed page fifty, the others at most a hundred), since none offers a keyless
@@ -154,7 +154,11 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [L · blocked: service] A lyric reaches only a row the catalog holds; no keyless service indexes
   lyric text (LRCLIB's text search finds none)
 
-## Listening history
+## Language
+- [S · blocked: gpui] In a right-to-left window gpui places a tooltip at the pointer whatever the
+  direction, a field's `left` and `right` move the caret in the text's logical order, and a strip that
+  scrolls across stays left to right, since its scroll reaches only rightward overflow: gpui builds
+  every layout left to right (its `to_taffy` passes no direction)
 
 ## Identification
 - [M · blocked: encoders] The quantiser steps are weighed only on the encoders this machine has
@@ -162,11 +166,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   earlier one): no Apple or FhG AAC, no FhG or other MP3 encoder and no aoTuV Vorbis; fdk AAC at 320
   kbps missed five of 36 loud masters there with the cause not found (a power-law lattice per scale
   factor band, each band's scale factor searched, is untried without fdkaac to weigh it on)
-
-## Later: Language
-
-- [M] Right-to-left languages: add a catalog that uses the mirrored shell, mirror the remaining
-  desktop controls and panes, and verify mixed-direction text and navigation on each platform.
 
 ## Later: Sources and providers
 - [L] Soloist's output is not captured through the engine on Linux, so the equaliser, DSP and
@@ -196,30 +195,40 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   the vault: `jxl-encoder` 0.3.4, the latest, refuses the first and rebuilds the second one byte long
 
 ## Later: Equaliser and DSP extras
-- [M] *Fit the preamp*'s solved bound still sits 2.67 dB over the decode on average over twenty-three
-  real songs under the bench's six curves (0.45 to 4.65; `RESONATE_BENCH_SONGS`), down from 3.55 by
-  keeping what came together at one instant (`eq.md`); that figure's own rectified limit is about
-  0.6 dB, and what keeps it from there is what makes it sound against a turned phase, so more
-  needs a joint figure that knows the groups' phases rather than their envelopes, each group's real
-  and imaginary parts apart, in a space too large for this few figures. A finer reading of the nodes
-  reaching above 10 kHz, whose tone shortfall costs at most 0.63 dB of the old bound, was not measured
-  again since the figures read those bands by envelope
-- [M] A song built as the exact inverse of a chain of all-passes, heard through that chain, passes
-  under *Fit the preamp*'s bound by 3.65 dB (`eq.md`), since each narrow node is priced at its steady
-  gain and only the whole signal's at its transient gain: a chain refused the figures could be priced
-  rigorously, but a dispersive correction then bounds 6 to 12 dB looser, so the price wants a test
-  that tells such a song from music
+- [L] Sing-along cancels the centre of a stereo song, so a voice panned off the centre, a centred
+  instrument and a mono or surround song are not reduced: a source separation model in place of the
+  centre cancellation would take the voice alone, in any layout
+- [M] *Fit the preamp*'s solved bound sits 3.29 dB over the decode on average over twenty-three
+  library songs under the bench's six curves (0.65 to 8.20; `RESONATE_BENCH_SONGS`): 2.64 for the
+  five curves that keep what came together, 6.58 for the turned phase, refused the figures since a
+  chirp through two narrow all-passes passed under them by 3 dB (`eq.md`). The five need a joint
+  figure that knows the groups' phases rather than their envelopes, each group's real and imaginary
+  parts apart; the turned phase needs figures that stay sound under a narrow all-pass (pricing them
+  at the groups' transient factors still let a sweep 0.97 dB under). A finer reading above 10 kHz is
+  now worth at most 0.20 dB
+- [M] *Fit the preamp*'s bound still passes under a song made of the signs of a chain's response, a
+  full-scale binary burst: by 2.60 dB through a linear-phase bass lift that keeps what came
+  together, 1.19 through eight all-passes of Q 1, 0.66 through four of Q 2 and through a dispersive
+  burst, 0.30 through two narrow all-passes beside a bell; that response clipped at three times full
+  scale passes under by 0.65 (`eq.md`). The node factors divide by the band's own L1, so they are a
+  measure, not a proof; dropping that division would charge every chain the 1 to 2 a band-limited
+  response carries whatever the curve
+- [M] A LAME or Vorbis hole longer than lossy restoration's 1,024-frame window is filled only in its
+  last held slices once its band is heard again: the return check cost 6 to 12 points of holes
+  filled on those encoders (`audio.md`), which more lookahead or another cue would win back
 - [S · blocked: hardware] The phones' *Measure* (a sweep through an `AudioTrack` or an `AVAudioPlayerNode` of its
   own beside the engine, recorded by the microphone and fitted by `fit_recorded_sweep`; `eq.md`) is
   proved on the host against a known filter, and its Kotlin on the JVM, but not heard through a real
   phone's speaker and microphone: the iOS path is built and not run, the Android path was run end to end on an
   emulator, whose virtual microphone proves the path and says nothing of the sound, and neither phone corrects its own microphone or speaker
   except by a calibration file the listener has
-- [M] Lossy restoration was tuned and tested on ffmpeg's own MP3, AAC and Vorbis encodes of
-  synthetic tones, walls and music-like notes at several bitrates, not on a breadth of real music
-  per codec and bitrate and not on other encoders (Fraunhofer, Apple, Nero, libfdk); the thresholds
-  of its short-hole reader and of the wall it follows were set on those encodes and need a corpus
-  of real files to be trusted
+- [M · blocked: encoders] Lossy restoration's thresholds are measured on real music from LAME,
+  ffmpeg's AAC, FAAC and libvorbis (`dsp-lab/restoration_corpus.py`, `audio.md`), not on Fraunhofer,
+  Apple, Nero or libfdk encodes: none of those encoders is installed here
+- [S · blocked: source] Apple's AAC declares no lowpass (`resonate_core::Encoder`, `audio.md`) since
+  it has no public source to read a ladder from, so a master's lowpass under it is still read as a
+  wall; libvorbis outside stereo at 40 to 50 kHz, multistream Opus, and any release later than
+  ffmpeg's Lavf 63.21, FAAC 2.2 or libopus 1.6 likewise declare none
 - [S · blocked: service] AutoEq is the only online correction source. The one keyless public source of measurements
   found, squig.link (`/data/phone_book.json` and REW text per device, the CrinGraph tool's
   convention every squig site copies), has no documented API or terms and names no rig or
@@ -236,7 +245,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are Apple's own, with no published specification to build against
 
 ## Later: Lyrics
-- [L · blocked: gpui] The sung line cannot grow as it lights: gpui 0.2.2 on Linux draws a glyph on a
+- [L · blocked: gpui] The sung line cannot grow as it lights: gpui 0.3.0 on Linux draws a glyph on a
   whole pixel vertically (`SUBPIXEL_VARIANTS_Y = 1`) and cosmic-text hints every size, so a type
   size in motion shimmers and hops; the line only brightens
 - [M · blocked: format] Where a sheet gives a line no end (a plain LRC never; only an enhanced one

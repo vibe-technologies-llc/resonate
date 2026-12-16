@@ -243,6 +243,7 @@ fn music_filters_keep_defaults_and_refuse_unsupported_extensions_or_lengths() {
             })
         ));
     }
+
     for invalid in [
         "music-extensions = [\".exe\"]",
         "music-extensions = [1]",
@@ -291,6 +292,7 @@ fn a_blank_path_is_the_default_and_a_leading_tilde_is_the_home_folder() {
         config.convolution,
         Some(PathBuf::from("~elsewhere/room.wav"))
     );
+
     if let Some(home) = home {
         assert_eq!(config.music_folder, Some(home.join("Music")));
         assert_eq!(config.inbox, Some(home));
@@ -310,6 +312,9 @@ fn every_setting_reads_back_as_its_domain_type() {
         bit-perfect = false
         force-graph-rate = false
         volume = 0.25
+        speed = 1.25
+        speed-pitch = "tape"
+        sing-along = true
         buffer-ms = 750
         theme = "catppuccin-mocha"
         accent = "teal"
@@ -331,6 +336,9 @@ fn every_setting_reads_back_as_its_domain_type() {
     assert_eq!(config.bit_perfect, Some(false));
     assert_eq!(config.force_graph_rate, Some(false));
     assert_eq!(config.volume, Volume::new(0.25).ok());
+    assert_eq!(config.speed, Speed::from_hundredths(125));
+    assert_eq!(config.speed_pitch, Some(SpeedPitch::Tape));
+    assert_eq!(config.sing_along, Some(true));
     assert_eq!(config.buffer, Some(Duration::from_millis(750)));
     assert_eq!(config.theme, Some(Theme::CatppuccinMocha));
     assert_eq!(config.accent, Some(Accent::Teal));
@@ -780,6 +788,9 @@ fn a_setting_outside_its_domain_names_the_key() {
     for text in [
         "quality = \"perfect\"",
         "volume = 1.5",
+        "speed = 2.5",
+        "speed = 0.25",
+        "speed-pitch = \"chipmunk\"",
         "buffer-ms = -1",
         "bluetooth-lead-ms = 750000",
         "bluetooth-lead-ms = -1",
@@ -902,6 +913,28 @@ fn a_crossfeed_is_read_by_name() {
 
     assert_eq!(config.crossfeed, Some(Crossfeed::Moderate));
     assert!(read("crossfeed = \"magic\"").is_err());
+}
+
+#[test]
+fn the_channels_asked_of_a_device_are_read_by_name_and_a_file_without_them_plays_the_source() {
+    let folded = read("channels = \"stereo\"").expect("a known fold");
+    let unsaid = read("crossfeed = \"moderate\"").expect("a file without the key");
+
+    assert_eq!(folded.channel_fold, Some(ChannelFold::Stereo));
+    assert_eq!(
+        read("channels = \"mono\"")
+            .ok()
+            .and_then(|config| config.channel_fold),
+        Some(ChannelFold::Mono)
+    );
+    assert_eq!(
+        read("channels = \"source\"")
+            .ok()
+            .and_then(|config| config.channel_fold),
+        Some(ChannelFold::Source)
+    );
+    assert_eq!(unsaid.channel_fold, None);
+    assert!(read("channels = \"5.1\"").is_err());
 }
 
 #[test]

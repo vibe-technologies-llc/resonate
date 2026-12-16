@@ -115,11 +115,11 @@ struct AlbumRows: View {
                 if albums.isEmpty {
                     AlbumsStanding().listRowSeparator(.hidden)
                 } else if library.albumRuns.isEmpty {
-                    ForEach(albums, id: \.key) { link($0) }
+                    ForEach(albums, id: \.key) { AlbumRow(album: $0) }
                 } else {
                     ForEach(library.albumRuns) { run in
                         Section {
-                            ForEach(albums[albums.clamped(run.rows)], id: \.key) { link($0) }
+                            ForEach(albums[albums.clamped(run.rows)], id: \.key) { AlbumRow(album: $0) }
                         } header: {
                             Text(run.letter)
                         }
@@ -133,8 +133,13 @@ struct AlbumRows: View {
         .revealsLibrarySearch()
         .listSectionIndexVisibility(.visible)
     }
+}
 
-    private func link(_ album: AlbumHit) -> some View {
+private struct AlbumRow: View {
+    @Environment(Library.self) private var library
+    let album: AlbumHit
+
+    var body: some View {
         NavigationLink(value: album.destination) {
             CollectionRow(track: library.artworkTrack(album.artworkTrack), title: album.shownTitle, detail: album.detail)
         }

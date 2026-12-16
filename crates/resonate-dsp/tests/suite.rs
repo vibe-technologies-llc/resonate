@@ -13,5 +13,6 @@ macro_rules! passed_over {
 
 mod allocation;
 mod contract;
+mod corpus;
 mod restoration;
 mod stages;

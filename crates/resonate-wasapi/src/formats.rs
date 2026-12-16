@@ -101,6 +101,7 @@ pub fn formats_taken(
             if rates.is_empty() {
                 continue;
             }
+
             taken.push(SinkFormats {
                 format,
                 words: words_of(format),

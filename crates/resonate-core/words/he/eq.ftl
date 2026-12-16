@@ -1,0 +1,10 @@
+hertz = { $hertz } Hz
+decibels = { $decibels } dB
+peak = שיא
+low-shelf = מדף נמוך
+high-shelf = מדף גבוה
+low-pass = מעביר נמוכים
+high-pass = מעביר גבוהים
+notch = מסנן חריץ
+band-pass = מעביר פס
+all-pass = מעביר הכול

@@ -49,12 +49,15 @@ impl Heard {
 
                     checked = Some(UNIX_EPOCH.checked_add(since_epoch)?);
                 }
+
                 Some((LATEST_VERSION, spelt)) => version = Some(Version::read(spelt)?),
+
                 Some((LATEST_PAGE, spelt)) => {
                     let spelt = spelt.trim();
 
                     page = Some(spelt.starts_with(RELEASE_PAGES).then(|| spelt.to_owned())?);
                 }
+
                 _ => {}
             }
         }
@@ -124,6 +127,7 @@ impl KeptRelease {
                 self.keep(&heard);
                 heard.newer()
             }
+
             Err(error) => {
                 tracing::debug!(%error, "the latest release went unasked; what was heard before stands");
                 held.and_then(Heard::newer)
@@ -135,6 +139,7 @@ impl KeptRelease {
         match fs::read_to_string(&self.path) {
             Ok(text) => Heard::read(&text),
             Err(error) if error.kind() == ErrorKind::NotFound => None,
+
             Err(error) => {
                 tracing::debug!(%error, path = %self.path.display(), "what was last heard of the releases went unread");
                 None
@@ -148,6 +153,7 @@ impl KeptRelease {
             .parent()
             .map_or(Ok(()), fs::create_dir_all)
             .and_then(|()| fs::write(&self.path, heard.written()));
+
         if let Err(error) = kept {
             tracing::warn!(%error, path = %self.path.display(), "the latest release was heard but not kept, so it is asked again");
         }

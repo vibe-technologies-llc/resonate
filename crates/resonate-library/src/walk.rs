@@ -133,11 +133,13 @@ pub fn walk<W: Walker>(
         if walker.goes_on()? == Step::Stop {
             return Ok(Step::Stop);
         }
+
         lift(walker, queue, seeks)?;
 
         let Some((key, ask)) = queue.next() else {
             return Ok(Step::On);
         };
+
         if walker.ask(key, ask)? == Step::Stop {
             return Ok(Step::Stop);
         }
@@ -265,6 +267,7 @@ impl<P: Send + 'static> Readers<P> {
 
     pub fn rest(mut self) {
         drop(self.wanted.take());
+
         for reader in self.readers.drain(..) {
             if reader.join().is_err() {
                 tracing::warn!("a picture reader ended in a panic");
@@ -329,6 +332,7 @@ mod tests {
 
         fn ask(&self, key: u64, (): ()) -> Result<Step, Infallible> {
             self.asked.borrow_mut().push(key);
+
             if let Some((after, sought)) = self.seeks_while_asking
                 && after == key
             {

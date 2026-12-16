@@ -87,6 +87,7 @@ fn out_of_reach(measured: &Response, source: &resonate_eq::Error) -> MeasuredFil
         {
             MeasuredFile::Target
         }
+
         _ => MeasuredFile::Measurement,
     }
 }
@@ -164,6 +165,7 @@ pub fn fit_recorded_sweep(
 
     let measured = match calibration {
         None => heard,
+
         Some(bytes) => {
             let microphone = read_response(&bytes)
                 .map_err(|source| Error::measurement(MeasuredFile::Calibration, source))?
@@ -332,6 +334,7 @@ mod tests {
         );
         assert_eq!(recommended, ["harman-over-ear-2018"]);
         assert_eq!(offers.bytes_at_most, LARGEST_MEASUREMENT as u64);
+
         for name in names {
             assert!(
                 fit_measurement(dipped_at_three_kilohertz(), built_in(name), String::new()).is_ok(),
@@ -352,6 +355,7 @@ mod tests {
             Err(error @ Error::UnknownTarget { .. }) => {
                 assert_eq!(error.to_string(), "No built-in target is called a/file.csv");
             }
+
             other => panic!("expected an unknown target, got {other:?}"),
         }
     }

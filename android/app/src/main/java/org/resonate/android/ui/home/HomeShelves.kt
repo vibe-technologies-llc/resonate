@@ -1,6 +1,5 @@
 package org.resonate.android.ui.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,10 +26,10 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +39,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -49,17 +46,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import java.time.LocalDate
-import org.resonate.android.LibraryFeatures
 import org.resonate.android.R
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.SuggestedList
+import org.resonate.android.ui.components.CoverTile
+import org.resonate.android.ui.components.CoverTiles
 import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.SectionHeader
-import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SongArtwork
+import org.resonate.android.ui.components.SuppliedText
+import org.resonate.android.ui.components.SymbolArt
 import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.icon
@@ -71,14 +70,13 @@ import org.resonate.android.ui.library.Shelves
 import org.resonate.android.ui.library.byline
 import org.resonate.android.ui.library.rememberRowHeldAtItsHead
 import org.resonate.android.ui.library.screen
-import org.resonate.android.ui.library.showLibrary
 import org.resonate.android.ui.library.shownTitle
-import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.screen
 import org.resonate.android.words
 
-class HomeSections(
+@Immutable
+data class HomeSections(
     val tiles: List<JumpBackTile>,
     val columns: Int,
     val mixes: List<SuggestedList>,
@@ -90,53 +88,44 @@ class HomeSections(
 )
 
 @Composable
-fun rememberCatalogSections(model: HomeViewModel): HomeSections {
-    val played by model.played.collectAsStateWithLifecycle()
-    val favourite by model.anyFavourite.collectAsStateWithLifecycle()
-    val mixes by model.mixes.collectAsStateWithLifecycle()
-    val recent by model.recent.collectAsStateWithLifecycle()
-    val artists by model.artists.collectAsStateWithLifecycle()
-    val heard by model.heard.collectAsStateWithLifecycle()
-    val day by model.feed.day.collectAsStateWithLifecycle()
+fun rememberHomeSections(state: HomeState): HomeSections {
     val wide =
         currentWindowAdaptiveInfo()
             .windowSizeClass
             .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val columns = JumpBackGrid.columns(wide, rememberLargeText())
+    val tiles =
+        remember(state.played, state.anyFavourite, columns) {
+            JumpBackIn.shown(state.played, state.anyFavourite, columns)
+        }
     return HomeSections(
-        tiles = JumpBackIn.shown(played, favourite, columns),
+        tiles = tiles,
         columns = columns,
-        mixes = mixes,
-        recent = recent,
-        artists = artists,
-        heard = heard,
-        glanceDay = day,
+        mixes = state.mixes,
+        recent = state.recent,
+        artists = state.artists,
+        heard = state.heard,
+        glanceDay = state.day,
         wide = wide,
     )
 }
 
-fun LazyListScope.catalogSections(
-    sections: HomeSections,
-    model: HomeViewModel,
-    navigator: Navigator,
-    features: LibraryFeatures,
-    seeAll: String,
-) {
+fun LazyListScope.catalogSections(sections: HomeSections, presses: HomePresses, seeAll: String) {
     if (sections.tiles.isEmpty()) {
-        recentlyAdded(sections.recent, model, navigator, features, seeAll)
-        madeForYou(sections.mixes, model, navigator, seeAll)
+        recentlyAdded(sections.recent, presses, seeAll)
+        madeForYou(sections.mixes, presses, seeAll)
     } else {
         item("jump-back-title") { SectionHeader(stringResource(R.string.home_jump_back_in)) }
-        item("jump-back") { JumpBackGridOf(sections.tiles, sections.columns) { navigator.open(it.screen) } }
-        madeForYou(sections.mixes, model, navigator, seeAll)
-        recentlyAdded(sections.recent, model, navigator, features, seeAll)
+        item("jump-back") { JumpBackGridOf(sections.tiles, sections.columns) { presses.open(it.screen) } }
+        madeForYou(sections.mixes, presses, seeAll)
+        recentlyAdded(sections.recent, presses, seeAll)
     }
     if (sections.artists.isNotEmpty()) {
         item("artists-title") {
             SectionHeader(
                 stringResource(R.string.home_artists),
                 action = seeAll,
-                onAction = { navigator.showLibrary(features, LibraryOpening.mostPlayedArtists) },
+                onAction = { presses.showLibrary(LibraryOpening.mostPlayedArtists) },
             )
         }
         item("artists") {
@@ -145,60 +134,49 @@ fun LazyListScope.catalogSections(
                     artist.name.ifBlank { stringResource(R.string.unknown_artist) },
                     artist.cover,
                     pluralStringResource(R.plurals.home_artist_plays, artist.plays.toInt(), artist.plays.toInt()),
-                    onClick = { navigator.open(Screen.Artist(artist.name, artist.cover)) },
+                    onClick = { presses.open(Screen.Artist(artist.name, artist.cover)) },
                 )
             }
         }
     }
 }
 
-private fun LazyListScope.madeForYou(
-    mixes: List<SuggestedList>,
-    model: HomeViewModel,
-    navigator: Navigator,
-    seeAll: String,
-) {
+private fun LazyListScope.madeForYou(mixes: List<SuggestedList>, presses: HomePresses, seeAll: String) {
     if (mixes.isEmpty()) return
     item("mixes-title") {
         SectionHeader(
             stringResource(R.string.library_made_for_you),
             action = seeAll,
-            onAction = { navigator.open(Screen.Suggestions) },
+            onAction = { presses.open(Screen.Suggestions) },
         )
     }
     item("mixes") {
         Shelf(mixes, key = { it.id }, Modifier.testTag("home-mixes")) { list ->
-            MixCard(list, onOpen = { navigator.open(list.screen) }, onPlay = { model.playMix(list) })
+            MixCard(list, onOpen = { presses.open(list.screen) }, onPlay = { presses.playMix(list) })
         }
     }
 }
 
-private fun LazyListScope.recentlyAdded(
-    albums: List<AlbumHit>,
-    model: HomeViewModel,
-    navigator: Navigator,
-    features: LibraryFeatures,
-    seeAll: String,
-) {
+private fun LazyListScope.recentlyAdded(albums: List<AlbumHit>, presses: HomePresses, seeAll: String) {
     if (albums.isEmpty()) return
     item("recent-title") {
         SectionHeader(
             stringResource(R.string.home_recently_added),
             action = seeAll,
-            onAction = { navigator.showLibrary(features, LibraryOpening.recentlyAdded) },
+            onAction = { presses.showLibrary(LibraryOpening.recentlyAdded) },
         )
     }
-    item("recent") { RecentAlbums(albums, onOpen = { navigator.open(it.screen) }, onPlay = model::playAlbum) }
+    item("recent") { RecentAlbums(albums, onOpen = { presses.open(it.screen) }, onPlay = presses::playAlbum) }
 }
 
 @Composable
 private fun JumpBackGridOf(tiles: List<JumpBackTile>, columns: Int, onOpen: (JumpBackTile) -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp).testTag("jump-back-in"),
-        verticalArrangement = Arrangement.spacedBy(TILE_GAP),
+        verticalArrangement = Arrangement.spacedBy(CoverTiles.gap),
     ) {
         tiles.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CoverTiles.gap)) {
                 row.forEach { tile ->
                     JumpBackTileView(tile, Modifier.weight(1f).fillMaxHeight()) { onOpen(tile) }
                 }
@@ -210,37 +188,18 @@ private fun JumpBackGridOf(tiles: List<JumpBackTile>, columns: Int, onOpen: (Jum
 
 @Composable
 private fun JumpBackTileView(tile: JumpBackTile, modifier: Modifier, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     val words = words()
-    val spoken = tile.spoken(words)
-    val edge = TILE_COVER * LocalDensity.current.fontScale.coerceAtMost(TILE_COVER_GROWS_TO)
-    Row(
-        modifier
-            .heightIn(min = edge)
-            .clip(MaterialTheme.shapes.medium)
-            .background(scheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = spoken }
-            .testTag("jump-back-tile"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(edge).clearAndSetSemantics {}) {
-            when (tile) {
-                is JumpBackTile.Album -> SongArtwork(tile.cover, edge, shape = RectangleShape)
-                JumpBackTile.Favourites ->
-                    Box(Modifier.size(edge).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Favorite, contentDescription = null, tint = scheme.primary)
-                    }
-            }
+    CoverTile(
+        tile.title(words),
+        onClick = onClick,
+        modifier = modifier.testTag("jump-back-tile"),
+        supplied = tile is JumpBackTile.Album,
+        spoken = tile.spoken(words),
+    ) { edge ->
+        when (tile) {
+            is JumpBackTile.Album -> SongArtwork(tile.cover, edge, shape = RectangleShape)
+            JumpBackTile.Favourites -> SymbolArt(Icons.Rounded.Favorite, edge)
         }
-        Spacer(Modifier.width(10.dp))
-        Text(
-            tile.title(words),
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = maxOf(TILE_TITLE_LINES, rememberTitleMaxLines()),
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(end = 10.dp, top = 6.dp, bottom = 6.dp).clearAndSetSemantics {},
-        )
     }
 }
 
@@ -312,8 +271,8 @@ private fun RecentAlbumCard(album: AlbumHit, edge: Dp, onOpen: (AlbumHit) -> Uni
                 .clickable(role = Role.Button) { onOpen(album) }
                 .padding(horizontal = 4.dp, vertical = 2.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
-            Text(
+            SuppliedText(title, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            SuppliedText(
                 album.byline,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -331,14 +290,10 @@ private fun PlayOnCover(named: String, onClick: () -> Unit, modifier: Modifier =
     }
 }
 
-private val TILE_GAP = 10.dp
-private val TILE_COVER = 56.dp
 private val RECENT_COVER = 200.dp
 private val RECENT_COVER_WIDEST = 260.dp
 private val PLAY_BUTTON = 44.dp
 
-private const val TILE_COVER_GROWS_TO = 1.3f
-private const val TILE_TITLE_LINES = 2
 private const val MIX_TITLE_LINES = 2
 private const val MIX_DETAIL_LINES = 2
 private const val REASON_BADGE_ALPHA = 0.88f

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.BuiltInTarget
 import org.resonate.android.nativecore.EqualiserCurve
@@ -71,11 +72,13 @@ class MeasurementAimTest {
     @Test
     fun theFitIsToldWithItsBandsItsTargetAndTheErrorBeforeAndAfter() {
         assertEquals(
-            "Fitted 7 bands toward Harman over-ear 2018: off by 5.1 dB before, 1.2 dB after.",
+            "Fitted 7 bands toward Harman over-ear 2018: off by ${Bidi.leftToRight("5.1 dB")} before, " +
+                "${Bidi.leftToRight("1.2 dB")} after.",
             fitSentence(English, fit(7u, 5.14f, 1.2f), "Harman over-ear 2018"),
         )
         assertEquals(
-            "Fitted 1 band toward Flat: off by 2.0 dB before, 0.5 dB after.",
+            "Fitted 1 band toward Flat: off by ${Bidi.leftToRight("2.0 dB")} before, " +
+                "${Bidi.leftToRight("0.5 dB")} after.",
             fitSentence(English, fit(1u, 2f, 0.5f), "Flat"),
         )
     }

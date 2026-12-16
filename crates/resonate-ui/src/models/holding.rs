@@ -14,6 +14,7 @@ impl LibraryModel {
     pub fn held_tracks(&self, ids: &[TrackId]) -> Vec<Track> {
         let mut read: AHashMap<TrackId, Track> = match self.library.tracks_with_ids(ids) {
             Ok(read) => read.into_iter().map(|track| (track.id, track)).collect(),
+
             Err(error) => {
                 tracing::warn!(%error, "the tracks could not be read by id");
                 AHashMap::new()
@@ -102,6 +103,7 @@ impl LibraryModel {
 
         self.favours(Favoured::Track(id), stored).hash(&mut stamp);
         album.hash(&mut stamp);
+
         if let Some(album) = album {
             self.with_album(album, |album| album.title.hash(&mut stamp));
         }
@@ -116,6 +118,7 @@ impl LibraryModel {
         }
         match self.library.track_at(item.location.as_path()?, item.span) {
             Ok(track) => track,
+
             Err(error) => {
                 tracing::warn!(%error, "a queued track could not be read by path");
                 None
@@ -135,6 +138,7 @@ impl LibraryModel {
         if let Some(listed) = self.album_of(id) {
             return Some(from(listed));
         }
+
         if let Some(held) = self.naming.read_albums.get(&id) {
             return held.as_ref().map(from);
         }

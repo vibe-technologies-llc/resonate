@@ -1,7 +1,8 @@
 use std::{env, fs, path::PathBuf, sync::Arc, time::SystemTime};
 
 use gpui::{
-    Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px, relative, rgb,
+    Context, Div, FontWeight, Role, ScrollHandle, SharedString, Stateful, div, prelude::*, px,
+    relative, rgb,
 };
 use resonate_core::{
     Calendar,
@@ -17,7 +18,7 @@ use crate::{
     motion, theme, toast,
     views::{
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         root::RootView,
         sheets,
         spoken::{Placed, Spoken},
@@ -117,22 +118,31 @@ impl RootView {
         self.read_wrapped(None, cx);
     }
 
+    pub(crate) fn open_wrapped_on(&mut self, year: i64, cx: &mut Context<Self>) {
+        self.read_wrapped(Some(year), cx);
+    }
+
     pub(crate) fn close_wrapped(&mut self, cx: &mut Context<Self>) {
-        self.social.wrapped = None;
-        self.social.reading_wrapped = None;
+        self.social
+            .update(cx, |social, _| social.put_the_deck_away());
         cx.notify();
     }
 
     pub(crate) fn turn_the_slide(&mut self, slides: isize, cx: &mut Context<Self>) -> bool {
-        let Some(deck) = self.social.wrapped.as_mut() else {
-            return false;
-        };
+        let turned = self.social.update(cx, |social, _| {
+            let turned = social.wrapped.as_mut().map(|deck| deck.turned_by(slides));
 
-        if deck.turned_by(slides) {
+            if turned == Some(true) {
+                social.rewind_the_slide();
+            }
+            turned
+        });
+
+        if turned == Some(true) {
             cx.notify();
         }
 
-        true
+        turned.is_some()
     }
 
     fn read_wrapped(&mut self, year: Option<i64>, cx: &mut Context<Self>) {
@@ -141,15 +151,18 @@ impl RootView {
 
         let read = cx.background_spawn(async move { reviewed(&library, year, history) });
 
-        self.social.reading_wrapped = Some(cx.spawn(async move |this, cx| {
+        let reading = cx.spawn(async move |this, cx| {
             let answer = read.await;
             let taken = this.update(cx, |this, cx| {
                 match answer {
-                    Ok(Some(deck)) => this.social.wrapped = Some(deck),
+                    Ok(Some(deck)) => this
+                        .social
+                        .update(cx, |social, _| social.show_the_deck(deck)),
                     Ok(None) => toast::tell(
                         Notice::Noted(words::wrapped::nothing_played().to_owned()),
                         cx,
                     ),
+
                     Err(error) => {
                         tracing::error!(%error, "the year could not be read");
                         toast::tell(
@@ -158,26 +171,41 @@ impl RootView {
                         );
                     }
                 }
+
                 cx.notify();
             });
             let _ = taken;
-        }));
+        });
+
+        self.social
+            .update(cx, |social, _| social.reading_wrapped = Some(reading));
     }
 
     fn copy_the_year(&self, cx: &mut Context<Self>) {
-        let Some(deck) = self.social.wrapped.as_ref() else {
+        let Some(summary) = self
+            .social
+            .read(cx)
+            .wrapped
+            .as_ref()
+            .map(|deck| deck.review.summary())
+        else {
             return;
         };
 
-        clipboard::copy(deck.review.summary(), cx);
+        clipboard::copy(summary, cx);
         toast::tell(Notice::Done(words::wrapped::copied().to_owned()), cx);
     }
 
     fn save_the_card(&self, cx: &mut Context<Self>) {
-        let Some(deck) = self.social.wrapped.as_ref() else {
+        let Some(review) = self
+            .social
+            .read(cx)
+            .wrapped
+            .as_ref()
+            .map(|deck| Arc::clone(&deck.review))
+        else {
             return;
         };
-        let review = Arc::clone(&deck.review);
         let colours = CardColours {
             ground: theme::background(),
             raised: theme::raised(),
@@ -195,6 +223,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
 
@@ -241,10 +270,11 @@ impl RootView {
     }
 
     pub(crate) fn wrapped_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let Some(deck) = self.social.wrapped.as_ref() else {
+        let Some(deck) = self.social.read(cx).wrapped.clone() else {
             return div();
         };
         let slide = deck.slides.get(deck.at).cloned();
+        let scroll = self.social.read(cx).slide_scroll.clone();
 
         let stage = div()
             .flex()
@@ -255,7 +285,7 @@ impl RootView {
             .min_h(px(0.0))
             .when_some(slide, |stage, slide| {
                 stage.child(motion::faded_in(
-                    slide_drawn(&slide, &deck.review),
+                    slide_drawn(&slide, &deck.review, &scroll),
                     ("wrapped-slide", deck.at),
                     motion::HANDS_OVER,
                 ))
@@ -268,10 +298,10 @@ impl RootView {
             .relative()
             .w(px(theme::wrapped_width()))
             .max_h(relative(DECK_HEIGHT_AT_MOST))
-            .child(self.wrapped_head(deck, cx))
+            .child(self.wrapped_head(&deck, cx))
             .child(stage)
             .child(kit::rule())
-            .child(self.wrapped_foot(deck, cx));
+            .child(self.wrapped_foot(&deck, cx));
 
         kit::over_a_scrim(motion::lifted_in(card, "wrapped-sheet-arrives"))
     }
@@ -283,7 +313,7 @@ impl RootView {
         let mut progress = div()
             .id("wrapped-progress")
             .read_plainly(&reading)
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .items_center()
             .gap_1();
@@ -305,7 +335,7 @@ impl RootView {
         }
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_4()
             .child(progress)
@@ -349,7 +379,7 @@ impl RootView {
         let last = deck.slides.len().saturating_sub(1);
         let holds_anything = deck.review.holds_anything();
 
-        let mut years = div().flex().flex_1().items_center();
+        let mut years = div().flex_in_reading_order().flex_1().items_center();
 
         if deck.years.len() > 1 {
             let mut offered = kit::segmented();
@@ -368,6 +398,7 @@ impl RootView {
                     ),
                 );
             }
+
             years = years.child(offered);
         }
 
@@ -403,7 +434,7 @@ impl RootView {
         };
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_center()
             .gap_2()
@@ -449,7 +480,7 @@ fn named_file(path: &std::path::Path) -> String {
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
-fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
+fn slide_drawn(slide: &Slide, review: &YearReview, scroll: &ScrollHandle) -> Stateful<Div> {
     let headline = SharedString::from(slide.headline.clone());
     let tallied = slide.kind == SlideKind::Whole && review.holds_anything();
     let says_little = slide.rows.is_empty() && slide.bars.is_empty();
@@ -462,11 +493,13 @@ fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
 
     div()
         .id("wrapped-slide-body")
+        .debug_selector(|| "wrapped-slide-body".to_owned())
         .flex()
         .flex_col()
         .gap_3()
         .min_h(px(0.0))
         .overflow_y_scroll()
+        .track_scroll(scroll)
         .when(says_little, |body| body.items_center().text_center())
         .child(kit::eyebrow(slide.eyebrow.clone()).text_color(rgb(theme::accent())))
         .child(
@@ -477,7 +510,7 @@ fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
                 .line_height(px(headline_size * 1.15))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(theme::text()))
-                .child(headline),
+                .child(kit::paragraph(headline)),
         )
         .when_some(detail, |body, detail| {
             body.child(
@@ -486,7 +519,7 @@ fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
                     .read_plainly(&detail)
                     .text_size(px(theme::text_lg()))
                     .text_color(rgb(theme::muted()))
-                    .child(SharedString::from(detail)),
+                    .child(kit::paragraph(SharedString::from(detail))),
             )
         })
         .when(tallied, |body| {
@@ -559,7 +592,7 @@ fn rows_drawn(rows: &[SlideRow]) -> Stateful<Div> {
                 .id(("wrapped-row", at))
                 .listed_as(move || SharedString::from(said))
                 .placed(Placed { at, of: rows.len() })
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .gap_3()
                 .px_2()
@@ -617,7 +650,7 @@ fn bars_drawn(bars: &[SlideBar]) -> Stateful<Div> {
     let mut drawn = div()
         .id("wrapped-bars")
         .spoken_as(Role::List)
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .items_end()
         .h(px(theme::chart_height()))
@@ -659,14 +692,14 @@ fn bars_drawn(bars: &[SlideBar]) -> Stateful<Div> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::time::Duration;
 
     use resonate_core::wrapped::Ranked;
 
     use super::*;
 
-    fn a_deck() -> Deck {
+    pub(crate) fn a_deck() -> Deck {
         Deck::of(
             vec![2026],
             YearReview {
@@ -696,7 +729,8 @@ mod tests {
 
         driven.cx.update(|window, cx| {
             root.update(cx, |root, cx| {
-                root.social.wrapped = Some(a_deck());
+                root.social
+                    .update(cx, |social, _| social.show_the_deck(a_deck()));
                 window.focus(&root.focus, cx);
                 cx.notify();
             });
@@ -709,7 +743,7 @@ mod tests {
         driven.settle();
 
         assert_eq!(
-            driven.read(|root, _| root.social.wrapped.as_ref().map(|deck| deck.at)),
+            driven.read(|root, cx| root.social.read(cx).wrapped.as_ref().map(|deck| deck.at)),
             Some(1)
         );
 
@@ -717,21 +751,21 @@ mod tests {
         driven.settle();
 
         assert_eq!(
-            driven.read(|root, _| root.social.wrapped.as_ref().map(|deck| deck.at)),
+            driven.read(|root, cx| root.social.read(cx).wrapped.as_ref().map(|deck| deck.at)),
             Some(0)
         );
 
         driven.click("wrapped-next");
 
         assert_eq!(
-            driven.read(|root, _| root.social.wrapped.as_ref().map(|deck| deck.at)),
+            driven.read(|root, cx| root.social.read(cx).wrapped.as_ref().map(|deck| deck.at)),
             Some(1)
         );
 
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.wrapped.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).wrapped.is_none()));
         assert_eq!(driven.read(|root, _| root.pane), pane);
     }
 

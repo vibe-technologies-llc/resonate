@@ -3,6 +3,7 @@ mod ageing;
 mod album_songs;
 mod arranged;
 mod artist_discography;
+mod bookmarks;
 mod catalog;
 mod catalog_extras;
 #[cfg(test)]
@@ -22,21 +23,28 @@ mod foreign;
 mod harness;
 mod hinted;
 mod history;
+#[cfg(any(test, feature = "lab"))]
+mod lab;
 mod language;
 mod launch;
 mod learnt;
 mod listening;
 mod logging;
+mod looping;
 mod loves;
 mod lyrics;
 mod measurement;
 mod mixes;
+mod new_releases;
 mod offering;
 mod one_file;
 mod online_tools;
 mod organising;
 mod output;
+mod output_setups;
+mod pacing;
 mod partials;
+mod party_streamed;
 mod playback;
 mod playlist_files;
 mod playlist_links;
@@ -55,11 +63,14 @@ mod rewriting;
 mod room;
 mod saved_searches;
 mod saving_lyrics;
+mod scenes;
 mod search;
 #[cfg(test)]
 mod search_parity;
 mod served;
 mod sharing;
+mod signal_path;
+mod singing;
 mod sounding;
 mod spotify;
 mod stamp;
@@ -115,14 +126,19 @@ pub use crate::{
         measurement_sweep,
     },
     playback::{
-        GainMode, LossyRestoration, PlaybackPreferences, ResamplingPhase, ResamplingQuality,
-        SleepTimer, default_playback_preferences,
+        ChannelFold, GainMode, LossyRestoration, PlaybackPreferences, ResamplingPhase,
+        ResamplingQuality, SleepTimer, default_playback_preferences,
     },
     rendering::{NetworkRenderer, RendererKind},
     rewriting::DocumentRewriting,
     saved_searches::{KeptSearch, SavedSearch, SearchOrder, search_order_reads_descending},
     saving_lyrics::{
         DocumentBeside, LyricsSaved, LyricsStanding, MadeBeside, SheetsBeside, lyric_folders,
+    },
+    scenes::{LabScene, lab_scenes},
+    signal_path::{
+        OutputDevice, RouteKind, SignalFormat, SignalMode, SignalPath, SignalRoute, SignalSource,
+        SignalStage,
     },
     sounding::HeardElsewhere,
     together::{
@@ -239,6 +255,10 @@ fn holds_a_place_to_seek(state: &PlayerState, rows: &QueueRows) -> bool {
     state.current.is_some() || row_being_opened(state, rows).is_some()
 }
 
+fn a_document(location: &MediaLocation) -> bool {
+    !served::Served::names(location) && !party_streamed::names(location)
+}
+
 fn place_saved(
     party_following: bool,
     state: &PlayerState,
@@ -253,6 +273,7 @@ fn place_to_save(state: &PlayerState, rows: &QueueRows, revision: u64) -> SavedP
         Some(track) => {
             Reached::At(track.position.to_duration(track.source.rate).as_millis() as u64)
         }
+
         None if row_being_opened(state, rows).is_some() => Reached::StillOpening,
         None => Reached::At(0),
     };
@@ -321,6 +342,24 @@ pub struct Snapshot {
     pub zones_revision: u64,
     #[uniffi(default)]
     pub heard_elsewhere: Option<HeardElsewhere>,
+    #[uniffi(default)]
+    pub sing_along: bool,
+    #[uniffi(default)]
+    pub sing_along_heard: bool,
+    #[uniffi(default)]
+    pub sing_along_refused: Option<singing::SingAlongRefusal>,
+    #[uniffi(default = 1.0)]
+    pub speed: f64,
+    #[uniffi(default = false)]
+    pub pitch_follows_speed: bool,
+    #[uniffi(default = 1.0)]
+    pub speed_heard: f64,
+    #[uniffi(default)]
+    pub speed_held: Option<pacing::SpeedHold>,
+    #[uniffi(default)]
+    pub looped: Option<looping::LoopedPassage>,
+    #[uniffi(default)]
+    pub signal_path: Option<SignalPath>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -453,15 +492,18 @@ impl MobilePlayer {
         if self.catalog.tagged(track.id, &info, stamp)? == Restamped::Moved {
             self.services.analyses.lock().remove(&track.id);
         }
+
         if let Some(picture) = picture.into_copied() {
             self.catalog
                 .keep_artwork(track.id, &picture.bytes, "embedded", true)?;
         }
+
         if let Some(text) = info.tags.lyrics
             && let Err(error) = self.keep_lyric_text(track.id, text)
         {
             tracing::debug!(%error, "embedded lyrics could not be read");
         }
+
         self.take_the_place_of_missing(track.id, absorbing)?;
         Ok((self.catalog.track(track.id)?, by_the_file))
     }
@@ -585,9 +627,11 @@ impl MobilePlayer {
             self.catalog
                 .carry_queues_over(preferences.carries_the_queue_over)?;
         }
+
         for command in commands {
             self.command(command)?;
         }
+
         *previous = preferences;
         Ok(())
     }
@@ -610,6 +654,7 @@ impl MobilePlayer {
         let rows = self.playing.player()?.queued().rows;
 
         self.command(Command::JumpTo(index as usize))?;
+
         if position_ms > 0 && rows.get(index as usize).is_some() {
             self.command(Command::SeekToMoment(Duration::from_millis(position_ms)))?;
         }
@@ -624,13 +669,19 @@ impl MobilePlayer {
         let zone = self.playing.shown();
         let zones_revision = self.playing.zones()?.revision();
         let zoned = self.playing.zoned(zone)?;
-        let (events, state, queue) = {
+
+        let (events, state, queue, signal_path) = {
             let player = self.playing.player_of(zone)?;
             let events = player.events().try_iter().collect::<Vec<_>>();
-            (events, player.state(), player.queued())
+            let state = player.state();
+
+            let signal_path = self.signal_path(&player, &zoned, &state);
+            (events, state, player.queued(), signal_path)
         };
 
-        self.take_in(&zoned, events, &queue.rows);
+        if !events.is_empty() {
+            self.take_in(&zoned, events, Some(&queue.rows));
+        }
 
         let waiting = Self::still_waiting(&zoned, &state);
         let heard = self.heard(&state, &queue.rows);
@@ -640,6 +691,7 @@ impl MobilePlayer {
             .next
             .map_or(0, |next| (next.last() - next.first() + 1) as u32);
         let figures = OutputFigures::of(state.output.as_ref());
+        let pace = self.pace_of(zone, &zoned, state.speed);
         Ok(Snapshot {
             transport: transport_of(state.playback),
             current: heard.current,
@@ -669,6 +721,15 @@ impl MobilePlayer {
             zone: zone.get(),
             zones_revision,
             heard_elsewhere: self.heard_elsewhere(zone),
+            sing_along: state.sing_along.chosen,
+            sing_along_heard: state.sing_along.heard,
+            sing_along_refused: state.sing_along.refused.map(Into::into),
+            speed: pace.speed,
+            pitch_follows_speed: pace.pitch_follows_speed,
+            speed_heard: pace.speed_heard,
+            speed_held: pace.speed_held,
+            looped: state.current.as_ref().and_then(looping::LoopedPassage::of),
+            signal_path,
         })
     }
 
@@ -712,6 +773,7 @@ impl MobilePlayer {
         if !self.playing.still_holds(zone) {
             return Ok(());
         }
+
         self.keep_volume_of(zone, &zoned)?;
 
         let (place, queue, rate) = {
@@ -745,6 +807,7 @@ impl MobilePlayer {
         {
             self.catalog
                 .save_place_of(zone.id, place.row, place.reached)?;
+
             if served_playing && let Some(rate) = rate {
                 self.catalog.keep_served_rate_of(zone.id, place.row, rate)?;
             }
@@ -752,7 +815,7 @@ impl MobilePlayer {
             let uris = queue
                 .rows
                 .iter()
-                .filter(|item| !served::Served::names(&item.location))
+                .filter(|item| a_document(&item.location))
                 .map(|item| document_uri(&item.location))
                 .collect::<Result<Vec<_>>>()?;
             let mut ids = self.catalog.ids_held_at(&uris)?.into_iter();
@@ -770,6 +833,10 @@ impl MobilePlayer {
             };
 
             let (kept, passed) = arranged.retained(|at, item| {
+                if party_streamed::names(&item.location) {
+                    return None;
+                }
+
                 if served::Served::names(&item.location) {
                     return Some(catalog::KeptRow::Served(catalog::KeptServed {
                         song: self.served.song_at(&item.location),
@@ -785,11 +852,13 @@ impl MobilePlayer {
             };
 
             self.catalog.save_rows_of(zone.id, &kept, reached)?;
+
             if passed.any {
                 keeping.place = None;
                 return Ok(());
             }
         }
+
         keeping.place = Some(place);
         Ok(())
     }
@@ -849,6 +918,7 @@ impl MobilePlayer {
                         SampleRate::new(track.rate).ok(),
                     )
                 }
+
                 catalog::KeptRow::Served(served) => {
                     let location = MediaLocation::from_uri(&served.song.uri)?;
                     let its_rate = served.rate.and_then(|rate| SampleRate::new(rate).ok());
@@ -882,7 +952,7 @@ impl MobilePlayer {
     fn tracks_of_rows(&self, rows: &[&Arc<QueueItem>]) -> Result<Vec<Track>> {
         let uris = rows
             .iter()
-            .filter(|item| !served::Served::names(&item.location))
+            .filter(|item| a_document(&item.location))
             .map(|item| document_uri(&item.location))
             .collect::<Result<Vec<_>>>()?;
         let mut held = self.catalog.tracks_held_at(&uris)?.into_iter();
@@ -891,6 +961,8 @@ impl MobilePlayer {
             .map(|item| {
                 let mut track = if served::Served::names(&item.location) {
                     self.served.track_of(item)
+                } else if party_streamed::names(&item.location) {
+                    self.together.streamed_track(item)
                 } else {
                     held.next()
                         .flatten()
@@ -913,6 +985,10 @@ impl MobilePlayer {
             return Some(self.served.track_of(item));
         }
 
+        if party_streamed::names(&item.location) {
+            return Some(self.together.streamed_track(item));
+        }
+
         let uri = document_uri(&item.location).ok()?;
         let mut track = self.catalog.kept_track_uri(&uri).ok()?;
 
@@ -928,7 +1004,7 @@ impl MobilePlayer {
 #[cfg(test)]
 mod tests {
     use resonate_core::{ChannelLayout, Frames, SampleFormat, StreamSpec};
-    use resonate_engine::{OutputMode, SinkId, StreamVolume};
+    use resonate_engine::{OutputMode, SinkId, Stages, StreamVolume};
 
     use super::*;
     use crate::harness::{CatalogFile, Harness};
@@ -940,6 +1016,7 @@ mod tests {
             negotiated: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::F32),
             words: None,
             mode: OutputMode::Converted,
+            stages: Stages::NONE,
             graph_rate: None,
             latency: Frames::ZERO,
             underruns,

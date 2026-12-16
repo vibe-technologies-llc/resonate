@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeSet, env, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env,
+    path::Path,
+};
 
 pub const BINARY: &str = "resonate";
 pub const WINDOW: &str = "resonate-ui";
@@ -15,6 +19,9 @@ pub const DSP_LAB: &str = "resonate-dsp-lab";
 pub const DSP_LAB_FOLDER: &str = "dsp-lab";
 const DSP_LAB_MANIFEST: &str = "dsp-lab/Cargo.toml";
 const DSP_LAB_NEEDS: [&str; 2] = ["resonate-dsp", "resonate-engine"];
+pub const UI_LAB: &str = "resonate-ui-lab";
+const UI_LAB_NEEDS: [&str; 2] = [WINDOW, "resonate-lab"];
+const UI_LAB_FEATURES: [&str; 2] = ["--features", "window"];
 const NO_REFERENCES: &str = "--no-default-features";
 const FUZZING_TARGET_DIR: &str = "target/fuzzing";
 const FUZZING_CFG: [&str; 2] = ["--cfg", "fuzzing"];
@@ -123,12 +130,23 @@ struct Linted {
     binary: bool,
     sync: bool,
     lab: bool,
+    ui_lab: bool,
 }
 
 fn lab_wanted<'a>(packages: impl IntoIterator<Item = &'a str>) -> bool {
     packages
         .into_iter()
         .any(|package| package == DSP_LAB || DSP_LAB_NEEDS.contains(&package))
+}
+
+fn ui_lab_wanted<'a>(packages: impl IntoIterator<Item = &'a str>) -> bool {
+    packages
+        .into_iter()
+        .any(|package| package == UI_LAB || UI_LAB_NEEDS.contains(&package))
+}
+
+fn is_a_lab(package: &str) -> bool {
+    package == DSP_LAB || package == UI_LAB
 }
 
 fn linted(selection: &Selection, linux: bool) -> Option<Linted> {
@@ -144,14 +162,17 @@ fn linted(selection: &Selection, linux: bool) -> Option<Linted> {
                 binary: true,
                 sync: true,
                 lab: linux,
+                ui_lab: linux,
             })
         }
+
         Selection::These(packages) => {
             let lab = linux && lab_wanted(packages.iter().map(String::as_str));
+            let ui_lab = linux && ui_lab_wanted(packages.iter().map(String::as_str));
             let kept: BTreeSet<&str> = packages
                 .iter()
                 .map(String::as_str)
-                .filter(|package| *package != DSP_LAB)
+                .filter(|package| !is_a_lab(package))
                 .filter(|package| linux || !OFF_LINUX.contains(package))
                 .collect();
             let headless: Vec<&str> = kept
@@ -160,12 +181,13 @@ fn linted(selection: &Selection, linux: bool) -> Option<Linted> {
                 .filter(|package| *package != WINDOW)
                 .collect();
 
-            (!kept.is_empty() || lab).then(|| Linted {
+            (!kept.is_empty() || lab || ui_lab).then(|| Linted {
                 every: (!kept.is_empty()).then(|| each_package(kept.iter().copied())),
                 headless: (!headless.is_empty()).then(|| each_package(headless)),
                 binary: kept.contains(BINARY),
                 sync: kept.contains(SYNC),
                 lab,
+                ui_lab,
             })
         }
     }
@@ -203,9 +225,11 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
         if locked {
             args.push("--locked".to_owned());
         }
+
         if let Some(target) = target {
             args.extend(["--target".to_owned(), target.to_owned()]);
         }
+
         args.extend(packages.iter().cloned());
         args.push("--all-targets".to_owned());
         args.extend(features.iter().map(|feature| (*feature).to_owned()));
@@ -238,8 +262,10 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
     if let Some(headless) = &linted.headless {
         steps.push(clippy("headless", headless, &["--no-default-features"]));
     }
+
     if linted.binary {
         let binary = each_package([BINARY]);
+
         for features in [BINARY_FEATURES_TOGETHER]
             .into_iter()
             .chain(BINARY_FEATURES_ALONE)
@@ -251,6 +277,7 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
             ));
         }
     }
+
     if linted.sync {
         steps.push(clippy(
             "sync without its device feature",
@@ -258,11 +285,20 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
             &["--no-default-features"],
         ));
     }
+
     if linted.lab {
         steps.push(clippy(
             "dsp-lab without its references",
             &lab_manifest(),
             &[NO_REFERENCES],
+        ));
+    }
+
+    if linted.ui_lab {
+        steps.push(clippy(
+            "ui-lab with its window",
+            &each_package([UI_LAB]),
+            &UI_LAB_FEATURES,
         ));
     }
     steps
@@ -280,6 +316,11 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
             Selection::Workspace => true,
             Selection::These(packages) => lab_wanted(packages.iter().map(String::as_str)),
         };
+    let ui_lab = host.linux
+        && match selection {
+            Selection::Workspace => true,
+            Selection::These(packages) => ui_lab_wanted(packages.iter().map(String::as_str)),
+        };
     let packages = match selection {
         Selection::Workspace if host.linux => workspace_except([]),
         Selection::Workspace => workspace_except(OFF_LINUX),
@@ -288,7 +329,7 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
                 .iter()
                 .map(String::as_str)
                 .chain([RULES_AND_COMMENTS])
-                .filter(|package| *package != DSP_LAB)
+                .filter(|package| !is_a_lab(package))
                 .filter(|package| host.linux || !OFF_LINUX.contains(package))
                 .collect::<BTreeSet<_>>(),
         ),
@@ -299,6 +340,7 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
     if locked {
         nextest.push("--locked".to_owned());
     }
+
     nextest.extend(packages);
     nextest.extend(passed_on.iter().cloned());
 
@@ -325,6 +367,7 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
         if locked {
             nextest.push("--locked".to_owned());
         }
+
         nextest.extend(lab_manifest());
         nextest.extend([NO_REFERENCES, "--no-tests", "pass"].map(str::to_owned));
         nextest.extend(passed_on.iter().cloned());
@@ -334,7 +377,75 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
             ..Step::new("nextest dsp-lab", Program::Cargo, nextest)
         });
     }
+
+    if ui_lab {
+        let mut nextest = vec!["nextest".to_owned(), "run".to_owned()];
+
+        if locked {
+            nextest.push("--locked".to_owned());
+        }
+
+        nextest.extend(each_package([UI_LAB]));
+        nextest.extend(UI_LAB_FEATURES.map(str::to_owned));
+        nextest.extend(["--no-tests", "pass"].map(str::to_owned));
+        nextest.extend(passed_on.iter().cloned());
+
+        steps.push(Step {
+            summary: Summary::Nextest,
+            ..Step::new("nextest ui-lab", Program::Cargo, nextest)
+        });
+    }
     steps
+}
+
+pub fn unified(
+    packages: &BTreeSet<String>,
+    features: &BTreeMap<String, BTreeSet<String>>,
+    locked: bool,
+    passed_on: &[String],
+    host: Host,
+) -> Vec<Step> {
+    if packages.is_empty() || features.is_empty() {
+        return Vec::new();
+    }
+
+    let feature_list = features
+        .iter()
+        .flat_map(|(dependency, names)| {
+            names
+                .iter()
+                .map(move |feature| format!("{dependency}?/{feature}"))
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+
+    let mut nextest = vec!["nextest".to_owned(), "run".to_owned()];
+
+    if locked {
+        nextest.push("--locked".to_owned());
+    }
+
+    nextest.push("--no-default-features".to_owned());
+    nextest.extend(each_package(packages.iter().map(String::as_str)));
+    nextest.extend(["--features".to_owned(), feature_list]);
+    nextest.extend(passed_on.iter().cloned());
+
+    let step = if host.bus {
+        Step::new(
+            "nextest unified features under a session bus",
+            Program::SessionBus,
+            ["--".to_owned(), Program::Cargo.path().to_owned()]
+                .into_iter()
+                .chain(nextest),
+        )
+    } else {
+        Step::new("nextest unified features", Program::Cargo, nextest)
+    };
+
+    vec![Step {
+        summary: Summary::Nextest,
+        ..step
+    }]
 }
 
 pub fn audit() -> Vec<Step> {

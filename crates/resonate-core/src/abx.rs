@@ -80,6 +80,7 @@ pub fn binomial_tail(at_least: usize, of: usize) -> f64 {
     if at_least == 0 {
         return 1.0;
     }
+
     if at_least > of {
         return 0.0;
     }
@@ -100,6 +101,7 @@ fn ln_factorials(up_to: usize) -> Vec<f64> {
     let mut running = 0.0;
 
     table.push(running);
+
     for number in 1..=up_to {
         running += (number as f64).ln();
         table.push(running);

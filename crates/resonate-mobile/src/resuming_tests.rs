@@ -169,6 +169,7 @@ fn answer(stream: TcpStream, state: &Serving) {
 
         return;
     }
+
     if request.target != format!("/track/{}", state.track) {
         let _ = stream
             .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -223,6 +224,7 @@ fn answer(stream: TcpStream, state: &Serving) {
             let _ = gate.released.recv_timeout(WAITED_FOR_AT_MOST);
             let _ = stream.write_all(&current.body[gate.cut_at..]);
         }
+
         None => {
             let _ = stream.write_all(&current.body[from..]);
         }
@@ -350,6 +352,7 @@ fn cut_download(
 
         thread::sleep(Duration::from_millis(10));
     }
+
     downloads.cancel(job);
     release.send(()).expect("the server waits");
 

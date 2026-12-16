@@ -233,6 +233,7 @@ fn left_unpaired(songs: Vec<SearchSong>, held: &[HeldSong]) -> Vec<SearchSong> {
                 .iter()
                 .enumerate()
                 .find(|(place, file)| !paired_file[*place] && pairs(at, file));
+
             if let Some((place, _)) = found {
                 *paired = true;
                 paired_file[place] = true;

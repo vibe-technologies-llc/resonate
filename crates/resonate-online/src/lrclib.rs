@@ -53,6 +53,7 @@ impl Answer {
                 lyricsfile,
             });
         }
+
         if let Some(plain) = present(self.plain) {
             return Some(LyricText {
                 text: plain,

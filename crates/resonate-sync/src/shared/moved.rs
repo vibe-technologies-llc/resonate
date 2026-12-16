@@ -87,10 +87,12 @@ pub fn seats_after(
         if member == me || Some(member) == removing {
             continue;
         }
+
         if let Some(public) = person.public() {
             seats.push(seat_for(member, public, access)?);
         }
     }
+
     seats.push(seat_for(me, &personal.public(), access)?);
 
     Ok(seats)
@@ -146,6 +148,7 @@ pub fn encoded_seats(seats: &[Seat]) -> Vec<u8> {
     let mut writer = Writer::new();
 
     writer.length(seats.len());
+
     for seat in seats {
         writer.fixed(&seat.member.0);
         writer.bytes(&seat.sealed);
@@ -166,6 +169,7 @@ pub fn decoded_seats(bytes: &[u8]) -> Result<Vec<Seat>> {
             sealed: reader.bytes(LARGEST_SEALED_CODE)?.to_vec(),
         });
     }
+
     reader
         .done()
         .map_err(|_| Error::Malformed(Malformed::Number))?;

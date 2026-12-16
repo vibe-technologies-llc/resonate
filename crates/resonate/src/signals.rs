@@ -56,6 +56,7 @@ impl Farewell {
 pub(crate) fn quit_when_told(asked_to_quit: Sender<()>, silence: Silencing) {
     let watched = match Signals::new(ASKING_TO_LEAVE) {
         Ok(watched) => watched,
+
         Err(error) => {
             tracing::warn!(%error, "no signal watch; an interrupt will not drain what is playing");
             return;
@@ -74,8 +75,10 @@ pub(crate) fn quit_when_told(asked_to_quit: Sender<()>, silence: Silencing) {
 
 fn relay(mut watched: Signals, asked_to_quit: &Sender<()>, farewell: &Farewell) {
     let mut told = false;
+
     for signal in watched.forever() {
         heard(signal);
+
         if told {
             tracing::warn!(
                 signal,
@@ -84,6 +87,7 @@ fn relay(mut watched: Signals, asked_to_quit: &Sender<()>, farewell: &Farewell) 
             (farewell.leaving)(signal);
             return;
         }
+
         told = true;
 
         match asked_to_quit.try_send(()) {
@@ -91,6 +95,7 @@ fn relay(mut watched: Signals, asked_to_quit: &Sender<()>, farewell: &Farewell) 
                 tracing::info!(signal, "asked to quit; draining what is playing");
                 leave_anyway(signal, farewell.clone());
             }
+
             Err(TrySendError::Disconnected(())) => {
                 (farewell.leaving)(signal);
                 return;
@@ -129,6 +134,7 @@ pub(crate) struct Interrupting {
 impl Drop for Interrupting {
     fn drop(&mut self) {
         self.handle.close();
+
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {
@@ -148,6 +154,7 @@ fn cancelling_on(
 ) -> Option<Interrupting> {
     let watched = match Signals::new(signals) {
         Ok(watched) => watched,
+
         Err(error) => {
             tracing::warn!(%error, "no signal watch; an interrupt will stop the pass mid-file");
             return None;
@@ -163,6 +170,7 @@ fn cancelling_on(
             handle,
             thread: Some(thread),
         }),
+
         Err(error) => {
             tracing::warn!(%error, "no signal thread; an interrupt will stop the pass mid-file");
             None
@@ -182,6 +190,7 @@ fn leaving_on(
 ) -> Option<Interrupting> {
     let watched = match Signals::new(signals) {
         Ok(watched) => watched,
+
         Err(error) => {
             tracing::warn!(%error, "no signal watch; an interrupt may leave the terminal unechoed");
             return None;
@@ -193,6 +202,7 @@ fn leaving_on(
         .name("resonate-interrupt".to_owned())
         .spawn(move || {
             let mut watched = watched;
+
             if let Some(signal) = watched.forever().next() {
                 heard(signal);
                 leaving(signal);
@@ -203,6 +213,7 @@ fn leaving_on(
             handle,
             thread: Some(thread),
         }),
+
         Err(error) => {
             tracing::warn!(%error, "no signal thread; an interrupt may leave the terminal unechoed");
             None
@@ -212,8 +223,10 @@ fn leaving_on(
 
 fn stop_the_pass(mut watched: Signals, cancel: &impl Fn(), leaving: &impl Fn(i32)) {
     let mut told = false;
+
     for signal in watched.forever() {
         heard(signal);
+
         if told {
             tracing::warn!(
                 signal,
@@ -222,6 +235,7 @@ fn stop_the_pass(mut watched: Signals, cancel: &impl Fn(), leaving: &impl Fn(i32
             leaving(signal);
             return;
         }
+
         told = true;
         told!("{}", crate::words::signals::stopping_once());
         cancel();
@@ -266,6 +280,7 @@ mod tests {
 
     fn waited_for(mut ready: impl FnMut() -> bool, what: &str) {
         let deadline = Instant::now() + WAITS_AT_MOST;
+
         while !ready() {
             assert!(Instant::now() < deadline, "{what}");
 

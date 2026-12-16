@@ -4,7 +4,7 @@ use smallvec::SmallVec;
 
 use super::{CHAIN_BLOCK, Engine, Retuning, Track, output::heard_amplitude, splicing::Splicing};
 use crate::{
-    Error, Event, OutputPlan, Result,
+    Error, OutputPlan, Result,
     pipeline::{packs_again, plan_for, replay_gain_as_planned},
     ring::{TURNS_WAITING_AT_MOST, Turned},
 };
@@ -87,6 +87,7 @@ impl Engine {
 
                 output.producer.hear_across(leaving, &after);
             }
+
             None => output.producer.hear_at(entering),
         }
 
@@ -98,9 +99,10 @@ impl Engine {
         {
             match self.splice_the_back(wanted.clone())? {
                 Splicing::Spliced(status) => {
-                    self.emit(Event::OutputChanged(status));
+                    self.tell_the_output_changed(status);
                     return Ok(());
                 }
+
                 Splicing::Owed => return Ok(()),
                 Splicing::Unspliceable => {}
             }
@@ -115,23 +117,30 @@ impl Engine {
             let planned = replay_gain_as_planned(decoded_packing, &self.config, replay_gain);
 
             output.chain.set_gain(volume, planned);
+
             if let Some(arms) = output.arms.as_mut() {
                 arms.set_gain_of_the_other(volume, planned);
             }
+
             output.note_the_rendered_level();
+
             if let Some(profile) = wanted.equalisation.as_ref() {
                 output.chain.set_equalisation(profile);
                 output.chain.ease_equalisation(Easing::Returning);
+
                 if let Some(arms) = output.arms.as_mut() {
                     arms.set_equalisation_of_the_other(profile);
                 }
             }
-            output.plan = wanted;
+
+            output.plans(wanted);
             return Ok(());
         }
+
         if auditioned {
             return self.rebind_where_it_stands();
         }
+
         if output.plan.becomes_on_the_same_stream(&wanted) {
             return self.reshape(wanted);
         }
@@ -148,6 +157,7 @@ impl Engine {
         if drops_the_equaliser && self.playing {
             output.chain.ease_equalisation(Easing::Leaving);
         }
+
         if drops_the_equaliser && output.chain.is_ramping() {
             output.settles_into = Some(wanted);
             return Ok(());
@@ -164,6 +174,7 @@ impl Engine {
         let Some(wanted) = settled else {
             return;
         };
+
         if let Err(error) = self.swap_chain(wanted) {
             tracing::warn!(%error, "the chain could not be reshaped once its gain had settled");
         }
@@ -235,7 +246,7 @@ impl Engine {
         let status = output.take_chain(chain, wanted);
 
         output.note_the_rendered_level();
-        self.emit(Event::OutputChanged(status));
+        self.tell_the_output_changed(status);
         Ok(())
     }
 }

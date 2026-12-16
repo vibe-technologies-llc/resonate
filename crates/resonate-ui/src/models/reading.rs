@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::Context;
+use gpui::{Context, Task};
 use resonate_core::AlbumId;
 use resonate_engine::QueueItem;
 use resonate_library::{Measured, Search, Track};
@@ -13,7 +13,7 @@ use super::{
     ALBUMS_HELD, AroundTheRows, Asked, Browsed, COVERS_WARMED, Forget, Grew, Grown, Held,
     LibraryModel, Loaded, Paged, Reached, Selection, Shelves, ShortOf, Wanted, WantsRead,
     arranged::{Named, queued_rows},
-    pictures::{AtSide, Drawn, renewed},
+    pictures::{AtSide, Drawn, picture_bytes, renewed},
     watched::{drawn_cover, grew, load, picture_or_trouble, rows_renewed},
 };
 use crate::{drawing::Drawer, held::Rows, recent::Recent, toast, words};
@@ -37,6 +37,7 @@ impl LibraryModel {
         {
             self.naming.read_albums = Recent::new(ALBUMS_HELD);
         }
+
         self.naming.read_albums_at = Some(now);
     }
 
@@ -44,6 +45,7 @@ impl LibraryModel {
         self.pictures.covers.forget_where(Option::is_none);
         self.pictures.portraits.forget_where(Option::is_none);
         self.naming.read_albums.forget_where(|_| true);
+        self.feeling.forget();
     }
 
     fn name_what_is_held_again(&mut self, cx: &mut Context<Self>) {
@@ -86,6 +88,7 @@ impl LibraryModel {
                         .named
                         .peek(&item.id)
                         .is_some_and(|now| now.names(&item) && now.track == before);
+
                     if standing && track != before {
                         this.naming.named.insert(
                             item.id,
@@ -98,6 +101,7 @@ impl LibraryModel {
                         changed = true;
                     }
                 }
+
                 if changed {
                     this.revision = this.revision.wrapping_add(1);
                     cx.notify();
@@ -205,6 +209,7 @@ impl LibraryModel {
         match loaded {
             Ok(loaded) => {
                 self.unreadable = false;
+
                 if loaded.browsed.is_some() {
                     self.listed_for = asked_for;
                 }
@@ -215,43 +220,54 @@ impl LibraryModel {
                 if self.take(loaded) == Grew::Moved {
                     self.read(Wanted::ThePage, cx);
                 }
+
                 for (written, favourite) in mem::take(&mut self.favours.written) {
                     if self.favours.favoured.get(&written) == Some(&favourite) {
                         self.favours.favoured.remove(&written);
                     }
                 }
+
                 if gone == Some(self.selection) {
                     self.select(Selection::Everything, cx);
                 }
+
                 self.take_down_what_moved();
                 self.warm_the_covers(cx);
+
                 if shelved {
+                    self.let_what_landed_leave(cx);
                     self.ask_when_due(cx);
                     self.read_the_files_again(cx);
                 }
             }
+
             Err(error) => {
                 tracing::error!(%error, "the library could not be read");
                 self.unreadable = true;
+
                 if self.listed_for != asked_for {
                     self.forget_the_listing();
                     self.listed_for = asked_for;
                 }
+
                 toast::tell(
                     toast::could_not(words::models::read_the_library(), &error),
                     cx,
                 );
             }
         }
+
         cx.notify();
     }
 
     pub(super) fn take(&mut self, loaded: Loaded) -> Grew {
         self.revision = self.revision.wrapping_add(1);
         self.forget_albums_the_catalog_moved_under();
+
         if let Some(shelves) = loaded.shelves {
             self.take_the_shelves(shelves);
         }
+
         if loaded.browsed.is_some() || loaded.grown.is_some() {
             self.search = Search::read(
                 loaded
@@ -261,6 +277,7 @@ impl LibraryModel {
             );
             self.outreach.meant = loaded.meant;
         }
+
         if let Some(browsed) = loaded.browsed {
             self.browse.page_moved = false;
             self.take_the_listing(browsed);
@@ -275,6 +292,7 @@ impl LibraryModel {
         match grew {
             Grew::Same => {}
             Grew::Moved => self.browse.page_moved = true,
+
             Grew::Renewed => {
                 self.index_the_favourites();
                 self.restate_the_listing();
@@ -287,10 +305,13 @@ impl LibraryModel {
     fn take_the_wants(&mut self, wants: WantsRead) {
         self.wishes.wanted = wants.wanted;
         self.outreach.next_try = wants.next_try;
+
         if !mem::replace(&mut self.delivered.restored, true) {
             self.delivered.downloads.restored(wants.unfinished);
         }
+
         self.delivered.downloads.followed(&wants.standings);
+
         if let Some(landed) = self
             .delivered
             .downloads
@@ -298,6 +319,7 @@ impl LibraryModel {
         {
             self.arrived = Some(landed);
         }
+
         self.wishes.standings = wants.standings;
     }
 
@@ -305,6 +327,7 @@ impl LibraryModel {
         if let Some(wants) = shelves.wants {
             self.take_the_wants(wants);
         }
+
         self.landed.short_of = Some(ShortOf {
             tracks: shelves.missing_tracks,
             releases: shelves.unheld_releases,
@@ -317,6 +340,7 @@ impl LibraryModel {
         renewed(&mut self.shelf.pinned, shelves.pinned);
         self.shelf.held = shelves.held;
         renewed(&mut self.shelf.entries, shelves.entries);
+
         if self.shelf.held.is_none() {
             self.shelf.opened = None;
         }
@@ -359,15 +383,36 @@ impl LibraryModel {
         if rows_renewed(&mut self.browse.albums, paged.albums) {
             self.index_the_albums();
         }
+
         rows_renewed(&mut self.browse.artists, paged.artists);
         rows_renewed(&mut self.browse.tracks, paged.tracks);
         rows_renewed(&mut self.browse.scoped, paged.scoped);
     }
 
+    pub(crate) fn panes_shown(&mut self, statistics: bool, albums: bool, cx: &mut Context<Self>) {
+        self.statistics_shown(statistics, cx);
+        self.albums_shown(albums, cx);
+    }
+
     pub(crate) fn statistics_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.hearing.shown = shown;
+
         if shown && self.hearing.owed {
             self.read(Wanted::Everything, cx);
+        }
+    }
+
+    pub(crate) fn albums_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.pictures.albums_shown = shown;
+        if shown {
+            self.warm_the_covers(cx);
+        } else {
+            #[cfg(any(test, feature = "lab"))]
+            {
+                self.pictures.warming = false;
+            }
+
+            self._warming = Task::ready(());
         }
     }
 
@@ -376,18 +421,24 @@ impl LibraryModel {
         renewed(&mut self.favours.albums, browsed.favourite_albums);
         renewed(&mut self.favours.artists, browsed.favourite_artists);
         renewed(&mut self.favours.tracks, browsed.favourite_tracks);
+
         if let Some(standing) = browsed.standing {
             self.landed.counts = Some(standing.statistics);
             self.hearing.owed = standing.heard.is_none();
+
             if let Some(heard) = standing.heard {
                 self.landed.heard = Some(heard);
             }
+
             self.landed.offered = Some(standing.suggestions);
+            self.landed.fresh = Some(standing.new_releases);
             self.roots = standing.roots;
+
             if self.hidden.as_ref() != &standing.hidden {
                 self.hidden = Arc::new(standing.hidden);
             }
         }
+
         renewed(&mut self.unheld.kept_songs, browsed.kept_songs);
         renewed(&mut self.unheld.kept_albums, browsed.kept_albums);
         self.unheld.kept_for = browsed.kept_for;
@@ -403,6 +454,8 @@ impl LibraryModel {
         self.landed.around = Some(AroundTheRows {
             artist: browsed.artist,
             records: browsed.artist_albums.into(),
+            top_tracks: browsed.artist_top_tracks.into(),
+            similar: browsed.similar_artists.into(),
             totals: browsed.artist_totals,
             sung: browsed.sung,
             instead: browsed.instead,
@@ -414,6 +467,7 @@ impl LibraryModel {
 
     fn index_the_albums(&mut self) {
         self.browse.album_at.clear();
+
         for (at, album) in self.browse.albums.iter().enumerate() {
             self.browse.album_at.insert(album.id, at);
         }
@@ -433,6 +487,7 @@ impl LibraryModel {
         {
             self.favours.album_ids.insert(album.id);
         }
+
         for artist in self
             .browse
             .artists
@@ -445,10 +500,9 @@ impl LibraryModel {
     }
 
     fn warm_the_covers(&mut self, cx: &mut Context<Self>) {
-        if self.warmed {
+        if self.warmed || !self.pictures.albums_shown {
             return;
         }
-        self.warmed = true;
 
         let wanted: Vec<AlbumId> = self
             .browse
@@ -460,11 +514,15 @@ impl LibraryModel {
             .collect();
 
         if wanted.is_empty() {
-            self.warmed = false;
             return;
         }
 
         let library = Arc::clone(&self.library);
+
+        #[cfg(any(test, feature = "lab"))]
+        {
+            self.pictures.warming = true;
+        }
 
         self._warming = cx.spawn(async move |this, cx| {
             for id in wanted {
@@ -473,8 +531,10 @@ impl LibraryModel {
                         key: id,
                         side: Drawn::InAGrid.side(this.pictures.scale),
                     };
-                    (!this.pictures.covers.holds(&sized) && !this.pictures.decoding.holds(&sized))
-                        .then_some(sized)
+                    (this.pictures.albums_shown
+                        && !this.pictures.covers.holds(&sized)
+                        && !this.pictures.decoding.holds(&sized))
+                    .then_some(sized)
                 }) else {
                     return;
                 };
@@ -495,14 +555,33 @@ impl LibraryModel {
 
                 let landed = this.update(cx, |this, cx| {
                     let decoded = picture_or_trouble(read, words::models::read_a_cover(), cx);
+                    let bytes = picture_bytes(&decoded);
 
-                    this.pictures.covers.insert(sized, decoded).forget(cx);
-                    cx.notify();
+                    this.pictures
+                        .covers
+                        .insert_sized(sized, decoded, bytes)
+                        .forget(cx);
+
+                    if this.pictures.albums_shown {
+                        cx.notify();
+                    }
                 });
+
                 if landed.is_err() {
                     return;
                 }
             }
+
+            let _ = this.update(cx, |this, _| {
+                #[cfg(any(test, feature = "lab"))]
+                {
+                    this.pictures.warming = false;
+                }
+
+                if this.pictures.albums_shown {
+                    this.warmed = true;
+                }
+            });
         });
     }
 }

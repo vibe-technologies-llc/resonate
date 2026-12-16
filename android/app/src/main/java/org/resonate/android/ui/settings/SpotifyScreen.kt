@@ -1,5 +1,6 @@
 package org.resonate.android.ui.settings
 
+import androidx.compose.runtime.remember
 import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -24,6 +25,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.resonate.android.R
+import org.resonate.android.SpotifyAccount
 import org.resonate.android.SpotifyWords
 import org.resonate.android.nativecore.spotifyAccountLink
 import org.resonate.android.nativecore.spotifyRedirect
@@ -71,6 +73,56 @@ class SpotifyViewModel(private val resonate: Resonate) : ViewModel() {
     fun goOnline() = features.setOnline(true)
 }
 
+data class SpotifyState(
+    val account: SpotifyAccount?,
+    val address: String?,
+    val signingIn: Boolean,
+    val reading: Boolean,
+    val online: Boolean,
+    val clientId: String,
+    val redirect: String,
+)
+
+interface SpotifyPresses {
+    fun goOnline()
+
+    fun typeClientId(value: String)
+
+    fun keepClientId()
+
+    fun signInToSpotify()
+
+    fun cancelSpotifySignIn()
+
+    fun signOutOfSpotify()
+
+    fun openSpotifyPage(page: String)
+
+    fun followAccount()
+
+    fun moveAccountOnce()
+}
+
+private class ModelSpotifyPresses(private val model: SpotifyViewModel) : SpotifyPresses {
+    override fun goOnline() = model.goOnline()
+
+    override fun typeClientId(value: String) = model.type(value)
+
+    override fun keepClientId() = model.keepClient()
+
+    override fun signInToSpotify() = model.signIn()
+
+    override fun cancelSpotifySignIn() = model.cancelSignIn()
+
+    override fun signOutOfSpotify() = model.signOut()
+
+    override fun openSpotifyPage(page: String) = model.open(page)
+
+    override fun followAccount() = model.follow()
+
+    override fun moveAccountOnce() = model.moveOnce()
+}
+
 @Composable
 fun SpotifyScreen() {
     val model = resonateViewModel { SpotifyViewModel(it) }
@@ -81,6 +133,20 @@ fun SpotifyScreen() {
     val online by model.online.collectAsStateWithLifecycle()
     val reading = spotifyAccountLink() in following
     LaunchedEffect(address) { address?.let(model::open) }
+    val presses = remember(model) { ModelSpotifyPresses(model) }
+    SpotifyPage(
+        SpotifyState(account, address, signingIn, reading, online, model.clientId, spotifyRedirect()),
+        presses,
+    )
+}
+
+@Composable
+fun SpotifyPage(state: SpotifyState, presses: SpotifyPresses) {
+    val account = state.account
+    val address = state.address
+    val signingIn = state.signingIn
+    val reading = state.reading
+    val online = state.online
     val words = words()
     Page("Spotify") { padding ->
         SettingsList(padding, Modifier.testTag("spotify-list")) {
@@ -90,7 +156,7 @@ fun SpotifyScreen() {
                         Icons.Rounded.CloudOff,
                         stringResource(R.string.spotify_screen_offline),
                         action = stringResource(R.string.spotify_screen_turn_on),
-                        onAction = model::goOnline,
+                        onAction = presses::goOnline,
                     )
                 }
             }
@@ -99,17 +165,17 @@ fun SpotifyScreen() {
             }
             item(key = "client") {
                 Field(
-                    value = model.clientId,
-                    onValueChange = model::type,
+                    value = state.clientId,
+                    onValueChange = presses::typeClientId,
                     label = stringResource(R.string.spotify_screen_client_id),
-                    supporting = SpotifyWords.register(words, spotifyRedirect()),
+                    supporting = SpotifyWords.register(words, state.redirect),
                     modifier = Modifier.testTag("spotify-client"),
                 )
             }
-            if (account?.clientId != model.clientId.trim()) {
+            if (account?.clientId != state.clientId.trim()) {
                 item(key = "keep-client") {
                     ButtonRow {
-                        OutlinedButton(onClick = model::keepClient) {
+                        OutlinedButton(onClick = presses::keepClientId) {
                             Text(stringResource(R.string.spotify_screen_save))
                         }
                     }
@@ -125,7 +191,7 @@ fun SpotifyScreen() {
                         icon = Icons.Rounded.CheckCircle,
                         supporting = stringResource(R.string.spotify_screen_signed_in_detail),
                         trailing = {
-                            TextButton(onClick = model::signOut) {
+                            TextButton(onClick = presses::signOutOfSpotify) {
                                 Text(stringResource(R.string.spotify_screen_sign_out))
                             }
                         },
@@ -134,7 +200,7 @@ fun SpotifyScreen() {
                 item(key = "actions") {
                     ButtonRow {
                         Button(
-                            onClick = model::follow,
+                            onClick = presses::followAccount,
                             enabled = online && !reading,
                             modifier = Modifier.testTag("spotify-follow"),
                         ) {
@@ -145,7 +211,7 @@ fun SpotifyScreen() {
                                 )
                             )
                         }
-                        OutlinedButton(onClick = model::moveOnce, enabled = online && !reading) {
+                        OutlinedButton(onClick = presses::moveAccountOnce, enabled = online && !reading) {
                             Text(stringResource(R.string.spotify_screen_move_once))
                         }
                     }
@@ -164,11 +230,11 @@ fun SpotifyScreen() {
                 item(key = "waiting-actions") {
                     ButtonRow {
                         address?.let { page ->
-                            OutlinedButton(onClick = { model.open(page) }) {
+                            OutlinedButton(onClick = { presses.openSpotifyPage(page) }) {
                                 Text(stringResource(R.string.spotify_screen_open_page))
                             }
                         }
-                        TextButton(onClick = model::cancelSignIn) {
+                        TextButton(onClick = presses::cancelSpotifySignIn) {
                             Text(stringResource(R.string.spotify_screen_cancel))
                         }
                     }
@@ -177,8 +243,8 @@ fun SpotifyScreen() {
                 item(key = "sign-in") {
                     ButtonRow {
                         FilledTonalButton(
-                            onClick = model::signIn,
-                            enabled = online && SpotifyWords.canSignIn(model.clientId),
+                            onClick = presses::signInToSpotify,
+                            enabled = online && SpotifyWords.canSignIn(state.clientId),
                             modifier = Modifier.testTag("spotify-sign-in"),
                         ) {
                             Text(stringResource(R.string.spotify_screen_sign_in))

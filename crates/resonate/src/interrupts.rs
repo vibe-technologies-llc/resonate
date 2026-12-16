@@ -69,6 +69,7 @@ fn start_watching() -> bool {
     if ctrlc::set_handler(interrupted).is_err() {
         return false;
     }
+
     if let Err(error) = resonate_win32::hear_console_interrupts() {
         tracing::warn!(%error, "the console's inherited interrupt suppression could not be cleared");
     }
@@ -85,15 +86,18 @@ pub(crate) fn quit_when_told(asked_to_quit: Sender<()>, silence: Silencing) {
             (farewell.leaving)(INTERRUPT);
             return;
         }
+
         told = true;
         match asked_to_quit.try_send(()) {
             Ok(()) | Err(TrySendError::Full(())) => {
                 tracing::info!("asked to quit; draining what is playing");
                 leave_anyway(farewell.clone());
             }
+
             Err(TrySendError::Disconnected(())) => (farewell.leaving)(INTERRUPT),
         }
     }));
+
     if !watching {
         tracing::warn!("no interrupt watch; an interrupt will not drain what is playing");
     }
@@ -144,6 +148,7 @@ pub(crate) fn cancel_when_told(cancel: impl Fn() + Send + 'static) -> Option<Int
             tracing::warn!("a second interrupt; leaving without finishing the file in hand");
             leave(INTERRUPT);
         }
+
         told = true;
         told!("{}", crate::words::signals::stopping_once());
         cancel();

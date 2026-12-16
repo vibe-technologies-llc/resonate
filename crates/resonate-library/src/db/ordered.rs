@@ -1,5 +1,10 @@
-use super::rows::read_as;
-use crate::{AlbumOrder, ArtistOrder, Direction, SortOrder};
+use std::borrow::Cow;
+
+use super::{rows::read_as, statements::FEEL_OF_THE_ROW};
+use crate::{
+    AlbumOrder, ArtistOrder, Direction, KeyStep, SortOrder, TrackQuery, Tuning,
+    tuning::tempo_centres,
+};
 
 pub(super) struct Reading {
     pub(super) up: &'static str,
@@ -50,7 +55,7 @@ macro_rules! lossless_codecs {
 
 pub(super) const fn order_by(sort: SortOrder, reading: Direction, ranked: bool) -> &'static str {
     let order = match sort {
-        SortOrder::Relevance if ranked => Reading {
+        SortOrder::Relevance | SortOrder::Later(_) if ranked => Reading {
             up: concat!(
                 "rank, tracks.favourite IS NULL, tracks.plays DESC, tracks.album_id, \
                  tracks.disc_number, tracks.track_number",
@@ -62,7 +67,7 @@ pub(super) const fn order_by(sort: SortOrder, reading: Direction, ranked: bool) 
                 track_ids_falling!()
             ),
         },
-        SortOrder::Relevance | SortOrder::AlbumThenTrack => Reading {
+        SortOrder::Relevance | SortOrder::Later(_) | SortOrder::AlbumThenTrack => Reading {
             up: concat!(
                 "tracks.album_id, tracks.disc_number, tracks.track_number, \
                  tracks.title_filed COLLATE NOCASE",
@@ -71,6 +76,18 @@ pub(super) const fn order_by(sort: SortOrder, reading: Direction, ranked: bool) 
             down: concat!(
                 "tracks.album_id DESC, tracks.disc_number DESC, tracks.track_number DESC, \
                    tracks.title_filed COLLATE NOCASE DESC",
+                track_ids_falling!()
+            ),
+        },
+        SortOrder::Album => Reading {
+            up: concat!(
+                "tracks.album_filed COLLATE NOCASE, tracks.album_id, tracks.disc_number, \
+                 tracks.track_number",
+                track_ids_rising!()
+            ),
+            down: concat!(
+                "tracks.album_filed COLLATE NOCASE DESC, tracks.album_id DESC, \
+                   tracks.disc_number DESC, tracks.track_number DESC",
                 track_ids_falling!()
             ),
         },
@@ -157,9 +174,77 @@ pub(super) const fn order_by(sort: SortOrder, reading: Direction, ranked: bool) 
                 track_ids_rising!()
             ),
         },
+        SortOrder::InTune => Reading {
+            up: concat!(
+                "tracks.plays DESC, tracks.album_id, tracks.disc_number, tracks.track_number, \
+                 tracks.title_filed COLLATE NOCASE",
+                track_ids_rising!()
+            ),
+            down: concat!(
+                "tracks.plays, tracks.album_id DESC, tracks.disc_number DESC, \
+                 tracks.track_number DESC, tracks.title_filed COLLATE NOCASE DESC",
+                track_ids_falling!()
+            ),
+        },
     };
 
     read_as(reading, order)
+}
+
+pub(super) fn track_order(query: &TrackQuery, ranked: bool) -> Cow<'static, str> {
+    let order = order_by(query.sort, query.reading, ranked);
+
+    match seeded(query) {
+        Some(nearest) => Cow::Owned(format!("{nearest}, {order}")),
+        None => Cow::Borrowed(order),
+    }
+}
+
+pub(super) fn seeded(query: &TrackQuery) -> Option<String> {
+    match query.sort {
+        SortOrder::InTune => tuned(Tuning::of_text(query.text.as_deref()), query.reading),
+        _ => None,
+    }
+}
+
+fn tuned(tuning: Tuning, reading: Direction) -> Option<String> {
+    let turned = match reading {
+        Direction::Ascending => "",
+        Direction::Descending => " DESC",
+    };
+    let mut terms = Vec::new();
+
+    if let Some(seed) = tuning.key {
+        let beside: Vec<String> = seed
+            .neighbours()
+            .iter()
+            .map(|key| key.code().to_string())
+            .collect();
+
+        terms.push(format!(
+            "coalesce((SELECT CASE WHEN s.musical_key = {} THEN {} \
+             WHEN s.musical_key IN ({}) THEN {} WHEN s.musical_key IS NOT NULL THEN {} END \
+             {FEEL_OF_THE_ROW}), {}){turned}",
+            seed.code(),
+            KeyStep::Same.rank(),
+            beside.join(", "),
+            KeyStep::Beside.rank(),
+            KeyStep::Apart.rank(),
+            KeyStep::Unheard.rank(),
+        ));
+    }
+
+    if let Some(bpm) = tuning.bpm {
+        let apart: Vec<String> = tempo_centres(bpm)
+            .iter()
+            .map(|centre| format!("abs(round(s.tempo) - {centre:?}) / {centre:?}"))
+            .collect();
+        let tempo = format!("(SELECT min({}) {FEEL_OF_THE_ROW})", apart.join(", "));
+
+        terms.push(format!("{tempo} IS NULL{turned}, {tempo}{turned}"));
+    }
+
+    (!terms.is_empty()).then(|| terms.join(", "))
 }
 
 pub(super) const fn album_order_by(

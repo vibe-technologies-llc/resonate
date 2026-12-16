@@ -13,7 +13,7 @@ use crate::{
     theme,
     views::{
         browser::{Unheld, controls_place, portrait_frame, year_of},
-        kit::{self, EndsInAnEllipsis as _, KeepsItsWidth, Tone},
+        kit::{self, EndsInAnEllipsis as _, KeepsItsWidth, Reading as _, Tone},
         listing::{self, Pictured},
         reorder::{self, Listed, Shift},
         root::{RootView, empty, row},
@@ -103,10 +103,12 @@ impl MissingPane {
                 missing_track_rows(self.tracks.iter().map(|track| (track.album, track.disc)))
                     .into();
         }
+
         if renewed(&mut self.releases, short.releases) {
             self.release_rows =
                 unheld_release_rows(self.releases.iter().map(|release| release.artist)).into();
         }
+
         self.counted = short.missing;
         self.dismissed = short.dismissed;
         cx.notify();
@@ -252,6 +254,7 @@ impl RootView {
                                                     .listed_as(|| album_said(first, track, &tracks))
                                             })
                                         }
+
                                         Some(MissingRow::Disc(first)) => {
                                             tracks.get(first).map(|track| {
                                                 disc_heading(track.disc)
@@ -259,11 +262,13 @@ impl RootView {
                                                     .listed_as(|| disc_said(track.disc))
                                             })
                                         }
+
                                         Some(MissingRow::Track(track)) => {
                                             tracks.get(track).map(|row| {
                                                 this.unheld_row(track, Unheld::short_of(row), cx)
                                             })
                                         }
+
                                         Some(MissingRow::Artist(first)) => {
                                             releases.get(first).map(|release| {
                                                 this.artist_heading(first, release, &releases, cx)
@@ -273,6 +278,7 @@ impl RootView {
                                                     })
                                             })
                                         }
+
                                         Some(MissingRow::Release(release)) => {
                                             releases.get(release).map(|held| {
                                                 this.release_row(release, held, cx)
@@ -280,8 +286,10 @@ impl RootView {
                                                     .listed_as(|| release_said(held))
                                             })
                                         }
+
                                         None => None,
                                     };
+
                                     if let Some(listed) = listed {
                                         let reached = this.reaches(
                                             Shift::Listing(Listed::Missing),
@@ -316,6 +324,7 @@ impl RootView {
         if self.missing.read(cx).shows != shows {
             self.let_go_of_the_reach_in(Shift::Listing(Listed::Missing), cx);
         }
+
         self.missing.update(cx, |pane, cx| {
             pane.shows = shows;
             cx.notify();
@@ -340,6 +349,7 @@ impl RootView {
                 .map(|release| Selection::Artist(release.artist)),
             Some(MissingRow::Disc(_)) | None => None,
         };
+
         if let Some(opened) = opened {
             self.opened(opened, cx);
         }
@@ -425,7 +435,7 @@ impl RootView {
                 )
             };
 
-        div().flex().pt_1().child(
+        div().flex_in_reading_order().pt_1().child(
             kit::segmented()
                 .child(tab(
                     MissingShows::Tracks,
@@ -566,14 +576,14 @@ fn run_band(
     row(false)
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .w(px(theme::row_number()))
                 .child(picture),
         )
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_1()
                 .min_w(px(0.0))
                 .items_baseline()
@@ -581,7 +591,7 @@ fn run_band(
                 .overflow_hidden()
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .min_w(px(0.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(theme::text()))
@@ -608,7 +618,7 @@ fn run_band(
 
 fn in_a_card(listed: Stateful<Div>, place: Place) -> Div {
     let slice = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .overflow_hidden()

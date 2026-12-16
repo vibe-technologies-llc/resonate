@@ -150,6 +150,7 @@ fn device_reaching(
 
 fn eventually(what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + SETTLES_WITHIN;
+
     while !done() {
         assert!(Instant::now() < deadline, "{what} never happened");
 
@@ -886,6 +887,7 @@ fn a_device_back_in_a_space_made_anew_and_written_past_its_cursor_reads_it_whole
             shown.settled && shown.owed == 0 && watching.head(space).is_ok_and(|(head, _)| head > 0)
         },
     );
+
     while watching.head(space).expect("the head").0 <= desk_cursor {
         let head = watching.head(space).expect("the head").0;
 

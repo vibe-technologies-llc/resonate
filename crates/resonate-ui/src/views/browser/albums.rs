@@ -1,14 +1,15 @@
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Pixels, SharedString,
-    Stateful, div, prelude::*, px, rgb, uniform_list,
+    Stateful, div, prelude::*, px, rems, rgb, uniform_list,
 };
 use resonate_core::ArtistId;
+use resonate_engine::Placement;
 use resonate_library::{Album, Column, Favoured, Lit};
 
 use super::{
     Chooses,
     grid::CELL_GROUP,
-    menus::{album_menu, album_menu_ending, chosen_albums_menu},
+    menus::{AlbumMenu, album_menu_of, chosen_albums_menu},
     rows::{cursor_ring, reached_ring},
 };
 use crate::{
@@ -19,10 +20,12 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{Casts as _, EndsInAnEllipsis},
+        kit::{Casts as _, EndsInAnEllipsis, Reading as _},
         listing,
         listing::Pictured,
-        menu, pointed,
+        menu,
+        menu::AtTheReach,
+        pointed,
         pointed::LitUnderThePointer,
         reorder,
         reorder::{Lifted, Listed, Shift},
@@ -66,6 +69,7 @@ impl RootView {
         let counted = library.albums_counted() as usize;
         let listed = library.albums_listed();
         let beyond = self.albums_found_beyond(cx);
+        let held_to_its_rows = beyond.is_some();
 
         let found_nothing = (nothing && beyond.is_none()).then(|| {
             self.nothing_beyond(cx).unwrap_or_else(|| {
@@ -128,10 +132,14 @@ impl RootView {
                 pane.child(
                     div()
                         .relative()
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_1()
                         .min_h(px(0.0))
-                        .pt_5()
+                        .mt_5()
+                        .when(held_to_its_rows, |body| {
+                            body.flex_grow_0()
+                                .flex_basis(px(rows as f32 * self.grid_row()))
+                        })
                         .child(kit::measures_the_grid(measured))
                         .when(laid_out, |body| {
                             body.child(
@@ -157,9 +165,10 @@ impl RootView {
 
                                                 drawn.push(
                                                     div()
-                                                        .flex()
+                                                        .flex_in_reading_order()
                                                         .gap(px(theme::grid_gap()))
                                                         .px_6()
+                                                        .w_full()
                                                         .h(px(this.grid_row()))
                                                         .children(cells),
                                                 );
@@ -179,14 +188,19 @@ impl RootView {
                         ),
                 )
             })
-            .when_some(beyond, Div::child)
+            .when_some(beyond, |pane, beyond| {
+                pane.when(nothing, |pane| {
+                    pane.child(kit::measures_the_grid(self.rooms.grid_width.clone()))
+                })
+                .child(beyond)
+            })
             .into_any_element()
     }
 
     fn albums_found_beyond(&self, cx: &mut Context<Self>) -> Option<Div> {
         let found = self.library.read(cx).albums_found();
         (self.search_in_front(cx).is_some() && !found.is_empty())
-            .then(|| self.albums_found_strip(&found, None, cx))
+            .then(|| self.albums_found_grid(&found, cx))
     }
 
     fn album_cell(&self, album: &Album, at: usize, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -195,6 +209,7 @@ impl RootView {
             self.grid_side(),
             Caption::ByArtist,
             Some(Chooses::among(Listed::Albums, at)),
+            None,
             cx,
         )
     }
@@ -204,9 +219,10 @@ impl RootView {
         album: &Album,
         side: f32,
         chooses: Option<Chooses>,
+        reach: Option<AtTheReach>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        self.album_cell_captioned(album, side, Caption::ByArtist, chooses, cx)
+        self.album_cell_captioned(album, side, Caption::ByArtist, chooses, reach, cx)
     }
 
     pub(super) fn album_cell_captioned(
@@ -215,11 +231,13 @@ impl RootView {
         side: f32,
         caption: Caption,
         chooses: Option<Chooses>,
+        explicit_reach: Option<AtTheReach>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let id = album.id;
         let reached = chooses.is_some_and(|at| self.reaches(at.shift, at.row, cx));
-        let reach = chooses.and_then(|at| self.at_the_reach(at.shift, at.row, cx));
+        let reach = explicit_reach
+            .or_else(|| chooses.and_then(|at| self.at_the_reach(at.shift, at.row, cx)));
         let cursor_only = chooses.is_some_and(|at| self.stands_unchosen_on(at.shift, at.row, cx));
         let (lit_title, lit_artist) = {
             let search = self.library.read(cx).search();
@@ -255,6 +273,7 @@ impl RootView {
             (Caption::Beside(_), false, Some(year)) => {
                 Some(SharedString::from(format!("{year} · {counted}")))
             }
+
             (_, _, Some(year)) => Some(SharedString::from(year.to_string())),
             (_, true, None) => None,
             (_, false, None) => Some(SharedString::from(counted)),
@@ -265,7 +284,7 @@ impl RootView {
             .map(|beside| artist_room_beside(side, beside, cx));
 
         let under = div()
-            .flex()
+            .flex_in_reading_order()
             .min_w(px(0.0))
             .text_size(px(theme::text_xs()))
             .text_color(rgb(theme::muted()))
@@ -336,9 +355,32 @@ impl RootView {
                         )
                         .absolute()
                         .top_1()
-                        .right_1()
+                        .inset_at_the_end(rems(0.25))
                         .rounded_md()
                         .bg(kit::cover_veil()),
+                    )
+                    .child(
+                        kit::play_on_the_art(
+                            ("album-play", id.get() as usize),
+                            words::browser::play_album_hint(),
+                        )
+                        .absolute()
+                        .bottom_2()
+                        .inset_at_the_end(rems(0.5))
+                        .opacity(0.0)
+                        .group_hover(CELL_GROUP, |mark| mark.opacity(1.0))
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.plays_everything_in(
+                                    Selection::Album(id),
+                                    Placement::Queued,
+                                    true,
+                                    window,
+                                    cx,
+                                );
+                            },
+                        )),
                     ),
             )
             .child(
@@ -370,6 +412,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.opened(Selection::Album(id), cx);
             }));
 
@@ -381,6 +424,7 @@ impl RootView {
                         Shift::Listing(Listed::FavouriteAlbums) => {
                             Rows::from(self.library.read(cx).favourite_albums())
                         }
+
                         _ => self.library.read(cx).albums(),
                     };
                     Lifted::albums(&page, chosen)
@@ -388,9 +432,20 @@ impl RootView {
                     Lifted::album(id, &album.title)
                 }
             }
+
             None => Lifted::album(id, &album.title),
         };
         let cell = reorder::liftable(cell, lifted);
+        let menu_album = AlbumMenu {
+            id,
+            title: SharedString::from(album.title.clone()),
+            artist: album.artist.clone().map(SharedString::from),
+            owner,
+            favourite,
+            missing: album.missing,
+            has_cover_art: album.has_cover_art,
+            on_its_page: false,
+        };
 
         menu::opens_a_reachable_menu(
             cell,
@@ -398,19 +453,14 @@ impl RootView {
             move |this, at, cx| {
                 if let Some(row) = chooses {
                     let chosen = this.acting_on_chosen(row.shift, row.row, cx);
+
                     if chosen.count() > 1 {
                         let albums = this.albums_chosen(row.shift, &chosen, cx);
 
                         return chosen_albums_menu(at, row.shift, albums, this, cx);
                     }
                 }
-                album_menu_ending(
-                    album_menu(at, id)
-                        .apart()
-                        .favours(Favoured::Album(id), favourite),
-                    id,
-                    owner,
-                )
+                album_menu_of(at, &menu_album)
             },
             cx,
         )

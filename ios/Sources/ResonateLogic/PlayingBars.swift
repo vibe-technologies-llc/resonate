@@ -11,6 +11,28 @@ public struct HeardBands: Equatable, Sendable {
 
     private static let windowEdgesWereSetFor = 256
     private static let binEdges = [1, 3, 7, 21, 91]
+    private static let bitReversed256: [Int] = (0..<windowEdgesWereSetFor).map { bitReverse($0, bits: 8) }
+    private static let hannBitReversed256: [Float] = {
+        let span = Float(windowEdgesWereSetFor - 1)
+        return bitReversed256.map { index in
+            0.5 - 0.5 * cos(2 * .pi * Float(index) / span)
+        }
+    }()
+    private static let twiddles256: (real: [Float], imag: [Float]) = {
+        var real = [Float](repeating: 0, count: windowEdgesWereSetFor)
+        var imag = [Float](repeating: 0, count: windowEdgesWereSetFor)
+        var half = 1
+        while half < windowEdgesWereSetFor {
+            let step = -2 * Float.pi / Float(half << 1)
+            for offset in 0..<half {
+                let angle = step * Float(offset)
+                real[half + offset] = cos(angle)
+                imag[half + offset] = sin(angle)
+            }
+            half <<= 1
+        }
+        return (real, imag)
+    }()
 
     public let decibels: [Float]
 
@@ -19,20 +41,116 @@ public struct HeardBands: Equatable, Sendable {
     }
 
     public init(heard samples: [Float]) {
-        guard samples.count >= Self.windowEdgesWereSetFor / 8 else {
+        let length = samples.count
+        guard length >= Self.windowEdgesWereSetFor / 8 else {
             self = .silence
             return
         }
 
-        let windowed = Self.hann(samples)
-        let fullScale = Self.fullScaleMagnitude(of: samples.count)
-        let edges = Self.edges(for: samples.count)
+        let fullScale = Self.fullScaleMagnitude(of: length)
+        let invFullScaleSquared = 1 / (fullScale * fullScale)
+        let edges = length == Self.windowEdgesWereSetFor ? Self.binEdges : Self.edges(for: length)
 
+        if length & (length - 1) == 0 {
+            let (real, imag) = Self.fft(samples)
+            var levels: [Float] = []
+            levels.reserveCapacity(Self.count)
+            for band in 0..<Self.count {
+                let low = edges[band]
+                let high = edges[band + 1]
+                var total: Float = 0
+                for bin in low..<high {
+                    total += real[bin] * real[bin] + imag[bin] * imag[bin]
+                }
+                let power = total / Float(high - low)
+                levels.append(Self.decibels(power * invFullScaleSquared))
+            }
+            decibels = levels
+            return
+        }
+
+        let windowed = Self.hann(samples)
         decibels = zip(edges, edges.dropFirst()).map { low, high in
             let bins = low..<high
             let power = bins.reduce(Float(0)) { $0 + Self.power(of: windowed, at: $1) } / Float(bins.count)
-            return Self.decibels(power / (fullScale * fullScale))
+            return Self.decibels(power * invFullScaleSquared)
         }
+    }
+
+    private static func bitReverse(_ value: Int, bits: Int) -> Int {
+        var input = value
+        var reversed = 0
+        for _ in 0..<bits {
+            reversed = (reversed << 1) | (input & 1)
+            input >>= 1
+        }
+        return reversed
+    }
+
+    private static func fft(_ samples: [Float]) -> (real: [Float], imag: [Float]) {
+        let length = samples.count
+        var real = [Float](repeating: 0, count: length)
+        var imag = [Float](repeating: 0, count: length)
+
+        if length == windowEdgesWereSetFor {
+            for index in 0..<length {
+                real[index] = samples[bitReversed256[index]] * hannBitReversed256[index]
+            }
+            let twiddlesReal = twiddles256.real
+            let twiddlesImag = twiddles256.imag
+            var half = 1
+            while half < length {
+                let span = half << 1
+                for offset in 0..<half {
+                    let wr = twiddlesReal[half + offset]
+                    let wi = twiddlesImag[half + offset]
+                    var base = offset
+                    while base < length {
+                        let odd = base + half
+                        let tr = wr * real[odd] - wi * imag[odd]
+                        let ti = wr * imag[odd] + wi * real[odd]
+                        real[odd] = real[base] - tr
+                        imag[odd] = imag[base] - ti
+                        real[base] += tr
+                        imag[base] += ti
+                        base += span
+                    }
+                }
+                half = span
+            }
+            return (real, imag)
+        }
+
+        let bits = length.trailingZeroBitCount
+        let spanFloat = Float(length - 1)
+        for index in 0..<length {
+            let reversed = bitReverse(index, bits: bits)
+            let weight = 0.5 - 0.5 * cos(2 * .pi * Float(reversed) / spanFloat)
+            real[index] = samples[reversed] * weight
+        }
+        var half = 1
+        while half < length {
+            let span = half << 1
+            let step = -2 * Float.pi / Float(span)
+            for offset in 0..<half {
+                let angle = step * Float(offset)
+                let wr = cos(angle)
+                let wi = sin(angle)
+                var base = offset
+                while base < length {
+                    let odd = base + half
+                    let tr = wr * real[odd] - wi * imag[odd]
+                    let ti = wr * imag[odd] + wi * real[odd]
+                    real[odd] = real[base] - tr
+                    imag[odd] = imag[base] - ti
+                    real[base] += tr
+                    imag[base] += ti
+                    base += span
+                }
+            }
+            half = span
+        }
+        return (real, imag)
     }
 
     private static func edges(for length: Int) -> [Int] {
@@ -91,16 +209,15 @@ public struct PlayingBars: Equatable, Sendable {
     public init() {}
 
     public mutating func hear(_ bands: HeardBands) {
-        references = zip(bands.decibels, references).map { heard, reference in
-            max(heard, reference - Self.referenceFallsEachHearing, Self.quietestReference)
-        }
-
-        let targets = zip(bands.decibels, references).map { heard, reference in
+        let count = min(bands.decibels.count, references.count, heights.count)
+        for index in 0..<count {
+            let heard = bands.decibels[index]
+            let reference = max(heard, references[index] - Self.referenceFallsEachHearing, Self.quietestReference)
+            references[index] = reference
             let reached = (heard - reference + Self.spannedDecibels) / Self.spannedDecibels
-            return Self.resting + (1 - Self.resting) * min(max(reached, 0), 1)
-        }
-        heights = zip(heights, targets).map { shown, target in
-            shown + (target - shown) * (target > shown ? Self.risingShare : Self.fallingShare)
+            let target = Self.resting + (1 - Self.resting) * min(max(reached, 0), 1)
+            let shown = heights[index]
+            heights[index] = shown + (target - shown) * (target > shown ? Self.risingShare : Self.fallingShare)
         }
     }
 

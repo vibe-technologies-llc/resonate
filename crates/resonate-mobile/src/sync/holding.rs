@@ -45,6 +45,7 @@ impl DocumentCatalog {
         if !matches!(landing, Ok(Landing::Waiting)) {
             removed(&path);
         }
+
         drop(held);
 
         match landing? {
@@ -87,6 +88,7 @@ impl DocumentCatalog {
                 folded_into_the_waiting(&transaction, waiting, recording).map_err(unavailable)?;
                 Landing::FoldedIntoTheWaiting
             }
+
             None => {
                 kept_waiting(&transaction, recording, extension, text, file)
                     .map_err(unavailable)?;
@@ -195,6 +197,7 @@ pub(super) fn let_go(catalog: &Catalog, holding: &Path, path: &Path) {
     if !removed(&holding.join(name)) {
         return;
     }
+
     if let Err(error) = catalog
         .0
         .lock()
@@ -273,6 +276,7 @@ fn removed(path: &Path) -> bool {
     match unlinked(path) {
         Ok(()) => true,
         Err(error) if error.kind() == io::ErrorKind::NotFound => true,
+
         Err(error) => {
             tracing::warn!(%error, path = %path.display(), "a received file could not be removed and waits for the next sweep");
             false
@@ -573,9 +577,11 @@ mod tests {
             |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
         )
         .expect("the fold");
+
         for step in &crate::catalog::MIGRATIONS[..before] {
             laid.execute_batch(step).expect("an earlier step");
         }
+
         laid.execute(
             "INSERT INTO received (id, path, extension, title, artist, album) VALUES (4, ?1, 'flac', 'Wavebreak', 'Sölvi', 'Seabrook')",
             [moved_from

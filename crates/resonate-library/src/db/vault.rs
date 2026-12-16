@@ -75,10 +75,12 @@ impl Library {
             match applying.forgets(&vault, &object.path) {
                 Ok(taken) => {
                     pruned.objects += u64::from(taken);
+
                     if applying == Applying::Yes {
                         self.forget_vault_object(&object.key)?;
                     }
                 }
+
                 Err(error) => {
                     tracing::warn!(path = %object.path.display(), %error, "an object could not be taken away, so its row stays for the next prune");
                     pruned.left += 1;
@@ -100,6 +102,7 @@ impl Library {
             }
             match applying.forgets(&vault, &object.path) {
                 Ok(taken) => pruned.objects += u64::from(taken),
+
                 Err(error) => {
                     tracing::warn!(path = %object.path.display(), %error, "an object no row names could not be taken away");
                     pruned.left += 1;
@@ -134,6 +137,7 @@ impl Library {
             if named.contains(&cover.key) {
                 continue;
             }
+
             if applying
                 .forgets(&vault, &cover.path)
                 .map_err(|source| refused(&cover.path, source))?
@@ -175,11 +179,14 @@ impl Library {
             };
             let (was, now) = match compacting {
                 Ok(Compacting::NotHeld) => continue,
+
                 Ok(Compacting::NoSmaller | Compacting::Unproven) => {
                     compacted.kept += 1;
                     continue;
                 }
+
                 Ok(Compacting::Foretold { was, now }) => (was, now),
+
                 Ok(Compacting::Beside { jxl, was, now }) => {
                     if applying == Applying::Yes
                         && let Err(error) = self.settle_the_cover(&vault, &cover, &jxl)
@@ -190,6 +197,7 @@ impl Library {
                     }
                     (was, now)
                 }
+
                 Err(error) => {
                     tracing::warn!(path = %cover.path.display(), %error, "a cover could not be weighed for a transcode");
                     compacted.left += 1;
@@ -469,6 +477,7 @@ impl Library {
             if want.replacing.is_none() && !still_unheld(transaction, want.release_track)? {
                 return Ok(None);
             }
+
             note_the_delivered_object(transaction, kept, &held, &offered, took)?;
 
             let artist = want
@@ -538,6 +547,7 @@ impl Library {
                     vaulted::keep_what_the_catalog_cannot_fill(transaction, id, declared)?;
                     id
                 }
+
                 None => transaction
                     .query_row(
                         "SELECT id FROM tracks WHERE path = ?1 AND span_start = 0",

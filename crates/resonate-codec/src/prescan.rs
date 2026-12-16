@@ -9,7 +9,7 @@ use crate::{
     flac::{self, Flac},
     matroska::{self, Segment},
     mpa::{self, FrameHeader},
-    ogg::{self, Chain},
+    ogg::{self, Chain, OpusComment},
     riff::{self, Riff},
     tags::ReplayGain,
     walked::{ClusterTally, Walked},
@@ -55,6 +55,9 @@ pub(crate) struct Prescan {
     pub(crate) chain: Option<Chain>,
     pub(crate) layout: Option<boxes::BoxLayout>,
     pub(crate) encoder_gain: ReplayGain,
+    pub(crate) lame_lowpass: u8,
+    pub(crate) vorbis_vendor: Option<String>,
+    pub(crate) opus_comment: Option<OpusComment>,
     pub(crate) walked: Option<Walked>,
 }
 
@@ -66,6 +69,7 @@ impl Prescan {
     fn read_knowing<S: Read + Seek + ?Sized>(source: &mut S, known: Option<&ClusterTally>) -> Self {
         let riff = riff::read(source);
         let segment = matroska::read_segment_counted(source, known);
+        let lame = mpa::lame_tag(source);
         Self {
             riff,
             boxes: boxes::read_movie(source),
@@ -76,7 +80,10 @@ impl Prescan {
             mpeg_frames: None,
             chain: None,
             layout: None,
-            encoder_gain: mpa::encoder_gain(source),
+            encoder_gain: lame.gain,
+            lame_lowpass: lame.lowpass,
+            vorbis_vendor: ogg::vorbis_vendor(source),
+            opus_comment: ogg::opus_comment(source),
             walked: None,
         }
     }
@@ -199,6 +206,7 @@ impl<'a, S: Read + Seek + ?Sized> Window<'a, S> {
                 Ok(0) => break,
                 Ok(read) => filled += read,
                 Err(source) if source.kind() == io::ErrorKind::Interrupted => {}
+
                 Err(source) => {
                     self.filled = 0;
                     self.at = self.position;
@@ -227,6 +235,7 @@ impl<S: Read + Seek + ?Sized> Read for Window<'_, S> {
         if buf.len() >= PRESCAN_WINDOW {
             return self.straight_through(buf);
         }
+
         if self.unread().is_empty() {
             self.refill()?;
         }
@@ -331,12 +340,16 @@ pub(crate) fn opened_first<S: Read + Seek + ?Sized>(
                     "a container header was found behind bytes that are not one"
                 );
             }
+
             return Some((opened, start + at));
         }
+
         searched += settled as u64;
+
         if ended || searched >= PROBED_WITHIN {
             return None;
         }
+
         held.drain(..settled);
     }
 }
@@ -347,12 +360,15 @@ fn container_at(from: &[u8]) -> Option<Opened> {
     if marker == RIFF {
         return (from.get(WAVE_AT..WAVE_AT + 4) == Some(WAVE.as_slice())).then_some(Opened::Wave);
     }
+
     if marker == CAFF {
         return Some(Opened::Caf);
     }
+
     if let Some(wide) = Wide::at(from) {
         return Some(Opened::Wide(wide));
     }
+
     if OTHER_CONTAINERS
         .iter()
         .any(|other| marker == other.as_slice())
@@ -372,6 +388,7 @@ fn mpeg_audio_at(from: &[u8]) -> bool {
     if let Some(length) = mpeg_frame_length(from) {
         return from.get(length..).and_then(mpeg_frame_length).is_some();
     }
+
     if let Some(length) = adts_frame_length(from) {
         return from.get(length..).and_then(adts_frame_length).is_some();
     }
@@ -402,9 +419,11 @@ fn adts_frame_length(header: &[u8]) -> Option<usize> {
     if sync != MPEG_SYNC || flags & ADTS_SYNC_MASK != ADTS_SYNC {
         return None;
     }
+
     if (profile >> 2) & 0b1111 >= ADTS_SAMPLE_RATES {
         return None;
     }
+
     if blocks & 0b11 != 0 {
         return None;
     }
@@ -679,6 +698,7 @@ mod tests {
             ("MPEG-1 layer I", frames([0xff, 0xff, 0x90, 0x00], 312, 2)),
             ("ADTS", adts(371, 2)),
         ];
+
         for (named, stream) in streams {
             assert_eq!(
                 opened(behind(&stream)),
@@ -703,6 +723,7 @@ mod tests {
             ),
             ("a reserved rate", frames([0xff, 0xfb, 0x9c, 0x00], 417, 2)),
         ];
+
         for (named, junk) in refused {
             let at = junk.len() as u64;
 

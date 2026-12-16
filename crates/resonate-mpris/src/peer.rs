@@ -173,15 +173,19 @@ impl Link {
 
         match answer.recv_timeout(ANSWERS_WITHIN) {
             Ok(answered) => answered,
+
             Err(RecvTimeoutError::Disconnected) => {
                 self.broken.store(true, Ordering::Release);
                 Err(severed())
             }
+
             Err(RecvTimeoutError::Timeout) => {
                 self.broken.store(true, Ordering::Release);
+
                 if first_to_take(&taken) {
                     return Err(Error::pipe(PipeOp::Write, io::ErrorKind::TimedOut.into()));
                 }
+
                 self.cut();
                 Err(Error::Unconfirmed { call })
             }
@@ -204,6 +208,7 @@ fn converse<S: Read + Write>(mut stream: S, queue: &Receiver<Job>, broken: &Atom
         if broken.load(Ordering::Acquire) {
             break;
         }
+
         if !first_to_take(&job.taken) {
             continue;
         }
@@ -214,6 +219,7 @@ fn converse<S: Read + Write>(mut stream: S, queue: &Receiver<Job>, broken: &Atom
         });
         let failed = answered.is_err();
         let _ = job.reply.send(answered);
+
         if failed {
             break;
         }

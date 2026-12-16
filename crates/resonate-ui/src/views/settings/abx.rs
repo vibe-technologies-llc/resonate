@@ -24,6 +24,7 @@ use crate::{
     theme, toast,
     views::{
         kit,
+        kit::Reading as _,
         root::RootView,
         settings::{Choice, Rows, action, note, reading},
     },
@@ -321,12 +322,15 @@ impl ListeningTest {
             Subject::Equaliser { arms, .. } => {
                 words::settings_abx::levels_matched_to(format!("{:.3}", arms.residual_db()))
             }
+
             Subject::Setting { contest, .. } if contest.is_flat_in_level() => {
                 words::settings_abx::both_play_at_one_level().to_owned()
             }
+
             Subject::Setting { lowered, .. } if lowered.by.is_none() => {
                 words::settings_abx::measured_through_both_the_two_play().to_owned()
             }
+
             Subject::Setting { lowered, .. } => words::settings_abx::LoweredToMatch {
                 arm: arm_named(lowered.arm),
                 by: format!("{:.2}", f64::from(lowered.by.millibels().abs()) / 100.0),
@@ -462,6 +466,7 @@ impl RootView {
         if !line.is_empty() {
             body = body.child(note(line));
         }
+
         if let Some(last) = last
             && !finished
         {
@@ -571,6 +576,7 @@ impl RootView {
         if let Some(held) = said_of_a(testing, &set) {
             body = body.child(reading("A", held));
         }
+
         if testing != Testing::Equaliser {
             body = body.child(self.against(testing, &set, cx));
         }
@@ -719,7 +725,7 @@ impl RootView {
             .flex_col()
             .gap_1()
             .child(note(caption))
-            .child(div().flex().child(row))
+            .child(div().flex_in_reading_order().child(row))
     }
 
     fn begin_a_listening_test(&mut self, trials: usize, cx: &mut Context<Self>) {
@@ -749,7 +755,7 @@ impl RootView {
             );
             return;
         };
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         let Some(test) = ListeningTest::of_the_equaliser(trials, &chain, rate, sink, zone) else {
             self.report(
@@ -765,8 +771,8 @@ impl RootView {
     }
 
     fn begin_testing_a_setting(&mut self, trials: usize, cx: &mut Context<Self>) {
-        let engine = self.player_acted_on().read(cx).engine();
-        let zone = self.zone_acted_on();
+        let engine = self.player_acted_on(cx).read(cx).engine();
+        let zone = self.zone_acted_on(cx);
         let set = engine.output_settings();
         let setup = &self.settings_pane.read(cx).shown.test_setup;
 
@@ -791,6 +797,7 @@ impl RootView {
             let _ = this.update(cx, |this, cx| {
                 this.settings_pane
                     .update(cx, |pane, _| pane.shown.test_setup.measuring.finish());
+
                 match begun {
                     Ok(lowered) => {
                         this.settings_pane.update(cx, |pane, _| {
@@ -798,11 +805,13 @@ impl RootView {
                                 Some(ListeningTest::of_a_setting(session, contest, lowered, zone));
                         });
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, "the listening test could not begin");
                         this.report(Notice::Trouble(refusal(&error)), cx);
                     }
                 }
+
                 cx.notify();
             });
         });
@@ -826,7 +835,7 @@ impl RootView {
             pane.shown.test_setup.measuring = Measuring::idle();
             measured
         });
-        let zone = measured.unwrap_or_else(|| self.zone_acted_on());
+        let zone = measured.unwrap_or_else(|| self.zone_acted_on(cx));
 
         self.send_to(zone, Command::Audition(None), cx);
         cx.notify();
@@ -859,6 +868,7 @@ impl RootView {
         if answered.is_none() {
             return;
         }
+
         cx.notify();
     }
 
@@ -874,6 +884,7 @@ impl RootView {
             Subject::Equaliser { .. } => self.tell_the_engine(cx),
             Subject::Setting { .. } => self.send_to(test.zone, Command::Audition(None), cx),
         }
+
         cx.notify();
     }
 }
@@ -1198,7 +1209,7 @@ mod tests {
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
-                let zone = root.zone_acted_on();
+                let zone = root.zone_acted_on(cx);
                 let session = Session::new(4, 7).expect("a session");
 
                 let test = ListeningTest::of_a_setting(session, contest, Lowered::NOTHING, zone);
@@ -1208,9 +1219,9 @@ mod tests {
                 root.add_a_zone(cx);
             });
         });
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-        let shown = driven.read(|root, _| root.switcher.selected());
+        let shown = driven.read(|root, cx| root.zone_shown(cx));
         let heard = driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
                 root.settings_pane.update(cx, |pane, _| {

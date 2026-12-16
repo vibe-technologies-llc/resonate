@@ -60,9 +60,16 @@ impl<K: Clone + Eq + Hash> Underway<K> {
         self.underway.contains(key)
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "lab"))]
     pub(crate) fn is_idle(&self) -> bool {
         self.underway.is_empty()
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn has_failed(&self, key: &K) -> bool {
+        self.failed
+            .get(key)
+            .is_some_and(|failed| failed.elapsed() < self.asked_again_after)
     }
 
     pub(crate) fn has_room_beyond(&self, kept: usize) -> bool {

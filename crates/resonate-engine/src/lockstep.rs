@@ -2,7 +2,7 @@ use std::{fmt, sync::Arc};
 
 use parking_lot::RwLock;
 use resonate_audio::Moment;
-use resonate_core::{Frames, QueueStamp, SampleRate};
+use resonate_core::{Frames, QueueStamp, SampleRate, Speed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeardAt {
@@ -10,11 +10,12 @@ pub struct HeardAt {
     pub frame: Frames,
     pub at: Moment,
     pub rate: SampleRate,
+    pub speed: Speed,
 }
 
 impl HeardAt {
     pub fn frame_at(&self, moment: Moment) -> f64 {
-        self.frame.get() as f64 + moment.frames_since(self.at, self.rate)
+        self.frame.get() as f64 + moment.frames_since(self.at, self.rate) * self.speed.rate()
     }
 }
 

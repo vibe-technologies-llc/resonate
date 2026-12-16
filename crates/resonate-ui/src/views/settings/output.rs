@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, time::Duration};
 
 use gpui::{ClickEvent, Context, Div, SharedString, Stateful, Window, div, prelude::*, px};
-use resonate_core::{SampleFormat, SampleRate, StreamSpec, Switch};
+use resonate_core::{ChannelFold, SampleFormat, SampleRate, StreamSpec, Switch};
 use resonate_engine::{
     BluetoothWake, Command, HardwareVolume, Learning, Learnt, NodeName, Plays, Plugged, SinkId,
     SinkInfo, Trial, TrialVerdict, Unlearnt, Unplayed,
@@ -16,6 +16,7 @@ use crate::{
         focus::{self, by_the_pointer},
         hint::Names,
         kit,
+        kit::Reading as _,
         root::RootView,
         settings::{Choice, Rows, note, switch_row},
         spoken,
@@ -90,9 +91,11 @@ fn unplugged(sink: &SinkInfo) -> bool {
 fn volume_of(sink: &SinkInfo) -> Option<String> {
     match sink.port.as_ref()?.hardware_volume {
         HardwareVolume::Unsaid => None,
+
         HardwareVolume::Yes | HardwareVolume::Always => {
             Some(words::settings_output::on_the_hardware().to_owned())
         }
+
         HardwareVolume::No => Some(words::settings_output::in_software().to_owned()),
     }
 }
@@ -157,10 +160,31 @@ impl Choice for SourceRate {
             Self::MatchTheFile => {
                 SharedString::new_static(words::settings_output::the_stream_opens_at_the_files())
             }
+
             Self::FollowTheGraph => SharedString::from(
                 words::settings_output::following_the_graph_meaning(sound_system!()),
             ),
         }
+    }
+}
+
+impl Choice for ChannelFold {
+    const ALL: &'static [Self] = &Self::ALL;
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Source => words::settings_output::the_files_own_channels(),
+            Self::Stereo => words::settings_output::fold_to_stereo(),
+            Self::Mono => words::settings_output::fold_to_mono(),
+        }
+    }
+
+    fn meaning(self) -> SharedString {
+        SharedString::new_static(match self {
+            Self::Source => words::settings_output::every_channel_the_file_carries(),
+            Self::Stereo => words::settings_output::a_wider_file_is_folded_to_a_pair(),
+            Self::Mono => words::settings_output::every_channel_is_folded_to_one(),
+        })
     }
 }
 
@@ -397,13 +421,13 @@ impl RootView {
 
         let mut listed =
             kit::rows().child(self.default_device(wanted.is_none(), routes_to(&sinks), cx));
-        let held = Self::zones(cx).holding(self.switcher.selected());
+        let held = Self::zones(cx).holding(self.zone_shown(cx));
 
         for sink in &sinks {
             let held_by = held
                 .iter()
                 .find(|held| held.sink == sink.id)
-                .and_then(|held| self.switcher.name_of(held.by))
+                .and_then(|held| self.zones.read(cx).switcher().name_of(held.by))
                 .map(|zone| SharedString::from(zone.to_string()));
 
             listed = listed.child(self.device(
@@ -475,6 +499,7 @@ impl RootView {
 
             body = body.child(self.vouching_row(name, description, vouched, cx));
         }
+
         for name in away {
             body = body.child(self.vouching_row(name.clone(), name.as_str().to_owned(), true, cx));
         }
@@ -530,6 +555,7 @@ impl RootView {
         } else {
             named.remove(&renderer);
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.flac_above_96k_for.clone_from(&named);
         });
@@ -617,6 +643,7 @@ impl RootView {
             self.offer_name_given(window, cx);
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -642,6 +669,7 @@ impl RootView {
         if let Some(shared) = cx.global::<ResonateApp>().catalog_shared.clone() {
             shared.share(on);
         }
+
         self.store(&Setting::Switched(Switch::ShareCatalogOnNetwork, on), cx);
         cx.notify();
     }
@@ -650,6 +678,7 @@ impl RootView {
         if let Some(renderers) = cx.global::<ResonateApp>().renderers.clone() {
             renderers.look(on);
         }
+
         self.store(&Setting::Switched(Switch::Renderers, on), cx);
         cx.notify();
     }
@@ -711,6 +740,7 @@ impl RootView {
         });
 
         let states: Vec<Div> = [
+            self.setup_badge(sink, cx),
             sink.is_default
                 .then(|| kit::badge(words::settings_output::default(), theme::faint())),
             unplugged.then(|| kit::badge(words::settings_output::unplugged(), theme::faint())),
@@ -724,7 +754,7 @@ impl RootView {
         .flatten()
         .collect();
         let named = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_center()
             .gap_x_2()
@@ -805,6 +835,19 @@ impl RootView {
                 this.store(&Setting::BitPerfect(rate.matches_the_file()), cx);
             },
         ))
+    }
+
+    pub(super) fn channels_group(&mut self, cx: &mut Context<Self>) -> Rows {
+        let fold = self.player.read(cx).output_settings().channel_fold;
+
+        kit::rows()
+            .child(
+                self.choices("channels", fold, cx, |this, fold: ChannelFold, cx| {
+                    this.send(Command::SetChannelFold(fold), cx);
+                    this.store(&Setting::ChannelFold(fold), cx);
+                }),
+            )
+            .note(words::settings_output::channels_note())
     }
 
     pub(super) fn graph_rate_group(&mut self, cx: &mut Context<Self>) -> Rows {
@@ -944,6 +987,7 @@ impl RootView {
         for (name, description) in listed {
             body = body.child(self.learning_row(name, description, true, cx));
         }
+
         for name in away {
             body = body.child(self.learning_row(name.clone(), name.as_str().to_owned(), false, cx));
         }
@@ -1078,6 +1122,7 @@ impl RootView {
     ) {
         self.settings_pane
             .update(cx, |pane, _| pane.shown.trying = None);
+
         if let Ok(learning) = &heard {
             let plays = learning.plays();
 
@@ -1094,6 +1139,7 @@ impl RootView {
                 cx,
             );
         }
+
         self.settings_pane
             .update(cx, |pane, _| pane.shown.heard = Some((device, heard)));
         cx.notify();
@@ -1138,6 +1184,7 @@ impl RootView {
 
     fn teach_now(&self, cx: &Context<Self>) {
         let app = cx.global::<ResonateApp>();
+
         if let Some(renderers) = app.renderers.clone() {
             renderers.teach(&app.formats_learnt_for);
         }
@@ -1194,9 +1241,11 @@ fn verdict_named(verdict: TrialVerdict) -> &'static str {
         TrialVerdict::Untried => words::settings_output::untried(),
         TrialVerdict::Unplayed(Unplayed::Refused) => words::settings_output::refused(),
         TrialVerdict::Unplayed(Unplayed::NeverFetched) => words::settings_output::never_fetched(),
+
         TrialVerdict::Unplayed(Unplayed::StoppedFetching) => {
             words::settings_output::stopped_fetching()
         }
+
         TrialVerdict::Unplayed(Unplayed::Errored) => words::settings_output::errored(),
         TrialVerdict::Unplayed(Unplayed::NotPlaying) => words::settings_output::not_playing(),
         TrialVerdict::Unplayed(Unplayed::ClockStill) => words::settings_output::clock_still(),
@@ -1230,6 +1279,7 @@ mod tests {
         for listed in LeadIn::ALL {
             assert_eq!(said_under(*listed), listed.meaning());
         }
+
         for listed in BufferDepth::ALL {
             assert_eq!(said_under(*listed), listed.meaning());
         }

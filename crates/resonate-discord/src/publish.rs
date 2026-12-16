@@ -56,6 +56,7 @@ impl Running {
 
         match spawned {
             Ok(_) => Some(Self { nudges, done }),
+
             Err(error) => {
                 tracing::warn!(%error, "what is playing cannot be shown on Discord");
                 None
@@ -71,6 +72,7 @@ impl Running {
 
     pub(crate) fn stop(self) {
         drop(self.nudges);
+
         if let Err(RecvTimeoutError::Timeout) = self.done.recv_timeout(FAREWELL) {
             tracing::debug!(
                 "Discord did not see the presence cleared in time; leaving it to close"
@@ -133,6 +135,7 @@ impl Publisher {
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
+
         self.showing.farewell();
     }
 
@@ -211,9 +214,11 @@ impl Showing {
     fn show(&mut self, app: AppId, wanted: Option<Activity>, now: Instant) {
         match self.link {
             Link::Open { app: open, .. } if open != app => self.farewell(),
+
             Link::Unknown { app: refused } if refused != app => {
                 self.link = Link::Closed { retry_at: None };
             }
+
             Link::Unknown { .. } => return,
             Link::Open { .. } | Link::Closed { .. } => {}
         }
@@ -233,11 +238,13 @@ impl Showing {
                         sent: None,
                     };
                 }
+
                 Err(error) if error.names_no_application() => {
                     tracing::warn!(%error, %app, "Discord knows no application by that id, so nothing is shown until it changes");
                     self.link = Link::Unknown { app };
                     return;
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, waits = ?self.waits, "Discord could not be reached; asking again later");
                     self.link = Link::Closed {
@@ -270,12 +277,15 @@ impl Showing {
         });
         match outcome {
             Ok(()) => {}
+
             Err(Error::Refused { code }) => {
                 tracing::warn!(code, "Discord refused what was playing");
+
                 if let Some(sent) = sent.as_mut() {
                     sent.refusals = sent.refusals.saturating_add(1);
                 }
             }
+
             Err(error) => {
                 tracing::debug!(%error, "the connection to Discord was lost");
                 self.waits = RETRY_AFTER_AT_FIRST;
@@ -293,6 +303,7 @@ impl Showing {
         {
             tracing::debug!(%error, "the presence could not be cleared; Discord clears it as the socket closes");
         }
+
         self.link = Link::Closed { retry_at: None };
     }
 }

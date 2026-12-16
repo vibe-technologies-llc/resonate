@@ -15,7 +15,14 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import org.resonate.android.Pace
+import org.resonate.android.Pacing
+import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.HandedOff
+import org.resonate.android.nativecore.LoopNudge
+import org.resonate.android.nativecore.LoopSide
+import org.resonate.android.nativecore.LoopedPassage
+import org.resonate.android.nativecore.SignalPath
 import org.resonate.android.nativecore.SleepTimer
 import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
@@ -34,6 +41,9 @@ data class Playing(
     val repeat: Repeat,
     val sleep: SleepTimer?,
     val queueIndex: Int,
+    val pace: Pace = Pace.NORMAL,
+    val looped: LoopedPassage? = null,
+    val signalPath: SignalPath? = null,
 ) {
     val active: Boolean
         get() = transport == Transport.PLAYING || transport == Transport.LOADING
@@ -75,6 +85,9 @@ private fun Snapshot.playing() =
             },
         sleep = sleep,
         queueIndex = queueIndex.toInt(),
+        pace = Pacing.of(this),
+        looped = looped,
+        signalPath = signalPath,
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -89,18 +102,23 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
 
     val position: StateFlow<Long> =
         library.place
-            .flatMapLatest { place ->
+            .map { place ->
                 when {
-                    place == null -> flowOf(0L)
-                    !place.moving -> flowOf(place.positionMs)
-                    else ->
-                        flow {
-                            while (true) {
-                                emit(place.now())
-                                delay(POSITION_EVERY_MS)
-                            }
-                        }
+                    place == null -> 0L to false
+                    place.moving -> 0L to true
+                    else -> place.positionMs to false
                 }
+            }
+            .distinctUntilChanged()
+            .flatMapLatest { (still, moving) ->
+                if (!moving) flowOf(still)
+                else
+                    flow {
+                        while (true) {
+                            emit(library.place.value?.now() ?: 0L)
+                            delay(POSITION_EVERY_MS)
+                        }
+                    }
             }
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
@@ -155,6 +173,20 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
     fun repeat(mode: Repeat) = resonate.playback.repeat(mode)
 
     fun volume(value: Float) = resonate.playback.volume(value)
+
+    fun speed(rate: Double) = library.request { it.setSpeed(rate) }
+
+    fun pitchFollowsSpeed(follows: Boolean) = library.request { it.setPitchFollowsSpeed(follows) }
+
+    fun loopFromHere() = library.request { it.setLoopStart(null) }
+
+    fun loopToHere() = library.request { it.setLoopEnd(null) }
+
+    fun nudgeLoop(side: LoopSide, nudge: LoopNudge) = library.request { it.nudgeLoop(side, nudge) }
+
+    fun clearLoop() = library.request { it.clearLoop() }
+
+    fun jumpTo(bookmark: Bookmark) = library.request { it.jumpToBookmark(bookmark.id) }
 
     fun jump(row: Int) = resonate.playback.jump(row)
 

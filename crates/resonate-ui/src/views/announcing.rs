@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use gpui::{Context, Div, SharedString, Stateful, Task, div, prelude::*, px};
+use gpui::{App, Context, Div, Entity, SharedString, Stateful, Task, div, prelude::*, px};
 
 use crate::{
     downloads,
@@ -20,6 +20,7 @@ pub(crate) struct Announcer {
     said: Option<SharedString>,
     serial: u64,
     at: Option<Instant>,
+    again: Option<Task<()>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +46,7 @@ impl Announcer {
             Some(waited) if waited < ANNOUNCED_AT_MOST_EVERY => {
                 Heard::Held(ANNOUNCED_AT_MOST_EVERY - waited)
             }
+
             Some(_) | None => {
                 self.said = Some(line);
                 self.serial += 1;
@@ -56,6 +58,26 @@ impl Announcer {
 
     pub(crate) fn standing(&self) -> Option<(u64, &SharedString)> {
         self.said.as_ref().map(|said| (self.serial, said))
+    }
+
+    pub(crate) fn made_for(cx: &mut Context<RootView>) -> Entity<Self> {
+        let announcer = cx.new(|_| Self::default());
+
+        cx.observe(&announcer, |_, _, cx| cx.notify()).detach();
+        announcer
+    }
+
+    fn hear(&mut self, line: Option<SharedString>, cx: &mut Context<Self>) {
+        if let Heard::Held(wait) = self.hears(line, Instant::now()) {
+            self.again = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(wait).await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            }));
+        }
+    }
+
+    fn hush(&mut self) {
+        self.said = None;
     }
 }
 
@@ -75,9 +97,11 @@ impl RootView {
                 ),
             });
         }
+
         if library.shows_the_lookup() {
             return Some(SharedString::new_static(words::announcing::looking_up()));
         }
+
         if let Some(left) = library.keeps_left() {
             return Some(downloads::keeping_said(left));
         }
@@ -107,21 +131,18 @@ impl RootView {
 
     pub(crate) fn keep_the_announcements(&mut self, cx: &mut Context<Self>) {
         if !listening() {
-            self.announced.said = None;
+            self.announcer.update(cx, |announcer, _| announcer.hush());
             return;
         }
 
         let line = self.progress_said(cx);
-        if let Heard::Held(wait) = self.announced.hears(line, Instant::now()) {
-            self.announcing_again = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(wait).await;
-                this.update(cx, |_, cx| cx.notify()).ok();
-            }));
-        }
+
+        self.announcer
+            .update(cx, |announcer, cx| announcer.hear(line, cx));
     }
 
-    pub(crate) fn announcement(&self) -> Option<Stateful<Div>> {
-        let (serial, said) = self.announced.standing()?;
+    pub(crate) fn announcement(&self, cx: &App) -> Option<Stateful<Div>> {
+        let (serial, said) = self.announcer.read(cx).standing()?;
 
         Some(
             div()
@@ -135,8 +156,6 @@ impl RootView {
         )
     }
 }
-
-pub(crate) type Waking = Option<Task<()>>;
 
 #[cfg(test)]
 mod tests {

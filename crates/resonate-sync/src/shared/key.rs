@@ -69,6 +69,7 @@ impl Access {
             Self::Edit(EditKey::FirstToClaim(key)) => format!("{EDIT_MARK}{}", key.code()),
             Self::Edit(EditKey::Committed(key)) => format!("{EDIT_MARK}{}", spelled(key)),
             Self::View(ViewKey::FirstToClaim(key)) => format!("{VIEW_MARK}{}", key.code()),
+
             Self::View(ViewKey::Committed { secret, commitment }) => {
                 format!("{VIEW_MARK}{}", spelled(&joined(secret, commitment)))
             }
@@ -87,14 +88,17 @@ impl Access {
                 Err(Error::Code(CodeRefused::Length { .. })) => {
                     read_spelled(edit).map(|key| Self::Edit(EditKey::Committed(key)))
                 }
+
                 read => read.map(|key| Self::Edit(EditKey::FirstToClaim(key))),
             };
         }
+
         if let Some(view) = strip_mark(code, VIEW_MARK) {
             return match SyncKey::from_code(view) {
                 Err(Error::Code(CodeRefused::Length { .. })) => {
                     read_spelled(view).map(|key| Self::View(split(&key)))
                 }
+
                 read => read.map(|key| Self::View(ViewKey::FirstToClaim(key))),
             };
         }
@@ -115,6 +119,7 @@ impl Access {
 
                 Ok(Self::View(ViewKey::FirstToClaim(SyncKey::from_bytes(view))))
             }
+
             Self::Edit(EditKey::Committed(edit)) => {
                 let prk = extracted(COMMITTED_SALT, edit);
                 let mut secret = [0; SYNC_KEY_BYTES];
@@ -130,6 +135,7 @@ impl Access {
                     commitment,
                 }))
             }
+
             Self::View(view) => Ok(Self::View(view.clone())),
         }
     }
@@ -139,9 +145,11 @@ impl Access {
             Self::Edit(EditKey::FirstToClaim(edit)) => {
                 Some(written_with(&extracted(DERIVATION_SALT, edit.bytes()))?)
             }
+
             Self::Edit(EditKey::Committed(edit)) => {
                 Some(written_with(&extracted(COMMITTED_SALT, edit))?)
             }
+
             Self::View(_) => None,
         };
         let Self::View(view) = self.viewing()? else {
@@ -155,6 +163,7 @@ impl Access {
                 expand(&prk, SPACE_INFO, &mut space)?;
                 (prk, SpaceId(space))
             }
+
             ViewKey::Committed { secret, commitment } => (
                 extracted(COMMITTED_SALT, secret.bytes()),
                 SpaceId::of_commitment(*commitment),

@@ -53,6 +53,7 @@ impl MobilePlayer {
         for client in self.scrobblers(account) {
             match self.catalog.tell_loves(client.as_ref()) {
                 Ok(said) => told = told.and(said),
+
                 Err(error) => {
                     failure.get_or_insert(error);
                 }
@@ -75,6 +76,7 @@ impl Catalog {
                     Love::Loved => said.loved += 1,
                     Love::TakenBack => said.taken_back += 1,
                 },
+
                 Err(error) if refused_for_good(&error) => {
                     tracing::warn!(
                         recording = %loved.recording,
@@ -84,8 +86,10 @@ impl Catalog {
                     );
                     said.refused += 1;
                 }
+
                 Err(error) => return Err(Error::reference(LookupOp::Love, error)),
             }
+
             self.note_told(service, &loved.recording, *love)?;
         }
         Ok(said)
@@ -198,6 +202,7 @@ mod tests {
                     status,
                 });
             }
+
             self.said.lock().push((
                 loved.recording.to_string(),
                 loved.named.as_ref().map(|named| named.title.clone()),

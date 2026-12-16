@@ -388,6 +388,7 @@ fn kept_answers_laid_out_by_a_later_build_are_refused_and_this_builds_open_again
     let held = again.counted().expect("counted");
 
     drop(again);
+
     {
         let connection = rusqlite::Connection::open(&path).expect("opened");
 

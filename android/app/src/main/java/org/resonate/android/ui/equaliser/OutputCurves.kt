@@ -9,6 +9,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,16 +50,33 @@ class OutputCurvesViewModel(resonate: Resonate) : ViewModel() {
     fun forget(route: OutputRoute) = library.forgetEqualiser(route)
 }
 
+data class OutputCurvesState(val route: OutputRoute?, val bound: List<OutputRoute>)
+
+interface OutputCurvesPresses {
+    fun forgetCurveFor(route: OutputRoute)
+}
+
+private class ModelOutputCurvesPresses(private val model: OutputCurvesViewModel) :
+    OutputCurvesPresses {
+    override fun forgetCurveFor(route: OutputRoute) = model.forget(route)
+}
+
 @Composable
 fun OutputCurvesScreen() {
     val model = resonateViewModel { OutputCurvesViewModel(it) }
     val route by model.route.collectAsStateWithLifecycle()
     val bound by model.bound.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelOutputCurvesPresses(model) }
+    OutputCurvesPage(OutputCurvesState(route, bound), presses)
+}
+
+@Composable
+fun OutputCurvesPage(state: OutputCurvesState, presses: OutputCurvesPresses) {
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
-    val others = keptForOthers(route, bound)
+    val others = keptForOthers(state.route, state.bound)
     val asked = others.firstOrNull { it.id == forgetting }
     Page(stringResource(R.string.equaliser_other_curves)) { padding ->
-        SettingsList(padding, Modifier.testTag("output-curves-list")) {
+        SettingsList(padding) {
             item(key = "note") { Note(stringResource(R.string.equaliser_other_curves_note)) }
             if (others.isEmpty()) {
                 item(key = "none") {
@@ -91,7 +109,7 @@ fun OutputCurvesScreen() {
             title = stringResource(R.string.equaliser_forget_curve_title, asked.name),
             text = stringResource(R.string.equaliser_forget_curve_text),
             confirm = stringResource(R.string.equaliser_forget),
-            onConfirm = { model.forget(asked) },
+            onConfirm = { presses.forgetCurveFor(asked) },
             onDismiss = { forgetting = null },
             icon = Icons.Rounded.DeleteOutline,
             destructive = true,

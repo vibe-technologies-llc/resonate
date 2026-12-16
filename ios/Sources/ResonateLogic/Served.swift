@@ -2,6 +2,15 @@ import Foundation
 import ResonateNative
 
 public enum PlayedInPlace {
+    public static let streamedPrefix = "party:"
+    public static let streamedLyricsKey: UInt64 = 1 << 63
+
+    public static func streamedRow(of uri: String) -> UInt64? {
+        guard uri.hasPrefix(streamedPrefix) else { return nil }
+        let named = uri.dropFirst(streamedPrefix.count)
+        return UInt64(named.prefix { $0 != "." })
+    }
+
     public static let schemes = ["subsonic", "jellyfin", "tidal", "resonate", "hifi-api", "monochrome"]
 
     public static func scheme(of uri: String) -> String? {
@@ -14,7 +23,15 @@ public enum PlayedInPlace {
 extension Track {
     public var isServed: Bool { id == 0 && PlayedInPlace.scheme(of: uri) != nil }
 
-    public var pictureKey: String { isServed ? uri : String(id) }
+    public var isStreamed: Bool { id == 0 && PlayedInPlace.streamedRow(of: uri) != nil }
+
+    public var isUncatalogued: Bool { isServed || isStreamed }
+
+    public var pictureKey: String { isUncatalogued ? uri : String(id) }
+
+    public var lyricsKey: UInt64 {
+        isStreamed ? PlayedInPlace.streamedLyricsKey | artRevision : id
+    }
 }
 
 extension DownloadAccount {
@@ -139,10 +156,14 @@ extension ServedFound {
 
 public func servedSummary(of songs: [ServedSong]) -> String {
     let lengths = songs.compactMap(\.durationMs)
-    guard !lengths.isEmpty else { return said("counted.songs", songs.count) }
-    let minutes = Int(lengths.reduce(0, +) / 60_000)
+    return servedSummary(songs: songs.count, lengthMs: lengths.isEmpty ? nil : lengths.reduce(0, +))
+}
+
+public func servedSummary(songs count: Int, lengthMs: UInt64?) -> String {
+    guard let lengthMs else { return said("counted.songs", count) }
+    let minutes = Int(lengthMs / 60_000)
     let length = minutes >= 60
         ? said("served.length.hours-minutes", minutes / 60, minutes % 60)
         : said("served.length.minutes", minutes)
-    return "\(said("counted.songs", songs.count)) · \(length)"
+    return "\(said("counted.songs", count)) · \(length)"
 }

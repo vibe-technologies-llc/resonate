@@ -106,9 +106,11 @@ fn settled(mut is_there: impl FnMut() -> bool) -> bool {
         if is_there() {
             return true;
         }
+
         if asked.elapsed() >= A_DEVICE_SETTLES_WITHIN {
             return false;
         }
+
         thread::sleep(A_DEVICE_IS_ASKED_AGAIN_AFTER);
     }
 }
@@ -190,9 +192,11 @@ impl Hogged {
         match device.mixes() {
             Some(true) => match device.set_mixing(false) {
                 Ok(()) => restoring.0.mixed = Some(true),
+
                 Err(error) if needs_the_mixer_off(spec.format) => {
                     return Err(unformatted(error));
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, "the device keeps mixing, so its words pass through float");
                 }
@@ -201,12 +205,15 @@ impl Hogged {
             None if needs_the_mixer_off(spec.format) => return Err(Error::FormatRefused),
             None => {}
         }
+
         if !runs_at(device, hz) {
             device.set_nominal_rate(hz).map_err(unformatted)?;
         }
+
         if !settled(|| runs_at(device, hz)) {
             return Err(Error::FormatRefused);
         }
+
         stream.set_physical_format(&format).map_err(unformatted)?;
 
         let took = settled(|| {
@@ -244,6 +251,7 @@ fn ask_for_the_buffer(device: Device, latency: LatencyRequest, hz: f64) {
     let asked = device
         .buffer_frames_allowed()
         .and_then(|allowed| device.set_buffer_frames(allowed.held_to(frames)));
+
     if let Err(error) = asked {
         tracing::debug!(%error, frames, "the device keeps the buffer size it had");
     }
@@ -275,6 +283,7 @@ impl Playing {
                 let device = Device::default_output().map_err(unopened)?;
                 (device.ok_or(Error::NoSink)?, Way::Shared)
             }
+
             Target::Node(node) => {
                 let (way, uid) = device_of(node).ok_or(Error::NoSink)?;
                 (device_of_uid(uid).ok_or(Error::NoSink)?, way)
@@ -383,6 +392,7 @@ mod tests {
     #[test]
     fn only_thirty_two_bits_need_the_mixer_off_to_reach_the_device_whole() {
         assert!(needs_the_mixer_off(SampleFormat::S32));
+
         for format in [SampleFormat::S16, SampleFormat::S24, SampleFormat::F32] {
             assert!(!needs_the_mixer_off(format));
         }

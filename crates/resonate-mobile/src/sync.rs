@@ -21,10 +21,10 @@ use resonate_core::{
 use resonate_engine::Command;
 use resonate_library::Layout;
 use resonate_sync::{
-    Catalog, DeletedEverywhere, Follow, Handoff, Held, HeldMark, HeldShare, LocalListen,
-    LocalPlaylist, LocalPlaylistId, LocalQuery, Me, Nearby, Opened, Platform, QueryBody, Refused,
-    RemoteListen, Resumed, Server, Settings, SongTags, SongsHeldAfter, Standing, Sync, SyncDevice,
-    SyncKey, TransferState,
+    BookmarkBody, Catalog, DeletedEverywhere, Follow, Handoff, Held, HeldMark, HeldShare,
+    LocalBookmark, LocalBookmarkId, LocalListen, LocalPlaylist, LocalPlaylistId, LocalQuery, Me,
+    Nearby, Opened, Platform, QueryBody, Refused, RemoteListen, Resumed, Server, Settings,
+    SongTags, SongsHeldAfter, Standing, Sync, SyncDevice, SyncKey, TransferState,
     shared::{Shared, SharedSettings},
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -44,12 +44,15 @@ use crate::{
 };
 
 mod answers;
+mod bookmarks;
 mod certificate;
 mod consulted;
 mod copied;
 
 pub(crate) use self::consulted::Layers;
 mod driving;
+#[cfg(test)]
+pub(crate) use self::driving::sync_control_offered;
 mod everywhere;
 mod holding;
 mod pairing;
@@ -496,6 +499,7 @@ impl MobilePlayer {
     pub fn sync_network(&self, unmetered: bool) {
         self.syncing.unmetered.store(unmetered, Ordering::Release);
         self.syncing.copied.wake();
+
         if let Some(running) = self.syncing.running.lock().as_ref() {
             running
                 .sync
@@ -532,6 +536,7 @@ impl MobilePlayer {
             match self.held_already(&song, &indexed) {
                 Ok(Some(track)) => self.settled(&song, track),
                 Ok(None) => still.push(song.received),
+
                 Err(error) => {
                     tracing::debug!(%error, "a waiting song could not be looked for among the songs held");
                     still.push(song.received);
@@ -728,6 +733,7 @@ impl MobilePlayer {
         };
         match running.sync.layouts() {
             Ok(layouts) => layouts.into_iter().map(|note| note.layout).collect(),
+
             Err(error) => {
                 tracing::debug!(%error, "the layouts other devices file by went unread");
                 Vec::new()
@@ -784,6 +790,7 @@ impl MobilePlayer {
         if let Err(error) = holding::swept(&self.catalog, &self.syncing.holding()) {
             tracing::warn!(%error, "the songs received from other devices could not be swept");
         }
+
         *self.syncing.resolving.lock() = Some(Arc::clone(&catalog));
         *self.syncing.server.lock() = (!config.nearby_only).then(|| config.server.clone());
 
@@ -808,9 +815,11 @@ impl MobilePlayer {
             Sync::start(settings, catalog).map_err(|source| Error::sync(SyncOp::Start, source))?;
 
         self.catalog.on_move(Some(sync.notifier()));
+
         if let Some(driven) = self.driven() {
             sync.control_with(Arc::new(driven), config.control.into());
         }
+
         sync.consult_with(consulted::ConsultedHere::of(
             Arc::clone(&self.syncing.copied.mirrored),
             self.syncing.kept(),
@@ -916,18 +925,22 @@ impl MobilePlayer {
 
         {
             let connection = self.catalog.0.lock();
+
             for key in &keys {
                 held.extend(received_under(&connection, key, false).map_err(read_error)?);
             }
         }
+
         if let Some(file) = waiting.file {
             held.extend(the_same_file(&self.catalog, &self.sources, file).unwrap_or_default());
         }
+
         held.extend(
             indexed
                 .visible
                 .resolved(&recording_of(&waiting.received.song)),
         );
+
         for id in held {
             if not_gone(&self.catalog, &self.sources, id).map_err(read_error)? {
                 return Ok(Some(id));
@@ -982,6 +995,7 @@ impl MobilePlayer {
                 .and_then(|()| transaction.commit())
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         holding::let_go(&self.catalog, &self.syncing.holding(), &waiting.path);
         Ok(())
     }
@@ -1034,6 +1048,7 @@ impl MobilePlayer {
                 .and_then(|()| transaction.commit())
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         holding::let_go(&self.catalog, &self.syncing.holding(), path);
         Ok(())
     }
@@ -1054,6 +1069,7 @@ impl MobilePlayer {
         {
             let connection = self.catalog.0.lock();
             let indexed = Indexed::read(&connection).map_err(read_error)?;
+
             for (row, recording) in handoff.rows.iter().enumerate().skip(first) {
                 if let Some(id) =
                     held_strictly(&indexed, &connection, recording).map_err(read_error)?
@@ -1063,6 +1079,7 @@ impl MobilePlayer {
                 }
             }
         }
+
         if tracks.is_empty() {
             return Err(Error::NothingHandedOff);
         }
@@ -1135,12 +1152,15 @@ impl DocumentCatalog {
         for id in indexed.visible.resolved(recording) {
             add(Found::Visible(id));
         }
+
         for id in received_as(&connection, recording, false).map_err(unavailable)? {
             add(Found::Visible(id));
         }
+
         for id in indexed.withdrawn.resolved(recording) {
             add(Found::Withdrawn(id));
         }
+
         for id in received_as(&connection, recording, true).map_err(unavailable)? {
             add(Found::Withdrawn(id));
         }
@@ -1176,6 +1196,7 @@ impl DocumentCatalog {
         };
         let media = match self.sources.open(&at) {
             Ok(media) => media,
+
             Err(error) => {
                 tracing::debug!(%error, "a song asked for by another device could not be opened");
                 return Ok(None);
@@ -1310,6 +1331,7 @@ impl Catalog for DocumentCatalog {
         };
         let id = match held {
             Some(id) => id,
+
             None => {
                 let named = a_free_name(&transaction, name, None).map_err(unavailable)?;
 
@@ -1431,6 +1453,7 @@ impl Catalog for DocumentCatalog {
 
         let id = match held {
             Some(id) => id,
+
             None => {
                 let named = a_free_name(&transaction, &body.name, None).map_err(unavailable)?;
 
@@ -1468,6 +1491,26 @@ impl Catalog for DocumentCatalog {
                 ..body.clone()
             },
         })
+    }
+
+    fn bookmarks(&self) -> Answered<Vec<LocalBookmark>> {
+        self.bookmarks_kept()
+    }
+
+    fn take_bookmark(&self, body: &BookmarkBody) -> Answered<Option<LocalBookmark>> {
+        self.bookmark_taken(body)
+    }
+
+    fn rename_bookmark(&self, at: LocalBookmarkId, name: Option<&str>) -> Answered<()> {
+        self.bookmark_renamed(at, name)
+    }
+
+    fn forget_bookmark(&self, at: LocalBookmarkId) -> Answered<()> {
+        self.bookmark_forgotten(at)
+    }
+
+    fn song_stands(&self, song: i64) -> Answered<bool> {
+        self.document_stands(song)
     }
 
     fn favourites(&self) -> Answered<Vec<Recording>> {
@@ -1545,6 +1588,7 @@ impl Catalog for DocumentCatalog {
             if newest && began > settled_before {
                 break;
             }
+
             listens.push(LocalListen {
                 id: id as u64,
                 recording,
@@ -1632,6 +1676,7 @@ impl Catalog for DocumentCatalog {
         for found in self.candidates(recording)? {
             match found {
                 Found::Withdrawn(_) => return Ok(true),
+
                 Found::Visible(id) => {
                     if self.not_gone(id)? {
                         return Ok(true);
@@ -1762,6 +1807,7 @@ impl Catalog for DocumentCatalog {
         if !AUDIO_EXTENSIONS.contains(&extension.as_str()) {
             return Err(Refused::Unwritable);
         }
+
         if self.holds(recording)? {
             let _ = fs::remove_file(staged);
 
@@ -1779,6 +1825,7 @@ impl Catalog for DocumentCatalog {
 
         learnt.extend(self.studies_to_share(mark, most)?);
         learnt.extend(self.band_peaks_to_share(mark, most)?);
+        learnt.extend(self.feel_to_share(mark, most)?);
         learnt.sort_by_key(|learnt| (learnt.at, learnt.id));
         learnt.truncate(most);
         Ok(learnt)
@@ -1794,6 +1841,7 @@ impl Catalog for DocumentCatalog {
             Answer::Lyrics(lyrics) => self.take_lyrics(recording, lyrics),
             Answer::Study(study) => self.take_study(study),
             Answer::BandPeaks(peaks) => self.take_band_peaks(peaks),
+            Answer::Feel(feel) => self.take_feel(feel),
             Answer::Release(_) => Ok(true),
         }
     }
@@ -2007,6 +2055,7 @@ fn a_free_name(
         if holder.is_none_or(|holder| Some(holder) == keeping) {
             return Ok(candidate);
         }
+
         nth += 1;
     }
 }
@@ -2084,6 +2133,7 @@ fn not_gone(catalog: &catalog::Catalog, sources: &Sources, id: u64) -> rusqlite:
     match sources.open(&at) {
         Ok(_) => Ok(true),
         Err(error) if is_vanished(&error) => Ok(false),
+
         Err(error) => {
             tracing::debug!(%error, "a song held here is out of reach for now and counts as held");
             Ok(true)
@@ -2145,6 +2195,7 @@ fn bytes_alike(mut held: impl Read, mut received: impl Read) -> io::Result<bool>
         if filled(&mut received, &mut theirs)? != read || ours[..read] != theirs[..read] {
             return Ok(false);
         }
+
         if read == 0 {
             return Ok(true);
         }
@@ -2549,9 +2600,25 @@ mod tests {
             Some("artist:solvi")
         );
         assert_eq!(
-            documents.write_query(None, &body("Later", u8::MAX)),
+            documents.write_query(
+                None,
+                &QueryBody {
+                    reading: u8::MAX,
+                    ..body("Unread", 2)
+                }
+            ),
             Err(Refused::Unwritable)
         );
+
+        let later = documents
+            .write_query(None, &body("Later", u8::MAX))
+            .expect("an order a later build added is written");
+
+        assert_eq!(later.body, body("Later", u8::MAX));
+        assert!(documents.queries().expect("the queries").contains(&later));
+
+        documents.remove_playlist(later.at).expect("removed");
+
         assert_ne!(
             documents
                 .write_playlist(Some(written.at), "Mix (2)", &[])
@@ -2601,6 +2668,7 @@ mod tests {
                     order: SearchOrder::Plays,
                     descending: true,
                     rows: Some(25),
+                    kept_order: None,
                 },
             )
             .expect("revised");
@@ -3267,6 +3335,7 @@ mod tests {
             let path = within
                 .iter()
                 .fold(root.to_path_buf(), |at, part| at.join(part));
+
             for entry in fs::read_dir(path).expect("a folder").flatten() {
                 if entry.path().is_dir()
                     && let Ok(name) = entry.file_name().into_string()
@@ -4450,6 +4519,7 @@ mod tests {
                 name: "Kitchen".into(),
                 route: String::new(),
                 volume: resonate_core::Volume::MAX,
+                speed: resonate_core::PlaybackSpeed::NORMAL,
                 renderer: None,
             })
             .expect("a kept zone");

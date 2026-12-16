@@ -1,8 +1,8 @@
-moving-reaching = Faites glisser une rangée vers l’endroit où elle devrait jouer. Atteindre une rangée — { $reach-above } ou { $reach-below }. Atteindre plus d’entre eux — { $widen-above } ou { $widen-below }
-moving-further = Pour aller plus loin — { $reach-first }, { $reach-last }, { $reach-page-above } ou { $reach-page-below }. Pour atteindre chaque ligne — { $reach-everything }
-moving-acting = Déplacez ce qui est atteint — { $raise-row } ou { $lower-row }. Jouez-le — { $play-reached }. Enlevez-le — { $drop-reached }. Ouvrez son menu — menu ou { $open-menu }.
+moving-reaching = Faites glisser une ligne là où elle doit être lue. Sélectionner une ligne — { $reach-above } ou { $reach-below }. En sélectionner davantage — { $widen-above } ou { $widen-below }
+moving-further = Aller plus loin — { $reach-first }, { $reach-last }, { $reach-page-above } ou { $reach-page-below }. Sélectionner toutes les lignes — { $reach-everything }
+moving-acting = Déplacer la sélection — { $raise-row } ou { $lower-row }. La lire — { $play-reached }. La retirer — { $drop-reached }. Ouvrir son menu — menu ou { $open-menu }. Sélectionner toutes les lignes intermédiaires — Maj+clic
 moving-hint = { $reaching }. { $further }. { $acting }
-one-place-sooner = Jouer ce qui est atteint plus tôt — { $keys }
-one-place-later = Jouer ce qui est atteint plus tard — { $keys }
-titled-and-more = { $title } et { $more } plus
-and-more = et { $more } plus
+one-place-sooner = Avancer la sélection d’une place — { $keys }
+one-place-later = Reculer la sélection d’une place — { $keys }
+titled-and-more = { $title } et { $more } de plus
+and-more = et { $more } de plus

@@ -17,14 +17,14 @@ fun PlayerViewModel.skipBy(deltaMs: Long, durationMs: Long) {
     seek((position.value + deltaMs).coerceIn(0L, durationMs))
 }
 
-fun PlayerViewModel.skipActions(words: Words, durationMs: Long): List<CustomAccessibilityAction> =
+fun skipActions(words: Words, skipBy: (Long) -> Unit): List<CustomAccessibilityAction> =
     listOf(
         CustomAccessibilityAction(words.string(R.string.player_back_ten_seconds)) {
-            skipBy(-SKIP_MS, durationMs)
+            skipBy(-SKIP_MS)
             true
         },
         CustomAccessibilityAction(words.string(R.string.player_forward_ten_seconds)) {
-            skipBy(SKIP_MS, durationMs)
+            skipBy(SKIP_MS)
             true
         },
     )

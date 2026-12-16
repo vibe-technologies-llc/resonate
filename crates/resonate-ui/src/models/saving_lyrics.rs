@@ -62,6 +62,7 @@ fn saved(library: &Library, id: TrackId, standing: Standing) -> Saved {
     let track = match library.track(id) {
         Ok(Some(track)) => track,
         Ok(None) => return Saved::NotAFileOfItsOwn,
+
         Err(error) => {
             tracing::warn!(%error, track = id.get(), "a song whose lyrics were to be saved went unread");
             return Saved::Unwritten;
@@ -72,6 +73,7 @@ fn saved(library: &Library, id: TrackId, standing: Standing) -> Saved {
     };
     let sung = match library.kept_lyrics(&track.location, None) {
         Ok(kept) => kept.and_then(|kept| kept.sung),
+
         Err(error) => {
             tracing::warn!(%error, track = id.get(), "the lyrics kept for a song went unread");
             return Saved::Unwritten;
@@ -90,6 +92,7 @@ fn saved(library: &Library, id: TrackId, standing: Standing) -> Saved {
         Ok(Beside::AlreadySaid(_)) => Saved::AlreadySaid,
         Err(resonate_lyrics::Error::SidecarStands { .. }) => Saved::Stands,
         Err(resonate_lyrics::Error::SidecarOutranked { .. }) => Saved::Outranked,
+
         Err(error) => {
             tracing::warn!(%error, track = id.get(), "a song's lyrics could not be saved beside it");
             Saved::Unwritten
@@ -129,18 +132,23 @@ impl SavedLyrics {
         if self.written > 0 {
             parts.push(words::saving_lyrics::written(self.written));
         }
+
         if self.already > 0 {
             parts.push(words::saving_lyrics::already_beside(self.already));
         }
+
         if self.stood > 0 {
             parts.push(words::saving_lyrics::left_alone(self.stood));
         }
+
         if self.outranked > 0 {
             parts.push(words::saving_lyrics::outranked(self.outranked));
         }
+
         if self.unkept > 0 {
             parts.push(words::saving_lyrics::none_kept(self.unkept));
         }
+
         if self.apart > 0 {
             parts.push(words::saving_lyrics::no_file_of_its_own(self.apart));
         }

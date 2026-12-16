@@ -72,6 +72,7 @@ pub(crate) fn relay() -> (Sending, Receiving) {
 impl Sending {
     pub(crate) fn feed(&mut self, piece: &[f32]) {
         self.gathering.hold(piece);
+
         if self.gathering.samples.len() >= SAMPLES_A_HANDOFF {
             self.send();
         }
@@ -80,6 +81,7 @@ impl Sending {
     fn send(&mut self) {
         let next = self.spent.try_recv().unwrap_or_default();
         let full = mem::replace(&mut self.gathering, next);
+
         if self.onward.send(full).is_err() {
             self.gathering = Handoff::default();
         }
@@ -131,6 +133,7 @@ mod tests {
             for piece in pieces() {
                 sending.feed(&piece);
             }
+
             drop(sending);
             hearing.join().expect("a thread");
         });

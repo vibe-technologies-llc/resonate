@@ -24,12 +24,14 @@ pub(crate) fn forget(library: &Library, named: &[PathBuf]) -> Result<()> {
     for argument in named {
         match forgotten(library, argument)? {
             Forgotten::Root => said!("{}", words::main::forgot(argument.display().to_string())),
+
             Forgotten::Delivered(delivered) => {
                 said!(
                     "{}",
                     words::main::forgot_delivered(delivered.display().to_string())
                 );
             }
+
             Forgotten::Gone(tracks) => {
                 said!(
                     "{}",
@@ -40,6 +42,7 @@ pub(crate) fn forget(library: &Library, named: &[PathBuf]) -> Result<()> {
                     .said()
                 );
             }
+
             Forgotten::Nothing => said!(
                 "{}",
                 words::main::forgot_nothing(argument.display().to_string())

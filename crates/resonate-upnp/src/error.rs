@@ -50,9 +50,11 @@ impl Action {
             Self::Play => Operation::Start,
             Self::Pause => Operation::Pause,
             Self::Stop => Operation::Close,
+
             Self::GetPositionInfo | Self::GetTransportInfo | Self::Browse | Self::Search => {
                 Operation::Connect
             }
+
             Self::GetVolume
             | Self::Volume
             | Self::Characteristics

@@ -2,13 +2,14 @@ use std::{borrow::Cow, cell::Cell, rc::Rc, time::SystemTime};
 
 use gpui::{
     AnyElement, Bounds, Canvas, Context, Div, FontWeight, Pixels, Point, ScrollHandle,
-    SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rgb,
+    SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rems,
+    rgb,
 };
-use resonate_core::{AppliedGain, Decibels, Frames, SampleRate};
+use resonate_core::{AppliedGain, ChannelLayout, Decibels, Feel, Frames, SampleRate};
 use resonate_engine::{
     BitRate, BoxLayout, Codec, Container, Faststart, MediaInfo, OutputMode, OutputStatus,
-    PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, StreamDigest, TagSet,
-    TopLevelBox, WINDOW, Words,
+    PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, Stage, Stages, StreamDigest,
+    TagSet, TopLevelBox, WINDOW, Words,
 };
 
 use crate::{
@@ -16,7 +17,7 @@ use crate::{
     icons::Icon,
     theme,
     views::{
-        kit::{self, EndsInAnEllipsis, Tone},
+        kit::{self, EndsInAnEllipsis, Reading as _, Tone},
         plot,
         root::RootView,
         scrollbar::Scrollbars,
@@ -58,6 +59,11 @@ pub(crate) struct InspectorPane {
 }
 
 impl InspectorPane {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("inspector", self.scroll.clone())]
+    }
+
     fn toggle_the_graph(&mut self, cx: &mut Context<Self>) {
         self.graphing = !self.graphing;
         cx.notify();
@@ -121,7 +127,12 @@ impl RootView {
         let scroll = self.inspector.read(cx).scroll.clone();
         let state = model.state().clone();
 
-        let heard = self.playing(&state, Some(&digest), cx).heard;
+        let playing = self.playing(&state, Some(&digest), cx);
+        let heard = playing.heard;
+        let felt = playing.track.map(|track| {
+            self.library
+                .update(cx, |library, cx| library.feel_of(track, cx))
+        });
         let heading = self.inspected(&state, &digest, cx);
 
         let mut column = div()
@@ -149,7 +160,9 @@ impl RootView {
                 digest.replay_gain,
                 &digest.info.tags.heard_gain(),
             ))
-            .child(heard_card(heard.as_ref()));
+            .child(heard_card(heard.as_ref()))
+            .children(felt.map(feel_card));
+
         if let Some(layout) = digest.layout.as_ref() {
             column = column.child(container(layout));
         }
@@ -157,6 +170,7 @@ impl RootView {
         let carried = self.player.update(cx, |model, _| model.carried_lines());
         let pane = div()
             .id("inspector")
+            .debug_selector(|| "inspector".to_owned())
             .flex()
             .flex_col()
             .flex_1()
@@ -210,6 +224,13 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
             ),
         },
     );
+    let remix = output.and_then(|output| {
+        remix_said(
+            output.stages,
+            info.spec.channels,
+            output.negotiated.channels,
+        )
+    });
     let gain = match (digest.replay_gain.gain, digest.replay_gain.is_capped()) {
         (None, false) => words::inspector::no_gain().to_owned(),
         _ => words::inspector::gain(format::applied(digest.replay_gain)),
@@ -232,8 +253,9 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
                 words::inspector::processing(),
                 processing,
                 theme::text(),
-                done_to
+                remix
                     .into_iter()
+                    .chain(done_to)
                     .chain([gain, replay_gain_said(digest.replay_gain_mode).to_owned()])
                     .collect(),
             )
@@ -253,6 +275,24 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
             .into_any_element(),
         ],
     )
+}
+
+fn remix_said(stages: Stages, from: ChannelLayout, to: ChannelLayout) -> Option<String> {
+    stages
+        .runs(Stage::Remix)
+        .then(|| match stages.folded_through() {
+            Some(folded) => words::inspector::RemixedThrough {
+                from: from.to_string(),
+                folded: folded.to_string(),
+                to: to.to_string(),
+            }
+            .said(),
+            None => words::inspector::Remixed {
+                from: from.to_string(),
+                to: to.to_string(),
+            }
+            .said(),
+        })
 }
 
 fn stage(label: &'static str, figure: String, colour: u32, lines: Vec<String>) -> Div {
@@ -370,6 +410,43 @@ fn heard_card(heard: Option<&Heard>) -> Div {
             (
                 words::inspector::added(),
                 Some(format::since(heard.added, now)),
+            ),
+        ],
+    )
+}
+
+fn feel_card(felt: Option<Feel>) -> Div {
+    let Some(feel) = felt else {
+        return fields(
+            summary(words::inspector::feel()),
+            vec![(
+                words::inspector::tempo(),
+                Some(words::inspector::not_measured_yet()),
+            )],
+        );
+    };
+
+    fields(
+        summary(words::inspector::feel()),
+        vec![
+            (
+                words::inspector::tempo(),
+                feel.tempo.map(|tempo| tempo.said()),
+            ),
+            (
+                words::inspector::musical_key(),
+                feel.key.map(|heard| {
+                    words::inspector::KeyHeard {
+                        camelot: heard.key.camelot().to_string(),
+                        key: heard.key.said(),
+                        sure: heard.confidence_said(),
+                    }
+                    .said()
+                }),
+            ),
+            (
+                words::inspector::energy(),
+                feel.energy.map(|energy| energy.said()),
             ),
         ],
     )
@@ -589,7 +666,7 @@ fn graph(digest: &StreamDigest, series: &[BitRate]) -> Div {
         )
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .justify_between()
                 .child(kit::figure(format::clock(digest.profiled_from, rate)))
                 .child(kit::figure(
@@ -669,7 +746,7 @@ fn container(layout: &BoxLayout) -> Div {
 
 fn atom(entry: TopLevelBox) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .py_1()
@@ -735,6 +812,7 @@ fn tags<'a>(set: &'a TagSet, carried: Option<usize>) -> Div {
             set.beats_per_minute
                 .map(|beats| Cow::Owned(said::beats_per_minute(beats))),
         ),
+        (said::musical_key(), borrowed(&set.initial_key)),
         (said::copyright(), borrowed(&set.copyright)),
         (said::encoder(), borrowed(&set.encoder)),
         (said::comment(), borrowed(&set.comment)),
@@ -787,7 +865,7 @@ fn part() -> Div {
         .flex()
         .flex_col()
         .min_w(px(0.0))
-        .pl(px(PART_MARGIN))
+        .start_padding(px(PART_MARGIN))
         .py_3()
         .border_t_1()
         .border_color(rgb(theme::border()))
@@ -796,14 +874,14 @@ fn part() -> Div {
 fn margin() -> Div {
     div()
         .absolute()
-        .left_0()
+        .inset_at_the_start(px(0.0))
         .top(px(A_PART_IS_NAMED_BESIDE_ITS_FIRST_ROW))
         .w(px(PART_MARGIN))
         .flex()
         .flex_col()
-        .items_start()
+        .items_at_the_start()
         .gap_1()
-        .pr_4()
+        .end_padding(rems(1.0))
 }
 
 pub(crate) fn beside(cards: Vec<AnyElement>) -> Div {
@@ -818,7 +896,12 @@ pub(crate) fn beside(cards: Vec<AnyElement>) -> Div {
         }
     }
 
-    div().flex().flex_wrap().gap_3().child(left).child(right)
+    div()
+        .flex_in_reading_order()
+        .flex_wrap()
+        .gap_3()
+        .child(left)
+        .child(right)
 }
 
 fn column() -> Div {
@@ -848,7 +931,7 @@ pub(crate) fn fields<'a, Told: Into<Cow<'a, str>>>(
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(words::inspector::nothing_declared()),
+                .child(kit::paragraph(words::inspector::nothing_declared())),
         );
     }
 
@@ -868,7 +951,7 @@ fn property(name: &'static str, value: SharedString, ruled: bool) -> Div {
     };
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_between()
         .gap_4()
@@ -958,8 +1041,16 @@ mod tests {
     use std::sync::Arc;
 
     use gpui::TestAppContext;
+    use resonate_core::{
+        AppliedGain, ChannelFold, ChannelLayout, SampleFormat, SampleRate, StreamSpec,
+    };
+    use resonate_engine::{
+        Decoded, EngineConfig, NodeName, SinkFormats, SinkId, SinkInfo, Stages, Words as SinkWords,
+        plan_output,
+    };
     use resonate_library::Library;
 
+    use super::remix_said;
     use crate::{
         Pane,
         driven::{Driven, Folder},
@@ -1002,5 +1093,71 @@ mod tests {
         assert!(measured > gpui::px(0.0));
         assert!(closed_at_first);
         assert!(still_open);
+    }
+
+    fn a_dac() -> SinkInfo {
+        SinkInfo {
+            id: SinkId::new(1),
+            name: NodeName::new("alsa_output.dac"),
+            aliases: Vec::new(),
+            description: "DAC".to_owned(),
+            is_default: true,
+            is_hardware: true,
+            port: None,
+            profile: None,
+            formats: vec![SinkFormats {
+                format: SampleFormat::S16,
+                words: SinkWords::offered_for(SampleFormat::S16),
+                rates: vec![SampleRate::HZ_44100],
+                channels: vec![ChannelLayout::Stereo],
+            }],
+            allowed_rates: vec![SampleRate::HZ_44100],
+            current_rate: Some(SampleRate::HZ_44100),
+        }
+    }
+
+    fn stages_of(source: ChannelLayout, fold: ChannelFold) -> Stages {
+        let config = EngineConfig {
+            channel_fold: fold,
+            ..EngineConfig::default()
+        };
+        let spec = StreamSpec::new(SampleRate::HZ_44100, source, SampleFormat::S16);
+
+        Stages::of(&plan_output(
+            Decoded::samples(spec),
+            &a_dac(),
+            &config,
+            AppliedGain::default(),
+        ))
+    }
+
+    #[test]
+    fn a_remix_is_said_from_the_source_layout_to_the_stream_and_a_fold_names_the_layout_between() {
+        let through_mono = stages_of(ChannelLayout::Stereo, ChannelFold::Mono);
+        let direct = stages_of(ChannelLayout::Surround51, ChannelFold::Stereo);
+        let none = stages_of(ChannelLayout::Stereo, ChannelFold::Stereo);
+
+        let folded = remix_said(through_mono, ChannelLayout::Stereo, ChannelLayout::Stereo);
+        let plain = remix_said(direct, ChannelLayout::Surround51, ChannelLayout::Stereo);
+        let absent = remix_said(none, ChannelLayout::Stereo, ChannelLayout::Stereo);
+
+        assert_eq!(
+            folded,
+            Some(format!(
+                "{} to {} to {}",
+                ChannelLayout::Stereo,
+                ChannelLayout::Mono,
+                ChannelLayout::Stereo
+            ))
+        );
+        assert_eq!(
+            plain,
+            Some(format!(
+                "{} to {}",
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
+        );
+        assert_eq!(absent, None);
     }
 }

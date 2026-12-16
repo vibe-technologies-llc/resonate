@@ -97,6 +97,7 @@ fn sent_counting(
                 suffixes.0.insert(key, discriminator + 1);
                 return Ok(attempts);
             }
+
             Moved::NameTaken => discriminator += 1,
         }
     }
@@ -120,9 +121,11 @@ fn moved_in(
 
     let mut written = match OpenOptions::new().write(true).create_new(true).open(&info) {
         Ok(written) => written,
+
         Err(source) if source.kind() == io::ErrorKind::AlreadyExists => {
             return Ok(Moved::NameTaken);
         }
+
         Err(source) => return Err(trash_fault(TrashOp::Record, &info, source)),
     };
 
@@ -142,10 +145,12 @@ fn moved_in(
 
     match unreplacing::renamed_over_nothing(file, &landing) {
         Ok(()) => {}
+
         Err(source) if source.kind() == io::ErrorKind::AlreadyExists => {
             drop(fs::remove_file(&info));
             return Ok(Moved::NameTaken);
         }
+
         Err(source) => {
             drop(fs::remove_file(&info));
             return Err(trash_fault(TrashOp::Rename, file, source));
@@ -181,6 +186,7 @@ fn bin_for(file: &Path, device: u64, data_home: Option<&Path>) -> Result<Bin> {
         let trash = home.join(TRASH_FOLDER);
         let bin = made(&trash)?;
         let on_the_same_disc = fs::metadata(&bin.files).is_ok_and(|held| held.dev() == device);
+
         if on_the_same_disc {
             return Ok(bin);
         }
@@ -223,6 +229,7 @@ fn mount_point_of(file: &Path, device: u64) -> Option<PathBuf> {
         if fs::metadata(up).ok()?.dev() != device {
             break;
         }
+
         top = up;
     }
     Some(top.to_path_buf())

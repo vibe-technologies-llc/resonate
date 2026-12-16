@@ -11,7 +11,7 @@ use gpui::{
 };
 use resonate_core::ScrollbarMode;
 
-use crate::{app::ResonateApp, theme};
+use crate::{app::ResonateApp, settling, theme, views::kit::Reading as _};
 
 pub(crate) const SHELF_INSET: f32 = 24.0;
 const TRACK_BREADTH: f32 = 12.0;
@@ -116,6 +116,7 @@ impl Target {
             Axis::Vertical => offset.y = reached,
             Axis::Horizontal => offset.x = reached,
         }
+
         handle.set_offset(offset);
     }
 }
@@ -215,6 +216,7 @@ impl Scrollbars {
             ScrollbarMode::Shown | ScrollbarMode::AutoHidden => {
                 bar(element, id, axis, target, shown)
             }
+
             ScrollbarMode::Hidden => div().id(element).absolute(),
         }
     }
@@ -308,21 +310,35 @@ fn scrolled_presence(target: &Target, window: &mut Window, cx: &App) -> f32 {
     let offset = target.handle().offset();
     let now = Instant::now();
 
-    let (presence, fresh) = window.with_global_id(LAST_SCROLLED.into(), |global, window| {
+    let (presence, fresh, until) = window.with_global_id(LAST_SCROLLED.into(), |global, window| {
         window.with_element_state(global, |held: Option<Scrolled>, _| {
             let scrolled = Scrolled::seen(held, offset, now);
             let fresh = scrolled.at == Some(now);
-            (
-                (scrolled.presence(now, cx.reduce_motion()), fresh),
-                scrolled,
-            )
+            let reduced = cx.reduce_motion();
+
+            let until = scrolled.at.and_then(|at| {
+                if reduced {
+                    scrolled
+                        .shown_until_it_would_leave(now)
+                        .then_some(at + SCROLLED_LINGERS - THUMB_LEAVES_OVER)
+                } else {
+                    scrolled.lately(now).then_some(at + SCROLLED_LINGERS)
+                }
+            });
+            ((scrolled.presence(now, reduced), fresh, until), scrolled)
         })
     });
+
+    if let Some(until) = until {
+        settling::scrollbar_lingering_until(until);
+    }
 
     if fresh {
         hide_once_it_settles(window, cx);
     }
+
     if presence > 0.0 && presence < 1.0 && !cx.reduce_motion() {
+        settling::scrollbar_fading();
         window.request_animation_frame();
     }
 
@@ -335,6 +351,7 @@ fn hide_once_it_settles(window: &Window, cx: &App) {
             cx.background_executor()
                 .timer(SCROLLED_LINGERS - THUMB_LEAVES_OVER)
                 .await;
+
             if cx.update(|window, _| window.refresh()).is_err() {
                 tracing::debug!("the window a scrollbar was waiting to hide has gone");
             }
@@ -350,10 +367,13 @@ fn bar(
     shown: Shown,
 ) -> Stateful<Div> {
     let track: Rc<Cell<Bounds<Pixels>>> = Rc::default();
-    let placed = div().id(element).absolute().bottom_0().right_0();
+    let placed = div().id(element).absolute().bottom_0();
     let placed = match axis {
-        Axis::Vertical => placed.top_0().w(px(TRACK_BREADTH)),
-        Axis::Horizontal => placed.left_0().h(px(TRACK_BREADTH)),
+        Axis::Vertical => placed
+            .top_0()
+            .inset_at_the_end(px(0.0))
+            .w(px(TRACK_BREADTH)),
+        Axis::Horizontal => placed.left_0().right_0().h(px(TRACK_BREADTH)),
     };
 
     placed
@@ -366,6 +386,7 @@ fn bar(
                 let track = track.get();
                 let length = axis.length(track.size);
                 let at = axis.along(event.position) - axis.along(track.origin);
+
                 if let Some(thumb) = target.thumb(axis, length)
                     && !thumb.holds(at)
                 {

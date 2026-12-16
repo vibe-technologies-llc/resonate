@@ -72,6 +72,7 @@ pub fn spliced(local: &[Recording], synced: &[Synced<'_>]) -> Vec<Recording> {
                 placed.push((synced[at].recording.clone(), Some(at)));
                 placed.extend(following[at].iter().map(|held| ((*held).clone(), None)));
             }
+
             None => placed.push((recording.clone(), None)),
         }
     }
@@ -89,6 +90,7 @@ pub fn spliced(local: &[Recording], synced: &[Synced<'_>]) -> Vec<Recording> {
             .iter()
             .position(|(_, from)| from.is_some())
             .map_or(placed.len(), |offset| after + offset);
+
         for (offset, recording) in held.iter().enumerate() {
             placed.insert(after + offset, ((*recording).clone(), None));
         }
@@ -105,20 +107,25 @@ pub fn query_digest(body: &QueryBody) -> [u8; DIGEST_BYTES] {
     let mut writer = Writer::new();
 
     writer.text(&body.name);
+
     match &body.text {
         Some(text) => {
             writer.flag(true);
             writer.text(text);
         }
+
         None => writer.flag(false),
     }
+
     writer.byte(body.sort);
     writer.byte(body.reading);
+
     match body.rows {
         Some(rows) => {
             writer.flag(true);
             writer.number(u64::from(rows));
         }
+
         None => writer.flag(false),
     }
 
@@ -134,12 +141,14 @@ pub fn projection_digest(name: &str, entries: &[Option<Recording>]) -> [u8; DIGE
 
     writer.text(name);
     writer.length(entries.len());
+
     for entry in entries {
         match entry {
             Some(recording) => {
                 writer.flag(true);
                 writer.recording(recording);
             }
+
             None => writer.flag(false),
         }
     }

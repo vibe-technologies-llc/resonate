@@ -197,6 +197,7 @@ impl CueFile {
         if first.kind != CueTrackKind::Audio {
             return;
         }
+
         first.lead_in = None;
         first.start = match first.start {
             CueStart::Written(_) => CueStart::Written(CueStamp::default()),
@@ -466,6 +467,7 @@ impl Naming {
         if named == file {
             return Some(Self::Exactly);
         }
+
         if folded(named) == folded(file) {
             return Some(Self::ByCase);
         }
@@ -525,6 +527,7 @@ pub fn the_best_named<T>(candidates: impl IntoIterator<Item = (T, Option<Naming>
         match &best {
             Some((held, _)) if naming < *held => {}
             Some((held, _)) if naming == *held => tied = true,
+
             _ => {
                 best = Some((naming, candidate));
                 tied = false;
@@ -613,9 +616,11 @@ fn the_run_on_the_file_line(sheet: &[u8], named: &[u8], encoding: TextEncoding) 
         if &sheet[at..at + named.len()] != named || !follows_a_file_command(sheet, at, encoding) {
             continue;
         }
+
         if found.is_some() {
             return None;
         }
+
         found = Some(at);
     }
 
@@ -633,6 +638,7 @@ fn follows_a_file_command(sheet: &[u8], at: usize, encoding: TextEncoding) -> bo
         ) {
             break;
         }
+
         start = before;
     }
 
@@ -663,12 +669,15 @@ fn character(piece: &[u8], encoding: TextEncoding) -> Option<char> {
         (TextEncoding::Utf8 | TextEncoding::Utf8Bom | TextEncoding::Legacy(_), [byte]) => {
             Some(char::from(*byte))
         }
+
         (TextEncoding::Utf16Le, [low, high]) => {
             char::from_u32(u32::from(u16::from_le_bytes([*low, *high])))
         }
+
         (TextEncoding::Utf16Be, [high, low]) => {
             char::from_u32(u32::from(u16::from_be_bytes([*high, *low])))
         }
+
         _ => None,
     }
 }
@@ -724,9 +733,11 @@ impl Reading {
         };
 
         self.close();
+
         if named.is_empty() {
             return;
         }
+
         self.files.push(CueFile {
             named,
             tracks: Vec::new(),
@@ -779,12 +790,14 @@ impl Reading {
             if number == FIRST_INDEX && self.indexed != Indexed::AtTheFirst {
                 self.indexed = Indexed::Unreadably;
             }
+
             return;
         };
 
         if number == LEAD_IN_INDEX {
             track.lead_in = Some(CueStart::Written(stamp));
         }
+
         self.indexed = match (number, self.indexed) {
             (FIRST_INDEX, _) => Indexed::AtTheFirst,
             (_, Indexed::Not) => Indexed::Provisionally,
@@ -841,12 +854,14 @@ impl Reading {
             "GENRE" => tags.genre = Some(value),
             "COMMENT" => tags.comment = Some(value),
             "COMPOSER" => tags.credits.composer = Some(value),
+
             "DISCNUMBER" => {
                 let (number, total) = numbered(&value);
 
                 tags.disc_number = number.or(tags.disc_number);
                 tags.disc_total = total.or(tags.disc_total);
             }
+
             "TOTALDISCS" | "DISCTOTAL" => tags.disc_total = numbered(&value).0,
             "REPLAYGAIN_TRACK_GAIN" => tags.replay_gain.track_gain = decibels(&value),
             "REPLAYGAIN_TRACK_PEAK" => tags.replay_gain.track_peak = peak(&value),
@@ -872,6 +887,7 @@ impl Reading {
             );
             return;
         }
+
         if let Some(before) = file.tracks.last()
             && track.start.is_before_or_with(before.start)
         {
@@ -881,6 +897,7 @@ impl Reading {
             );
             return;
         }
+
         track.lead_in = track.lead_in.filter(|lead_in| {
             lead_in.is_before(track.start)
                 && file
@@ -888,6 +905,7 @@ impl Reading {
                     .last()
                     .is_none_or(|before| before.start.is_before(*lead_in))
         });
+
         if file.tracks.len() >= MOST_TRACKS {
             if !self.dropped {
                 tracing::warn!(
@@ -896,8 +914,10 @@ impl Reading {
                 );
                 self.dropped = true;
             }
+
             return;
         }
+
         file.tracks.push(track);
     }
 
@@ -914,6 +934,7 @@ impl Reading {
 
         for file in &mut files {
             file.heard_from_the_head();
+
             for track in &mut file.tracks {
                 let number = track.number;
 
@@ -943,27 +964,35 @@ fn settle(tags: &mut TagSet, album: &TagSet, total: u32) {
     if tags.artist.is_none() {
         tags.artist = album.album_artist.clone();
     }
+
     if tags.date.is_none() {
         tags.date = album.date.clone();
     }
+
     if tags.genre.is_none() {
         tags.genre = album.genre.clone();
     }
+
     if tags.credits.composer.is_none() {
         tags.credits.composer = album.credits.composer.clone();
     }
+
     if tags.disc_number.is_none() {
         tags.disc_number = album.disc_number;
     }
+
     if tags.disc_total.is_none() {
         tags.disc_total = album.disc_total;
     }
+
     if tags.barcode.is_none() {
         tags.barcode = album.barcode.clone();
     }
+
     if tags.replay_gain.album_gain.is_none() {
         tags.replay_gain.album_gain = album.replay_gain.album_gain;
     }
+
     if tags.replay_gain.album_peak.is_none() {
         tags.replay_gain.album_peak = album.replay_gain.album_peak;
     }
@@ -1533,6 +1562,7 @@ FILE "Low Tide.flac" WAVE
                 .collect::<Vec<_>>(),
             vec![1, 3]
         );
+
         for index in 0..file.tracks.len() {
             let span = file.span_of(index, rate, None).expect("a span");
 
@@ -1713,6 +1743,7 @@ FILE "Low Tide.flac" WAVE
         let folder = std::env::temp_dir().join(format!("resonate-cue-{}", std::process::id()));
 
         fs::create_dir_all(&folder).expect("a folder");
+
         for named in ["Album.flac.Cue", "ALBUM.CUE", "Album.log", "Other.cue"] {
             fs::write(folder.join(named), b"").expect("a file");
         }
@@ -1746,6 +1777,7 @@ FILE "Low Tide.flac" WAVE
 
         assert_eq!(below, folder.join("CD1"));
         assert_eq!(deeper, folder.join("Disc 2/Audio"));
+
         for held in [absent, outside, driven, beside] {
             assert_eq!(
                 held, folder,
@@ -1767,6 +1799,7 @@ FILE "Low Tide.flac" WAVE
               FILE \"CD2\\01.flac\" WAVE\n TRACK 02 AUDIO\n  TITLE \"Two\"\n  INDEX 01 00:00:00\n",
         )
         .expect("a sheet");
+
         for named in ["CD1/01.flac", "CD2/01.flac", "01.flac"] {
             fs::write(folder.join(named), b"").expect("a file");
         }

@@ -100,6 +100,7 @@ fn xiph_laced(private: &[u8]) -> Option<[&[u8]; HEADERS]> {
 
             rest = after;
             *size = size.checked_add(usize::from(byte))?;
+
             if byte != XIPH_LACE_CONTINUES {
                 break;
             }
@@ -149,6 +150,7 @@ fn modes(setup: &[u8]) -> Option<Modes> {
         if backwards.left() <= LEAST_SETUP_BITS_LEFT {
             return None;
         }
+
         if backwards.bit()? {
             break;
         }
@@ -167,8 +169,10 @@ fn modes(setup: &[u8]) -> Option<Modes> {
         if mapping > LARGEST_MAPPING || transform != 0 || window != 0 {
             break;
         }
+
         backwards.bit()?;
         tried += 1;
+
         if tried > MOST_MODES {
             break;
         }
@@ -178,6 +182,7 @@ fn modes(setup: &[u8]) -> Option<Modes> {
         if backwards.bits(MODE_COUNT_BITS)? + 1 == tried {
             count = Some(tried);
         }
+
         backwards.read = after_the_modes;
     }
 
@@ -189,6 +194,7 @@ fn modes(setup: &[u8]) -> Option<Modes> {
 
     for mode in (0..count).rev() {
         backwards.skip(MODE_BITS);
+
         if backwards.bit()? {
             flags |= 1 << mode;
         }
@@ -290,12 +296,14 @@ fn codebook(forwards: &mut Forwards<'_>) -> Option<bool> {
     if forwards.bit()? {
         let mut length = forwards.bits(LENGTH_BITS)? + 1;
         let mut entry = 0_u32;
+
         while entry < entries {
             let taken = forwards.bits(bits_to_count(entries - entry + 1))?;
 
             if taken > 0 && length > LONGEST_CODEWORD {
                 return Some(false);
             }
+
             entry = entry.checked_add(taken)?;
             length += 1;
         }
@@ -340,6 +348,7 @@ fn lookup1_values(entries: u32, dimensions: u32) -> Option<u64> {
     while root > 1 && !fits(root) {
         root -= 1;
     }
+
     while fits(root + 1) {
         root += 1;
     }
@@ -362,6 +371,7 @@ impl<'a> Forwards<'a> {
         if read > self.bytes.len() as u64 * 8 {
             return None;
         }
+
         self.read = read;
         Some(())
     }
@@ -467,12 +477,14 @@ mod tests {
         let mut modes = Forwards::new();
 
         modes.put(long_flags.len() as u32 - 1, MODE_COUNT_BITS);
+
         for (mapping, &long) in long_flags.iter().enumerate() {
             modes.put(u32::from(long), 1);
             modes.put(0, WINDOW_BITS);
             modes.put(0, TRANSFORM_BITS);
             modes.put(mapping as u32 % 2, MAPPING_BITS);
         }
+
         modes.put(1, 1);
         packet.extend(modes.bytes);
         packet
@@ -498,8 +510,10 @@ mod tests {
                 private.push(XIPH_LACE_CONTINUES);
                 size -= usize::from(XIPH_LACE_CONTINUES);
             }
+
             private.push(size as u8);
         }
+
         for header in headers {
             private.extend_from_slice(header);
         }
@@ -599,6 +613,7 @@ mod tests {
             books.put(run, bits_to_count(entries - entry + 1));
             entry += run;
         }
+
         books.put(0, LOOKUP_TYPE_BITS);
         packet.extend(books.bytes);
         packet

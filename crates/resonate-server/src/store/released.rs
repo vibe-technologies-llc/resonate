@@ -58,6 +58,7 @@ fn a_store_counted_at_any_released_step_opens_and_is_carried_to_the_last() {
         for step in &MIGRATIONS[..counted] {
             connection.execute_batch(step).expect("a released step");
         }
+
         connection
             .pragma_update(
                 None,
@@ -146,6 +147,7 @@ fn populated(counted: usize) -> Connection {
                     .expect("a digest");
             }
         }
+
         for (part, seed) in (0_i64..).zip(parts) {
             connection
                 .execute(
@@ -155,6 +157,7 @@ fn populated(counted: usize) -> Connection {
                 .expect("a snapshot part");
         }
     }
+
     connection
         .pragma_update(
             None,

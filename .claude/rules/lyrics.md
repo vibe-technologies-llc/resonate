@@ -56,11 +56,18 @@ dependency (tested without a window).
   (`a_word_being_sung_is_wiped_across_letter_by_letter`).
 - **The pane sweeps a word-timed line** (only one `voices_in_play` names): unsung words sit at
   `UNSUNG_SHARE` of the way to the lit colour, the sung word is wiped letter by letter; the
-  highlight runs over one `StyledText` so the line wraps as unswept. **A mark never wraps alone**:
+  highlight runs over the line as one `kit::highlighted` text, which breaks it where the line
+  unswept breaks (a right-to-left line by the kit's `Paragraph`, the runs split across its lines;
+  `ui.md`'s *Right to left*), and the colours are the runs alone, so the sweep keeps the frame's
+  pace. **A mark never wraps alone**:
   gpui breaks before any non-word character, so a closing quote or `!` could stand on a line of its
   own; `kept_with_its_marks` asks gpui's `LineWrapper` where it would break and turns the space before
   that word into a newline (same byte length, so a sweep's offsets hold; a run of letters such as CJK
   is left to gpui).
+- **One sheet, drawn in two places.** The lyrics pane and the listening view's card draw the same
+  `lyric_sheet` after the same `follow_the_words` (the clock kept, the model placed and stilled under
+  reduced motion), so the glide, the rise, the sweep and the colour turns are one code;
+  `Presented::OnACard` only leaves out the pane's dissolving edges (`ui.md`'s listening view).
 - **A line goes out once sung; a blank line is a pause.** Synced sets carry starts, not ends, so
   `span_of` guesses: `sung_for` = `SUNG_BEFORE_THE_WORDS` + `SUNG_PER_LETTER` per letter, clamped to
   `SUNG_AT_LEAST`..`LIT_AT_MOST`; the line goes out there only where its voice's next line is at
@@ -120,6 +127,11 @@ dependency (tested without a window).
   the first**: an answer replaces the held one only on a higher `Detail` (order breaks ties); a
   word-timed set ends the walk. **Pane lookup is `LyricsModel::_find`, one task**: a row leaving the
   queue (no `Wanted`) drops it, so a running lookup cannot land the last track's words over none.
+  **The pane follows the row, not the song**: `LyricsModel::follow` asks again only where `Asked`
+  (the playing row's `TrackId`, its length, whether the digest is its own) moves, which holds
+  because the engine never lends a replaced queue's ids to the queue replacing it (`audio.md`,
+  *Ids*), so a new queue whose song is as long as the old one still reads as a new row
+  (`a_queue_replaced_by_another_whose_song_is_as_long_shows_the_new_songs_lyrics`).
 - **A sidecar is checked against its track; an embedded set never is.** `lrc::read` answers a
   `Sheet` with a `Declared` of what `[ti:]`, `[ar:]`, `[length:]` say; `Sidecar` passes over a sheet
   declaring another track. Names fold through core's `folded_letters` and agree where they fold to

@@ -45,6 +45,7 @@ impl Pipe {
                 into.extend_from_slice(&chunk[..read]);
                 Ok(())
             }
+
             Ok(Received::Nothing) => Ok(()),
             Ok(Received::Ended) => Err(Error::Socket {
                 op: IpcOp::Read,
@@ -96,8 +97,10 @@ impl Session {
                     tracing::debug!(path = %path.display(), "reached Discord");
                     return Ok((session, path));
                 }
+
                 Err(error) if error.names_no_application() => return Err(error),
                 Err(Error::Socket { .. }) => {}
+
                 Err(error) => {
                     tracing::debug!(%error, path = %path.display(), "a Discord pipe would not take this client; trying the next");
                     answered.get_or_insert(error);
@@ -183,11 +186,13 @@ mod tests {
             let sent = session.set(None);
 
             last = began.elapsed();
+
             if let Err(error) = sent {
                 ended = Some(error);
                 break;
             }
         }
+
         drop(session);
         finished.send(()).expect("the fake Discord waits");
         discord.join().expect("the fake Discord ends");

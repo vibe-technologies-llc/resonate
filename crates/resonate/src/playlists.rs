@@ -36,6 +36,7 @@ impl Collection {
                 id: found.id,
                 name: found.name,
             }),
+
             Err(error) => {
                 tracing::warn!(%error, %playlist, "a playlist could not be read");
                 None
@@ -52,6 +53,7 @@ impl Playlists for Collection {
     fn count(&self) -> usize {
         match self.library.playlist_count(None) {
             Ok(held) => held as usize,
+
             Err(error) => {
                 tracing::warn!(%error, "the playlists could not be counted");
                 0
@@ -72,6 +74,7 @@ impl Playlists for Collection {
                 .playlist_names(ordering(order), asked_for(reverse), from, most)
             {
                 Ok(held) => held,
+
                 Err(error) => {
                     tracing::warn!(%error, "the playlists could not be read");
                     return Vec::new();
@@ -111,6 +114,7 @@ impl Playlists for Collection {
     fn activate(&self, playlist: PlaylistId) -> Opened {
         let entries = match self.library.playlist_entries(playlist, None) {
             Ok(entries) => entries,
+
             Err(error) => {
                 tracing::warn!(%error, %playlist, "a playlist from the session bus could not be read");
                 return Opened::Refused;
@@ -134,6 +138,7 @@ impl Playlists for Collection {
                     .set_playing_playlist(Some(Playing { playlist, queue }));
                 Opened::Accepted
             }
+
             Err(error) => {
                 tracing::warn!(%error, "a playlist from the session bus did not reach the engine");
                 Opened::Refused

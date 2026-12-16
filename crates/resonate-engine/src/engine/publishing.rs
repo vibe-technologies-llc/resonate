@@ -5,9 +5,13 @@ use std::{
 
 use resonate_core::Frames;
 
-use super::{Engine, digest_is_due, output::Output};
+use super::{
+    Engine, digest_is_due,
+    output::{Carried, Output},
+};
 use crate::{
-    Event, OutputSettings, PlaybackState, PlayerState, Sleeping, Tapped, TrackState, TransportState,
+    Event, OutputSettings, OutputStatus, Packing, PlaybackState, PlayerState, SingAlongState,
+    Sleeping, SpeedState, Tapped, TrackState, TransportState, pipeline::sing_along_refused_for,
 };
 
 impl Engine {
@@ -28,7 +32,7 @@ impl Engine {
                 .saturating_sub(output.producer.read())
                 .saturating_add(output.latency().get());
 
-            let on_the_clock = Frames(behind).rescaled(output.plan.stream.rate, leaving.clock());
+            let on_the_clock = output.plan.media_frames_of(behind, leaving.clock());
 
             return leaving.decoding.position().saturating_sub(on_the_clock);
         }
@@ -49,12 +53,53 @@ impl Engine {
             return decoded;
         }
 
+        if let Some((seam, behind)) = output.seam_unheard() {
+            let on_the_clock = output.plan.media_frames_of(behind, track.clock());
+
+            return seam.ended_at.saturating_sub(on_the_clock);
+        }
+
         let downstream = (output.buffered() as u64)
             .saturating_add(output.latency().get())
             .saturating_add(output.chain.frames_it_holds() as u64);
-        let on_the_clock = Frames(downstream).rescaled(output.plan.stream.rate, track.clock());
+        let on_the_clock = output.plan.media_frames_of(downstream, track.clock());
 
         decoded.saturating_sub(on_the_clock)
+    }
+
+    fn sing_along_state(&self, carried: Option<Carried>) -> SingAlongState {
+        let (heard, refused) = match (self.track.as_ref(), self.output.as_ref()) {
+            (Some(track), Some(output)) => (
+                carried.map_or(output.plan.sing_along, |carried| carried.sing_along),
+                sing_along_refused_for(track.decoded().spec, &output.plan),
+            ),
+            _ => (false, None),
+        };
+
+        SingAlongState {
+            chosen: self.config.sing_along,
+            heard,
+            refused,
+        }
+    }
+
+    fn speed_state(&self, carried: Option<Carried>) -> SpeedState {
+        let chosen = self.config.speed;
+        let heard = match (carried, self.output.as_ref()) {
+            (Some(carried), _) => carried.speed,
+            (None, Some(output)) => output.plan.speed_heard(),
+            (None, None) => self.config.speed_in_force().speed,
+        };
+        let refused_by_the_stream = self.output.as_ref().is_some_and(|output| {
+            matches!(output.plan.packing, Packing::DopMarked(_))
+                || (!chosen.is_normal() && output.plan.speed.is_none() && !self.rebind_owed)
+        });
+
+        SpeedState {
+            chosen,
+            heard,
+            held: self.config.speed_held || refused_by_the_stream,
+        }
     }
 
     pub(super) fn publish(&mut self) {
@@ -72,7 +117,10 @@ impl Engine {
             source: track.info.spec,
             position,
             duration: track.info.duration,
+            looped: track.looped,
         });
+
+        let carried = self.what_the_graph_holds();
 
         self.published.heard.tell(self.heard_at());
         *self.published.stepping.write() = self.stepping;
@@ -90,6 +138,8 @@ impl Engine {
                 playback,
                 current,
                 volume: self.heard_volume(),
+                speed: self.speed_state(carried),
+                sing_along: self.sing_along_state(carried),
                 repeat: self.queue.repeat(),
                 skip_under_repeat: self.config.skip_under_repeat,
                 previous_restarts: self.config.previous_restarts,
@@ -101,13 +151,38 @@ impl Engine {
                 queue_stamp: self.queue.playing_from(),
                 seeks: self.seeks,
                 sleeping: self.sleep.map(Sleeping::published),
-                output: self.output.as_ref().map(|output| output.status),
+                output: carried.map(|carried| carried.status),
             };
             previous
         };
+
         if previous != playback {
             self.emit(Event::PlaybackChanged(playback));
         }
+    }
+
+    pub(super) fn tell_the_output_changed(&mut self, status: OutputStatus) {
+        let streamed = self
+            .output
+            .as_ref()
+            .is_some_and(|output| output.stream.is_some());
+
+        if streamed {
+            self.emit(Event::OutputChanged(status));
+        }
+    }
+
+    fn what_the_graph_holds(&self) -> Option<Carried> {
+        let output = self.output.as_ref()?;
+
+        if output.stream.is_some() {
+            return Some(output.carried());
+        }
+        self.retiring
+            .as_ref()
+            .map(|retiring| retiring.output.carried())
+            .or_else(|| self.kept.as_ref().map(|kept| kept.handed.carried))
+            .or_else(|| output.handed.map(|handed| handed.carried))
     }
 
     fn publish_tap(&self) {
@@ -125,6 +200,7 @@ impl Engine {
             self.transport,
             TransportState::Playing | TransportState::Draining
         );
+
         if let Some(output) = self.output.as_ref() {
             output.hear_the_tap(moving);
         }
@@ -140,6 +216,7 @@ impl Engine {
         if unchanged {
             return;
         }
+
         *self.published.settings.write() = Arc::new(OutputSettings::of(&set));
     }
 
@@ -149,6 +226,7 @@ impl Engine {
         if self.announced == Some(revision) {
             return;
         }
+
         self.announced = Some(revision);
         *self.published.queue.write() = self.queue.published();
     }
@@ -163,6 +241,7 @@ impl Engine {
             if self.published.digest.read().is_some() {
                 *self.published.digest.write() = None;
             }
+
             return;
         };
 
@@ -171,6 +250,7 @@ impl Engine {
         if !digest_is_due(track.published, points) {
             return;
         }
+
         track.published = Some(points);
         *self.published.digest.write() = Some(Arc::new(track.digest(mode)));
     }

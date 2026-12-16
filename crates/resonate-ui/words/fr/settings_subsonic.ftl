@@ -1,5 +1,5 @@
-subsonic-note = Un serveur Subsonic propre — Navidrome, Airsonic, Gonic — est demandé pour chaque piste marquée recherchée, par l’identifiant MusicBrainz de l’enregistrement ou son ISRC et jamais par un titre, et ce qu’il détient est conservé dans la voûte. Interrogé dès que les trois sont donnés, et seulement pendant que Online est sur; le mot de passe est envoyé comme un jeton salé, jamais comme il a été dactylographié.
-jellyfin-note = Un Jellyfin ou un serveur Emby de votre propre est parcouru et joué là où il est, dans le volet Services, avec rien téléchargé. Interrogé dès que les trois sont donnés, et seulement pendant que Online est sur; le mot de passe est envoyé pour se connecter et le jeton qu’il répond avec est ce que chaque demande ultérieure porte.
+subsonic-note = Un serveur Subsonic à vous — Navidrome, Airsonic, Gonic — est interrogé pour chaque piste demandée, par l’identifiant MusicBrainz de l’enregistrement ou son ISRC et jamais par un titre, et ce qu’il fournit est mis au coffre. Interrogé dès que les trois champs sont remplis, et seulement quand le mode en ligne est activé ; le mot de passe est envoyé sous forme de jeton salé, jamais tel qu’il a été saisi.
+jellyfin-note = Un serveur Jellyfin ou Emby à vous est parcouru et lu sur place, dans le volet Services, sans rien télécharger. Interrogé dès que les trois champs sont remplis, et seulement quand le mode en ligne est activé ; le mot de passe sert à la connexion, et le jeton renvoyé accompagne chaque requête suivante.
 not-a-server = L’adresse d’un serveur commence par http:// ou https://, comme http://music.local:4533
 the-servers-address-as-http-music = L’adresse du serveur, comme http://music.local:4533, puis appuyez sur Entrée
 the-servers-address-as-http-music-2 = L’adresse du serveur, comme http://music.local:8096, puis appuyez sur Entrée
@@ -8,5 +8,5 @@ its-password-then-press-enter = Son mot de passe, puis appuyez sur Entrée
 server = Serveur
 user = Utilisateur
 password = Mot de passe
-server-no-longer-asked = Le serveur { $service } n’est plus demandé
-server-asked-from-now-on = Le serveur { $service } est demandé dès maintenant
+server-no-longer-asked = Le serveur { $service } n’est plus interrogé
+server-asked-from-now-on = Le serveur { $service } est désormais interrogé

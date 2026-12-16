@@ -79,7 +79,18 @@ object ResonateWidgets {
     private val io = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var latest: WidgetSong? = null
     @Volatile private var kept: WidgetSong? = null
+    @Volatile private var rendered: RenderedArtwork? = null
     private var publishing: Job? = null
+
+    private class RenderedArtwork(
+        val bytes: ByteArray?,
+        val art: Bitmap?,
+        val backdrop: Bitmap,
+    )
+
+    fun trimMemory() {
+        rendered = null
+    }
 
     private data class WidgetSong(
         val title: String,
@@ -92,17 +103,35 @@ object ResonateWidgets {
 
     fun publish(context: Context, snapshot: Snapshot?, artwork: ByteArray?) {
         val track = snapshot?.current
+        val title = track?.title ?: "Resonate"
+        val album = track?.album.orEmpty()
+        val playing =
+            snapshot?.transport == Transport.PLAYING ||
+                snapshot?.transport == Transport.LOADING
+        val held = PlaybackService.running
+        val rawArtist = track?.artist
+        val current = latest
+        if (
+            current != null &&
+                current.playing == playing &&
+                current.held == held &&
+                current.artwork === artwork &&
+                current.title == title &&
+                current.album == album &&
+                (if (rawArtist.isNullOrBlank())
+                    current.artist == context.getString(R.string.widget_artist)
+                else current.artist == rawArtist)
+        )
+            return
         val song =
             WidgetSong(
-                track?.title ?: "Resonate",
-                track?.artist.orEmpty().ifBlank { context.getString(R.string.widget_artist) },
-                track?.album.orEmpty(),
-                snapshot?.transport == Transport.PLAYING ||
-                    snapshot?.transport == Transport.LOADING,
-                PlaybackService.running,
+                title,
+                rawArtist.orEmpty().ifBlank { context.getString(R.string.widget_artist) },
+                album,
+                playing,
+                held,
                 artwork,
             )
-        if (song == latest) return
         latest = song
         publishing?.cancel()
         publishing = scope.launch {
@@ -282,8 +311,10 @@ object ResonateWidgets {
     ) {
         if (installed.isEmpty()) return
         val manager = AppWidgetManager.getInstance(context)
-        val art = song.artwork?.let(::decoded)
-        val background = backdrop(art)
+        val cached = rendered?.takeIf { it.bytes === song.artwork }
+        val art = if (cached != null) cached.art else song.artwork?.let(::decoded)
+        val background = cached?.backdrop ?: backdrop(art)
+        if (cached == null) rendered = RenderedArtwork(song.artwork, art, background)
         for ((ids, layout) in installed) {
             val views = RemoteViews(context.packageName, layout)
             views.setTextViewText(R.id.widget_title, song.title)

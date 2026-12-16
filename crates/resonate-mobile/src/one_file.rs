@@ -118,6 +118,7 @@ impl MobilePlayer {
             self.catalog.fold_into(kept, &others)?;
             folded.extend(others);
         }
+
         self.forget_analyses(folded.iter());
         Ok(folded.len())
     }

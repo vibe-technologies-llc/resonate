@@ -7,8 +7,8 @@ use crate::{Setting, SettingChange};
 
 impl RootView {
     pub(crate) fn volume_by(&mut self, delta: f32, cx: &mut Context<Self>) {
-        if self.switcher.spotify_chosen() {
-            self.spotify_volume(self.spotify_volume_now() + delta, cx);
+        if self.spotify_shown(cx) {
+            self.spotify_volume(self.spotify_volume_now(cx) + delta, cx);
             return;
         }
         let current = self
@@ -20,13 +20,15 @@ impl RootView {
 
     pub(super) fn volume_now(&self, cx: &App) -> f32 {
         self.rails
-            .volume_aimed
+            .read(cx)
+            .volume_aimed()
             .unwrap_or_else(|| self.player.read(cx).state().volume.get())
     }
 
     pub(crate) fn muted_at(&self, cx: &App) -> Option<Volume> {
         self.rails
-            .muted_from
+            .read(cx)
+            .muted_from()
             .filter(|_| self.player.read(cx).state().volume == Volume::MUTE)
     }
 
@@ -55,6 +57,7 @@ impl RootView {
             self.set_volume(muted_from.get(), cx);
             return;
         }
+
         if self.device_takes_the_volume(cx) {
             let muted = self.device_is_muted(cx);
 
@@ -70,14 +73,14 @@ impl RootView {
         if heard_at == Volume::MUTE {
             return;
         }
-        self.rails.volume_aimed = None;
-        self.rails.muted_from = Some(heard_at);
+
+        self.rails.update(cx, |rails, _| rails.muted(heard_at));
         self.send(Command::SetVolume(Volume::MUTE), cx);
         cx.notify();
     }
 
     pub(crate) fn set_volume(&mut self, position: f32, cx: &mut Context<Self>) {
-        if self.switcher.spotify_chosen() {
+        if self.spotify_shown(cx) {
             self.spotify_volume(position, cx);
             return;
         }
@@ -85,33 +88,36 @@ impl RootView {
             return;
         };
 
-        self.rails.muted_from = None;
+        self.rails.update(cx, |rails, _| rails.unmuted());
         self.send(Command::SetVolume(volume), cx);
-        self.rails.volume_aimed = Some(volume.get());
-        self.rails.volume_unkept = Some((self.switcher.selected(), volume));
 
-        self.rails.volume_settled = cx.spawn(async move |this, cx| {
+        let zone = self.zone_shown(cx);
+        let settled = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(VOLUME_SETTLE).await;
 
             let stored = this.update(cx, |this, cx| this.keep_the_volume(cx));
             let _ = stored;
         });
+
+        self.rails
+            .update(cx, |rails, _| rails.aimed_at(zone, volume, settled));
     }
 
     pub(crate) fn keep_the_volume(&mut self, cx: &mut Context<Self>) {
-        self.rails.volume_aimed = None;
-        if let Some(volume) = self.volume_to_keep() {
+        self.rails.update(cx, |rails, _| rails.settled());
+
+        if let Some(volume) = self.volume_to_keep(cx) {
             self.store_for(ZoneId::FIRST, &Setting::Volume(volume), cx);
         }
     }
 
-    pub(super) fn volume_to_keep(&mut self) -> Option<Volume> {
-        let (zone, volume) = self.rails.volume_unkept.take()?;
+    pub(super) fn volume_to_keep(&self, cx: &mut App) -> Option<Volume> {
+        let (zone, volume) = self.rails.update(cx, |rails, _| rails.volume_to_keep())?;
         zone.is_first().then_some(volume)
     }
 
-    pub(crate) fn keep_the_volume_as_the_window_leaves(&mut self) {
-        if let Some(volume) = self.volume_to_keep() {
+    pub(crate) fn keep_the_volume_as_the_window_leaves(&mut self, cx: &mut App) {
+        if let Some(volume) = self.volume_to_keep(cx) {
             self.settings_written
                 .change(SettingChange::Store(Setting::Volume(volume)));
         }

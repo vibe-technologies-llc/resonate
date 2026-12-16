@@ -36,7 +36,7 @@ Each [GitHub release](https://github.com/vibe-technologies-llc/resonate/releases
 | Arch | `.pkg.tar.zst`, or `resonate-player-git` from the AUR |
 | Windows (x64, ARM64) | installer `.exe` or `.zip` |
 | macOS 13+ (Apple Silicon, Intel) | `.dmg` |
-| Android 13+ | `.apk` |
+| Android 14+ | `.apk` |
 | iOS 26+ | `.ipa`, plus an AltStore/SideStore source |
 
 The Linux packages target x86-64-v3; older CPUs need a source build. The Windows builds

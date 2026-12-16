@@ -17,7 +17,7 @@ use resonate_sync::{
     },
 };
 use ring::rand::{SecureRandom, SystemRandom};
-use rustls::{crypto::ring::default_provider, version::TLS13};
+use rustls::version::TLS13;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -33,7 +33,7 @@ use crate::{
     pages,
     reading::{FrameBytes, Read, ReadingAhead, read_ahead, read_the_first},
     relay::Bucket,
-    rooms::{self, JoinedRoom, Leaving, RoomLimits, RoomNotice, Rooms},
+    rooms::{self, JoinedRoom, Leaving, NotLetIn, RoomLimits, RoomNotice, Rooms},
     store::{Appended, CaughtUp, Claim, Closing, Compacted, Reading, Staged, StagingId, Store},
 };
 
@@ -163,11 +163,12 @@ impl Default for Limits {
 }
 
 pub fn serving(presented: Arc<Presented>) -> Result<ServerConfig> {
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
-        .with_protocol_versions(&[&TLS13])
-        .map_err(|source| Error::Tls(Box::new(source)))?
-        .with_no_client_auth()
-        .with_cert_resolver(presented);
+    let mut tls =
+        rustls::ServerConfig::builder_with_provider(Arc::new(crate::credentials::ring_provider()))
+            .with_protocol_versions(&[&TLS13])
+            .map_err(|source| Error::Tls(Box::new(source)))?
+            .with_no_client_auth()
+            .with_cert_resolver(presented);
 
     tls.alpn_protocols = vec![SERVER_ALPN.to_vec()];
 
@@ -218,6 +219,7 @@ impl Server {
                 }
             });
         }
+
         sweeping.abort();
     }
 
@@ -268,6 +270,7 @@ impl Server {
                 let served = server
                     .welcome_web(stream, forwarded_by, admitted, permit, deadline)
                     .await;
+
                 if let Err(error) = served {
                     tracing::debug!(%error, "a device's web session ended");
                 }
@@ -400,9 +403,11 @@ impl Server {
         .await;
         let said = match hello {
             Ok(Ok(Some(said))) => said,
+
             Ok(Err(Error::Sync(resonate_sync::Error::NoRoom { .. }))) => {
                 return refuse(&mut send, Refusal::Busy).await;
             }
+
             Ok(Ok(None) | Err(_)) | Err(_) => return Ok(()),
         };
         let decoded = ToServer::decoded(&said.payload);
@@ -431,6 +436,7 @@ impl Server {
                 };
                 self.enter(send, recv, door, address, admitted).await
             }
+
             ToServer::Share {
                 version,
                 space,
@@ -449,6 +455,7 @@ impl Server {
                 };
                 self.enter(send, recv, door, address, admitted).await
             }
+
             ToServer::View {
                 version,
                 space,
@@ -466,7 +473,9 @@ impl Server {
                 };
                 self.view(send, door, address).await
             }
+
             ToServer::Heads { version, asked } => self.heads(send, version, asked).await,
+
             ToServer::Room {
                 version,
                 room,
@@ -488,6 +497,7 @@ impl Server {
                 };
                 self.room(send, recv, knock, &admitted).await
             }
+
             ToServer::Append { .. }
             | ToServer::Compact { .. }
             | ToServer::Stage
@@ -544,6 +554,7 @@ impl Server {
             if let (Some(viewer), Claim::Made | Claim::Held) = (viewer.as_ref(), claim) {
                 store.allow_viewers(space, viewer)?;
             }
+
             if viewer.is_none() && claim == Claim::Held && store.is_shared(space)? {
                 return Ok(Claim::Refused);
             }
@@ -576,6 +587,7 @@ impl Server {
         let served = self.session(send, recv, seat, joined, &mut staging).await;
 
         self.hub.leave(space, device, session);
+
         if let Some(id) = staging {
             let store = Arc::clone(&self.store);
 
@@ -636,9 +648,11 @@ impl Server {
 
         self.send_records(&mut send, space, device, &mut sent)
             .await?;
+
         if let Some(sealed) = closed {
             send.send(&FromServer::Closed { sealed }.encoded()).await?;
         }
+
         send.finish().await;
 
         Ok(())
@@ -693,7 +707,12 @@ impl Server {
             .join(&asked, &limits, || admitted.may_host_a_room())
         {
             Ok(joined) => joined,
-            Err(refusal) => return refuse(&mut send, refusal).await,
+            Err(NotLetIn::Refused(refusal)) => return refuse(&mut send, refusal).await,
+
+            Err(NotLetIn::TurnedOut) => {
+                send.send(&FromServer::RoomEnded.encoded()).await?;
+                return Ok(());
+            }
         };
         let session = joined.session;
 
@@ -726,7 +745,7 @@ impl Server {
             members,
             host,
             backlog,
-            ..
+            relayed,
         } = joined;
 
         send.send(&FromServer::RoomWelcome { members, host }.encoded())
@@ -735,6 +754,7 @@ impl Server {
         let (mut frames, reading) = read_ahead(recv, ROOM_FRAME_AT_MOST, self.frames.clone());
         let mut pace = Pace::of(self.limits.frames_per_minute);
         let mut allowance = Bucket::new(self.limits.room_bytes_per_second);
+        let mut relay_allowance = Bucket::new(self.limits.relay_bytes_per_second);
         let mut keeping = interval(KEEP_EVERY);
 
         let ended = loop {
@@ -757,11 +777,24 @@ impl Server {
                         }
                         Err(_) => break Ok(()),
                     };
+                    if let ToServer::Relay { to, datagram } = frame {
+                        if relay_allowance.spend(relayed_weight(datagram.len())) {
+                            self.rooms.relay(room, member, session, to, datagram);
+                        }
+                        continue;
+                    }
                     if pace.too_fast() {
                         break refuse(&mut send, Refusal::TooFast).await;
                     }
                     match frame {
                         ToServer::Bye => break Ok(()),
+                        ToServer::Relaying => {
+                            if self.limits.relay_bytes_per_second > 0
+                                && self.rooms.relaying(room, member, session)
+                            {
+                                send.send(&FromServer::RoomRelaying.encoded()).await?;
+                            }
+                        }
                         ToServer::RoomSay { to, sealed } => {
                             if allowance.spend(sealed.len()) {
                                 self.rooms.say(room, member, session, to, &sealed);
@@ -787,7 +820,6 @@ impl Server {
                         | ToServer::Staged { .. }
                         | ToServer::CompactStaged { .. }
                         | ToServer::Punch { .. }
-                        | ToServer::Relaying
                         | ToServer::Relay { .. } => {}
                     }
                 }
@@ -807,6 +839,10 @@ impl Server {
                     Some(RoomNotice::Heard { from, sealed }) => {
                         backlog.fetch_sub(sealed.len(), Ordering::Relaxed);
                         send.send(&FromServer::RoomHeard { from, sealed }.encoded()).await?;
+                    }
+                    Some(RoomNotice::Relayed { from, datagram }) => {
+                        relayed.fetch_sub(relayed_weight(datagram.len()), Ordering::Relaxed);
+                        send.send(&FromServer::Relayed { from, datagram }.encoded()).await?;
                     }
                 },
             }
@@ -1007,6 +1043,7 @@ impl Server {
         match appended {
             Appended::Full => refuse(send, Refusal::SpaceFull).await,
             Appended::Closed => self.told_it_closed(send, space).await,
+
             Appended::Through(_) => {
                 send.send(&FromServer::Appended { count }.encoded()).await?;
                 self.hub.tell_all(space, &Notice::Appended);
@@ -1045,6 +1082,7 @@ impl Server {
                 self.hub.tell_all(space, &Notice::Compacted(through));
                 Ok(())
             }
+
             Compacted::Stale => refuse(send, Refusal::Stale).await,
             Compacted::Full => refuse(send, Refusal::SpaceFull).await,
             Compacted::Closed => self.told_it_closed(send, space).await,
@@ -1085,10 +1123,12 @@ impl Server {
                 .await?;
         match staged {
             Staged::Taken => Ok(()),
+
             Staged::Unstaged => {
                 *staging = None;
                 Ok(())
             }
+
             Staged::Full => {
                 *staging = None;
                 refuse(send, Refusal::SpaceFull).await
@@ -1129,10 +1169,12 @@ impl Server {
 
         match in_the_store(move || store.lock().close(space, &sealed, space_bytes, now())).await? {
             Closing::Now(kept) => self.hub.tell_all(space, &Notice::Closed(kept)),
+
             Closing::Before(first) => {
                 send.send(&FromServer::Closed { sealed: first }.encoded())
                     .await?
             }
+
             Closing::Full => return refuse(send, Refusal::SpaceFull).await,
         }
 
@@ -1181,6 +1223,7 @@ impl Server {
                             });
                             sent.through
                         }
+
                         None => {
                             sent.reading = None;
                             snapshot.through
@@ -1194,6 +1237,7 @@ impl Server {
                     send.send(&frame.encoded()).await?;
                     sent.through = told_through;
                 }
+
                 CaughtUp::Records(stored) => {
                     let Some(last) = stored.last().map(|record| record.seq) else {
                         return Ok(());
@@ -1240,6 +1284,7 @@ async fn answered_as_a_page(
 
 async fn read_out(stream: &mut TcpStream) {
     let mut asked = [0; ASKED_BYTES_READ_OUT_AT_ONCE];
+
     while let Ok(read) = stream.read(&mut asked).await
         && read > 0
     {}
@@ -1253,9 +1298,11 @@ async fn page_asked_of(stream: &TcpStream) -> Option<pages::Asked> {
         if read == 0 {
             return None;
         }
+
         if seen[..read].contains(&b'\n') || read == seen.len() {
             return pages::asked_of(&seen[..read]);
         }
+
         tokio::time::sleep(A_PAGE_ASKED_AGAIN_AFTER).await;
     }
 }
@@ -1286,6 +1333,7 @@ impl Pace {
             self.window = Instant::now();
             self.counted = 0;
         }
+
         self.counted = self.counted.saturating_add(1);
         self.counted > self.most
     }

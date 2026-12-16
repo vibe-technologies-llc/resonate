@@ -1,0 +1,2 @@
+listening = האזנה
+measuring = מדידה

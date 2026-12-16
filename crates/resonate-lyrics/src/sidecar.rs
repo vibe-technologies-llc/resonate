@@ -155,6 +155,7 @@ impl Sidecar {
                 });
                 (sheet.declared, lyrics)
             }
+
             Written::Lyricsfile => {
                 let Some(head) = self.head(&candidate.path, LARGEST_LYRICSFILE as u64)? else {
                     return Ok(None);
@@ -212,6 +213,7 @@ impl Sidecar {
                 ),
             }
         }
+
         ranked.sort();
 
         Ok(ranked
@@ -264,6 +266,7 @@ impl LyricProvider for Sidecar {
             match self.held(&candidate, wanted) {
                 Ok(Some(lyrics)) => return Ok(Some(lyrics)),
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::debug!(
                         sidecar = %candidate.path.display(),
@@ -448,6 +451,7 @@ impl<'a> Named<'a> {
         if let Some(named) = after_the_file.iter().position(|held| held.as_str() == stem) {
             return Some(named);
         }
+
         if self.in_a_language(stem) {
             return Some(SPELLED_IN_A_LANGUAGE);
         }
@@ -484,6 +488,7 @@ fn tagged(wanted: &Wanted) -> Vec<String> {
     if let Some(artist) = folded_tag(wanted.artist.as_deref()) {
         spellings.push(format!("{artist}{title}"));
     }
+
     spellings.push(title);
 
     spellings
@@ -568,6 +573,7 @@ fn whole_lines_within_a_sheet(mut head: Vec<u8>) -> String {
     while !sheet.is_char_boundary(within) {
         within -= 1;
     }
+
     sheet.truncate(within);
 
     let ended = sheet.rfind(['\n', '\r']).map_or(0, |last| last + 1);
@@ -1044,9 +1050,11 @@ mod tests {
         while sheet.len() <= limit + 64 {
             sheet.push_str("[00:01.00]über die Brücke\n");
         }
+
         while sheet.is_char_boundary(limit) {
             sheet.insert(0, 'x');
         }
+
         tree.write("Slow Water.lrc", &sheet);
 
         let lyrics = found(&tree.track("Slow Water.flac")).expect("the words that fitted");
@@ -1418,6 +1426,7 @@ mod tests {
         let sidecar = Sidecar::default();
 
         tree.write("Slow Water.lrc", LRC);
+
         for track in ["Slow Water.flac", "Time.flac", "Money.flac"] {
             let _ = sidecar.lyrics(&tree.track(track)).expect("nothing failed");
         }

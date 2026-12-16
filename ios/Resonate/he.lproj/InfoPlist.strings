@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Resonate";
+"NSLocalNetworkUsageDescription" = "Resonate מוצא את המכשירים האחרים שלך ברשת הזו ושומר אותם מסונכרנים, ושולח שירים ישירות ביניהם, מנגן בסטרימרים ובמגברים שנבחרו ברשת, ומציע להם את המוזיקה שלך כשהאפשרות הזו מופעלת.";
+"NSMicrophoneUsageDescription" = "Resonate מאזין למשך כמה שניות כשמתבקש לזהות את השיר שמתנגן סביבך.";

@@ -22,7 +22,7 @@ use crate::{
     views::{
         focus::{self, by_the_pointer},
         hint::Names as _,
-        kit::{self, Bleeds as _, EndsInAnEllipsis as _, Found as _, Press},
+        kit::{self, Bleeds as _, EndsInAnEllipsis as _, Found as _, Press, Reading as _},
         listing,
         root::RootView,
         settings::{Armed, Choice, Rows, action, note, progress, reading, switch_row},
@@ -62,6 +62,7 @@ impl Choice for HistoryKept {
             Self::Forever => {
                 SharedString::new_static(words::settings_library::every_listen_is_kept_so_the())
             }
+
             Self::Days(days) => SharedString::from(
                 words::settings_library::listens_older_than_forgotten(days.get()),
             ),
@@ -100,6 +101,7 @@ impl RootView {
         for root in &roots {
             listed = listed.child(self.folder(root, primary.as_deref(), cx));
         }
+
         if let Some(apart) = &apart {
             listed = listed.child(self.primary_apart(apart, cx));
         }
@@ -107,7 +109,7 @@ impl RootView {
         listed
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(div().flex_1().min_w(px(0.0)).child(self.text_field(
@@ -181,6 +183,7 @@ impl RootView {
                     );
                     return;
                 }
+
                 this.settings_fields
                     .read(cx)
                     .root
@@ -231,7 +234,7 @@ impl RootView {
         folder_card(folder, true)
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_w(px(0.0))
                     .items_center()
@@ -256,7 +259,7 @@ impl RootView {
             .id(id.clone())
             .found_as(&id)
             .chosen_among(&folder.to_string_lossy(), String::new, chosen)
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .items_center()
@@ -303,7 +306,7 @@ impl RootView {
         let asked = self.folder_armed(cx) == Some(&root);
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
@@ -343,12 +346,14 @@ impl RootView {
             if held.is_some_and(|primary| primary.starts_with(&root)) {
                 self.forget_the_music_folder(cx);
             }
+
             self.library
                 .update(cx, |library, cx| library.forget_root(root, cx));
         } else {
             self.lower_every_armed_press(cx);
             self.arm(Armed::ForgetTheFolder(root), cx);
         }
+
         cx.notify();
     }
 
@@ -617,7 +622,7 @@ impl RootView {
         )
     }
 
-    fn choose_music_folder(&self, cx: &mut Context<Self>) {
+    pub(crate) fn choose_music_folder(&self, cx: &mut Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -629,6 +634,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the folder picker could not be opened");
 
@@ -666,6 +672,7 @@ fn spelt_out_from_home(typed: &str) -> PathBuf {
         (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
             PathBuf::from(home).join(rest.trim_start_matches(['/', '\\']))
         }
+
         _ => PathBuf::from(typed),
     }
 }
@@ -677,6 +684,7 @@ fn waiting_line(waiting: &[crate::RootWaiting]) -> String {
             crate::RootWaiting::ToAdd(root) => {
                 words::settings_library::folder_to_add(resonate_core::path_text::shown(root))
             }
+
             crate::RootWaiting::ToForget(root) => {
                 words::settings_library::folder_to_forget(resonate_core::path_text::shown(root))
             }
@@ -703,18 +711,23 @@ fn lookup_ending(summary: &EnrichSummary) -> Option<String> {
         (Some(Stopped::Unreached(op)), _) => {
             Some(words::settings_library::lookup_ended_early(op.asked_for()))
         }
+
         (Some(Stopped::RefusedInARow(op)), _) => Some(
             words::settings_library::lookup_refused_in_a_row(op.asked_for()),
         ),
+
         (Some(Stopped::Offline), _) => {
             Some(words::settings_library::lookup_ended_offline().to_owned())
         }
+
         (Some(Stopped::Metered), _) => {
             Some(words::settings_library::lookup_ended_metered().to_owned())
         }
+
         (None, true) => {
             Some(words::settings_library::the_last_lookup_was_stopped_early().to_owned())
         }
+
         (None, false) => None,
     }
 }
@@ -802,6 +815,7 @@ impl RootView {
             cx.notify();
             return;
         }
+
         self.settings_pane
             .update(cx, |pane, _| pane.shown.armed = None);
         self.keep_the_history(kept, cx);
@@ -919,20 +933,25 @@ impl RootView {
         if was == smart {
             return;
         }
+
         self.send(Command::SetSmartShuffle(smart), cx);
 
         if was.style != smart.style {
             self.store(&Setting::ShuffleStyle(smart.style), cx);
         }
+
         if was.spreads_artists != smart.spreads_artists {
             self.store(&Setting::ShuffleSpreadsArtists(smart.spreads_artists), cx);
         }
+
         if was.spreads_albums != smart.spreads_albums {
             self.store(&Setting::ShuffleSpreadsAlbums(smart.spreads_albums), cx);
         }
+
         if was.fresh_first != smart.fresh_first {
             self.store(&Setting::ShuffleFreshFirst(smart.fresh_first), cx);
         }
+
         cx.notify();
     }
 
@@ -1160,6 +1179,7 @@ impl RootView {
                 } else {
                     this.arm(Armed::WalkTheFilingBack, cx);
                 }
+
                 cx.notify();
             },
             self,
@@ -1193,6 +1213,7 @@ impl RootView {
                 cx,
             ),
         }
+
         cx.notify();
     }
 
@@ -1211,11 +1232,13 @@ impl RootView {
                 self.set_organise_as(given, cx);
                 self.leave_organising(window, cx);
             }
+
             Err(error) => self.report(
                 toast::could_not(words::settings_library::use_that_layout(), &error),
                 cx,
             ),
         }
+
         cx.notify();
     }
 
@@ -1240,6 +1263,7 @@ impl RootView {
                 cx,
             ),
         }
+
         cx.notify();
     }
 
@@ -1331,6 +1355,7 @@ impl RootView {
                 } else {
                     this.arm(Armed::WalkTheTagsBack, cx);
                 }
+
                 cx.notify();
             },
             self,
@@ -1663,6 +1688,7 @@ impl RootView {
                         .update(cx, |pane, _| pane.shown.vault_named = Some(folder));
                     cx.notify();
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, "the folder chosen for the vault could not be made one");
                     this.report(
@@ -1779,7 +1805,7 @@ fn wanted_rows(summary: &ImportSummary) -> Vec<gpui::AnyElement> {
         .take(WRITES_SHOWN)
         .map(|asked| {
             div()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_between()
                 .gap_2()
@@ -1862,6 +1888,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the folder picker could not be opened");
 
@@ -1917,6 +1944,7 @@ impl RootView {
             self.library
                 .update(cx, |library, cx| library.add_roots(vec![folder], cx));
         }
+
         cx.notify();
     }
 
@@ -2022,7 +2050,7 @@ fn folder_card(folder: &Path, chosen: bool) -> Stateful<Div> {
     div()
         .id(SharedString::from(folder.display().to_string()))
         .group(FOLDER_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .bleeds()
@@ -2031,7 +2059,7 @@ fn folder_card(folder: &Path, chosen: bool) -> Stateful<Div> {
 
 fn folder_name(folder: &Path) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .items_center()
@@ -2054,7 +2082,7 @@ fn folder_name(folder: &Path) -> Div {
 
 fn folder_row(folder: &Path) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .child(icons::icon(

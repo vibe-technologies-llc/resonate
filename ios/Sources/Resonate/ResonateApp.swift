@@ -8,12 +8,15 @@ import UniformTypeIdentifiers
 @main
 struct ResonateApp: App {
     @State private var library: Library
+    @State private var welcoming: Welcoming
     @Environment(\.scenePhase) private var phase
 
     init() {
+        let lab = LabStage.launched
+        _welcoming = State(initialValue: Welcoming(staging: lab.scene != nil))
         BackdropPipeline.prepare()
         BackgroundHold.register()
-        let library = Library()
+        let library = Library(lab: lab)
         _library = State(initialValue: library)
         AppDependencyManager.shared.add(dependency: library)
     }
@@ -23,6 +26,7 @@ struct ResonateApp: App {
             RootView()
                 .monospacedDigit()
                 .environment(library)
+                .environment(welcoming)
                 .onAppear { library.start() }
         }
         .onChange(of: phase) { _, now in
@@ -59,6 +63,7 @@ final class Navigation {
     var choosingFolder = false
     var sleepTimer = false
     var zones = false
+    var marks = false
     var listening = false
     var tagging: TagEditing?
     var versioning: VersionsOf?
@@ -182,6 +187,11 @@ final class Navigation {
         }
     }
 
+    var presenting: Bool {
+        nowPlaying || choosingFolder || sleepTimer || zones || marks || listening || tagging != nil
+            || versioning != nil || choosingVariant != nil || deleting != nil || addingToPlaylist != nil
+    }
+
     var kept: KeptNavigation {
         KeptNavigation(tab: tab, paths: paths.filter { !$0.value.isEmpty }, shelf: libraryShelf)
     }
@@ -265,11 +275,13 @@ struct ErasingOverlay: View {
 
 struct RootView: View {
     @Environment(Library.self) private var library
+    @Environment(Welcoming.self) private var welcoming
     @State private var navigation = Navigation()
     @Namespace private var player
 
     var body: some View {
         @Bindable var navigation = navigation
+        @Bindable var welcoming = welcoming
         TabView(selection: $navigation.tab) {
             Tab("tabs.home", systemImage: "house", value: Root.home) {
                 stack(.home) { HomeView() }
@@ -290,6 +302,8 @@ struct RootView: View {
         }
         .background { NavigationKeeper() }
         .task { await PlayerWarmup.warm() }
+        .onAppear { welcoming.arrive() }
+        .task { await library.features.wrappedReminding.remind { navigation.presenting || welcoming.shown } }
         .tint(AppearanceState.shared.tint)
         .modifier(PlayerAccessory(loaded: library.loaded, zoom: player))
         .safeAreaInset(edge: .top) { StatusBanner() }
@@ -298,6 +312,18 @@ struct RootView: View {
                 .tint(AppearanceState.shared.tint)
                 .navigationTransition(.zoom(sourceID: PlayerTransition.source, in: player))
                 .environment(navigation)
+        }
+        .fullScreenCover(isPresented: $welcoming.shown) {
+            WelcomeTour()
+                .tint(AppearanceState.shared.tint)
+                .environment(library)
+                .environment(navigation)
+                .environment(welcoming)
+        }
+        .fullScreenCover(isPresented: wrappedOffered) {
+            if let year = library.features.wrappedReminding.offered {
+                WrappedDeck(year: year)
+            }
         }
         .modifier(DeleteSongsConfirmation(insidePlayer: false))
         .modifier(PlaylistPickerHost(insidePlayer: false))
@@ -336,12 +362,7 @@ struct RootView: View {
                 .presentationDetents([.medium, .large])
                 .environment(navigation)
         }
-        .fileImporter(isPresented: $navigation.choosingFolder, allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let url): library.addFolder(url)
-            case .failure(let failure): library.report(failure)
-            }
-        }
+        .fileImporter(isPresented: $navigation.choosingFolder, allowedContentTypes: [.folder]) { library.chose($0) }
         .disabled(library.erasing)
         .onOpenURL(perform: open)
         .overlay { ErasingOverlay() }
@@ -350,6 +371,7 @@ struct RootView: View {
             navigation.nowPlaying = false
             navigation.sleepTimer = false
             navigation.zones = false
+            navigation.marks = false
             navigation.listening = false
             navigation.choosingFolder = false
             navigation.tagging = nil
@@ -360,7 +382,16 @@ struct RootView: View {
         .environment(navigation)
     }
 
+    private var wrappedOffered: Binding<Bool> {
+        let reminding = library.features.wrappedReminding
+        return Binding(
+            get: { reminding.offered != nil },
+            set: { if !$0 { reminding.offered = nil } }
+        )
+    }
+
     private func open(_ url: URL) {
+        welcoming.leave()
         guard WidgetLink.recognizes(url) else {
             library.open(url)
             return
@@ -715,7 +746,7 @@ struct SyncProgress: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
@@ -775,6 +806,7 @@ extension StatusMessage.Offer {
         switch self {
         case .openCatalog: said("common.try-again")
         case .restoreQueueRow, .restoreEqualiser: said("common.undo")
+        case .openWrapped: said("wrapped.reminder.open")
         }
     }
 }

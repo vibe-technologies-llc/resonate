@@ -9,7 +9,7 @@ use crate::{
     ConfigKey, ResonateApp, Setting, Tabs, WindowButtons, WindowSize, theme,
     views::{
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         root::{Pane, RootView},
         settings::{Choice, Rows, find::Category, note, switch_row},
         spoken::Spoken,
@@ -70,6 +70,7 @@ impl Choice for LanguageChoice {
     fn meaning(self) -> SharedString {
         SharedString::new_static(match self {
             Self::System => words::settings_appearance::the_first_language_the_system_lists(),
+
             Self::Chosen(_) => {
                 words::settings_appearance::spoken_whatever_language_the_system_lists()
             }
@@ -217,14 +218,14 @@ impl RootView {
     pub(super) fn colour_group(&mut self, cx: &mut Context<Self>) -> Rows {
         let worn = theme::worn();
         let following = theme::chosen().follows.scheme;
-        let mut shelf = div().flex().flex_wrap().gap_2();
+        let mut shelf = div().flex_in_reading_order().flex_wrap().gap_2();
 
         for palette in Theme::ALL {
             shelf = shelf.child(self.palette(palette, worn, cx));
         }
 
         let mut accents = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_center()
             .gap_2()
@@ -626,9 +627,11 @@ impl RootView {
 
     pub(crate) fn show_tabs(&mut self, shown: Tabs, cx: &mut Context<Self>) {
         cx.update_global::<ResonateApp, _>(|global, _| global.tabs = shown);
+
         if !self.pane.is_shown(shown) {
             self.set_pane(Pane::default(), cx);
         }
+
         cx.notify();
     }
 
@@ -773,7 +776,8 @@ impl RootView {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.remembered.tab = remember;
+        self.remembered
+            .update(cx, |remembered, _| remembered.remember_tab(remember));
         cx.update_global::<ResonateApp, _>(|global, _| global.remember_tab = remember);
         self.store(&Setting::Switched(Switch::RememberTab, remember), cx);
 
@@ -791,7 +795,9 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.remembered.window_size = remember;
+        self.remembered.update(cx, |remembered, _| {
+            remembered.remember_window_size(remember)
+        });
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.remember_window_size = remember;
         });
@@ -801,14 +807,16 @@ impl RootView {
             self.remember_current_window_size(window, cx);
         } else {
             self.forget(ConfigKey::WindowSize, cx);
-            self.remembered.last_window_size = None;
-            self.remembered.window_size_unkept = None;
+            self.remembered
+                .update(cx, |remembered, _| remembered.forget_the_window_size());
             cx.update_global::<ResonateApp, _>(|global, _| global.window_size = None);
         }
     }
 
     pub(crate) fn remember_settings_category(&mut self, remember: bool, cx: &mut Context<Self>) {
-        self.remembered.settings_category = remember;
+        self.remembered.update(cx, |remembered, _| {
+            remembered.remember_settings_category(remember);
+        });
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.remember_settings_category = remember;
         });
@@ -828,7 +836,7 @@ impl RootView {
     }
 
     pub(crate) fn remember_current_tab(&mut self, cx: &mut Context<Self>) {
-        if !self.remembered.tab {
+        if !self.remembered.read(cx).tab() {
             return;
         }
 
@@ -837,12 +845,13 @@ impl RootView {
         if cx.global::<ResonateApp>().last_tab == Some(tab) {
             return;
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| global.last_tab = Some(tab));
         self.store(&Setting::LastTab(tab), cx);
     }
 
     pub(crate) fn remember_current_settings_category(&mut self, cx: &mut Context<Self>) {
-        if !self.remembered.settings_category
+        if !self.remembered.read(cx).settings_category()
             || cx.global::<ResonateApp>().last_settings_category
                 == self.settings_pane.read(cx).shown.category
         {
@@ -858,7 +867,7 @@ impl RootView {
     }
 
     pub(crate) fn remember_current_window_size(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if !self.remembered.window_size {
+        if !self.remembered.read(cx).window_size() {
             return;
         }
 
@@ -866,8 +875,8 @@ impl RootView {
             return;
         };
 
-        self.remembered.last_window_size = Some(size);
-        self.remembered.window_size_unkept = None;
+        self.remembered
+            .update(cx, |remembered, _| remembered.kept_the_window_size(size));
         cx.update_global::<ResonateApp, _>(|global, _| global.window_size = Some(size));
         self.store(&Setting::WindowSize(size), cx);
     }

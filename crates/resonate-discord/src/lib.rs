@@ -56,6 +56,7 @@ impl Discord {
                 publishing.nudge();
                 *running = Some(publishing);
             }
+
             (true, None) => {
                 *running = Running::start(
                     Arc::clone(&self.player),
@@ -63,6 +64,7 @@ impl Discord {
                     Arc::clone(&self.presence),
                 );
             }
+
             (false, Some(publishing)) => publishing.stop(),
             (false, None) => {}
         }

@@ -51,6 +51,7 @@ fn no_key_holding_a_secret_is_printed_by_debug() {
     assert!(printed.contains("listener"));
     assert!(printed.contains("client"));
     assert!(printed.contains("<withheld>"));
+
     for secret in [
         "subsonic-sesame",
         "jellyfin-sesame",

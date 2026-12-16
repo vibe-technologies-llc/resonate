@@ -66,6 +66,7 @@ impl Holders {
             if held.is_some() {
                 return None;
             }
+
             *held = Some(mine);
         }
         Some(Hold { lane, mine })
@@ -89,6 +90,7 @@ impl Hold {
         if *held != Some(self.mine) {
             return None;
         }
+
         *held = None;
         Some(call())
     }
@@ -265,25 +267,31 @@ impl Watch {
                             playing_asked = true;
                             state = self.moved(state, StreamState::Streaming);
                         }
+
                         Some(Err(error)) => state = self.failed(state, &error),
                         None => {}
                     }
                 }
+
                 Ok(Steer::Active(false)) => {
                     self.offer.feed.set_active(false);
+
                     if playing_asked
                         && let Some(Err(error)) = self.offer.hold.steer(|| self.renderer.pause())
                     {
                         tracing::debug!(%error, renderer = %self.renderer.udn(), "a renderer did not pause");
                     }
+
                     if state == StreamState::Streaming {
                         state = self.moved(state, StreamState::Paused);
                     }
                 }
+
                 Ok(Steer::Drain) => {
                     self.offer.feed.drain();
                     drain_asked = true;
                 }
+
                 Ok(Steer::Close) | Err(RecvTimeoutError::Disconnected) => break,
                 Err(RecvTimeoutError::Timeout) => {}
             }
@@ -291,6 +299,7 @@ impl Watch {
             if state != StreamState::Streaming || asked_at.elapsed() < POSITION_ASKED_EVERY {
                 continue;
             }
+
             asked_at = Instant::now();
 
             let Some(heard) = self.offer.hold.steer(|| self.renderer.heard()) else {
@@ -300,6 +309,7 @@ impl Watch {
                 Ok(Some(heard)) => {
                     unanswered = 0;
                     self.offer.feed.heard_through(heard);
+
                     if drain_asked
                         && !drained
                         && let Some(ended) = self.offer.feed.ended_at()
@@ -314,10 +324,13 @@ impl Watch {
                         let _ = self.announce.send(StreamEvent::Drained);
                     }
                 }
+
                 Ok(None) => unanswered = 0,
+
                 Err(error) => {
                     unanswered += 1;
                     tracing::debug!(%error, renderer = %self.renderer.udn(), "a renderer did not say where it is");
+
                     if unanswered >= POSITION_FAILURES_AT_MOST {
                         state = self.failed(state, &error);
                     }
@@ -332,6 +345,7 @@ impl Watch {
                 Ok(())
             }
         });
+
         if let Some(Err(error)) = stopped {
             tracing::debug!(%error, renderer = %self.renderer.udn(), "a renderer did not stop");
         }

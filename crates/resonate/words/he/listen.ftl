@@ -1,0 +1,12 @@
+what-the-desktop-plays = מה שהמחשב מנגן
+the-default-microphone = מיקרופון ברירת המחדל
+listening = האזנה במשך { $seconds } שניות: { $heard }
+nothing-known = אין מידע על מה שנשמע אצל { $asked }
+title = כותרת
+artist = אמן
+album = אלבום
+year = שנה
+isrc = ISRC
+recording = הקלטה
+link = קישור
+heard-by = זוהה על ידי

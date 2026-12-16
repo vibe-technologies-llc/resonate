@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -40,7 +41,10 @@ class LibraryViewModel(private val resonate: Resonate) : ViewModel() {
     fun reread() = library.reread()
 
     val catalogEmpty: StateFlow<Boolean> =
-        library.allTracks.map { it.isEmpty() }.stateIn(viewModelScope, shared, false)
+        library.allTracks
+            .map { it.isEmpty() }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, shared, false)
 
     val filter: StateFlow<TrackFilter?> = library.filter
 
@@ -67,12 +71,14 @@ class LibraryViewModel(private val resonate: Resonate) : ViewModel() {
     val favourites: StateFlow<Int> =
         library.allTracks
             .map { songs -> songs.count { it.favourite } }
+            .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, shared, 0)
 
     val genres: StateFlow<List<String>> =
         library.allTracks
             .map { songs -> songs.map { it.genre.trim() }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() } }
+            .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, shared, emptyList())
 

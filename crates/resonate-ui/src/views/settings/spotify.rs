@@ -61,9 +61,11 @@ fn turned_away(failure: SpotifySignInFailure) -> &'static str {
         SpotifySignInFailure::NoPlaceToComeBack => {
             words::settings_spotify::the_sign_in_could_not_listen()
         }
+
         SpotifySignInFailure::Lapsed => words::settings_spotify::the_spotify_sign_in_was_not(),
         SpotifySignInFailure::Denied => words::settings_spotify::spotify_was_told_not_to_sign(),
         SpotifySignInFailure::Refused => words::settings_spotify::spotify_refused_the_sign_in_is(),
+
         SpotifySignInFailure::Unreached => {
             words::settings_spotify::spotify_could_not_be_reached_to()
         }
@@ -145,6 +147,7 @@ impl RootView {
     ) {
         let stored = cx.global::<ResonateApp>().online.spotify_client_id.clone();
         let field = self.settings_fields.read(cx).spotify_client.clone().clone();
+
         if field.read(cx).is_focused(window) {
             field.update(cx, |field, cx| field.hold(stored, cx));
         }
@@ -229,6 +232,7 @@ impl RootView {
                 .await;
             let approval = match authorizing {
                 Ok(approval) => approval,
+
                 Err(failure) => {
                     let told = this.update(cx, |this, cx| this.spotify_answered(Err(failure), cx));
                     let _ = told;
@@ -269,6 +273,7 @@ impl RootView {
         self.settings_pane.update(cx, |pane, _| {
             pane.accounts.spotify.shown = SpotifySigning::Idle;
         });
+
         match answered {
             Ok(Some(token)) => {
                 cx.update_global::<ResonateApp, _>(|global, _| {
@@ -280,11 +285,14 @@ impl RootView {
                     cx,
                 );
             }
+
             Ok(None) => {}
+
             Err(failure) => {
                 self.report(Notice::Trouble(turned_away(failure).to_owned()), cx);
             }
         }
+
         cx.notify();
     }
 
@@ -327,6 +335,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Err(error) => toast::tell(
                     toast::could_not(words::settings_spotify::let_the_account_go(), &error),
                     cx,
@@ -362,6 +371,7 @@ impl RootView {
             let _ = this.update(cx, |this, cx| {
                 this.settings_pane
                     .update(cx, |pane, _| pane.accounts.spotify.reading = false);
+
                 match followed {
                     Err(Error::Refused {
                         op: LookupOp::SpotifyAccount,
@@ -372,6 +382,7 @@ impl RootView {
                     ),
                     followed => this.followed_the_account(followed, upkeep, cx),
                 }
+
                 cx.notify();
             });
         })

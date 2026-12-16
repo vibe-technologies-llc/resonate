@@ -141,6 +141,7 @@ pub fn group_directory(images: &[Image<'_>]) -> Result<Vec<u8>, Error> {
     directory.extend_from_slice(&0u16.to_le_bytes());
     directory.extend_from_slice(&ICON_FILE_KIND.to_le_bytes());
     directory.extend_from_slice(&count.to_le_bytes());
+
     for (index, image) in images.iter().enumerate() {
         let entry = image.entry;
 
@@ -186,6 +187,7 @@ pub fn records(ico: &[u8], group: u16) -> Result<Vec<u8>, Error> {
             image.bytes,
         )?);
     }
+
     records.extend(record(
         RT_GROUP_ICON,
         group,

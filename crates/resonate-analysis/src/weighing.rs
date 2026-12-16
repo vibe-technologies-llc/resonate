@@ -145,6 +145,7 @@ impl Resampled {
         if self.coded.is_done() {
             return;
         }
+
         for chunk in interleaved.chunks(FRAMES_AT_A_TIME * self.channels) {
             self.widened.clear();
             self.widened.extend(
@@ -222,6 +223,7 @@ impl Weighing {
         let mut steps = Vec::new();
 
         self.native.finished(&mut steps);
+
         for resampled in self.resampled {
             resampled.coded.finished(&mut steps);
         }

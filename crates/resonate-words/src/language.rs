@@ -12,16 +12,18 @@ pub enum Language {
     #[default]
     English,
     French,
+    Hebrew,
 }
 
 impl Language {
-    pub const ALL: [Self; 2] = [Self::English, Self::French];
+    pub const ALL: [Self; 3] = [Self::English, Self::French, Self::Hebrew];
     pub const COUNT: usize = Self::ALL.len();
 
     pub const fn tag(self) -> &'static str {
         match self {
             Self::English => "en",
             Self::French => "fr",
+            Self::Hebrew => "he",
         }
     }
 
@@ -29,6 +31,7 @@ impl Language {
         match self {
             Self::English => "English",
             Self::French => "Français",
+            Self::Hebrew => "עברית",
         }
     }
 
@@ -36,6 +39,7 @@ impl Language {
         match tag.as_bytes() {
             b"en" => Self::English,
             b"fr" => Self::French,
+            b"he" => Self::Hebrew,
             _ => panic!("no language carries this tag"),
         }
     }
@@ -83,6 +87,7 @@ impl LanguageChoice {
         Self::System,
         Self::Chosen(Language::English),
         Self::Chosen(Language::French),
+        Self::Chosen(Language::Hebrew),
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -121,10 +126,16 @@ pub fn negotiated(requested: &[impl AsRef<str>]) -> Language {
         .unwrap_or_default()
 }
 
+const WITHDRAWN_TAGS: [(&str, &str); 1] = [("iw", "he")];
+
 fn primary_of(tag: &str) -> Option<String> {
     let primary = tag.split(['-', '_', '.', '@']).next()?.to_ascii_lowercase();
+    let current = WITHDRAWN_TAGS
+        .iter()
+        .find(|(withdrawn, _)| *withdrawn == primary)
+        .map_or(primary, |(_, current)| (*current).to_owned());
 
-    (!primary.is_empty()).then_some(primary)
+    (!current.is_empty()).then_some(current)
 }
 
 pub fn speak(language: Language) {
@@ -165,6 +176,24 @@ mod tests {
             Language::French
         );
         assert_eq!(negotiated(&[] as &[&str]), Language::English);
+    }
+
+    #[test]
+    fn a_hebrew_reader_is_answered_in_hebrew_under_either_of_its_codes() {
+        assert_eq!(negotiated(&["he_IL.UTF-8"]), Language::Hebrew);
+        assert_eq!(negotiated(&["iw_IL.UTF-8"]), Language::Hebrew);
+        assert_eq!(negotiated(&["ja-JP", "he-IL", "fr"]), Language::Hebrew);
+        assert_eq!(LanguageChoice::parse("iw"), None);
+    }
+
+    #[test]
+    fn only_hebrew_is_written_right_to_left() {
+        let right_to_left = Language::ALL
+            .into_iter()
+            .filter(|language| language.is_right_to_left())
+            .collect::<Vec<_>>();
+
+        assert_eq!(right_to_left, [Language::Hebrew]);
     }
 
     #[test]

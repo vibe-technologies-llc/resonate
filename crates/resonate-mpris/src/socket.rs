@@ -70,6 +70,7 @@ fn serving_in(folder: &Path) -> Result<Vec<(WellKnownName<'static>, Arc<dyn Peer
 
                 found.push((name, peer));
             }
+
             Err(error) => {
                 tracing::debug!(%error, %player, "a player named in the registry did not answer on its socket");
             }
@@ -108,6 +109,7 @@ impl Serving {
                 Some((claim, socket, listener)) => {
                     return Self::begun(name, socket, claim, listener, answering);
                 }
+
                 None => last = Some(name),
             }
         }
@@ -121,10 +123,12 @@ impl Serving {
     fn taking(folder: &Path, player: &str) -> Result<Option<(Claim, PathBuf, UnixListener)>> {
         let claim = match Claim::make(folder, player) {
             Ok(claim) => claim,
+
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 tracing::debug!(%player, "another player already holds this name");
                 return Ok(None);
             }
+
             Err(source) => return Err(Error::pipe(PipeOp::Claim, source)),
         };
         let Some(socket) = socket_in(folder, player) else {
@@ -160,6 +164,7 @@ impl Serving {
         };
         let thread = match spawned {
             Ok(thread) => thread,
+
             Err(source) => {
                 let _ = fs::remove_file(&socket);
 
@@ -185,13 +190,16 @@ impl Serving {
     pub(crate) fn rest(&mut self) {
         self.stop.store(true, Ordering::Release);
         self.answering.close();
+
         if let Some(thread) = self.thread.take() {
             let _ = UnixStream::connect(&self.socket);
             let _ = thread.join();
         }
+
         if self.claim.is_some() {
             let _ = fs::remove_file(&self.socket);
         }
+
         drop(self.claim.take());
     }
 }

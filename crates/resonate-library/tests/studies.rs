@@ -2,7 +2,6 @@ use std::{
     env, fs,
     num::NonZeroUsize,
     path::{Path, PathBuf},
-    process,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -50,17 +49,8 @@ struct Tree {
 
 impl Tree {
     fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-
-        let root = env::temp_dir().join(format!(
-            "resonate-studies-{}-{}",
-            process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-
-        fs::create_dir_all(&root).expect("a writable temporary directory");
         Self {
-            root: root.canonicalize().expect("a canonical path"),
+            root: crate::support::fresh_folder_in(&env::temp_dir(), "resonate-studies"),
         }
     }
 
@@ -125,6 +115,7 @@ fn noise_up_to(ceiling_hz: f32, seed: u32) -> Vec<f32> {
         if hz > ceiling_hz {
             break;
         }
+
         state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
 
         let phase = (state >> 8) as f32 / (1 << 24) as f32 * std::f32::consts::TAU;
@@ -132,6 +123,7 @@ fn noise_up_to(ceiling_hz: f32, seed: u32) -> Vec<f32> {
         spectrum[bin] = Complex::from_polar(1.0 / hz.sqrt(), phase);
         spectrum[PERIOD - bin] = spectrum[bin].conj();
     }
+
     FftPlanner::new()
         .plan_fft_inverse(PERIOD)
         .process(&mut spectrum);
@@ -225,6 +217,7 @@ fn wave(sampled: Sampled, period: &[f32], tags: &[(&[u8; 4], &str)]) -> Vec<u8> 
         file.extend_from_slice(&synchsafe(id3.len() as u32));
         file.extend_from_slice(&id3);
     }
+
     file.extend_from_slice(b"RIFF");
     file.extend_from_slice(&(body.len() as u32).to_le_bytes());
     file.extend_from_slice(&body);

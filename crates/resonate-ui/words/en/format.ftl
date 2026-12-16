@@ -20,3 +20,4 @@ bytes = { $count } B
 kibibytes = { $amount } KiB
 mebibytes = { $amount } MiB
 gibibytes = { $amount } GiB
+speed = { $rate }×

@@ -63,6 +63,7 @@ impl Fingerprints for ByEar {
         ) {
             Ok(Some(heard)) => heard,
             Ok(None) => return Ok(Printed::Nothing),
+
             Err(error) => {
                 tracing::debug!(%error, location = %sounded.location, "nothing could be heard of a track");
                 return Ok(Printed::Nothing);
@@ -80,6 +81,7 @@ impl Fingerprints for ByEar {
                 .filter(|recording| lengths_agree(recording.length, sounded.length))
                 .map(RecordingMatch::from)
                 .collect();
+
             if !coded.is_empty() {
                 return Ok(Printed::Recognised(coded));
             }

@@ -61,6 +61,16 @@ pub enum Error {
     },
 
     #[error(
+        "a loop from {a} to {b} on track {track} is shorter than the shortest the engine plays"
+    )]
+    LoopTooShort {
+        track: TrackId,
+        a: Frames,
+        b: Frames,
+    },
+    #[error("track {track} has no loop to move")]
+    NoLoop { track: TrackId },
+    #[error(
         "the graph would not settle on a format for track {track}; it answered {negotiated} to a request for {requested} after {attempts} rebuilds"
     )]
     Renegotiation {
@@ -133,6 +143,8 @@ pub enum Cause {
     ZoneRefused,
     NotHandedOver,
     NothingToCompare,
+    LoopTooShort,
+    NoLoop,
 }
 
 impl Cause {
@@ -149,11 +161,15 @@ impl Error {
             | Self::BlockOutgrowsTheRing { .. }
             | Self::Renegotiation { .. } => Cause::DeviceRefused,
             Self::Sink(sink) => cause_at_the_sink(sink),
+
             Self::NoSuchRow { .. } | Self::NotAnOrder { .. } | Self::QueueChanged { .. } => {
                 Cause::QueueMoved
             }
+
             Self::QueueEmpty | Self::InvalidTransition { .. } => Cause::NothingPlaying,
             Self::SeekOutOfRange { .. } => Cause::CannotSeek,
+            Self::LoopTooShort { .. } => Cause::LoopTooShort,
+            Self::NoLoop { .. } => Cause::NoLoop,
             Self::CommandPending { .. } | Self::EngineStopped => Cause::PlayerStopped,
             Self::OpenerStopped { .. } | Self::DecoderStopped { .. } => Cause::Unreadable,
             Self::DeviceHeld { .. } => Cause::HeldByAnotherZone,
@@ -161,6 +177,7 @@ impl Error {
             Self::NothingToHandOver { .. } => Cause::NothingPlaying,
             Self::HandedToItself { .. } | Self::HandoverUnheard { .. } => Cause::NotHandedOver,
             Self::NothingToAudition => Cause::NothingPlaying,
+
             Self::ArmsAlike | Self::LevelsUnmeasured | Self::LevelsTooFarApart { .. } => {
                 Cause::NothingToCompare
             }
@@ -179,6 +196,8 @@ impl Error {
             | Self::QueueEmpty
             | Self::InvalidTransition { .. }
             | Self::SeekOutOfRange { .. }
+            | Self::LoopTooShort { .. }
+            | Self::NoLoop { .. }
             | Self::Renegotiation { .. }
             | Self::CommandPending { .. }
             | Self::EngineStopped
@@ -213,6 +232,8 @@ impl Error {
             | Self::QueueChanged { .. }
             | Self::QueueEmpty
             | Self::InvalidTransition { .. }
+            | Self::LoopTooShort { .. }
+            | Self::NoLoop { .. }
             | Self::CommandPending { .. }
             | Self::EngineStopped
             | Self::DeviceHeld { .. }
@@ -242,6 +263,7 @@ const fn cause_of_a_read(read: &resonate_codec::Error) -> Cause {
         | Read::NoRoomToSpool { .. }
         | Read::Unwritable { .. }
         | Read::Id3ChunkTooLarge { .. }
+        | Read::TagWouldLandInside { .. }
         | Read::SheetUnspellable { .. }
         | Read::SheetTrackNotNamedOnce { .. }
         | Read::SheetValueUnwritable { .. } => Cause::Unreadable,
@@ -287,13 +309,16 @@ const fn cause_at_the_sink(sink: &resonate_audio::Error) -> Cause {
     match sink {
         Sink::NoSink => Cause::NoDevice,
         Sink::SinkGone { .. } => Cause::DeviceGone,
+
         Sink::StreamFailed { .. } | Sink::StreamRefused { .. } | Sink::FormatRefused => {
             Cause::DeviceRefused
         }
+
         Sink::Backend {
             op: resonate_audio::Operation::Format,
             ..
         } => Cause::DeviceRefused,
+
         Sink::Backend { .. } | Sink::LoopStopped | Sink::Disconnected | Sink::OpenUnanswered => {
             Cause::SoundServer
         }

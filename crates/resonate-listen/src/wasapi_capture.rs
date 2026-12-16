@@ -18,7 +18,7 @@ use crate::{
     endpoints::{Tap, TappedDefault},
     recording::Recorder,
     session::{BYTES_PER_FRAME, HEARD_AT, HEARD_IN_CHANNELS, Held},
-    wasapi_apartment::{Apartment, backend_error, initialize_error},
+    wasapi_apartment::{backend_error, enter_the_apartment, initialize_error},
     wasapi_serve::{Delivery, Device, Running, serve},
 };
 
@@ -79,14 +79,17 @@ impl Capture {
                 lost,
                 thread: Some(thread),
             }),
+
             Ok(Err(error)) => {
                 let _ = thread.join();
                 Err(error)
             }
+
             Err(RecvTimeoutError::Timeout) => {
                 stop.store(true, Ordering::Release);
                 Err(Error::OpenUnanswered)
             }
+
             Err(RecvTimeoutError::Disconnected) => Err(Error::LoopStopped),
         }
     }
@@ -109,6 +112,7 @@ impl Held for Capture {
 impl Drop for Capture {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -121,9 +125,11 @@ fn run(
     ready: &SyncSender<Result<()>>,
     running: &Running,
 ) -> Result<()> {
-    let _apartment = Apartment::enter();
+    enter_the_apartment();
+
     let mut opened = match opened_for(tap) {
         Ok(opened) => opened,
+
         Err(error) => {
             let _ = ready.send(Err(error));
 
@@ -214,6 +220,7 @@ fn followed_from(enumerator: &DeviceEnumerator, tapped: TappedDefault) -> Option
 
     let registration = match enumerator.register_notification_callback(callbacks) {
         Ok(registration) => registration,
+
         Err(error) => {
             tracing::warn!(%error, "the desktop's loopback will not follow a new default output");
             return None;

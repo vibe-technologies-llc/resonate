@@ -210,6 +210,7 @@ impl Library {
                 if held.is_none() {
                     return Err(unknown(*what));
                 }
+
                 changed += transaction
                     .execute(
                         &format!(

@@ -60,11 +60,13 @@ impl Message {
         delimited_field(&mut body, SOURCE_ID, self.source.as_bytes());
         delimited_field(&mut body, DESTINATION_ID, self.destination.as_bytes());
         delimited_field(&mut body, NAMESPACE, self.namespace.as_bytes());
+
         match &self.payload {
             Payload::Text(text) => {
                 varint_field(&mut body, PAYLOAD_TYPE, PAYLOAD_TEXT);
                 delimited_field(&mut body, PAYLOAD_UTF8, text.as_bytes());
             }
+
             Payload::Binary(bytes) => {
                 varint_field(&mut body, PAYLOAD_TYPE, PAYLOAD_BINARY);
                 delimited_field(&mut body, PAYLOAD_BINARY_FIELD, bytes);
@@ -103,10 +105,12 @@ impl Message {
             match wire {
                 VARINT => {
                     let value = varint(body, &mut at)?;
+
                     if field == PAYLOAD_TYPE {
                         binary_named = value == PAYLOAD_BINARY;
                     }
                 }
+
                 DELIMITED => {
                     let length = usize::try_from(varint(body, &mut at)?)
                         .map_err(|_| Error::NotACastMessage)?;
@@ -126,6 +130,7 @@ impl Message {
                         _ => {}
                     }
                 }
+
                 FIXED_EIGHT | FIXED_FOUR => {
                     let width = if wire == FIXED_EIGHT { 8 } else { 4 };
 
@@ -134,6 +139,7 @@ impl Message {
                         .filter(|end| *end <= body.len())
                         .ok_or(Error::NotACastMessage)?;
                 }
+
                 _ => return Err(Error::NotACastMessage),
             }
         }
@@ -180,6 +186,7 @@ fn put_varint(body: &mut Vec<u8>, mut value: u64) {
         body.push((value & SEVEN_BITS) as u8 | MORE);
         value >>= 7;
     }
+
     body.push(value as u8);
 }
 
@@ -191,6 +198,7 @@ fn varint(body: &[u8], at: &mut usize) -> Result<u64> {
 
         *at += 1;
         value |= (u64::from(byte) & SEVEN_BITS) << (7 * read);
+
         if byte & MORE == 0 {
             return Ok(value);
         }

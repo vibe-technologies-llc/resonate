@@ -1,2 +1,2 @@
-open-to-sign-in = ouvrir { $address } et entrer { $code } pour se connecter à TIDAL
-signed-in = signé; le jeton de rafraîchissement est conservé en { $settings }
+open-to-sign-in = ouvrez { $address } et saisissez { $code } pour vous connecter à TIDAL
+signed-in = connecté ; le jeton de renouvellement est conservé dans { $settings }

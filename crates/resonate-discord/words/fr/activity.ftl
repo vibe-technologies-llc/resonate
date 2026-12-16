@@ -1,1 +1,1 @@
-paused = Pausées
+paused = En pause

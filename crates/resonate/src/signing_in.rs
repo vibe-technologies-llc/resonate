@@ -104,6 +104,7 @@ pub fn sign_in(program: &Path, kept: &Kept) -> Result<()> {
             resonate_ytmusic::interrupt_the_tools();
             Ok(())
         }
+
         Outcome::Closed => Err(Error::YoutubeMusicSignInClosed),
         Outcome::Failed { code } => Err(Error::YoutubeMusicSignInFailed { code }),
     }
@@ -206,6 +207,7 @@ impl resonate_ui::SignsInToYoutubeMusic for FromTheWindow {
         match sign_in(&program, kept).and_then(|()| kept.jar_named()) {
             Ok(cookies) => YoutubeMusicSignIn::SignedIn { cookies },
             Err(Error::YoutubeMusicSignInClosed) => YoutubeMusicSignIn::Closed,
+
             Err(error) => {
                 tracing::warn!(%error, "the YouTube Music sign-in did not end signed in");
                 YoutubeMusicSignIn::Failed
@@ -268,6 +270,7 @@ mod tests {
                 Err(error) if error.kind() == io::ErrorKind::ExecutableFileBusy => {
                     std::thread::yield_now();
                 }
+
                 ran => {
                     ran.expect("the program runs");
                     return program;

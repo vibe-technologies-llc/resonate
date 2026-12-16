@@ -1,16 +1,17 @@
 of-music = de musique
-across = { $songs ->
-    [one] { $songs } chanson
-   *[other] { $songs } chansons
-} · { $artists ->
-    [one] { $artists } artiste
-   *[other] { $artists } artistes
-} · { $albums ->
-    [one] { $albums } album
-   *[other] { $albums } albums
-}
-formats = { $lossless } sans perte · { $finer } au-dessus de la qualité du disque compact
-top-song = Meilleure chanson
-top-artist = Haut artiste
-top-album = Meilleur album
-top-genre = Le meilleur genre
+across =
+    { $songs ->
+        [one] { $songs } morceau
+       *[other] { $songs } morceaux
+    } · { $artists ->
+        [one] { $artists } artiste
+       *[other] { $artists } artistes
+    } · { $albums ->
+        [one] { $albums } album
+       *[other] { $albums } albums
+    }
+formats = { $lossless } sans perte · { $finer } au-delà de la qualité CD
+top-song = Morceau préféré
+top-artist = Artiste préféré
+top-album = Album préféré
+top-genre = Genre préféré

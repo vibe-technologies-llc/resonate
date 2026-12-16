@@ -39,6 +39,7 @@ const PLAIN_CHANNELS_AT_MOST: u16 = 2;
 pub(crate) const fn wire_bytes(format: SampleFormat) -> usize {
     match format {
         SampleFormat::S24 => WIRE_WORD_BYTES_S24,
+
         SampleFormat::S16 | SampleFormat::S32 | SampleFormat::F32 => {
             format.bytes_per_sample().get() as usize
         }
@@ -95,6 +96,7 @@ pub(crate) fn header_holding(spec: StreamSpec, data: Option<u64>) -> Vec<u8> {
     let container_bits = sample_bytes * 8;
     let (tag, subformat, valid_bits) = match spec.format {
         SampleFormat::F32 => (IEEE_FLOAT, FLOAT_SUBFORMAT, container_bits),
+
         SampleFormat::S16 | SampleFormat::S24 | SampleFormat::S32 => {
             (PCM, PCM_SUBFORMAT, u16::from(spec.format.valid_bits()))
         }
@@ -103,6 +105,7 @@ pub(crate) fn header_holding(spec: StreamSpec, data: Option<u64>) -> Vec<u8> {
     let after_preamble = header_bytes(spec) as u32 - RIFF_PREAMBLE_BYTES;
     let (riff_bytes, data_bytes) = match data {
         None => (LENGTH_UNKNOWN, LENGTH_UNKNOWN - after_preamble),
+
         Some(data) => {
             let data = u32::try_from(data)
                 .unwrap_or(u32::MAX)
@@ -116,6 +119,7 @@ pub(crate) fn header_holding(spec: StreamSpec, data: Option<u64>) -> Vec<u8> {
     header.extend_from_slice(b"RIFF");
     header.extend_from_slice(&riff_bytes.to_le_bytes());
     header.extend_from_slice(b"WAVEfmt ");
+
     if extensible {
         header.extend_from_slice(&FMT_EXTENSIBLE_BYTES.to_le_bytes());
         header.extend_from_slice(&EXTENSIBLE.to_le_bytes());
@@ -123,10 +127,12 @@ pub(crate) fn header_holding(spec: StreamSpec, data: Option<u64>) -> Vec<u8> {
         header.extend_from_slice(&FMT_BYTES.to_le_bytes());
         header.extend_from_slice(&tag.to_le_bytes());
     }
+
     header.extend_from_slice(&channels.to_le_bytes());
     header.extend_from_slice(&spec.rate.hz().to_le_bytes());
     header.extend_from_slice(&per_second.to_le_bytes());
     header.extend_from_slice(&block.to_le_bytes());
+
     if extensible {
         header.extend_from_slice(&container_bits.to_le_bytes());
         header.extend_from_slice(&EXTENSION_BYTES.to_le_bytes());
@@ -136,6 +142,7 @@ pub(crate) fn header_holding(spec: StreamSpec, data: Option<u64>) -> Vec<u8> {
     } else {
         header.extend_from_slice(&container_bits.to_le_bytes());
     }
+
     header.extend_from_slice(b"data");
     header.extend_from_slice(&data_bytes.to_le_bytes());
     header
@@ -149,11 +156,13 @@ pub(crate) fn carried(ring: &[u8], format: SampleFormat, wrapping: Wrapping, wir
                 wire.extend_from_slice(&[*low, *middle, *high]);
             }
         }
+
         (SampleFormat::S16, Wrapping::L16) => {
             for [low, high] in ring.as_chunks::<2>().0 {
                 wire.extend_from_slice(&[*high, *low]);
             }
         }
+
         (_, _) => wire.extend_from_slice(ring),
     }
 }

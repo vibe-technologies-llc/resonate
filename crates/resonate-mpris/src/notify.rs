@@ -159,6 +159,7 @@ mod tests {
     #[test]
     fn a_label_is_carried_beside_every_key_the_desktop_may_press() {
         assert_eq!(actions().len() % 2, 0);
+
         for label in actions().into_iter().skip(1).step_by(2) {
             assert!(!label.is_empty());
         }

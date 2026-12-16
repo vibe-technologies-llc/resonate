@@ -7,9 +7,9 @@ use resonate_fetch::{
     downloading_agent, escaped, followed, is_a_document, retry_after_of, unreached,
 };
 use resonate_providers::{
-    AlbumSongs, Artist, ArtistAlbums, Choosing, Delivery, Error, Extension, Found, Held, Id,
-    Identity, Listed, Named, Obtained, Opening, Pacing, PlaysInPlace, Provider, ProviderOp, Rating,
-    Reopened, Result, Song, Streamed, is_a_page, not_offered,
+    AlbumSongs, Artist, ArtistAlbums, ArtistNames, Choosing, Delivery, Error, Extension, Found,
+    Held, Id, Identity, Listed, Named, Obtained, Opening, Pacing, PlaysInPlace, Provider,
+    ProviderOp, Rating, Reopened, Result, Song, Streamed, is_a_page, not_offered,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -210,6 +210,7 @@ impl Monochrome {
                 retried += 1;
                 continue;
             }
+
             return Err(Error::Refused {
                 provider: self.source.clone(),
                 op,
@@ -281,6 +282,7 @@ impl Monochrome {
             for listing in self.searched(words)? {
                 listing.weigh(identity, &mut choosing);
             }
+
             if choosing.holds_a_coded_listing() {
                 break;
             }
@@ -292,6 +294,7 @@ impl Monochrome {
                 tracing::debug!(track = track.0, ?taken, "Monochrome lists the song");
                 Ok(Some(track))
             }
+
             None => {
                 tracing::debug!(
                     title = identity.title,
@@ -313,11 +316,13 @@ impl Monochrome {
             Err(Error::Refused { status, .. }) if GONE_FROM_THE_SERVER.contains(&status) => {
                 return Ok(Reopened::Gone);
             }
+
             Err(Error::Refused { status, .. })
                 if held.is_some() && NOT_AS_HELD.contains(&status) =>
             {
                 return self.downloaded(track, None);
             }
+
             called => called?,
         };
 
@@ -335,6 +340,7 @@ impl Monochrome {
                     None => return self.downloaded(track, None),
                 }
             }
+
             None => Ranged::continuing(agent, url, response, resumed_after),
         };
         Ok(Reopened::Reading(ranged.into_resumed()))
@@ -372,7 +378,7 @@ impl Listing {
         let track = self.track()?;
         Some(Song {
             title: self.title.clone().unwrap_or_default(),
-            artist: (!self.artist_names.is_empty()).then(|| self.artist_names.join(", ")),
+            artists: ArtistNames::of(&self.artist_names),
             length: self.duration.map(Duration::from_millis),
             suffix: Some(DELIVERED_AS.to_owned()),
             rating: Rating::of(
@@ -646,6 +652,24 @@ mod tests {
         );
         assert_eq!(read.len(), 1);
         assert!(none.is_empty());
+    }
+
+    #[test]
+    fn a_song_names_every_artist_its_listing_names_each_apart() {
+        let read = Monochrome::hosted()
+            .read(
+                br#"{"tracks": [
+                    {"trackId": "7", "title": "Slow Water", "artistNames": ["Ada", "Grace"], "duration": 200000}
+                ]}"#,
+            )
+            .expect("a search answer");
+
+        let song = read[0].song().expect("a song");
+
+        assert_eq!(
+            song.artists.as_ref().map(ArtistNames::names),
+            Some(["Ada".to_owned(), "Grace".to_owned()].as_slice())
+        );
     }
 
     #[test]

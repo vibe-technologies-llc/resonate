@@ -77,6 +77,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&u32::try_from(payload.len()).expect("a chunk").to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -105,9 +106,11 @@ fn silence(tags: &[(&[u8; 4], &str)]) -> Vec<u8> {
     let mut body = b"WAVE".to_vec();
 
     chunk(&mut body, b"fmt ", &fmt);
+
     if !tags.is_empty() {
         chunk(&mut body, b"LIST", &info);
     }
+
     chunk(&mut body, b"data", &vec![0; bytes as usize]);
 
     let mut file = b"RIFF".to_vec();
@@ -158,10 +161,12 @@ impl Opener for Pulled {
         thread::spawn(move || {
             let _announces = announces;
             let mut block = vec![0_u8; PULLED_AT_ONCE];
+
             while !ending.load(Ordering::Acquire) {
                 if pulling.load(Ordering::Acquire) {
                     source.fill(&mut block);
                 }
+
                 thread::sleep(PULLED_EVERY);
             }
         });
@@ -225,6 +230,7 @@ fn player() -> Player {
 
 fn eventually(what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + SETTLES_WITHIN;
+
     while !done() {
         assert!(Instant::now() < deadline, "{what} never happened");
 
@@ -531,11 +537,13 @@ fn each_zone_is_driven_alone_named_as_the_seam_names_its_rows_and_gone_with_its_
     });
 
     drop(second);
+
     for zone in zones.listed() {
         if !zone.id.is_first() {
             zones.remove(zone.id).expect("the zone removed");
         }
     }
+
     drop(zones);
 
     assert!(driven.zones().is_empty());

@@ -1,8 +1,9 @@
+#[cfg(target_os = "macos")]
+use std::time::Duration;
 use std::{
     ffi::OsString,
     sync::{Arc, atomic::AtomicBool},
     thread,
-    time::Duration,
 };
 
 use crossbeam_channel::bounded;
@@ -87,6 +88,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
         library: library_path(&cli, &config)?,
         equaliser: config::equaliser_dir()?,
     };
+    let welcome = crate::welcoming::at_launch(&config, &places.config, &library);
     let settings =
         crate::settings::File::at(places.config.clone(), config.clone()).signing_out_in(&library);
     let served = Served::for_the_window(&config, settings_path(&cli).ok());
@@ -96,6 +98,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
     let offered = crate::offering::Offered::for_the_window(&config, &library);
 
     let engine = kinship::kin_from(engine_config(&cli, &config), Some(&library));
+    let setups = crate::engine_settings::setups_held(&cli, &config);
 
     let player = rendering.player(engine.clone(), Arc::clone(&sources))?;
     let player = Arc::new(match config::analyses_dir() {
@@ -187,10 +190,12 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
         zones: Arc::clone(&zones),
         library: Arc::clone(&library),
         served: served.clone(),
+        sources: Arc::clone(&sources),
         server: sync::server_of(&config),
         trusted: config.sync_server_certificate.clone(),
         name: config.shared_name.clone().unwrap_or_default(),
         time_server: config.party_time_server(),
+        stun: config.sync_stun.clone(),
         told: follow,
     });
 
@@ -211,7 +216,10 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
     let together_for_the_window = None;
     let (opening, opened) = crossbeam_channel::unbounded();
 
+    #[cfg(target_os = "macos")]
     queue_what_the_system_opens(opened, Arc::clone(&library), served.clone());
+    #[cfg(not(target_os = "macos"))]
+    drop(opened);
 
     let present = Arc::clone(&presenter) as Arc<dyn resonate_ui::Present>;
     let leaving: resonate_ui::Leaving = {
@@ -228,6 +236,10 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             drop(together);
             submitting.leave();
             zones.leave();
+
+            for zone in zones.listed() {
+                zone.player.stop_engine();
+            }
         })
     };
 
@@ -256,6 +268,8 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                     Asking::InTheBackground,
                 )),
                 lookups: metered::for_lookups(&config),
+                musicbrainz_itself: online::musicbrainz_itself(&config, Asking::InTheBackground),
+                tell_of_new: crate::new_releases::told_in_the_window(opener.teller()),
             },
             scrobblers: online::scrobblers(&config),
             signs_in: providers::signs_in(),
@@ -265,7 +279,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             signs_in_to_youtube_music: providers::signs_in_to_youtube_music(),
             signs_in_to_jellyfin: providers::signs_in_to_jellyfin(),
             corrections: Arc::new(online::corrections(&config, Some(Arc::clone(&library)))),
-            bindings: equaliser::bound(&config),
+            bindings: setups.bindings_in_force(),
             measurers: equaliser::measured_by(&config),
             measures: Some(Arc::new(measuring::Sweeping)),
             online: resonate_ui::Online {
@@ -282,6 +296,8 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                 download_on_metered: config.is_on(Switch::DownloadOnMetered),
                 studies: config.is_on(Switch::Study),
                 lyrics: config.is_on(Switch::FetchLyrics),
+                new_releases: config.is_on(Switch::NewReleases),
+                new_releases_favourites_only: config.is_on(Switch::NewReleasesFavouritesOnly),
                 acoustid_key: config.acoustid_key.clone().unwrap_or_default(),
                 audd_token: config.audd_token.clone().unwrap_or_default(),
                 listenbrainz_token: config.listenbrainz_token.clone().unwrap_or_default(),
@@ -344,6 +360,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             flac_above_96k_for: config.flac_above_96k_for.clone(),
             formats_learnt_for: config.formats_learnt_for().clone(),
             convolution: config.convolution.clone(),
+            setups,
             speaker_angle: config.speaker_angle(),
             speaker_elevation: config.speaker_elevation(),
             head_yaw: config.head_yaw(),
@@ -362,6 +379,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             remember_tab: config.is_on(Switch::RememberTab),
             last_tab: config.remembered_tab(),
             artists_drawn: config.artists_drawn(),
+            other_devices_folded: config.other_devices_folded(),
             remember_window_size: config.is_on(Switch::RememberWindowSize),
             window_size: config.window_size(),
             remember_settings_category: config.is_on(Switch::RememberSettingsCategory),
@@ -388,6 +406,9 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             updates: updates_checked(&config),
             check_for_updates: config.is_on(Switch::CheckForUpdates),
             update_dismissed: config.update_dismissed.clone(),
+            wrapped_reminded: config.wrapped_reminded,
+            welcome,
+            keys: config.keys.clone(),
         },
         config.appearance_where_the_desktop_asks(desktop.more_contrast),
         resonate_ui::Bus {
@@ -406,10 +427,13 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 const WHAT_IS_OPENED_WAITS_FOR_THE_WINDOW: Duration = Duration::from_secs(15);
 
+#[cfg(target_os = "macos")]
 const THE_WINDOW_IS_LOOKED_FOR_EVERY: Duration = Duration::from_millis(100);
 
+#[cfg(target_os = "macos")]
 fn queue_what_the_system_opens(
     opened: crossbeam_channel::Receiver<Vec<String>>,
     library: Arc<Library>,
@@ -424,25 +448,30 @@ fn queue_what_the_system_opens(
                     tracing::warn!("no window answered for what the system opened");
                     continue;
                 };
+
                 if let Err(error) = queued_in(&window, &arguments, &library, &served) {
                     tracing::warn!(%error, "what the system opened was not queued");
                 }
             }
         });
+
     if let Err(error) = spawned {
         tracing::warn!(%error, "nothing listens for what the system opens");
     }
 }
 
+#[cfg(target_os = "macos")]
 fn the_window_once_it_answers() -> Option<Running> {
     let deadline = std::time::Instant::now() + WHAT_IS_OPENED_WAITS_FOR_THE_WINDOW;
     loop {
         if let Some(window) = Running::a_window().ok().flatten() {
             return Some(window);
         }
+
         if std::time::Instant::now() >= deadline {
             return None;
         }
+
         thread::sleep(THE_WINDOW_IS_LOOKED_FOR_EVERY);
     }
 }
@@ -486,6 +515,7 @@ fn watch_the_desktop(told: crossbeam_channel::Sender<resonate_core::DesktopLook>
     let watching = resonate_mpris::watch_the_desktop(move |preferences| {
         let _ = told.send(look_of(preferences));
     });
+
     if let Err(error) = watching {
         tracing::debug!(%error, "the desktop's colour scheme and text scale are read once, at start");
     }
@@ -530,6 +560,7 @@ fn handed_to(
         tracing::warn!(%error, "the window already open did not take the settings given");
         told!("{}", words::main::untuned());
     }
+
     queued_in(window, arguments, library, served)?;
     said!("{}", words::main::handed(window.name().to_string()));
     Ok(())
@@ -556,6 +587,7 @@ fn queued_in(
             },
         )?;
     }
+
     window.raise()?;
     Ok(())
 }
@@ -638,6 +670,7 @@ fn opening(
 fn resumed(library: &Library) -> Option<Resumption> {
     match library.resumption() {
         Ok(resumption) => resumption,
+
         Err(error) => {
             tracing::warn!(%error, "the queue kept from the last run could not be read");
             None
@@ -732,6 +765,7 @@ mod tests {
 
         assert_eq!(invitations, [link, page]);
         assert_eq!(files, [OsString::from("a.flac"), OsString::from("b.flac")]);
+
         for invitation in &invitations {
             let read = invitation_in(invitation).expect("the window reads an invitation");
 

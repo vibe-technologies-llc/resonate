@@ -30,6 +30,7 @@ fn main() {
     let asked = Asked::parse();
     match sign_in(asked.jar, asked.profile) {
         Ok(never) => match never {},
+
         Err(error) => {
             tracing::error!(%error, "the sign-in window could not be opened");
             process::exit(FAILED);

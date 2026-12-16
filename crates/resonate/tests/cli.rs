@@ -52,6 +52,7 @@ impl Home {
         for folder in ["config/resonate", "data", "cache", "state", "music"] {
             fs::create_dir_all(path.join(folder)).expect("a temporary home");
         }
+
         DirBuilder::new()
             .mode(OWNER_ONLY)
             .create(path.join("run"))
@@ -241,6 +242,7 @@ fn wave_holding(mut file: Vec<u8>, data: &[u8]) -> Vec<u8> {
         body.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         body.extend_from_slice(payload);
     }
+
     file.extend_from_slice(b"RIFF");
     file.extend_from_slice(&(body.len() as u32).to_le_bytes());
     file.extend_from_slice(&body);

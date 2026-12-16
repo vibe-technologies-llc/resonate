@@ -41,6 +41,7 @@ impl Conforming {
 
     pub(crate) fn conformed(&mut self, heard: &[f32]) -> Vec<u8> {
         self.stereo.clear();
+
         for frame in heard.chunks_exact(self.channels.get()) {
             let left = frame.first().copied().unwrap_or(0.0);
             let right = frame.get(1).copied().unwrap_or(left);
@@ -59,6 +60,7 @@ impl Conforming {
 
         match &mut self.resampler {
             None => keep(&self.stereo),
+
             Some(resampler) => {
                 for block in self.stereo.chunks(CONFORMED_IN_FRAMES * HEARD_IN_CHANNELS) {
                     let made = resampler.process(block, &mut self.scratch).frames_out;

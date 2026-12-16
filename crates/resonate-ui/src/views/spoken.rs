@@ -139,6 +139,7 @@ impl Typing {
 
     fn describe(&self, run: NodeId, parent: &mut Node) {
         parent.set_text_selection(self.selection(run));
+
         if self.refused {
             parent.set_invalid(Invalid::True);
         }
@@ -220,6 +221,7 @@ pub(crate) trait Spoken: StatefulInteractiveElement + Sized {
         if !listening() {
             return self;
         }
+
         if label.is_empty() {
             return self.said_as(role, saying);
         }
@@ -460,7 +462,7 @@ mod tests {
 
         assert_eq!(row.role(), Role::ListItem);
         assert_eq!(row.label(), Some("Slow Water, Example Band"));
-        assert_eq!(row.position_in_set(), Some(3));
+        assert_eq!(row.position_in_set(), Some(2));
         assert_eq!(row.size_of_set(), Some(9));
         assert_eq!(row.is_selected(), Some(true));
     }

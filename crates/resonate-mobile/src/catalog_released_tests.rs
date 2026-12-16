@@ -92,6 +92,19 @@ const STEPS_RELEASED: &[(&str, u64)] = &[
         0xe92ebde8684bca30,
     ),
     ("PEAKS_MEASURED_IN_PLAYING_ARE_KEPT", 0x36d50d89a1d766bc),
+    ("STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC", 0xf3ca678bf514df8e),
+    ("ZONES_KEEP_WHETHER_THEY_SING_ALONG", 0x40148901f9425e67),
+    ("ZONES_KEEP_THEIR_SPEED", 0x1c6d9bb88728e4a3),
+    (
+        "STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE",
+        0x0e81a9374221fe74,
+    ),
+    ("PLACES_IN_A_SONG_ARE_KEPT", 0x22fdd2f6b6b62cff),
+    (
+        "HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED",
+        0x972b2e4fb1ec3804,
+    ),
+    ("EXPLORED_SONGS_NAME_EACH_ARTIST_APART", 0x32970e116f143010),
 ];
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -135,9 +148,11 @@ fn a_catalog_stamped_at_any_released_step_opens_and_is_carried_to_the_last() {
         )
         .expect("the fold");
         refolding_on(&laid).expect("the refold");
+
         for step in &MIGRATIONS[..stamped] {
             laid.execute_batch(step).expect("a released step");
         }
+
         laid.pragma_update(
             None,
             "user_version",
@@ -181,9 +196,11 @@ fn a_catalog_of_before_larger_covers_owes_its_fetched_covers_one_ask_and_keeps_t
         |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
     )
     .expect("the fold");
+
     for step in &MIGRATIONS[..before] {
         laid.execute_batch(step).expect("an earlier step");
     }
+
     laid.execute_batch(
         "INSERT INTO pictures (id, crc, bytes) VALUES (1, 0, x'89504e47');
          INSERT INTO album_art (album_key, release, origin, picture)
@@ -402,9 +419,11 @@ fn keys_received_and_deleted_under_the_earlier_fold_are_refolded_and_one_song_ke
         |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
     )
     .expect("the fold");
+
     for step in &MIGRATIONS[..before] {
         laid.execute_batch(step).expect("an earlier step");
     }
+
     laid.execute_batch(
         "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec, favourite, size, modified)
          VALUES (7, 'content://tree/a.flac', 'a.flac', 'Harbour City', 'Rum N'' Raisin', 'Hunger for Reasons', 406000, 44100, 'FLAC', 0, 1000, NULL),

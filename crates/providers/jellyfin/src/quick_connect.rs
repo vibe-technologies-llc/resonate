@@ -119,9 +119,11 @@ impl QuickConnect {
             None,
         ) {
             Ok(response) => response,
+
             Err(Error::Refused { status, .. }) if status < FIRST_SERVER_ERROR => {
                 return Ok(false);
             }
+
             Err(error) => return Err(error),
         };
         let bytes = self.jellyfin.read_whole(op, response)?;
@@ -171,25 +173,32 @@ impl QuickConnect {
             if cancelled() {
                 return Ok(None);
             }
+
             if Instant::now() >= until {
                 return Err(self.lapsed());
             }
+
             match Self::polled(&asking, approving) {
                 Ok(true) if cancelled() => return Ok(None),
+
                 Ok(true) => {
                     let signed = Self::signed_in(&asking, approving)?;
 
                     return Ok((!cancelled()).then_some(signed));
                 }
+
                 Ok(false) => {}
                 Err(Error::Refused {
                     status: NOT_FOUND, ..
                 }) => return Err(self.lapsed()),
+
                 Err(error) if error.is_the_provider_away() => {
                     tracing::debug!(%error, "the Jellyfin server did not answer the poll; asking again");
                 }
+
                 Err(error) => return Err(error),
             }
+
             if !waited(self.asked_every, until, cancelled) {
                 return Ok(None);
             }
@@ -268,6 +277,7 @@ fn waited(every: Duration, until: Instant, cancelled: &dyn Fn() -> bool) -> bool
         if left.is_zero() {
             return true;
         }
+
         thread::sleep(LOOKED_AT_EVERY.min(left));
     }
 }

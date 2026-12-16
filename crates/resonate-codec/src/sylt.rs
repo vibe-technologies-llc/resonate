@@ -90,6 +90,7 @@ impl Encoding {
             Self::Latin1 => decoded_as(bytes, TextEncoding::WINDOWS_1252),
             Self::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
             Self::Utf16Be => decoded_as(bytes, TextEncoding::Utf16Be),
+
             Self::Utf16 { little } => {
                 let body = if let Some(rest) = bytes.strip_prefix(&UTF16_LE_BOM) {
                     *little = true;
@@ -178,6 +179,7 @@ fn framed(syllables: &[Syllable], language: [u8; LANGUAGE_BYTES], encoding: u8) 
     frame.extend_from_slice(&language);
     frame.extend_from_slice(&[MILLISECONDS, CONTENT_OF_LYRICS]);
     frame.extend(encoded_as.encoded("")?);
+
     for syllable in syllables {
         frame.extend(encoded_as.encoded(&syllable.text)?);
         frame.extend_from_slice(&syllable.at.to_be_bytes());
@@ -197,6 +199,7 @@ fn syllables_of_a_sheet(sheet: &str) -> Option<Vec<Syllable>> {
             });
             continue;
         };
+
         for (place, piece) in marked.split('<').enumerate() {
             let (at, text) = piece.split_once('>')?;
             let opening = if place == 0 { "\n" } else { "" };
@@ -323,6 +326,7 @@ fn written(syllables: &[Syllable]) -> Option<String> {
             Some((_, line)) if marked && !starts_a_line(&syllable.text) => {
                 let _ = write!(line, "<{}>{}", stamp(syllable.at), syllable.text);
             }
+
             _ if marked => lines.push((
                 syllable.at,
                 format!(
@@ -379,6 +383,7 @@ mod tests {
         let mut bytes = vec![encoding, b'e', b'n', b'g', stamps, content];
 
         bytes.extend_from_slice(terminator);
+
         for (text, at) in entries {
             bytes.extend_from_slice(text);
             bytes.extend_from_slice(terminator);

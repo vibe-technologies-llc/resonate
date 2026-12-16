@@ -23,6 +23,7 @@ pub fn read_what_a_receiver_says(bytes: &[u8]) {
             Message::read(&framed[LENGTH_BYTES..]).ok(),
             Some(message.clone())
         );
+
         if let Payload::Text(text) = &message.payload {
             let _ = Json::read(text);
         }

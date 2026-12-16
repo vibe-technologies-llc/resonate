@@ -173,6 +173,7 @@ impl Room {
                     source,
                 })?
                 .path();
+
             if path.file_stem().and_then(|stem| stem.to_str()) == Some(wanted) {
                 found.push(path);
             }
@@ -237,6 +238,7 @@ impl Room {
         let left_path = self.stage_as(LEFT_STEM, left.bytes, left.extension)?;
         let right_path = match self.stage_as(RIGHT_STEM, right.bytes, right.extension) {
             Ok(path) => path,
+
             Err(error) => {
                 let _ = fs::remove_file(&left_path);
 
@@ -268,6 +270,7 @@ impl Room {
             op: ImpulseOp::Keep,
             source,
         })?;
+
         for older in self
             .every(KEPT_STEM)?
             .into_iter()
@@ -289,6 +292,7 @@ impl Room {
     fn settle(&self, candidate: &Path, sources: &Sources) -> Result<Impulse> {
         let impulse = match read(sources, candidate, self.speakers()) {
             Ok(impulse) => impulse,
+
             Err(error) => {
                 let _ = fs::remove_file(candidate);
 
@@ -341,6 +345,7 @@ impl Room {
                 open.written = written;
                 Ok(())
             }
+
             Err(error) => {
                 if let Some(refused) = staging.take() {
                     let _ = fs::remove_file(&refused.path);
@@ -397,6 +402,7 @@ impl MobilePlayer {
                 self.room.apply(Some(impulse));
                 Some(described)
             }
+
             _ => None,
         };
 
@@ -539,6 +545,7 @@ pub(crate) fn wave(samples: &[i16]) -> Vec<u8> {
     bytes.extend_from_slice(&16u16.to_le_bytes());
     bytes.extend_from_slice(b"data");
     bytes.extend_from_slice(&data.to_le_bytes());
+
     for sample in samples {
         bytes.extend_from_slice(&sample.to_le_bytes());
     }
@@ -628,6 +635,7 @@ mod tests {
         bytes.extend_from_slice(&16u16.to_le_bytes());
         bytes.extend_from_slice(b"data");
         bytes.extend_from_slice(&data.to_le_bytes());
+
         for frame in frames {
             for sample in frame {
                 bytes.extend_from_slice(&sample.to_le_bytes());
@@ -773,6 +781,7 @@ mod tests {
                     impulses.push(f64::from(ear + 1) / 10.0 * f64::from(frame == 0));
                 }
             }
+
             positions.extend_from_slice(&[
                 if measurement % 2 == 0 { 30.0 } else { 330.0 },
                 0.0,
@@ -817,6 +826,7 @@ mod tests {
         assert!(set.len() > IMPULSE_BYTES_AT_MOST);
 
         room.begin_staging("SOFA").expect("staging begun");
+
         for chunk in set.chunks(IMPULSE_CHUNK_BYTES as usize) {
             room.stage_chunk(chunk).expect("a chunk staged");
         }

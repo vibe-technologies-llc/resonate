@@ -103,6 +103,7 @@ pub(crate) fn settled() -> Rc<Settled> {
         let mut built = built.borrow_mut();
         match built.as_ref() {
             Some((held, settled)) if *held == generation => Rc::clone(settled),
+
             _ => {
                 let settled = Rc::new(Settled::of(&CURRENT.read()));
 

@@ -3,7 +3,6 @@ package org.resonate.android
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +27,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.resonate.android.lab.Unpressed
 import org.resonate.android.ui.LocalResonate
-import org.resonate.android.ui.components.LocalSheets
-import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.StatusNotice
+import org.resonate.android.ui.player.NowPlayingState
 import org.resonate.android.ui.player.PlayerActions
-import org.resonate.android.ui.player.PlayerViewModel
 
 @RunWith(AndroidJUnit4::class)
 class PlayerPresentationTest {
@@ -80,18 +78,23 @@ class PlayerPresentationTest {
 
     @Test
     fun theQueueLabelFitsAtNarrowWidthsAndLargeText() {
-        val model = PlayerViewModel(resonate)
-        val sheets = Sheets(SnackbarHostState())
+        val state =
+            NowPlayingState(
+                playing = null,
+                next = null,
+                appearance = Appearance(),
+                sleepRemainingMs = null,
+                zoneShown = null,
+                favouriteAllowed = false,
+            )
         var fontScale by mutableStateOf(1f)
         rule.setContent {
             CompositionLocalProvider(
-                LocalResonate provides resonate,
-                LocalSheets provides sheets,
-                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalDensity provides Density(LocalDensity.current.density, fontScale)
             ) {
                 MaterialTheme {
                     Box(Modifier.width(280.dp)) {
-                        PlayerActions(model, false, null, {}, {}, {})
+                        PlayerActions(state, Unpressed, lyricsShown = false, onLyrics = {})
                     }
                 }
             }

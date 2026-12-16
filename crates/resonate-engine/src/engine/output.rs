@@ -1,22 +1,23 @@
 use std::{
+    collections::VecDeque,
     sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
 use resonate_audio::{
-    Downstream, NodeName, SinkId, SinkInfo, SinkStream, StreamEvent, StreamVolume, Words,
+    Downstream, NodeName, SinkId, SinkInfo, SinkStream, StreamEvent, StreamVolume,
 };
 use resonate_codec::Packing;
-use resonate_core::{AudioBuffer, Frames, Gain, StreamSpec};
+use resonate_core::{AudioBuffer, Frames, Gain, Speed, StreamSpec};
 use resonate_dsp::{Chain, Recall};
 
 use super::{
     CHAIN_BLOCK, PULLED_WITHIN, QUIET_WITHIN_AT_LEAST, QUIET_WITHIN_AT_MOST,
-    RESHAPED_FORMAT_SETTLED_WITHIN, Tail, Track, arms::Arms, carried_samples, ring_capacity,
-    splicing::recall_for,
+    RESHAPED_FORMAT_SETTLED_WITHIN, Tail, Track, arms::Arms, carried_samples, looping::Seam,
+    ring_capacity, splicing::recall_for,
 };
 use crate::{
-    EngineConfig, Error, OutputPlan, OutputStatus, Result, Tapped,
+    EngineConfig, Error, OutputPlan, OutputStatus, Result, Stages, Tapped,
     pipeline::{Attenuator, plan_for, plan_output},
     ring::{Entering, FADED_OVER, Level, RingConsumer, RingMonitor, RingProducer, ring},
     streaming::close_unwanted,
@@ -66,6 +67,7 @@ pub(super) struct Output {
     pub(super) switch_owed: bool,
     pub(super) switch_waits_for_room: bool,
     pub(super) recall_spoiled: bool,
+    pub(super) seams: VecDeque<Seam>,
 }
 
 pub(super) struct Retiring {
@@ -83,8 +85,14 @@ pub(super) enum Retire {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Handed {
     pub(super) spec: StreamSpec,
-    pub(super) words: Option<Words>,
-    pub(super) stream_volume: StreamVolume,
+    pub(super) carried: Carried,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Carried {
+    pub(super) status: OutputStatus,
+    pub(super) speed: Speed,
+    pub(super) sing_along: bool,
 }
 
 pub(super) struct Kept {
@@ -181,6 +189,7 @@ impl Output {
                 negotiated: plan.stream,
                 words: None,
                 mode: plan.mode,
+                stages: Stages::of(&plan),
                 graph_rate: None,
                 latency: Frames::ZERO,
                 underruns: 0,
@@ -227,6 +236,7 @@ impl Output {
             switch_owed: false,
             switch_waits_for_room: false,
             recall_spoiled: false,
+            seams: VecDeque::new(),
         })
     }
 
@@ -256,6 +266,7 @@ impl Output {
 
     pub(super) fn note_the_pulls(&mut self) {
         let pulls = self.producer.pulls();
+
         if self.last_pulled.is_none_or(|(seen, _)| seen != pulls) {
             self.last_pulled = Some((pulls, Instant::now()));
         }
@@ -286,6 +297,7 @@ impl Output {
                 .resize(carried_samples(&chain, plan.stream), 0.0);
             self.staged.set_frames(chain.max_output_frames());
         }
+
         self.overs_of_retired_chains = self
             .overs_of_retired_chains
             .saturating_add(self.chain.overs());
@@ -293,9 +305,14 @@ impl Output {
         self.arms = None;
         self.note_the_overs();
         self.status.hears(plan.mode);
-        self.plan = plan;
+        self.plans(plan);
         self.settles_into = None;
         self.status
+    }
+
+    pub(super) fn plans(&mut self, plan: OutputPlan) {
+        self.status.stages = Stages::of(&plan);
+        self.plan = plan;
     }
 
     fn held_by_the_chain(&self, carrying_the_front: bool) -> usize {
@@ -362,6 +379,7 @@ impl Output {
                  lower the preamp or turn true-peak on"
             );
         }
+
         self.status.overs = overs;
     }
 
@@ -379,6 +397,7 @@ impl Output {
             .flush_recalled(&mut self.carrier, &mut self.recall)
         {
             Ok(frames) => frames,
+
             Err(error) => {
                 tracing::error!(%error, "the chain's held frames did not fit the carrier; they were dropped");
                 return;
@@ -388,6 +407,7 @@ impl Output {
         self.stage(frames);
 
         let written = self.producer.write(&self.staged);
+
         if let Some(tapping) = self.tapping.as_mut() {
             tapping.rendered_at(self.producer.rendering());
             tapping.record(&self.staged, 0, written);
@@ -435,6 +455,7 @@ impl Output {
         if self.draining.is_some() {
             return true;
         }
+
         if self.ended
             || self.producer.is_discarding()
             || self.waits_for_room_to_reshape()
@@ -482,6 +503,7 @@ impl Output {
         if let Err(error) = stream.drain() {
             tracing::debug!(%error, "the graph would not take a drain request");
         }
+
         self.tail = Tail::Asked;
     }
 
@@ -499,6 +521,14 @@ impl Output {
         self.stream.is_some() && self.active && !self.deaf
     }
 
+    pub(super) fn carried(&self) -> Carried {
+        Carried {
+            status: self.status,
+            speed: self.plan.speed_heard(),
+            sing_along: self.plan.sing_along,
+        }
+    }
+
     pub(super) fn kept(mut self) -> Option<Kept> {
         let stream = self.stream.take()?;
         Some(Kept {
@@ -506,8 +536,7 @@ impl Output {
             sink: self.sink,
             handed: Handed {
                 spec: self.plan.stream,
-                words: self.status.words,
-                stream_volume: self.status.stream_volume,
+                carried: self.carried(),
             },
         })
     }
@@ -517,7 +546,7 @@ impl Output {
             return;
         };
 
-        self.status.stream_volume = handed.stream_volume;
+        self.status.stream_volume = handed.carried.status.stream_volume;
 
         let asked_alike = handed.spec == self.plan.stream;
 
@@ -525,10 +554,12 @@ impl Output {
             .into_iter()
             .filter(|event| asked_alike || !matches!(event, StreamEvent::FormatChanged { .. }))
             .collect();
+
         if asked_alike {
-            self.status.words = handed.words;
+            self.status.words = handed.carried.status.words;
             return;
         }
+
         self.format_owed_since = Some(Instant::now());
     }
 
@@ -542,6 +573,7 @@ impl Output {
             return;
         };
         let _ = stream.set_active(false);
+
         if let Err(error) = stream.close() {
             tracing::warn!(%error, "the sink stream did not close cleanly");
         }

@@ -2,12 +2,15 @@ import json
 from pathlib import Path
 import shutil
 
-TOOLS_VERSION = "27A266a"
+TOOLS_VERSION = "27C47"
 MODULE = "Resonate"
 STRING = 0
 INTEGER = 2
 WILDCARD = {"LNPlatformNameWildcard": {"introducedVersion": "*"}}
-SYSTEM_PROTOCOLS = {"AppIntents.AudioPlaybackIntent": "com.apple.link.systemProtocol.AudioStarting"}
+SYSTEM_PROTOCOLS = {
+    "AppIntents.AudioPlaybackIntent": "com.apple.link.systemProtocol.AudioStarting",
+    "AppIntents.ToolIntent": "com.apple.link.systemProtocol.ToolIntent",
+}
 UNREMARKABLE = {
     "AppIntents.AppIntent",
     "AppIntents.PersistentlyIdentifiable",
@@ -18,6 +21,7 @@ OUTPUT_FLAGS = {"AppIntents.IntentResult": 0, "AppIntents.ProvidesDialog": 4}
 UNSUPPORTED_KINDS = ("AppIntents.AppEntity", "AppIntents.AppEnum", "AppIntents.EntityQuery")
 PARAMETER_ARGUMENTS = {"title", "description", "default", "inputOptions", "requestValueDialog", "inputConnectionBehavior"}
 WRITTEN_ANYWAY = {"requestValueDialog", "inputConnectionBehavior"}
+DESCRIBED = {"title", "description"}
 
 
 class Unsupported(SystemExit):
@@ -70,10 +74,10 @@ def parameter(prop, intent):
 
     arguments = {argument["label"]: argument for argument in prop["value"]["arguments"]}
     for label, argument in arguments.items():
-        if label not in PARAMETER_ARGUMENTS or (label not in WRITTEN_ANYWAY | {"title"} and argument.get("valueKind") != "NilLiteral"):
+        if label not in PARAMETER_ARGUMENTS or (label not in WRITTEN_ANYWAY | DESCRIBED and argument.get("valueKind") != "NilLiteral"):
             raise Unsupported(f"{what}'s {label}")
 
-    return {
+    described = {
         "capabilities": 0,
         "dynamicOptionsSupport": 0,
         "inputConnectionBehavior": 0,
@@ -89,6 +93,10 @@ def parameter(prop, intent):
         "typeSpecificMetadata": [],
         "valueType": primitive(STRING),
     }
+    description = arguments.get("description")
+    if description is not None and description.get("valueKind") != "NilLiteral":
+        described["parameterDescription"] = text(literal(description, f"{what}'s description"))
+    return described
 
 
 def output_flags(entry, name):

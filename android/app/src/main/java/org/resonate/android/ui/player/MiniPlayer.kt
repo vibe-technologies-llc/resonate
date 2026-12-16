@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,16 +61,74 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.resonate.android.R
+import org.resonate.android.nativecore.Track
 import org.resonate.android.rowKey
 import org.resonate.android.ui.components.Artwork
+import org.resonate.android.ui.components.LeftToRight
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
 
+data class MiniPlayerState(
+    val track: Track?,
+    val active: Boolean,
+    val durationMs: Long,
+    val showProgress: Boolean,
+)
+
+interface MiniPlayerPresses {
+    fun toggle()
+
+    fun previous()
+
+    fun next()
+
+    fun openPlayer()
+
+    suspend fun followExpansion(fraction: Float)
+
+    fun settleExpansion(velocity: Float, dragged: Float)
+}
+
+private class ModelMiniPlayerPresses(
+    private val model: PlayerViewModel,
+    private val expansion: PlayerExpansion,
+) : MiniPlayerPresses {
+    override fun toggle() = model.toggle()
+
+    override fun previous() = model.previous()
+
+    override fun next() = model.next()
+
+    override fun openPlayer() = expansion.expand()
+
+    override suspend fun followExpansion(fraction: Float) = expansion.follow(fraction)
+
+    override fun settleExpansion(velocity: Float, dragged: Float) = expansion.settle(velocity, dragged)
+}
+
 @Composable
 fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Modifier = Modifier) {
-    val playing by model.playing.collectAsStateWithLifecycle()
-    val track = playing?.track
+    val shown by model.playing.collectAsStateWithLifecycle()
+    val position = model.position.collectAsStateWithLifecycle()
+    val presses = remember(model, expansion) { ModelMiniPlayerPresses(model, expansion) }
+    MiniPlayerCapsule(
+        MiniPlayerState(shown?.track, shown?.active == true, shown?.durationMs ?: 0L, !expansion.expanded),
+        position,
+        presses,
+        modifier,
+    )
+}
+
+@Composable
+fun MiniPlayerCapsule(
+    state: MiniPlayerState,
+    position: State<Long>,
+    presses: MiniPlayerPresses,
+    modifier: Modifier = Modifier,
+) {
+    val track = state.track
     AnimatedVisibility(
         track != null,
         modifier = modifier,
@@ -96,15 +155,15 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
                         state =
                             rememberDraggableState { delta ->
                                 dragged -= delta
-                                scope.launch { expansion.follow(dragged / travel) }
+                                scope.launch { presses.followExpansion(dragged / travel) }
                             },
                         onDragStarted = { dragged = 0f },
-                        onDragStopped = { velocity -> expansion.settle(velocity, dragged) },
+                        onDragStopped = { velocity -> presses.settleExpansion(velocity, dragged) },
                     )
                     .clickable(
                         role = Role.Button,
                         onClickLabel = openPlayer,
-                        onClick = expansion::expand,
+                        onClick = presses::openPlayer,
                     ),
         ) {
             Column {
@@ -130,15 +189,17 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
                         modifier = Modifier.weight(1f),
                         label = "miniTitles",
                     ) { shown ->
-                        Column {
-                            Text(
+                        Column(Modifier.fillMaxWidth()) {
+                            SuppliedText(
                                 shown?.shownTitle.orEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.titleSmall,
                                 maxLines = titleLines,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
+                            SuppliedText(
                                 shown?.shownArtist.orEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = titleLines,
@@ -146,45 +207,47 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
                             )
                         }
                     }
-                    IconButton(onClick = model::previous) {
-                        Icon(
-                            Icons.Rounded.SkipPrevious,
-                            contentDescription = stringResource(R.string.player_previous),
-                        )
-                    }
-                    FilledIconButton(onClick = model::toggle) {
-                        Icon(
-                            if (playing?.active == true) Icons.Rounded.Pause
-                            else Icons.Rounded.PlayArrow,
-                            contentDescription =
-                                stringResource(
-                                    if (playing?.active == true) R.string.player_pause
-                                    else R.string.player_play
-                                ),
-                        )
-                    }
-                    IconButton(onClick = model::next) {
-                        Icon(
-                            Icons.Rounded.SkipNext,
-                            contentDescription = stringResource(R.string.player_next),
-                        )
-                    }
+                    LeftToRight { MiniTransport(presses, state.active) }
                 }
-                MiniProgress(model, playing?.durationMs ?: 0L, visible = !expansion.expanded)
+                MiniProgress(position, state.durationMs, visible = state.showProgress)
             }
         }
     }
 }
 
 @Composable
-private fun MiniProgress(model: PlayerViewModel, durationMs: Long, visible: Boolean) {
+private fun MiniTransport(presses: MiniPlayerPresses, active: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = presses::previous) {
+            Icon(
+                Icons.Rounded.SkipPrevious,
+                contentDescription = stringResource(R.string.player_previous),
+            )
+        }
+        FilledIconButton(onClick = presses::toggle) {
+            Icon(
+                if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription =
+                    stringResource(if (active) R.string.player_pause else R.string.player_play),
+            )
+        }
+        IconButton(onClick = presses::next) {
+            Icon(
+                Icons.Rounded.SkipNext,
+                contentDescription = stringResource(R.string.player_next),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniProgress(position: State<Long>, durationMs: Long, visible: Boolean) {
     if (!visible) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
             Spacer(Modifier.fillMaxWidth().height(3.dp))
         }
         return
     }
-    val position = model.position.collectAsStateWithLifecycle()
     val hundredths by
         remember(position, durationMs) {
             derivedStateOf { (playedFraction(position.value, durationMs) * 100).toInt() }
@@ -198,14 +261,16 @@ private fun MiniProgress(model: PlayerViewModel, durationMs: Long, visible: Bool
             progressBarRangeInfo = ProgressBarRangeInfo(hundredths / 100f, 0f..1f)
         }
     ) {
-        LinearProgressIndicator(
-            progress = { playedFraction(position.value, durationMs) },
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
-            trackColor = MaterialTheme.colorScheme.outline,
-            drawStopIndicator = {},
-            modifier = Modifier.fillMaxWidth().height(3.dp).clip(MaterialTheme.shapes.small),
-        )
+        LeftToRight {
+            LinearProgressIndicator(
+                progress = { playedFraction(position.value, durationMs) },
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                trackColor = MaterialTheme.colorScheme.outline,
+                drawStopIndicator = {},
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(MaterialTheme.shapes.small),
+            )
+        }
     }
 }
 

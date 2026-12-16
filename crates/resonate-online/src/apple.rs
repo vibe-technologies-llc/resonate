@@ -205,6 +205,7 @@ pub(crate) fn artist_page(url: &str) -> Option<String> {
     if store.len() != 2 || !store.chars().all(|letter| letter.is_ascii_lowercase()) {
         return None;
     }
+
     if segments.next()? != "artist" {
         return None;
     }

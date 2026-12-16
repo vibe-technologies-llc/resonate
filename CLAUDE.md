@@ -7,7 +7,7 @@ Rules live in `.claude/rules/` and load where their `paths:` match:
 | `rust-style.md` | always | formatting, imports, the no-comment rule, collections, sync primitives, text read from files, a lint that fires only on some machines, names built around a file's, a file another run may sweep, the check that rules name code that exists |
 | `errors.md` | always | the `thiserror` architecture and its structural enforcement |
 | `language.md` | always | the word catalogs (`resonate-words`, the `.ftl` areas and the build step), what is not translated, choosing the language and the region, adding one, the prose check |
-| `build.md` | `.github`, `.cargo`, `fuzz`, `dsp-lab`, the root manifest, benches, `crates/xtask` | the check runner (`cargo xtask`), CI, `release.yml` (tag-driven RPM, DEB, Arch and signed APK assets and their secrets), the profiles and `target-cpu`, the fuzz targets, the DSP lab (every stage and whole chains measured, the resampler against SoXR and rubato, the baseline) |
+| `build.md` | `.github`, `.cargo`, `fuzz`, `dsp-lab`, the UI lab's manifest, the root manifest, benches, `crates/xtask`, the phones' build scripts, `.claude/settings.json` | the check runner (`cargo xtask`), the build folders' sweep, CI, `release.yml` (tag-driven RPM, DEB, Arch and signed APK assets and their secrets), the profiles and `target-cpu`, the fuzz targets, the DSP lab (every stage and whole chains measured, the resampler against SoXR and rubato, the baseline), the UI lab's place in the workspace and its CI lines |
 | `android.md` | Android Gradle project, the mobile boundary and binding tool | Compose, native build, documents, service lifecycle, emulator checks, and the boundary behaviour both phones share |
 | `mobile.md` | resonate-mobile, resonate-bindgen, both `build-native.py` | the unsafe exception, one surface on every target, granted-document schemes, the output per target, the phones' zones |
 | `ios.md` | `ios/**`, the RemoteIO output, resonate-apple's unit | the xtool toolchain, the native library and bindings, the App Intents metadata, hardening, the shape of the SwiftUI app, Siri |
@@ -21,9 +21,10 @@ Rules live in `.claude/rules/` and load where their `paths:` match:
 | `eq.md` | resonate-eq, `core::eq`, the DSP stage and convolver, `impulse.rs`, `sofa.rs`, `autoeq.rs`, the equaliser panes, the phones' `equaliser.rs`, `measurement.rs`, `room.rs` and graph | the vocabulary, the biquads, the per-sink binding, the formats, a measurement of your own fitted to a target, AutoEq, the phones' curve, measurement fit and room correction |
 | `ui.md` | resonate-ui | chrome, input, drawing, the palettes, what a screen reader hears, panes |
 | `motion.md` | resonate-ui | the motion vocabulary, what arrives and flips, the song handover, the scrollbar fade |
+| `lab.md` | resonate-lab, resonate-ui-lab and its skill, the window's `staged.rs`, `driven.rs`, `on_stage.rs` and `settling.rs`, the phones' `lab.rs` and `scenes.rs`, the library's `scan.rs`, Android's lab fixtures | the UI lab's scenes: the eight named states, songs synthesised with their tags, art and lyrics, the backend with no graph, a scene staged in the window and on the phones, a catalog read from no disk, the JSON Android's JVM tests read, `ui-lab` (a scene in the window with live switches, the last one reopened, `shoot` in a hosted KWin, the reference shots `check` compares and `record` takes) |
 | `vault.md` | resonate-vault, `Library::import`, `vaulted.rs`, `supply.rs`, the Vault group | the forms, the keys, validation, what the catalog holds |
 | `online.md` | resonate-online, the binary's `online.rs` | the paced client, the identity, what each service is asked and how its answer is read |
-| `providers.md` | resonate-providers, resonate-fetch, providers/*, resonate-signin, the binary's `providers.rs`, `served.rs`, `supply.rs`, `filed.rs`, `keeps.rs`, `signing_in.rs` | the seam, the registry, the last resort, the inbox, Jellyfin and Emby (played in place), Subsonic (fetched and played in place, with covers, live in the window), TIDAL, hifi-api, Monochrome, stream and download backends as roles chosen per service (`Role`, `Roles`, the `backends` key, YouTube Music streamed through yt-dlp beside *Keep*), a Spotify account browsed and played away through Soloist (`resonate-spotify`), a YouTube Music account and its sign-in window (`resonate-signin`, `signing_in.rs`), a keep's queue, a media server on the network (`resonate-dlna`), what a delivery is and where it lands |
+| `providers.md` | resonate-providers, resonate-fetch, providers/*, resonate-signin, the binary's `providers.rs`, `served.rs`, `supply.rs`, `arriving.rs`, `filed.rs`, `keeps.rs`, `signing_in.rs` | the seam, the registry, the last resort, a pressed song heard from its own download, the inbox, Jellyfin and Emby (played in place), Subsonic (fetched and played in place, with covers, live in the window), TIDAL, hifi-api, Monochrome, stream and download backends as roles chosen per service (`Role`, `Roles`, the `backends` key, YouTube Music streamed through yt-dlp beside *Keep*), a Spotify account browsed and played away through Soloist (`resonate-spotify`), a YouTube Music account and its sign-in window (`resonate-signin`, `signing_in.rs`), a keep's queue, a media server on the network (`resonate-dlna`), what a delivery is and where it lands |
 | `analysis.md` | resonate-analysis, `studies.rs`, `fingerprint.rs`, the analysis pane, `acoustid.rs`, `analyse.rs` | the one decode pass, the fake-lossless heuristic, the print, the studies and recognition |
 | `musicbrainz.md` | resonate-musicbrainz, the binary's `musicbrainz.rs` and `online.rs`, the phones' `enrichment.rs` and `sync/consulted.rs` | the order a lookup is answered in (kept, mirror, a device, the network), the vocabulary on the wire, kept answers, the compressed and indexed mirror of the export and its search scores, fetching the export, devices consulting each other |
 | `mcp.md` | resonate-mcp, the binary's `mcp.rs` | the transport, refusals against failures, the tools, the resources and their seam |
@@ -51,7 +52,7 @@ playback is the guiding constraint.
 - A **Windows** build of the same window and engine, playing through WASAPI (`windows.md`).
 - A **macOS** build of the same window and engine for Apple Silicon and Intel, playing through Core Audio,
   cross-checked and built in CI and run on one Mac (`macos.md`).
-- An **Android 13+ Jetpack Compose** front end (Material 3), with the same Rust playback engine,
+- An **Android 14+ Jetpack Compose** front end (Material 3), with the same Rust playback engine,
   opened and run from the `android/` project in Android Studio.
 - An **iOS 26+ SwiftUI** front end on the same engine and boundary, built, signed and installed from
   Linux with xtool from the `ios/` package.
@@ -80,7 +81,7 @@ added or a standing rule of how work is done moves.
 
 ## Architecture
 
-Forty-six crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
+Forty-eight crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
 leaf every crate that says words reaches; `resonate-codec`, `resonate-dsp` and `resonate-pipewire`
 never depend on each other; `resonate-engine` joins them.
 
@@ -110,6 +111,7 @@ resonate            bin: CLI, tracing, wiring
   ├── resonate-analysis   one whole decode: waveform, spectrum, verdict, loudness, Chromaprint
   ├── resonate-listen     capture the desktop or a microphone, and the recogniser seam
   ├── resonate-eq         profile formats, profile store, AutoEq catalogue and its seam
+  ├── resonate-lab        the UI lab's scenes: made-up songs synthesised, a queue, lyrics, a party, the backend with no graph  [dev, `lab`]
   ├── resonate-providers  the provider seam: an identity in, media out  (filled by providers/*)
   ├── resonate-fetch      what network providers share: agents, trust, Retry-After, resuming
   ├── providers/dlna      resonate-dlna, a DLNA or UPnP media server on the network played in place  [`online`]
@@ -130,6 +132,7 @@ resonate-mobile      cdylib/staticlib: the phones' boundary (Kotlin and Swift) a
 resonate-bindgen     bin: host tool generating Kotlin and Swift from native metadata
 resonate-signin      bin: the YouTube Music sign-in window on wry (the only browser engine), writing a cookie jar; its library (no `window` feature) is the binary's
 resonate-server      bin: keeps sealed sync records and introduces devices, over resonate-sync's wire
+resonate-ui-lab      bin `ui-lab`: the window over a lab scene with live switches, `shoot` to a PNG in a hosted KWin, and `check` against the reference shots  [dev, `window`]
 xtask                bin: the checks, run as CI runs them (`cargo xtask`); reaches no workspace crate
 ```
 
@@ -144,6 +147,7 @@ alone on Linux (its own PipeWire client per recording) and core, `resonate-audio
 (a microphone through the HAL input unit, never `resonate-coreaudio`); `resonate-analysis` reaches `resonate-dsp`;
 `resonate-sync` reaches core alone and is reached by the binary, `resonate-driven`, `resonate-mobile` and the server, the server without its `device` feature (discovery, peers, STUN, the relay, dialling);
 `resonate-driven` joins it to the engine and is reached by the binary and `resonate-mobile` alone;
+`resonate-lab` reaches core, `resonate-audio`, `resonate-codec` and `resonate-words` alone and is reached by `resonate-ui` and `resonate-mobile` alone, as a dev-dependency or under their `lab` feature, never in what ships (`lab.md`); `resonate-ui-lab` reaches `resonate-ui` (with its `lab`) and `resonate-lab` only under its own `window` feature, so a `--workspace` build never unifies `lab` into the binary, and nothing reaches it (`build.md`);
 `resonate-signin` reaches core and `resonate-words` alone and is reached by the binary alone, never with its `window`
 feature, so `wry`, `tao` and WebKitGTK stay out of the binary's tree;
 `resonate-win32` reaches no workspace crate and is reached by `resonate-wasapi`, `resonate-codec`,
@@ -204,7 +208,8 @@ Invariants the layering protects (the rules files have the rest):
   `CivilDate`, `Calendar`, `eq`'s arithmetic, `presence`, `naming`, `titles`, `words_of_a_name`,
   `Answer` (what a lookup or study learnt, shared between devices), `ConfigKey` (a settings file's
   keys, which the window's `Setting` names), `lrc` (LRC's bracket grammar and its escape, which the
-  codec's SYLT writer and the lyrics reader agree on).
+  codec's SYLT writer and the lyrics reader agree on), `Encoder` (the lowpass an encoder declares,
+  which the codec reads and the DSP corpus test measures against).
 - **The sync server never reads what it keeps**: every record is sealed under keys the pairing
   code derives, songs travel device to device, and a device names itself only inside the sealed
   records (`sync.md`). A shared playlist or a party has a key of its own, passed as a link; there
@@ -245,7 +250,7 @@ Invariants the layering protects (the rules files have the rest):
   the macOS build (every clippy line), type-checked from Linux against the SDK `xtool setup` built
   (`~/.swiftpm/swift-sdks/darwin.artifactbundle/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk`),
   after `rustup target add aarch64-apple-darwin`; gpui's shader source is written on a Mac alone, so an
-  empty `stitched_shaders.metal` goes into `gpui_apple`'s `OUT_DIR` once (`macos.md`). CI lints (the headless and per-feature lines too) and
+  empty `stitched_shaders.metal` goes into `gpui_platform_apple`'s `OUT_DIR` once (`macos.md`). CI lints (the headless and per-feature lines too) and
   tests it natively in the `macos`, `macos-tests` and `macos-window` jobs. `packaging/macos/build.sh` builds the disk image on a Mac.
 
 - **`cargo xtask check` is the gate before a push**: `rust-formatter --check` of the workspace,
@@ -254,8 +259,28 @@ Invariants the layering protects (the rules files have the rest):
   the packages changed since `origin/master` (`--since <rev>` for another) and those depending on
   them, `resonate-words-build` always tested; a change to a root manifest, the lock or `.cargo/` is
   every package. Each step prints one line and keeps its output under `target/xtask/`, a failure
-  showing its last lines (`--verbose` streams instead); `cargo xtask fmt`, `audit`, `android`, `ios
-  [--build]` and `help` are the rest (`build.md`).
+  showing its last lines (`--verbose` streams instead); `cargo xtask fmt`, `unified`, `audit`, `android`, `ios
+  [--build]`, `sweep` and `help` are the rest (`build.md`).
+- `cargo xtask unified`: derives every direct external dependency feature the full workspace resolve
+  unifies in over the headless resolve and runs the affected headless packages' tests with those
+  features turned on, without building `resonate-ui` (`build.md`'s *One resolve or the other*).
+- `cargo xtask sweep`: the build folders of every checkout (`target`, `target/fuzzing`, `fuzz/target`, `dsp-lab/target`, a target directory cargo is told to use elsewhere, the phones'
+  `.cargo-target`, Gradle's `build` and `.cxx`, `ios/.build`, `ios/xtool`, the IPAs), what no build
+  touched in 7 days removed, then the oldest past each folder's budget, the newest output of each
+  target and profile and the last IPA and APK kept, a folder a running build holds passed over;
+  `--dry-run` lists what would go. `--budget-only` is what the `SessionStart` hook runs, and the
+  phones' build scripts run it before building, refusing under 20 GiB free (`build.md`).
+- `cargo ui-lab [SCENE] [--pane P] [--theme T] [--accent A] [--text-size S] [--language L] [--region R]`:
+  the window over a lab scene with a switchboard beside it; bare, it reopens the scene and switches
+  last shown, `--fresh` starts from the switches as built, `list` names the scenes and every
+  switch's values. `cargo ui-lab shoot SCENE --out FILE` (same switches, `--size`, `--settle-within`) draws
+  the scene in a hosted `kwin_wayland --virtual` and writes the screen to a PNG, away from the live
+  session (the `ui-lab` skill, `lab.md`). `cargo ui-lab check [NAME…]` shoots every reference again
+  and compares it pixel by pixel with `crates/resonate-ui-lab/references/<name>.png`, failing with
+  the shot and a marked copy of what changed; `cargo ui-lab record [NAME…]` takes the new ones
+  (local only, `RESONATE_UI_LAB_REFERENCE_TESTS` runs it from the suite). `cargo clippy -p resonate-ui-lab --features window
+  --all-targets -- -D warnings` and `cargo nextest run -p resonate-ui-lab --features window` check
+  it; no `--workspace` line builds it (`build.md`).
 - **Tests run through `cargo nextest run`, never `cargo test`** (`build.md`): every test is a
   process of its own, run across every binary at once; `cargo-nextest` is a requirement like the
   toolchain (Arch's `cargo-nextest`, or `cargo install cargo-nextest --locked`).
@@ -277,8 +302,10 @@ Invariants the layering protects (the rules files have the rest):
 - `RESONATE_BENCH_CEILINGS=1 cargo bench -p resonate-dsp --bench stages [<words>]`: every DSP stage
   against `benches/ceilings.tsv`; a stage added to the bench is added to the file.
   `cargo bench -p resonate-library --bench spelling` times search on a synthetic 500 000-track
-  catalog; `--bench paging` pages a SQLite catalog of as many to the end by key
-  (`RESONATE_BENCH_OFFSET=1` times `LIMIT … OFFSET` beside it). `cargo bench -p resonate-analysis --bench bound` times *Fit the preamp*'s bound and
+  catalog; `--bench paging` times the first page of several orders, seeded and not, on a SQLite
+  catalog of as many with studies and listens, then pages it to the end by key
+  (`RESONATE_BENCH_OFFSET=1` times `LIMIT … OFFSET` beside it, `RESONATE_BENCH_FIRST_PAGES_ONLY=1`
+  stops after the first pages). `cargo bench -p resonate-analysis --bench bound` times *Fit the preamp*'s bound and
   fold (`RESONATE_BENCH_BOUNDS=<file>` keeps the bounds to compare bit for bit;
   `RESONATE_BENCH_SONGS=<folder>` weighs the bound over each song's decode instead, `eq.md`).
   `cargo bench -p resonate-analysis --bench study` times a whole pass (`analysis.md`).
@@ -296,7 +323,8 @@ Invariants the layering protects (the rules files have the rest):
   IPv6 loopback, multicast delivery; `RESONATE_SYNC_NEARBY_TESTS`); `resonate-cast`'s mDNS test
   (multicast; `RESONATE_CAST_MULTICAST_TESTS`); `resonate-codec`'s `encoded::` (ffmpeg, `metaflac`,
   `wavpack`, `mac`, `lame`; `RESONATE_CODEC_ENCODED_TESTS`, CI); `resonate-dsp`'s `restoration::`
-  (ffmpeg; `RESONATE_DSP_RESTORATION_TESTS`, CI); `resonate-library`'s `cues::`, `keeps::`,
+  (ffmpeg; `RESONATE_DSP_RESTORATION_TESTS`, CI) and `corpus::` (ffmpeg and a folder
+  `dsp-lab/restoration_corpus.py` writes, named by `RESONATE_DSP_RESTORATION_CORPUS`, the opt-in gate); `resonate-library`'s `cues::`, `keeps::`,
   `lossless::` and `retag::` (ffmpeg; `RESONATE_LIBRARY_FFMPEG_TESTS`, CI); `resonate-vault`
   (ffmpeg, `flac`; `RESONATE_VAULT_TESTS`, CI); `resonate-engine`'s ffmpeg tests
   (`RESONATE_ENGINE_FFMPEG_TESTS`, CI); `resonate`'s YouTube Music streams of AAC in fragmented MP4 and
@@ -307,7 +335,8 @@ Invariants the layering protects (the rules files have the rest):
   pseudo-terminal; `RESONATE_TERMINAL_TESTS`, CI) and, on Windows, `resonate`'s `console::` (ConPTY, an
   audio endpoint `sinks` lists; `RESONATE_CONSOLE_TESTS`); `resonate`'s `dragging::`
   (`RESONATE_DRAG_TESTS`, the opt-in gate, past which a missing hosted KWin, GTK 4 in python3 or
-  `spectacle` fails); `resonate-mpris`'s `trash::` (`xdg-desktop-portal`, `RESONATE_MPRIS_PORTAL_TESTS`, CI; `bwrap` with
+  `spectacle` fails); `resonate-ui-lab`'s `references::` (`ui-lab check` in a hosted KWin,
+  `RESONATE_UI_LAB_REFERENCE_TESTS`, an opt-in gate likewise); `resonate-mpris`'s `trash::` (`xdg-desktop-portal`, `RESONATE_MPRIS_PORTAL_TESTS`, CI; `bwrap` with
   `xdg-dbus-proxy` for the sandboxed case, `RESONATE_MPRIS_SANDBOX_TESTS`); `resonate-server`'s `shared::`
   page tests (`node`, `RESONATE_SERVER_PAGES_TESTS`, CI; a headless `firefox` driven over Marionette for the
   pages' policy, `RESONATE_SERVER_FIREFOX_TESTS`) and `packaging::`'s maintainer scripts (a host
@@ -330,7 +359,7 @@ Invariants the layering protects (the rules files have the rest):
   `compare-resamplers` skills). Not in CI: it needs libsoxr unless `--no-default-features`, and an
   idle machine for its timings.
 
-CI (`ci.yml`) runs the clippy lines through `cargo xtask lint --locked --verbose` and the nextest lines (the headless suite runs in one job under `dbus-run-session`, including the bus tests), the DSP ceilings bench, the Windows and macOS builds, the fuzz build, the server package and the Android checks of this list; the other benches, the profiling build, `cargo xwin` (CI builds Windows natively), the iOS checks and the DSP lab run locally, and `release.yml` runs on tags only. The debug profile is optimised and `target-cpu=native` is set
+CI (`ci.yml`) runs the clippy lines through `cargo xtask lint --locked --verbose` and the nextest lines (the headless suite runs in one job under `dbus-run-session`, including the bus tests), the DSP ceilings bench, the Windows and macOS builds, the fuzz build, the server package and the Android checks of this list; the other benches, the profiling build, `cargo xwin` (CI builds Windows natively), the iOS checks, `cargo xtask sweep`, `cargo xtask unified` and the DSP lab run locally, and `release.yml` runs on tags only. The debug profile optimises the realtime and DSP crates and dependencies alone, splits its debug info out of the link, and `target-cpu=native` is set
 (`build.md`).
 
 `cargo run -- <subcommand> --help` is the grammar (`binary.md`); the binary doubles as the audio
@@ -341,7 +370,7 @@ stack's test harness:
   `queue` and `sleep` take `--zone <N|NAME>` for a zone of the window.
 - **Catalog:** `musicbrainz` (the local copy of MusicBrainz: `--build [--from FOLDER]`, `--remove`, `--search`), `served` (a service played in place browsed: Subsonic, Jellyfin or Emby, TIDAL, hifi-api, the Resonate server, Monochrome, YouTube Music; `subsonic` is its Subsonic case), `scan`, `roots`, `forget`, `enrich`, `tag`, `organise`, `dedupe`, `recompress` (a FLAC written again smaller, or under a lower ceiling with `--to`), `storage` (the largest files), `vault`, `studies`, `stats`,
   `favourites`, `suggest`, `playlists`, `playlist`, `import`, `offer` (the catalog offered on the local network as a UPnP media server until interrupted, with no window).
-- **Wants:** `wants`, `missing`, `poll`, `tidal` (device sign-in), `jellyfin` (Quick Connect sign-in, `--forget`), `lastfm` (scrobbling sign-in), `spotify` (sign in to an app of the listener's, follow or move the account; `--fetch-soloist`, `--pair`, `--play URI` and `--status` for Soloist, the receiver that plays it), `ytmusic` (`keep URL`, `check`, `sign-in` in the `resonate-signin` window, `sign-out`).
+- **Wants:** `wants`, `missing`, `new` (what the held artists have newly released: `--look`, `--want`, `--dismiss`), `poll`, `tidal` (device sign-in), `jellyfin` (Quick Connect sign-in, `--forget`), `lastfm` (scrobbling sign-in), `spotify` (sign in to an app of the listener's, follow or move the account; `--fetch-soloist`, `--pair`, `--play URI` and `--status` for Soloist, the receiver that plays it), `ytmusic` (`keep URL`, `check`, `sign-in` in the `resonate-signin` window, `sign-out`).
 - **History:** `history` (`--export FILE` as ListenBrainz's JSON lines, `--import listenbrainz|lastfm [--user NAME]`).
 - **Together:** `shared` (playlists shared with other people: `--share`, `--join`, `--leave`, `--remove-person`, `--reset`, `--name`), `party` (`start FILES`, `join LINK`), `wrapped` (a year of listening).
 - **Updates:** `update` (asks now whether a newer release is out; the window asks once a day while `check-for-updates` is on).

@@ -66,6 +66,7 @@ pub fn agreement(asked: &str, found: &str) -> f64 {
     if folded(asked) == folded(found) {
         return WHOLE;
     }
+
     if folded(titles::bare(asked)) == folded(titles::bare(found)) {
         return BARE_ALIKE;
     }
@@ -174,12 +175,14 @@ fn asked_queries(title: &str, artist: Option<&str>, wording: Wording) -> Vec<Str
                 .map(|every| narrowed_first(title, every))
                 .unwrap_or_default()
         }
+
         (Wording::Words, Some(any_artist)) => {
             let mut queries = narrowed_first(title, format!("{title_alone} AND {any_artist}"));
 
             queries.extend(narrowed_first(title, title_alone));
             queries
         }
+
         (Wording::Words, None) => narrowed_first(title, title_alone),
     }
 }
@@ -210,6 +213,7 @@ impl Mirror {
             if phrase && !lengths_agree(asked.length, recording.length) {
                 continue;
             }
+
             if phrase
                 && let Some(release) = &asked.release
                 && !recording
@@ -246,6 +250,7 @@ impl Mirror {
                 length: None,
                 wording: Wording::Phrase,
             })?;
+
             if !read.is_empty() {
                 return Ok(read);
             }
@@ -425,6 +430,7 @@ fn pressed_as_asked(asked: &ReleaseAsked, release: &Release) -> bool {
         (Some(asked), Some(pressed)) => {
             resonate_library::Barcode::new(asked).is_none_or(|asked| asked.names(pressed))
         }
+
         (Some(_), None) => false,
         (None, _) => true,
     };

@@ -58,6 +58,10 @@ impl Vaulted {
 
 impl StandIn for Vaulted {
     fn stands_in(&self, location: &MediaLocation, span: Option<FrameSpan>) -> Option<StoodIn> {
+        if let Some(arriving) = self.inner.arriving().told(location) {
+            return Some(arriving);
+        }
+
         let path = path_text(location.as_path()?).into_owned();
         let (start, frames) = store::span_columns(span);
 
@@ -88,6 +92,7 @@ impl StandIn for Vaulted {
         });
         match found {
             Ok(found) => found,
+
             Err(error) => {
                 tracing::debug!(%error, %location, "the catalog could not say what stands in for a row");
                 None
@@ -134,6 +139,7 @@ fn fill_what_was_kept(connection: &Connection, track: i64, tags: &mut TagSet) ->
 
     for row in rows {
         let (field, value) = row.map_err(|source| Error::store(StoreOp::Query, source))?;
+
         if let Some(field) =
             TagField::named(&field).filter(|field| !FILLED_FROM_THE_CATALOG.contains(field))
         {

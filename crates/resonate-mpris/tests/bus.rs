@@ -186,9 +186,11 @@ fn wav_naming(names: &[(&[u8; 4], &str)]) -> Vec<u8> {
     let mut body = b"WAVE".to_vec();
 
     chunk(&mut body, b"fmt ", &fmt);
+
     if !names.is_empty() {
         chunk(&mut body, b"LIST", &info);
     }
+
     chunk(&mut body, b"data", &data);
 
     let mut file = b"RIFF".to_vec();
@@ -230,6 +232,7 @@ fn flac(comments: &[(&str, &str)]) -> Vec<u8> {
     said.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
     said.extend_from_slice(vendor);
     said.extend_from_slice(&(comments.len() as u32).to_le_bytes());
+
     for (field, value) in comments {
         let comment = format!("{field}={value}");
 
@@ -241,6 +244,7 @@ fn flac(comments: &[(&str, &str)]) -> Vec<u8> {
 
     flac_block(&mut file, FLAC_STREAMINFO, &info);
     flac_block(&mut file, FLAC_LAST_BLOCK | FLAC_VORBIS_COMMENT, &said);
+
     for number in 0..blocks {
         file.extend_from_slice(&flac_frame(number as u32));
     }
@@ -269,10 +273,12 @@ fn flac_frame(number: u32) -> Vec<u8> {
             .as_bytes(),
     );
     frame.push(crc8(&frame));
+
     for _ in 0..CHANNELS {
         frame.push(FLAC_CONSTANT_SUBFRAME);
         frame.extend_from_slice(&FLAC_LEVEL.to_be_bytes());
     }
+
     frame.extend_from_slice(&crc16(&frame).to_be_bytes());
     frame
 }
@@ -342,6 +348,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -425,8 +432,10 @@ impl Opener for Pulled {
                 .name("fake-graph".to_owned())
                 .spawn(move || {
                     let mut block = vec![0_u8; quantum as usize * stride];
+
                     while !closed.load(Ordering::Acquire) {
                         thread::sleep(period);
+
                         if active.load(Ordering::Acquire) {
                             source.fill(&mut block);
                         }
@@ -548,6 +557,7 @@ impl Host for Desktop {
         if value == UNTUNABLE {
             return Tuned::Refused;
         }
+
         self.tuned.lock().push((setting, value.to_owned()));
         Tuned::Applied
     }
@@ -556,6 +566,7 @@ impl Host for Desktop {
         if settings == ELSEWHERE {
             return Reloaded::Refused;
         }
+
         self.reloaded.lock().push((group, settings.to_owned()));
         Reloaded::Applied
     }
@@ -588,6 +599,7 @@ struct Shelf {
     playing: Mutex<Option<PlaylistInfo>>,
     activated: Mutex<Vec<PlaylistId>>,
     revision: AtomicU64,
+    polls: AtomicU32,
 }
 
 impl Shelf {
@@ -605,12 +617,14 @@ impl Shelf {
             playing: Mutex::new(None),
             activated: Mutex::new(Vec::new()),
             revision: AtomicU64::new(0),
+            polls: AtomicU32::new(0),
         }
     }
 }
 
 impl Playlists for Shelf {
     fn revision(&self) -> u64 {
+        self.polls.fetch_add(1, Ordering::Relaxed);
         self.revision.load(Ordering::Acquire)
     }
 
@@ -630,6 +644,7 @@ impl Playlists for Shelf {
         if order == PlaylistOrder::Alphabetical {
             rows.sort_by(|left, right| left.name.cmp(&right.name));
         }
+
         if reverse {
             rows.reverse();
         }
@@ -693,6 +708,7 @@ impl Harness {
     fn begun(sources: Arc<Sources>, headsets: bool) -> Option<Self> {
         let connection = match Connection::session() {
             Ok(connection) => connection,
+
             Err(error) => {
                 passed_over!("no session bus to talk to ({error})");
                 return None;
@@ -883,6 +899,7 @@ impl Harness {
                 else {
                     continue;
                 };
+
                 if invalidated.iter().any(|named| named == property) && announced.send(()).is_err()
                 {
                     return;
@@ -907,6 +924,7 @@ impl Harness {
                     .member()
                     .map(ToString::to_string)
                     .unwrap_or_default();
+
                 if announced.send(name).is_err() {
                     return;
                 }
@@ -928,8 +946,10 @@ impl Harness {
             if ready(self) {
                 return;
             }
+
             thread::sleep(Duration::from_millis(20));
         }
+
         panic!("timed out waiting for {what}; {}", self.transport());
     }
 
@@ -1028,6 +1048,7 @@ fn changes(properties: &Proxy<'_>, property: &'static str) -> Receiver<OwnedVari
             let Some(value) = changed.remove(property) else {
                 continue;
             };
+
             if announced.send(value).is_err() {
                 return;
             }
@@ -1044,11 +1065,13 @@ fn announced(signals: &Receiver<String>, wanted: &str) {
             return;
         }
     }
+
     panic!("no {wanted} reached the bus");
 }
 
 fn unannounced(signals: &Receiver<String>, unwanted: &str, within: Duration) {
     let deadline = Instant::now() + within;
+
     while let Ok(name) = signals.recv_deadline(deadline) {
         assert_ne!(name, unwanted, "{unwanted} reached the bus");
     }
@@ -1249,11 +1272,6 @@ fn the_writable_properties_are_pushed_back_into_the_engine() {
         "the volume to reach the engine",
     );
 
-    assert!(
-        player.set_property("Rate", 2.0_f64).is_err(),
-        "a rate other than 1.0 was accepted"
-    );
-
     player
         .set_property("Rate", 0.0_f64)
         .expect("a rate of nothing is a pause, not a refusal");
@@ -1263,6 +1281,69 @@ fn the_writable_properties_are_pushed_back_into_the_engine() {
     );
 
     assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.0);
+}
+
+#[test]
+fn the_rate_is_the_zones_speed_read_and_set_between_half_and_twice() {
+    let Some(harness) = Harness::start() else {
+        return;
+    };
+    let tree = Tree::new();
+
+    harness.load(&tree.wav("slow water.wav"));
+    harness.wait_for(Harness::sounding, "playback to start");
+
+    let player = harness.proxy(PLAYER);
+    let announced = harness.changed("Rate");
+
+    assert_eq!(
+        player
+            .get_property::<f64>("MinimumRate")
+            .expect("MinimumRate"),
+        0.5
+    );
+    assert_eq!(
+        player
+            .get_property::<f64>("MaximumRate")
+            .expect("MaximumRate"),
+        2.0
+    );
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.0);
+
+    player
+        .set_property("Rate", 1.5_f64)
+        .expect("a rate within the range is a speed");
+    harness.wait_for(
+        |harness| harness.player.state().speed.heard.hundredths() == 150,
+        "the speed to reach the engine",
+    );
+
+    let told = announced
+        .recv_timeout(PATIENCE)
+        .expect("a Rate change reaches the bus");
+
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.5);
+    assert_eq!(f64::try_from(told).expect("Rate is a double"), 1.5);
+
+    assert!(
+        player.set_property("Rate", 2.5_f64).is_err(),
+        "a rate past the maximum was accepted"
+    );
+    assert!(
+        player.set_property("Rate", 0.25_f64).is_err(),
+        "a rate under the minimum was accepted"
+    );
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.5);
+
+    player
+        .set_property("Rate", 0.0_f64)
+        .expect("a rate of nothing is a pause");
+    harness.wait_for(
+        |harness| harness.status() == "Paused",
+        "a rate of nothing to pause the transport",
+    );
+
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.5);
 }
 
 #[test]
@@ -1635,6 +1716,7 @@ fn a_file_the_catalog_holds_is_queued_under_the_catalogs_own_id() {
         )
         .expect("AddTrack is served");
     }
+
     harness.wait_for(
         |harness| harness.tracks().len() == 3,
         "both files to reach the track list",
@@ -2561,6 +2643,7 @@ fn settings_and_reloads_handed_over_a_pipe_reach_the_host_and_a_refusal_is_named
         *harness.reloaded.lock(),
         [(Reloadable::Equaliser, "/home/a/config.toml".to_owned())]
     );
+
     for (refused, call) in [
         (untuned, Call::Tune),
         (unloaded, Call::Reload),
@@ -3019,6 +3102,7 @@ fn a_play_counted_while_the_track_plays_is_announced_without_a_track_change() {
             .expect("the play counted under the track was never announced");
         let fields = HashMap::<String, OwnedVariant>::try_from(value)
             .expect("Metadata is announced as a dictionary");
+
         if count(&fields, "xesam:useCount") == Some(4) {
             break;
         }
@@ -4013,6 +4097,7 @@ fn on_a_bus_of_its_own() -> bool {
         .spawn();
     let mut running = match started {
         Ok(running) => running,
+
         Err(error) => {
             passed_over!("no dbus-run-session to host a bus ({error})");
             return false;
@@ -4038,11 +4123,13 @@ fn on_a_bus_of_its_own() -> bool {
 
             break;
         }
+
         if Instant::now() > deadline {
             let _ = running.kill();
 
             panic!("{test} did not finish on a bus of its own");
         }
+
         thread::sleep(Duration::from_millis(50));
     }
     false
@@ -4276,6 +4363,26 @@ fn the_idle_inhibit_is_held_while_sound_plays_and_let_go_when_it_pauses_stops_or
 }
 
 #[test]
+fn shutting_down_an_idle_bus_player_wakes_its_poll_and_releases_its_name() {
+    let Some(mut harness) = Harness::start() else {
+        return;
+    };
+    let name = harness.name();
+
+    harness.wait_for(
+        |harness| harness.shelf.polls.load(Ordering::Relaxed) >= 7,
+        "the first idle poll at the slower pace",
+    );
+
+    let began = Instant::now();
+
+    harness.mpris.take().expect("a running service").shutdown();
+
+    assert!(began.elapsed() < Duration::from_millis(750));
+    assert!(!harness.names().contains(&name));
+}
+
+#[test]
 fn a_session_shut_down_while_sound_plays_lets_the_inhibit_go() {
     if !on_a_bus_of_its_own() {
         return;
@@ -4365,6 +4472,7 @@ fn told_of(markup: bool, tracks: &[Tagged]) -> Option<Vec<Raised>> {
                 .send(Command::Next)
                 .expect("the engine takes a skip");
         }
+
         told.push(
             notifications
                 .recv_timeout(PATIENCE)
@@ -4614,6 +4722,7 @@ fn a_headsets_press_reaches_the_transport_through_the_player_registered_with_blu
             else {
                 continue;
             };
+
             if statuses.send(status).is_err() {
                 return;
             }
@@ -4754,6 +4863,7 @@ fn manager_says(manager: &Connection, changed: Option<u32>, invalidated: &[&str]
 
 fn becomes(metering: &Metering, wanted: Meter) {
     let deadline = Instant::now() + PATIENCE;
+
     while metering.meter() != wanted {
         assert!(
             Instant::now() < deadline,

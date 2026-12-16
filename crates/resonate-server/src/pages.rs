@@ -33,13 +33,17 @@ const NOT_RUN: &str = "type=\"application/json\"";
 
 const NO_SCRIPT: &str = "'none'";
 
+const RIGHT_TO_LEFT: &str = "rtl";
+
+const LEFT_TO_RIGHT: &str = "ltr";
+
 static SHARED_PLAYLIST_SCRIPTS: LazyLock<String> =
     LazyLock::new(|| script_hashes(&with_its_scripts(SHARED_PLAYLIST)));
 
 static PARTY_SCRIPTS: LazyLock<String> = LazyLock::new(|| script_hashes(&with_its_scripts(PARTY)));
 
 const PAGE: &str = r##"<!doctype html>
-<html lang="@LANGUAGE@">
+<html lang="@LANGUAGE@" dir="@DIRECTION@">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -125,9 +129,11 @@ pub fn answer(asked: Asked, android_certificates: &[String]) -> Vec<u8> {
             scripts_of(kind),
             &page_of(kind),
         ),
+
         Asked::AssetLinks if android_certificates.is_empty() => {
             answered("404 Not Found", "text/plain; charset=utf-8", NO_SCRIPT, "")
         }
+
         Asked::AssetLinks => answered(
             "200 OK",
             "application/json",
@@ -190,10 +196,19 @@ fn page_of(kind: &str) -> String {
     with_its_scripts(kind)
         .replace("@WORDS@", &said_to_the_reader())
         .replace("@LANGUAGE@", resonate_words::spoken().tag())
+        .replace("@DIRECTION@", direction_of(resonate_words::spoken()))
         .replace("@HEADING@", &escaped(heading))
         .replace("@SAYING@", &escaped(saying))
         .replace("@OPEN@", &escaped(words::pages::open()))
         .replace("@NEEDS_SCRIPT@", &escaped(words::pages::needs_script()))
+}
+
+fn direction_of(language: resonate_words::Language) -> &'static str {
+    if language.is_right_to_left() {
+        RIGHT_TO_LEFT
+    } else {
+        LEFT_TO_RIGHT
+    }
 }
 
 fn shared_reading() -> String {
@@ -229,6 +244,7 @@ fn in_json(text: &str) -> String {
     let mut written = String::with_capacity(text.len() + 2);
 
     written.push('"');
+
     for letter in text.chars() {
         match letter {
             '"' => written.push_str("\\\""),
@@ -238,6 +254,7 @@ fn in_json(text: &str) -> String {
             letter => written.push(letter),
         }
     }
+
     written.push('"');
     written
 }
@@ -379,6 +396,19 @@ mod tests {
         );
         assert_eq!(asked_of(b"POST /s/ HTTP/1.1\r\n\r\n"), None);
         assert_eq!(asked_of(b"\xff\xfe"), None);
+    }
+
+    #[test]
+    fn a_page_said_in_a_right_to_left_language_is_laid_out_right_to_left() {
+        let english = page_of(PARTY);
+
+        resonate_words::speak(resonate_words::Language::Hebrew);
+
+        let hebrew = page_of(SHARED_PLAYLIST);
+
+        assert!(english.contains("<html lang=\"en\" dir=\"ltr\">"));
+        assert!(hebrew.contains("<html lang=\"he\" dir=\"rtl\">"));
+        assert!(hebrew.contains(words::pages::shared_heading()));
     }
 
     #[test]

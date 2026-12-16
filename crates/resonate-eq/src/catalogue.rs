@@ -183,18 +183,21 @@ fn percent_decoded(text: &str) -> String {
                         bytes.push(decoded);
                         at += 3;
                     }
+
                     Err(_) => {
                         bytes.push(byte);
                         at += 1;
                     }
                 }
             }
+
             _ => {
                 bytes.push(byte);
                 at += 1;
             }
         }
     }
+
     out.push_str(&String::from_utf8_lossy(&bytes));
     out
 }
@@ -361,6 +364,7 @@ pub fn suggest_preferring(
         if words.len() < 2 {
             continue;
         }
+
         if words.iter().all(|word| said.contains(word)) {
             best.push((2, words.len(), at));
             continue;
@@ -373,6 +377,7 @@ pub fn suggest_preferring(
         if tail.is_empty() || !tail.iter().all(|word| said.contains(word)) {
             continue;
         }
+
         if names_a_model(tail) {
             best.push((1, words.len(), at));
         }

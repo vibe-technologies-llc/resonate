@@ -41,7 +41,10 @@ paths:
   before it).
 - **`play` and `playlist <name>` set the transport** via `cli::TransportArgs` (under `playlist` it
   conflicts with every editing flag). Volume is a whole percent. Shuffle and repeat are sent before
-  the `Load`.
+  the `Load`. `--speed` is a whole percent of the song's own, 50 to 200 as `--volume` is a percent,
+  and `--pitch kept|tape` (`cli::PitchArg`); both go into the player's `EngineConfig` for the run
+  (`paced_as_asked`) over the `speed` and `speed-pitch` keys, and like `--volume` are not kept
+  (`play_takes_a_speed_and_its_pitch_for_the_run_over_the_setting`).
 - **`abx FILE [--trials N] [--of equaliser|restoration|resampler|dither] [--against-…]` is the
   listening test at the terminal** (`abx.rs`, `eq.md`'s *The listening test*): the equaliser
   against its bypass by default, else the setting `--of` names as set against the `--against-…`
@@ -60,6 +63,10 @@ paths:
   `RetagOptions::lyrics`, `library.md`), its plan printed as the rest of `tag` prints one with a
   lyric field shown as its count of lines (`shown`), and `--undo` puts it back like any run; it
   conflicts with `--replace`.
+- **`tag --tempo-and-key FILE…` writes the tempo and key a study measured into each file's tags**
+  (`tagging::tempo_and_key_into_tags`, a retag run over `RetagOptions::tempo_and_key`, `library.md`),
+  each file found as `--lyrics` finds it; printed until `--apply`, put back by `--undo`. It
+  conflicts with `--root`, `--undo` and `--lyrics`.
 - **`scan` is incremental and off links unless told** (`--full`, `--follow-links`). With
   `organise-new-songs` on it then organises the songs it brought (`organise_what_arrived`, over
   `ScanSummary::arrived`, `library.md`'s *Organising*), printing the moves as `organise --apply`
@@ -166,6 +173,12 @@ paths:
   way, but act on every row the name folds to, since a want is undone by `--remove` and a dismissal by
   `--bring-back`; a name matching nothing is `Error::NothingNamed`. All live in `favourites.rs` and
   `wanting.rs`, over the calls MCP's edits make.
+- **`new` lists what the held artists have newly released** (`new_releases.rs`, `library.md`'s *New
+  releases*), marking what it lists told. `--look` first runs the pass in the terminal over
+  `musicbrainz_itself`, among favourites alone under `--favourites` or `new-releases-favourites-only`,
+  and is cancelled by an interrupt like any pass; `--want <TITLE>` wants a release whole through
+  `want_album` and `--dismiss <TITLE>` dismisses it, each narrowed by `--artist` and acting on every
+  release the title folds to, a title matching none being `Error::NothingNamed`.
 
 - **A launch handed to an open window carries its engine flags, and one naming its own world is not
   handed over.** `launch` finds the window by `Running::a_window`, sends `--sink`, `--quality`,
@@ -254,8 +267,9 @@ paths:
   first zone. The window's zones are made in `zoning.rs`: `Opener` fills the engine's `Opens` seam
   (a player over the same `Sources`, its bus service through `mpris::start_zone`), `restore` opens
   every kept zone and resumes its queue; the signal farewell silences every zone. The settings file
-  keeps no zone key: the first zone's device and volume are `sink` and `volume`, the rest live with
-  the zones in the catalog (`library.md`).
+  keeps no zone key: the first zone's device, volume, speed and sing-along are `sink`, `volume`, `speed`,
+  `speed-pitch` and `sing-along`, the rest live with the zones in the catalog (`library.md`), and `Opener` opens a
+  kept zone at its own speed and sing-along (`opening_of`).
 
 ## Reading a file argument
 
@@ -345,6 +359,10 @@ them no type). Decoders: `audio.md`.
 On Windows the interrupts, the key reader and the settings folders are other modules (`windows.md`);
 what follows describes Unix, where `signals.rs` and termios are used.
 
+- **Desktop quit closes its zones' MPRIS services and then stops their engines.** The window's
+  leaving callback calls `Player::stop_engine` for each zone so a background reader holding a
+  player cannot keep its stream sounding past process exit. The engine publishes its last
+  position and lets the stream fade before shutdown.
 - **Hang-up and quit leave, like an interrupt.** `signals::ASKING_TO_LEAVE` = `SIGINT`, `SIGTERM`,
   `SIGHUP`, `SIGQUIT` (Ctrl-\, which `ISIG` delivers to a terminal taken a key at a time),
   watched by `quit_when_told` and `cancel_when_told`; a hang-up also tells `said` nobody reads where
@@ -533,7 +551,23 @@ subject.
 - `region`: `resonate_words::RegionChoice`, `system` unless a tag naming a region is written (a tag
   naming none, or no language, is refused as `ConfigValue`); `run` settles its `conventions` before
   any subcommand runs, the pane's change settled by the window at once (`language.md`).
+- `keys` (a table, `[keys]`): the window's keys of the listener's, each an action's stored spelling
+  (`resonate_ui::KeyAction`) to a chord or an array of them, `none` or empty taking its keys away
+  (`ui.md`'s keymap). `config::Keys` is `resonate_ui::Rebinding` where the window is built and a
+  unit elsewhere, so a build without `ui` reads the table as a table and nothing more. The reader
+  binds every entry and merges them against this system's defaults (`Rebinding::checked`), so an
+  unknown action, a chord that will not read and a chord two actions would answer to come back as
+  `Error::KeysRefused`, carrying the window's typed `KeyActionUnknown`, `ChordUnread` or
+  `KeysCollide` naming both actions; like any refused value it costs the table alone, every key
+  staying as built (`keys_refused_cost_the_table_alone_and_every_key_stays_as_built`). A file
+  without the table reads as it did (`a_file_written_before_keys_were_read_loads_as_it_did`).
+  The window reads it at launch through `Stored::keys`, and the *Keys* page writes an action's
+  entry through `Setting::KeysFor` (`settings.rs`'s `rebound`: an array of chord spellings, or the
+  entry taken out, and the table with its last one), which reads back as the keymap the window bound
+  (`the_keys_the_pane_writes_read_back_to_the_keymap_it_bound`).
 - `artists-drawn`: `resonate_core::ArtistsDrawn`, `grid` unless the file says `list`.
+- `other-devices-folded`: whether the sidebar's *Other devices* cards are folded, written by the
+  window's heading alone; absent, as in a file from before it, they stand open (`ui.md`).
 - `spectrum-tilt` (`flat`, `pink`, `steep`), `spectrum-floor` (`60`, `78`, `96` dB under full
   scale), `spectrum-bands` (`thirds`, `sixths`, `twelfths`), `spectrum-falls` (`slowly`, `middling`,
   `quickly`): `resonate_core::Spectral`, each its default where absent.
@@ -544,6 +578,17 @@ subject.
 - `listen-for`: held to `cli::LISTENS_FOR_SECONDS`, shared with `--seconds`' parser (unbounded
   aborts `Recording::holding`). `listen-from`: `desktop`, `microphone` or a node name; the flags
   outrank both for one run.
+- `speed`: a number from 0.5 to 2, read to the hundredth (`Speed::from_rate`), anything past refused
+  as `ConfigValue`; `speed-pitch`: `kept` or `tape`. The first zone's (`settings::is_the_zones_own`),
+  written by the window's speed control only while it steers the first zone; a party or a DoP
+  stream plays at 1× whatever they say (`audio.md`).
+- `channels`: `source` (the default, and what a file without the key plays), `stereo` or `mono`,
+  `resonate_core::ChannelFold` (`audio.md`'s *Channel layout*); one of `SETUP_KEYS`, so a setup
+  holds its own. The Output category offers it beside the sample rate (`Group::Channels`).
+- `sing-along`: a boolean, false by default, valued rather than a switch since no settings group
+  shows it: the first zone's, written by the lyrics pane's switch only while it steers the first
+  zone (`audio.md`'s *A zone sings along*). `explain` names the stage and its crossover where the
+  plan holds it.
 - `bluetooth-lead-ms`, `bluetooth-awake-s`: held to `BLUETOOTH_LEAD_MS`, `BLUETOOTH_AWAKE_S` via
   `At::within` (a slipped digit is refused at startup, else hours of silence or headphones awake
   for days).
@@ -702,6 +747,12 @@ subject.
   is already the default config file, so no further location is tried. The same file is read again
   before each TIDAL sign-in where its mtime moved (`Renewed::heard_elsewhere`), so a rotation by another
   process is used, not overwritten (`providers.md`).
+- `[output-setups."<node.name>"]`: an output's named setups and the one chosen (`eq.md`'s *Setups
+  of one output*), read by `config/setups.rs` through the reader of each key a setup takes
+  (`SETUP_KEYS`), written whole per device by `settings/setups.rs`; the Output category's *Setups of
+  this device* group (`Group::Setups`, `views/settings/setups.rs`) creates, renames, removes and
+  switches them, and the device row carries the chosen one's name as a badge. A file without the
+  table plays as it did.
 - `equaliser-measurer`: the measurer whose AutoEq correction is preferred where several measured a
   device (for every device without one of its own); `[equaliser-measurer-for]` maps a sink's
   `node.name` to the measurer preferred for it alone (a blank or non-text entry is passed over with a
@@ -827,6 +878,27 @@ subject.
   `resonate update` asks now whatever the day, writes the same file (`KeptRelease::heard_now`) and prints this build's version
   beside the latest (its page where newer); `online = false` is `OnlineOff`, a build without `online`
   `NoUpdates`.
+- **`wrapped-reminded` is written by the window alone**, as `update-dismissed` is: the year whose
+  Resonate Wrapped it recalled in December (`ui.md`), an integer (`Valued::WrappedReminded`); a file
+  from before it reads as never reminded
+  (`the_year_wrapped_was_recalled_for_is_kept_beside_a_file_written_before_it`).
+- **`welcomed` is written by the window alone, and an install from before it is never welcomed.**
+  A boolean (`Valued::Welcomed`, `Setting::Welcomed`): false while the welcome tour (`ui.md`) waits
+  to be shown at the next start, true once it was finished or skipped. `welcoming::at_launch` decides
+  as the window is made, after a second launch has handed its files to a running window and before
+  anything writes a setting: a key present is obeyed; with none, `install_at` reads the install, an
+  older one (`Install::Older`) being a settings file holding any key (`settings_hold_anything`, a
+  file of nothing but a reader's lines being fresh) or a catalog holding a folder or a song
+  (`catalog_holds_anything`), either unreadable counting as older so a fault never welcomes someone
+  who was already here. `decided` writes `welcomed = true` for an older install and shows nothing,
+  and `welcomed = false` for a fresh one and shows the tour, so a theme chosen in the tour's first
+  step and the window quit midway still shows it at the next start rather than reading the file as
+  an older install's. The write goes through `config::store`, keeping the file's other lines. A
+  terminal subcommand never reaches it (`a_fresh_install_is_welcomed_until_the_welcome_is_finished`,
+  `a_settings_file_written_before_the_welcome_is_upgraded_to_welcomed`,
+  `a_catalog_holding_folders_counts_as_welcomed_though_no_settings_were_written`,
+  `a_file_holding_nothing_but_words_for_a_reader_is_a_fresh_install`,
+  `the_marker_once_written_outranks_what_the_install_holds`).
 - `enrich-after-scan` off leaves the reference to `enrich`, the Library card's *Look up*. `study` off starts no study pool from a lookup. `fetch-lyrics` off asks LRCLIB
   only as a track plays. `identify-by-sound`: `online::fingerprinters` always puts `ByEar` behind
   the AcoustID printer; it answers only while the switch is on (an `Arc<AtomicBool>` shared with it,

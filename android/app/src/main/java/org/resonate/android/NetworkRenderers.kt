@@ -45,10 +45,12 @@ class NetworkRenderers(
     fun foreground(visible: Boolean) {
         if (foreground == visible) return
         foreground = visible
+        val wanted = visible && mutableLooking.value
+        if (!searchesHeard.needsChange(wanted)) return
         scope.launch {
             try {
                 library.holding { native ->
-                    searchesHeard.hear(native, visible && mutableLooking.value)
+                    searchesHeard.hear(native, foreground && mutableLooking.value)
                 }
             } catch (_: Exception) {}
         }

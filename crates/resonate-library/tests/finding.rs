@@ -529,6 +529,7 @@ fn a_window_narrows_on_how_often_a_track_was_heard_inside_it() -> Result<()> {
     for _ in 0..3 {
         library.track_played(&cold, None, Duration::ZERO)?;
     }
+
     library.track_played(&heat, None, Duration::ZERO)?;
 
     assert_eq!(matched(&library, "plays:>1@30d")?, vec!["Cold"]);
@@ -924,6 +925,7 @@ fn a_genre_list_is_offered_as_each_genre_in_it_and_as_the_whole_name_of_each() -
                 .build(),
         );
     }
+
     tree.write(
         "rock.wav",
         &Wav::new().text(TITLE, "Rock").text(GENRE, "Rock").build(),

@@ -23,7 +23,7 @@ use crate::{
     views::{
         hint::{self, Names},
         inspector::{beside, card, fields},
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         plot,
         root::RootView,
         scrollbar::Scrollbars,
@@ -123,12 +123,12 @@ impl RootView {
 
         let body = match studying {
             Studying::Idle | Studying::Running(_) => div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_1()
                 .items_center()
                 .justify_center()
                 .text_color(rgb(theme::muted()))
-                .child(words::analysis::analysing())
+                .child(kit::paragraph(words::analysis::analysing()))
                 .into_any_element(),
             Studying::Failed => kit::trouble(
                 Icon::Analysis,
@@ -179,17 +179,20 @@ impl RootView {
             (model.plotted.clone(), model.scroll())
         };
         let taking = hearing.leads().then(|| {
-            div().flex().pt_2().child(self.in_the_pane_ring(
-                kit::button(
-                    "take-the-heard-name",
-                    Some(Icon::Check),
-                    words::analysis::take_the_name(),
-                    words::analysis::take_the_name_hint(),
-                    kit::Tone::Outlined,
-                ),
-                |this, _, cx| this.take_the_heard_name(cx),
-                cx,
-            ))
+            div()
+                .flex_in_reading_order()
+                .pt_2()
+                .child(self.in_the_pane_ring(
+                    kit::button(
+                        "take-the-heard-name",
+                        Some(Icon::Check),
+                        words::analysis::take_the_name(),
+                        words::analysis::take_the_name_hint(),
+                        kit::Tone::Outlined,
+                    ),
+                    |this, _, cx| this.take_the_heard_name(cx),
+                    cx,
+                ))
         });
         let heard = heard_card(hearing, recognises).children(taking);
         let (leading, trailing) = if hearing.leads() {
@@ -200,6 +203,7 @@ impl RootView {
 
         let pane = div()
             .id("analysis")
+            .debug_selector(|| "analysis".to_owned())
             .flex()
             .flex_col()
             .flex_1()
@@ -257,6 +261,7 @@ impl RootView {
             .child(beside(vec![
                 levels_card(analysis).into_any_element(),
                 source_card(analysis).into_any_element(),
+                feel_card(analysis).into_any_element(),
             ]))
             .children(trailing);
 
@@ -281,7 +286,9 @@ impl RootView {
                             .update(cx, |library, cx| library.renamed(track, cx));
                         Notice::Done(words::analysis::renamed(billed(&heard)))
                     }
+
                     Ok(None) => Notice::Trouble(words::analysis::nothing_to_take().to_owned()),
+
                     Err(error) => {
                         tracing::warn!(%error, "the name the audio was heard as was not taken");
                         toast::could_not(words::analysis::rename_the_track(), &error)
@@ -348,7 +355,7 @@ fn verdict_card(analysis: &Analysis) -> Div {
                 .child(
                     div()
                         .text_color(rgb(theme::text()))
-                        .child(judgement.verdict.told()),
+                        .child(kit::paragraph(judgement.verdict.told())),
                 ),
         )
         .when(!told.is_empty(), |card| {
@@ -376,7 +383,7 @@ fn finding_row(nth: usize, finding: &Finding) -> Stateful<Div> {
     div()
         .id(("finding", nth))
         .read_plainly_as(|| spoken::joined([severity_word(finding), &finding.told()]))
-        .flex()
+        .flex_in_reading_order()
         .items_start()
         .gap_2p5()
         .text_size(px(theme::text_sm()))
@@ -384,7 +391,7 @@ fn finding_row(nth: usize, finding: &Finding) -> Stateful<Div> {
         .text_color(rgb(said_in))
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .h(px(line))
@@ -394,7 +401,12 @@ fn finding_row(nth: usize, finding: &Finding) -> Stateful<Div> {
                     finding_colour(finding),
                 )),
         )
-        .child(div().flex_1().min_w(px(0.0)).child(finding.told()))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .child(kit::paragraph(finding.told())),
+        )
 }
 
 const FINDING_MARK_EMS: f32 = 1.2;
@@ -605,6 +617,7 @@ fn spectrogram_card(
     if let Some(image) = painted {
         plot = plot.child(img(image).size_full().object_fit(ObjectFit::Fill));
     }
+
     plot = plot
         .children(marks.into_iter().map(|mark| {
             axis_label(mark.label)
@@ -624,6 +637,7 @@ fn spectrogram_card(
                 .w(px(PLAYHEAD_WIDTH))
                 .bg(theme::tinted(theme::text(), 0xa0)),
         );
+
     if let Some(share) = cutoff {
         plot = plot.child(
             div()
@@ -984,26 +998,58 @@ fn source_card(analysis: &Analysis) -> Div {
     fields(card(words::analysis::source()), rows)
 }
 
+fn feel_card(analysis: &Analysis) -> Div {
+    let feel = &analysis.study.feel;
+
+    let rows: Vec<(&'static str, Option<String>)> = vec![
+        (
+            words::analysis::tempo(),
+            feel.tempo.map(|tempo| tempo.said()),
+        ),
+        (
+            words::analysis::musical_key(),
+            feel.key.map(|heard| {
+                words::analysis::KeyHeard {
+                    camelot: heard.key.camelot().to_string(),
+                    key: heard.key.said(),
+                    open: heard.key.open_key().to_string(),
+                    sure: heard.confidence_said(),
+                }
+                .said()
+            }),
+        ),
+        (
+            words::analysis::energy(),
+            feel.energy.map(|energy| energy.said()),
+        ),
+    ];
+    fields(card(words::analysis::feel()), rows)
+}
+
 fn heard_card(hearing: &Hearing, recognises: bool) -> Div {
     let said = |text: &'static str| {
         div()
             .text_size(px(theme::text_sm()))
             .text_color(rgb(theme::muted()))
-            .child(text)
+            .child(kit::paragraph(text))
     };
     let panel = card(words::analysis::recognition());
     match hearing {
         Hearing::Unasked | Hearing::Asking if recognises => {
             panel.child(said(words::analysis::asking()))
         }
+
         Hearing::Unasked | Hearing::Asking | Hearing::Unserved => {
             panel.child(said(words::analysis::no_service()))
         }
+
         Hearing::Unprinted => panel.child(said(words::analysis::no_print())),
         Hearing::Refused => panel.child(said(words::analysis::refused())),
+
         Hearing::Heard { matches, .. } if matches.is_empty() => {
             panel.child(said(words::analysis::unheard()))
         }
+
         Hearing::Heard { matches, agreement } => panel
             .children(agreement.map(|agreement| agreed(agreement, matches.first())))
             .children(matches.iter().take(HEARD_SHOWN).map(heard_row)),
@@ -1030,7 +1076,10 @@ fn agreed(agreement: Agreement, top: Option<&HeardAs>) -> Div {
         Agreement::Unheard => (words::analysis::unheard().to_owned(), theme::faint()),
     };
 
-    div().pb_1().text_color(rgb(colour)).child(text)
+    div()
+        .pb_1()
+        .text_color(rgb(colour))
+        .child(kit::paragraph(text))
 }
 
 fn billed(heard: &HeardAs) -> String {
@@ -1046,7 +1095,7 @@ fn billed(heard: &HeardAs) -> String {
 
 fn heard_row(heard: &HeardAs) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_between()
         .gap_3()

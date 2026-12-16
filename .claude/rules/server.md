@@ -257,7 +257,23 @@ only by the host token it commits to, else `Token`, so a guest cannot make a roo
 its grace (`party.md`). A guest naming the host's `DeviceId` (which every guest is told in `RoomWelcome`) is refused `Token`, so the host's seat is never replaced by anyone without the host token. **A guest's place is bound to a secret of its own** the same way: `Room` carries an optional `seat` token after `member` (absent from a build that predates it, so its frame is byte for byte the old one), the room keeps the digest of the first seat a `member` joined with for its whole life (at most `SEATS_BOUND_AT_MOST`, 1024, past which a new place is `Busy`), and any later join under that id with another seat, or with none, is refused `Token`; the same seat again is the guest coming back and replaces its stale session. A guest from a build without seats joins as before, and is held to what that allows: **while its session is live no second join under its id, seated or not, replaces it** (refused `Busy`, not `Token`, since the old client reads `Token` as turned away for good and `Busy` as a connection lost, tried again, so its own reconnect over a stale session the server has not yet noticed succeeds once that session is gone), but **once it has left its id is takeable**, by a thief as much as by the old build coming back, since nothing it holds tells them apart (`a_guest_without_a_secret_cannot_be_replaced_while_its_session_is_live`, `a_guest_without_a_secret_keeps_its_place_while_its_session_lives_and_gets_it_back_after`, `a_guest_from_a_build_without_secrets_still_joins_and_comes_back`). A seated guest's id is bound for the room's life, so no seatless join ever takes it (`no_guest_can_take_another_guests_place_by_joining_under_its_id`). A server that predates the field refuses the longer frame as malformed, which the client reads as `ServerTooOld`. **The server enforces the star, so
 nobody can forge the host**: `RoomSay` from the host reaches everyone (or the one member it names),
 from a guest it reaches the host alone, whatever it names. `RoomKick` and a host's `Close` are the
-host's; a guest asking changes nothing. **A host gone is waited for** (`Limits::host_back_within`,
+host's; a guest asking changes nothing. **A `Room` with the host token while a host is present moves
+the host to it** (`room.host`, `host_session`), and the first host's session stays a member like any
+other: its words reach the new host alone, its datagrams are relayed as a guest's to the host (and to
+another guest only as two guests' are, below), and the new host may turn it out, which is how a party
+handed on keeps its old host in the room, silent, while it still serves (`party.md`'s *Handing the
+party on*). A member presenting the host token replaces its own guest session as any join under its id
+does, and a session replaced is told no `RoomLeft` to anyone (`Rooms::leave` names the session, and
+the member's is the new one by then), so a guest taking the party over over a session still open is
+never heard leaving. **A guest turned out stays out for the room's life**:
+`Rooms::kick` keeps the id it names where the room knows it (a member present or a seat bound, at most
+`TURNED_OUT_AT_MOST`, 1024), and a later `Room` under that id that the seat check lets through is
+answered `RoomEnded` in place of a welcome (`NotLetIn::TurnedOut`), so a guest whose notice was lost, or
+who was away as it was turned out, learns it on its next try rather than being let back in; a build
+that predates it reads that answer as a connection lost and keeps trying, out of the room, until the
+room ends (`a_guest_turned_out_is_told_so_each_time_it_comes_back`,
+`a_guest_turned_out_while_it_was_away_is_told_so_as_it_comes_back`,
+`a_guest_turned_out_is_answered_with_the_end_each_time_it_knocks_again`). **A host gone is waited for** (`Limits::host_back_within`,
 30 s, `Leaving::TheHostLeft`) and then the room ends. Each wait belongs to one absence: the leaving
 hands back an `Absence` naming the host session that left, the room keeps the one it is in, and
 `end_unless_the_host_came_back` ends it only while that absence still stands, so the wait of a drop
@@ -268,6 +284,32 @@ exceeds it is dropped, and a member who reads nothing holds at most `ROOM_BACKLO
 (1 MiB). `--rooms` (1024), `--room-members` (32) and `--rooms-per-address-per-day` (50) bound the
 rest. **`RoomPing` is answered with this server's monotonic clock**, nanoseconds since it began, so a
 party's clocks are one clock whatever each machine's says.
+
+**A room relays QUIC between its host and a guest, and between two guests only once the one reached
+has sent toward the other** (`Rooms::relay`, `party.md`'s *A song the guest holds no copy of*). A
+member's `Relaying` marks it as reading datagrams and is answered `RoomRelaying` (where
+`--relay-bytes-per-second` is not 0), which a build without it never asks for; then a host's `Relay`
+reaches the member it names and a guest's the host, and only a member that sent `Relaying` in its
+current session. **A guest's `Relay` to another guest is kept as the sender having opened toward it**
+(`opened_toward`, one entry a member present, gone as either leaves) **and reaches that guest only
+where it has itself sent toward the sender in its current session**, as address translation lets an
+answer in only after a packet out: a guest serving another opens toward it with an empty datagram as
+the host vouches for the pair, so the asker's handshake passes, while a member reaches no guest that
+has not chosen to talk to it, and two members can no more relay through the room than a host and a
+guest could
+(`a_datagram_crosses_between_two_guests_only_once_the_one_reached_has_sent_toward_the_other`). A
+server before it drops every datagram between guests, so they meet only directly. It is weighed as the space relay is: the sender's
+own `--relay-bytes-per-second` bucket (not the room's `room_bytes_per_second` nor
+`--frames-per-minute`), `relayed_weight` per datagram, and at most `RELAY_BACKLOG_BYTES_AT_MOST`
+unread for the target, beyond which datagrams are dropped and QUIC slows. The server keeps nothing of
+them and holds no key to them
+(`a_datagram_crosses_the_room_only_between_the_host_and_a_guest_that_reads_them`,
+`a_guest_who_reads_no_datagram_holds_a_bounded_backlog_of_them`,
+`a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay`).
+**A room introduces its seats for a punch with no frame of its own**: a party's punch is a sealed
+`RoomSay` like any word, so it goes along the star (a guest's to the host, the host's answer to that
+guest, and one between two guests passed on by the host) under the same pacing, and the server adds no observed address, since a seat reaches it over a
+web link or from a socket other than its party endpoint's (`party.md`).
 
 ## Limits
 

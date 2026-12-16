@@ -13,17 +13,22 @@ use resonate_core::{MediaLocation, SourceId};
 use resonate_library::{CoverArt, ExploreOffer, ImageFormat, Library, SongToKeep};
 use resonate_providers::{Error as ProviderError, Named};
 
+#[cfg(any(test, feature = "lab"))]
+use crate::settling;
 use crate::{
     ResonateApp,
     asking::Underway,
     drawing::Drawer,
-    models::{AtSide, Drawn, Forget as _, Notice, Picture, Scale, drawn_within},
+    models::{AtSide, Drawn, Forget as _, Notice, Picture, Scale, drawn_within, picture_bytes},
     recent::Recent,
     served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedSong, Serves},
     words,
 };
 
 const COVERS_HELD: NonZeroUsize = NonZeroUsize::new(256).expect("a cache holds an entry");
+
+const COVERS_BUDGET: NonZeroUsize =
+    NonZeroUsize::new(16 * 1024 * 1024).expect("a byte budget is non-zero");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -49,9 +54,11 @@ impl Place {
     pub(crate) fn title(&self) -> String {
         match self {
             Self::Artists => words::serving::artists().to_owned(),
+
             Self::Artist { name, .. } | Self::Album { name, .. } | Self::Mix { name, .. } => {
                 name.clone()
             }
+
             Self::Found { words: typed } => words::serving::found(typed.as_str()),
         }
     }
@@ -148,7 +155,7 @@ pub(crate) fn song_to_keep(song: &ServedSong) -> Option<SongToKeep> {
         source,
         video: video.to_string(),
         title: song.title.clone(),
-        artist: song.artist.clone(),
+        artists: song.artists.clone(),
         album: song.album.clone(),
         length: song.length,
         cover: song.cover.as_ref().map(|cover| cover.0.clone()),
@@ -179,14 +186,17 @@ pub(crate) fn rows_of_found(found: ServedFound) -> Vec<Row> {
         rows.push(Row::Heading(words::serving::artists()));
         rows.extend(artists.into_iter().map(Row::Artist));
     }
+
     if !albums.is_empty() {
         rows.push(Row::Heading(words::serving::albums()));
         rows.extend(albums.into_iter().map(Row::Album));
     }
+
     if !mixes.is_empty() {
         rows.push(Row::Heading(words::serving::mixes()));
         rows.extend(mixes.into_iter().map(Row::Mix));
     }
+
     if !songs.is_empty() {
         rows.push(Row::Heading(words::serving::songs()));
         rows.extend(songs.into_iter().map(Row::Song));
@@ -250,9 +260,11 @@ impl Failure {
             Self::Metered => words::serving::metered_advice(),
             Self::Unreached if on_the_network => words::serving::unreached_on_the_network_advice(),
             Self::Unreached => words::serving::unreached_advice(),
+
             Self::Unreadable if on_the_network => {
                 words::serving::unreadable_on_the_network_advice()
             }
+
             Self::Unreadable => words::serving::unreadable_advice(),
         }
     }
@@ -338,7 +350,7 @@ impl ServerModel {
             page: Page::Reading,
             reading: 0,
             _read: None,
-            covers: Recent::new(COVERS_HELD),
+            covers: Recent::with_budget(COVERS_HELD, COVERS_BUDGET),
             fetching: Underway::fetching_from_one_server(),
             favoured: AHashMap::new(),
             own_lists: Vec::new(),
@@ -359,6 +371,7 @@ impl ServerModel {
 
     pub(crate) fn shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.shown = shown;
+
         if shown && self.owes_a_first_page {
             self.read(cx);
         }
@@ -397,6 +410,7 @@ impl ServerModel {
         if chosen == self.chosen || chosen >= self.services.len() {
             return;
         }
+
         self.chosen = chosen;
         self.trail = vec![Place::Artists];
         self.read(cx);
@@ -488,7 +502,7 @@ impl ServerModel {
         let served = ServedSong {
             location: offer.location.clone(),
             title: song.title.clone(),
-            artist: song.artist.clone(),
+            artists: song.artists.clone(),
             album: song.album.clone(),
             track: song.track,
             length: song.length,
@@ -591,6 +605,7 @@ impl ServerModel {
         {
             self.trail.pop();
         }
+
         self.trail.push(place);
         self.read(cx);
     }
@@ -599,6 +614,7 @@ impl ServerModel {
         if self.trail.len() < 2 {
             return false;
         }
+
         self.trail.pop();
         self.read(cx);
         true
@@ -633,6 +649,7 @@ impl ServerModel {
         self.page = Page::Reading;
         self.owes_a_first_page = self.waits_to_be_shown(serves.as_ref());
         cx.notify();
+
         if self.owes_a_first_page {
             self._read = None;
             return;
@@ -652,6 +669,7 @@ impl ServerModel {
                 if this.reading != serial {
                     return;
                 }
+
                 this.page = match read {
                     Ok(rows) => {
                         if matches!(this.place(), Place::Artists) {
@@ -677,7 +695,8 @@ impl ServerModel {
                 picture.forget(cx);
             }
         }
-        self.covers = Recent::new(COVERS_HELD);
+
+        self.covers = Recent::with_budget(COVERS_HELD, COVERS_BUDGET);
         self.fetching.forget();
     }
 
@@ -736,6 +755,12 @@ impl ServerModel {
         if let Some(held) = self.covers.get(&wanted) {
             return held.clone();
         }
+
+        #[cfg(any(test, feature = "lab"))]
+        if !self.fetching.has_failed(&key) {
+            settling::picture_pending();
+        }
+
         if !self.fetching.may_ask(&key) {
             return None;
         }
@@ -767,6 +792,7 @@ impl ServerModel {
         cx.spawn(async move |this, cx| {
             let (answered, decoded) = match fetched.await {
                 Ok(picture) => (true, picture),
+
                 Err(error) => {
                     tracing::debug!(%error, "a cover the server holds could not be fetched");
                     (false, None)
@@ -784,9 +810,13 @@ impl ServerModel {
                     decoded.forget(cx);
                     return;
                 }
+
                 if answered {
-                    this.covers.insert(wanted, decoded).forget(cx);
+                    let bytes = picture_bytes(&decoded);
+
+                    this.covers.insert_sized(wanted, decoded, bytes).forget(cx);
                 }
+
                 cx.notify();
             });
         })
@@ -808,6 +838,11 @@ impl ServerModel {
             side: drawn.side(self.scale),
         };
         matches!(self.covers.peek(&wanted), Some(None))
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_fetching_covers(&self) -> bool {
+        !self.fetching.is_idle()
     }
 }
 

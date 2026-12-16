@@ -4,10 +4,9 @@ use std::{
     io::{Cursor, Read},
     num::NonZeroUsize,
     path::{Path, PathBuf},
-    process,
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -40,17 +39,8 @@ struct Tree {
 
 impl Tree {
     fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-
-        let root = env::temp_dir().join(format!(
-            "resonate-synced-{}-{}",
-            process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-
-        fs::create_dir_all(&root).expect("a writable temporary directory");
         Self {
-            root: root.canonicalize().expect("a canonical path"),
+            root: crate::support::fresh_folder_in(&env::temp_dir(), "resonate-synced"),
         }
     }
 
@@ -60,6 +50,7 @@ impl Tree {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable folder");
         }
+
         fs::write(&path, tagged_wav(title, artist, album)).expect("a written song");
         path
     }
@@ -219,6 +210,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -360,8 +352,8 @@ fn a_saved_query_is_read_with_its_text_and_written_on_another_catalog_to_be_aske
 }
 
 #[test]
-fn a_query_written_over_itself_is_revised_and_a_code_this_build_lacks_writes_nothing() -> Result<()>
-{
+fn a_query_written_over_itself_is_revised_and_a_reading_this_build_lacks_writes_nothing()
+-> Result<()> {
     let library = Library::open_in_memory()?;
 
     library.create_playlist("Band")?;
@@ -387,7 +379,7 @@ fn a_query_written_over_itself_is_revised_and_a_code_this_build_lacks_writes_not
     let unknown = library.write_synced_query(
         None,
         &SyncedQueryBody {
-            sort: 200,
+            reading: 200,
             ..body.clone()
         },
     )?;
@@ -399,6 +391,37 @@ fn a_query_written_over_itself_is_revised_and_a_code_this_build_lacks_writes_not
     assert!(unknown.is_none());
     assert!(library.remove_synced_playlist(first.id, first.created)?);
     assert!(library.synced_queries()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn an_order_a_later_build_added_is_written_read_as_relevance_and_passed_on_as_it_came() -> Result<()>
+{
+    const LATER: u8 = 200;
+
+    let library = Library::open_in_memory()?;
+
+    let body = SyncedQueryBody {
+        name: "Later".into(),
+        text: Some("artist:example".into()),
+        sort: LATER,
+        reading: 0,
+        rows: None,
+    };
+
+    let written = library
+        .write_synced_query(None, &body)?
+        .expect("an order this build lacks still writes the query");
+    let saved = library
+        .playlist(written.id)?
+        .and_then(|playlist| playlist.query)
+        .expect("held as a saved query");
+
+    assert_eq!(saved.sort, SortOrder::coded(LATER));
+    assert_eq!(saved.sort.code(), LATER);
+    assert_eq!(saved.sort.reads(), SortOrder::Relevance.reads());
+    assert_eq!(library.synced_queries()?, vec![written.clone()]);
+    assert_eq!(written.body, body);
     Ok(())
 }
 
@@ -667,6 +690,7 @@ fn the_history_is_read_out_whole_the_songs_held_named_and_the_ones_not_held_by_w
     let library = Library::open_in_memory()?;
 
     scan(&library, &tree.root)?;
+
     for _ in 0..3 {
         library.track_played(
             &MediaLocation::local(&slow_water),
@@ -1023,6 +1047,7 @@ fn two_songs_of_one_album_from_another_device_land_in_the_vault_under_one_album(
         if title == "Marlow" {
             *bytes.last_mut().expect("a sample") = 1;
         }
+
         library.file_song_from_elsewhere(
             &arriving,
             &HeldTags::default(),
@@ -1858,6 +1883,7 @@ fn only_a_song_the_listener_deletes_is_marked_deleted_and_every_forgetting_keeps
 
     library.trash_through(Some(Arc::new(TakenByTheDesktop)));
     scan(&library, &tree.root)?;
+
     for path in [&pruned, &deleted, &organised] {
         heard_for_two_seconds(&library, path)?;
     }
@@ -1953,6 +1979,7 @@ impl Trashes for TrashesOnlyWhatIsNamedAfter {
         {
             return Removal::Kept;
         }
+
         fs::remove_file(file).expect("the desktop takes the file");
         Removal::Removed
     }
@@ -2098,9 +2125,11 @@ impl Tree {
         if let Some(recording) = slow_water.recording {
             frames.push((UNIQUE_FILE_ID, recording));
         }
+
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable folder");
         }
+
         fs::write(
             &path,
             declared_wav_lasting(&frames, distinct, slow_water.seconds),
@@ -2298,6 +2327,7 @@ fn answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind() ->
         .expect("a study");
 
     library.note_study(track, &study)?;
+
     for song in &songs {
         let words = LyricText {
             text: "Sunlight the fireflies".into(),
@@ -2336,7 +2366,7 @@ fn answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind() ->
         .map(|answered| answered.id)
         .collect::<BTreeSet<_>>();
 
-    assert_eq!(every.len(), 5);
+    assert_eq!(every.len(), 6);
     assert!(every.iter().all(|answered| answered.at == every[0].at));
     assert_eq!(paged, every);
     assert_eq!(ids.len(), every.len());
@@ -2381,8 +2411,8 @@ fn a_study_and_kept_words_land_on_a_catalog_holding_the_same_file_and_read_back_
         .collect::<Result<Vec<_>>>()?;
     let read_back = there.answers_to_share(AnswersMark::default(), 10)?;
 
-    assert_eq!(shared.len(), 3);
-    assert_eq!(taken, [true, true, true]);
+    assert_eq!(shared.len(), 4);
+    assert_eq!(taken, [true; 4]);
     assert_eq!(answers_of(&read_back), answers_of(&shared));
     assert!(there.study_of(&location, None)?.is_some());
     assert_eq!(
@@ -2522,7 +2552,7 @@ fn a_study_of_another_encode_or_words_for_another_take_are_never_written() -> Re
         synced: false,
     });
 
-    assert_eq!(shared.len(), 2);
+    assert_eq!(shared.len(), 3);
 
     for answered in &shared {
         assert!(!there.take_shared_answer(&answered.recording, &answered.answer)?);
@@ -2607,6 +2637,7 @@ fn a_print_and_its_recognition_land_on_a_copy_that_is_the_same_file_and_are_weig
             .expect("a study");
 
     elsewhere.note_study(elsewhere_track, &elsewhere_study)?;
+
     for answered in here.answers_to_share(AnswersMark::default(), 10)? {
         for library in [&agreeing, &disagreeing] {
             library.take_shared_answer(&answered.recording, &answered.answer)?;
@@ -2832,6 +2863,7 @@ fn a_release_the_album_held_there_does_not_strictly_match_is_never_written() -> 
             "Tideline",
         );
     }
+
     there_tree.song(
         "Tideline/paper boats.wav",
         "Paper Boats",
@@ -2896,6 +2928,7 @@ fn a_release_shared_by_a_track_held_under_another_name_lands_through_any_other_t
         "Example Band",
         "Tideline",
     );
+
     for tree in [&here_tree, &there_tree] {
         tree.song(
             "Tideline/lantern.wav",

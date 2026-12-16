@@ -704,7 +704,7 @@ struct NotHeldSongRow: View {
                             .titleLines()
                     }
                     if standing != .available {
-                        OnlineSongCaption(song: song, standing: standing)
+                        OnlineSongCaption(standing: standing)
                     }
                 }
                 Spacer(minLength: 0)
@@ -814,7 +814,7 @@ struct ArtistView: View {
                                     openRelease = release
                                 } label: {
                                     VStack(alignment: .leading) {
-                                        UnheldSleeve(release: release, edge: albumEdge)
+                                        UnheldSleeve(group: release.group, covered: release.covered, edge: albumEdge)
                                         Text(release.title)
                                             .font(.subheadline.weight(.medium))
                                             .foregroundStyle(.secondary)
@@ -978,7 +978,8 @@ final class UnheldSleeves: @unchecked Sendable {
 struct UnheldSleeve: View {
     @Environment(Library.self) private var library
     @Environment(\.displayScale) private var displayScale
-    let release: ReleaseNotHeld
+    let group: String
+    let covered: Bool
     let edge: CGFloat
     @State private var picture: UIImage?
 
@@ -998,12 +999,12 @@ struct UnheldSleeve: View {
                     .frame(width: edge, height: edge)
             }
         }
-        .task(id: "\(release.group):\(release.covered)") {
-            guard release.covered, let native = try? await library.player() else {
+        .task(id: "\(group):\(covered)") {
+            guard covered, let native = try? await library.player() else {
                 picture = nil
                 return
             }
-            let group = release.group
+            let group = self.group
             let pixels = Int((edge * displayScale).rounded(.up))
             let name = UnheldSleeves.name(of: group, edge: pixels)
             if let kept = UnheldSleeves.shared.picture(named: name) {
@@ -1098,6 +1099,7 @@ struct FavouritesView: View {
     @State private var found: [Track] = []
     @State private var foundFor = ""
     @State private var ordered: OrderedFavourites?
+    @State private var window = RowWindow()
 
     private struct Asked: Equatable {
         let listed: Listed
@@ -1137,15 +1139,21 @@ struct FavouritesView: View {
             } else if shown.isEmpty, folded.isEmpty || foundFor == folded {
                 NoneMatch(kind: "favourites", query: search, symbol: "magnifyingglass")
             }
-            ForEach(shown, id: \.id) { track in
+            ForEach(shown.prefix(window.shown(of: shown.count)), id: \.id) { track in
                 TrackRow(track: track) {
                     library.play(shown, selected: track)
                 }
             }
             .themedRows()
+            if window.holdsMore(than: shown.count) {
+                MoreRows { window.widen() }
+                    .themedRows()
+            }
         }
         .listStyle(.plain)
         .searchable(text: $search, prompt: "favourites.search.prompt")
+        .onChange(of: library.favouritesOrder) { window = RowWindow() }
+        .onChange(of: folded) { window = RowWindow() }
         .task(id: listing) { await order(listing) }
         .task(id: Asked(listed: listing, folded: folded)) {
             guard !folded.isEmpty else { return }

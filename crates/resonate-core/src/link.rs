@@ -179,9 +179,11 @@ impl Service {
         if let Some((_, service)) = Self::HOSTS.iter().find(|(named, _)| under(&host, named)) {
             return *service;
         }
+
         if Self::TWITTER.iter().any(|named| under(&host, named)) {
             return Self::Twitter;
         }
+
         if host.split('.').any(|label| label == Self::AMAZON) {
             return Self::AmazonMusic;
         }

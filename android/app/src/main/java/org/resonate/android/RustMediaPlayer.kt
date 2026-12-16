@@ -12,12 +12,15 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import kotlin.math.abs
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,13 +28,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.resonate.android.nativecore.HeardElsewhere
+import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
+import org.resonate.android.nativecore.speedSteps
 
 @UnstableApi
 class RustMediaPlayer(private val context: Context, private val library: LibraryRepository) :
@@ -43,6 +51,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
     private var snapshotAt = 0L
     private var shown = QueueRead.EMPTY
     private var built = emptyList<MediaItemData>()
+    private val builtThrough = MutableStateFlow(0L)
     private var artwork: ByteArray? = null
     private var artworkKey: String? = null
     @Volatile private var resumeAfterFocus = false
@@ -136,6 +145,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
                 val items = withContext(Dispatchers.Default) { read.tracks.map { it.itemData() } }
                 shown = read
                 built = items
+                builtThrough.value = maxOf(builtThrough.value, read.begun)
                 invalidateState()
             }
         }
@@ -146,24 +156,29 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         }
         scope.launch {
             combine(
-                    library.snapshot,
+                    library.snapshot.map { it?.current }.distinctUntilChanged(::sameCover),
                     library.features.artworkGeneration,
                     coverVersion,
-                ) { value, generation, version ->
-                    Triple(value?.current, generation, version)
+                ) { track, _, _ ->
+                    track
                 }
-                .distinctUntilChangedBy { (track, generation, version) ->
-                    listOf(track?.pictureKey, track?.queueId, track?.artRevision, generation, version)
-                }
-                .collectLatest { (track, _, _) ->
-                    artwork = null
-                    artworkKey = null
-                    invalidateState()
-                    if (track != null) {
-                        artwork = library.features.mediaArtwork(track)
+                .collectLatest { track ->
+                    val cached = track?.let(library.features::cachedMediaArtwork)
+                    if (track != null && cached != null) {
+                        artwork = cached
                         artworkKey = track.pictureKey
                         ResonateWidgets.publish(context, snapshot, artwork)
                         invalidateState()
+                    } else {
+                        artwork = null
+                        artworkKey = null
+                        invalidateState()
+                        if (track != null) {
+                            artwork = library.features.mediaArtwork(track)
+                            artworkKey = track.pictureKey
+                            ResonateWidgets.publish(context, snapshot, artwork)
+                            invalidateState()
+                        }
                     }
                 }
         }
@@ -224,6 +239,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
             .setRepeatMode(value?.repeat?.toInt() ?: Player.REPEAT_MODE_OFF)
             .setShuffleModeEnabled(value?.shuffle ?: false)
             .setVolume(value?.volume ?: 1f)
+            .setPlaybackParameters(Pacing.parameters(value?.let(Pacing::of) ?: Pace.NORMAL))
             .build()
     }
 
@@ -252,6 +268,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
             .setRepeatMode(value?.repeat?.toInt() ?: Player.REPEAT_MODE_OFF)
             .setShuffleModeEnabled(value?.shuffle ?: false)
             .setVolume(value?.volume ?: 1f)
+            .setPlaybackParameters(Pacing.parameters(heard))
             .build()
     }
 
@@ -299,38 +316,48 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         mediaItems: List<MediaItem>,
     ): ListenableFuture<*> {
         val ids = mediaItems.mapNotNull { BrowseIds.trackOf(it.mediaId) }
-        val read = shown
-        val moves = QueueEdits.appendedThenMoved(read.total, read.first + index, ids.size)
-        library.request { native ->
+        return queueEdited { native, read ->
+            val moves = QueueEdits.appendedThenMoved(read.total, read.first + index, ids.size)
             native.addToQueue(ids)
             moves.forEach { native.moveInQueue(it.from.toUInt(), it.to.toUInt()) }
         }
-        return Futures.immediateVoidFuture()
     }
 
     override fun handleMoveMediaItems(
         fromIndex: Int,
         toIndex: Int,
         newIndex: Int,
-    ): ListenableFuture<*> {
-        val read = shown
-        val moves =
-            QueueEdits.rangeMoved(
+    ): ListenableFuture<*> = queueEdited { native, read ->
+        QueueEdits.rangeMoved(
                 read.total,
                 read.first + fromIndex,
                 read.first + toIndex,
                 read.first + newIndex,
             )
-        library.request { native ->
-            moves.forEach { native.moveInQueue(it.from.toUInt(), it.to.toUInt()) }
-        }
-        return Futures.immediateVoidFuture()
+            .forEach { native.moveInQueue(it.from.toUInt(), it.to.toUInt()) }
     }
 
-    override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> {
-        val rows = QueueEdits.rowsIn(shown.tracks.map { it.queueId }, fromIndex, toIndex)
-        library.request { native -> rows.forEach { native.removeFromQueue(it) } }
-        return Futures.immediateVoidFuture()
+    override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> =
+        queueEdited { native, read ->
+            QueueEdits.rowsIn(read.tracks.map { it.queueId }, fromIndex, toIndex).forEach {
+                native.removeFromQueue(it)
+            }
+        }
+
+    private fun queueEdited(edit: (MobilePlayer, QueueRead) -> Unit): ListenableFuture<*> {
+        val settled = SettableFuture.create<Unit>()
+        val landed = CompletableDeferred<Long?>()
+        library.editQueue(edit) { landed.complete(it) }
+        scope.launch {
+            try {
+                withTimeoutOrNull(QUEUE_EDIT_HEARD_WITHIN_MS) {
+                    landed.await()?.let { begun -> builtThrough.first { it >= begun } }
+                }
+            } finally {
+                settled.set(Unit)
+            }
+        }
+        return settled
     }
 
     override fun handleSeek(
@@ -360,6 +387,15 @@ class RustMediaPlayer(private val context: Context, private val library: Library
 
     override fun handleSetVolume(volume: Float, flags: Int): ListenableFuture<*> {
         library.request { it.setVolume(volume) }
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetPlaybackParameters(
+        playbackParameters: PlaybackParameters
+    ): ListenableFuture<*> {
+        Pacing.asked(playbackParameters.speed, speedSteps())?.let { rate ->
+            library.request { it.setSpeed(rate) }
+        }
         return Futures.immediateVoidFuture()
     }
 
@@ -417,9 +453,16 @@ private data class StateKey(
     val volume: Float,
     val current: ULong?,
     val heardElsewhere: HeardKey?,
+    val speedHeard: Double,
+    val pitchFollowsSpeed: Boolean,
 )
 
-private data class HeardKey(val zone: UInt, val transport: Transport, val current: ULong?)
+private data class HeardKey(
+    val zone: UInt,
+    val transport: Transport,
+    val current: ULong?,
+    val speedHeard: Double,
+)
 
 private fun Snapshot?.stateKey() =
     this?.let {
@@ -430,7 +473,11 @@ private fun Snapshot?.stateKey() =
             it.shuffle,
             it.volume,
             it.current?.id,
-            spokenElsewhere()?.let { heard -> HeardKey(heard.zone, heard.transport, heard.current?.id) },
+            spokenElsewhere()?.let { heard ->
+                HeardKey(heard.zone, heard.transport, heard.current?.id, heard.speedHeard)
+            },
+            it.speedHeard,
+            it.pitchFollowsSpeed,
         )
     }
 
@@ -455,6 +502,7 @@ private val HEARD_HERE_COMMANDS =
         Player.COMMAND_SET_REPEAT_MODE,
         Player.COMMAND_SET_SHUFFLE_MODE,
         Player.COMMAND_SET_VOLUME,
+        Player.COMMAND_SET_SPEED_AND_PITCH,
         Player.COMMAND_RELEASE,
     )
 
@@ -473,12 +521,21 @@ private val HEARD_ELSEWHERE_COMMANDS =
 
 private const val POSITION_JUMP_MS = 1_000L
 
+private const val QUEUE_EDIT_HEARD_WITHIN_MS = 5_000L
+
 internal fun positionJumped(before: Snapshot?, after: Snapshot?, elapsedMs: Long): Boolean {
     if (before == null || after == null) return false
 
-    val expected = before.positionMs.toLong() + if (before.playsOrLoads()) elapsedMs else 0L
+    val expected =
+        if (before.playsOrLoads()) Pacing.reached(before.positionMs.toLong(), elapsedMs, before.speedHeard)
+        else before.positionMs.toLong()
     return abs(after.positionMs.toLong() - expected) > POSITION_JUMP_MS
 }
+
+private fun sameCover(first: Track?, second: Track?): Boolean =
+    first?.pictureKey == second?.pictureKey &&
+        first?.queueId == second?.queueId &&
+        first?.artRevision == second?.artRevision
 
 private fun Snapshot?.playsOrLoads() =
     this?.transport == Transport.PLAYING || this?.transport == Transport.LOADING

@@ -1,0 +1,2847 @@
+{
+  "albumCount": 3,
+  "albums": [
+    {
+      "artist": "Northbound Static",
+      "artworkTrack": 9,
+      "durationMs": 1901000,
+      "key": "painted lighthouse\u001fnorthbound static",
+      "songs": 8,
+      "title": "Painted Lighthouse",
+      "variousArtists": false,
+      "year": 1981
+    },
+    {
+      "artist": "Glasshouse Choir",
+      "artworkTrack": 17,
+      "durationMs": 1983000,
+      "key": "silver satellite\u001fglasshouse choir",
+      "songs": 8,
+      "title": "Silver Satellite",
+      "variousArtists": false,
+      "year": 1984
+    },
+    {
+      "artist": "The Paper Lanterns",
+      "artworkTrack": 1,
+      "durationMs": 1775000,
+      "key": "slow engine\u001fthe paper lanterns",
+      "songs": 8,
+      "title": "Slow Engine",
+      "variousArtists": false,
+      "year": 1968
+    }
+  ],
+  "artistCount": 3,
+  "artists": [
+    {
+      "albums": 1,
+      "artworkTrack": 17,
+      "name": "Glasshouse Choir",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 9,
+      "name": "Northbound Static",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 1,
+      "name": "The Paper Lanterns",
+      "songs": 8
+    }
+  ],
+  "bookmarks": [],
+  "collectionPages": null,
+  "coverOf": {
+    "1": 2,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 1,
+    "18": 1,
+    "19": 1,
+    "2": 2,
+    "20": 1,
+    "21": 1,
+    "22": 1,
+    "23": 1,
+    "24": 1,
+    "3": 2,
+    "4": 2,
+    "5": 2,
+    "6": 2,
+    "7": 2,
+    "8": 2,
+    "9": 0
+  },
+  "covers": [
+    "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"
+  ],
+  "equaliser": {
+    "bandsAtMost": 32,
+    "frequencies": [
+      31.25,
+      62.5,
+      125.0,
+      250.0,
+      500.0,
+      1000.0,
+      2000.0,
+      4000.0,
+      8000.0,
+      16000.0
+    ],
+    "gainAtMostDb": 24.0,
+    "highestHz": 20000.0,
+    "lowestHz": 20.0,
+    "preampAtMostDb": 24.0,
+    "presets": [
+      {
+        "curve": {
+          "bands": [],
+          "name": "",
+          "preampDb": 0.0
+        },
+        "detail": "An uncoloured starting point.",
+        "name": "Flat"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bass boost",
+          "preampDb": -6.0
+        },
+        "detail": "More weight and punch in the low end.",
+        "name": "Bass boost"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bass only",
+          "preampDb": 0.0
+        },
+        "detail": "More bass. Mids, treble and output gain stay unchanged.",
+        "name": "Bass only"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -5.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": -3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bass cut",
+          "preampDb": 0.0
+        },
+        "detail": "Less rumble, with the rest left clear.",
+        "name": "Bass cut"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Vocals",
+          "preampDb": -5.0
+        },
+        "detail": "Bring voices and lead instruments forward.",
+        "name": "Vocals"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Warm",
+          "preampDb": -5.0
+        },
+        "detail": "Fuller lows and a softer top end.",
+        "name": "Warm"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bright",
+          "preampDb": -5.0
+        },
+        "detail": "A little more sparkle and detail.",
+        "name": "Bright"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": -3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": -4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -5.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Treble cut",
+          "preampDb": 0.0
+        },
+        "detail": "Softer highs for harsh recordings, with the rest left clear.",
+        "name": "Treble cut"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Rock",
+          "preampDb": -5.0
+        },
+        "detail": "Punchy lows, crisp guitars and drums.",
+        "name": "Rock"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Electronic",
+          "preampDb": -6.0
+        },
+        "detail": "Deep bass with a lively, open top end.",
+        "name": "Electronic"
+      }
+    ],
+    "qAtLeast": 0.10000000149011612,
+    "qAtMost": 40.0,
+    "response": [
+      -3.77,
+      -3.67,
+      -3.56,
+      -3.44,
+      -3.31,
+      -3.17,
+      -3.03,
+      -2.87,
+      -2.71,
+      -2.55,
+      -2.38,
+      -2.22,
+      -2.07,
+      -1.93,
+      -1.81,
+      -1.72,
+      -1.66,
+      -1.64,
+      -1.64,
+      -1.68,
+      -1.75,
+      -1.83,
+      -1.92,
+      -2.02,
+      -2.13,
+      -2.22,
+      -2.31,
+      -2.39,
+      -2.46,
+      -2.51,
+      -2.55,
+      -2.57,
+      -2.58,
+      -2.58,
+      -2.57,
+      -2.55,
+      -2.52,
+      -2.49,
+      -2.47,
+      -2.45,
+      -2.45,
+      -2.46,
+      -2.5,
+      -2.55,
+      -2.62,
+      -2.71,
+      -2.81,
+      -2.93,
+      -3.05,
+      -3.18,
+      -3.31,
+      -3.44,
+      -3.56,
+      -3.67,
+      -3.79,
+      -3.89,
+      -3.99,
+      -4.08,
+      -4.17,
+      -4.25,
+      -4.32,
+      -4.39,
+      -4.46,
+      -4.52,
+      -4.58,
+      -4.64,
+      -4.69,
+      -4.74,
+      -4.79,
+      -4.84,
+      -4.89,
+      -4.94,
+      -4.99,
+      -5.04,
+      -5.08,
+      -5.13,
+      -5.19,
+      -5.24,
+      -5.29,
+      -5.35,
+      -5.41,
+      -5.47,
+      -5.54,
+      -5.61,
+      -5.68,
+      -5.75,
+      -5.82,
+      -5.9,
+      -5.97,
+      -6.04,
+      -6.1,
+      -6.15,
+      -6.2,
+      -6.24,
+      -6.27,
+      -6.29,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.31,
+      -6.32,
+      -6.34,
+      -6.37,
+      -6.41,
+      -6.45,
+      -6.5,
+      -6.56,
+      -6.63,
+      -6.7,
+      -6.77,
+      -6.85,
+      -6.92,
+      -6.98,
+      -7.03,
+      -7.06,
+      -7.07,
+      -7.06,
+      -7.03,
+      -6.97,
+      -6.9,
+      -6.81,
+      -6.7,
+      -6.59,
+      -6.48,
+      -6.36,
+      -6.24,
+      -6.13,
+      -6.02,
+      -5.92,
+      -5.82,
+      -5.72,
+      -5.64,
+      -5.55,
+      -5.47,
+      -5.4,
+      -5.33,
+      -5.26,
+      -5.19,
+      -5.12,
+      -5.06,
+      -5.0,
+      -4.94,
+      -4.87,
+      -4.81,
+      -4.75,
+      -4.68,
+      -4.61,
+      -4.54,
+      -4.47,
+      -4.39,
+      -4.31,
+      -4.22,
+      -4.13,
+      -4.04,
+      -3.93,
+      -3.82,
+      -3.71,
+      -3.58,
+      -3.46,
+      -3.33,
+      -3.19,
+      -3.06,
+      -2.93,
+      -2.8,
+      -2.69,
+      -2.6,
+      -2.52,
+      -2.46,
+      -2.42,
+      -2.4,
+      -2.4,
+      -2.41,
+      -2.43,
+      -2.45,
+      -2.47,
+      -2.49,
+      -2.49,
+      -2.49,
+      -2.47,
+      -2.44,
+      -2.39,
+      -2.33,
+      -2.25,
+      -2.15,
+      -2.04,
+      -1.92,
+      -1.8,
+      -1.67,
+      -1.54,
+      -1.42,
+      -1.32,
+      -1.25,
+      -1.2,
+      -1.19,
+      -1.21,
+      -1.26,
+      -1.34,
+      -1.44,
+      -1.55,
+      -1.66,
+      -1.77,
+      -1.87,
+      -1.96,
+      -2.03,
+      -2.09,
+      -2.12,
+      -2.13,
+      -2.12,
+      -2.09,
+      -2.04,
+      -1.97,
+      -1.88,
+      -1.78,
+      -1.67,
+      -1.57,
+      -1.47,
+      -1.4,
+      -1.36,
+      -1.36,
+      -1.41,
+      -1.5,
+      -1.64,
+      -1.81,
+      -2.0,
+      -2.2,
+      -2.41,
+      -2.61,
+      -2.79,
+      -2.96,
+      -3.1,
+      -3.23,
+      -3.34,
+      -3.42,
+      -3.48,
+      -3.52,
+      -3.53,
+      -3.52,
+      -3.48,
+      -3.41,
+      -3.3,
+      -3.17,
+      -3.01,
+      -2.86,
+      -2.77,
+      -2.77,
+      -2.91,
+      -3.16,
+      -3.48,
+      -3.8,
+      -4.09,
+      -4.32,
+      -4.51,
+      -4.65
+    ],
+    "shownPreset": 8
+  },
+  "failure": null,
+  "favourites": 0,
+  "home": {
+    "artists": [],
+    "day": "2026-06-15",
+    "heard": {
+      "days": [],
+      "firstHeard": null,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 24,
+      "songsHeard": 0
+    },
+    "mixes": [
+      {
+        "accents": {
+          "from": "Peach",
+          "to": "Red"
+        },
+        "covers": [
+          17
+        ],
+        "detail": "An artist you hold and have never played",
+        "durationMs": 1983000,
+        "id": "1.0.0.artist:=\"Glasshouse Choir\"",
+        "name": "Discover Glasshouse Choir",
+        "reason": "ArtistToDiscover",
+        "search": {
+          "descending": false,
+          "keptOrder": null,
+          "order": "Album",
+          "rows": null,
+          "text": "artist:=\"Glasshouse Choir\""
+        },
+        "shelf": "ForYou",
+        "shelfName": "Made for you",
+        "songs": 8
+      },
+      {
+        "accents": {
+          "from": "Red",
+          "to": "Peach"
+        },
+        "covers": [
+          9
+        ],
+        "detail": "An artist you hold and have never played",
+        "durationMs": 1901000,
+        "id": "1.0.0.artist:=\"Northbound Static\"",
+        "name": "Discover Northbound Static",
+        "reason": "ArtistToDiscover",
+        "search": {
+          "descending": false,
+          "keptOrder": null,
+          "order": "Album",
+          "rows": null,
+          "text": "artist:=\"Northbound Static\""
+        },
+        "shelf": "ForYou",
+        "shelfName": "Made for you",
+        "songs": 8
+      },
+      {
+        "accents": {
+          "from": "Teal",
+          "to": "Blue"
+        },
+        "covers": [
+          1,
+          9,
+          17
+        ],
+        "detail": "You have never heard these",
+        "durationMs": 5659000,
+        "id": "4.1.0.plays:0",
+        "name": "Never heard",
+        "reason": "NeverHeard",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "plays:0"
+        },
+        "shelf": "Listening",
+        "shelfName": "From your listening",
+        "songs": 24
+      },
+      {
+        "accents": {
+          "from": "Green",
+          "to": "Teal"
+        },
+        "covers": [
+          1,
+          9,
+          17
+        ],
+        "detail": "The newest in the library",
+        "durationMs": 5659000,
+        "id": "4.1.0.added:<1mo",
+        "name": "Recently added",
+        "reason": "RecentlyAdded",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "added:<1mo"
+        },
+        "shelf": "Listening",
+        "shelfName": "From your listening",
+        "songs": 24
+      }
+    ],
+    "played": [],
+    "recent": [
+      {
+        "artist": "Glasshouse Choir",
+        "artworkTrack": 17,
+        "durationMs": 1983000,
+        "key": "silver satellite\u001fglasshouse choir",
+        "songs": 8,
+        "title": "Silver Satellite",
+        "variousArtists": false,
+        "year": 1984
+      },
+      {
+        "artist": "Northbound Static",
+        "artworkTrack": 9,
+        "durationMs": 1901000,
+        "key": "painted lighthouse\u001fnorthbound static",
+        "songs": 8,
+        "title": "Painted Lighthouse",
+        "variousArtists": false,
+        "year": 1981
+      },
+      {
+        "artist": "The Paper Lanterns",
+        "artworkTrack": 1,
+        "durationMs": 1775000,
+        "key": "slow engine\u001fthe paper lanterns",
+        "songs": 8,
+        "title": "Slow Engine",
+        "variousArtists": false,
+        "year": 1968
+      }
+    ]
+  },
+  "language": "en",
+  "largest": [
+    {
+      "bytes": 57861218,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 328000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 17,
+        "name": "Golden Lighthouse.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Golden Lighthouse",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/002/00.wav"
+      }
+    },
+    {
+      "bytes": 56097264,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 318000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 14,
+        "name": "Paper Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Mirror",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/001/05.wav"
+      }
+    },
+    {
+      "bytes": 55568064,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 315000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 15,
+        "name": "Velvet Signal.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Velvet Signal",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/party-guest/001/06.wav"
+      }
+    },
+    {
+      "bytes": 52216358,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 296000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 1,
+        "name": "Electric Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Electric Mirror",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/000/00.wav"
+      }
+    },
+    {
+      "bytes": 51863614,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 294000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 18,
+        "name": "Bright River.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Bright River",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/party-guest/002/01.wav"
+      }
+    },
+    {
+      "bytes": 50452416,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 286000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 22,
+        "name": "Restless Water.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Restless Water",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/002/05.wav"
+      }
+    },
+    {
+      "bytes": 50099558,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 284000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 7,
+        "name": "Northern Static.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern Static",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/party-guest/000/06.wav"
+      }
+    },
+    {
+      "bytes": 48335556,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 274000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 5,
+        "name": "Painted Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Engine",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/party-guest/000/04.wav"
+      }
+    },
+    {
+      "bytes": 46747954,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 265000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 6,
+        "name": "Slow Weather.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Slow Weather",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/000/05.wav"
+      }
+    },
+    {
+      "bytes": 46218870,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 262000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 9,
+        "name": "Midnight Satellite.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight Satellite",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/001/00.wav"
+      }
+    },
+    {
+      "bytes": 46218814,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 262000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 19,
+        "name": "Velvet Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Velvet Engine",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/party-guest/002/02.wav"
+      }
+    },
+    {
+      "bytes": 43043670,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 244000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 13,
+        "name": "Distant Lighthouse.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Distant Lighthouse",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/party-guest/001/04.wav"
+      }
+    }
+  ],
+  "library": [
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 234000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 16,
+      "name": "Bright Morning.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Bright Morning",
+      "trackNumber": 8,
+      "uri": "content://resonate.lab/party-guest/001/07.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 294000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 18,
+      "name": "Bright River.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Bright River",
+      "trackNumber": 2,
+      "uri": "content://resonate.lab/party-guest/002/01.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 208000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 3,
+      "name": "Broken Garden.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Broken Garden",
+      "trackNumber": 3,
+      "uri": "content://resonate.lab/party-guest/000/02.wav"
+    },
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 244000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 13,
+      "name": "Distant Lighthouse.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Distant Lighthouse",
+      "trackNumber": 5,
+      "uri": "content://resonate.lab/party-guest/001/04.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 211000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 20,
+      "name": "Distant Static.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Distant Static",
+      "trackNumber": 4,
+      "uri": "content://resonate.lab/party-guest/002/03.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 135000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 8,
+      "name": "Electric Harbour.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Electric Harbour",
+      "trackNumber": 8,
+      "uri": "content://resonate.lab/party-guest/000/07.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 296000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 1,
+      "name": "Electric Mirror.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Electric Mirror",
+      "trackNumber": 1,
+      "uri": "content://resonate.lab/party-guest/000/00.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 328000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 17,
+      "name": "Golden Lighthouse.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Golden Lighthouse",
+      "trackNumber": 1,
+      "uri": "content://resonate.lab/party-guest/002/00.wav"
+    },
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 262000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 9,
+      "name": "Midnight Satellite.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Midnight Satellite",
+      "trackNumber": 1,
+      "uri": "content://resonate.lab/party-guest/001/00.wav"
+    },
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 215000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 11,
+      "name": "Midnight Weather.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Midnight Weather",
+      "trackNumber": 3,
+      "uri": "content://resonate.lab/party-guest/001/02.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 284000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 7,
+      "name": "Northern Static.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Northern Static",
+      "trackNumber": 7,
+      "uri": "content://resonate.lab/party-guest/000/06.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 180000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 21,
+      "name": "Painted Ember.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Painted Ember",
+      "trackNumber": 5,
+      "uri": "content://resonate.lab/party-guest/002/04.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 274000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 5,
+      "name": "Painted Engine.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Painted Engine",
+      "trackNumber": 5,
+      "uri": "content://resonate.lab/party-guest/000/04.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 150000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 4,
+      "name": "Painted Mirror.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Painted Mirror",
+      "trackNumber": 4,
+      "uri": "content://resonate.lab/party-guest/000/03.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 188000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 24,
+      "name": "Painted Mirror.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Painted Mirror",
+      "trackNumber": 8,
+      "uri": "content://resonate.lab/party-guest/002/07.wav"
+    },
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 142000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 12,
+      "name": "Paper Ember.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Paper Ember",
+      "trackNumber": 4,
+      "uri": "content://resonate.lab/party-guest/001/03.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 163000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 2,
+      "name": "Paper Engine.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Paper Engine",
+      "trackNumber": 2,
+      "uri": "content://resonate.lab/party-guest/000/01.wav"
+    },
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 318000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 14,
+      "name": "Paper Mirror.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Paper Mirror",
+      "trackNumber": 6,
+      "uri": "content://resonate.lab/party-guest/001/05.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 286000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 22,
+      "name": "Restless Water.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Restless Water",
+      "trackNumber": 6,
+      "uri": "content://resonate.lab/party-guest/002/05.wav"
+    },
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 171000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 10,
+      "name": "Silver Lanterns.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Silver Lanterns",
+      "trackNumber": 2,
+      "uri": "content://resonate.lab/party-guest/001/01.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 234000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 23,
+      "name": "Slow Ember.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Slow Ember",
+      "trackNumber": 7,
+      "uri": "content://resonate.lab/party-guest/002/06.wav"
+    },
+    {
+      "album": "Slow Engine",
+      "albumArtist": "The Paper Lanterns",
+      "artRevision": 1,
+      "artist": "The Paper Lanterns",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1968",
+      "discNumber": null,
+      "durationMs": 265000,
+      "favourite": false,
+      "genre": "Hip-Hop",
+      "id": 6,
+      "name": "Slow Weather.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Slow Weather",
+      "trackNumber": 6,
+      "uri": "content://resonate.lab/party-guest/000/05.wav"
+    },
+    {
+      "album": "Silver Satellite",
+      "albumArtist": "Glasshouse Choir",
+      "artRevision": 1,
+      "artist": "Glasshouse Choir",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1984",
+      "discNumber": null,
+      "durationMs": 262000,
+      "favourite": false,
+      "genre": "Jazz",
+      "id": 19,
+      "name": "Velvet Engine.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Velvet Engine",
+      "trackNumber": 3,
+      "uri": "content://resonate.lab/party-guest/002/02.wav"
+    },
+    {
+      "album": "Painted Lighthouse",
+      "albumArtist": "Northbound Static",
+      "artRevision": 1,
+      "artist": "Northbound Static",
+      "artistMbid": null,
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "date": "1981",
+      "discNumber": null,
+      "durationMs": 315000,
+      "favourite": false,
+      "genre": "Classical",
+      "id": 15,
+      "name": "Velvet Signal.wav",
+      "rate": 44100,
+      "recording": null,
+      "release": null,
+      "title": "Velvet Signal",
+      "trackNumber": 7,
+      "uri": "content://resonate.lab/party-guest/001/06.wav"
+    }
+  ],
+  "listeningTest": {
+    "lengths": [
+      8,
+      16,
+      32
+    ],
+    "resampling": {
+      "aPhase": "Linear",
+      "aQuality": "High",
+      "bPhase": "Linear",
+      "bQuality": "LowLatency"
+    }
+  },
+  "looped": null,
+  "lyrics": null,
+  "measurementOffers": {
+    "bytesAtMost": 4194304,
+    "targets": [
+      {
+        "label": "Flat",
+        "name": "flat",
+        "recommended": false
+      },
+      {
+        "label": "Harman over-ear 2018",
+        "name": "harman-over-ear-2018",
+        "recommended": true
+      },
+      {
+        "label": "Harman in-ear 2019",
+        "name": "harman-in-ear-2019",
+        "recommended": false
+      }
+    ]
+  },
+  "online": true,
+  "party": {
+    "chat": [
+      {
+        "id": 1,
+        "isMe": false,
+        "name": "Noa",
+        "saying": {
+          "words": "Welcome in, everyone!"
+        }
+      },
+      {
+        "id": 2,
+        "isMe": false,
+        "name": "Ade",
+        "saying": {
+          "reaction": "Fire"
+        }
+      },
+      {
+        "id": 3,
+        "isMe": false,
+        "name": "Kai",
+        "saying": {
+          "words": "This one's a favourite"
+        }
+      },
+      {
+        "id": 4,
+        "isMe": true,
+        "name": "Robin",
+        "saying": {
+          "reaction": "Love"
+        }
+      }
+    ],
+    "connection": "Here",
+    "following": "InStep",
+    "handing": null,
+    "hosting": false,
+    "link": "resonate://party/lab-scene#guest",
+    "people": [
+      {
+        "id": "AQEBAQEBAQEBAQEBAQEBAQ==",
+        "isHost": true,
+        "isMe": false,
+        "name": "Noa"
+      },
+      {
+        "id": "AgICAgICAgICAgICAgICAg==",
+        "isHost": false,
+        "isMe": false,
+        "name": "Ade"
+      },
+      {
+        "id": "AwMDAwMDAwMDAwMDAwMDAw==",
+        "isHost": false,
+        "isMe": true,
+        "name": "Robin"
+      },
+      {
+        "id": "BAQEBAQEBAQEBAQEBAQEBA==",
+        "isHost": false,
+        "isMe": false,
+        "name": "Kai"
+      }
+    ],
+    "roundTripMs": 38,
+    "song": {
+      "artist": "Northbound Static",
+      "id": "AAAAAAAAAAM=",
+      "title": "Paper Ember"
+    }
+  },
+  "playlists": [],
+  "preferences": {
+    "bufferMs": 500,
+    "carriesTheQueueOver": true,
+    "channelFold": "Source",
+    "crossfeed": "Off",
+    "dsdLikePcm": false,
+    "equaliser": {
+      "bands": [],
+      "name": "",
+      "preampDb": 0.0
+    },
+    "equaliserEnabled": false,
+    "phase": "Linear",
+    "previousRestarts": true,
+    "quality": "High",
+    "replayGain": "Off",
+    "restoration": "Off",
+    "shuffle": "Smart",
+    "shuffleFreshFirst": true,
+    "shuffleSpreadsAlbums": true,
+    "shuffleSpreadsArtists": true,
+    "skipRepeatsTheQueue": true,
+    "truePeak": true
+  },
+  "queue": {
+    "playing": true,
+    "positionMs": 48000,
+    "row": 0,
+    "tracks": [
+      {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 142000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 12,
+        "name": "Paper Ember.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Ember",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/party-guest/001/03.wav"
+      }
+    ]
+  },
+  "rightToLeft": false,
+  "scene": "party-guest",
+  "search": {
+    "albums": [
+      {
+        "artist": "The Paper Lanterns",
+        "artworkTrack": 1,
+        "durationMs": 1775000,
+        "key": "slow engine\u001fthe paper lanterns",
+        "songs": 8,
+        "title": "Slow Engine",
+        "variousArtists": false,
+        "year": 1968
+      },
+      {
+        "artist": "Northbound Static",
+        "artworkTrack": 9,
+        "durationMs": 1901000,
+        "key": "painted lighthouse\u001fnorthbound static",
+        "songs": 8,
+        "title": "Painted Lighthouse",
+        "variousArtists": false,
+        "year": 1981
+      }
+    ],
+    "artists": [
+      {
+        "albums": 1,
+        "artworkTrack": 1,
+        "name": "The Paper Lanterns",
+        "songs": 8
+      },
+      {
+        "albums": 1,
+        "artworkTrack": 9,
+        "name": "Northbound Static",
+        "songs": 8
+      }
+    ],
+    "completions": [],
+    "didYouMean": null,
+    "lit": [
+      {
+        "column": "Title",
+        "ranges": [
+          {
+            "end": 15,
+            "start": 7
+          }
+        ],
+        "text": "Silver Lanterns"
+      },
+      {
+        "column": "Artist",
+        "ranges": [
+          {
+            "end": 18,
+            "start": 10
+          }
+        ],
+        "text": "The Paper Lanterns"
+      }
+    ],
+    "query": "Lanterns",
+    "reads": [],
+    "sung": null,
+    "trackCount": 9,
+    "tracks": [
+      {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 171000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 10,
+        "name": "Silver Lanterns.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Silver Lanterns",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/party-guest/001/01.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 208000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 3,
+        "name": "Broken Garden.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Broken Garden",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/party-guest/000/02.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 135000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 8,
+        "name": "Electric Harbour.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Electric Harbour",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/party-guest/000/07.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 296000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 1,
+        "name": "Electric Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Electric Mirror",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/000/00.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 284000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 7,
+        "name": "Northern Static.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern Static",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/party-guest/000/06.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 274000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 5,
+        "name": "Painted Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Engine",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/party-guest/000/04.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 150000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 4,
+        "name": "Painted Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Mirror",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/party-guest/000/03.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 163000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 2,
+        "name": "Paper Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Engine",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/party-guest/000/01.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 265000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 6,
+        "name": "Slow Weather.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Slow Weather",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/000/05.wav"
+      }
+    ]
+  },
+  "signalPath": {
+    "foldedThrough": null,
+    "mode": "BitPerfect",
+    "route": {
+      "format": {
+        "bits": 16,
+        "channels": 2,
+        "float": false,
+        "rate": 44100
+      },
+      "kind": null,
+      "name": null,
+      "path": null
+    },
+    "source": {
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "lossless": true,
+      "rate": 44100
+    },
+    "stages": []
+  },
+  "songPages": null,
+  "songs": 24,
+  "speakerLimits": {
+    "angleLeastDegrees": 5,
+    "angleMostDegrees": 90,
+    "angleStandardDegrees": 30,
+    "elevationLeastDegrees": -30,
+    "elevationMostDegrees": 60,
+    "yawLeastDegrees": -90,
+    "yawMostDegrees": 90
+  },
+  "speed": {
+    "pitchFollowsSpeed": false,
+    "speed": 1.0,
+    "speedHeard": 1.0,
+    "speedHeld": null,
+    "steps": [
+      0.5,
+      0.75,
+      0.9,
+      1.0,
+      1.1,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+    ]
+  },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 3884000,
+          "name": "1980s",
+          "songs": 16
+        },
+        {
+          "durationMs": 1775000,
+          "name": "1960s",
+          "songs": 8
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 5659000,
+          "name": "PCM",
+          "songs": 24
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 1901000,
+          "name": "Classical",
+          "songs": 8
+        },
+        {
+          "durationMs": 1775000,
+          "name": "Hip-Hop",
+          "songs": 8
+        },
+        {
+          "durationMs": 1983000,
+          "name": "Jazz",
+          "songs": 8
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 5659000,
+          "name": "44.1 kHz",
+          "songs": 24
+        }
+      ]
+    },
+    "detail": {
+      "albums": [],
+      "artists": [],
+      "days": [],
+      "firstHeard": null,
+      "songsHeard": 0
+    },
+    "totals": {
+      "albums": 3,
+      "artists": 3,
+      "durationMs": 5659000,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 24,
+      "topTracks": []
+    }
+  },
+  "suggestions": [
+    {
+      "accents": {
+        "from": "Peach",
+        "to": "Red"
+      },
+      "covers": [
+        17
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1983000,
+      "id": "1.0.0.artist:=\"Glasshouse Choir\"",
+      "name": "Discover Glasshouse Choir",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Glasshouse Choir\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Red",
+        "to": "Peach"
+      },
+      "covers": [
+        9
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1901000,
+      "id": "1.0.0.artist:=\"Northbound Static\"",
+      "name": "Discover Northbound Static",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Northbound Static\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "You have never heard these",
+      "durationMs": 5659000,
+      "id": "4.1.0.plays:0",
+      "name": "Never heard",
+      "reason": "NeverHeard",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "plays:0"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "The newest in the library",
+      "durationMs": 5659000,
+      "id": "4.1.0.added:<1mo",
+      "name": "Recently added",
+      "reason": "RecentlyAdded",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "added:<1mo"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    }
+  ],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [
+    {
+      "held": false,
+      "id": 3,
+      "song": {
+        "album": "Slow Engine",
+        "artist": "Northbound Static",
+        "durationMs": 208000,
+        "recording": "lab-wanted-2",
+        "title": "Broken Garden"
+      }
+    },
+    {
+      "held": false,
+      "id": 2,
+      "song": {
+        "album": "Silver Satellite",
+        "artist": "Northbound Static",
+        "durationMs": 294000,
+        "recording": "lab-wanted-1",
+        "title": "Bright River"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Painted Lighthouse",
+        "artist": "Northbound Static",
+        "durationMs": 234000,
+        "recording": "lab-wanted-0",
+        "title": "Bright Morning"
+      }
+    }
+  ],
+  "wrapped": null,
+  "zones": [
+    {
+      "device": 0,
+      "id": 1,
+      "name": "Zone 1",
+      "playing": "Paper Ember",
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": true,
+      "transport": "Playing",
+      "volume": 1.0
+    }
+  ]
+}

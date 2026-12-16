@@ -8,6 +8,7 @@ pub mod peak;
 pub mod remix;
 pub mod resample;
 pub mod restore;
+pub mod sing_along;
 pub mod stress;
 
 use resonate_core::BitDepth;
@@ -28,6 +29,7 @@ pub fn all() -> Vec<&'static dyn Suite> {
         &peak::Guarding,
         &remix::Remixing,
         &crossfeed::Crossfeeding,
+        &sing_along::SingingAlong,
         &convolve::Convolving,
         &restore::Restoring,
         &chain::Chains,

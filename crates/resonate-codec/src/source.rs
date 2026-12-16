@@ -12,12 +12,16 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{FrameSpan, Gain, MediaLocation, SourceId, TrackHints};
 
-use crate::{Error, Result, TagSet, walked::Walked};
+use crate::{Error, Result, TagSet, spool::Spool, walked::Walked};
 
 pub trait MediaStream: Read + Seek + Send + Sync {
     fn is_seekable(&self) -> bool;
 
     fn byte_len(&self) -> Option<u64>;
+
+    fn spool(&self) -> Option<Arc<Spool>> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
@@ -205,6 +209,7 @@ impl StoodIn {
     pub(crate) fn told_over(self, info: &mut crate::MediaInfo) {
         info.tags = self.tags;
         info.cue = None;
+
         if let Some(bits) = self.bits {
             info.bits_per_coded_sample = Some(bits);
         }
@@ -342,6 +347,10 @@ impl Sources {
 
         let Media { stream, hint } =
             opened_within(Arc::clone(provider), location, self.opened_within)?;
+
+        if stream.spool().is_some() {
+            return Ok(Media { stream, hint });
+        }
         Ok(Media {
             stream: Deadlined::over(stream, self.read_within),
             hint,
@@ -400,6 +409,7 @@ impl Deadlined {
 
         if let Err(error) = spawned {
             tracing::warn!(%error, "no thread could be started to read a stream, so it is read here");
+
             if let Some(inner) = handed.lock().take() {
                 return inner;
             }
@@ -419,6 +429,7 @@ impl Deadlined {
         if self.stalled {
             return Err(stalled());
         }
+
         if self.asks.send(asked).is_err() {
             self.stalled = true;
             return Err(stalled());
@@ -452,8 +463,10 @@ fn serve_the_reads(
                 let read = inner.read(&mut buffer);
                 Answered::Read { buffer, read }
             }
+
             Asked::Seek(to) => Answered::Seek(inner.seek(to)),
         };
+
         if answer.send(answered).is_err() {
             return;
         }
@@ -478,6 +491,7 @@ impl Read for Deadlined {
                 self.spare = buffer;
                 Ok(taken)
             }
+
             Answered::Seek(_) => Err(stalled()),
         }
     }
@@ -515,6 +529,7 @@ fn opened_within(
         .name("resonate-open".to_owned())
         .spawn(move || {
             let opened = provider.open(&asked);
+
             if answer.send(opened).is_err() {
                 tracing::debug!(location = %asked, "a provider answered after it was given up on");
             }

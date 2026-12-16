@@ -32,6 +32,7 @@ use resonate_core::{
 use crate::{
     CoverArt, Error, Picturing, Result, TagSet,
     counted::{Counted, counts},
+    dsd,
     insert::{Fallocate, Shifting, lengthened},
     journal::{
         Torn, Unsettled, WholeCopy, mend_what_a_dead_writer_left, mend_what_was_left_in,
@@ -80,6 +81,7 @@ pub enum TagField {
     Producer,
     Comment,
     BeatsPerMinute,
+    InitialKey,
     Compilation,
     Grouping,
     Copyright,
@@ -101,9 +103,10 @@ const MUSICIAN_CREDITS: &str = "TMCL";
 const TIMED_LYRICS: &str = "SYLT";
 const LISTED_APART: &str = "; ";
 const APE_BEATS: &str = "BPM";
+const APE_KEY: &str = "Key";
 
 impl TagField {
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::Title,
         Self::Artist,
         Self::Album,
@@ -133,6 +136,7 @@ impl TagField {
         Self::Producer,
         Self::Comment,
         Self::BeatsPerMinute,
+        Self::InitialKey,
         Self::Compilation,
         Self::Grouping,
         Self::Copyright,
@@ -178,6 +182,7 @@ impl TagField {
             Self::Producer => "producer",
             Self::Comment => "comment",
             Self::BeatsPerMinute => "bpm",
+            Self::InitialKey => "initial key",
             Self::Compilation => "compilation",
             Self::Grouping => "grouping",
             Self::Copyright => "copyright",
@@ -228,6 +233,7 @@ impl TagField {
             Self::Producer => tags.credits.producer.clone(),
             Self::Comment => tags.comment.clone(),
             Self::BeatsPerMinute => tags.beats_per_minute.map(|beats| beats.to_string()),
+            Self::InitialKey => tags.initial_key.clone(),
             Self::Compilation => tags.compilation.then(|| COMPILED.to_owned()),
             Self::Grouping => tags.grouping.clone(),
             Self::Copyright => tags.copyright.clone(),
@@ -276,6 +282,7 @@ impl TagField {
             Self::Producer => tags.credits.producer = text,
             Self::Comment => tags.comment = text,
             Self::BeatsPerMinute => tags.beats_per_minute = number,
+            Self::InitialKey => tags.initial_key = text,
             Self::Compilation => tags.compilation = value == COMPILED,
             Self::Grouping => tags.grouping = text,
             Self::Copyright => tags.copyright = text,
@@ -294,7 +301,7 @@ impl TagField {
     fn key_in(self, kind: TagType) -> Option<ItemKey> {
         match (self, kind) {
             (Self::BeatsPerMinute, TagType::VorbisComments) => Some(ItemKey::Bpm),
-            (Self::BeatsPerMinute, TagType::Ape)
+            (Self::BeatsPerMinute | Self::InitialKey, TagType::Ape)
             | (Self::Performer, TagType::Id3v2)
             | (Self::Lyrics, TagType::Id3v2) => None,
             (field, _) => Some(field.key()),
@@ -304,7 +311,7 @@ impl TagField {
     const fn unkeyed_in(self, kind: TagType) -> bool {
         matches!(
             (self, kind),
-            (Self::BeatsPerMinute, TagType::Ape)
+            (Self::BeatsPerMinute | Self::InitialKey, TagType::Ape)
                 | (Self::Performer, TagType::Id3v2)
                 | (Self::Lyrics, TagType::Id3v2)
         )
@@ -341,6 +348,7 @@ impl TagField {
             Self::Producer => ItemKey::Producer,
             Self::Comment => ItemKey::Comment,
             Self::BeatsPerMinute => ItemKey::IntegerBpm,
+            Self::InitialKey => ItemKey::InitialKey,
             Self::Compilation => ItemKey::FlagCompilation,
             Self::Grouping => ItemKey::ContentGroup,
             Self::Copyright => ItemKey::CopyrightMessage,
@@ -521,6 +529,7 @@ impl TagSink for FileTags {
                 held_by_an_id3_chunk(riff_at, location)?;
                 Some(Rechunked::of(path, riff_at).map_err(unstaged)?)
             }
+
             None => None,
         };
         let written = self.written(path, rechunked.as_ref(), location, writing, taken);
@@ -596,7 +605,28 @@ fn held_by_an_id3_chunk(bytes: u64, location: &MediaLocation) -> Result<()> {
 }
 
 const fn chunks_its_id3(kind: FileType) -> bool {
-    matches!(kind, FileType::Wav | FileType::Aiff)
+    matches!(
+        kind,
+        FileType::Wav | FileType::Aiff | FileType::Dsf | FileType::Dff
+    )
+}
+
+fn lands_clear_of_the_sound(kind: FileType, file: File, location: &MediaLocation) -> Result<()> {
+    let mut stream = Reading::new(file);
+
+    let room = match kind {
+        FileType::Dsf => dsd::dsf::tag_room(&mut stream, location)?,
+        FileType::Dff => dsd::dff::tag_room(&mut stream, location)?,
+        _ => return Ok(()),
+    };
+    match room.lands_at < room.held_to {
+        true => Err(Error::TagWouldLandInside {
+            location: location.clone(),
+            at: room.lands_at,
+            held_to: room.held_to,
+        }),
+        false => Ok(()),
+    }
 }
 
 fn tag_in_front_of_a_riff(path: &Path) -> io::Result<Option<u64>> {
@@ -625,9 +655,11 @@ impl Rechunked {
     fn of(path: &Path, riff_at: u64) -> io::Result<Self> {
         match Staged::beside(path) {
             Ok(staged) => chunked_into(path, staged, riff_at).map(Self::Beside),
+
             Err(refused) if refused.kind() == io::ErrorKind::PermissionDenied => {
                 Self::elsewhere(path, riff_at, refused)
             }
+
             Err(refused) => Err(refused),
         }
     }
@@ -652,6 +684,7 @@ impl Rechunked {
 fn chunked_into(path: &Path, staged: Staged, riff_at: u64) -> io::Result<Staged> {
     match chunked(path, staged.held.file(), riff_at) {
         Ok(()) => Ok(staged),
+
         Err(refused) => {
             let _ = fs::remove_file(&staged.path);
             Err(refused)
@@ -694,17 +727,22 @@ fn chunked(path: &Path, staged: &File, riff_at: u64) -> io::Result<()> {
     if standing < within {
         return Err(io::Error::from(io::ErrorKind::InvalidData));
     }
+
     io::copy(&mut (&mut file).take(within), &mut written)?;
+
     if to_a_word > 0 {
         written.write_all(&PAD)?;
         passed_over_an_uncounted_pad(&mut file)?;
     }
+
     written.write_all(ID3_CHUNK)?;
     written.write_all(&tag_bytes.to_le_bytes())?;
     written.write_all(&tag)?;
+
     if padded > tag_bytes {
         written.write_all(&PAD)?;
     }
+
     io::copy(&mut file, &mut written)?;
     written
         .into_inner()
@@ -791,6 +829,9 @@ impl FileTags {
         let mut tagged = opened_in(read_of(staged, path, location)?, location)?;
 
         let kind = tagged.file_type();
+
+        lands_clear_of_the_sound(kind, read_of(staged, path, location)?, location)?;
+
         let options = WriteOptions::default().use_id3v23(Counted::holds_id3v2_3(
             &mut read_of(staged, path, location)?,
             kind,
@@ -807,19 +848,31 @@ impl FileTags {
             .primary_tag_mut()
             .expect("a primary tag this call has just put there");
 
+        let mut written: Vec<TagField> = Vec::new();
+
         for edit in writing.edits {
-            if let Some(key) = edit.field.key_in(tag.tag_type()) {
+            let Some(key) = edit.field.key_in(tag.tag_type()) else {
+                continue;
+            };
+
+            if written.contains(&edit.field) {
+                tag.push(TagItem::new(key, ItemValue::Text(edit.value.clone())));
+            } else {
                 tag.insert_text(key, edit.value.clone());
+                written.push(edit.field);
             }
         }
+
         for field in writing.taken {
             if let Some(key) = field.key_in(tag.tag_type()) {
                 tag.remove_key(key);
             }
         }
+
         if writing.unpictured || writing.picture.is_some() {
             uncovered(tag);
         }
+
         if let Some(picture) = writing.picture {
             tag.push_picture(front_cover(picture));
         }
@@ -859,9 +912,11 @@ impl FileTags {
         }
         match rechunked {
             Some(Rechunked::Beside(staged)) => landed_through(staged, path, location, &saving),
+
             Some(Rechunked::Elsewhere(staged)) => {
                 landed_by(staged, path, location, &saving, written_back_from_elsewhere)
             }
+
             None => landed(path, location, &saving),
         }
     }
@@ -960,10 +1015,12 @@ impl<'a> Popularimeter<'a> {
 
 fn uncovered(tag: &mut Tag) {
     let mut at = tag.pictures().len();
+
     while let Some(before) = at.checked_sub(1) {
         at = before;
 
         let kind = tag.pictures().get(at).map(Picture::pic_type);
+
         if kind.is_some_and(read_as_the_cover) {
             tag.remove_picture(at);
         }
@@ -1054,11 +1111,13 @@ fn concrete(
         counted.count(popularity.plays);
         counted.favour_in_ape(popularity.favourite);
     }
+
     for (field, value) in unkeyed {
         match (field, &mut counted) {
             (TagField::Performer, Counted::Framed(frames)) => credit_performers(frames, *value),
             (TagField::Lyrics, Counted::Framed(frames)) => sung_into(frames, *value),
-            (TagField::BeatsPerMinute, Counted::Ape(items)) => beat(items, *value),
+            (TagField::BeatsPerMinute, Counted::Ape(items)) => ape_text(items, APE_BEATS, *value),
+            (TagField::InitialKey, Counted::Ape(items)) => ape_text(items, APE_KEY, *value),
             _ => {}
         }
     }
@@ -1097,9 +1156,11 @@ fn credit_performers(frames: &mut Id3v2Tag, performers: Option<&str>) {
 
         credited.push((role.into(), name.to_owned().into()));
     }
+
     if credited.is_empty() {
         return;
     }
+
     frames.insert(Frame::KeyValue(KeyValueFrame::new(
         id,
         TextEncoding::UTF8,
@@ -1114,6 +1175,7 @@ fn timed_words<'a>(frame: &'a Frame<'_>) -> Option<&'a [u8]> {
         {
             Some(&timed.data)
         }
+
         _ => None,
     }
 }
@@ -1149,6 +1211,7 @@ fn sung_into(frames: &mut Id3v2Tag, lyrics: Option<&str>) {
             )));
             timed.words
         }
+
         None => lyrics.to_owned(),
     };
 
@@ -1160,15 +1223,15 @@ fn sung_into(frames: &mut Id3v2Tag, lyrics: Option<&str>) {
     )));
 }
 
-fn beat(items: &mut ApeTag, beats: Option<&str>) {
-    items.remove(APE_BEATS);
+fn ape_text(items: &mut ApeTag, name: &str, value: Option<&str>) {
+    items.remove(name);
 
-    let Some(beats) = beats else {
+    let Some(value) = value else {
         return;
     };
-    match ApeItem::new(APE_BEATS.to_owned(), ItemValue::Text(beats.to_owned())) {
+    match ApeItem::new(name.to_owned(), ItemValue::Text(value.to_owned())) {
         Ok(item) => items.insert(item),
-        Err(error) => tracing::debug!(%error, "a tempo could not be an APE item"),
+        Err(error) => tracing::debug!(%error, name, "a value could not be an APE item"),
     }
 }
 
@@ -1187,6 +1250,7 @@ fn rate(tag: &mut Tag, popularity: Popularity) {
                 .and_then(Popularimeter::read)
                 .is_some_and(|popularimeter| popularimeter.is_ours(kind))
     });
+
     if popularity.favourite {
         tag.push(TagItem::new(
             ItemKey::Popularimeter,
@@ -1264,6 +1328,7 @@ impl Lands for Rewriting {
         match self.rewrite.laid_on(&mut overlay) {
             Ok(()) => {}
             Err(_) if overlay.outgrown() => return Ok(false),
+
             Err(source) => {
                 return Err(Error::TagsUnwritten {
                     location: location.clone(),
@@ -1271,6 +1336,7 @@ impl Lands for Rewriting {
                 });
             }
         }
+
         if !self.taken.still_stands(path) {
             return Err(Error::ChangedWhileWritten {
                 location: location.clone(),
@@ -1317,6 +1383,7 @@ impl Saving<'_> {
             FileType::Opus | FileType::Vorbis | FileType::Speex => {
                 self.options.preferred_padding(0)
             }
+
             _ => self.options,
         }
     }
@@ -1427,6 +1494,7 @@ impl Saving<'_> {
         if head.length > MOST_BYTES_WRITTEN_IN_PLACE || rebuilt.renumbered_from.is_some() {
             return Ok(false);
         }
+
         if !self.taken.still_stands(path) {
             return Err(Error::ChangedWhileWritten {
                 location: location.clone(),
@@ -1463,6 +1531,7 @@ fn laid_head(file: &mut File, standing: u64, rebuilt: &Rebuilt) -> io::Result<()
     if lands != standing {
         moved(file, standing, lands)?;
     }
+
     if let Some(first) = rebuilt.renumbered_from {
         renumbered_where_it_stands(file, lands, first)?;
     }
@@ -1512,6 +1581,7 @@ fn moved(file: &File, from: u64, to: u64) -> io::Result<()> {
             file.write_all_at(&chunk[..bytes], start + (to - from))?;
             end = start;
         }
+
         return Ok(());
     }
 
@@ -1546,15 +1616,18 @@ fn landed<L: Lands>(path: &Path, location: &MediaLocation, saving: &L) -> Result
         Err(source) if source.kind() == io::ErrorKind::PermissionDenied => {}
         Err(source) => return Err(unread(source)),
     }
+
     if saving.in_place(path, location)? {
         return Ok(());
     }
 
     match copied_beside(path, folder_of(path), saving) {
         Ok(staged) => landed_through(&staged, path, location, saving),
+
         Err(source) if source.kind() == io::ErrorKind::PermissionDenied => {
             landed_from_elsewhere(path, location, saving)
         }
+
         Err(source) => Err(unread(source)),
     }
 }
@@ -1572,6 +1645,7 @@ fn landed_from_elsewhere<L: Lands>(
             Ok(staged) => {
                 return landed_by(&staged, path, location, saving, written_back_from_elsewhere);
             }
+
             Err(source) => refused = source,
         }
     }
@@ -1604,6 +1678,7 @@ fn cloned_beside(path: &Path) -> io::Result<Option<Staged>> {
     }
     match Held::resumed(&staged) {
         Ok(held) => Ok(Some(Staged { path: staged, held })),
+
         Err(error) => {
             let _ = fs::remove_file(&staged);
             Err(error)
@@ -1642,6 +1717,7 @@ fn copied_with_head(
 ) -> io::Result<()> {
     from.seek(SeekFrom::Start(head.length))?;
     into.write_all(&rebuilt.head)?;
+
     if let Some(first) = rebuilt.renumbered_from {
         ogg::renumbered(from, first, |page| into.write_all(page))?;
     }
@@ -1656,6 +1732,7 @@ fn copied_into<L: Lands>(path: &Path, staged: Staged, saving: &L) -> io::Result<
 
         match &outgrown {
             Some((head, rebuilt)) => copied_with_head(&mut from, &mut into, *head, rebuilt)?,
+
             None => {
                 io::copy(&mut from, &mut into)?;
             }
@@ -1664,6 +1741,7 @@ fn copied_into<L: Lands>(path: &Path, staged: Staged, saving: &L) -> io::Result<
     });
     match copied {
         Ok(()) => Ok(staged),
+
         Err(error) => {
             let _ = fs::remove_file(&staged.path);
             Err(error)
@@ -1698,6 +1776,7 @@ fn landed_in_place(
                     .map_err(FileEncodingError::from)
                     .and_then(|()| saving.others_written_into(&mut overlay))
                     .map(|()| true),
+
                 None => {
                     outgrown = Some((head, written));
                     Ok(false)
@@ -1711,15 +1790,19 @@ fn landed_in_place(
 
     match fitted {
         Ok(true) => {}
+
         Ok(false) => {
             return match outgrown {
                 Some((head, written)) => {
                     saving.lengthened_in_place(path, location, &file, head, &written, shifting)
                 }
+
                 None => Ok(false),
             };
         }
+
         Err(_) if overlay.outgrown() => return Ok(false),
+
         Err(source) => {
             return Err(Error::TagsUnwritten {
                 location: location.clone(),
@@ -1895,6 +1978,7 @@ fn sweep_what_a_dead_writer_staged(path: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let Some(writer) = staged_by(path, &entry.file_name()) else {
             continue;
@@ -1908,6 +1992,7 @@ fn sweep_what_a_dead_writer_staged(path: &Path) {
             Ok(()) => {
                 tracing::info!(path = %left.display(), "swept a copy a tag write cut short left behind")
             }
+
             Err(error) => {
                 tracing::debug!(%error, path = %left.display(), "a copy a tag write cut short left behind could not be swept")
             }
@@ -1927,11 +2012,13 @@ fn settled_over_asking(
     let standing = fs::metadata(path)?;
 
     file_facts::sync_file(&staged.path)?;
+
     if has_other_names(&standing) || !carries_what_the_file_did(&standing, path, &staged.path) {
         return WholeCopy::named_beside(&staged.path, &staged.held, path)?.written_back(readers);
     }
 
     fs::rename(&staged.path, path)?;
+
     if let Some(folder) = path.parent() {
         file_facts::sync_directory(folder)?;
     }
@@ -1958,6 +2045,7 @@ pub fn carries_what_the_file_did(standing: &Metadata, path: &Path, staged: &Path
 
     match (streamed, secured, moded) {
         (Ok(()), Ok(()), Ok(())) => true,
+
         (streamed, secured, moded) => {
             tracing::debug!(
                 path = %path.display(),
@@ -1988,6 +2076,7 @@ pub fn carries_what_the_file_did(standing: &Metadata, path: &Path, staged: &Path
 
     match (owned, moded, attributed) {
         (Ok(()), Ok(()), Ok(())) => true,
+
         (owned, moded, attributed) => {
             tracing::debug!(
                 path = %path.display(),
@@ -2041,6 +2130,7 @@ fn read_sized(
                 held.truncate(read);
                 return Ok(held);
             }
+
             Err(rustix::io::Errno::RANGE) => {}
             Err(error) => return Err(error.into()),
         }
@@ -2071,6 +2161,8 @@ const fn read_back_here(kind: FileType) -> bool {
         FileType::Aac
             | FileType::Aiff
             | FileType::Ape
+            | FileType::Dff
+            | FileType::Dsf
             | FileType::Flac
             | FileType::Mp4
             | FileType::Mpeg
@@ -2161,7 +2253,7 @@ mod tests {
     use crate::{
         ImageFormat, Pictured,
         insert::{Copying, Refusing},
-        journal::{WHOLE_SUFFIX, recorded_against},
+        journal::{Change, Undo, WHOLE_SUFFIX, recorded_against},
         left_alone::left_long_ago,
         riff,
     };
@@ -2271,6 +2363,7 @@ mod tests {
         for path in [&track, &left, &ours, &another, &hidden] {
             fs::write(path, b"fLaC").expect("a writable temporary file");
         }
+
         left_long_ago(&left);
 
         let sandboxed = folder
@@ -2284,6 +2377,7 @@ mod tests {
         assert!(sandboxed.exists(), "a held copy was swept");
 
         drop(held);
+
         for kept in [&track, &ours, &another, &hidden] {
             assert!(kept.exists(), "{} was swept", kept.display());
         }
@@ -2548,6 +2642,7 @@ mod tests {
                 .to_le_bytes(),
         );
         file.extend_from_slice(&body);
+
         if uncounted_pad {
             file.push(0);
         }
@@ -2677,6 +2772,7 @@ mod tests {
                 .to_be_bytes(),
         );
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }
@@ -2729,10 +2825,12 @@ mod tests {
         ];
 
         frame.push(crc8(&frame));
+
         for _ in 0..channels {
             frame.push(FLAC_CONSTANT_SUBFRAME);
             frame.extend_from_slice(&[0; 2]);
         }
+
         frame.extend_from_slice(&crc16(&frame).to_be_bytes());
         frame
     }
@@ -2766,6 +2864,7 @@ mod tests {
                 .to_le_bytes(),
         );
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }
@@ -2791,6 +2890,7 @@ mod tests {
         let mut body = b"WAVE".to_vec();
 
         riff_chunk(&mut body, b"fmt ", &format);
+
         if !info.is_empty() {
             let mut list = b"INFO".to_vec();
 
@@ -2800,8 +2900,10 @@ mod tests {
                 terminated.push(0);
                 riff_chunk(&mut list, id, &terminated);
             }
+
             riff_chunk(&mut body, b"LIST", &list);
         }
+
         riff_chunk(
             &mut body,
             b"data",
@@ -2875,6 +2977,7 @@ mod tests {
             edited(TagField::Producer, "Example Band"),
             edited(TagField::Comment, "Side two, whole"),
             edited(TagField::BeatsPerMinute, "68"),
+            edited(TagField::InitialKey, "F#m"),
             edited(TagField::Compilation, "1"),
             edited(TagField::Grouping, "Low Tide sessions"),
             edited(TagField::Copyright, "1971 Example Band Music Ltd"),
@@ -2899,6 +3002,7 @@ mod tests {
             TagField::ALL.len(),
             "a field was added to the vocabulary without a round trip to hold it"
         );
+
         for edit in edits {
             let wanted = match unheld.contains(&edit.field) {
                 true => None,
@@ -3047,6 +3151,7 @@ mod tests {
 
         permissions.set_readonly(true);
         fs::set_permissions(&path, permissions).expect("a file made read-only");
+
         if OpenOptions::new().write(true).open(&path).is_ok() {
             eprintln!("skipped: this user writes a read-only file regardless");
             return;
@@ -3625,6 +3730,7 @@ mod tests {
                     assert!(ogg::pages_are_whole(&copy), "{name}'s pages were torn");
                     assert_eq!(copy[head..].len(), standing[old_head..].len());
                 }
+
                 _ => assert!(
                     copy[head..] == standing[old_head..],
                     "{name} lost audio in the copy"
@@ -3979,6 +4085,36 @@ mod tests {
     }
 
     #[test]
+    fn a_field_edited_twice_holds_each_value_and_reads_back_as_listed_apart() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let edits = [
+            edited(TagField::Title, "Slow Water"),
+            edited(TagField::Artist, "Ada"),
+            edited(TagField::Artist, "Grace"),
+        ];
+
+        for (name, bytes) in [
+            ("slow water.flac", flac()),
+            ("slow water.aiff", aiff()),
+            ("slow water.wav", wave()),
+            ("slow water.mp3", mp3()),
+            ("slow water.opus", opus()),
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
+        ] {
+            let location = folder.holding(name, &bytes);
+
+            tags.write(&location, just(&edits)).expect(name);
+
+            let read = tags.read(&location, Picturing::Whether).expect(name).tags;
+
+            assert_eq!(read.artist.as_deref(), Some("Ada; Grace"), "{name}");
+            assert_eq!(read.title.as_deref(), Some("Slow Water"), "{name}");
+        }
+    }
+
+    #[test]
     fn every_field_written_into_an_id3_tag_reads_back() {
         let folder = Folder::new();
         let location = folder.holding("slow water.aiff", &aiff());
@@ -4107,10 +4243,13 @@ mod tests {
     fn a_favourite_is_written_as_our_rating_and_taken_away_again() {
         let folder = Folder::new();
         let tags = FileTags::default();
+
         for (name, bytes) in [
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
             ("slow water.wav", wave()),
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
         ] {
             let location = folder.holding(name, &bytes);
 
@@ -4161,6 +4300,7 @@ mod tests {
     fn what_stands_in_a_file_is_read_with_its_rating_in_one_open_and_agrees_with_two() {
         let folder = Folder::new();
         let tags = FileTags::default();
+
         for (name, bytes) in [
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
@@ -4199,10 +4339,13 @@ mod tests {
     fn a_play_count_reaches_a_file_nobody_marked_a_favourite() {
         let folder = Folder::new();
         let tags = FileTags::default();
+
         for (name, bytes) in [
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
             ("slow water.wav", wave()),
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
         ] {
             let location = folder.holding(name, &bytes);
             let heard = Popularity {
@@ -4289,6 +4432,7 @@ mod tests {
         const MAJOR_VERSION_AT: usize = 3;
 
         let folder = Folder::new();
+
         for (name, three) in [("three.mp3", true), ("four.mp3", false)] {
             let location = folder.holding(name, &mp3());
             let path = location.as_path().expect("a local file").to_path_buf();
@@ -5247,5 +5391,527 @@ mod tests {
 
         assert_eq!(fs::read(&path).expect("the track"), tagged);
         assert!(!whole.exists(), "the whole copy was left after the mend");
+    }
+
+    const DSD64: u32 = 2_822_400;
+    const DSF_BLOCK: usize = 4_096;
+    const DSF_BLOCKS: usize = 3;
+    const DSF_SOUND_AT: usize = 92;
+    const DSF_DATA_CHUNK_AT: usize = 80;
+    const DSD_LANES: usize = 2;
+    const DSDIFF_SOUND_BYTES: usize = 8_192;
+    const DST_FRAMES: u32 = 2;
+    const DST_FRAMES_A_SECOND: u16 = 75;
+    const DSDIFF_FORM_AT: usize = 16;
+    const DSDIFF_CHUNK_HEADER: usize = 12;
+
+    fn sound(bytes: usize) -> Vec<u8> {
+        (0..bytes).map(|at| (at * 37 % 251) as u8).collect()
+    }
+
+    fn le_u64(bytes: &[u8], at: usize) -> u64 {
+        u64::from_le_bytes(bytes[at..at + 8].try_into().expect("eight bytes"))
+    }
+
+    fn be_u64(bytes: &[u8], at: usize) -> u64 {
+        u64::from_be_bytes(bytes[at..at + 8].try_into().expect("eight bytes"))
+    }
+
+    fn dsf() -> Vec<u8> {
+        let data = sound(DSD_LANES * DSF_BLOCKS * DSF_BLOCK);
+        let samples = (DSF_BLOCKS * DSF_BLOCK * 8) as u64;
+        let total = (DSF_SOUND_AT + data.len()) as u64;
+
+        let mut file = b"DSD ".to_vec();
+
+        file.extend_from_slice(&28_u64.to_le_bytes());
+        file.extend_from_slice(&total.to_le_bytes());
+        file.extend_from_slice(&0_u64.to_le_bytes());
+        file.extend_from_slice(b"fmt ");
+        file.extend_from_slice(&52_u64.to_le_bytes());
+        file.extend_from_slice(&1_u32.to_le_bytes());
+        file.extend_from_slice(&0_u32.to_le_bytes());
+        file.extend_from_slice(&2_u32.to_le_bytes());
+        file.extend_from_slice(&(DSD_LANES as u32).to_le_bytes());
+        file.extend_from_slice(&DSD64.to_le_bytes());
+        file.extend_from_slice(&1_u32.to_le_bytes());
+        file.extend_from_slice(&samples.to_le_bytes());
+        file.extend_from_slice(&(DSF_BLOCK as u32).to_le_bytes());
+        file.extend_from_slice(&0_u32.to_le_bytes());
+        file.extend_from_slice(b"data");
+        file.extend_from_slice(&((data.len() + 12) as u64).to_le_bytes());
+        file.extend_from_slice(&data);
+        file
+    }
+
+    fn dsdiff_chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut held = id.to_vec();
+
+        held.extend_from_slice(&(body.len() as u64).to_be_bytes());
+        held.extend_from_slice(body);
+
+        if body.len() % 2 == 1 {
+            held.push(0);
+        }
+        held
+    }
+
+    fn dsdiff_of(compression: &[u8; 4], chunks: &[Vec<u8>]) -> Vec<u8> {
+        let mut named = compression.to_vec();
+
+        named.extend_from_slice(&[0, 0]);
+
+        let mut sound = b"SND ".to_vec();
+
+        sound.extend(dsdiff_chunk(b"FS  ", &DSD64.to_be_bytes()));
+        sound.extend(dsdiff_chunk(b"CHNL", b"\x00\x02SLFTSRGT"));
+        sound.extend(dsdiff_chunk(b"CMPR", &named));
+
+        let mut form = b"DSD ".to_vec();
+
+        form.extend(dsdiff_chunk(b"FVER", &[1, 5, 0, 0]));
+        form.extend(dsdiff_chunk(b"PROP", &sound));
+
+        for chunk in chunks {
+            form.extend_from_slice(chunk);
+        }
+        dsdiff_chunk(b"FRM8", &form)
+    }
+
+    fn dsdiff() -> Vec<u8> {
+        dsdiff_of(
+            b"DSD ",
+            &[dsdiff_chunk(b"DSD ", &sound(DSDIFF_SOUND_BYTES))],
+        )
+    }
+
+    fn dst_dsdiff() -> Vec<u8> {
+        let frame_bytes = (DSD64 / u32::from(DST_FRAMES_A_SECOND) / 8) as usize * DSD_LANES;
+        let raw = sound(frame_bytes * DST_FRAMES as usize);
+
+        let mut counted = DST_FRAMES.to_be_bytes().to_vec();
+
+        counted.extend_from_slice(&DST_FRAMES_A_SECOND.to_be_bytes());
+
+        let mut packed = dsdiff_chunk(b"FRTE", &counted);
+
+        for frame in raw.chunks(frame_bytes) {
+            let mut plain = vec![0_u8];
+
+            plain.extend_from_slice(frame);
+            packed.extend(dsdiff_chunk(b"DSTF", &plain));
+        }
+        dsdiff_of(b"DST ", &[dsdiff_chunk(b"DST ", &packed)])
+    }
+
+    fn edited_master(artist: &str, title: &str) -> Vec<u8> {
+        let counted = |text: &str| {
+            let mut held = (text.len() as u32).to_be_bytes().to_vec();
+
+            held.extend_from_slice(text.as_bytes());
+            held
+        };
+
+        let mut named = dsdiff_chunk(b"DIAR", &counted(artist));
+
+        named.extend(dsdiff_chunk(b"DITI", &counted(title)));
+        dsdiff_chunk(b"DIIN", &named)
+    }
+
+    fn dsdiff_chunks(bytes: &[u8]) -> Vec<([u8; 4], usize, usize)> {
+        let ends = DSDIFF_CHUNK_HEADER + be_u64(bytes, 4) as usize;
+        let mut at = DSDIFF_FORM_AT;
+        let mut chunks = Vec::new();
+
+        while at < ends {
+            let id: [u8; 4] = bytes[at..at + 4].try_into().expect("an id");
+            let size = be_u64(bytes, at + 4) as usize;
+            let body = at + DSDIFF_CHUNK_HEADER;
+
+            chunks.push((id, body, size));
+            at = body + size + size % 2;
+        }
+
+        assert_eq!(at, ends, "a chunk runs past the form");
+        chunks
+    }
+
+    fn sound_in(bytes: &[u8]) -> &[u8] {
+        if bytes.starts_with(b"DSD ") {
+            let declared = le_u64(bytes, DSF_DATA_CHUNK_AT + 4) as usize;
+
+            return &bytes[DSF_SOUND_AT..DSF_DATA_CHUNK_AT + declared];
+        }
+
+        let (_, body, size) = dsdiff_chunks(bytes)
+            .into_iter()
+            .find(|(id, ..)| id == b"DSD " || id == b"DST ")
+            .expect("a sound chunk");
+        &bytes[body..body + size]
+    }
+
+    fn assert_headed_as_it_lies(bytes: &[u8]) {
+        let length = bytes.len() as u64;
+
+        if bytes.starts_with(b"DSD ") {
+            let tag_at = le_u64(bytes, 20);
+            let sound_ends = (DSF_DATA_CHUNK_AT as u64) + le_u64(bytes, DSF_DATA_CHUNK_AT + 4);
+
+            assert_eq!(
+                le_u64(bytes, 12),
+                length,
+                "the total size is not the file's"
+            );
+            assert!(
+                tag_at == 0 || tag_at == sound_ends,
+                "the tag is not where the sound ends"
+            );
+            assert!(tag_at == 0 || bytes[tag_at as usize..].starts_with(b"ID3"));
+
+            return;
+        }
+
+        assert_eq!(
+            be_u64(bytes, 4) + DSDIFF_CHUNK_HEADER as u64,
+            length,
+            "the form is not the file's length"
+        );
+        assert!(
+            dsdiff_chunks(bytes)
+                .iter()
+                .filter(|(id, ..)| id == b"ID3 ")
+                .count()
+                <= 1
+        );
+    }
+
+    #[test]
+    fn every_field_two_artists_and_a_cover_written_into_a_dsd_file_read_back_with_its_sound_whole()
+    {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let edits = named_and_identified();
+        let cover = painted(91);
+        let artists = [
+            edited(TagField::Artist, "Ada"),
+            edited(TagField::Artist, "Grace"),
+        ];
+
+        for (name, bytes) in [
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
+            ("slow water packed.dff", dst_dsdiff()),
+        ] {
+            let location = folder.holding(name, &bytes);
+            let path = location.as_path().expect("a local file").to_path_buf();
+
+            assert!(tags.writes(&location), "{name} was not offered for writing");
+
+            tags.write(
+                &location,
+                Writing {
+                    picture: Some(&cover),
+                    ..just(&edits)
+                },
+            )
+            .expect(name);
+
+            let read = tags.read(&location, Picturing::Copied).expect(name);
+            let landed = fs::read(&path).expect(name);
+
+            assert_read_back(&read.tags, &edits, &[]);
+
+            assert_eq!(read.picture.into_copied(), Some(cover.clone()), "{name}");
+            assert_eq!(sound_in(&landed), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&landed);
+
+            tags.write(&location, just(&artists)).expect(name);
+
+            let again = fs::read(&path).expect(name);
+            let read = tags.read(&location, Picturing::Whether).expect(name).tags;
+
+            assert_eq!(read.artist.as_deref(), Some("Ada; Grace"), "{name}");
+            assert_eq!(read.title.as_deref(), Some("Slow Water"), "{name}");
+            assert_eq!(sound_in(&again), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&again);
+
+            assert!(
+                opened(&path, &location).is_ok(),
+                "lofty could not read {name} back"
+            );
+        }
+    }
+
+    #[test]
+    fn a_dsd_files_tag_grows_and_shrinks_where_it_stands_with_its_sound_whole() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let cover = painted(23);
+        let longer = "Slow Water ".repeat(300);
+
+        for (name, bytes) in [("echo.dsf", dsf()), ("echo.dff", dsdiff())] {
+            let location = folder.holding(name, &bytes);
+            let path = location.as_path().expect("a local file").to_path_buf();
+
+            tags.write(&location, just(&[edited(TagField::Title, "Echo")]))
+                .expect(name);
+
+            let small = fs::read(&path).expect(name);
+
+            tags.write(
+                &location,
+                Writing {
+                    picture: Some(&cover),
+                    ..just(&[edited(TagField::Title, &longer)])
+                },
+            )
+            .expect(name);
+
+            let grown = fs::read(&path).expect(name);
+            let read = tags.read(&location, Picturing::Copied).expect(name);
+
+            assert!(grown.len() > small.len(), "{name} did not grow");
+            assert_eq!(read.tags.title.as_deref(), Some(longer.trim()), "{name}");
+            assert_eq!(read.picture.into_copied(), Some(cover.clone()), "{name}");
+            assert_eq!(sound_in(&grown), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&grown);
+
+            tags.write(
+                &location,
+                Writing {
+                    unpictured: true,
+                    ..just(&[edited(TagField::Title, "Echo")])
+                },
+            )
+            .expect(name);
+
+            let shrunk = fs::read(&path).expect(name);
+            let read = tags.read(&location, Picturing::Copied).expect(name);
+
+            assert!(shrunk.len() < grown.len(), "{name} did not shrink");
+            assert_eq!(read.tags.title.as_deref(), Some("Echo"), "{name}");
+            assert_eq!(read.picture.into_copied(), None, "{name}");
+            assert_eq!(sound_in(&shrunk), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&shrunk);
+        }
+    }
+
+    #[test]
+    fn a_title_edited_in_a_dsdiff_file_its_edited_master_names_reads_back_as_the_edit() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let bytes = dsdiff_of(
+            b"DSD ",
+            &[
+                edited_master("The Master", "Master Take"),
+                dsdiff_chunk(b"DSD ", &sound(DSDIFF_SOUND_BYTES)),
+            ],
+        );
+
+        let location = folder.holding("master.dff", &bytes);
+        let path = location.as_path().expect("a local file").to_path_buf();
+        let standing = tags.read(&location, Picturing::Whether).expect("a DSDIFF");
+
+        assert_eq!(standing.tags.title.as_deref(), Some("Master Take"));
+        assert_eq!(standing.tags.artist.as_deref(), Some("The Master"));
+
+        tags.write(&location, just(&[edited(TagField::Title, "Slow Water")]))
+            .expect("a retitled DSDIFF");
+
+        let retitled = fs::read(&path).expect("the file");
+        let read = tags.read(&location, Picturing::Whether).expect("a DSDIFF");
+
+        assert_eq!(read.tags.title.as_deref(), Some("Slow Water"));
+        assert_eq!(read.tags.artist.as_deref(), Some("The Master"));
+        assert_eq!(sound_in(&retitled), sound_in(&bytes));
+
+        assert_headed_as_it_lies(&retitled);
+
+        tags.write(
+            &location,
+            Writing {
+                taken: &[TagField::Title],
+                ..just(&[])
+            },
+        )
+        .expect("a DSDIFF whose title was taken away");
+
+        let untitled = fs::read(&path).expect("the file");
+        let read = tags.read(&location, Picturing::Whether).expect("a DSDIFF");
+
+        assert_eq!(read.tags.title, None);
+        assert_eq!(read.tags.artist.as_deref(), Some("The Master"));
+        assert_eq!(sound_in(&untitled), sound_in(&bytes));
+
+        assert_headed_as_it_lies(&untitled);
+
+        assert!(opened(&path, &location).is_ok());
+    }
+
+    #[test]
+    fn a_dsd_file_whose_header_would_put_its_tag_inside_what_it_holds_is_refused_and_left_whole() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+
+        let mut short_of_its_sound = dsf();
+
+        short_of_its_sound[12..20].copy_from_slice(&200_u64.to_le_bytes());
+
+        let mut pointing_into_its_sound = dsf();
+
+        let length = pointing_into_its_sound.len() as u64;
+
+        pointing_into_its_sound[20..28].copy_from_slice(&(length / 2).to_le_bytes());
+
+        let mut overrun = dsdiff_of(
+            b"DSD ",
+            &[
+                dsdiff_chunk(b"DSD ", &sound(DSDIFF_SOUND_BYTES)),
+                dsdiff_chunk(b"MANF", &[7; 100]),
+            ],
+        );
+
+        let shortened = be_u64(&overrun, 4) - 50;
+
+        overrun[4..12].copy_from_slice(&shortened.to_be_bytes());
+
+        for (name, bytes) in [
+            ("short.dsf", short_of_its_sound),
+            ("pointing.dsf", pointing_into_its_sound),
+            ("overrun.dff", overrun),
+        ] {
+            let location = folder.holding(name, &bytes);
+
+            let refused = tags.write(&location, just(&[edited(TagField::Title, "Slow Water")]));
+
+            assert!(
+                matches!(refused, Err(Error::TagWouldLandInside { .. })),
+                "{name}: {refused:?}"
+            );
+            assert_eq!(
+                fs::read(location.as_path().expect("a local file")).expect(name),
+                bytes,
+                "{name}"
+            );
+        }
+
+        assert_eq!(staged_in(&folder), 0, "a copy was left behind");
+    }
+
+    #[test]
+    fn a_picture_that_would_grow_a_dsd_files_tag_past_what_it_is_read_at_is_refused_before_anything_is_staged()
+     {
+        let folder = Folder::new();
+        let picture = CoverArt {
+            format: ImageFormat::Png,
+            bytes: vec![0; usize::try_from(MAX_ID3_CHUNK_BYTES).expect("a picture held in memory")],
+        };
+
+        for (name, bytes) in [("slow water.dsf", dsf()), ("slow water.dff", dsdiff())] {
+            let location = folder.holding(name, &bytes);
+
+            let written = FileTags::default().write(&location, only(&picture));
+
+            assert!(
+                matches!(written, Err(Error::Id3ChunkTooLarge { .. })),
+                "{name}: {written:?}"
+            );
+            assert!(
+                fs::read(location.as_path().expect("a local file")).expect(name) == bytes,
+                "{name} was changed"
+            );
+        }
+
+        assert_eq!(staged_in(&folder), 0, "a copy was left behind");
+    }
+
+    fn pages_changed(stood: &[u8], landed: &[u8]) -> Vec<(u64, Vec<u8>, Vec<u8>)> {
+        let pages = stood.len().max(landed.len()).div_ceil(PAGE);
+
+        (0..pages)
+            .filter_map(|page| {
+                let start = page * PAGE;
+                let before =
+                    stood[start.min(stood.len())..(start + PAGE).min(stood.len())].to_vec();
+                let after =
+                    landed[start.min(landed.len())..(start + PAGE).min(landed.len())].to_vec();
+
+                (before != after).then_some((start as u64, before, after))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_dsd_write_cut_short_where_it_stands_is_rolled_back_by_its_undo_to_the_bytes_it_had() {
+        let tags = FileTags::default();
+        let edits = [
+            edited(TagField::Title, "Slow Water"),
+            edited(TagField::Artist, "Example Band"),
+        ];
+
+        for (name, bytes) in [("torn.dsf", dsf()), ("torn.dff", dsdiff())] {
+            let elsewhere = Folder::new();
+            let reference = elsewhere.holding(name, &bytes);
+
+            tags.write(&reference, just(&edits)).expect(name);
+
+            let tagged =
+                fs::read(reference.as_path().expect("a local file")).expect("the tagged file");
+
+            let folder = Folder::new();
+            let location = folder.holding(name, &bytes);
+            let path = location.as_path().expect("a local file").to_path_buf();
+            let pages = pages_changed(&bytes, &tagged);
+            let changes: Vec<Change<'_>> = pages
+                .iter()
+                .map(|(start, before, after)| Change {
+                    start: *start,
+                    before: before.clone(),
+                    after,
+                })
+                .collect();
+
+            assert!(changes.len() > 1, "{name} changed in one page alone");
+
+            let undo = Undo::kept_beside(&path, bytes.len() as u64, tagged.len() as u64, &changes)
+                .expect("an undo kept beside the track");
+
+            OpenOptions::new()
+                .write(true)
+                .open(&path)
+                .and_then(|track| track.write_all_at(changes[0].after, changes[0].start))
+                .expect("the first page laid");
+            drop(undo);
+
+            let journals = staged_beside(&folder)
+                .into_iter()
+                .filter(|left| *left != path)
+                .collect::<Vec<_>>();
+
+            assert_eq!(journals.len(), 1, "{name}: {journals:?}");
+            assert_ne!(fs::read(&path).expect(name), bytes, "{name} was not torn");
+
+            left_long_ago(&journals[0]);
+            mend_what_a_dead_writer_left(&path);
+
+            assert_eq!(
+                fs::read(&path).expect(name),
+                bytes,
+                "{name} was not rolled back"
+            );
+            assert!(!journals[0].exists(), "the undo of {name} was left");
+
+            tags.write(&location, just(&edits)).expect(name);
+
+            let read = tags.read(&location, Picturing::Whether).expect(name).tags;
+
+            assert_eq!(read.title.as_deref(), Some("Slow Water"), "{name}");
+            assert_eq!(read.artist.as_deref(), Some("Example Band"), "{name}");
+            assert_eq!(fs::read(&path).expect(name).len(), tagged.len(), "{name}");
+        }
     }
 }

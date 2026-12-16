@@ -15,6 +15,7 @@ impl Reopening {
         {
             return false;
         }
+
         self.last = Some(now);
         true
     }

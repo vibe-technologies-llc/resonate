@@ -255,6 +255,7 @@ pub(crate) fn land_release(
     if changed == 0 {
         return Err(Error::UnknownAlbum(album));
     }
+
     gather_under(tx, id, &release.id)?;
 
     let held = wants_under(tx, id)?;
@@ -313,6 +314,7 @@ pub(crate) fn land_release(
             )?;
         }
     }
+
     drop(insert);
 
     want_again(tx, id, held)
@@ -393,6 +395,7 @@ pub(crate) fn forget_the_match(tx: &Transaction<'_>, album: AlbumId) -> Result<b
         ],
     )
     .map_err(|source| Error::store(StoreOp::Update, source))?;
+
     for taken in [
         "DELETE FROM release_tracks WHERE album_id = ?1",
         "DELETE FROM release_media WHERE album_id = ?1",
@@ -402,6 +405,7 @@ pub(crate) fn forget_the_match(tx: &Transaction<'_>, album: AlbumId) -> Result<b
         tx.execute(taken, params![id])
             .map_err(|source| Error::store(StoreOp::Delete, source))?;
     }
+
     store::reindex_the_tracks_on(tx, id)?;
 
     Ok(true)
@@ -452,6 +456,7 @@ pub(crate) fn forget_what_was_fetched_for(
         )
         .map_err(|source| Error::store(StoreOp::Update, source))?;
     }
+
     store::reindex_the_track(tx, id)?;
 
     album
@@ -734,6 +739,7 @@ fn want_again(tx: &Transaction<'_>, album: i64, held: Vec<HeldWant>) -> Result<(
             landing.push((carried, row, want));
         }
     }
+
     landing.sort_by_key(|(carried, ..)| *carried);
 
     let mut insert = tx
@@ -768,6 +774,7 @@ fn want_again(tx: &Transaction<'_>, album: i64, held: Vec<HeldWant>) -> Result<(
         }
 
         let id = tx.last_insert_rowid();
+
         for (taken_from, forgotten) in &want.forgotten {
             remember
                 .execute(params![id, taken_from, forgotten])
@@ -886,9 +893,11 @@ pub(crate) fn rematch_release_tracks(tx: &Transaction<'_>, album: AlbumId) -> Re
                 .execute(params![row.recording, row.track, row.isrc, track])
                 .map_err(|source| Error::store(StoreOp::Update, source))?;
         }
+
         if row.paired == *track {
             continue;
         }
+
         update
             .execute(params![track, row.id])
             .map_err(|source| Error::store(StoreOp::Update, source))?;
@@ -914,6 +923,7 @@ fn pair(
             .iter()
             .enumerate()
             .find(|(candidate, track)| !taken[*candidate] && pairs(row, track));
+
         if let Some((candidate, track)) = found {
             matched[at] = Some(track.id);
             taken[candidate] = true;
@@ -1153,6 +1163,7 @@ pub(crate) fn albums_owed_a_larger_cover(connection: &Connection) -> Result<Vec<
         if !is_a_small_cover(held) {
             continue;
         }
+
         if let Some(wanted) = cover_wanted(album, release, group, may_have_a_front)? {
             owed.push(wanted);
         }
@@ -1590,6 +1601,7 @@ pub(crate) fn land_artist(
             .execute(params![id, genre.name, i64::from(genre.weight)])
             .map_err(|source| Error::store(StoreOp::Insert, source))?;
     }
+
     drop(insert);
     store::reindex_the_tracks_of(tx, id)?;
 
@@ -1632,6 +1644,7 @@ pub(crate) fn land_artist_releases(
         )
         .map_err(|source| Error::store(StoreOp::Delete, source))?;
     }
+
     tx.execute(
         "UPDATE artists SET releases_unread = ?2, releases_read_to = ?3 WHERE id = ?1",
         params![id, unread, read_to],
@@ -1941,6 +1954,7 @@ fn owner_mbid_held(stored: Option<&str>) -> Option<Mbid> {
     let text = stored?;
     match Mbid::new(text) {
         Ok(mbid) => Some(mbid),
+
         Err(error) => {
             tracing::debug!(%error, text, "an artist's row holds what is not an id");
             None
@@ -2595,6 +2609,7 @@ mod tests {
         for _ in 0..3 {
             stamp_album_asked(&tx, album, Fruitless::Missed, asked).expect("the album is stamped");
         }
+
         land_release(
             &tx,
             album,

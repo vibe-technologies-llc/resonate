@@ -30,6 +30,7 @@ impl SpotifyGrants for KeptByThePhone {
                 refresh_token: token.to_owned(),
             });
         }
+
         *self.rotated.lock() = Some(token.to_owned());
     }
 }
@@ -78,6 +79,7 @@ impl MobilePlayer {
         if client_id.is_empty() {
             return Err(Error::NoSpotifyClient);
         }
+
         self.services
             .spotify_signing
             .cancelled
@@ -283,6 +285,7 @@ mod tests {
                 )
                 .expect("a page");
         }
+
         player.configure_spotify("registered".to_owned(), "first".to_owned());
 
         let let_go = player.sign_out_of_spotify().expect("signed out");

@@ -142,10 +142,12 @@ fn atoms_for(fitting: &Fitting, grid: &[f64]) -> Vec<Atom> {
                 hertz >= HIGH_SHELVES_FROM_HZ,
             ),
         ];
+
         for (kind, qs, wanted) in kinds {
             if !wanted {
                 continue;
             }
+
             for units in qs
                 .iter()
                 .filter(|units| (fitting.q_least..=fitting.q_most).contains(*units))
@@ -218,6 +220,7 @@ impl Taken {
             BandKind::HighShelf => self.high_shelf = true,
             _ => {}
         }
+
         self.places.push((atom.kind, atom.frequency));
     }
 }
@@ -297,6 +300,7 @@ fn nudged_around(band: Band, fitting: &Fitting) -> Vec<Band> {
         let Ok(frequency) = Frequency::from_hertz(hertz) else {
             continue;
         };
+
         for scale in NUDGES_OF_Q {
             let units = (band.q.units() * scale).clamp(fitting.q_least, fitting.q_most);
             let Ok(q) = Q::from_units(units) else {
@@ -421,6 +425,7 @@ pub fn fit(measured: &Response, goal: &Response, fitting: &Fitting) -> Result<Fi
     let mut bands: Vec<Band> = placed.into_iter().map(|one| one.band).collect();
 
     bands.sort_by_key(|band| band.frequency.centihertz());
+
     if bands.is_empty() {
         return Err(Error::NothingToCorrect {
             off_by_db: off_by_db_before,
@@ -576,6 +581,7 @@ mod tests {
         let fitted = fitted_against(&Response::flat(), &error, &fitting);
 
         assert!(fitted.profile.bands().len() <= 3);
+
         for band in fitted.profile.bands() {
             let gain = band.gain.decibels();
 
@@ -604,6 +610,7 @@ mod tests {
 
             assert!(held <= 1, "{kind} held {held} times");
         }
+
         for band in fitted.profile.bands() {
             assert!((0.7..=2.0).contains(&band.q.units()), "{}", band.q);
         }

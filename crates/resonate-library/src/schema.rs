@@ -131,7 +131,134 @@ const MIGRATIONS: &[&str] = &[
     RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES,
     FILES_ARE_LISTED_LARGEST_FIRST_OFF_AN_INDEX,
     A_PEAK_MEASURED_IN_PLAYING_IS_KEPT,
+    A_ZONE_KEEPS_ITS_SPEED,
+    A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC,
+    NEW_RELEASES_ARE_LOOKED_FOR,
+    A_PLACE_IN_A_SONG_IS_KEPT,
+    A_ZONE_KEEPS_ITS_SING_ALONG,
+    A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE,
+    TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX,
+    STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX,
+    TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX,
+    A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS,
+    A_KEPT_SONG_NAMES_EACH_ARTIST_APART,
 ];
+
+const A_KEPT_SONG_NAMES_EACH_ARTIST_APART: &str = "
+ALTER TABLE kept_songs RENAME COLUMN artist TO artists;
+ALTER TABLE explore_songs RENAME COLUMN artist TO artists;
+";
+
+const TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX: &str = "
+ALTER TABLE tracks ADD COLUMN album_filed TEXT;
+
+UPDATE tracks SET album_filed = (
+    SELECT coalesce(a.tagged_sort, a.release_title, a.title) FROM albums a
+     WHERE a.id = tracks.album_id
+);
+
+CREATE TRIGGER tracks_file_their_album_when_added AFTER INSERT ON tracks
+    BEGIN
+        UPDATE tracks SET album_filed = (
+            SELECT coalesce(a.tagged_sort, a.release_title, a.title) FROM albums a
+             WHERE a.id = new.album_id
+        )
+        WHERE id = new.id;
+    END;
+
+CREATE TRIGGER tracks_file_their_album_when_placed AFTER UPDATE OF album_id ON tracks
+    BEGIN
+        UPDATE tracks SET album_filed = (
+            SELECT coalesce(a.tagged_sort, a.release_title, a.title) FROM albums a
+             WHERE a.id = new.album_id
+        )
+        WHERE id = new.id;
+    END;
+
+CREATE TRIGGER albums_file_their_tracks_when_named AFTER UPDATE OF
+        title, release_title, tagged_sort ON albums
+    WHEN old.title IS NOT new.title
+      OR old.release_title IS NOT new.release_title
+      OR old.tagged_sort IS NOT new.tagged_sort
+    BEGIN
+        UPDATE tracks
+           SET album_filed = coalesce(new.tagged_sort, new.release_title, new.title)
+         WHERE album_id = new.id;
+    END;
+
+CREATE INDEX tracks_by_album_name ON tracks(album_filed COLLATE NOCASE, album_id, disc_number,
+                                            track_number);
+";
+
+const A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS: &str = "
+CREATE TABLE collaborations (
+    artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE
+) STRICT;
+UPDATE settle_owed SET owed = 1;
+";
+
+const STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX: &str = "
+CREATE INDEX track_studies_by_feel ON track_studies(track_id, musical_key, tempo, energy);
+";
+
+const TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX: &str = "
+CREATE INDEX tracks_by_plays_then_album ON tracks(plays DESC, album_id, disc_number, track_number,
+                                                  title_filed COLLATE NOCASE);
+";
+
+const A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE: &str = "
+ALTER TABLE track_studies ADD COLUMN measured_alone INTEGER;
+DROP INDEX track_studies_by_studied;
+CREATE INDEX track_studies_by_learnt
+    ON track_studies(studied_under, coalesce(measured_alone, studied));
+";
+
+const A_ZONE_KEEPS_ITS_SING_ALONG: &str = "
+ALTER TABLE zones ADD COLUMN sing_along INTEGER CHECK (sing_along IN (0, 1));
+";
+
+const A_PLACE_IN_A_SONG_IS_KEPT: &str = "
+CREATE TABLE bookmarks (
+    id       INTEGER PRIMARY KEY,
+    track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+    at       INTEGER NOT NULL CHECK (at >= 0),
+    name     TEXT,
+    made     INTEGER NOT NULL
+) STRICT;
+CREATE INDEX bookmarks_by_track ON bookmarks(track_id, at);
+";
+
+const NEW_RELEASES_ARE_LOOKED_FOR: &str = "
+CREATE TABLE new_releases_asked (
+    artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE,
+    asked     INTEGER NOT NULL
+) STRICT;
+CREATE TABLE new_releases (
+    release_group  TEXT PRIMARY KEY,
+    artist_id      INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+    title          TEXT NOT NULL,
+    kind           TEXT,
+    first_released TEXT NOT NULL,
+    found          INTEGER NOT NULL,
+    told           INTEGER,
+    offered        INTEGER,
+    dismissed      INTEGER
+) STRICT;
+CREATE INDEX new_releases_by_artist ON new_releases(artist_id);
+";
+
+const A_ZONE_KEEPS_ITS_SPEED: &str = "
+ALTER TABLE zones ADD COLUMN speed INTEGER CHECK (speed BETWEEN 50 AND 200);
+ALTER TABLE zones ADD COLUMN pitch INTEGER CHECK (pitch IN (0, 1));
+";
+
+const A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC: &str = "
+ALTER TABLE track_studies ADD COLUMN felt_under INTEGER;
+ALTER TABLE track_studies ADD COLUMN tempo REAL;
+ALTER TABLE track_studies ADD COLUMN musical_key INTEGER CHECK (musical_key BETWEEN 0 AND 23);
+ALTER TABLE track_studies ADD COLUMN key_confidence REAL;
+ALTER TABLE track_studies ADD COLUMN energy REAL CHECK (energy BETWEEN 0 AND 1);
+";
 
 const A_PEAK_MEASURED_IN_PLAYING_IS_KEPT: &str = "
 CREATE TABLE measured_peaks (
@@ -1707,6 +1834,7 @@ pub fn configure(connection: &Connection, role: Role) -> Result<()> {
              PRAGMA mmap_size = {MEMORY_MAPPED_BYTES};"
         ))
         .map_err(|source| Error::store(StoreOp::Open, source))?;
+
     for index in TRIGRAM_INDEXES {
         connection
             .execute_batch(&format!(
@@ -1738,6 +1866,7 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
 
     let laid = match stamped(&transaction)? {
         Some(found) if found == SCHEMA_FINGERPRINT => return Ok(()),
+
         Some(found) => {
             STAMPS
                 .iter()
@@ -1747,6 +1876,7 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
                     expected: SCHEMA_FINGERPRINT,
                 })?
         }
+
         None => {
             transaction
                 .execute_batch(V1)
@@ -1756,11 +1886,13 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
     };
 
     refolding_on(&transaction)?;
+
     for step in &MIGRATIONS[laid..] {
         transaction
             .execute_batch(step)
             .map_err(|source| Error::store(StoreOp::LayOut, source))?;
     }
+
     transaction
         .pragma_update(None, "user_version", as_signed(SCHEMA_FINGERPRINT.0))
         .map_err(|source| Error::store(StoreOp::LayOut, source))?;
@@ -1835,6 +1967,7 @@ const fn never_unstamped(hashed: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use resonate_providers::ArtistNames;
     use rusqlite::params;
 
     use super::*;
@@ -1887,6 +2020,189 @@ mod tests {
     }
 
     #[test]
+    fn a_catalog_from_before_zones_kept_their_sing_along_keeps_its_zones_singing_as_they_were() {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_ZONE_KEEPS_ITS_SING_ALONG)
+            .expect("the zone sing-along migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO zones (id, name, device, volume, speed, pitch)
+                      VALUES (2, 'Study', 'alsa_output.usb', 0.5, 125, 1);",
+            )
+            .expect("a catalog keeping a zone");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the zone sing-along migration");
+
+        let kept: (String, Option<f64>, Option<i64>, Option<i64>, Option<bool>) = connection
+            .query_row(
+                "SELECT name, volume, speed, pitch, sing_along FROM zones WHERE id = 2",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .expect("the zone kept");
+        let refused = connection.execute("UPDATE zones SET sing_along = 2 WHERE id = 2", []);
+
+        assert_eq!(
+            kept,
+            ("Study".to_owned(), Some(0.5), Some(125), Some(1), None)
+        );
+        assert!(refused.is_err());
+    }
+
+    #[test]
+    fn a_catalog_from_before_zones_kept_their_speed_keeps_its_zones_at_their_own_speed() {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_ZONE_KEEPS_ITS_SPEED)
+            .expect("the zone speed migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO zones (id, name, device, volume)
+                      VALUES (2, 'Study', 'alsa_output.usb', 0.5);",
+            )
+            .expect("a catalog keeping a zone");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the zone speed migration");
+
+        let kept: (
+            String,
+            Option<String>,
+            Option<f64>,
+            Option<i64>,
+            Option<i64>,
+        ) = connection
+            .query_row(
+                "SELECT name, device, volume, speed, pitch FROM zones WHERE id = 2",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .expect("the zone kept");
+        let refused = connection.execute("UPDATE zones SET speed = 300 WHERE id = 2", []);
+
+        assert_eq!(
+            kept,
+            (
+                "Study".to_owned(),
+                Some("alsa_output.usb".to_owned()),
+                Some(0.5),
+                None,
+                None
+            )
+        );
+        assert!(refused.is_err());
+    }
+
+    #[test]
+    fn a_catalog_from_before_places_were_kept_keeps_its_rows_and_gains_bookmarks_that_go_with_them()
+    {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_PLACE_IN_A_SONG_IS_KEPT)
+            .expect("the bookmarks migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO tracks (id, path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES (7, '/music/long.flac', 'Long', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1);",
+            )
+            .expect("a catalog holding a song");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the bookmarks migration");
+
+        let title: String = connection
+            .query_row("SELECT title FROM tracks WHERE id = 7", [], |row| {
+                row.get(0)
+            })
+            .expect("the song kept");
+
+        connection
+            .execute_batch(
+                "INSERT INTO bookmarks (track_id, at, name, made) VALUES (7, 90000000000, 'Solo', 1);
+                 DELETE FROM tracks WHERE id = 7;",
+            )
+            .expect("a place kept in the song, then the song forgotten");
+
+        let left: i64 = connection
+            .query_row("SELECT count(*) FROM bookmarks", [], |row| row.get(0))
+            .expect("the bookmarks counted");
+        let refused = connection.execute(
+            "INSERT INTO bookmarks (track_id, at, name, made) VALUES (8, -1, NULL, 1)",
+            [],
+        );
+
+        assert_eq!(title, "Long");
+        assert_eq!(left, 0);
+        assert!(refused.is_err());
+        assert_eq!(
+            connection
+                .pragma_query_value(None, "user_version", |row| row.get::<_, i32>(0))
+                .expect("the stamp"),
+            as_signed(SCHEMA_FINGERPRINT.0)
+        );
+    }
+
+    #[test]
     fn a_catalog_from_before_files_were_listed_by_size_keeps_its_rows_and_gains_the_index() {
         let connection = opened();
 
@@ -1903,6 +2219,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
@@ -1940,6 +2257,286 @@ mod tests {
             "{plan:?}"
         );
         assert_eq!(paths, ["/music/large.flac", "/music/small.flac"]);
+    }
+
+    #[test]
+    fn a_catalog_from_before_the_most_played_were_read_off_an_index_keeps_its_rows_and_gains_it() {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX)
+            .expect("the most played index migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO albums (id, title) VALUES (1, 'One'), (2, 'Two');
+                 INSERT INTO tracks (path, title, artist, album_id, track_number, sample_rate, channels, sample_format, codec, file_size, modified, added, seen, plays)
+                      VALUES ('/music/unheard.flac', 'Unheard', 'Ada', 1, 1, 44100, 2, 16, 1, 100, 1, 1, 1, 0),
+                             ('/music/second.flac', 'Second', 'Ada', 2, 2, 44100, 2, 16, 1, 100, 1, 1, 1, 3),
+                             ('/music/first.flac', 'First', 'Ada', 2, 1, 44100, 2, 16, 1, 100, 1, 1, 1, 3);",
+            )
+            .expect("a catalog holding three files");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the most played index migration");
+
+        for order in [
+            "plays DESC, album_id, disc_number, track_number, title_filed COLLATE NOCASE, id",
+            "plays, album_id DESC, disc_number DESC, track_number DESC, \
+             title_filed COLLATE NOCASE DESC, id DESC",
+        ] {
+            let plan: Vec<String> = connection
+                .prepare(&format!(
+                    "EXPLAIN QUERY PLAN SELECT path FROM tracks ORDER BY {order}"
+                ))
+                .and_then(|mut plan| {
+                    plan.query_map([], |row| row.get::<_, String>(3))
+                        .and_then(Iterator::collect)
+                })
+                .expect("a plan");
+
+            assert!(
+                plan.iter()
+                    .any(|step| step.contains("tracks_by_plays_then_album")),
+                "{plan:?}"
+            );
+            assert!(
+                !plan.iter().any(|step| step.contains("TEMP B-TREE")),
+                "{plan:?}"
+            );
+        }
+
+        let paths: Vec<String> = connection
+            .prepare(
+                "SELECT path FROM tracks ORDER BY plays DESC, album_id, disc_number, \
+                 track_number, title_filed COLLATE NOCASE, id",
+            )
+            .and_then(|mut read| {
+                read.query_map([], |row| row.get::<_, String>(0))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the rows");
+
+        assert_eq!(
+            paths,
+            [
+                "/music/first.flac",
+                "/music/second.flac",
+                "/music/unheard.flac"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_catalog_from_before_tracks_were_filed_by_their_albums_keeps_its_rows_and_gains_the_column()
+    {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| {
+                *step == TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX
+            })
+            .expect("the album name migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO albums (id, title, release_title, tagged_sort)
+                      VALUES (1, 'plain', NULL, NULL),
+                             (2, 'Sorted', 'Released', 'Aardvark'),
+                             (3, 'Pressed', 'Re-pressed', NULL);
+                 INSERT INTO tracks (path, title, artist, album_id, track_number, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES ('/music/plain.flac', 'Plain', 'Ada', 1, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/sorted.flac', 'Sorted', 'Ada', 2, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/pressed.flac', 'Pressed', 'Ada', 3, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/loose.flac', 'Loose', 'Ada', NULL, NULL, 44100, 2, 16, 1, 100, 1, 1, 1);",
+            )
+            .expect("a catalog holding four files");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the album name migration");
+
+        let filed: Vec<(String, Option<String>)> = connection
+            .prepare("SELECT title, album_filed FROM tracks ORDER BY id")
+            .and_then(|mut read| {
+                read.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the rows");
+        let albums: i64 = connection
+            .query_row("SELECT count(*) FROM albums", [], |row| row.get(0))
+            .expect("the albums counted");
+        let indexed: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM sqlite_master
+                  WHERE type = 'index' AND name = 'tracks_by_album_name'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("the index looked for");
+
+        assert_eq!(albums, 3);
+        assert_eq!(
+            filed,
+            [
+                ("Plain".to_owned(), Some("plain".to_owned())),
+                ("Sorted".to_owned(), Some("Aardvark".to_owned())),
+                ("Pressed".to_owned(), Some("Re-pressed".to_owned())),
+                ("Loose".to_owned(), None),
+            ]
+        );
+        assert_eq!(indexed, 1);
+
+        connection
+            .execute_batch(
+                "UPDATE albums SET title = 'Renamed' WHERE id = 1;
+                 UPDATE tracks SET album_id = 1 WHERE path = '/music/loose.flac';",
+            )
+            .expect("an album renamed and a track placed");
+
+        let again: Vec<Option<String>> = connection
+            .prepare("SELECT album_filed FROM tracks WHERE album_id = 1 ORDER BY id")
+            .and_then(|mut read| {
+                read.query_map([], |row| row.get(0))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the rows");
+
+        assert_eq!(
+            again,
+            [Some("Renamed".to_owned()), Some("Renamed".to_owned())]
+        );
+        assert_eq!(
+            connection
+                .pragma_query_value(None, "user_version", |row| row.get::<_, i32>(0))
+                .expect("the stamp"),
+            as_signed(SCHEMA_FINGERPRINT.0)
+        );
+    }
+
+    type FeltRow = (
+        String,
+        Option<i64>,
+        Option<f64>,
+        Option<f64>,
+        Option<String>,
+    );
+
+    #[test]
+    fn a_catalog_from_before_the_feel_was_read_off_an_index_keeps_its_studies() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX)
+            .expect("the step that narrows by the feel off an index");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO tracks (path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES ('/music/felt.flac', 'Felt', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/unfelt.flac', 'Unfelt', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/unstudied.flac', 'Unstudied', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1);
+                 INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, clipped, mono_as_stereo, print,
+                                            band_levels, felt_under, musical_key, tempo, energy)
+                 VALUES (1, 50, 9, 'genuine', 0.5, 0.1, 0.5, 0, 0, 'AQAA', zeroblob(29), 1, 14,
+                         124.4, 0.7),
+                        (2, 30, 9, 'genuine', 0.5, 0.1, 0.5, 0, 0, 'AQAB', zeroblob(29), NULL,
+                         NULL, NULL, NULL);",
+            )
+            .expect("a catalog holding studies felt and not");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the feel index migration");
+
+        let plan: Vec<String> = connection
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT t.path FROM tracks t
+                  WHERE t.id IN (SELECT s.track_id FROM track_studies s
+                                  WHERE s.musical_key = 14 AND s.tempo >= 120.0)",
+            )
+            .and_then(|mut plan| {
+                plan.query_map([], |row| row.get::<_, String>(3))
+                    .and_then(Iterator::collect)
+            })
+            .expect("a plan");
+        let felt: Vec<FeltRow> = connection
+            .prepare(
+                "SELECT t.path, s.musical_key, s.tempo, s.energy, s.print
+                       FROM tracks t LEFT JOIN track_studies s ON s.track_id = t.id
+                      ORDER BY t.id",
+            )
+            .and_then(|mut read| {
+                read.query_map([], |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                })
+                .and_then(Iterator::collect)
+            })
+            .expect("the rows carried forward");
+
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("COVERING INDEX track_studies_by_feel")),
+            "{plan:?}"
+        );
+        assert_eq!(
+            felt,
+            [
+                (
+                    "/music/felt.flac".to_owned(),
+                    Some(14),
+                    Some(124.4),
+                    Some(0.7),
+                    Some("AQAA".to_owned())
+                ),
+                (
+                    "/music/unfelt.flac".to_owned(),
+                    None,
+                    None,
+                    None,
+                    Some("AQAB".to_owned())
+                ),
+                ("/music/unstudied.flac".to_owned(), None, None, None, None),
+            ]
+        );
     }
 
     #[test]
@@ -2034,6 +2631,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection.execute_batch("INSERT INTO tracks (path, title, sample_rate, channels, sample_format, codec, file_size, modified, added, seen) VALUES ('/music/song.flac', 'A song', 44100, 2, 16, 1, 100, 1, 1, 1);").expect("an existing song");
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
@@ -2073,6 +2671,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "DROP TABLE IF EXISTS artists_fold_wanted;
@@ -2112,6 +2711,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO albums (id, title, mbid, cover_art, cover_format, cover_source)
@@ -2160,6 +2760,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO unheld_listens
@@ -2255,6 +2856,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO resume (id, row, at, shuffle, taken, next_first, next_last)
@@ -2353,6 +2955,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO artists (id, key, name) VALUES (1, '', ''), (2, 'ada', 'Ada');
@@ -2396,6 +2999,137 @@ mod tests {
         assert!(owed);
     }
 
+    #[test]
+    fn a_catalog_from_before_collaborations_were_weighed_credits_each_artist_once_opened() {
+        let mut connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS)
+            .expect("the step weighing collaborations");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO artists (id, key, name) VALUES (1, 'bbno$', 'bbno$'),
+                                                            (2, 'bbno$ & ironmouse', 'bbno$ & Ironmouse');
+                 INSERT INTO albums (id, title, artist_id) VALUES (1, 'Two', 1), (2, 'Both', 2);
+                 INSERT INTO tracks (path, title, artist, artist_id, album_id, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES ('/music/two.flac', 'Two', 'bbno$', 1, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/both.flac', 'Both', 'bbno$ & Ironmouse', 2, 2, 44100, 2, 16, 1, 100, 1, 1, 1);
+                 UPDATE settle_owed SET owed = 0;",
+            )
+            .expect("a catalog holding a collaboration as one artist");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the step weighing collaborations");
+
+        let owed: bool = connection
+            .query_row("SELECT owed FROM settle_owed", [], |row| row.get(0))
+            .expect("the settle mark");
+
+        store::settle_the_credits_if_owed(&mut connection).expect("the credits settled");
+
+        let credited: Vec<(String, String)> = connection
+            .prepare(
+                "SELECT t.title, r.name FROM track_credits c
+                   JOIN tracks t ON t.id = c.track_id JOIN artists r ON r.id = c.artist_id
+                  ORDER BY t.title, r.name",
+            )
+            .and_then(|mut read| {
+                read.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the credits");
+        let billed: (String, String, i64) = connection
+            .query_row(
+                "SELECT t.artist, r.name, (SELECT count(*) FROM collaborations WHERE artist_id = 2)
+                   FROM tracks t JOIN artists r ON r.id = t.artist_id WHERE t.title = 'Both'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("the collaboration's track");
+
+        assert!(owed);
+        assert_eq!(
+            credited,
+            vec![
+                ("Both".to_owned(), "Ironmouse".to_owned()),
+                ("Both".to_owned(), "bbno$".to_owned()),
+            ]
+        );
+        assert_eq!(
+            billed,
+            ("bbno$ & Ironmouse".to_owned(), "bbno$".to_owned(), 1)
+        );
+    }
+
+    #[test]
+    fn a_song_kept_before_each_artist_was_named_apart_reads_as_its_one_artist() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_KEPT_SONG_NAMES_EACH_ARTIST_APART)
+            .expect("the step naming each artist apart");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO kept_songs (source, video, title, artist, album, asked)
+                      VALUES ('tube', 'abc123', 'Harbour Lights', 'The Orbiters, Guest', 'Kept', 1),
+                             ('tube', 'def456', 'Low Tide', NULL, NULL, 1);
+                 INSERT INTO explore_artists (id, catalog, scheme, artist_key, day)
+                      VALUES (1, 'subsonic', 'subsonic', 'the orbiters', 1);
+                 INSERT INTO explore_songs (artist_id, position, song_id, title, artist)
+                      VALUES (1, 0, 's1', 'Harbour Lights', 'The Orbiters');",
+            )
+            .expect("songs kept under one line of artists");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the step naming each artist apart");
+
+        let kept: Vec<Option<ArtistNames>> = connection
+            .prepare("SELECT artists FROM kept_songs ORDER BY id")
+            .and_then(|mut read| {
+                read.query_map([], |row| {
+                    Ok(row
+                        .get::<_, Option<String>>(0)?
+                        .as_deref()
+                        .and_then(ArtistNames::read_kept))
+                })
+                .and_then(Iterator::collect)
+            })
+            .expect("the kept songs");
+        let explored: Option<String> = connection
+            .query_row("SELECT artists FROM explore_songs", [], |row| row.get(0))
+            .expect("the explored song");
+
+        assert_eq!(kept, vec![ArtistNames::one("The Orbiters, Guest"), None]);
+        assert_eq!(
+            explored.as_deref().and_then(ArtistNames::read_kept),
+            ArtistNames::one("The Orbiters")
+        );
+        assert_eq!(
+            stamped(&connection).expect("the stamp reads back"),
+            Some(SCHEMA_FINGERPRINT)
+        );
+    }
+
     fn studies_hold_their_bands(connection: &Connection) -> bool {
         connection
             .query_row(
@@ -2418,9 +3152,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2466,6 +3202,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (path, title, sample_rate, channels, sample_format, codec,
@@ -2502,7 +3239,7 @@ mod tests {
         };
         let indexes = strings("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name");
 
-        assert!(indexes.contains(&"track_studies_by_studied".to_owned()));
+        assert!(indexes.contains(&"track_studies_by_learnt".to_owned()));
         assert!(indexes.contains(&"lyrics_kept_by_taken".to_owned()));
         assert!(indexes.contains(&"discography_songs_by_recording".to_owned()));
         assert_eq!(
@@ -2578,9 +3315,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2606,6 +3345,7 @@ mod tests {
             .expect("the notes");
 
         assert_eq!(kept, 1);
+
         for (sql, index) in [
             (
                 "DELETE FROM wants WHERE offered = 'file:///a.flac'",
@@ -2627,6 +3367,192 @@ mod tests {
     }
 
     #[test]
+    fn a_study_kept_before_the_feel_was_measured_keeps_its_figures_and_reads_as_unfelt() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC)
+            .expect("the step that keeps the feel");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection
+            .execute_batch(V1)
+            .expect("the first release's schema");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+        connection
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, loudness, clipped, mono_as_stereo,
+                                            band_levels, band_peaks)
+                 VALUES (1, 1, 9, 'genuine', 0.5, 0.1, 0.5, -9.5, 0, 0, zeroblob(29),
+                         zeroblob(554));
+                 PRAGMA foreign_keys = ON;",
+            )
+            .expect("a study kept earlier");
+
+        lay_out(&connection).expect("the catalog is carried forward");
+
+        let (loudness, peaks, felt, tempo): (f64, i64, Option<i64>, Option<f64>) = connection
+            .query_row(
+                "SELECT loudness, length(band_peaks), felt_under, tempo FROM track_studies",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .expect("the study carried forward");
+        let refused = connection.execute(
+            "UPDATE track_studies SET felt_under = 1, musical_key = 24, energy = 0.5",
+            [],
+        );
+
+        assert_eq!(loudness, -9.5);
+        assert_eq!(peaks, 554);
+        assert_eq!(felt, None);
+        assert_eq!(tempo, None);
+        assert!(refused.is_err(), "a key no wheel holds was kept");
+    }
+
+    #[test]
+    fn a_study_kept_before_what_is_measured_alone_was_stamped_is_read_in_the_order_it_was_studied()
+    {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE)
+            .expect("the step that stamps what is measured alone");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection
+            .execute_batch(V1)
+            .expect("the first release's schema");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+        connection
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, clipped, mono_as_stereo, band_levels,
+                                            band_peaks, felt_under, tempo)
+                 VALUES (1, 50, 9, 'genuine', 0.5, 0.1, 0.5, 0, 0, zeroblob(29), zeroblob(554),
+                         1, 126.0),
+                        (2, 30, 9, 'fake', 0.5, 0.1, 0.5, 0, 0, zeroblob(29), zeroblob(554),
+                         NULL, NULL);
+                 PRAGMA foreign_keys = ON;",
+            )
+            .expect("studies kept earlier");
+
+        lay_out(&connection).expect("the catalog is carried forward");
+
+        let read = |sql: &str| -> Vec<(i64, i64, Option<i64>)> {
+            connection
+                .prepare(sql)
+                .and_then(|mut query| {
+                    query
+                        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                        .and_then(Iterator::collect)
+                })
+                .expect("the studies carried forward")
+        };
+        let learnt = read(
+            "SELECT track_id, coalesce(measured_alone, studied), measured_alone
+               FROM track_studies ORDER BY coalesce(measured_alone, studied)",
+        );
+        let indexes: Vec<String> = connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name")
+            .and_then(|mut query| {
+                query
+                    .query_map([], |row| row.get(0))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the indexes");
+
+        assert_eq!(learnt, [(2, 30, None), (1, 50, None)]);
+        assert!(indexes.contains(&"track_studies_by_learnt".to_owned()));
+        assert!(!indexes.contains(&"track_studies_by_studied".to_owned()));
+    }
+
+    #[test]
+    fn a_catalog_from_before_new_releases_were_looked_for_keeps_its_artists_and_asks_each_afresh() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == NEW_RELEASES_ARE_LOOKED_FOR)
+            .expect("the step that looks for new releases");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection
+            .execute_batch(V1)
+            .expect("the first release's schema");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+        connection
+            .execute_batch(
+                "INSERT INTO artists (id, key, name, mbid, favourite)
+                      VALUES (4, 'the orbiters', 'The Orbiters',
+                              'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e', 7);",
+            )
+            .expect("a catalog holding an artist");
+
+        lay_out(&connection).expect("the catalog is carried forward");
+
+        let kept: (String, Option<i64>) = connection
+            .query_row(
+                "SELECT name, favourite FROM artists WHERE id = 4",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("the artist carried forward");
+        let asked: i64 = connection
+            .query_row("SELECT count(*) FROM new_releases_asked", [], |row| {
+                row.get(0)
+            })
+            .expect("the asked stamps");
+        let found = connection.execute(
+            "INSERT INTO new_releases (release_group, artist_id, title, first_released, found)
+                  VALUES ('c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f', 4, 'Tidal', '2026-11-20', 1)",
+            [],
+        );
+        let undated = connection.execute(
+            "INSERT INTO new_releases (release_group, artist_id, title, found)
+                  VALUES ('d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a', 4, 'Undated', 1)",
+            [],
+        );
+
+        connection
+            .execute("DELETE FROM artists WHERE id = 4", [])
+            .expect("the artist let go");
+
+        let left: i64 = connection
+            .query_row("SELECT count(*) FROM new_releases", [], |row| row.get(0))
+            .expect("what was found");
+
+        assert_eq!(kept, ("The Orbiters".to_owned(), Some(7)));
+        assert_eq!(asked, 0);
+        assert_eq!(found.ok(), Some(1));
+        assert!(undated.is_err(), "a release with no date was kept as new");
+        assert_eq!(left, 0);
+    }
+
+    #[test]
     fn peaks_kept_as_one_moment_are_forgotten_and_peaks_kept_over_moments_stay() {
         let connection = opened();
         let before = MIGRATIONS
@@ -2637,9 +3563,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2681,9 +3609,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2721,9 +3651,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2776,9 +3708,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2835,9 +3769,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2884,9 +3820,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -2918,9 +3856,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO songs_deleted (recording, deleted) VALUES ('named:a|b|c', 11);",
@@ -2956,9 +3896,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "foreign_keys", false)
             .expect("the replacement below names no song this catalog holds");
@@ -3019,6 +3961,7 @@ mod tests {
     #[test]
     fn every_step_of_the_chain_stamps_a_catalog_differently() {
         assert_eq!(STAMPS[0], fingerprint_of(V1));
+
         for pair in STAMPS.windows(2) {
             assert_ne!(pair[0], pair[1]);
         }
@@ -3423,9 +4366,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (id, path, title, sample_rate, channels, sample_format, codec,
@@ -3480,9 +4425,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (id, path, title, sample_rate, channels, sample_format, codec,
@@ -3526,9 +4473,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute(
                 "INSERT INTO songs_received (recording, path, title, artist, album) VALUES

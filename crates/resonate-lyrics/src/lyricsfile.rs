@@ -130,6 +130,7 @@ pub fn read_lyricsfile(source: SourceId, text: &str) -> Result<Lyricsfile, Unrea
     {
         return Err(Unread::TooMany);
     }
+
     lines.sort_by_key(|line| line.start_ms);
 
     let says_more_than_its_lines = says_more(&lines);
@@ -279,6 +280,7 @@ fn laid_over(text: &str, words: &[Word]) -> Option<Vec<String>> {
         starts.push(found);
         cursor = found + needle.len();
     }
+
     if let Some(first) = starts.first_mut() {
         *first = 0;
     }

@@ -58,7 +58,9 @@ impl Forgetting {
             Self::Deleted | Self::Delivery | Self::Vanished => {
                 Afterwards::SweepAndSettleWhereRowsWent
             }
+
             Self::Folder => Afterwards::SweepAndSettleAlways,
+
             Self::Tidied | Self::Unreached | Self::Superseded | Self::Displaced => {
                 Afterwards::TheCaller
             }
@@ -143,9 +145,11 @@ pub(crate) fn forget_rows(tx: &Transaction<'_>, why: Forgetting, rows: &[Rows<'_
         if why.keeps_the_listens() {
             keep_the_listens(tx, &condition)?;
         }
+
         if why.drops_the_wants() {
             drop_the_wants(tx, &condition)?;
         }
+
         forgotten += store::cached(
             tx,
             &format!("DELETE FROM tracks AS t WHERE {}", condition.clause),
@@ -158,12 +162,14 @@ pub(crate) fn forget_rows(tx: &Transaction<'_>, why: Forgetting, rows: &[Rows<'_
 
     match why.afterwards() {
         Afterwards::TheCaller => {}
+
         Afterwards::SweepAndSettleWhereRowsWent => {
             if rows_went {
                 store::sweep_orphans(tx)?;
                 alternatives::settle_if_owed(tx)?;
             }
         }
+
         Afterwards::SweepAndSettleAlways => {
             store::sweep_orphans(tx)?;
             alternatives::settle_if_owed(tx)?;
@@ -285,6 +291,7 @@ mod tests {
             if letter == ' ' && squeezed.ends_with(' ') {
                 continue;
             }
+
             squeezed.push(letter);
             line_of.extend(iter::repeat_n(seen_on, letter.len_utf8()));
         }

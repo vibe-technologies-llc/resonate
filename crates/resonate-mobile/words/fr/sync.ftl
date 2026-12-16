@@ -1,1 +1,1 @@
-unnamed-playlist = Synchronisé
+unnamed-playlist = Synchronisée

@@ -180,18 +180,23 @@ impl LastfmApproving {
                         None => return session_of(answer).map(Some),
                     }
                 }
+
                 Err(
                     error @ (resonate_library::Error::Unreachable { .. }
                     | resonate_library::Error::Offline { .. }),
                 ) => {
                     unreached += 1;
+
                     if unreached >= UNREACHED_POLLS_AT_MOST {
                         return Err(error);
                     }
+
                     tracing::debug!(%error, "Last.fm did not answer the poll; asking again");
                 }
+
                 Err(error) => return Err(error),
             }
+
             if !waited(ASKED_EVERY, self.until, cancelled) {
                 return Ok(None);
             }
@@ -224,6 +229,7 @@ fn waited(every: Duration, until: Instant, cancelled: &dyn Fn() -> bool) -> bool
         if left.is_zero() {
             return true;
         }
+
         thread::sleep(LOOKED_AT_EVERY.min(left));
     }
 }
@@ -274,11 +280,13 @@ impl Scrobbler for LastFm {
             Ok(_) => Err(resonate_library::Error::Unreadable {
                 op: LookupOp::Token,
             }),
+
             Err(resonate_library::Error::Refused { status, .. })
                 if status == REFUSED_FOR_THE_SESSION =>
             {
                 Ok(TokenHeld::Unknown)
             }
+
             Err(error) => Err(error),
         }
     }
@@ -307,6 +315,7 @@ impl Fields {
             signing.push_str(name);
             signing.push_str(value);
         }
+
         signing.push_str(secret);
 
         let mut written = String::with_capacity(32);
@@ -449,6 +458,7 @@ fn refused(op: LookupOp, code: u32) -> resonate_library::Error {
         AUTHENTICATION_FAILED | INVALID_API_KEY | INVALID_SESSION | SUSPENDED_API_KEY => {
             REFUSED_FOR_THE_SESSION
         }
+
         RATE_LIMITED => REFUSED_FOR_NOW,
         code if OFFLINE_FOR_NOW.contains(&code) => UNAVAILABLE,
         _ => return resonate_library::Error::Unreadable { op },

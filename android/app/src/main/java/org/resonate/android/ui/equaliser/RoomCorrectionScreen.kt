@@ -41,9 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.RESPONSE_DOCUMENTS
 import org.resonate.android.RoomView
+import org.resonate.android.Words
 import org.resonate.android.nativecore.SpeakerLimits
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
@@ -90,11 +92,32 @@ class RoomCorrectionViewModel(private val resonate: Resonate) : ViewModel() {
     fun turnTo(yaw: Int) = room.turnTo(yaw)
 }
 
+data class RoomCorrectionPageState(val room: RoomView, val limits: SpeakerLimits)
+
+interface RoomCorrectionPresses {
+    fun turnRoomCorrection(on: Boolean)
+
+    fun chooseRoomResponse()
+
+    fun pickLeftResponse()
+
+    fun pickRightResponse()
+
+    fun cancelResponsePair()
+
+    fun forgetRoomResponse()
+
+    fun speakerAngle(degrees: Int)
+
+    fun speakerElevation(degrees: Int)
+
+    fun headYaw(degrees: Int)
+}
+
 @Composable
 fun RoomCorrectionScreen() {
     val model = resonateViewModel { RoomCorrectionViewModel(it) }
     val room by model.view.collectAsStateWithLifecycle()
-    var forgetting by rememberSaveable { mutableStateOf(false) }
     val leftPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) model.chooseLeft(uri)
@@ -103,9 +126,36 @@ fun RoomCorrectionScreen() {
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) model.chooseRight(uri)
         }
+    val presses =
+        object : RoomCorrectionPresses {
+            override fun turnRoomCorrection(on: Boolean) = model.turn(on)
+
+            override fun chooseRoomResponse() = model.choose()
+
+            override fun pickLeftResponse() = leftPicker.launch(RESPONSE_DOCUMENTS)
+
+            override fun pickRightResponse() = rightPicker.launch(RESPONSE_DOCUMENTS)
+
+            override fun cancelResponsePair() = model.cancelPair()
+
+            override fun forgetRoomResponse() = model.forget()
+
+            override fun speakerAngle(degrees: Int) = model.speakAt(degrees)
+
+            override fun speakerElevation(degrees: Int) = model.raiseTo(degrees)
+
+            override fun headYaw(degrees: Int) = model.turnTo(degrees)
+        }
+    RoomCorrectionPage(RoomCorrectionPageState(room, model.limits), presses)
+}
+
+@Composable
+fun RoomCorrectionPage(state: RoomCorrectionPageState, presses: RoomCorrectionPresses) {
+    var forgetting by rememberSaveable { mutableStateOf(false) }
+    val room = state.room
+    val limits = state.limits
     val named = room.name != null
     val left = room.left
-    val limits = model.limits
     val words = words()
     Page(stringResource(R.string.equaliser_room_correction)) { padding ->
         SettingsList(padding, Modifier.testTag("room-list")) {
@@ -113,7 +163,7 @@ fun RoomCorrectionScreen() {
                 SwitchRow(
                     title = stringResource(R.string.equaliser_room_switch),
                     checked = room.on,
-                    onCheckedChange = model::turn,
+                    onCheckedChange = presses::turnRoomCorrection,
                     enabled = named,
                     icon = Icons.Rounded.SurroundSound,
                     supporting =
@@ -144,12 +194,12 @@ fun RoomCorrectionScreen() {
                                 else R.string.equaliser_room_choose_right
                             ),
                         icon = Icons.Rounded.AudioFile,
-                        onClick = { rightPicker.launch(RESPONSE_DOCUMENTS) },
+                        onClick = presses::pickRightResponse,
                         enabled = !room.reading,
                         modifier = Modifier.testTag("room-pair-right"),
                     )
                     ButtonRow {
-                        TextButton(onClick = model::cancelPair, enabled = !room.reading) {
+                        TextButton(onClick = presses::cancelResponsePair, enabled = !room.reading) {
                             Text(stringResource(R.string.equaliser_cancel))
                         }
                     }
@@ -164,14 +214,14 @@ fun RoomCorrectionScreen() {
                                 }
                             ),
                         icon = Icons.Rounded.AudioFile,
-                        onClick = model::choose,
+                        onClick = presses::chooseRoomResponse,
                         enabled = !room.reading,
                         modifier = Modifier.testTag("room-choose"),
                     )
                     SettingRow(
                         title = stringResource(R.string.equaliser_room_choose_pair),
                         icon = Icons.Rounded.Headphones,
-                        onClick = { leftPicker.launch(RESPONSE_DOCUMENTS) },
+                        onClick = presses::pickLeftResponse,
                         enabled = !room.reading,
                         modifier = Modifier.testTag("room-choose-pair"),
                     )
@@ -213,7 +263,7 @@ fun RoomCorrectionScreen() {
                         lessSaying = stringResource(R.string.equaliser_room_angle_less),
                         moreSaying = stringResource(R.string.equaliser_room_angle_more),
                         tag = "speaker-angle",
-                        onChange = model::speakAt,
+                        onChange = presses::speakerAngle,
                     )
                     SpeakerSetting(
                         title = stringResource(R.string.equaliser_room_elevation),
@@ -225,7 +275,7 @@ fun RoomCorrectionScreen() {
                         lessSaying = stringResource(R.string.equaliser_room_elevation_less),
                         moreSaying = stringResource(R.string.equaliser_room_elevation_more),
                         tag = "speaker-elevation",
-                        onChange = model::raiseTo,
+                        onChange = presses::speakerElevation,
                     )
                     SpeakerSetting(
                         title = stringResource(R.string.equaliser_room_yaw),
@@ -237,7 +287,7 @@ fun RoomCorrectionScreen() {
                         lessSaying = stringResource(R.string.equaliser_room_yaw_less),
                         moreSaying = stringResource(R.string.equaliser_room_yaw_more),
                         tag = "head-yaw",
-                        onChange = model::turnTo,
+                        onChange = presses::headYaw,
                     )
                 }
             }
@@ -248,13 +298,16 @@ fun RoomCorrectionScreen() {
             title = stringResource(R.string.equaliser_room_forget_title),
             text = stringResource(R.string.equaliser_room_forget_text),
             confirm = stringResource(R.string.equaliser_forget),
-            onConfirm = model::forget,
+            onConfirm = presses::forgetRoomResponse,
             onDismiss = { forgetting = false },
             icon = Icons.Rounded.DeleteOutline,
             destructive = true,
         )
     }
 }
+
+internal fun degreesReading(words: Words, degrees: Int): String =
+    Bidi.leftToRight(words.string(R.string.equaliser_degrees, degrees))
 
 @Composable
 private fun SpeakerSetting(
@@ -272,7 +325,7 @@ private fun SpeakerSetting(
     SettingRow(
         title = title,
         icon = icon,
-        supporting = stringResource(R.string.equaliser_degrees, value),
+        supporting = degreesReading(words(), value),
         trailing = {
             Row {
                 IconButton(
@@ -301,7 +354,7 @@ private fun SpeakerSetting(
             FilterChip(
                 selected = value == preset,
                 onClick = { onChange(preset) },
-                label = { Text(stringResource(R.string.equaliser_degrees, preset)) },
+                label = { Text(degreesReading(words(), preset)) },
                 modifier = Modifier.testTag("$tag-$preset"),
             )
         }

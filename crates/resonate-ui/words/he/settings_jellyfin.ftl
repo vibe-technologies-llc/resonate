@@ -1,0 +1,11 @@
+sign-in-with-quick-connect = התחברות עם Quick Connect
+asking-the-server = שואל את השרת…
+cancel = ביטול
+code = קוד
+approve-it = יש לאשר את הקוד הזה באפליקציית Jellyfin שבה התחברת (הגדרות, Quick Connect); ההמתנה נמשכת עד שהשרת מאשר.
+quick-connect-off = Quick Connect כבוי בשרת הזה, ולכן יש להתחבר עם הסיסמה
+not-begun = לא ניתן היה לבקש קוד משרת Jellyfin
+lapsed = הקוד פג לפני שאושר, שום דבר לא נשמר
+denied = שרת Jellyfin סירב ל-Quick Connect
+unreached = שרת Jellyfin הפסיק לענות, שום דבר לא נשמר
+signed-in-as = מחובר ל-Jellyfin בשם { $name }

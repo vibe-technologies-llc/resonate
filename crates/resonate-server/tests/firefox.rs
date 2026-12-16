@@ -67,6 +67,7 @@ impl Drop for Started {
             if matches!(self.0.try_wait(), Ok(Some(_))) {
                 return;
             }
+
             thread::sleep(LOOKED_AT_EVERY);
         }
 
@@ -94,6 +95,7 @@ impl Firefox {
         if !runs {
             return Some(Unavailable::NoFirefox);
         }
+
         if env::var_os(SNAP_ENVIRONMENT).is_some() || installed_as_a_snap() {
             return Some(Unavailable::Snapped);
         }

@@ -185,9 +185,11 @@ impl ProfileBuilder {
         if self.window_frames == 0 {
             return;
         }
+
         for _ in 0..self.closable_windows() {
             self.close_window();
         }
+
         if self.window_filled >= self.window_frames {
             self.abandon_window();
         }
@@ -211,6 +213,7 @@ impl ProfileBuilder {
         if let Some(rate) = BitRate::new(bytes * 8.0 / WINDOW) {
             self.series.push(rate);
         }
+
         self.window_bytes = (self.window_bytes as f64 * (1.0 - share)).round() as u64;
         self.window_filled -= self.window_frames;
     }
@@ -352,12 +355,14 @@ fn walk(
         let packet = match reader.next_packet() {
             Ok(Some(packet)) => packet,
             Ok(None) => break,
+
             Err(errors::Error::IoError(source))
                 if source.kind() == std::io::ErrorKind::UnexpectedEof =>
             {
                 tracing::debug!("stream ends mid-packet; the profile covers what was readable");
                 break;
             }
+
             Err(source) => {
                 return Err(Error::from_symphonia(source, CodecOp::ReadPacket, location));
             }

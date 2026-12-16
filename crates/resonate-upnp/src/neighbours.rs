@@ -49,6 +49,7 @@ mod tests {
         ] {
             assert!(neighbour(near), "{near}");
         }
+
         for far in [
             "8.8.8.8",
             "100.64.0.1",

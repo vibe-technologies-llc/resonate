@@ -9,14 +9,17 @@ mod equaliser;
 pub(crate) mod fields;
 mod filters;
 mod find;
+mod grip;
 mod identical;
 mod jellyfin;
+mod keys;
 mod lastfm;
 mod library;
 mod online;
 mod output;
 mod pane;
 mod processing;
+mod setups;
 mod soloist;
 pub(crate) mod spotify;
 mod storage;
@@ -33,7 +36,7 @@ pub(crate) use abx::{ListeningTest, Setup};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, MouseButton,
     Pixels, Point, Role, SharedString, Stateful, Window, canvas, div, prelude::*, px, relative,
-    rgb,
+    rems, rgb,
 };
 use resonate_core::{Appearance, Following, HeadYaw, SpeakerAngle, SpeakerElevation};
 use resonate_library::{DEFAULT_LAYOUT, HistoryKept};
@@ -42,11 +45,12 @@ use resonate_listen::{CLIP_BY_DEFAULT, Listening};
 pub(crate) use crate::views::{
     kit::{Rows, note, switch_row},
     settings::{
-        curve::{HeldBand, Plotted},
         equaliser::{Fitting, marked_at},
         fields::{Entered, Left, SettingsFields},
         find::{Category, Group, Page},
+        grip::CurveGrip,
         jellyfin::QuickConnecting,
+        keys::Capturing,
         lastfm::{LastfmAccount, LastfmSigning},
         pane::SettingsPane,
         soloist::SoloistField,
@@ -67,7 +71,7 @@ use crate::{
         field::Field,
         focus::{self, by_the_pointer},
         hint::{self, Names},
-        kit::{self, EndsInAnEllipsis as _, Press, Tone},
+        kit::{self, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         root::RootView,
         scrollbar::Scrollbars,
         settings::{
@@ -111,12 +115,15 @@ impl RootView {
     pub(crate) fn follow(&mut self, followed: Followed, cx: &mut Context<Self>) {
         match followed {
             Followed::Bindings(bindings) => self.follow_the_bindings_read_again(bindings, cx),
+
             Followed::Tidal(signed_in) => {
                 self.follow_the_tidal_sign_in_made_elsewhere(signed_in, cx)
             }
+
             Followed::Spotify(signed_in) => {
                 self.follow_the_spotify_sign_in_made_elsewhere(signed_in, cx)
             }
+
             Followed::Learnt(learnt) => self.follow_what_was_learnt_elsewhere(learnt, cx),
             Followed::PartyOffered(link) => self.offer_a_party(link, cx),
             Followed::ListOffered(offered) => self.offer_a_shared_list(offered, cx),
@@ -142,7 +149,7 @@ impl RootView {
             .child(self.settings_heading(&narrowing, category, page, cx))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_h(px(0.0))
                     .child(
@@ -218,7 +225,7 @@ impl RootView {
                         .gap_1()
                         .child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .items_center()
                                 .min_h(px(theme::way_back_height()))
                                 .child(above),
@@ -238,8 +245,9 @@ impl RootView {
             .read(cx)
             .text()
             .is_empty();
+        let lit = self.settings_pane.read(cx).shown.finding_holds_the_caret;
 
-        kit::framed_field("find-a-setting", self.finding_holds_the_caret)
+        kit::framed_field("find-a-setting", lit)
             .w(theme::width(theme::picker_width()))
             .max_w_full()
             .child(icons::icon(
@@ -270,7 +278,7 @@ impl RootView {
             .id("clear-the-filter")
             .said_as(Role::Button, words::settings_pane::clear_the_filter_hint())
             .group("clear-filter")
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -313,10 +321,10 @@ impl RootView {
             .flex_none()
             .gap_0p5()
             .p_2()
-            .pr_4()
+            .end_padding(rems(1.0))
             .w(theme::width(theme::settings_rail()))
             .bg(rgb(theme::surface()))
-            .border_r_1()
+            .end_border(px(1.0))
             .border_color(rgb(theme::border()))
             .overflow_y_scroll()
             .track_scroll(&self.settings_pane.read(cx).shown.rail_scroll)
@@ -339,7 +347,7 @@ impl RootView {
                         .debug_selector(|| format!("category-{}", category.label()))
                         .named_as(Role::Tab, category.label(), category.about())
                         .chosen(selected)
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_2p5()
                         .h(px(theme::sidebar_row()))
@@ -416,6 +424,7 @@ impl RootView {
                     _ => places.push((place, vec![group])),
                 }
             }
+
             if places.is_empty() {
                 column = column.child(kit::empty(
                     Icon::Search,
@@ -423,16 +432,18 @@ impl RootView {
                     Some(words::settings_pane::nothing_found_more()),
                 ));
             }
+
             for ((category, page), groups) in places {
-                let mut place = div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .child(div().flex().child(self.place_link(category, page, cx)));
+                let mut place = div().flex().flex_col().gap_3().child(
+                    div()
+                        .flex_in_reading_order()
+                        .child(self.place_link(category, page, cx)),
+                );
 
                 for group in groups {
                     place = place.child(self.group(group, standing, cx));
                 }
+
                 column = column.child(place);
             }
         } else {
@@ -442,6 +453,7 @@ impl RootView {
                         column = column.child(self.group(group, standing, cx));
                     }
                 }
+
                 None => {
                     for drawn in category.drawn() {
                         column = column.child(match drawn {
@@ -449,6 +461,7 @@ impl RootView {
                             Drawn::Pages(pages) => self.pages(&pages, cx),
                         });
                     }
+
                     if category.groups().any(can_be_put_back) {
                         column = column.child(self.reset(category, cx));
                     }
@@ -550,10 +563,13 @@ impl RootView {
     }
 
     pub(crate) fn open_the_settings_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.stop_listening_for_a_key(cx);
+
         if page == Page::Storage {
             self.library
                 .update(cx, |library, cx| library.read_the_largest_files(cx));
         }
+
         self.show_settings(page.category(), cx);
         self.settings_pane
             .update(cx, |pane, _| pane.shown.page = Some(page));
@@ -566,6 +582,8 @@ impl RootView {
     }
 
     pub(crate) fn leave_the_settings_page(&mut self, cx: &mut Context<Self>) -> bool {
+        self.stop_listening_for_a_key(cx);
+
         if self
             .settings_pane
             .update(cx, |pane, _| pane.shown.page.take())
@@ -573,6 +591,7 @@ impl RootView {
         {
             return false;
         }
+
         self.settings_pane
             .read(cx)
             .shown
@@ -596,6 +615,7 @@ impl RootView {
             .update(cx, |finding, cx| finding.clear(cx));
         match page {
             Some(page) => self.open_the_settings_page(page, cx),
+
             None => {
                 self.show_settings(category, cx);
                 self.settings_pane
@@ -607,14 +627,28 @@ impl RootView {
         }
     }
 
+    pub(crate) fn submit_settings_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let narrowing = Narrowing::of(self.settings_fields.read(cx).finding.read(cx).text());
+
+        if narrowing.narrows()
+            && let Some(first) = narrowing.anywhere().next()
+        {
+            self.open_the_place(first.category(), first.page(), cx);
+        }
+
+        self.leave_filter(window, cx);
+    }
+
     fn group(&mut self, group: Group, standing: &Standing, cx: &mut Context<Self>) -> Div {
         let body = match group {
             Group::Device => self.device_group(cx),
+            Group::Setups => self.setups_group(cx),
             Group::FlacRenderers => self.flac_renderers_group(cx),
             Group::LearntFormats => self.learnt_formats_group(cx),
             Group::SharedCatalog => self.shared_catalog_group(cx),
             Group::DeviceVolume => self.device_volume_group(cx),
             Group::SampleRate => self.sample_rate_group(cx),
+            Group::Channels => self.channels_group(cx),
             Group::GraphRate => self.graph_rate_group(cx),
             Group::Buffer => self.buffer_group(cx),
             Group::Dop => self.dop_group(cx),
@@ -666,6 +700,7 @@ impl RootView {
             Group::Metered => self.metered_group(cx),
             Group::Studies => self.studies_group(cx),
             Group::Lyrics => self.lyrics_group(cx),
+            Group::NewReleases => self.new_releases_group(cx),
             Group::Recognition => self.recognition_group(cx),
             Group::Listening => self.listening_group(cx),
             Group::Submitting => self.submitting_group(cx),
@@ -685,6 +720,7 @@ impl RootView {
             Group::WindowButtons => self.window_buttons_group(cx),
             Group::VolumeWheel => self.volume_wheel_group(cx),
             Group::MouseNavigation => self.mouse_navigation_group(cx),
+            Group::KeyBindings => self.key_bindings_group(cx),
             Group::Scrollbars => self.scrollbars_group(cx),
             Group::Language => self.language_group(cx),
             Group::LiveSpectrum => self.live_spectrum_group(cx),
@@ -697,6 +733,16 @@ impl RootView {
         };
 
         self.grouped(group, standing, body, cx)
+    }
+
+    pub(crate) fn groups_drawn(&mut self, groups: &[Group], cx: &mut Context<Self>) -> Vec<Div> {
+        let standing = self.standing(cx);
+        let mut drawn = Vec::with_capacity(groups.len());
+
+        for group in groups {
+            drawn.push(self.group(*group, &standing, cx));
+        }
+        drawn
     }
 
     fn grouped(
@@ -737,28 +783,32 @@ impl RootView {
     }
 
     fn reset(&self, category: Category, cx: &mut Context<Self>) -> Div {
-        div().flex().justify_end().child(self.in_the_ring(
-            "reset-the-category",
-            kit::button(
+        div()
+            .flex_in_reading_order()
+            .justify_at_the_end()
+            .child(self.in_the_ring(
                 "reset-the-category",
-                Some(Icon::Undo),
-                words::settings_pane::reset_the_category(category.label().to_lowercase()),
-                words::settings_pane::reset_hint(),
-                Tone::Ghost,
-            ),
-            move |this, _, cx| {
-                for group in category.groups().filter(|group| can_be_put_back(*group)) {
-                    this.put_back(group, cx);
-                }
-            },
-            cx,
-        ))
+                kit::button(
+                    "reset-the-category",
+                    Some(Icon::Undo),
+                    words::settings_pane::reset_the_category(category.label().to_lowercase()),
+                    words::settings_pane::reset_hint(),
+                    Tone::Ghost,
+                ),
+                move |this, _, cx| {
+                    for group in category.groups().filter(|group| can_be_put_back(*group)) {
+                        this.put_back(group, cx);
+                    }
+                },
+                cx,
+            ))
     }
 
     pub(crate) fn put_back(&mut self, group: Group, cx: &mut Context<Self>) {
         for command in puts_back(group) {
             self.send(command, cx);
         }
+
         for switch in group.switches() {
             self.put_the_switch_back(switch, cx);
         }
@@ -798,6 +848,7 @@ impl RootView {
             Group::Discord => self.put_discord_back(cx),
             Group::SyncConnection => self.put_the_connection_back(cx),
             Group::SyncedSongs => self.follow_songs(resonate_core::SyncedSongs::default(), cx),
+
             Group::SyncControl => {
                 self.trust_other_devices(resonate_core::RemoteTrust::default(), cx);
                 self.let_other_devices_delete(
@@ -805,21 +856,26 @@ impl RootView {
                     cx,
                 );
             }
+
             Group::DiscordShows => self.put_discord_shows_back(cx),
             Group::SharedCatalog => self.name_the_offer(String::new(), cx),
             Group::Measurers => self.wear_the_measurers(Measurers::default(), cx),
+
             Group::Recognition => {
                 self.clear_acoustid_key(cx);
                 self.clear_audd_token(cx);
             }
+
             Group::Submitting => self.clear_listenbrainz_token(cx),
             Group::Lastfm => self.forget_the_lastfm_account(cx),
+
             Group::Listening => {
                 self.listen.update(cx, |listen, cx| {
                     listen.choose(Listening::Desktop, cx);
                     listen.listen_for(CLIP_BY_DEFAULT, cx);
                 });
             }
+
             Group::Inbox => self
                 .library
                 .update(cx, |library, cx| library.set_inbox(None, cx)),
@@ -832,28 +888,34 @@ impl RootView {
             Group::YoutubeMusic => self.forget_youtube_music(cx),
             Group::Backends => self.put_the_backends_back(cx),
             Group::RoomCorrection => self.correct_the_room(None, cx),
+
             Group::Speakers => {
                 self.set_the_speaker_angle(SpeakerAngle::STANDARD, cx);
                 self.set_the_speaker_elevation(SpeakerElevation::LEVEL, cx);
                 self.set_the_head_yaw(HeadYaw::AHEAD, cx);
             }
+
             Group::Organising => self.set_organise_as(DEFAULT_LAYOUT.to_owned(), cx),
             Group::Recompressing => self.recompress_to(defaults::RECOMPRESS_TO, cx),
             Group::WindowButtons => self.show_window_buttons(defaults::WINDOW_BUTTONS, cx),
             Group::Motion => self.reduce_motion(defaults::REDUCED_MOTION, cx),
             Group::Scrollbars => self.draw_scrollbars(defaults::SCROLLBARS, cx),
+
             Group::Language => {
                 self.speak(defaults::LANGUAGE, cx);
                 self.settle_the_region(defaults::REGION, cx);
             }
+
             Group::LiveSpectrum => self.read_the_spectrum(defaults::SPECTRAL, cx),
             Group::Tabs => self.show_tabs(defaults::TABS, cx),
+            Group::KeyBindings => self.put_every_key_back(cx),
             _ => {}
         }
 
         for key in group.keys() {
             self.forget(*key, cx);
         }
+
         cx.notify();
     }
 
@@ -1038,6 +1100,7 @@ impl RootView {
             backends_moved,
             convolving,
             speakers_moved,
+            keys_rebound: !cx.global::<ResonateApp>().keys.is_empty(),
         }
     }
 
@@ -1220,7 +1283,7 @@ impl RootView {
         let held = Rc::clone(&corner);
         let control = control.relative().child(
             canvas(
-                move |bounds, _, _| held.set(bounds.bottom_left()),
+                move |bounds, _, _| held.set(kit::foot_at_the_start(bounds)),
                 |_, (), _, _| {},
             )
             .absolute()
@@ -1293,7 +1356,7 @@ impl RootView {
             .flex()
             .flex_col()
             .gap_2()
-            .child(div().flex().child(row))
+            .child(div().flex_in_reading_order().child(row))
             .child(note(said_under(held)))
     }
 
@@ -1367,6 +1430,7 @@ pub(crate) enum Armed {
     TellTheEarlierPlays,
     AgeTheHistory(HistoryKept),
     ForgetTheFolder(PathBuf),
+    ForgetTheSetup(resonate_core::SetupName),
 }
 
 impl RootView {
@@ -1407,7 +1471,7 @@ fn reading(label: impl Into<SharedString>, value: impl Into<SharedString>) -> St
     div()
         .id(label.clone())
         .read_plainly_as(|| spoken::joined([label.as_ref(), value.as_ref()]))
-        .flex()
+        .flex_in_reading_order()
         .items_start()
         .justify_between()
         .gap_4()
@@ -1418,8 +1482,8 @@ fn reading(label: impl Into<SharedString>, value: impl Into<SharedString>) -> St
                 .min_w(px(0.0))
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::muted()))
-                .text_right()
-                .child(value),
+                .text_at_the_end()
+                .child(kit::paragraph(value)),
         )
 }
 

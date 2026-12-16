@@ -8,15 +8,19 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
+import org.resonate.android.nativecore.ServedAlbum
+import org.resonate.android.nativecore.ServedSong
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.rememberServedCover
 import org.resonate.android.ui.library.ArtistLink
 import org.resonate.android.ui.library.CollectionHeader
 import org.resonate.android.ui.library.CollectionPage
 import org.resonate.android.ui.library.EmptyCollection
+import org.resonate.android.ui.library.Loaded
 import org.resonate.android.ui.library.MenuEntry
 import org.resonate.android.ui.library.OverflowMenu
 import org.resonate.android.ui.library.Shelf
@@ -29,21 +33,50 @@ import org.resonate.android.words
 
 private const val SEED_EDGE = 96
 
+data class ServedArtistState(val artist: Screen.ServedArtist, val albums: Loaded<List<ServedAlbum>>)
+
+data class ServedAlbumState(val album: Screen.ServedAlbum, val songs: Loaded<List<ServedSong>>)
+
+interface ServedPagePresses : ServedPresses {
+    fun retryServed()
+
+    fun openAlbum(album: ServedAlbum)
+}
+
+@Composable
+private fun servedPagePresses(retry: () -> Unit): ServedPagePresses {
+    val navigator = LocalNavigator.current
+    val actions = rememberServerActions()
+    return remember(navigator, actions, retry) {
+        object : ServedPagePresses, ServedPresses by actions {
+            override fun retryServed() = retry()
+
+            override fun openAlbum(album: ServedAlbum) {
+                navigator.open(album.screen())
+            }
+        }
+    }
+}
+
 @Composable
 fun ServedArtistScreen(screen: Screen.ServedArtist) {
     val model = resonateViewModel(key = "served-artist:${screen.uri}") {
         ServedAlbumsViewModel(it, screen.uri)
     }
-    val navigator = LocalNavigator.current
-    val actions = rememberServerActions()
     val loaded by model.albums.collectAsStateWithLifecycle()
+    ServedArtistPage(ServedArtistState(screen, loaded), servedPagePresses(model.retry::again))
+}
+
+@Composable
+fun ServedArtistPage(state: ServedArtistState, presses: ServedPagePresses) {
+    val screen = state.artist
     val seed = rememberSeedOf(rememberServedCover(screen.uri, screen.cover, SEED_EDGE))
     val name = screen.name.ifBlank { stringResource(R.string.unknown_artist) }
     ArtworkTheme(seed) {
         CollectionPage(
             name,
-            loaded,
-            model.retry::again,
+            state.albums,
+            presses::retryServed,
             tag = "served-artist-page",
             actions = {
                 OverflowMenu(
@@ -53,13 +86,13 @@ fun ServedArtistScreen(screen: Screen.ServedArtist) {
                                 stringResource(R.string.server_play_next),
                                 Icons.AutoMirrored.Rounded.PlaylistPlay,
                             ) {
-                                actions.playNext(screen.uri)
+                                presses.playNext(screen.uri)
                             },
                             MenuEntry.Action(
                                 stringResource(R.string.server_add_to_queue),
                                 Icons.AutoMirrored.Rounded.QueueMusic,
                             ) {
-                                actions.addToQueue(screen.uri)
+                                presses.addToQueue(screen.uri)
                             },
                         )
                     ),
@@ -72,8 +105,8 @@ fun ServedArtistScreen(screen: Screen.ServedArtist) {
                     title = name,
                     overline = stringResource(R.string.server_artist),
                     summary = artistSummary(words(), albums),
-                    onPlay = { actions.play(screen.uri) },
-                    onShuffle = { actions.shuffle(screen.uri) },
+                    onPlay = { presses.play(screen.uri) },
+                    onShuffle = { presses.shuffle(screen.uri) },
                     playable = albums.isNotEmpty(),
                     coverShape = CircleShape,
                 ) { side ->
@@ -94,7 +127,7 @@ fun ServedArtistScreen(screen: Screen.ServedArtist) {
                 item("albums-title") { SectionHeader(stringResource(R.string.server_albums)) }
                 item("albums") {
                     Shelf(albums, key = { it.uri }) { album ->
-                        ServedAlbumCard(album, onClick = { navigator.open(album.screen()) })
+                        ServedAlbumCard(album, onClick = { presses.openAlbum(album) })
                     }
                 }
             }
@@ -107,15 +140,20 @@ fun ServedAlbumScreen(screen: Screen.ServedAlbum) {
     val model = resonateViewModel(key = "served-album:${screen.uri}") {
         ServedSongsViewModel(it, screen.uri)
     }
-    val actions = rememberServerActions()
     val loaded by model.songs.collectAsStateWithLifecycle()
+    ServedAlbumPage(ServedAlbumState(screen, loaded), servedPagePresses(model.retry::again))
+}
+
+@Composable
+fun ServedAlbumPage(state: ServedAlbumState, presses: ServedPagePresses) {
+    val screen = state.album
     val title = screen.name.ifBlank { stringResource(R.string.server_unknown_album) }
     val seed = rememberSeedOf(rememberServedCover(screen.uri, screen.cover, SEED_EDGE))
     ArtworkTheme(seed) {
         CollectionPage(
             title,
-            loaded,
-            model.retry::again,
+            state.songs,
+            presses::retryServed,
             tag = "served-album-page",
             actions = {
                 OverflowMenu(
@@ -125,13 +163,13 @@ fun ServedAlbumScreen(screen: Screen.ServedAlbum) {
                                 stringResource(R.string.server_play_next),
                                 Icons.AutoMirrored.Rounded.PlaylistPlay,
                             ) {
-                                actions.playNext(screen.uri)
+                                presses.playNext(screen.uri)
                             },
                             MenuEntry.Action(
                                 stringResource(R.string.server_add_to_queue),
                                 Icons.AutoMirrored.Rounded.QueueMusic,
                             ) {
-                                actions.addToQueue(screen.uri)
+                                presses.addToQueue(screen.uri)
                             },
                         )
                     ),
@@ -144,8 +182,8 @@ fun ServedAlbumScreen(screen: Screen.ServedAlbum) {
                     title = title,
                     overline = stringResource(R.string.server_album),
                     summary = albumSummary(words(), shown),
-                    onPlay = { actions.play(screen.uri) },
-                    onShuffle = { actions.shuffle(screen.uri) },
+                    onPlay = { presses.play(screen.uri) },
+                    onShuffle = { presses.shuffle(screen.uri) },
                     playable = shown.isNotEmpty(),
                     link = {
                         if (screen.artist.isNotBlank()) ArtistLink(screen.artist, null, null)
@@ -168,8 +206,8 @@ fun ServedAlbumScreen(screen: Screen.ServedAlbum) {
                 item("row:$index:${song.uri}") {
                     ServedSongRow(
                         song,
-                        onClick = { actions.playFrom(shown, index) },
-                        actions = actions,
+                        onClick = { presses.playFrom(shown, index) },
+                        actions = presses,
                         number = songNumber(song, index),
                     )
                 }

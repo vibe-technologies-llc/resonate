@@ -1,6 +1,6 @@
 {
  "actions": {
-  "PlayFavouritesIntent": {
+  "AddToQueueIntent": {
    "assistantDefinedSchemaTraits": [],
    "assistantDefinedSchemas": [],
    "authenticationPolicy": 0,
@@ -12,75 +12,19 @@
    "descriptionMetadata": {
     "descriptionText": {
      "alternatives": [],
-     "key": "Plays the songs you marked as favourites."
+     "key": "Adds music from the person's own library to the end of Resonate's queue, keeping what plays now; when nothing is queued it starts playing instead."
     },
     "searchKeywords": []
    },
    "effectiveBundleIdentifiers": [],
-   "fullyQualifiedTypeName": "Resonate.PlayFavouritesIntent",
-   "identifier": "PlayFavouritesIntent",
+   "fullyQualifiedTypeName": "Resonate.AddToQueueIntent",
+   "identifier": "AddToQueueIntent",
    "isAuthPolExplicit": false,
    "isDiscoverable": true,
-   "mangledTypeName": "8Resonate20PlayFavouritesIntentV",
+   "mangledTypeName": "8Resonate16AddToQueueIntentV",
    "mangledTypeNameByBundleIdentifier": {},
    "mangledTypeNameByBundleIdentifierV2": {},
-   "mangledTypeNameV2": "8Resonate20PlayFavouritesIntentV",
-   "openAppWhenRun": false,
-   "outputFlags": 4,
-   "parameters": [],
-   "presentationStyle": 0,
-   "requiredCapabilities": [],
-   "supportedModes": 1,
-   "systemProtocolMetadata": [
-    "com.apple.link.systemProtocol.AudioStarting",
-    {
-     "empty": {}
-    }
-   ],
-   "systemProtocolMetadataV2": [
-    "com.apple.link.systemProtocol.AudioStarting",
-    {
-     "empty": {}
-    }
-   ],
-   "systemProtocols": [
-    "com.apple.link.systemProtocol.AudioStarting"
-   ],
-   "title": {
-    "alternatives": [],
-    "key": "Play Favourites"
-   },
-   "typeSpecificMetadata": [],
-   "visibilityMetadata": {
-    "assistantOnly": false,
-    "isDiscoverable": true
-   }
-  },
-  "PlayFromLibraryIntent": {
-   "assistantDefinedSchemaTraits": [],
-   "assistantDefinedSchemas": [],
-   "authenticationPolicy": 0,
-   "availabilityAnnotations": {
-    "LNPlatformNameWildcard": {
-     "introducedVersion": "*"
-    }
-   },
-   "descriptionMetadata": {
-    "descriptionText": {
-     "alternatives": [],
-     "key": "Plays a playlist, artist, album or songs from your library that match what you ask for."
-    },
-    "searchKeywords": []
-   },
-   "effectiveBundleIdentifiers": [],
-   "fullyQualifiedTypeName": "Resonate.PlayFromLibraryIntent",
-   "identifier": "PlayFromLibraryIntent",
-   "isAuthPolExplicit": false,
-   "isDiscoverable": true,
-   "mangledTypeName": "8Resonate21PlayFromLibraryIntentV",
-   "mangledTypeNameByBundleIdentifier": {},
-   "mangledTypeNameByBundleIdentifierV2": {},
-   "mangledTypeNameV2": "8Resonate21PlayFromLibraryIntentV",
+   "mangledTypeNameV2": "8Resonate16AddToQueueIntentV",
    "openAppWhenRun": false,
    "outputFlags": 4,
    "parameters": [
@@ -91,6 +35,10 @@
      "isInput": false,
      "isOptional": false,
      "name": "music",
+     "parameterDescription": {
+      "alternatives": [],
+      "key": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+     },
      "resolvableInputTypes": [
       {
        "kindValue": 0,
@@ -151,20 +99,408 @@
     "com.apple.link.systemProtocol.AudioStarting",
     {
      "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
     }
    ],
    "systemProtocolMetadataV2": [
     "com.apple.link.systemProtocol.AudioStarting",
     {
      "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
     }
    ],
    "systemProtocols": [
-    "com.apple.link.systemProtocol.AudioStarting"
+    "com.apple.link.systemProtocol.AudioStarting",
+    "com.apple.link.systemProtocol.ToolIntent"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Add to Queue"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "NowPlayingIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Tells which song Resonate is playing or paused on, with its artist and album, or that nothing is playing."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "Resonate.NowPlayingIntent",
+   "identifier": "NowPlayingIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "8Resonate16NowPlayingIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "8Resonate16NowPlayingIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.ToolIntent"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "What's Playing"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlayFavouritesIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays the songs the person marked as favourites in Resonate, replacing what is queued."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "Resonate.PlayFavouritesIntent",
+   "identifier": "PlayFavouritesIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "8Resonate20PlayFavouritesIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "8Resonate20PlayFavouritesIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    "com.apple.link.systemProtocol.ToolIntent"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Play Favourites"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlayFromLibraryIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays music from the person's own library in Resonate, replacing what is queued: a playlist, an artist, an album or songs that match what they asked for."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "Resonate.PlayFromLibraryIntent",
+   "identifier": "PlayFromLibraryIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "8Resonate21PlayFromLibraryIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "8Resonate21PlayFromLibraryIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "music",
+     "parameterDescription": {
+      "alternatives": [],
+      "key": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+     },
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "array": {
+         "wrapper": {
+          "capabilities": 3,
+          "memberValueType": {
+           "primitive": {
+            "wrapper": {
+             "typeIdentifier": 2
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 0
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 2
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "Music"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 0
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    "com.apple.link.systemProtocol.ToolIntent"
    ],
    "title": {
     "alternatives": [],
     "key": "Play from Your Library"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlayNextIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Puts music from the person's own library right after the song playing now in Resonate, keeping the rest of the queue; when nothing is queued it starts playing instead."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "Resonate.PlayNextIntent",
+   "identifier": "PlayNextIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "8Resonate14PlayNextIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "8Resonate14PlayNextIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "music",
+     "parameterDescription": {
+      "alternatives": [],
+      "key": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+     },
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "array": {
+         "wrapper": {
+          "capabilities": 3,
+          "memberValueType": {
+           "primitive": {
+            "wrapper": {
+             "typeIdentifier": 2
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 0
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 2
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "Music"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 0
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    "com.apple.link.systemProtocol.ToolIntent"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Play Next"
    },
    "typeSpecificMetadata": [],
    "visibilityMetadata": {
@@ -184,7 +520,7 @@
    "descriptionMetadata": {
     "descriptionText": {
      "alternatives": [],
-     "key": "Carries on with what was playing, or shuffles your library when nothing was."
+     "key": "Starts music playing in Resonate: carries on with the song that was playing, or shuffles every song in the person's library when nothing was."
     },
     "searchKeywords": []
    },
@@ -207,20 +543,149 @@
     "com.apple.link.systemProtocol.AudioStarting",
     {
      "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
     }
    ],
    "systemProtocolMetadataV2": [
     "com.apple.link.systemProtocol.AudioStarting",
     {
      "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
     }
    ],
    "systemProtocols": [
-    "com.apple.link.systemProtocol.AudioStarting"
+    "com.apple.link.systemProtocol.AudioStarting",
+    "com.apple.link.systemProtocol.ToolIntent"
    ],
    "title": {
     "alternatives": [],
     "key": "Play"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "SearchLibraryIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Looks through the person's own music library in Resonate without playing anything, and names the playlists, artists, albums and songs that match."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "Resonate.SearchLibraryIntent",
+   "identifier": "SearchLibraryIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "8Resonate19SearchLibraryIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "8Resonate19SearchLibraryIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "query",
+     "parameterDescription": {
+      "alternatives": [],
+      "key": "Words to look for in the person's library: part of a song title, an artist's name, an album title or a playlist name."
+     },
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "array": {
+         "wrapper": {
+          "capabilities": 3,
+          "memberValueType": {
+           "primitive": {
+            "wrapper": {
+             "typeIdentifier": 2
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 0
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 2
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "Search"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 0
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.ToolIntent"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Search Your Library"
    },
    "typeSpecificMetadata": [],
    "visibilityMetadata": {
@@ -240,7 +705,7 @@
    "descriptionMetadata": {
     "descriptionText": {
      "alternatives": [],
-     "key": "Shuffles every song in your library."
+     "key": "Shuffles every song in the person's library in Resonate, replacing what is queued."
     },
     "searchKeywords": []
    },
@@ -263,16 +728,25 @@
     "com.apple.link.systemProtocol.AudioStarting",
     {
      "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
     }
    ],
    "systemProtocolMetadataV2": [
     "com.apple.link.systemProtocol.AudioStarting",
     {
      "empty": {}
+    },
+    "com.apple.link.systemProtocol.ToolIntent",
+    {
+     "empty": {}
     }
    ],
    "systemProtocols": [
-    "com.apple.link.systemProtocol.AudioStarting"
+    "com.apple.link.systemProtocol.AudioStarting",
+    "com.apple.link.systemProtocol.ToolIntent"
    ],
    "title": {
     "alternatives": [],
@@ -413,13 +887,113 @@
     "key": "Favourites"
    },
    "systemImageName": "heart.fill"
+  },
+  {
+   "actionIdentifier": "AddToQueueIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Add to the queue in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Queue a song in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Queue an album in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Add to Queue"
+   },
+   "systemImageName": "text.append"
+  },
+  {
+   "actionIdentifier": "PlayNextIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Play next in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play a song next in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Play Next"
+   },
+   "systemImageName": "text.insert"
+  },
+  {
+   "actionIdentifier": "NowPlayingIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "What's playing in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "What song is playing in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "What am I listening to in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "What's Playing"
+   },
+   "systemImageName": "music.note"
+  },
+  {
+   "actionIdentifier": "SearchLibraryIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Search ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Search my library in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Search Library"
+   },
+   "systemImageName": "magnifyingglass"
   }
  ],
  "entities": {},
  "enums": [],
  "generator": {
   "name": "xcode-tools",
-  "version": "27A266a"
+  "version": "27C47"
  },
  "negativePhrases": [],
  "queries": {},

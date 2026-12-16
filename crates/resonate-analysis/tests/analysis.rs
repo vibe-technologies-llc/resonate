@@ -36,12 +36,12 @@ const UNKNOWN_LENGTH: [u8; 4] = u32::MAX.to_le_bytes();
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
-struct Tree {
+pub(crate) struct Tree {
     root: PathBuf,
 }
 
 impl Tree {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let root = env::temp_dir().join(format!(
             "resonate-analysis-{}-{}",
             process::id(),
@@ -52,7 +52,7 @@ impl Tree {
         Self { root }
     }
 
-    fn wave(&self, name: &str, rate: u32, bits: u16, samples: &[i32]) -> MediaLocation {
+    pub(crate) fn wave(&self, name: &str, rate: u32, bits: u16, samples: &[i32]) -> MediaLocation {
         let path = self.root.join(name);
 
         fs::write(&path, wave(rate, bits, samples)).expect("a written fixture");
@@ -127,6 +127,7 @@ fn noise_up_to(rate: u32, ceiling_hz: f32) -> Vec<f32> {
         if hz > ceiling_hz {
             break;
         }
+
         state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
 
         let phase = (state >> 8) as f32 / (1 << 24) as f32 * std::f32::consts::TAU;
@@ -135,6 +136,7 @@ fn noise_up_to(rate: u32, ceiling_hz: f32) -> Vec<f32> {
         spectrum[bin] = Complex::from_polar(size, phase);
         spectrum[PERIOD - bin] = spectrum[bin].conj();
     }
+
     FftPlanner::new()
         .plan_fft_inverse(PERIOD)
         .process(&mut spectrum);
@@ -498,6 +500,7 @@ impl Coded {
         let step = (quarter_steps / 4.0).exp2() * AAC_STEP;
         match self {
             Self::Losslessly => wandering.laplacian() * step,
+
             Self::OnAacSteps => {
                 let level = wandering.laplacian().round();
                 level.signum() * level.abs().powf(4.0 / 3.0) * step
@@ -531,10 +534,13 @@ fn aac_lane(rate: u32, wall_hz: u32, coded: Coded, seed: u64) -> Vec<f64> {
 
     for frame in 0..frames {
         held.fill(Complex::default());
+
         for (line, turn) in turned_in.iter().enumerate().take(lines) {
             held[line] = turn * coded.coefficient(&mut wandering, line);
         }
+
         inverse.process(&mut held);
+
         for (nth, sample) in lane[frame * AAC_HOP..frame * AAC_HOP + span]
             .iter_mut()
             .enumerate()
@@ -630,6 +636,7 @@ fn lone_walls_are_suspect_and_walls_on_a_codecs_steps_are_fake_at(rate: u32) {
                     "{rate} Hz, {wall_hz} Hz: {judgement:?}"
                 );
             }
+
             Coded::OnAacSteps => {
                 assert_eq!(
                     judgement.verdict,
@@ -829,9 +836,11 @@ fn peak_through_the_chain_on_one_thread(
                 convolver.process(&widened, &mut corrected);
                 equalise(&corrected, &mut meter);
             }
+
             None => equalise(&widened, &mut meter),
         }
     }
+
     if let Some(convolver) = convolver.as_mut() {
         loop {
             let mut corrected = vec![0.0; FRAMES_AT_A_TIME * 2];
@@ -841,6 +850,7 @@ fn peak_through_the_chain_on_one_thread(
             if flushed == 0 {
                 break;
             }
+
             corrected.truncate(flushed * 2);
             equalise(&corrected, &mut meter);
         }
@@ -1141,6 +1151,7 @@ fn noise_between_fades() -> Vec<i32> {
     for frame in 0..frames {
         let seconds = frame as f64 / f64::from(RATE);
         let envelope = faded(seconds).min(faded(SECONDS as f64 - seconds));
+
         for sample in &mut samples[frame * 2..frame * 2 + 2] {
             *sample = (f64::from(*sample) * envelope) as i32;
         }
@@ -1327,6 +1338,7 @@ fn the_bound_holds_over_what_the_decode_measures_whatever_the_curve_and_where_th
 
     for (song, location) in &songs {
         let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+
         for ((curve, profile), gains) in curves.iter().zip(&bounds) {
             let decoded = peak_db_through(profile, location);
             let bounded = decibels_of_the_bound(gains, &studied);
@@ -1495,6 +1507,7 @@ fn the_bound_still_holds_over_what_the_decode_measures_with_a_correction_in_the_
 
     for (song, location) in &songs {
         let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+
         for (correction, curve, applied, gains) in &chains {
             let decoded = peak_db_through_chain(applied, location);
             let bounded = decibels_of_the_bound(gains, &studied);
@@ -1509,9 +1522,7 @@ fn the_bound_still_holds_over_what_the_decode_measures_with_a_correction_in_the_
 
 const ADVERSARY_FRAMES: usize = 2 * RATE as usize;
 
-const CLICK_UNDONE: &str = "a click undone by the turning chain";
-
-const TURNING_CHAIN: &str = "the turning chain";
+const CHIRPS_A_SWEEP_APART: f64 = 4.0;
 
 fn stereo_of(samples: impl Iterator<Item = f64>) -> Vec<i32> {
     samples
@@ -1556,10 +1567,9 @@ fn noise_clipped_as_a_loud_master_is() -> Vec<i32> {
     }))
 }
 
-fn chirps(from_hz: f64, to_hz: f64) -> Vec<i32> {
-    let sweep = 0.05;
+fn chirps(from_hz: f64, to_hz: f64, sweep: f64) -> Vec<i32> {
     stereo_of((0..ADVERSARY_FRAMES).map(|frame| {
-        let seconds = (frame as f64 / f64::from(RATE)) % 0.2;
+        let seconds = (frame as f64 / f64::from(RATE)) % (CHIRPS_A_SWEEP_APART * sweep);
 
         if seconds >= sweep {
             return 0.0;
@@ -1588,22 +1598,12 @@ fn turning_chain() -> Vec<(BandKind, f64, f64, f64)> {
         .collect()
 }
 
-fn a_click_undone_by(profile: &Arc<Profile>) -> Vec<i32> {
+fn a_click_undone_by(applied: &Applied) -> Vec<i32> {
     let frames = RATE as usize / 2;
-    let mut response = vec![0.0_f64; frames];
-
-    response[0] = 1.0;
-    for biquad in profile.designed(SampleRate::HZ_44100) {
-        let (mut first, mut second) = (0.0, 0.0);
-        for sample in &mut response {
-            let input = *sample;
-            let output = biquad.b0 * input + first;
-
-            first = biquad.b1 * input - biquad.a1 * output + second;
-            second = biquad.b2 * input - biquad.a2 * output;
-            *sample = output;
-        }
-    }
+    let responses = applied
+        .impulse_responses(frames, SampleRate::HZ_44100)
+        .expect("the chain's response");
+    let response = &responses[0];
 
     let loudest = response
         .iter()
@@ -1615,6 +1615,13 @@ fn a_click_undone_by(profile: &Arc<Profile>) -> Vec<i32> {
             .chain(std::iter::repeat_n(&0.0, frames))
             .map(|tap| tap / loudest * 0.9),
     )
+}
+
+fn two_narrow_all_passes() -> Vec<(BandKind, f64, f64, f64)> {
+    vec![
+        (BandKind::AllPass, 300.0, 0.0, 4.0),
+        (BandKind::AllPass, 3_000.0, 0.0, 4.0),
+    ]
 }
 
 #[test]
@@ -1635,11 +1642,19 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
         ),
         (
             "a rising chirp",
-            tree.wave("rising.wav", RATE, 16, &chirps(40.0, 18_000.0)),
+            tree.wave("rising.wav", RATE, 16, &chirps(40.0, 18_000.0, 0.05)),
         ),
         (
             "a falling chirp",
-            tree.wave("falling.wav", RATE, 16, &chirps(18_000.0, 40.0)),
+            tree.wave("falling.wav", RATE, 16, &chirps(18_000.0, 40.0, 0.05)),
+        ),
+        (
+            "a riser",
+            tree.wave("riser.wav", RATE, 16, &chirps(40.0, 18_000.0, 0.15)),
+        ),
+        (
+            "a kick's sweep",
+            tree.wave("kick.wav", RATE, 16, &chirps(400.0, 40.0, 0.05)),
         ),
         (
             "tones squared off",
@@ -1647,12 +1662,28 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
         ),
         ("clicks", tree.wave("clicks.wav", RATE, 16, &clicks())),
         (
-            CLICK_UNDONE,
-            tree.wave("undone.wav", RATE, 16, &a_click_undone_by(&turning)),
+            "a click undone by the turning chain",
+            tree.wave(
+                "undone.wav",
+                RATE,
+                16,
+                &a_click_undone_by(&Applied::from(Arc::clone(&turning))),
+            ),
         ),
     ];
     let curves = [
-        (TURNING_CHAIN, Arc::clone(&turning)),
+        ("the turning chain", Arc::clone(&turning)),
+        ("two narrow all-passes", shaped(&two_narrow_all_passes())),
+        (
+            "two narrow all-passes beside a bell",
+            shaped(
+                &[
+                    two_narrow_all_passes(),
+                    vec![(BandKind::Peaking, 300.0, 4.0, 1.0)],
+                ]
+                .concat(),
+            ),
+        ),
         ("no curve", shaped(&[])),
         (
             "a shelf at 1 kHz",
@@ -1706,11 +1737,8 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
 
     for (song, location) in &songs {
         let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
-        for ((curve, profile), gains) in curves.iter().zip(&bounds) {
-            if *song == CLICK_UNDONE && *curve == TURNING_CHAIN {
-                continue;
-            }
 
+        for ((curve, profile), gains) in curves.iter().zip(&bounds) {
             let bounded = decibels_of_the_bound(gains, &studied);
             let decoded = peak_db_through(profile, location);
 
@@ -1719,6 +1747,55 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
                 "{song} under {curve}: {bounded} under {decoded}"
             );
         }
+    }
+}
+
+#[test]
+fn a_song_built_to_undo_its_chain_is_bounded_over_what_the_chain_makes_of_it() {
+    let tree = Tree::new();
+    let dispersive = corrections()
+        .into_iter()
+        .find(|(name, _)| *name == "a dispersive burst")
+        .map(|(_, impulse)| impulse)
+        .expect("a dispersive burst");
+    let chains = [
+        ("the turning chain", Applied::from(shaped(&turning_chain()))),
+        (
+            "four all-passes of Q 2",
+            Applied::from(shaped(&[
+                (BandKind::AllPass, 100.0, 0.0, 2.0),
+                (BandKind::AllPass, 400.0, 0.0, 2.0),
+                (BandKind::AllPass, 1_600.0, 0.0, 2.0),
+                (BandKind::AllPass, 6_400.0, 0.0, 2.0),
+            ])),
+        ),
+        (
+            "a dispersive burst",
+            Applied::from(Arc::new(Profile::flat())).corrected_by(Some(Arc::clone(&dispersive))),
+        ),
+        (
+            "a bass boost under a dispersive burst",
+            Applied::from(boosting_the_bass()).corrected_by(Some(dispersive)),
+        ),
+    ];
+
+    for (index, (chain, applied)) in chains.iter().enumerate() {
+        let location = tree.wave(
+            &format!("undone-{index}.wav"),
+            RATE,
+            16,
+            &a_click_undone_by(applied),
+        );
+        let studied =
+            study(&Sources::local(), &location, None, &Watch::default()).expect("a study");
+
+        let bounded = decibels_of_the_bound(&bounded_under(applied), &studied);
+        let decoded = peak_db_through_chain(applied, &location);
+
+        assert!(
+            bounded >= decoded - 0.02,
+            "{chain}: {bounded} under {decoded}"
+        );
     }
 }
 
@@ -1917,6 +1994,7 @@ fn a_long_reverberant_tail(level: f64) -> Vec<f64> {
     let mut taps = vec![0.0; TAIL_FROM + TAIL_TAPS];
 
     taps[0] = 1.0;
+
     for tap in &mut taps[TAIL_FROM..] {
         seed ^= seed << 13;
         seed ^= seed >> 7;
@@ -1933,6 +2011,7 @@ fn loudest_tooth_of(taps: &[f64], from_hz: f64, to_hz: f64) -> f64 {
     for (into, tap) in spectrum.iter_mut().zip(taps.iter().skip(TAIL_FROM)) {
         *into = Complex::new(*tap, 0.0);
     }
+
     FftPlanner::new()
         .plan_fft_forward(size)
         .process(&mut spectrum);
@@ -1950,6 +2029,7 @@ fn loudest_tooth_of(taps: &[f64], from_hz: f64, to_hz: f64) -> f64 {
 #[test]
 fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_it() {
     let tree = Tree::new();
+
     for level in [0.003, 0.006] {
         let taps = a_long_reverberant_tail(level);
         let reverberant =
@@ -1957,6 +2037,7 @@ fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_
         let applied =
             Applied::from(Arc::new(Profile::flat())).corrected_by(Some(Arc::clone(&reverberant)));
         let gains = bounded_under(&applied);
+
         for (from_hz, to_hz) in [(900.0, 1_100.0), (3_000.0, 3_300.0), (7_000.0, 7_600.0)] {
             let hertz = loudest_tooth_of(&taps, from_hz, to_hz);
             let sounded = tree.wave(&format!("{level}-{hertz}.wav"), RATE, 16, &tone(hertz, 0.3));
@@ -1976,4 +2057,193 @@ fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_
             );
         }
     }
+}
+
+const PAST_NEAR_WINDOW: usize = RATE as usize / 5 + 1;
+const ROOM_MODE_HZ: f64 = 83.0;
+const LONG_ROOM_SECONDS: usize = 10;
+const FULL_SCALE_PCM: i32 = i16::MAX as i32;
+const STEREO_SILENCE_SAMPLES: usize = RATE as usize / 2;
+
+fn ten_second_room_taps() -> Vec<f64> {
+    let mut seed = 0x7a11_u32;
+
+    (0..RATE as usize * LONG_ROOM_SECONDS)
+        .map(|frame| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+
+            let white = f64::from(seed >> 8) / f64::from(1_u32 << 24) - 0.5;
+            let seconds = frame as f64 / f64::from(RATE);
+            let direct = if frame == 0 { 0.8 } else { 0.0 };
+            direct + white * 0.05 * (-seconds * 1.5).exp()
+        })
+        .collect()
+}
+
+fn damped_room_mode() -> Vec<f64> {
+    let mut taps: Vec<_> = (0..3 * RATE as usize)
+        .map(|frame| {
+            let seconds = frame as f64 / f64::from(RATE);
+            let phase = std::f64::consts::TAU * ROOM_MODE_HZ * seconds;
+            0.00012 * phase.sin() * (-seconds * 3.0).exp()
+        })
+        .collect();
+
+    taps[0] = 0.8;
+    taps
+}
+
+fn reverse_sign_song(response: &[f64], from: usize) -> Vec<i32> {
+    response
+        .iter()
+        .enumerate()
+        .rev()
+        .flat_map(|(lag, tap)| {
+            let sample = if lag < from || *tap == 0.0 {
+                0
+            } else {
+                (tap.signum() as i32) * FULL_SCALE_PCM
+            };
+            [sample, sample]
+        })
+        .chain(std::iter::repeat_n(0, STEREO_SILENCE_SAMPLES))
+        .collect()
+}
+
+fn damped_diffuse_tail() -> Vec<f64> {
+    let mut taps = a_long_reverberant_tail(0.0012);
+
+    for (lag, tap) in taps[TAIL_FROM..].iter_mut().enumerate() {
+        *tap *= (-1.5 * lag as f64 / f64::from(RATE)).exp();
+    }
+    taps
+}
+
+fn corrected_room(profile: Arc<Profile>, taps: Vec<f64>) -> Applied {
+    let correction = Impulse::new(SampleRate::HZ_44100, vec![taps]).expect("an impulse");
+    Applied::from(profile).corrected_by(Some(Arc::new(correction)))
+}
+
+fn bound_and_decode(applied: &Applied, gains: &BandGains, location: &MediaLocation) -> (f64, f64) {
+    let figures =
+        band_figures(&Sources::local(), location, None, &Watch::default()).expect("band figures");
+    let bounded = 20.0 * gains.bound(&figures.peaks).log10();
+    (bounded, peak_db_through_chain(applied, location))
+}
+
+fn assert_decode_margin(location: &MediaLocation, bounded: f64, decoded: f64, margin: f64) {
+    const MARGIN_TOLERANCE_DB: f64 = 0.1;
+
+    assert!(
+        (decoded - bounded - margin).abs() < MARGIN_TOLERANCE_DB,
+        "{location}: decoded {decoded:.2} dBTP, bound {bounded:.2} dBTP, expected decode minus bound {margin:+.2} dB"
+    );
+}
+
+#[test]
+fn reverse_sign_songs_exceed_the_bound_through_long_room_responses() {
+    let tree = Tree::new();
+    let rooms = [
+        (
+            "ten-second-room-with-smile",
+            octaves([6.0, 5.0, 3.0, 1.0, -1.0, -1.0, 1.0, 3.0, 5.0, 6.0]),
+            ten_second_room_taps(),
+            [13.74, 11.11],
+        ),
+        (
+            "damped-diffuse-tail",
+            Arc::new(Profile::flat()),
+            damped_diffuse_tail(),
+            [9.84, 8.87],
+        ),
+        (
+            "damped-room-mode",
+            Arc::new(Profile::flat()),
+            damped_room_mode(),
+            [0.26, 0.26],
+        ),
+    ];
+
+    for (room, profile, taps, margins) in rooms {
+        let frames = taps.len();
+        let applied = corrected_room(profile, taps);
+        let gains = bounded_under(&applied);
+
+        let responses = applied
+            .impulse_responses(frames, SampleRate::HZ_44100)
+            .expect("a response");
+        let response = &responses[0];
+
+        for ((song, from), margin) in [("whole", 0), ("tail", PAST_NEAR_WINDOW)]
+            .into_iter()
+            .zip(margins)
+        {
+            let location = tree.wave(
+                &format!("{room}-{song}.wav"),
+                RATE,
+                16,
+                &reverse_sign_song(response, from),
+            );
+            let (bounded, decoded) = bound_and_decode(&applied, &gains, &location);
+            let aligned: f64 = response[from..].iter().map(|tap| tap.abs()).sum();
+            let aligned_db = 20.0 * (aligned * f64::from(FULL_SCALE_PCM) / 32_768.0).log10();
+
+            assert!(
+                decoded >= aligned_db - 0.02,
+                "{location}: {decoded} under aligned peak {aligned_db}"
+            );
+
+            assert_decode_margin(&location, bounded, decoded, margin);
+        }
+    }
+}
+
+#[test]
+fn a_matched_noise_burst_exceeds_the_bound_through_a_quiet_diffuse_tail() {
+    let tree = Tree::new();
+    let profile = Arc::new(Profile::flat());
+    let taps = damped_diffuse_tail();
+    let tail = &taps[PAST_NEAR_WINDOW..];
+    let loudest = tail.iter().fold(0.0_f64, |peak, tap| peak.max(tap.abs()));
+    let scale = 0.5 / loudest;
+
+    let samples: Vec<_> = tail
+        .iter()
+        .rev()
+        .flat_map(|tap| {
+            let sample = (tap * scale * f64::from(FULL_SCALE_PCM)).round() as i32;
+            [sample, sample]
+        })
+        .chain(std::iter::repeat_n(0, STEREO_SILENCE_SAMPLES))
+        .collect();
+    let aligned = scale * tail.iter().map(|tap| tap * tap).sum::<f64>();
+    let aligned_db = 20.0 * aligned.log10();
+    let location = tree.wave("matched-diffuse-tail.wav", RATE, 16, &samples);
+    let dry = peak_db_through(&profile, &location);
+    let applied = corrected_room(profile, taps);
+
+    let (bounded, decoded) = bound_and_decode(&applied, &bounded_under(&applied), &location);
+
+    assert!(dry < 0.0, "{dry} dBTP before correction");
+    assert!(
+        (decoded - aligned_db).abs() < 0.02,
+        "{decoded} against aligned peak {aligned_db}"
+    );
+    assert!(
+        bounded < 0.0 && decoded > 0.0,
+        "{bounded} dBTP bounded, {decoded} dBTP decoded"
+    );
+
+    assert_decode_margin(&location, bounded, decoded, 3.81);
+}
+
+#[test]
+fn a_sustained_tone_at_the_room_mode_stays_under_the_bound() {
+    let tree = Tree::new();
+    let location = tree.wave("room-mode-tone.wav", RATE, 16, &tone(ROOM_MODE_HZ, 1.0));
+    let applied = corrected_room(Arc::new(Profile::flat()), damped_room_mode());
+
+    let (bounded, decoded) = bound_and_decode(&applied, &bounded_under(&applied), &location);
+
+    assert_decode_margin(&location, bounded, decoded, -2.56);
 }

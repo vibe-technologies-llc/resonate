@@ -40,8 +40,10 @@ pub fn read(text: &str, beside: &Path, hosts: &ShareHosts) -> Sheet {
             if !value.is_empty() {
                 sheet.declared = Some(value.to_owned());
             }
+
             continue;
         }
+
         if key.eq_ignore_ascii_case(COUNT_KEY) {
             sheet.promised = value.parse().ok();
             continue;
@@ -88,6 +90,7 @@ pub fn write(name: &str, rows: &[SheetRow<'_>], beside: &Path) -> Result<String>
                 .map_or_else(|| UNKNOWN_LENGTH.to_owned(), |seconds| seconds.to_string())
         ));
     }
+
     text.push_str(&format!(
         "{COUNT_KEY}={written}\n{VERSION_KEY}={PLS_VERSION}\n"
     ));

@@ -126,6 +126,10 @@ public struct AccountStore: Sendable {
 
     private static let providerAccountsKey = "download-accounts"
     private static let switchedOffKey = "download-providers-off"
+    static let accountSecrets = [
+        providerAccountsKey, "listenbrainz", "lastfm-key", "lastfm-secret", "lastfm-session", "spotify-client-id",
+        "spotify-refresh-token", "acoustid-key", "audd-token",
+    ]
 
     private let secrets: any Secrets
     private let plainSuite: String
@@ -163,6 +167,10 @@ public struct AccountStore: Sendable {
     private func decoded(_ kept: String) -> [DownloadAccount] {
         let accounts = try? JSONDecoder().decode([KeptProviderAccount].self, from: Data(kept.utf8))
         return accounts?.compactMap(\.account) ?? []
+    }
+
+    public func holdsAnAccount() throws -> Bool {
+        try Self.accountSecrets.contains { try !secrets.read($0).isEmpty }
     }
 
     public func readScrobbling() throws -> ScrobbleAccount {

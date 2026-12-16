@@ -216,6 +216,7 @@ mod tests {
                 "{at} Hz read back as {read}"
             );
         }
+
         for level in [-15.0, -6.0, -0.5, 0.0, 3.2, 15.0] {
             let read = plot.decibels_at(plot.y_of(level));
 
@@ -237,6 +238,7 @@ mod tests {
     fn the_width_is_read_backwards_the_way_the_sweep_lays_it_out() {
         let plot = plot();
         let columns: Vec<f64> = resonate_core::eq::sweep(7).collect();
+
         for (at, hertz) in columns.iter().enumerate() {
             let x = 40.0 + WIDE * at as f32 / 6.0;
             let read = plot.hertz_at(x);

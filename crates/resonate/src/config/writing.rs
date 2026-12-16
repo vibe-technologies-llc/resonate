@@ -97,10 +97,40 @@ impl Editing<'_> {
 
         match table.get_mut(entry) {
             Some(held) => replaced_in_place(held, value.into()),
+
             None => {
                 table.insert(entry, toml_edit::value(value));
             }
         }
+
+        self.changed = true;
+        Ok(())
+    }
+
+    #[cfg(feature = "ui")]
+    pub fn put_in_table(
+        &mut self,
+        key: ConfigKey,
+        entry: &str,
+        table: Option<Table>,
+    ) -> Result<()> {
+        let Some(table) = table else {
+            self.clear_in_table(key, entry);
+            return Ok(());
+        };
+        let held = self.document.entry(key.as_str()).or_insert_with(|| {
+            let mut fresh = Table::new();
+
+            fresh.set_implicit(true);
+            Item::Table(fresh)
+        });
+        let parent = held.as_table_mut().ok_or_else(|| Error::ConfigType {
+            path: self.target.to_path_buf(),
+            key,
+            expected: ValueKind::Table,
+        })?;
+
+        parent.insert(entry, Item::Table(table));
         self.changed = true;
         Ok(())
     }
@@ -117,9 +147,11 @@ impl Editing<'_> {
         if table.remove(entry).is_none() {
             return;
         }
+
         if table.is_empty() {
             self.document.remove(key.as_str());
         }
+
         self.changed = true;
     }
 }
@@ -128,6 +160,7 @@ fn replaced_in_place(held: &mut Item, value: toml_edit::Value) {
     let decor = held.as_value().map(|was| was.decor().clone());
 
     *held = toml_edit::value(value);
+
     if let (Some(decor), Some(now)) = (decor, held.as_value_mut()) {
         *now.decor_mut() = decor;
     }
@@ -184,6 +217,7 @@ pub fn edit(path: &Path, edits: impl FnOnce(&mut Editing<'_>) -> Result<()>) -> 
     };
 
     edits(&mut editing)?;
+
     if !editing.changed {
         return Ok(());
     }
@@ -246,11 +280,13 @@ fn sweep_what_writers_left(target: &Path, folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let left = entry
             .file_name()
             .to_str()
             .is_some_and(|name| left_by_a_writer(name, named));
+
         if left && let Err(error) = fs::remove_file(entry.path()) {
             tracing::debug!(%error, path = %entry.path().display(), "what a writer left could not be swept");
         }

@@ -197,6 +197,7 @@ impl Reachable {
         match self {
             Self::Subsonic(login) => endpoint(&login.url),
             Self::Jellyfin(login) => endpoint(&login.url),
+
             Self::HifiApi(Hosting::Custom(url)) | Self::Monochrome(Hosting::Custom(url)) => {
                 endpoint(url)
             }
@@ -242,10 +243,10 @@ impl Reachable {
 
     const fn rank(&self) -> u8 {
         match self {
-            Self::Subsonic(_) => 0,
-            Self::Jellyfin(_) => 1,
-            Self::Tidal(_) => 2,
-            Self::Resonate(_) => 3,
+            Self::Resonate(_) => 0,
+            Self::Subsonic(_) => 1,
+            Self::Jellyfin(_) => 2,
+            Self::Tidal(_) => 3,
             Self::HifiApi(_) => 4,
             Self::Monochrome(_) => 5,
             Self::YoutubeMusic(_) => 6,
@@ -313,6 +314,7 @@ impl ServiceAccount {
                 .map(Reachable::Monochrome)
                 .into_iter()
                 .collect(),
+
             Self::YoutubeMusic { cookies, program } => {
                 vec![Reachable::YoutubeMusic(YoutubeMusicLogin {
                     cookies: cookies.trim().to_owned(),
@@ -400,6 +402,7 @@ where
             }
         }
     }
+
     planned.sort_by_key(|(_, service)| service.rank());
     planned
 }
@@ -547,10 +550,10 @@ mod tests {
 
         assert_eq!(
             schemes(&planned),
-            ["subsonic", "tidal", "resonate", "hifi-api", "monochrome"]
+            ["resonate", "subsonic", "tidal", "hifi-api", "monochrome"]
         );
         assert_eq!(
-            planned[0],
+            planned[1],
             Reachable::Subsonic(SubsonicLogin {
                 url: "https://music.home.arpa".to_owned(),
                 user: "ada".to_owned(),

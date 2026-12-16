@@ -167,6 +167,7 @@ fn the_installer_writes_the_current_users_registry_and_removes_what_it_wrote() {
     assert!(holds_the_line(&script, "PrivilegesRequired=lowest"));
     assert!(!script.contains("PrivilegesRequiredOverridesAllowed"));
     assert!(holds_the_line(&script, "ChangesAssociations=yes"));
+
     for line in registry_lines(&script) {
         let key = field(line, "Subkey").expect("a subkey");
         let beneath_a_key_that_goes = key.starts_with("Software\\Classes\\{#ProgramId}")
@@ -269,6 +270,7 @@ fn the_icon_holds_the_sizes_windows_asks_for_as_png_of_those_sides() {
     for side in ICON_SIDES_REQUIRED {
         assert!(images.iter().any(|(held, _)| *held == side), "no {side} px");
     }
+
     for (side, png) in images {
         let reader = Decoder::new(Cursor::new(png.as_slice()))
             .read_info()
@@ -331,6 +333,7 @@ fn nothing_the_windows_installer_is_made_of_names_a_maintainer_or_a_repository()
 
         assert!(!text.contains("github.com"), "{name} names a repository");
     }
+
     for name in MANIFEST_TEMPLATES {
         for placeholder in placeholders(&packaging(name)) {
             assert!(
@@ -355,6 +358,7 @@ fn every_placeholder_a_manifest_template_holds_is_filled_by_the_script() {
             );
         }
     }
+
     for asset in [
         "x86_64_v3-windows.zip",
         "aarch64-windows.zip",

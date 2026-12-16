@@ -79,6 +79,7 @@ impl Category {
         for group in self.groups() {
             match group.page() {
                 None => drawn.push(Drawn::Group(group)),
+
                 Some(page) => {
                     let gathered = drawn.iter().any(|held| match held {
                         Drawn::Pages(pages) => pages.contains(&page),
@@ -96,6 +97,7 @@ impl Category {
                         {
                             pages.push(page);
                         }
+
                         _ => drawn.push(Drawn::Pages(vec![page])),
                     }
                 }
@@ -122,11 +124,12 @@ pub(crate) enum Page {
     Identical,
     Storage,
     Devices,
+    Keys,
 }
 
 impl Page {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::HeadphoneCorrection,
         Self::OwnMeasurement,
         Self::RoomMeasurement,
@@ -136,6 +139,7 @@ impl Page {
         Self::Identical,
         Self::Storage,
         Self::Devices,
+        Self::Keys,
     ];
 
     pub(crate) const fn category(self) -> Category {
@@ -147,6 +151,7 @@ impl Page {
             | Self::ListeningTest => Category::Equaliser,
             Self::Enrichment | Self::Identical | Self::Storage => Category::Library,
             Self::Devices => Category::Sync,
+            Self::Keys => Category::Window,
         }
     }
 
@@ -161,6 +166,7 @@ impl Page {
             Self::Identical => words::settings_identical::identical_songs(),
             Self::Storage => words::settings_storage::manage_storage(),
             Self::Devices => words::settings_find::your_devices(),
+            Self::Keys => words::settings_find::keys(),
         }
     }
 
@@ -169,9 +175,11 @@ impl Page {
             Self::HeadphoneCorrection => {
                 words::settings_find::autoeqs_measured_corrections_the_one_for()
             }
+
             Self::OwnMeasurement => {
                 words::settings_find::a_response_measured_elsewhere_fitted_toward()
             }
+
             Self::RoomMeasurement => words::settings_find::a_sweep_played_through_the_output(),
             Self::RoomCorrection => words::settings_find::an_impulse_response_or_speakers_placed(),
             Self::ListeningTest => words::settings_find::hear_whether_a_setting_can_be(),
@@ -179,6 +187,7 @@ impl Page {
             Self::Identical => words::settings_identical::page_about(),
             Self::Storage => words::settings_storage::page_about(),
             Self::Devices => words::settings_find::who_shares_the_code_and_driving(),
+            Self::Keys => words::settings_find::what_each_key_does_and_a_key(),
         }
     }
 
@@ -193,6 +202,7 @@ impl Page {
             Self::Identical => Icon::Fold,
             Self::Storage => Icon::Compress,
             Self::Devices => Icon::Phone,
+            Self::Keys => Icon::Keyboard,
         }
     }
 
@@ -203,10 +213,13 @@ impl Page {
             | Self::RoomMeasurement
             | Self::RoomCorrection
             | Self::ListeningTest => words::settings_find::corrections_and_tests(),
+
             Self::Enrichment | Self::Identical | Self::Storage => {
                 words::settings_find::keeping_the_catalog_current()
             }
+
             Self::Devices => words::settings_find::your_other_devices(),
+            Self::Keys => words::settings_find::the_keyboard(),
         }
     }
 
@@ -221,6 +234,7 @@ impl Page {
             Self::Identical => "identical",
             Self::Storage => "storage",
             Self::Devices => "devices",
+            Self::Keys => "keys",
         }
     }
 
@@ -244,8 +258,10 @@ pub(crate) struct Described {
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub(crate) enum Group {
     Device,
+    Setups,
     DeviceVolume,
     SampleRate,
+    Channels,
     GraphRate,
     Buffer,
     Dop,
@@ -292,6 +308,7 @@ pub(crate) enum Group {
     AfterScan,
     Metered,
     Lyrics,
+    NewReleases,
     Studies,
     Recognition,
     Listening,
@@ -324,6 +341,7 @@ pub(crate) enum Group {
     WindowState,
     VolumeWheel,
     MouseNavigation,
+    KeyBindings,
     Build,
     Updates,
     Places,
@@ -331,10 +349,12 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 85] = [
+    pub(crate) const ALL: [Self; 89] = [
         Self::Device,
+        Self::Setups,
         Self::DeviceVolume,
         Self::SampleRate,
+        Self::Channels,
         Self::GraphRate,
         Self::Buffer,
         Self::Dop,
@@ -381,6 +401,7 @@ impl Group {
         Self::AfterScan,
         Self::Metered,
         Self::Lyrics,
+        Self::NewReleases,
         Self::Studies,
         Self::Recognition,
         Self::Listening,
@@ -413,6 +434,7 @@ impl Group {
         Self::WindowState,
         Self::VolumeWheel,
         Self::MouseNavigation,
+        Self::KeyBindings,
         Self::Build,
         Self::Updates,
         Self::Places,
@@ -475,6 +497,14 @@ impl Group {
                 also_called: words::settings_find::sink_output_card_dac_headphones_speakers(),
                 keys: &[ConfigKey::Sink, ConfigKey::Renderers],
             },
+            Self::Setups => Described {
+                category: Category::Output,
+                page: None,
+                title: words::settings_find::output_setups(),
+                hint: words::settings_find::output_setups_hint(),
+                also_called: words::settings_find::output_setups_also_called(),
+                keys: &[ConfigKey::OutputSetups],
+            },
             Self::DeviceVolume => Described {
                 category: Category::Output,
                 page: None,
@@ -490,6 +520,14 @@ impl Group {
                 hint: sample_rate_hint(),
                 also_called: words::settings_find::bit_perfect_khz_hz_resample_untouched(),
                 keys: &[ConfigKey::BitPerfect],
+            },
+            Self::Channels => Described {
+                category: Category::Output,
+                page: None,
+                title: words::settings_find::channels(),
+                hint: words::settings_find::channels_hint(),
+                also_called: words::settings_find::channels_also_called(),
+                keys: &[ConfigKey::Channels],
             },
             Self::GraphRate => Described {
                 category: Category::Output,
@@ -892,6 +930,14 @@ impl Group {
                 also_called: words::settings_find::lyrics_lrclib_better_lyrics_betterlyrics_ttml(),
                 keys: &[ConfigKey::FetchLyrics, ConfigKey::LyricsLanguageFromLocale],
             },
+            Self::NewReleases => Described {
+                category: Category::Online,
+                page: None,
+                title: words::settings_find::new_releases(),
+                hint: words::settings_find::new_releases_hint(),
+                also_called: words::settings_find::new_releases_also_called(),
+                keys: &[ConfigKey::NewReleases, ConfigKey::NewReleasesFavouritesOnly],
+            },
             Self::Studies => Described {
                 category: Category::Recognition,
                 page: None,
@@ -1221,6 +1267,14 @@ impl Group {
                 also_called: words::settings_find::mouse_side_buttons_back_forward_browser(),
                 keys: &[ConfigKey::MouseNavigation],
             },
+            Self::KeyBindings => Described {
+                category: Category::Window,
+                page: Some(Page::Keys),
+                title: words::settings_find::key_bindings(),
+                hint: words::settings_find::key_bindings_hint(),
+                also_called: words::settings_find::shortcuts_hotkeys_keyboard_chord_rebind(),
+                keys: &[ConfigKey::Keys],
+            },
             Self::Build => Described {
                 category: Category::About,
                 page: None,
@@ -1396,6 +1450,7 @@ mod tests {
         assert!(Group::WindowButtons.is_offered_where(true, false));
         assert!(Group::WindowButtons.is_offered_where(false, false));
         assert!(!Group::WindowButtons.is_offered_where(false, true));
+
         for group in [
             Group::Device,
             Group::Colour,
@@ -1523,8 +1578,10 @@ mod tests {
             }
 
             let mut seen = Vec::new();
+
             for group in &found {
                 let category = group.category();
+
                 if seen.last() != Some(&category) {
                     assert!(
                         !seen.contains(&category),
@@ -1659,6 +1716,7 @@ mod tests {
                     }
                 }
             }
+
             shown.sort_by_key(|group| *group as usize);
 
             assert_eq!(
@@ -1717,6 +1775,7 @@ mod tests {
         let narrowing = Narrowing::of("chartreuse");
 
         assert_eq!(narrowing.anywhere().count(), 0);
+
         for category in Category::ALL {
             assert_eq!(narrowing.found(category), 0);
         }

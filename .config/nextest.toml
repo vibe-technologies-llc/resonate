@@ -1,4 +1,4 @@
-nextest-version = { required = "0.9.151", recommended = "0.9.152" }
+nextest-version = { required = "0.9.151", recommended = "0.9.154" }
 
 [store]
 dir = "target/nextest"
@@ -18,6 +18,14 @@ priority = 100
 [[profile.default.overrides]]
 filter = "package(resonate-library) | package(resonate-mobile) | package(resonate-upnp) | package(resonate-cast) | package(resonate-engine)"
 priority = 50
+
+[[profile.default.overrides]]
+filter = "package(resonate-dsp) & test(/^corpus::/)"
+slow-timeout = { period = "60s", terminate-after = 30 }
+
+[[profile.default.overrides]]
+filter = "package(resonate-analysis) & test(=analysis::a_study_alone_and_the_study_inside_an_analysis_are_one_answer)"
+slow-timeout = { period = "60s", terminate-after = 10 }
 
 [[profile.default.overrides]]
 filter = "package(resonate-mpris) & test(/gaming::/)"

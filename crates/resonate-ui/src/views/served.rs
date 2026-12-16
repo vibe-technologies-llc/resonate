@@ -18,7 +18,7 @@ use crate::{
         browser::controls_width,
         field::{Field, Submitted},
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         listing,
         menu::Menu,
         root::{RootView, framed_cover, row},
@@ -260,9 +260,11 @@ impl RootView {
         };
         let title = match (place, page) {
             (Place::Artists, _) if network => words::served::media_servers().to_owned(),
+
             (Place::Artists, Page::Read(rows)) if favourites_in(rows) => {
                 words::served::favourites().to_owned()
             }
+
             _ => place.title(),
         };
         let away = place
@@ -313,6 +315,7 @@ impl RootView {
             {
                 Some((name.clone(), Arc::clone(rows)))
             }
+
             _ => None,
         };
 
@@ -354,9 +357,11 @@ impl RootView {
                     .map_or_else(|| place.eyebrow().to_owned(), |title| title.clone()),
             ),
             Place::Artist { .. } if network => Some(words::served::media_server().to_owned()),
+
             Place::Album { .. } if network => {
                 Some(words::served::folder_on_the_server().to_owned())
             }
+
             Place::Artist { .. }
             | Place::Album { .. }
             | Place::Mix { .. }
@@ -423,15 +428,18 @@ impl RootView {
         let offered = titles.to_vec();
         let shown = titles.get(chosen).cloned().unwrap_or_default();
 
-        div().flex().flex_none().child(self.in_the_pane_ring_at(
-            kit::pick("served-service", shown, words::served::choose_among_hint()),
-            move |this, at, cx| {
-                let menu = services_menu(at, &offered, chosen);
+        div()
+            .flex_in_reading_order()
+            .flex_none()
+            .child(self.in_the_pane_ring_at(
+                kit::pick("served-service", shown, words::served::choose_among_hint()),
+                move |this, at, cx| {
+                    let menu = services_menu(at, &offered, chosen);
 
-                this.open_a_menu(menu, cx);
-            },
-            cx,
-        ))
+                    this.open_a_menu(menu, cx);
+                },
+                cx,
+            ))
     }
 
     fn choose_a_service(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -536,7 +544,7 @@ impl RootView {
         let open = div()
             .id(("server-row", index))
             .debug_selector(move || format!("server-row-{index}"))
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .h_full()
@@ -548,6 +556,7 @@ impl RootView {
                 Row::Song(_) if away => words::served::play_away_hint(),
                 Row::Song(_) if !plays => words::served::not_played_here_hint(),
                 Row::Song(_) => words::served::play_this_hint(),
+
                 Row::Heading(_) | Row::Artist(_) | Row::Album(_) | Row::Mix(_) => {
                     words::served::open_hint()
                 }
@@ -563,7 +572,7 @@ impl RootView {
                     .flex_1()
                     .min_w(px(0.0))
                     .child(
-                        div().flex().items_center().gap_2().child(
+                        div().flex_in_reading_order().items_center().gap_2().child(
                             div()
                                 .min_w(px(0.0))
                                 .truncate()
@@ -799,10 +808,10 @@ impl RootView {
         };
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
-            .justify_end()
+            .justify_at_the_end()
             .w(px(controls_width(SERVER_CONTROLS.max(slots))))
             .child(controls)
     }
@@ -1170,6 +1179,7 @@ impl RootView {
         if items.is_empty() {
             return;
         }
+
         self.plays_in_order(cx);
         self.library
             .update(cx, |library, _| library.set_playing_playlist(None));
@@ -1247,6 +1257,7 @@ impl RootView {
                 .await;
             let _ = this.update(cx, |this, cx| match expanded {
                 Ok(songs) => then(this, songs, cx),
+
                 Err(error) => {
                     tracing::warn!(%error, "the Subsonic server did not list what was pressed");
                     this.report(Failure::of(&error).notice(words::served::unread), cx);
@@ -1322,7 +1333,9 @@ fn describe(row: &Row) -> (String, Option<String>, Option<String>) {
 }
 
 fn by_line(song: &ServedSong) -> Option<String> {
-    match (song.artist.as_deref(), song.album.as_deref()) {
+    let artist = song.artist_line();
+
+    match (artist.as_deref(), song.album.as_deref()) {
         (Some(artist), Some(album)) => Some(format!("{artist} · {album}")),
         (Some(only), None) | (None, Some(only)) => Some(only.to_owned()),
         (None, None) => None,
@@ -1365,10 +1378,13 @@ fn counted_in(rows: &[Row], place: &Place) -> String {
         Place::Artists if !favourites_in(rows) => {
             words::served::artists(count(|row| matches!(row, Row::Artist(_))))
         }
+
         Place::Artist { .. } => words::served::albums(count(|row| matches!(row, Row::Album(_)))),
+
         Place::Album { .. } | Place::Mix { .. } => {
             words::served::songs(count(|row| matches!(row, Row::Song(_))))
         }
+
         Place::Artists | Place::Found { .. } => format!(
             "{} · {} · {} · {}",
             words::served::artists(count(|row| matches!(row, Row::Artist(_)))),
@@ -1430,7 +1446,7 @@ mod tests {
             rating: resonate_core::titles::Rating::Unmarked,
             location: at(&format!("track/{id}")),
             title: title.to_owned(),
-            artist: Some("Example Band".to_owned()),
+            artists: resonate_providers::ArtistNames::one("Example Band"),
             album: Some("Low Tide".to_owned()),
             track: Some(track),
             length: Some(Duration::from_secs(357)),
@@ -1903,45 +1919,38 @@ mod tests {
 
         driven.root.update(&mut driven.cx, |root, cx| {
             root.settings_pane.update(cx, |pane, _| {
-                pane.remotely.songs = vec![remote::tests::song()];
+                pane.remotely.songs = vec![remote::tests::song_on(1), remote::tests::song_on(2)];
             });
             cx.notify();
         });
         driven.settle();
+        driven.settle();
 
-        let room_with_the_cards =
-            driven.read(|root, _| root.window_scrolls.sidebar.bounds().size.height);
+        let cards = driven.bounds_of("remote-devices").size.height;
+        let spare = driven.read(|root, _| {
+            let categories = &root.window_scrolls.sidebar;
 
-        driven.click("toggle-other-devices");
-
-        let room = driven.read(|root, _| root.window_scrolls.sidebar.bounds().size.height);
-
-        driven.click("toggle-other-devices");
-
-        let categories = driven.read(|root, _| {
-            root.window_scrolls
-                .sidebar
-                .bounds_for_item(0)
-                .expect("the categories")
-                .size
-                .height
+            categories.bounds().size.height
+                - categories
+                    .bounds_for_item(0)
+                    .expect("the categories")
+                    .size
+                    .height
         });
-        let spare = f32::from(room_with_the_cards - categories);
-        let cards = f32::from(room - room_with_the_cards);
 
-        let too_short_for_the_cards = crate::driven::TALL - spare - cards / 2.0;
+        let too_short_for_the_cards =
+            crate::driven::TALL - f32::from(spare) - f32::from(cards) / 4.0;
 
         driven.cx.simulate_resize(gpui::size(
             px(crate::driven::WIDE),
             px(too_short_for_the_cards),
         ));
         driven.settle();
+        driven.settle();
 
-        assert!(driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
-        assert_eq!(
-            driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y),
-            px(0.0)
-        );
+        assert!(!driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
+        assert!(driven.bounds_of("remote-devices").size.height < cards);
+        assert!(driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y) <= px(1.0));
 
         driven.click("tab-server");
 
@@ -2042,6 +2051,7 @@ mod tests {
                     source: std::io::Error::from(std::io::ErrorKind::ConnectionRefused),
                 });
             }
+
             if self.garbled.load(std::sync::atomic::Ordering::SeqCst) {
                 return Err(Error::Unreadable {
                     provider: SourceId::new("dlna").expect("a source"),
@@ -2625,7 +2635,7 @@ mod tests {
         driven.click("menu-entry-1");
         driven.until(|root, cx| root.server.read(cx).chosen() == 1);
 
-        assert!(driven.read(|root, _| root.menu.is_none()));
+        assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
     }
 
     #[gpui::test]

@@ -1,12 +1,12 @@
 mauve = Mauve
 blue = Bleu
-teal = FEUILLES
+teal = Sarcelle
 green = Vert
 amber = Ambre
 peach = Pêche
 red = Rouge
-small = Petites
+small = Petite
 medium = Moyenne
-large = Grandes
+large = Grande
 larger = Plus grande
-largest = Plus grande
+largest = Très grande

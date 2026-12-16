@@ -62,6 +62,7 @@ pub fn identical_among<T, R: Read>(
                 None => confirmed.push(vec![member]),
             }
         }
+
         classes.extend(confirmed.into_iter().filter(|class| class.len() > 1));
     }
     classes
@@ -92,6 +93,7 @@ pub fn same_bytes(mut one: impl Read, mut other: impl Read) -> bool {
         if read != again || held[..read] != copied[..again] {
             return false;
         }
+
         if read == 0 {
             return true;
         }

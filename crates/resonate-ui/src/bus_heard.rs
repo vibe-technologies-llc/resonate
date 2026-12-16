@@ -55,6 +55,7 @@ impl Heard {
                 _ if at == quit => ready.recv(&self.quit).map(|()| Told::Quit),
                 _ if at == raise => ready.recv(&self.raise).map(|()| Told::Raise),
                 _ if at == followed => ready.recv(&self.followed).map(Told::Followed),
+
                 _ => {
                     debug_assert_eq!(at, desktop);
                     ready.recv(&self.desktop).map(Told::Desktop)
@@ -66,6 +67,7 @@ impl Heard {
                         return;
                     }
                 }
+
                 Err(RecvError) => {
                     waiting.remove(at);
                     open -= 1;
@@ -97,6 +99,7 @@ mod tests {
             match heard.try_recv() {
                 Ok(told) => return Some(told),
                 Err(error) if error.is_closed() => return None,
+
                 Err(_) => {
                     assert!(began.elapsed() < WAITED_AT_MOST, "nothing was passed on");
 

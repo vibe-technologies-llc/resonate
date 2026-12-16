@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use resonate_providers::{Id, Mix, ProviderOp, Rating, Result, Song};
+use resonate_providers::{ArtistNames, Id, Mix, ProviderOp, Rating, Result, Song};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -51,6 +51,8 @@ struct Video {
     title: Option<String>,
     #[serde(default)]
     artist: Option<String>,
+    #[serde(default)]
+    artists: Option<Vec<Value>>,
     #[serde(default)]
     channel: Option<String>,
     #[serde(default)]
@@ -115,9 +117,14 @@ impl Video {
             .to_owned();
         Some(Song {
             rating: Rating::of(None, &title, None),
-            artist: named(self.artist.as_deref())
-                .map(str::to_owned)
-                .or_else(|| named(self.channel.as_deref()).map(artist_of)),
+            artists: ArtistNames::of(self.artists.iter().flatten().filter_map(Value::as_str))
+                .or_else(|| named(self.artist.as_deref()).and_then(ArtistNames::one))
+                .or_else(|| {
+                    named(self.channel.as_deref())
+                        .map(artist_of)
+                        .as_deref()
+                        .and_then(ArtistNames::one)
+                }),
             album: named(self.album.as_deref()).map(str::to_owned),
             length: length_of(self.duration.as_ref()),
             cover: widest_picture_read(self.thumbnails.as_ref()),
@@ -146,7 +153,7 @@ impl Entry {
     fn song(&self) -> Option<Song> {
         Some(Song {
             title: self.title.clone(),
-            artist: self.artist(),
+            artists: self.artist().as_deref().and_then(ArtistNames::one),
             length: self.length(),
             cover: self.thumbnail(),
             rating: Rating::of(None, &self.title, None),

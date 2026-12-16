@@ -180,6 +180,7 @@ pub(crate) fn open(
     let token = server.offer(Arc::clone(&feed));
     let address = match server.address_toward(device.at(), token, carriage.extension()) {
         Ok(address) => address,
+
         Err(error) => {
             server.withdraw(token);
             return Err(Error::served(error).into());
@@ -311,22 +312,27 @@ impl Watch {
                         Some(Ok(false)) | None => {}
                     }
                 }
+
                 Some(Ok(Ok(Steer::Active(false)))) => {
                     self.offer.feed.set_active(false);
+
                     if let Some(played) = &played
                         && let Some(Err(error)) =
                             self.offer.hold.steer(|| self.media(played, Asked::Pause))
                     {
                         tracing::debug!(%error, receiver = %self.device.id(), "a Cast receiver did not pause");
                     }
+
                     if state == StreamState::Streaming {
                         state = self.moved(state, StreamState::Paused);
                     }
                 }
+
                 Some(Ok(Ok(Steer::Drain))) => {
                     self.offer.feed.drain();
                     drain_asked = true;
                 }
+
                 Some(Ok(Ok(Steer::Close) | Err(_))) => break,
                 Some(Err(Ok(told))) => incoming.push(told),
                 Some(Err(Err(_))) => {}
@@ -349,6 +355,7 @@ impl Watch {
 
                         let _ = self.announce.send(StreamEvent::Drained);
                     }
+
                     Some(Reading::Gone) if self.offer.hold.steer(|| ()).is_some() => {
                         state = self.failed(
                             state,
@@ -357,9 +364,11 @@ impl Watch {
                             },
                         );
                     }
+
                     Some(Reading::Heard | Reading::Drained | Reading::Gone) | None => {}
                 }
             }
+
             if state != StreamState::Failed
                 && !self.link.is_alive()
                 && self.offer.hold.steer(|| ()).is_some()
@@ -375,6 +384,7 @@ impl Watch {
             if state != StreamState::Streaming || asked_at.elapsed() < STATUS_ASKED_EVERY {
                 continue;
             }
+
             asked_at = Instant::now();
 
             let Some(played) = played.as_ref() else {
@@ -402,6 +412,7 @@ impl Watch {
 
                             let _ = self.announce.send(StreamEvent::Drained);
                         }
+
                         Reading::Gone => {
                             state = self.failed(
                                 state,
@@ -410,12 +421,15 @@ impl Watch {
                                 },
                             );
                         }
+
                         Reading::Heard | Reading::Drained => {}
                     }
                 }
+
                 Err(error) => {
                     unanswered += 1;
                     tracing::debug!(%error, receiver = %self.device.id(), "a Cast receiver did not say where it is");
+
                     if unanswered >= STATUS_FAILURES_AT_MOST {
                         state = self.failed(state, &error);
                     }
@@ -427,6 +441,7 @@ impl Watch {
             Some(played) => self.media(played, Asked::Stop).map(drop),
             None => Ok(()),
         });
+
         if let Some(Err(error)) = stopped {
             tracing::debug!(%error, receiver = %self.device.id(), "a Cast receiver did not stop");
         }
@@ -463,6 +478,7 @@ impl Watch {
             {
                 Some(Reading::Gone)
             }
+
             Namespace::Media => self.read(&told.said, played, drain_asked, false),
             Namespace::Connection | Namespace::Heartbeat | Namespace::Receiver => None,
         }
@@ -492,6 +508,7 @@ impl Watch {
         match entry.idle {
             Some(Idle::Finished) if drain_asked => Some(Reading::Drained),
             Some(Idle::Finished | Idle::Errored | Idle::Ended) => Some(Reading::Gone),
+
             None => {
                 let drained = drain_asked
                     && entry

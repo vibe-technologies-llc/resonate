@@ -37,6 +37,7 @@ pub fn fill_buffer(
     if let Some(rest) = window.get_mut(filled..) {
         rest.fill(0);
     }
+
     if format == SampleFormat::S24 {
         left_aligned(window);
     }

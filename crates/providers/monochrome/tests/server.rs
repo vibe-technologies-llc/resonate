@@ -152,6 +152,7 @@ fn asked_from(target: &str, range: Option<&str>) -> Asked {
 
         return Asked::Search(words);
     }
+
     if let Some(id) = path.strip_prefix("/track/") {
         let from = range
             .and_then(|range| range.trim().strip_prefix("bytes="))
@@ -236,6 +237,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
         match reader.read_line(&mut header) {
             Ok(0) | Err(_) => return,
             Ok(_) if header == "\r\n" => break,
+
             Ok(_) => {
                 if let Some((name, value)) = header.split_once(':')
                     && name.eq_ignore_ascii_case("range")
@@ -266,6 +268,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
     for (name, value) in &canned.headers {
         written.push_str(&format!("{name}: {value}\r\n"));
     }
+
     written.push_str("\r\n");
 
     let mut stream = reader.into_inner();
@@ -275,16 +278,19 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
         Sent::Whole => {
             let _ = stream.write_all(&canned.body);
         }
+
         Sent::CutAfter(bytes) => {
             let _ = stream.write_all(&canned.body[..bytes]);
             let _ = stream.flush();
         }
+
         Sent::StallingAfter(bytes) => {
             let _ = stream.write_all(&canned.body[..bytes]);
             let _ = stream.flush();
 
             thread::sleep(STALLED_FOR);
         }
+
         Sent::Dripping { bytes, apart } => {
             for drop in canned.body.chunks(bytes) {
                 let _ = stream.write_all(drop);
@@ -348,6 +354,7 @@ fn streamed(obtained: Obtained) -> Option<(String, String, Vec<u8>)> {
             reader.read_to_end(&mut bytes).expect("the stream reads");
             Some((key.into_string(), extension.as_str().to_owned(), bytes))
         }
+
         Obtained::Found(Delivery::File(_)) | Obtained::Nothing => None,
     }
 }
@@ -817,7 +824,7 @@ fn a_search_played_in_place_lists_the_playable_songs_and_a_song_streams_and_seek
         monochrome.named_by(&monochrome.location_of(&Named::Album(Id::new("1").expect("an id"))));
 
     assert_eq!(songs.len(), 1);
-    assert_eq!(songs[0].artist.as_deref(), Some("Example Band"));
+    assert_eq!(songs[0].artist_line().as_deref(), Some("Example Band"));
     assert_eq!(songs[0].length, Some(Duration::from_millis(1_412_451)));
     assert!(streamed.is_seekable());
     assert_eq!(rest, AUDIO[5..]);

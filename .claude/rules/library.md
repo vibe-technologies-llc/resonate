@@ -22,7 +22,7 @@ in `db/tests.rs`. A method another file calls is `pub(super)`.
 **The integration tests are the one `suite` binary, a file a subject** under `crates/resonate-library/tests`
 (`scanning.rs`, `grouping.rs`, `lists.rs`, `sheets.rs`, `cues.rs`, `lossless.rs`, `history.rs`, `undo.rs`,
 `stored.rs`, `landing.rs`, `identify.rs`, `passes.rs`, `wants.rs`, `polls.rs`, `keeps.rs`, `organise.rs`,
-`retag.rs`, `recompress.rs`, `vault.rs`, `links.rs`, `suggestions.rs`, `finding.rs`, `discography.rs`, beside `playlists.rs`,
+`retag.rs`, `recompress.rs`, `vault.rs`, `links.rs`, `suggestions.rs`, `finding.rs`, `discography.rs`, `felt.rs`, beside `playlists.rs`,
 `scanned.rs`, `search.rs`, `studies.rs` and `synced.rs`). A fixture two files need is written once under
 `tests/support/` (`files.rs`, `identities.rs`, `albums.rs`, `fakes.rs`, `setups.rs`), `pub(crate)` through
 `support`'s glob re-exports; a helper only one file uses stays beside its tests. A test is named by its
@@ -33,7 +33,7 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
 - **Schema = one `V1`, the baseline of 0.1.0, and a `MIGRATIONS` chain after it.** `V1` is the first
   release's schema as one SQL batch and is never edited, since a stamped catalog of a release would be
   stranded; a change appends a step to `MIGRATIONS` (`listens` naming the device and listen a remote
-  listen came from is the first, `songs_received` the second, forgetting the read stamp of every learnt group whose songs carry no length the third, `retagged_sheets` the fourth, `offered_steps` the fifth, `track_studies.band_levels` the sixth, `release_credits` the seventh, an album whose release landed exactly before that table made due again by setting its `answered` to 1, so the next lookup lands its credit and the release is shared, the eighth: `a_release_landed_before_its_credit_was_kept_is_asked_again_and_one_with_its_credit_is_not`; `unheld_listens` keeping the listen's own id, `elsewhere` and origin the ninth; the `songs_received_go_with_their_file` trigger, dropping a path's `songs_received` rows once its last `tracks` row goes, the tenth: `sync.md`; `track_studies.band_peaks`, each band's own peak beside `band_levels`, the eleventh: `eq.md`; the `zone` column of the three resume tables and the `zones` table, the twelfth (below); clearing the 58-byte peaks of the layout that kept one moment, so they are measured again over moments, the thirteenth: `analysis.md`; `songs_deleted`, the recording keys of songs the listener deleted from the app, the fourteenth: `sync.md`; `playlist_shares`, flagging a playlist shared with other people by its id and creation: `shared-playlists.md`; `wrapped_years`, a finished year's review kept as it was heard: *Resonate Wrapped* below; `kept_songs`, the queue of what was pressed to keep from a service, with `tried` (when a failure last moved the row to the back, NULL for a row never tried, which goes first) and `tries` (failures that counted, reset by a press), and the `vault_objects_by_origin` and `object_deliveries_by_origin` indexes that find a delivery by its `taken_from`: `providers.md`'s *Keeping a song from a service*; `kept_songs.cover`, the picture its service showed; the `tracks_by_format` index; `kept_songs.picture_asked`, stamping a landed keep once asked for its picture; the `tracks_hidden` index; letting go of every album and artist a blank tag had named (`A_BLANK_TAG_NAMES_NO_ALBUM_OR_ARTIST`: the tracks' and albums' ids to them cleared and the settle owed, so the open's orphan sweep takes them); `versions_chosen`, the version a listener picked for a song: *A song keeps its versions beside it* below; `artists_fold_wanted`, the marker owing the artists' fold once more: below; `unheld_listens` rebuilt under an `AUTOINCREMENT` `id`, each row keeping its rowid, beside `unheld_credited`: *The count is the catalog's* below; `wants_by_offered`, `retagged_sheets_by_file` and `offered_step_rows_by_path`, the indexes on the paths a removal or a move looks up once a path; `replacements`, the lossy songs waiting for a lossless copy (`A_LOSSY_SONG_WAITS_TO_BE_REPLACED`): *Finding higher quality versions* below; `larger_covers_wanted`, the marker owing every album a cover under `A_SMALL_COVER_BELOW` one ask for a larger one (`SMALL_COVERS_ARE_ASKED_FOR_A_LARGER_ONE`): *A cover says where it came from* below; `replacements_looked_for`, what the services answered when asked for a lossless copy and where it was offered, beside `replacements_kept`, the keep downloading one for a song matched nowhere (`WHERE_A_LOSSLESS_COPY_WAS_LOOKED_FOR_IS_KEPT`): *Finding higher quality versions* below; `songs_deleted_everywhere`, the recordings of songs deleted from every device waiting for the sync to tell them (`A_SONG_DELETED_EVERYWHERE_WAITS_TO_BE_TOLD`): *Deleting* below; `track_studies_by_studied` and `lyrics_kept_by_taken`, the order a sync look reads answers in (`ANSWERS_ARE_READ_IN_THE_ORDER_THEY_WERE_TAKEN`): `sync.md`; `discography_songs` rebuilt under an `id INTEGER PRIMARY KEY` beside `discography_songs_fts` and its triggers (`A_KEPT_SONG_IS_LOOKED_UP_BY_A_PIECE_OF_A_WORD`): *A piece of a word* below; `lyric_keys_let_go` and its triggers, seeded with every lyric key no track held (`A_LYRIC_LET_GO_IS_SWEPT_BY_ITS_KEY`): *A lyric fetched once is kept* below; `versions_held` and `versions_kept`, the versions a song keeps beside it and the downloads that will be (`A_SONG_KEEPS_ITS_VERSIONS_BESIDE_IT`): *A song keeps its versions beside it* below; `unsettled_arrivals`, the rows a scan wrote that no completed pass has yet weighed as a move's arrival (`AN_ARRIVAL_WAITS_FOR_ITS_MOVE_TO_BE_WEIGHED`, empty on a catalog it carries forward): *Moved files are followed* below; `removals_pending` and `removal_marks`, a listener's removal under way and the marks it made (`A_REMOVAL_UNDER_WAY_IS_KEPT_UNTIL_SETTLED`): *Deleting* below; `albums_by_answered`, the order a sync look reads releases in (`RELEASES_ARE_READ_IN_THE_ORDER_THEY_WERE_ANSWERED`): `sync.md`; every `named:` recording key `songs_received`, `songs_deleted` and `removal_marks` hold refolded to the words of its names through the `refolded_key` function `lay_out` registers before the steps, one row kept where two now share a key (the latest receipt, the latest deletion; for a path's marks, made anew only where each merged mark was, and a key left made anew by one path alone), `RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES`: `sync.md`'s *A song's names key it by their words*, `keys_kept_under_the_earlier_fold_are_refolded_and_one_song_keeps_one_row`; the `tracks_by_file_size` index on `(file_size DESC, path)`, the order `largest_files` reads (`FILES_ARE_LISTED_LARGEST_FIRST_OFF_AN_INDEX`: *Files by size* below, `a_catalog_from_before_files_were_listed_by_size_keeps_its_rows_and_gains_the_index`); `measured_peaks`, the true peak the engine measured of a row nobody studied while it played, forgotten by the `measured_peaks_forget_a_changed_file` trigger when its file moves (`A_PEAK_MEASURED_IN_PLAYING_IS_KEPT`: `audio.md`'s *A track nobody studied is measured*, `a_peak_measured_in_playing_is_kept_for_the_row_and_forgotten_once_its_file_changes`), the latest). `PRAGMA user_version` is a hash, not a count: `STAMPS[0]` is
+  listen came from is the first, `songs_received` the second, forgetting the read stamp of every learnt group whose songs carry no length the third, `retagged_sheets` the fourth, `offered_steps` the fifth, `track_studies.band_levels` the sixth, `release_credits` the seventh, an album whose release landed exactly before that table made due again by setting its `answered` to 1, so the next lookup lands its credit and the release is shared, the eighth: `a_release_landed_before_its_credit_was_kept_is_asked_again_and_one_with_its_credit_is_not`; `unheld_listens` keeping the listen's own id, `elsewhere` and origin the ninth; the `songs_received_go_with_their_file` trigger, dropping a path's `songs_received` rows once its last `tracks` row goes, the tenth: `sync.md`; `track_studies.band_peaks`, each band's own peak beside `band_levels`, the eleventh: `eq.md`; the `zone` column of the three resume tables and the `zones` table, the twelfth (below); clearing the 58-byte peaks of the layout that kept one moment, so they are measured again over moments, the thirteenth: `analysis.md`; `songs_deleted`, the recording keys of songs the listener deleted from the app, the fourteenth: `sync.md`; `playlist_shares`, flagging a playlist shared with other people by its id and creation: `shared-playlists.md`; `wrapped_years`, a finished year's review kept as it was heard: *Resonate Wrapped* below; `kept_songs`, the queue of what was pressed to keep from a service, with `tried` (when a failure last moved the row to the back, NULL for a row never tried, which goes first) and `tries` (failures that counted, reset by a press), and the `vault_objects_by_origin` and `object_deliveries_by_origin` indexes that find a delivery by its `taken_from`: `providers.md`'s *Keeping a song from a service*; `kept_songs.cover`, the picture its service showed; the `tracks_by_format` index; `kept_songs.picture_asked`, stamping a landed keep once asked for its picture; the `tracks_hidden` index; letting go of every album and artist a blank tag had named (`A_BLANK_TAG_NAMES_NO_ALBUM_OR_ARTIST`: the tracks' and albums' ids to them cleared and the settle owed, so the open's orphan sweep takes them); `versions_chosen`, the version a listener picked for a song: *A song keeps its versions beside it* below; `artists_fold_wanted`, the marker owing the artists' fold once more: below; `unheld_listens` rebuilt under an `AUTOINCREMENT` `id`, each row keeping its rowid, beside `unheld_credited`: *The count is the catalog's* below; `wants_by_offered`, `retagged_sheets_by_file` and `offered_step_rows_by_path`, the indexes on the paths a removal or a move looks up once a path; `replacements`, the lossy songs waiting for a lossless copy (`A_LOSSY_SONG_WAITS_TO_BE_REPLACED`): *Finding higher quality versions* below; `larger_covers_wanted`, the marker owing every album a cover under `A_SMALL_COVER_BELOW` one ask for a larger one (`SMALL_COVERS_ARE_ASKED_FOR_A_LARGER_ONE`): *A cover says where it came from* below; `replacements_looked_for`, what the services answered when asked for a lossless copy and where it was offered, beside `replacements_kept`, the keep downloading one for a song matched nowhere (`WHERE_A_LOSSLESS_COPY_WAS_LOOKED_FOR_IS_KEPT`): *Finding higher quality versions* below; `songs_deleted_everywhere`, the recordings of songs deleted from every device waiting for the sync to tell them (`A_SONG_DELETED_EVERYWHERE_WAITS_TO_BE_TOLD`): *Deleting* below; `track_studies_by_studied` and `lyrics_kept_by_taken`, the order a sync look reads answers in (`ANSWERS_ARE_READ_IN_THE_ORDER_THEY_WERE_TAKEN`): `sync.md`; `discography_songs` rebuilt under an `id INTEGER PRIMARY KEY` beside `discography_songs_fts` and its triggers (`A_KEPT_SONG_IS_LOOKED_UP_BY_A_PIECE_OF_A_WORD`): *A piece of a word* below; `lyric_keys_let_go` and its triggers, seeded with every lyric key no track held (`A_LYRIC_LET_GO_IS_SWEPT_BY_ITS_KEY`): *A lyric fetched once is kept* below; `versions_held` and `versions_kept`, the versions a song keeps beside it and the downloads that will be (`A_SONG_KEEPS_ITS_VERSIONS_BESIDE_IT`): *A song keeps its versions beside it* below; `unsettled_arrivals`, the rows a scan wrote that no completed pass has yet weighed as a move's arrival (`AN_ARRIVAL_WAITS_FOR_ITS_MOVE_TO_BE_WEIGHED`, empty on a catalog it carries forward): *Moved files are followed* below; `removals_pending` and `removal_marks`, a listener's removal under way and the marks it made (`A_REMOVAL_UNDER_WAY_IS_KEPT_UNTIL_SETTLED`): *Deleting* below; `albums_by_answered`, the order a sync look reads releases in (`RELEASES_ARE_READ_IN_THE_ORDER_THEY_WERE_ANSWERED`): `sync.md`; every `named:` recording key `songs_received`, `songs_deleted` and `removal_marks` hold refolded to the words of its names through the `refolded_key` function `lay_out` registers before the steps, one row kept where two now share a key (the latest receipt, the latest deletion; for a path's marks, made anew only where each merged mark was, and a key left made anew by one path alone), `RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES`: `sync.md`'s *A song's names key it by their words*, `keys_kept_under_the_earlier_fold_are_refolded_and_one_song_keeps_one_row`; the `tracks_by_file_size` index on `(file_size DESC, path)`, the order `largest_files` reads (`FILES_ARE_LISTED_LARGEST_FIRST_OFF_AN_INDEX`: *Files by size* below, `a_catalog_from_before_files_were_listed_by_size_keeps_its_rows_and_gains_the_index`); `measured_peaks`, the true peak the engine measured of a row nobody studied while it played, forgotten by the `measured_peaks_forget_a_changed_file` trigger when its file moves (`A_PEAK_MEASURED_IN_PLAYING_IS_KEPT`: `audio.md`'s *A track nobody studied is measured*, `a_peak_measured_in_playing_is_kept_for_the_row_and_forgotten_once_its_file_changes`); the `speed` and `pitch` columns of `zones` (`A_ZONE_KEEPS_ITS_SPEED`: *Transport state* below, `audio.md`'s *A zone plays at a speed*); `track_studies`' `felt_under`, `tempo`, `musical_key`, `key_confidence` and `energy`, a study's tempo, key and energy, every row kept before them left unfelt so it is measured alone (`A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC`: `analysis.md`'s *Tempo, key and energy*, `a_study_kept_before_the_feel_was_measured_keeps_its_figures_and_reads_as_unfelt`); `new_releases_asked`, when each held artist was last asked what it had released, and `new_releases`, the release groups found new and whether each was told, offered or dismissed (`NEW_RELEASES_ARE_LOOKED_FOR`: *New releases* below, `a_catalog_from_before_new_releases_were_looked_for_keeps_its_artists_and_asks_each_afresh`); `bookmarks`, a place kept in a song, under its row's id (`A_PLACE_IN_A_SONG_IS_KEPT`: *Bookmarks* below, `a_catalog_from_before_places_were_kept_keeps_its_rows_and_gains_bookmarks_that_go_with_them`); the `sing_along` column of `zones` (`A_ZONE_KEEPS_ITS_SING_ALONG`: *Transport state* below, `audio.md`'s *A zone sings along*); `track_studies.measured_alone`, when a study's bands or feel were last measured alone, every row carried forward with none, and `track_studies_by_learnt` on `(studied_under, coalesce(measured_alone, studied))` in place of `track_studies_by_studied` (`A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE`: `sync.md`'s *A part measured alone is told again*, `a_study_kept_before_what_is_measured_alone_was_stamped_is_read_in_the_order_it_was_studied`); the `tracks_by_plays_then_album` index, the order *Nearest in key and tempo* reads with no seed (`TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX`: *An order seeded by the query* below, `a_catalog_from_before_the_most_played_were_read_off_an_index_keeps_its_rows_and_gains_it`); the `track_studies_by_feel` index on `(track_id, musical_key, tempo, energy)`, which a `key:`, `bpm:` or `energy:` term and a seeded *Nearest in key and tempo* read in place of each study's row (`STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX`: *What a study measured is searched* below, `a_catalog_from_before_the_feel_was_read_off_an_index_keeps_its_studies`); `tracks.album_filed`, the name of a track's album as the Albums pane files it, backfilled for every track and kept by three triggers, with the `tracks_by_album_name` index `SortOrder::Album` reads off (`TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX`: *Every pane order is read off an index* below, `a_catalog_from_before_tracks_were_filed_by_their_albums_keeps_its_rows_and_gains_the_column`); `collaborations`, the artist rows whose names credit several artists, with the settle owed so a catalog is credited again on its first open (`A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS`: *A collaboration is listed under every artist it credits* below); `kept_songs.artists` and `explore_songs.artists`, renamed from `artist` to hold each artist a service named apart, so a row kept before reads as its one artist (`A_KEPT_SONG_NAMES_EACH_ARTIST_APART`: `providers.md`'s *Keeping a song from a service*, `a_song_kept_before_each_artist_was_named_apart_reads_as_its_one_artist`), the latest). `PRAGMA user_version` is a hash, not a count: `STAMPS[0]` is
   `fingerprint_of(V1)` (the stamp 0.1.0 wrote) and `STAMPS[n + 1]` hashes `STAMPS[n]` over step `n`'s
   text, in a `const fn`; `SCHEMA_FINGERPRINT` is the last. `lay_out`: `UNSTAMPED` writes `V1` and
   every step; this build's stamp opens; a stamp that is an earlier `STAMPS` entry runs the steps after
@@ -66,8 +66,12 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   row per zone (queue's row, frame, shuffled, taken, `next_first`/`next_last`). `resume_rows`: one
   row per zone and *loaded*-order position. `resume_order`: one per zone and *playing*-order
   position. `zones`: one row per zone the window holds (`KeptZone`: number, name, and for every zone
-  but the first its device's `node.name` and volume; the first zone's are the `sink` and `volume`
-  keys). The `A_ZONE_KEEPS_ITS_OWN_QUEUE` step rebuilt the three tables with a `zone` column, the
+  but the first its device's `node.name`, volume, speed and sing-along, `speed` in hundredths, `pitch` 0 kept
+  or 1 tape and `sing_along` 0 or 1, each NULL for a zone kept before it had one; the first zone's are the `sink`, `volume`,
+  `speed`, `speed-pitch` and `sing-along` keys). The `A_ZONE_KEEPS_ITS_SPEED` step adds the two speed columns, checked
+  to the range (`a_catalog_from_before_zones_kept_their_speed_keeps_its_zones_at_their_own_speed`), and
+  `A_ZONE_KEEPS_ITS_SING_ALONG` the third, a zone kept before it reading as not singing along
+  (`a_catalog_from_before_zones_kept_their_sing_along_keeps_its_zones_singing_as_they_were`). The `A_ZONE_KEEPS_ITS_OWN_QUEUE` step rebuilt the three tables with a `zone` column, the
   rows kept before carried over as zone 1. `keep_resumption`, `keep_order`, `keep_place` and
   `resumption_of` take the `ZoneId`; `resumption` is zone 1's (the handoff's, `sync.md`);
   `keep_zone` upserts a zone's row, `forget_zone` drops it with its queue, `forget_resumption`
@@ -233,6 +237,9 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   - **More like an artist is a local reading of genres, no network.** `kindred_to` scores every other
     artist by the genres it shares with the seed, a rarer genre weighing more (`1 / ln(2 + holders)`),
     passes over the artists heard lately and asks for the best `KINDRED_ARTISTS_AT_MOST` in one `or`.
+    Each artist's genres are a sorted set, so every score is summed in one order and artists sharing
+    the same genres tie exactly and are taken by name; a hashed set summed them apart by a last bit,
+    and the list and its id changed between two reads of one catalog.
   - **Variety is a turn, not chance.** `taken_in_turn` starts a list at `today % len`, so the genres
     and artists past those always offered, the genre-of-a-decade cards, the seeds of *More like*
     and *deep cuts*, and *Discover* and *Back to* change daily yet read the same all day and in tests.
@@ -245,13 +252,27 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
     reads only `the_artists_as_heard`, one scan answering the most played, the never played and
     those left behind, and measures the lists. On 300 000 synthetic tracks: about 6 s to read whole,
     about 4 s after a play, on the background executor; a catalog of hundreds of songs, 30 ms.
+  - **What a study measured makes three lists.** *In tune with* a song heard lately: the songs with
+    a key heard most within `OF_LATE` (`songs_felt_lately`, at most `SONGS_FELT_OF_LATE_AT_MOST`,
+    each a `FeltSong`), `IN_TUNE_IN_TURN` of them taken in turn, each asking `key:~8A bpm:~124`
+    (its key and the keys beside it, a tempo beside its own; the key alone where no tempo was
+    heard), in `SortOrder::InTune`, so the list puts the song's own key first, then the keys a step
+    round the wheel, then the nearest tempo (*An order seeded by the query*, below). *Calm* (`energy:<=4`, `CALM_AT_MOST`) and *Lively*
+    (`energy:>=7`, `LIVELY_AT_LEAST`) stand among the sounds. A study landing writes only
+    `track_studies`, which the `update_hook` does not count, so these follow a study at the next
+    change it counts (a scan, a play, a favourite) or the next day
+    (`a_song_felt_lately_is_mixed_from_in_turn_by_its_key_and_its_tempo_where_it_has_one`,
+    `a_song_played_lately_offers_its_harmonic_neighbours_and_a_mood_offers_its_songs`, which also
+    holds the list's order).
   - **Every list is made once and offered by whoever holds the catalog.** `lists_to_offer` (the
     decades, ranked genres, artist mixes, the shape of the catalog, the genres of a decade, the lists
-    read from listening and the sounds, in that order, since `GivesWayToTheSameRows` lets the
+    read from listening, the songs in tune with one heard lately and the sounds, in that order, since `GivesWayToTheSameRows` lets the
     earlier stand) and `worth_offering` (the `enough` floor and the `GivesWayToTheSameRows` rule,
     generic over how a query is weighed) are public and take plain readings, not a connection: a
     `Filing` (`Filing::of`, from the albums' years with their song counts, the genres with theirs,
-    the genres of each year and a `Kinship`: artists filed with their genres), `ArtistHeard`s
+    the genres of each year and a `Kinship`: artists filed with their genres), the `FeltSong`s
+    (the phones read theirs from their own studies, `FeltSong::kept` making one of a title, a key
+    code and a tempo on both sides), `ArtistHeard`s
     (`artists_as_heard` sorts them), the artists heard lately (`artists_heard_lately`) and the genres
     played most (`genres_ranked_by`). The desktop fills them from SQL (`Filing::read`,
     `what_you_play`); the phones' document catalog fills them from its search index
@@ -292,21 +313,25 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   recording; failing that, nothing to copy.
 - **Every pane order is read off an index; planner knowledge is written after a scan.**
   `tracks_by_album` carries the trailing `title_filed COLLATE NOCASE`; `tracks_by_title`,
-  `_artist_name`, `_added`, `_duration`, `_format`, `_plays`, `_played`, `_favourite` serve the other
+  `_artist_name`, `_album_name`, `_added`, `_duration`, `_format`, `_plays`, `_played`, `_favourite` serve the other
   `SortOrder`s (`SortOrder::HELD_BY_AN_INDEX`; `Relevance` needs none), each declared as its `ORDER
   BY` reads, collation and `DESC` included (SQLite walks an index backwards only where the whole
-  order runs one way). **`SortOrder::Format`** (`sort` code 10, best first by default) reads
+  order runs one way). **`SortOrder::Album`** (`sort` code 12, A to Z by default) reads the album's name the way the Albums pane files it (`coalesce(tagged_sort, release_title, title)`, case folded), then album id, disc, track and track id, off `tracks_by_album_name` over the stored `tracks.album_filed`, which the migration `TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX` adds and three triggers keep (a track added, a track's `album_id` changed, an album retitled or given a sort title); a track with no album is filed first (`the_album_order_reads_the_albums_names_a_to_z_and_back_and_pages_by_key_either_way`, `a_track_is_filed_under_the_name_its_album_has_now_and_the_sort_title_outranks_it`). `SortOrder::AlbumThenTrack` stays the album-id order the tracks pane opens in. **`SortOrder::Format`** (`sort` code 10, best first by default) reads
   lossless before lossy (`lossless_codecs!`, the codes `Codec::is_lossless` names, held by
   `the_codecs_a_format_order_puts_first_are_the_lossless_ones`), then codec, sample format, rate and
   album order, off `tracks_by_format` (an expression index, migration
   `TRACKS_ARE_READ_IN_FORMAT_ORDER_OFF_AN_INDEX`); the phones' `SearchOrder::Format` compares the
   same tuple in memory (`in_format_order`). `SortOrder::PlaysThisMonth` is outside the list (correlated `count(*)` over
-  `listens`, `heard_this_month!`). **A reversed order needs no index**: `order_by` is a `Reading` of
+  `listens`, `heard_this_month!`). `SortOrder::InTune` is in it by its unseeded spelling, read off
+  `tracks_by_plays_then_album` either way round
+  (`an_order_in_tune_with_no_seed_is_read_off_an_index_either_way_round`); a seed prefixes terms
+  computed from the query's own text (`ordered::seeded`), which no index holds. **A reversed order
+  needs no index**: `order_by` is a `Reading` of
   the natural spelling and its mirror (every term flipped);
   `db::tests::every_order_the_panes_offer_is_read_off_an_index_either_way_round` plans
   `HELD_BY_AN_INDEX` x `Direction::ALL` through `db::listing`, refusing a temporary B-tree.
   `resonate playlist --reverse` turns `--sort` as well as `--order`; without either the grammar
-  refuses it. **Every order ends on the row's own id** (`tracks.id`; `a.id`, `r.id`; `p.id` for
+  refuses it. `--sort` names every song order the window offers (`SortArg`, `in-tune` and `format` among them); `in-tune` takes its seed from the query's own `key:` and `bpm:`. **Every order ends on the row's own id** (`tracks.id`; `a.id`, `r.id`; `p.id` for
   playlists): tied rows keep one place, paging neither repeats nor drops one. The id runs as the
   index's rowid tail runs (`track_ids_rising!`, `track_ids_falling!`), so the tie costs no sort.
   (`every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie`)
@@ -319,9 +344,14 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   alone and limited to what is still wanted, all inside one read transaction. Each seek is an index
   range, so paging to the end of 500 000 tracks takes under a second where `LIMIT … OFFSET` took 40 to
   55 (`cargo bench -p resonate-library --bench paging`; `RESONATE_BENCH_OFFSET=1` times the offset
-  read beside it). A row gone answers nothing. A ranked search and an order no index holds
-  (`PlaysThisMonth`) page by `query.offset`, which a caller sets to where `at` stood
+  read beside it; the bench first times the first page of several orders, seeded and not, best of
+  seven, and `RESONATE_BENCH_FIRST_PAGES_ONLY=1` stops there). A row gone answers nothing. A ranked
+  search, an order no index holds (`PlaysThisMonth`) and a seeded `InTune` (`is_read_by_key`) page
+  by `query.offset`, which a caller sets to where `at` stood, so each page of a seeded `InTune`
+  ranks the narrowed rows again as its first page does (*An order seeded by the query*); an
+  unseeded `InTune` is paged by key as the other orders are
   (`paging_by_the_last_key_reads_every_row_once_in_the_order_read_whole`,
+  `an_order_in_tune_pages_by_key_unseeded_and_by_offset_seeded_and_reads_every_row_once`,
   `every_seek_past_a_key_is_read_off_the_orders_index_either_way_round`, where a seek of `IS NULL`
   on a `NOT NULL` column is passed over: SQLite answers it before reading). No index was added for
   it: the order indexes serve every seek.
@@ -376,7 +406,52 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   (`store::sort_code`/`sort_of`, over `SortOrder::code`/`coded`, the one table the phones' catalog
   and the sync wire read too); `playlist_queries.reading` = direction (`direction_code`/
   `direction_of`; `OrderedColumn::Reading` names it in a refusal). It once rode in `sort` as the order
-  plus a descending offset, which an older build misread.
+  plus a descending offset, which an older build misread. **A sort code this build does not know is
+  a later build's order, read as relevance and kept as it came**: `SortOrder::coded` is total, a code
+  past the known ones being `SortOrder::Later` (a `LaterOrder` holding the code, which `code` writes
+  back), ordered and named as `Relevance` and never offered, so a catalog a newer build wrote opens
+  with every saved query, a synced body of a later order is written rather than refused, and the
+  code goes back out unchanged (only a code outside a byte is refused, `Error::UnknownOrder`)
+  (`a_saved_query_remembers_which_way_round_it_was_read`,
+  `an_order_a_later_build_added_is_written_read_as_relevance_and_passed_on_as_it_came`). A reading
+  code this build does not know is still refused, as before. Builds before 0.20.0 refuse any code
+  past 10, `InTune`'s 11 among them: their catalog refuses the playlist and their sync holds the body
+  unwritten (`sync.md`), writing it once upgraded. A build before `SortOrder::Album` reads its 12 as
+  a later order; the phones offer no such order, keep it as a saved search's `kept_order` and compare
+  it as their album order.
+- **An order seeded by the query: nearest in key and tempo.** `SortOrder::InTune` (`sort` code 11,
+  nearest first by default) reads its seed from the query's own text, so a saved query carries no
+  field for it: `Tuning::of` takes the first key (`key:` or `key:~`) and the first tempo (`bpm:~` or
+  an exact `bpm:`) the query asks for outside a denial. With a key, a row in that key comes first, then
+  one a step round the wheel or its relative (`MusicalKey::neighbours`, what `key:~` admits), then
+  any other key, then a row whose key no study heard (`KeyStep`); with a tempo, then the row's tempo in
+  whole beats nearest the seed, its half or its double, measured as a share of that centre
+  (`tempo_apart`, so 62 is as near 124 as 124 is), an unheard tempo last. The ties are the most played,
+  then the album order, then the id. With no seed it is the most played, then the album order, so the
+  order is offered everywhere a song order is (the desktop's sort menus and both phones' saved
+  searches) rather than only where a seed stands. Descending is the exact mirror, farthest (and
+  unheard) first. The SQL (`ordered::track_order`) prefixes `order_by`'s unseeded spelling with a
+  correlated `CASE` over `track_studies.musical_key` and a `min()` of the three distances over
+  `round(tempo)`, the seed written in as typed numbers; the phones compare the same `HeardFigures`
+  in memory through `Tuning::nearer`. **With no seed the order is an index's**,
+  `tracks_by_plays_then_album`, laid as the unseeded spelling reads, so the whole tracks pane opens
+  as fast in it as in any other order: the first page of 2 000 rows of the `paging` bench's 500 000
+  tracks (realistic studies: four in five songs studied, 3 KB prints and band rows) took 132 to 137 ms
+  sorted whole, as *Plays this month* still takes 230 to 340, and takes 5 to 7 beside the 5 to 8 of
+  *Title* or *Plays* (best of seven on a loaded machine), and paged by key past it, as every order
+  `HELD_BY_AN_INDEX` is, the bench's 500 000 rows are read to the end in 1.2 s where paging by
+  offset took 71 (one run each, on a machine shared with other builds). A seed is never the whole pane: a `key:` or
+  `bpm:` term narrows as it seeds and every narrowed row must be ranked before the first is known,
+  so `tracks_by_plays_then_album` serves only the ties then. The narrowing and the ranking both read
+  `track_studies_by_feel` rather than each song's study row (*What a study measured is searched*,
+  below), so a seeded first page takes 37 ms for `key:8A`, 77 for `key:~8A` and 85 for
+  `key:~8A bpm:~124` where reading the study rows took 506, 561 and 556, and *Title* with
+  `key:~8A bpm:~124` takes 73 where it took 520 (the best of three runs of the bench's best of
+  seven, on a machine shared with other builds)
+  (`the_same_key_leads_its_neighbours_round_the_wheel_and_they_lead_every_other_key`,
+  `a_tempo_nearer_the_seed_or_its_half_or_double_leads_and_an_unheard_one_comes_last`,
+  `an_order_in_tune_with_no_key_or_tempo_asked_is_the_most_played_then_the_album_order`,
+  `a_seed_is_the_first_key_and_tempo_the_query_asks_for_and_never_one_it_denies`).
 - **The planner is told, and connections are sized to their job.** `schema::restate_the_statistics`
   (`PRAGMA analysis_limit` + `PRAGMA optimize` on the writer after a scan that changed anything, a
   vault import that kept a row, a poll that kept a delivery, a playlist import): with no
@@ -979,9 +1054,14 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
 - **A file's picture is learnt on the open its tags came off; the picture is read after the commit,
   outside the write lock.** `probe_scanned` returns `Scanned { info, carries_a_picture, packets }`.
   Inside the batch's transaction `store::owe_a_cover` reads nothing: it notes `(album, path)` in
-  `Cache::owed_covers`; once the batch commits, `OwedCovers::read` opens the owed files with no lock
-  held and `store::land_covers` writes them in a second short transaction, weighing the archive's
-  picture and the album's standing again.
+  `Cache::owed_covers`; once the batch commits, `OwedCovers::read_through` opens the owed files
+  with no lock held, through the sources the songs were read by (`Sources::local()` for a scan), and
+  `store::land_covers` writes them in a second short transaction, weighing the archive's picture and
+  the album's standing again.
+- **`Library::read_unwalked` reads songs a scan cannot walk**: files named under a root, opened
+  through the `Sources` given (the UI lab's synthesised songs, `lab.md`), each read and committed as
+  a scan reads one and the root registered, with no walk, stat or watch and nothing created on disk
+  (`songs_held_on_no_disk_are_read_into_the_catalog_through_the_sources_given`).
 - **A play is a count, a date and a row.** `Library::track_played` writes in one transaction
   `tracks.plays` stepped, `tracks.played` set, one `listens (track_id, at)` row. `listens` has
   `tracks(id) ON DELETE CASCADE` and `configure` sets `PRAGMA foreign_keys = ON`, so forgetting a
@@ -1141,7 +1221,16 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   else `NotAnIsrc`), both in `resonate-core`. `reference.rs` carries the vocabulary (`Release`,
   `Medium`, `ReleaseTrack`, `Credit`, `Wording` (`Phrase`/`Words`), the `*Asked`/`*Match` pairs,
   `Recording`, `ReleaseGroup`, `ArtistProfile`, `Discography`, `StreamAsked`, `LyricsAsked`,
-  `LyricText`) and `LookupOp`, every thing a service can be asked. `Reference` answers `Option`s and
+  `LyricText`) and `LookupOp`, every thing a service can be asked (including `LookupOp::Biography`
+  for `Reference::artist_biography`, defaulted to `Ok(None)` so local/offline implementations need
+  not fetch summaries). `Album` also reads `albums.kind` so release types (*Album*, *EP*, *Single*,
+  *Compilation*) filter and group an artist's discography; `Library::artist_totals` reports total
+  `listened` time (`listens.heard`) and `favourites` count alongside track/album counts,
+  `Library::artist_top_tracks` ranks an artist's held tracks by plays (then favourites, recency,
+  title) with their album title (`ArtistTopTrack`), and `Library::similar_artists` ranks other
+  library artists by shared `artist_genres`
+  (`an_artists_top_tracks_and_totals_reflect_listens_and_favourites`,
+  `similar_artists_rank_by_shared_genres_and_exclude_the_artist`). `Reference` answers `Option`s and
   `Vec`s, nothing about how reached; `resonate-online`'s `Online` is the one implementation and only
   the binary reaches it behind `online`. `enrich.rs` is the pass: a `resonate-enrich` thread behind
   an `EnrichHandle`; `EnrichProgress` counts outcome by outcome and answers `is_cancelled` between
@@ -1450,20 +1539,53 @@ group landing and `forget_the_match` clear it), writes each row's `release_track
 - **A collaboration is listed under every artist it credits, never as an artist of its own.**
   `track_credits` holds each member; `credits::credit_the_members` rebuilds it from `tracks.artist`
   on every orphan sweep, finding tracks via `tracks_by_credit` (plain index on `tracks(artist)`; the
-  `COLLATE NOCASE` one cannot serve a binary `=`). `members_of` splits on `JOINS` (`&`, `and`,
-  comma, semicolon, `/`, `+`, `x`, `×`, `with`, `feat.`, `ft.`, `featuring`, `vs.`,
-  space-delimited), **only if every part names a held artist** (*Simon & Garfunkel* stays one). A
-  split track's `artist_id` = its first member unless it already names one; text stays the file's
-  credit; the whole-credit row is swept once nothing names it. Credits are read beside `artist_id`
-  in the artist scope, `artist_albums`, `artist_tracks`, `WHAT_AN_ARTIST_HOLDS`,
-  `BY_OR_HOLDING_THE_ARTIST`; `take_over_artist` carries credits across a merge. Members come from a
-  landed recording making a row for *every* artist it credits and, where an artist's own lookup
-  lands nothing and its name splits, `Pass::bill_the_members` (exact-name rule) and
-  `Library::bill_an_artist`. **Names a tag lists apart are artists apart, held or not**: the codec
-  joins multi-valued artist tags with `LISTED_APART_BY` (`; `), so such a credit splits whatever the
-  catalog holds. `each_value_named` makes a row per value; `Billing::of` bills a listed name to its
-  first value, dropping the tag's mbid. `hand_each_list_to_its_lead` runs first in every settle,
-  merging an artist row whose name holds `; ` into its lead.
+  `COLLATE NOCASE` one cannot serve a binary `=`). **`KnownArtists::credited` is the one weighing,
+  shared by the desktop and the phones**: a credit is cut at its loosest joins first and each side
+  weighed again at the tighter ones (`JOINS_LOOSEST_FIRST`): `feat.`/`ft.`/`featuring`, then
+  `vs.`, then `x`/`×` (a guest: cut whatever the catalog holds, so *Ironmouse feat. bbno$* is two
+  artists though neither is held), then `with`, then `&`, `and`, comma, semicolon, `/`, `+` (one
+  bill: cut only where **a side is held** as an artist, so *bbno$ & Ironmouse* splits once bbno$ is
+  held, and *Simon & Garfunkel*, *Earth, Wind & Fire*, *Hall & Oates*, *Crosby, Stills, Nash &
+  Young* stay one while none of their parts is). `with` and the one-bill joins **yield to a band
+  billed behind a leader**: a side after the first that is not held and opens on `the`, `his`,
+  `her` or `their` (`A_BAND_IS_BILLED_BY`) keeps the whole, so *Florence + the Machine* or *Bob and
+  His Orchestra* stays one though Florence or Bob is held, and *Dance with the Dead* stays one; a
+  band held beside its leader is credited apart. **A name MusicBrainz bills as one artist never
+  splits**: a landed `release_credits` row with an mbid names it, read before each cut, so a later
+  landing gives back a split made on weaker evidence (`a_credit_musicbrainz_bills_as_one_artist_never_splits`).
+  *Held* is a row of `artists` as the sweep began (a track's or album's credit, a landed recording's
+  or release's member, a member billed by the pass), a `release_credits` name and every value a tag
+  lists apart, read once a sweep so the order credits are weighed in changes nothing. A side named
+  by no held artist gets a row of its own (`artist_named_in`), as a landed recording makes one for
+  every artist it credits. A split track's `artist_id` = its first member unless it names a member
+  or its album's owner (an album artist's page keeps a guest's track); text stays the file's
+  credit. **A credit that no longer splits takes its tracks back**: a track left on a member by an
+  earlier split, and not on its album's owner, names the whole credit's row again
+  (`take_back_a_credit_split_before`). **An artist row whose own name splits is a collaboration**
+  (an album billed to *bbno$ & Ironmouse* keeps the row, its owner): `collaborations` marks it, its
+  tracks are credited to each member and named by the first, and `scoped_artists` leaves it out of
+  every artist listing, count and search (`NOT_A_COLLABORATION`), so the Artists pane never holds
+  it while the album still reads its credit; a row nothing names is swept.
+  Credits are read beside `artist_id` in the artist scope, `artist_albums`, `artist_tracks`,
+  `WHAT_AN_ARTIST_HOLDS`, `BY_OR_HOLDING_THE_ARTIST`; `take_over_artist` carries credits across a
+  merge. Members also come from a landed recording making a row for *every* artist it credits and,
+  where an artist's own lookup lands nothing and its name splits at any join (`members_of`),
+  `Pass::bill_the_members` (exact-name rule) and `Library::bill_an_artist`. **Names a tag lists
+  apart are artists apart, held or not**: the codec joins multi-valued artist tags with
+  `LISTED_APART_BY` (`; `), so such a credit splits whatever the catalog holds, each value then
+  weighed for joins of its own. `Billing::of` bills a listed name to its first value, dropping the
+  tag's mbid. `hand_each_list_to_its_lead` runs first in every settle, merging an artist row whose
+  name holds `; ` into its lead. A catalog from before the weighing is credited again on its first
+  open: `A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS` lays `collaborations` and owes the settle
+  (`a_catalog_from_before_collaborations_were_weighed_credits_each_artist_once_opened`). **A
+  service's list of artists reaches the catalog as values listed apart**: the seam's `Song` carries
+  every artist its service names (`ArtistNames`, `providers.md`), a keep writes each as an artist
+  value of its own, and the scan reads them back joined by `LISTED_APART_BY`, so a song kept from a
+  service naming two artists neither held is listed under both
+  (`a_song_kept_from_a_service_naming_two_artists_is_tagged_with_each_and_listed_under_both`). **The phones weigh the same way**: `resonate-mobile`'s index files a song
+  under each artist `KnownArtists::credited` names in its artist and its album artist, *held* being
+  every artist and album artist its songs name whole, and filters by artist over the same members
+  (`a_collaboration_is_listed_under_each_artist_it_credits_and_a_band_stays_one`).
 - **A credit names an artist the catalog may hold: identified, not asked.** `Pass::credits` walks
   the `Credit`s of a landed release or group; with an mbid and `Library::artist_named` finding the
   folded name, `write_artist_mbid` fills an empty `artists.mbid`, so the next artist ask goes by id.
@@ -1614,27 +1736,76 @@ group landing and `forget_the_match` clear it), writes each row's `release_track
   reads. An unreachable service ends the walk, not the pass. `Lyricists::find` walks every provider
   for the most finely timed answer (`lyrics.md`).
 
+## New releases
+
+- **A pass asks MusicBrainz now and then what the held artists have released since it last asked**
+  (`Library::look_for_new_releases`, `new_releases.rs`, `db/looking_for_new.rs`). An artist is due
+  where it carries an MBID that is not Various Artists, is held (a track, or an album not found
+  elsewhere), is a favourite where `NewFrom::Favourites` is asked, and was never asked or asked at
+  least `NEW_RELEASES_ASKED_AGAIN_AFTER` (a day) ago, never asked first, then the longest
+  waiting. Each is asked once for its whole browse (`release_groups_of`), so the pace is the
+  reference's own: one artist a paced request.
+- **New is first released on or after a month before the last asking** (`new_since`,
+  `A_LATE_ENTRY_STAYS_NEW_FOR`), before now for an artist never asked, so a release MusicBrainz
+  learns of late is still found and a long discography is not all new on the first run. A partial
+  date is weighed by the first day it could name (`2027` is the first of January), an undated one is
+  never new, and what a discography leaves out (`worth_keeping`: a live album, a compilation) is
+  never new either. A release group is found once (its MBID is the key), and never where an album
+  held already carries it.
+- **What stops the pass is what stops a lookup**: offline, metered and unreachable end it with the
+  artist left due (`Stopped`), a refusal counts the artist as asked and goes on, and `RefusedInARow`
+  ends it. It waits out a game between artists through `gaming::wait`, and is cancelled between
+  artists. A pass ended part way is carried on by the next, since each artist's stamp lands with its
+  answer (`land_new_releases`).
+- **The reference is MusicBrainz itself, never `Layered`**: a kept answer or the local copy of the
+  export would answer the browse with what was known before, so the binary hands the pass an
+  unlayered `Online` (`musicbrainz_itself`) on the background client, gated like every other
+  lookup.
+- **A release found stands until it is held, wanted or dismissed** (`Library::new_releases`, newest
+  first, `NEW_RELEASES_LISTED_AT_MOST` drawn): wanting it through `want_album` marks it offered,
+  `dismiss_new_release` marks it dismissed for good, and an album scanned under its group hides it.
+  `new_releases_untold` is what no notice has named yet; `tell_of_new_releases` marks it told, so a
+  release is told once
+  (`a_dismissed_release_stays_dismissed_and_one_wanted_leaves_the_strip`).
+- **The window looks on its own** two minutes after it opens and every hour while `new-releases` is
+  on, the network is on and the lookups gate is open (`look_for_new_releases_now_and_then` in the
+  UI's `fresh.rs`); `new-releases-favourites-only` narrows it to favourites. What it found untold is
+  told once through the desktop's notice (`TellsOfNew`, the binary's `told_in_the_window`) and a
+  toast, and drawn as the *New releases* shelf at the top of Suggestions (`new_release_cell`), each
+  cell wanting the release whole or dismissing it. `resonate new` lists them, `--look` runs the pass
+  in the terminal, `--want` and `--dismiss` act on one by title (`binary.md`).
+- **The phones weigh a release by the same rules**: `new_since`, `is_new`, `released_on` and
+  `VARIOUS_ARTISTS` are public, so `resonate-mobile`'s look over its document catalog reads what is
+  new as this pass does (`mobile.md`'s *New releases*).
+
 ## Writing the catalog back into the files
 
 Write-back is a seam; this build writes only what it reads back. `resonate-codec`: `TagField` (a
 writable field), `TagEdit`, `Writing` (edits, `taken` fields, optional front cover, `unpictured`,
 `popularity`: one call), `TagSink` (seam over `TagSource`), `FileTags` (lofty writes, symphonia
 reads, so a write is weighed against what the rest of the build sees). `FileTags::writes` refuses
-formats this build would not read back: it answers for AAC, AIFF, Monkey's Audio, FLAC, Matroska
-audio (`.mka`), MP3, MP4, Ogg Vorbis, Opus, WAV, WavPack (WAV: `riff.rs` reads the `id3 ` chunk lofty
-writes); `.caf`, `.oga` and the DSD containers are passed over. `Library::retag` is the pass behind `resonate tag`
+formats this build would not read back: it answers for AAC, AIFF, DSF, DSDIFF, Monkey's Audio, FLAC,
+Matroska audio (`.mka`), MP3, MP4, Ogg Vorbis, Opus, WAV, WavPack (WAV: `riff.rs` reads the `id3 `
+chunk lofty writes; DSF and DSDIFF: the DSD reader reads the ID3v2 tag lofty writes, below); `.caf`
+and `.oga` are passed over. `Library::retag` is the pass behind `resonate tag`
 (preview until `--apply`, like `organise`); the settings pane's *Rescan, refresh and retag* group has the same
 preview-then-arm shape as *Organising*.
 
 **Every field the `TagSet` names a writer can reach is a `TagField`** (names, numbers, date, label,
-identifiers, genre, seven credits, comment, BPM, compilation, grouping, copyright, four ReplayGain
+identifiers, genre, seven credits, comment, BPM, initial key, compilation, grouping, copyright, four ReplayGain
 values, four sort names, lyrics). `TagField::read` spells each as written, so writes compare in the file's
 text (compilation `1`, gain `spelled_gain`'s `+x.xx dB`, peak `spelled_peak`'s six places).
-`TagField::key_in` is the lofty key per tag kind, `None` where lofty has none (APE BPM, ID3
+`TagField::key_in` is the lofty key per tag kind, `None` where lofty has none (APE BPM and key, ID3
 performer): those are `TagField::unkeyed_in`, written into the concrete tag `saved` converts the
-generic one into (APE `BPM` item; ID3v2.4 `TMCL` pairs via `credit_performers`, one per name listed
+generic one into (APE `BPM` and `Key` items; ID3v2.4 `TMCL` pairs via `credit_performers`, one per name listed
 with `; `, a name already credited keeping its instrument). The reader takes every `TMCL` pair's
 name as a performer. Names are append-only: the undo record keeps fields by `TagField::as_str`.
+**A field edited twice in one `Writing` holds each value**: the first edit replaces what stood and
+each later one of the same field is pushed beside it (Vorbis repeats the field, ID3v2.4 separates by
+NUL, MP4 holds an atom each, Matroska a `SimpleTag` each), which the reader joins with
+`LISTED_APART_BY`; a keep writes a service's artists so
+(`a_field_edited_twice_holds_each_value_and_reads_back_as_listed_apart`,
+`artists_written_apart_into_a_matroska_or_an_m4a_file_read_back_as_listed_apart`).
 
 - **A guess is never written: a name goes only where a lookup answered for its row.** `tracks.title`
   falls back to the stem, `albums.title` to whatever grouped the folder. `offered` gates track name
@@ -1677,6 +1848,20 @@ name as a performer. Names are append-only: the undo record keeps fields by `Tag
   (`tracks.lyrics` too, so the vault's stand-in and the search read what the file now holds) and
   put back by the walk back
   (`fetched_lyrics_go_into_a_songs_tags_only_when_asked_and_the_walk_back_takes_them_out`).
+- **A measured tempo and key go into a file's tags only when the listener asks.** `offered` never
+  offers `TagField::BeatsPerMinute` or `TagField::InitialKey`; `RetagOptions::tempo_and_key` names
+  the songs whose study's feel a run writes (`felt_planned`, reading `Library::feel_to_tag`): the
+  tempo as `Tempo::whole_beats`, the key as `MusicalKey::spelled` (ID3's `TKEY` notation: `Am`,
+  `F#`, `Ebm`), each only where the file says otherwise, a key it already holds in any spelling
+  `MusicalKey::parse` reads (Camelot's `8A`, Open Key's `1m`, `A minor`) counting as the same. A
+  song with no file of its own or nothing measured is passed over as `Unwritten::Cut`, `Vaulted` or
+  `NothingMeasured` (not a failure). `InitialKey` is ID3's `TKEY`, a Vorbis comment's `INITIALKEY`,
+  MP4's `----:com.apple.iTunes:initialkey`, APE's `Key` item and Matroska's `INITIAL_KEY`; the
+  reader also takes `KEY` and `INITIAL_KEY` from a Vorbis comment or an APE tag
+  (`a_key_is_read_under_each_name_a_tagger_writes_it_by`). The write is an ordinary retag write,
+  put back by the walk back
+  (`a_measured_tempo_and_key_go_into_a_songs_tags_only_when_asked_and_the_walk_back_takes_them_out`).
+  `resonate tag --tempo-and-key FILE…` and a row's *Write the tempo and key into the tags* ask it.
 - **A sort name is the lookup's, only where the file names none.** `ArtistSort`/`AlbumArtistSort`
   come from the artist's `sort_name` where it answered (the track artist only if it is the whole of
   `tracks.artist`); `KEPT_AS_THE_FILE_SPELLS_IT` drops either where the file has one.
@@ -2048,12 +2233,37 @@ name as a performer. Names are append-only: the undo record keeps fields by `Tag
   read allocation limit (`GlobalOptions::DEFAULT_ALLOCATION_LIMIT`, 16 MiB), so a chunk the writer
   lays down is one both readers take. A leading tag past it is refused before anything is staged,
   and so is a tag (a picture, mostly) that would grow a WAVE's or AIFF's chunk past it, its size
-  measured by dumping the tag as it would be saved (`Saving::id3_bytes`): both answer
+  measured by dumping the tag as it would be saved (`Saving::id3_bytes`; a DSF's or DSDIFF's tag is
+  held to the same bound by `chunks_its_id3`, since lofty reads theirs under the same limit): both answer
   `Error::Id3ChunkTooLarge`, naming the size and the bound, rather than lofty's `TagsUnread` on
   the staged copy
   (`a_leading_id3_tag_past_what_its_chunk_is_read_at_is_refused_by_its_size_before_anything_is_staged`,
   `a_picture_that_would_grow_a_waves_id3_chunk_past_what_it_is_read_at_is_refused_before_anything_is_staged`,
   `a_waves_id3_chunk_is_read_up_to_the_bound_its_writer_keeps_to_and_passed_over_past_it`).
+- **A DSF or DSDIFF file takes its tags as an ID3v2 tag, lofty's writer laying it where the DSD
+  reader looks**: a DSF's at the end of the file, the header's metadata pointer and total size
+  rewritten to it; a DSDIFF's as an `ID3 ` chunk at the end of the `FRM8` form, the form's size
+  rewritten (an `ID3 ` chunk elsewhere is taken out and the new one appended, so it is the last,
+  the one the reader reads). Both take the same staged or in-place landing, undo and read-back as
+  every other format; the sound, DST frames included, stays byte for byte
+  (`every_field_two_artists_and_a_cover_written_into_a_dsd_file_read_back_with_its_sound_whole`,
+  `a_dsd_files_tag_grows_and_shrinks_where_it_stands_with_its_sound_whole`,
+  `a_dsd_write_cut_short_where_it_stands_is_rolled_back_by_its_undo_to_the_bytes_it_had`).
+  **A header that would put the tag inside what the file holds is refused before anything is
+  written**: lofty lays a DSF's tag where the metadata pointer points, else at the declared total
+  size, and a DSDIFF's at the end of the form, trusting either, so a total short of the `data`
+  chunk or a form ending inside a chunk would splice the tag into the sound. `lands_clear_of_the_sound`
+  reads where it would land and how far the header declares the file to reach (`tag_room` in
+  `dsd/dsf.rs` and `dsd/dff.rs`, a `TagRoom`) and answers `Error::TagWouldLandInside`
+  (`a_dsd_file_whose_header_would_put_its_tag_inside_what_it_holds_is_refused_and_left_whole`).
+  **A DSDIFF's edited-master chunk (`DIIN`) is left as it is but for what is taken away**: the
+  reader prefers the ID3 tag and `DIIN` fills only what it leaves empty (`audio.md`), so a title or
+  artist edited into the ID3 tag reads back as the edit with `DIIN` untouched, the master's own
+  words kept as it wrote them, and nothing past `DIIN` moved. A title or artist
+  *taken* would read back from `DIIN`, so `cleared_elsewhere` takes it out of `DIIN` too (lofty
+  rewrites the chunk's `DITI` or `DIAR`)
+  (`a_title_edited_in_a_dsdiff_file_its_edited_master_names_reads_back_as_the_edit`). Another
+  player reading `DIIN` first still sees the master's own title.
 - **`Library::retag` takes the `Walk` guard** (the pass rewrites sizes and mtimes a scan's snapshot
   was taken against); a second caller gets `Error::AlreadyWalking`. A vaulted row is
   `Unwritten::Vaulted` (`vault.md`).
@@ -2341,6 +2551,36 @@ library, `db/recompressing.rs` the rows it reads.
   `a_cue_sheets_cut_and_a_vaulted_row_are_refused_and_their_files_left`,
   `a_pass_over_the_library_shrinks_what_it_can_and_counts_what_it_saved`). A copy is spoiled for
   the test of its verification through `faults::spoil_the_copies_of`.
+
+## Bookmarks
+
+- **A bookmark is a place in one row, kept under the row's id.** `bookmarks` holds `track_id`
+  (`REFERENCES tracks(id) ON DELETE CASCADE`), `at` (nanoseconds into the row, as the row plays it:
+  a cut's place counts from its own start), an optional `name` (blank is none) and `made`.
+  Keyed by the row's id as a favourite or a study is, it follows the row through a rescan and a
+  move (both keep the id) and goes with it when the row is forgotten
+  (`a_place_kept_follows_its_row_through_a_move_and_goes_with_it`). `Library::add_bookmark` answers
+  `None` for a row the catalog no longer holds; `bookmarks_of` lists them in order,
+  `rename_bookmark` and `forget_bookmark` answer whether anything moved
+  (`a_place_kept_in_a_song_is_listed_in_order_renamed_and_forgotten`). **Chapters are a file's other
+  cuts**: a file whose chapters were cut into rows (`chapters.rs`, as a cue sheet's) lists them by
+  `parts_of_the_file`, every row on the same path with a span, in the order they start; a whole file
+  has none (`a_cut_of_a_file_is_listed_beside_the_other_parts_and_a_whole_file_has_none`).
+- **A bookmark travels to the listener's other devices** (`sync.md`'s *A bookmark travels*).
+  `Library::synced_bookmarks` lists every bookmark as a `SyncedBookmark`: its id and `made`, the row,
+  the row's recording and length (a cut's own span, so a bookmark kept in a cut carries the cut's
+  length) and the place; `take_synced_bookmark` keeps one from another device on the first copy
+  `confirmed_copies` finds for the recording whose length agrees within core's
+  `BOOKMARK_LENGTHS_AGREE_WITHIN`, a shown row before a hidden one, and keeps nothing where no copy is
+  as long; `rename_synced_bookmark` and `forget_synced_bookmark` touch only the bookmark of that id
+  and `made`, and `track_stands` tells sync whether a bookmark's row is still held. Keeping, naming or
+  forgetting one here moves `catalog_revision` (`bookmarks_changed`), so a look follows; a write from
+  another device moves `synced_revision` too
+  (`a_bookmark_from_another_device_lands_on_a_copy_as_long_and_on_no_other`,
+  `a_bookmark_kept_in_a_cut_is_told_with_the_length_of_the_cut`,
+  `a_bookmark_from_another_device_is_renamed_and_forgotten_only_as_the_one_it_was_kept_as`,
+  `a_bookmark_kept_renamed_or_forgotten_here_moves_the_revision_sync_looks_at`). The catalog needs
+  no step for it: the key and the bookmarks shown nowhere are the ledger's.
 
 ## Files by size
 
@@ -2630,8 +2870,8 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
 - **Words and terms; a term's meaning is typed.** `Search::read` is the whole grammar. A token is a
   word unless it names a field: `title:`, `artist:`, `album:`, `genre:`, `lyrics:` (or `lyric:`,
   `LYRICS_ALIAS`) scope words; `year:`, `added:`, `plays:`, `played:`, `length:`, `rate:`, `depth:`,
-  `codec:`, `is:` are `Term`s, with `KEYS` aliases `heard:`, `duration:`, `samplerate:`, `bits:`,
-  `format:`. An unknown field or unreadable value reads as the words as written: never a parse
+  `codec:`, `is:`, `bpm:`, `key:`, `energy:` are `Term`s, with `KEYS` aliases `heard:`, `duration:`,
+  `samplerate:`, `bits:`, `format:`, `tempo:`. An unknown field or unreadable value reads as the words as written: never a parse
   failure. Numeric readers are overflow-safe. `Display for Term` is canonical and reads back as the
   same term. `is:hires` = lossless above CD (`CD_SAMPLE_RATE` 44 100, `CD_SAMPLE_DEPTH` 16, in
   `db/statements.rs`); `depth:` reads the stored `SampleFormat` (24 valid bits for float).
@@ -2642,7 +2882,42 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   into a range only with agreeing windows; unreadable window: plain word. It costs the one term no
   index serves, so it narrows, never orders. `year:` is the *album's*. `rate:`, `depth:` are what
   the file is, not the sink request. `is:lossy` = codecs known lossy, so an unnamed codec is in
-  neither it nor `is:lossless`. No rating term; nothing sorts on a term.
+  neither it nor `is:lossless`. No rating term; a term sorts nothing, but for `key:` and `bpm:` seeding `SortOrder::InTune`.
+- **What a study measured is searched; a song with no figure holds none of it.** `bpm:`, `key:` and
+  `energy:` read `track_studies` (`analysis.md`'s *Tempo, key and energy*) through `felt_as`, an
+  `IN` over `track_studies_by_feel`, a covering index of the study's id and its three figures:
+  they narrow, and order only as the seed of `SortOrder::InTune`, whose correlated subqueries read
+  the same index (`FEEL_OF_THE_ROW`). Both name it with `INDEXED BY`, since the planner would
+  otherwise look a row's figures up by the study's primary key, and a study row is a page of its
+  own (a 3 KB print, band rows), the figures past them in the record. A probe of each row's study
+  (an `EXISTS` on the primary key, as `is:fake` still is) made a seeded first page of the `paging`
+  bench take 0.5 to 0.6 s, the index 37 to 85 ms (*An order seeded by the query*, above). Its cost
+  is a write: every study kept, felt again or forgotten writes one more entry of about 23 bytes
+  (9 MB beside the 1.9 GB of study rows on the bench's 400 000 studies)
+  (`a_term_of_the_feel_narrows_and_orders_off_its_index_as_each_row_probed_did` holds the rows and
+  order to the probe's, denials and `~` among them). `bpm:` is in whole beats as a study shows them: `bpm:128` holds `Tempo::read_as` (127.5 to
+  128.5, what `Tempo::whole_beats` rounds to 128), with the five comparisons and ranges, 1 to 1 000.
+  `energy:` is out of ten as shown: a level holds `Energy::read_as`, the fractions
+  `Energy::on_a_scale_of_ten` rounds to it, 1 to 10. `key:` reads a name, a Camelot or an Open Key
+  code (`MusicalKey::parse`: `key:Am`, `key:8A`, `key:1m`, `key:"A minor"`) and is written back in
+  the spelling typed (`KeySpelling`: `key:8a` writes `key:8A`, `key:"A minor"` writes `key:Am`).
+  **A leading `~` takes the neighbours too**, what a DJ mixes into: `key:~8A` (`Term::KeyBeside`)
+  holds the key, its relative and a step either way round the wheel (`MusicalKey::neighbours`);
+  `bpm:~124` (`Term::TempoBeside`) a tempo within `TEMPO_BESIDE_WITHIN` (4%) of 124, of its half
+  or of its double (`Tempo::beside`), since a song at 62 beats mixes over one at 124. A study with
+  a NULL figure (never felt, or felt and not heard) or no study at all holds none, and a denial
+  holds it (`-bpm:>130` keeps an unstudied song, as `-year:` keeps a song with no album). **The
+  file's own BPM and initial key tags are not read**: the catalog keeps no column of them, the
+  enrichment studies every song, and taking a tagger's figure where no study stood would make one
+  term answer two methods that disagree (a tag's key may be any spelling, a tag's tempo the half a
+  listener tapped); reading them would also mean a new column and every file probed again. The phones'
+  `term_holds` answers them from the same columns of their own studies, with the same bounds
+  (`mobile.md`'s *Checks*)
+  (`a_tempo_is_searched_in_whole_beats_by_bound_range_or_neighbour`,
+  `a_key_is_searched_by_its_name_its_place_on_a_wheel_or_with_its_neighbours`,
+  `an_energy_is_searched_out_of_ten_as_a_study_shows_it`,
+  `a_track_with_no_figure_holds_no_term_of_the_feel_and_holds_its_denial`,
+  `a_saved_query_by_the_feel_fills_itself_and_follows_a_study_landing`).
 - **Everything holds, unless `-` denies or `or` alternates.** `Search` = `Clause`s all holding;
   `Clause` = `Asked` alternatives, one must; `Asked` = one token's `Condition`s plus denied. A range
   is a shape: `year:1970-1979` two bounds both holding; `-year:1970-1979` each bound denied in one
@@ -2658,7 +2933,10 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   `ClockUnit` named, decimals written) and weighs the length cut to it: `length:3:30` and
   `length:3m30s` hold 210 <= s < 211; `length:3m` any 3-minute-and-some track; `length:<=3:30` below
   3:31; `length:>3:30` from 3:31. `Display for Term` writes a length to its grain. A range typed
-  high end first is the range named (`bounded`). A bare rate below
+  high end first is the range named (`bounded`). Every numbered term reads `..` as it reads `-`
+  (`bpm:120..130` is `bpm:120-130`), and `..` may leave either end open (`bpm:..90` is `bpm:<=90`,
+  `energy:7..` is `energy:>=7`); `Display` writes the `-` and the comparison
+  (`an_open_end_of_a_range_is_the_bound_on_its_other_side`). A bare rate below
   `A_BARE_RATE_IS_IN_KILOHERTZ_BELOW` (1 000) is kilohertz (`rate:44.1` = 44 100 Hz).
 - **`=` asks a whole name; a word or phrase a run inside one.** A phrase matches tokens anywhere in
   a column (`artist:"Kestrel"` holds *Kestrel Hill*); `artist:=Kestrel` is `Reach::Whole` (beside `Begins`,
@@ -2814,12 +3092,20 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   folded title under an artist of the same key. Opening or wanting one is `open_album_uncovered` and
   `want_album`. **What the lookup kept answers first, offline**: `Library::albums_kept_for` reads
   albums and EPs of library artists' discographies held by no album, and the window lists them ahead
-  of MusicBrainz's answer. `elsewhere::artists_named_by` reads credits of the `find_songs` matches:
-  a credit with a MusicBrainz id whose folded name has a word begun by every word typed, once per
-  id, heaviest first by the releases of the distinct recordings credited to it, a namesake of a
-  heavier one left out, since a found artist shows its name alone and two alike cannot be told apart
-  (`the_artists_a_search_names_lead_by_the_releases_their_songs_are_on_and_a_namesake_is_left_out`);
-  `Library::unheld_artists_among` drops those held, up to `ARTISTS_FOUND_ELSEWHERE_AT_MOST` (4);
+  of MusicBrainz's answer. **An artist is found by name first, then by the songs' credits**:
+  `elsewhere::artists_named_by` takes the `find_artist` matches of the typed words (asked as the
+  third half, after the albums, `ui.md`) whose folded name or one alias has a word begun by every
+  word typed, highest score first, so a band no song title names is still found; then the credits
+  of the `find_songs` matches: a credit with a MusicBrainz id answering the words alike, heaviest
+  first by the releases of the distinct recordings credited to it
+  (`the_artists_a_search_names_lead_by_the_releases_their_songs_are_on_and_a_namesake_is_left_out`).
+  Each artist is listed once by id and once by folded name, so one named and credited, or a
+  namesake of one before it, is left out, since a found artist shows its name alone and two alike
+  cannot be told apart
+  (`the_artists_found_by_name_lead_those_the_songs_credit_and_none_is_named_twice`);
+  `Library::unheld_artists_among` drops those held by id or key, up to
+  `ARTISTS_FOUND_ELSEWHERE_AT_MOST` (4)
+  (`an_artist_found_by_name_is_offered_once_beside_the_credits_and_never_when_held`);
   `Library::open_artist_found` bills it through `store::artist_named` under the id, stamps
   `artists.found_elsewhere` where it holds no track, album or credit, lands the profile
   (`land_artist`) and release groups (`land_artist_releases`). **`ORPHANS` spares an artist stamped

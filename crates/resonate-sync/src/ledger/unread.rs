@@ -103,6 +103,7 @@ impl Ledger {
                 .execute("DELETE FROM unread WHERE digest = ?1", params![digest])
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         transaction
             .commit()
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -140,9 +141,11 @@ fn cut_into_bundles(kept: Vec<Kept>) -> Vec<Vec<Vec<u8>>> {
             bundles.push(std::mem::take(&mut bundle));
             bytes = 0;
         }
+
         bytes += change.len();
         bundle.push(change);
     }
+
     if !bundle.is_empty() {
         bundles.push(bundle);
     }
@@ -433,6 +436,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device) VALUES (1, ?1)",

@@ -127,6 +127,7 @@ impl LibraryModel {
         if self.passes.organised.is_none() && self.passes.previewed == Planned::Not {
             return;
         }
+
         self.passes.organised = None;
         self.passes.previewed = Planned::Not;
         cx.notify();
@@ -139,14 +140,17 @@ impl LibraryModel {
             self.passes.organised = None;
             self.passes.previewed = Planned::Outdated;
         }
+
         if self.passes.previewed_tags.outdated_at(now) {
             self.passes.tagged = None;
             self.passes.previewed_tags = Planned::Outdated;
         }
+
         if self.passes.previewed_import.outdated_at(now) {
             self.passes.imported = None;
             self.passes.previewed_import = Planned::Outdated;
         }
+
         if self.passes.previewed_identical.outdated_at(now) {
             self.passes.identical = None;
             self.passes.previewed_identical = Planned::Outdated;

@@ -79,6 +79,7 @@ mod tests {
     impl Cancelling<u32> for Fake {
         fn cancel(&self, pipe: u32) -> Raw<()> {
             self.asked.lock().push(pipe);
+
             if self.refusing {
                 return Err(HResult(-7));
             }
@@ -89,6 +90,7 @@ mod tests {
     impl Disconnecting<u32> for Fake {
         fn disconnect(&self, pipe: u32) -> Raw<()> {
             self.asked.lock().push(pipe);
+
             if self.refusing {
                 return Err(HResult(-7));
             }

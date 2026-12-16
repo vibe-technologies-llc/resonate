@@ -109,6 +109,7 @@ impl Cookies {
     fn withheld(&self) -> Vec<String> {
         let mut said = match self {
             Self::None => Vec::new(),
+
             Self::Browser(browser) => {
                 let profile = browser
                     .split_once(A_BROWSERS_PROFILE_FOLLOWS)
@@ -119,6 +120,7 @@ impl Cookies {
                     .map(str::to_owned)
                     .collect()
             }
+
             Self::File(file) => vec![file.display().to_string()],
         };
 
@@ -276,6 +278,7 @@ fn searched_path(path: Option<&OsStr>, also: &[&str]) -> Option<OsString> {
             folders.push(folder);
         }
     }
+
     if folders.len() == before {
         return path.map(OsStr::to_os_string);
     }
@@ -407,6 +410,7 @@ impl Reaped {
         if living.stopped {
             return Err(Starting::Io(ErrorKind::Interrupted.into()));
         }
+
         without_a_console_window(command);
 
         let child = Arc::new(Mutex::new(command.spawn().map_err(Starting::NotRun)?));
@@ -426,10 +430,12 @@ impl Reaped {
             if let Some(status) = self.0.lock().try_wait()? {
                 return Ok(Some(status));
             }
+
             if began.elapsed() >= within {
                 self.kill()?;
                 return Ok(None);
             }
+
             thread::sleep(LOOKED_AT_EVERY);
         }
     }
@@ -452,6 +458,7 @@ struct Telling {
 impl Telling {
     fn heard(&mut self, said: &[u8]) {
         self.line.extend_from_slice(said);
+
         while let Some(end) = self
             .line
             .iter()
@@ -461,6 +468,7 @@ impl Telling {
 
             self.told(&line);
         }
+
         if self.line.len() > STDERR_KEPT {
             let line = std::mem::take(&mut self.line);
 
@@ -476,6 +484,7 @@ impl Telling {
                 said.replace(value.as_str(), WITHHELD)
             });
         let said = said.trim_end();
+
         if !said.is_empty() {
             tracing::debug!(said, "yt-dlp said");
         }
@@ -513,12 +522,14 @@ impl Complaints {
                 loop {
                     match stderr.read(&mut chunk) {
                         Ok(0) => return,
+
                         Ok(read) => {
                             let said = &chunk[..read];
 
                             telling.heard(said);
                             kept_at_its_end(&mut tail.lock(), said);
                         }
+
                         Err(error) if error.kind() == ErrorKind::Interrupted => {}
                         Err(_) => return,
                     }
@@ -553,13 +564,17 @@ fn pumped_from(mut stdout: ChildStdout) -> io::Result<Chunks> {
                 let mut chunk = vec![0; CHUNK_BYTES];
                 match stdout.read(&mut chunk) {
                     Ok(0) => return,
+
                     Ok(read) => {
                         chunk.truncate(read);
+
                         if sending.send(Ok(chunk)).is_err() {
                             return;
                         }
                     }
+
                     Err(error) if error.kind() == ErrorKind::Interrupted => {}
+
                     Err(error) => {
                         let _ = sending.send(Err(error));
 
@@ -634,6 +649,7 @@ impl Reading {
             Ok(Some(status)) if status.success() => Ended::Whole,
             Ok(Some(status)) => Ended::Failed(status.code()),
             Ok(None) => Ended::Silent,
+
             Err(error) => {
                 tracing::debug!(%error, "yt-dlp could not be waited on");
                 Ended::Failed(None)
@@ -652,15 +668,18 @@ impl Reading {
                 self.held = chunk;
                 self.read = 0;
             }
+
             Ok(Err(error)) => {
                 tracing::debug!(%error, "yt-dlp's stdout could not be read");
                 self.ended = Some(Ended::Failed(None));
             }
+
             Err(RecvTimeoutError::Timeout) => {
                 let _ = self.running.child.kill();
 
                 self.ended = Some(Ended::Silent);
             }
+
             Err(RecvTimeoutError::Disconnected) => self.ended = Some(self.ending()),
         }
     }
@@ -680,6 +699,7 @@ impl Read for Reading {
             }
             match self.ended {
                 Some(Ended::Whole) => return Ok(0),
+
                 Some(Ended::Silent) => {
                     return Err(io::Error::new(
                         ErrorKind::TimedOut,
@@ -690,6 +710,7 @@ impl Read for Reading {
                         },
                     ));
                 }
+
                 Some(Ended::Failed(code)) => {
                     return Err(io::Error::other(Error::ToolFailed {
                         provider: self.provider.clone(),
@@ -697,6 +718,7 @@ impl Read for Reading {
                         code,
                     }));
                 }
+
                 None => self.take_next(),
             }
         }
@@ -756,6 +778,7 @@ impl Tool {
         if let Some(runtime) = self.runtime {
             arguments.extend(["--js-runtimes".into(), runtime.into()]);
         }
+
         arguments.extend(self.cookies.arguments());
         arguments.extend(asked.iter().map(OsString::from));
         arguments.push(video.address().into());
@@ -824,6 +847,7 @@ impl Tool {
                 Ok(Ok(chunk)) if listing.len() + chunk.len() > LARGEST_LISTING => {
                     return Err(self.unreadable(op));
                 }
+
                 Ok(Ok(chunk)) => listing.extend(chunk),
                 Ok(Err(source)) => return Err(self.failed_io(op, source)),
                 Err(RecvTimeoutError::Timeout) => return Err(self.hung(op)),
@@ -896,9 +920,11 @@ impl Tool {
             self.lapse.heard();
             return Err(self.cookies_lapsed(op));
         }
+
         if status.success() {
             return Ok(Some(listing));
         }
+
         if the_video_refused(&said, video) {
             return Ok(None);
         }
@@ -913,6 +939,7 @@ impl Tool {
         if let Some(runtime) = self.runtime {
             arguments.extend(["--js-runtimes".into(), runtime.into()]);
         }
+
         arguments.extend(self.cookies.arguments());
         arguments.extend(["-J".into(), "--flat-playlist".into(), address.into()]);
 
@@ -929,6 +956,7 @@ impl Tool {
             self.lapse.heard();
             return Err(self.cookies_lapsed(op));
         }
+
         if status.success() {
             return Ok(listing);
         }
@@ -945,6 +973,7 @@ impl Tool {
             Ok(Ok(chunk)) => chunk,
             Ok(Err(source)) => return Err(self.failed_io(op, source)),
             Err(RecvTimeoutError::Timeout) => return Err(self.hung(op)),
+
             Err(RecvTimeoutError::Disconnected) => {
                 return self.answered_nothing(&mut running, video);
             }
@@ -977,6 +1006,7 @@ impl Tool {
             self.lapse.heard();
             return Err(self.cookies_lapsed(op));
         }
+
         if the_video_refused(&said, video) {
             return Ok(Opened::Gone);
         }
@@ -997,6 +1027,7 @@ mod tests {
         ));
 
         fs::create_dir_all(&folder).expect("a folder");
+
         for name in names {
             fs::write(folder.join(name), b"").expect("a program");
         }

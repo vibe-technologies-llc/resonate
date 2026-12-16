@@ -167,13 +167,17 @@ impl Metering {
                 block.squares += sample * sample;
                 block.peak = block.peak.max(sample.abs());
             }
+
             self.in_step += 1;
+
             if self.in_step == self.step_frames {
                 self.steps.push(self.step_squares / self.step_frames as f64);
                 self.step_squares = 0.0;
                 self.in_step = 0;
             }
+
             self.in_dr_block += 1;
+
             if self.in_dr_block == self.dr_frames {
                 self.close_a_dr_block();
             }
@@ -188,6 +192,7 @@ impl Metering {
             });
             *open = DrBlock::default();
         }
+
         self.in_dr_block = 0;
     }
 

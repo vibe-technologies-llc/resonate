@@ -187,6 +187,10 @@ pin each byte.
   browses narrowed to `DISCOGRAPHY_KINDS`, `BROWSE_PAGE` per page up to `GROUPS_AT_MOST`; the rest
   is `Discography::unread` (a `from` reads the next stretch). Secondary types stay the library's
   `worth_keeping` alone; this crate keeps every group handed.
+  The look for new releases asks it once an artist (`library.md`'s *New releases*), and a test
+  serves it over loopback (`an_artists_release_groups_are_browsed_whole_with_each_first_release_date`,
+  `a_metered_connection_or_one_switched_off_asks_nothing_of_an_artists_release_groups`) through the
+  test-only `Client::answering_at`, which points every host at the server.
 - **A group's songs come off its official pressings, one request** (`releases_of_group`, at most
   `PRESSINGS_READ`; unmappable pressing left out). The browse caps a page at 500 tracks, so a box
   set answers fewer pressings, never none. Which pressing speaks for the group: the library's
@@ -224,6 +228,14 @@ passed over like a miss, any other failure ends the walk. Bytes
 sniffed by `ImageFormat::sniff`: no picture = `Error::Unreadable`. Paced at
 `COVER_ARCHIVE_INTERVAL` (100 ms).
 
+**A search result's sleeve is the 250 px thumbnail, nothing larger** (`Online::thumbnail`,
+`coverart::thumbnail`, `thumbnail_of`): `/release/<mbid>/front-250`, then
+`/release-group/<mbid>/front-250`, each asked only where its id is known, a thumbnail past the cap
+passed over like a miss. It is drawn at a row's or a shelf card's size and never kept, so the larger
+fronts would cost a search's dozen covers megabytes for nothing; a cover uploaded within hours has
+no thumbnail yet and reads as none until the next launch. The phones ask it through
+`online_cover` (`ios.md`'s *The Search tab*).
+
 `Reference::portrait` takes `&[Link]`, walking until one answers: every `image` relation (Commons;
 all tried, the first may be a shop's photograph), Wikidata, Wikipedia, Apple Music, Spotify,
 Deezer, SoundCloud. A link to any source counts toward `may_be_pictured`, so a catalog enriched
@@ -246,7 +258,10 @@ before a source joined is asked again by `look_again_for_portraits`.
   answered file name goes through `query::escape_query` into a path.
 - **A Wikipedia article leads to its entity** by `wbgetentities` on `Host::Wikidata` with the
   sitelink; `wikipedia::page` reads the language off the host (mobile `m.` passed over, `zh-yue`
-  written `zh_yue`) and the title off `/wiki/`.
+  written `zh_yue`) and the title off `/wiki/`. **An English Wikipedia article also supplies a short
+  artist summary**: `Reference::artist_biography` (`wikipedia::summary` on `Host::Wikipedia` under
+  `LookupOp::Biography`, `/api/rest_v1/page/summary/<title>`) reads `SummaryDoc::extract` and passes
+  over disambiguation pages (`a_wikipedia_summary_reads_its_extract_and_skips_disambiguation_pages`).
 - **Apple Music: the artist's own picture off the page MusicBrainz links**, `og:image` read by
   `shared.rs`; `squared` asks mzstatic for a centred square crop. **A sleeve is no portrait**:
   `squared` takes only a picture in an `AMCArtistImages…` or `Features…` bucket or named
@@ -454,12 +469,15 @@ nothing asked** (`no_account_asks_nothing_of_the_api_and_a_pasted_link_keeps_its
   a state: every one held when a token is first given is told. `Scrobbler::token_held` asks
   `validate-token` via `Client::json_as` (the one GET carrying an `Authorization`), answering
   `TokenHeld::By` the user, or `Unknown` (also for 400, 401, 403).
-- **The binary's half is a thread per service, following the file.** `submitting.rs` starts one
-  `resonate-submit` lane per service in `LANES` for the window and every playing command, each a
-  thread of its own with its own `Telling`, so a slow or stalled Last.fm holds back nothing told to
-  ListenBrainz (`a_stalled_lastfm_leaves_listenbrainz_told_what_was_heard`), and a refused session
-  only its own lane. Dropping `Submitting` drops the one sender every lane waits on, ending them
-  all. After `FIRST_AFTER`, then every `SUBMITTED_EVERY`, a lane asks `Library::submit_listens`,
+- **The binary's half is a thread per configured service, following the file.** `submitting.rs`
+  starts one `resonate-submit` lane per configured service in `LANES` for the window and every
+  playing command, each a thread of its own with its own `Telling`, so a slow or stalled Last.fm
+  holds back nothing told to ListenBrainz
+  (`a_stalled_lastfm_leaves_listenbrainz_told_what_was_heard`), and a refused session only its own
+  lane. While any service is unconfigured and a settings file path exists, one watcher thread checks
+  it every `UNCONFIGURED_LOOKED_AT_EVERY` (10 s) and spawns that service's lane once an account
+  appears; a lane whose account later disappears backs off to `UNCONFIGURED_LOOKED_AT_EVERY`.
+  Dropping `Submitting` drops the one sender every lane and watcher waits on, ending them all. After `FIRST_AFTER`, then every `SUBMITTED_EVERY`, a lane asks `Library::submit_listens`,
   doubling the wait per failure up to `WAITED_AT_MOST`; loves have their own `Pace`. A round
   another process is telling (`Error::AlreadySubmitting`, `library.md`) waits its turn without
   backing off (`a_round_another_process_is_submitting_waits_its_turn_without_backing_off`). Every

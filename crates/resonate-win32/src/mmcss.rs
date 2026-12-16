@@ -126,6 +126,7 @@ mod tests {
 
         fn join_pro_audio(&self) -> Raw<u32> {
             self.calls.lock().push(Call::Join);
+
             if self.refusing_join {
                 return Err(HResult(-1));
             }
@@ -134,6 +135,7 @@ mod tests {
 
         fn revert(&self, task: u32) -> Raw<()> {
             self.calls.lock().push(Call::Revert(task));
+
             if self.refusing_revert {
                 return Err(HResult(-2));
             }

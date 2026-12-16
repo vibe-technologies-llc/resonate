@@ -91,6 +91,7 @@ impl Offers {
         if !follows {
             return specs;
         }
+
         for spec in self.bit_perfect.iter().copied().chain(self.exclusive) {
             if !specs.contains(&spec) {
                 specs.push(spec);
@@ -103,11 +104,13 @@ impl Offers {
         if !follows {
             return Way::Mixed;
         }
+
         if self.bit_perfect.contains(&spec) {
             return Way::BitPerfect {
                 device: self.device,
             };
         }
+
         if self.exclusive == Some(spec) {
             return Way::Exclusive;
         }

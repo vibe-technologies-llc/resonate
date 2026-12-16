@@ -44,6 +44,7 @@ fn named(names: &[&str]) -> BTreeSet<String> {
 
 fn left_by_a_killed_run(folder: &Path) {
     fs::create_dir_all(folder).expect("the folder");
+
     for left in LEFT_BY_A_KILLED_BUILD {
         fs::write(folder.join(left), b"left by a build that was killed").expect("a leftover");
     }

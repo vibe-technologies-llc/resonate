@@ -51,6 +51,7 @@ impl Ledger {
                 absent.insert(waiting.recording);
             }
         }
+
         self.listens_tried_at = Some(revision);
         Ok(settled)
     }

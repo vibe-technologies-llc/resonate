@@ -83,6 +83,7 @@ impl Corrected {
             match source.catalogue() {
                 Ok(catalogue) if !catalogue.is_empty() => return Ok(catalogue),
                 Ok(_) => {}
+
                 Err(error) => {
                     tracing::debug!(%error, source = %source.source(), "a correction source refused");
                     refused = refused.or(Some(error));
@@ -113,6 +114,7 @@ impl Corrected {
             match source.profile(device) {
                 Ok(Some(profile)) => return Ok(Some(profile)),
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::debug!(%error, source = %source.source(), "a correction source refused");
                     refused = refused.or(Some(error));

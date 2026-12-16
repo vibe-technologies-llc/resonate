@@ -11,7 +11,9 @@ use std::{
 
 use resonate_analysis::{Coding, Finding, Loudness, Study, Tell, Verdict, Watch, loudness, study};
 use resonate_codec::Sources;
-use resonate_core::MediaLocation;
+use resonate_core::{MediaLocation, MusicalKey};
+
+use crate::feel::{SONG_BPM, SONG_KEY, SONG_RATE, song};
 
 const REQUIRED_BY: &str = "RESONATE_ANALYSIS_REFERENCES_TESTS";
 const STEREO: u32 = 0b11;
@@ -457,6 +459,7 @@ fn seeded_notes(rate: u32, seconds: u32) -> Vec<f32> {
             for (phase, step) in phases.iter_mut().zip(steps) {
                 *phase = phase.wrapping_add(step);
             }
+
             smoothed = smoothed * 0.8 + noise.next() * 0.2;
 
             let saws = phases.map(|phase| (phase as i32) as f32 / 2_147_483_648.0);
@@ -574,6 +577,7 @@ fn as_flac(from: &Path, to: &Path, filter: Option<String>) -> Option<()> {
     if let Some(filter) = &filter {
         arguments.extend([OsStr::new("-af"), filter.as_os_str()]);
     }
+
     arguments.extend(["-sample_fmt", "s16", "-c:a", "flac"].map(OsStr::new));
     arguments.push(to.as_os_str());
     ffmpeg(&arguments)
@@ -608,6 +612,7 @@ fn assert_a_genuine_source(study: &Study) {
     assert_eq!(quantiser_steps_of(study), None, "{study:?}");
     assert_ne!(study.judgement.verdict, Verdict::Fake, "{study:?}");
     assert!(!study.steps.is_empty(), "a lossless source is weighed");
+
     for steps in &study.steps {
         let by_chance = match (steps.tell, steps.coding) {
             (Tell::IntensityStereo, _) => {
@@ -618,9 +623,11 @@ fn assert_a_genuine_source(study: &Study) {
                     .sqrt();
                 on - off <= SOURCE_SIGNIFICANCE_BELOW * spread
             }
+
             (Tell::QuantiserSteps, Coding::Opus) => {
                 steps.lattice * (steps.coefficients as f32).sqrt() < SOURCE_SIGNIFICANCE_BELOW
             }
+
             (Tell::QuantiserSteps, Coding::Aac | Coding::Mp3 | Coding::Mp2 | Coding::Vorbis) => {
                 steps.lattice < SOURCE_LATTICE_BELOW
             }
@@ -797,6 +804,7 @@ fn faacs_and_fdk_aacs_decoded_back_to_flac_land_on_aacs_steps_whatever_blocks_th
 
         expected.decoded_from(decoded, Coding::Aac, None, format!("faac {bitrate}"));
     }
+
     for (name, flags) in FDK_ENCODES {
         let encoded = tree.root.join(format!("fdk-{name}.m4a"));
 
@@ -930,6 +938,7 @@ fn lames_mp3_with_no_lowpass_decoded_back_to_flac_lands_on_its_granules() {
         for decoded in [whole, cut] {
             expected.decoded_from(decoded, Coding::Mp3, None, name);
         }
+
         expected.decoded_from(resampled, Coding::Mp3, Some(MUSIC_RATE), name);
     }
 
@@ -957,6 +966,7 @@ fn mp2_from_twolame_and_ffmpeg_decoded_back_to_flac_lands_on_its_subband_levels(
     ])
     .expect("an MP2 encode");
     encodes.push(("ffmpeg", ffmpegs));
+
     for bitrate in TWOLAME_BITRATES {
         let encoded = tree.root.join(format!("twolame-{bitrate}.mp2"));
         let status = Command::new("twolame")
@@ -969,6 +979,7 @@ fn mp2_from_twolame_and_ffmpeg_decoded_back_to_flac_lands_on_its_subband_levels(
             eprintln!("skipped: no twolame to encode MP2 with");
             break;
         }
+
         encodes.push(("twolame", encoded));
     }
 
@@ -1071,6 +1082,7 @@ fn opus_decoded_back_to_flac_lands_on_the_steps_of_its_predicted_band_energies()
         for decoded in [whole, cut] {
             expected.decoded_from(decoded, Coding::Opus, None, bitrate);
         }
+
         expected.decoded_from(resampled, Coding::Opus, Some(OPUS_RATE), bitrate);
     }
 
@@ -1162,8 +1174,65 @@ fn loud_noise_and_dense_music_at_every_cd_rate_land_on_no_codecs_steps() {
 
             expected.genuine(flac);
         }
+
         trees.push(tree);
     }
 
     expected.hold();
+}
+
+#[test]
+fn a_song_encoded_or_resampled_by_ffmpeg_keeps_its_tempo_and_its_key() {
+    let tree = Tree::new();
+    let stereo: Vec<f32> = song(SONG_RATE)
+        .into_iter()
+        .flat_map(|sample| [sample, sample])
+        .collect();
+
+    let wave = tree.wave("song.wav", SONG_RATE, STEREO, &stereo);
+    let encoded = tree.root.join("song.m4a");
+    let resampled = tree.root.join("song-96k.flac");
+
+    if ffmpeg(&[
+        "-i".as_ref(),
+        wave.as_os_str(),
+        "-c:a".as_ref(),
+        "aac".as_ref(),
+        "-b:a".as_ref(),
+        "192k".as_ref(),
+        encoded.as_os_str(),
+    ])
+    .is_none()
+    {
+        passed_over!("no ffmpeg to encode AAC with");
+        return;
+    }
+
+    ffmpeg(&[
+        "-i".as_ref(),
+        wave.as_os_str(),
+        "-af".as_ref(),
+        "aresample=96000".as_ref(),
+        "-c:a".as_ref(),
+        "flac".as_ref(),
+        resampled.as_os_str(),
+    ])
+    .expect("a resampled FLAC");
+
+    for path in [encoded, resampled] {
+        let feel = studied(&path).feel;
+        let tempo = feel.tempo.expect("a tempo");
+
+        assert!(
+            (f64::from(tempo.bpm()) - SONG_BPM).abs() <= 1.0,
+            "{}: {tempo:?}",
+            path.display()
+        );
+        assert_eq!(
+            feel.key.map(|heard| heard.key),
+            MusicalKey::parse(SONG_KEY),
+            "{}",
+            path.display()
+        );
+    }
 }

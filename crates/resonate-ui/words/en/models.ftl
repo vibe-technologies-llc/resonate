@@ -366,3 +366,8 @@ kept-undecodable = since its sound could not be decoded
 kept-silent = since it holds no sound
 kept-held-under-other-names = since it is linked under other names, which would keep the old copy
 kept-attributes-not-carried = since the copy could not be given the file's owner, permissions or attributes
+new-releases-found = { $count ->
+    [one] { $count } new release from the artists you hold, under Suggestions
+   *[other] { $count } new releases from the artists you hold, under Suggestions
+}
+dismiss-the-new-release = dismiss the new release

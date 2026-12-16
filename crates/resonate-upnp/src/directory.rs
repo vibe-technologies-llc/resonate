@@ -165,22 +165,28 @@ impl<C: Catalog> Asking<'_, C> {
         let said = match (service, called.action.as_str()) {
             (Service::ContentDirectory, "Browse") => self.browse(called),
             (Service::ContentDirectory, "Search") => self.search(called),
+
             (Service::ContentDirectory, "GetSearchCapabilities") => {
                 Ok(vec![("SearchCaps", SEARCH_CAPABILITIES.to_owned())])
             }
+
             (Service::ContentDirectory, "GetSortCapabilities") => {
                 Ok(vec![("SortCaps", String::new())])
             }
+
             (Service::ContentDirectory, "GetSystemUpdateID") => {
                 Ok(vec![("Id", self.catalog.revision().to_string())])
             }
+
             (Service::ConnectionManager, "GetProtocolInfo") => Ok(vec![
                 ("Source", source_protocols()),
                 ("Sink", String::new()),
             ]),
+
             (Service::ConnectionManager, "GetCurrentConnectionIDs") => {
                 Ok(vec![("ConnectionIDs", THE_ONE_CONNECTION.to_owned())])
             }
+
             (Service::ConnectionManager, "GetCurrentConnectionInfo") => connection_info(called),
             _ => Err(Fault::InvalidAction),
         };
@@ -202,12 +208,14 @@ impl<C: Catalog> Asking<'_, C> {
                 self.metadata(object, &mut didl)?;
                 (1, 1)
             }
+
             Some("BrowseDirectChildren") => {
                 let children = self.children(object, Page { from, most }, &mut didl)?;
 
                 self.watched.watch(object, read_at);
                 children
             }
+
             _ => return Err(Fault::InvalidArgs),
         };
 
@@ -232,12 +240,14 @@ impl<C: Catalog> Asking<'_, C> {
         let page = page_asked(called)?;
         let (within, sought) = match container {
             Object::Root => (Within::Catalog, &SEARCHED_UNDER_THE_ROOT[..]),
+
             Object::Shelf(shelf) => {
                 if !shelf.is_top() {
                     self.held(shelf)?;
                 }
                 (Within::of(shelf), searched_under(shelf))
             }
+
             Object::Song(id) => {
                 return Err(match self.catalog.song(id).map_err(failed)? {
                     Some(_) => Fault::NoSuchContainer,
@@ -289,12 +299,15 @@ impl<C: Catalog> Asking<'_, C> {
                 if criteria::reduced(criterion, &described) != Reduced::Always {
                     return Ok((0, 0));
                 }
+
                 if page.from > 0 || page.most == 0 {
                     return Ok((0, 1));
                 }
+
                 didl.shelf(&self.held(shelf)?, Object::Root);
                 return Ok((1, 1));
             }
+
             Sought::Of(kind) => kind,
         };
         let query = match criteria::reduced(criterion, &Described::of(kind)) {
@@ -309,6 +322,7 @@ impl<C: Catalog> Asking<'_, C> {
             .map_err(failed)?
         {
             Searched::Found(shelved) => shelved,
+
             Searched::Unanswered => {
                 tracing::debug!(?kind, ?query, "the catalog answers no such search");
                 return Err(Fault::UnsupportedCriteria);
@@ -329,6 +343,7 @@ impl<C: Catalog> Asking<'_, C> {
         match object {
             Object::Root => didl.root(self.name, Shelf::TOP.len() as u32),
             Object::Shelf(shelf) => didl.shelf(&self.held(shelf)?, shelf.parent()),
+
             Object::Song(id) => {
                 let song = self
                     .catalog
@@ -382,9 +397,12 @@ impl<C: Catalog> Asking<'_, C> {
                 for held in &top {
                     didl.shelf(held, Object::Root);
                 }
+
                 return Ok((top.len() as u32, Shelf::TOP.len() as u32));
             }
+
             Object::Shelf(shelf) => shelf,
+
             Object::Song(id) => {
                 return Err(match self.catalog.song(id).map_err(failed)? {
                     Some(_) => Fault::NoSuchContainer,

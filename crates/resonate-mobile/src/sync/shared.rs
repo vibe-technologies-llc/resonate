@@ -79,6 +79,7 @@ impl SharedCatalog for DocumentCatalog {
         };
         let id = match held {
             Some(id) => id,
+
             None => {
                 let named = a_free_name(&transaction, name, None).map_err(unavailable)?;
 

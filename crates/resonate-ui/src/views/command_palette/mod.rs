@@ -5,20 +5,20 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, HighlightStyle, MouseButton, MouseDownEvent,
-    Role, ScrollHandle, SharedString, Stateful, StyledText, Task, Window, div, prelude::*, px, rgb,
-    rgba,
+    Role, ScrollHandle, SharedString, Stateful, Task, Window, div, prelude::*, px, rgb, rgba,
 };
-use resonate_core::{Appearance, Following, Span};
+use resonate_core::{Appearance, Following};
 use resonate_engine::{Command, RepeatMode};
 use resonate_eq::Binding;
 use resonate_library::{
     AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, Favoured, SortOrder, TrackQuery,
 };
 
+pub(crate) use self::catalog::Mode;
 use self::{
     catalog::{
-        CommandKey, Leading, LibraryHits, Mode, PaletteAction, PaletteEntry, SectionKind,
-        StatusBadge, entries_for,
+        CommandKey, Leading, LibraryHits, PaletteAction, PaletteEntry, SectionKind, StatusBadge,
+        entries_for,
     },
     matching::{Scope, record_recent},
 };
@@ -32,8 +32,7 @@ use crate::{
     views::{
         field::{DeleteBackward, Field, Submitted},
         hint::Names as _,
-        kit::{self, Casts as _, EndsInAnEllipsis as _},
-        reorder::Shift,
+        kit::{self, Casts as _, EndsInAnEllipsis as _, Reading as _},
         root::{Pane, RootView},
         scrollbar::Scrollbars,
         sheets,
@@ -67,6 +66,11 @@ pub(crate) struct CommandPalette {
 }
 
 impl CommandPalette {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("palette-results-scroll", self.scroll.clone())]
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let query =
             cx.new(|cx| Field::new(words::command_palette::placeholder, window, cx).searching());
@@ -170,7 +174,7 @@ impl RootView {
     pub(crate) fn open_command_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_the_menu(cx);
         self.change_the_orders(cx, |orders| orders.ordering = None);
-        self.record = None;
+        self.close_the_record(cx);
         self.remember_the_opener(window, cx);
 
         let query = self.command_palette.update(cx, |palette, cx| {
@@ -197,6 +201,7 @@ impl RootView {
         if !self.command_palette.read(cx).is_open() {
             return;
         }
+
         self.command_palette.update(cx, |palette, cx| {
             palette.open = false;
             palette.mode = Mode::Root;
@@ -213,6 +218,7 @@ impl RootView {
             self.pop_command_palette_mode(window, cx);
             return;
         }
+
         self.close_command_palette(window, cx);
     }
 
@@ -230,7 +236,7 @@ impl RootView {
         cx.notify();
     }
 
-    fn enter_command_palette_mode(
+    pub(crate) fn enter_command_palette_mode(
         &mut self,
         mode: Mode,
         window: &mut Window,
@@ -364,6 +370,7 @@ impl RootView {
                     if palette.asked != ticket {
                         return;
                     }
+
                     palette.hits = LibraryHits {
                         query: wanted,
                         loading: false,
@@ -461,11 +468,13 @@ impl RootView {
             PaletteAction::Next => self.send(Command::Next, cx),
             PaletteAction::Previous => self.send(Command::Previous, cx),
             PaletteAction::Stop => self.send(Command::Stop, cx),
+
             PaletteAction::ToggleShuffle => {
                 let shuffle = self.player.read(cx).state().shuffle;
 
                 self.send(Command::SetShuffle(!shuffle), cx);
             }
+
             PaletteAction::CycleRepeat => {
                 let repeat = match self.player.read(cx).state().repeat {
                     RepeatMode::Off => RepeatMode::Queue,
@@ -475,26 +484,31 @@ impl RootView {
 
                 self.send(Command::SetRepeat(repeat), cx);
             }
+
             PaletteAction::ToggleMute => self.toggle_mute(cx),
             PaletteAction::VolumeStep(delta) => self.volume_by(delta, cx),
+            PaletteAction::Pace(pace) => self.pace(pace, cx),
             PaletteAction::SeekBy(seconds) => self.seek_by(seconds, cx),
-            PaletteAction::ClearQueue => {
-                let len = self.player.read(cx).queue().len();
-                if let Some(last) = len.checked_sub(1) {
-                    self.drop_rows(Shift::Queue, Span::between(0, last), cx);
-                }
-            }
+            PaletteAction::LoopFromNow => self.loop_from_now(cx),
+            PaletteAction::LoopToNow => self.loop_to_now(cx),
+            PaletteAction::EditTheLoop(edit) => self.edit_the_loop(edit, cx),
+            PaletteAction::BookmarkNow => self.bookmark_now(cx),
+            PaletteAction::ClearQueue => self.clear_the_queue(cx),
+
             PaletteAction::ToggleFavouritePlaying => {
                 let now = self.playing_now(cx);
+
                 if let Some(track) = now.track {
                     self.library.update(cx, |library, cx| {
                         library.favour(Favoured::Track(track), !now.favourite, cx);
                     });
                 }
             }
+
             PaletteAction::GoToPlayingAlbum(album) => self.opened(Selection::Album(album), cx),
             PaletteAction::GoToPlayingArtist(artist) => self.opened(Selection::Artist(artist), cx),
             PaletteAction::OpenListen => self.open_the_listener(cx),
+            PaletteAction::ToggleListeningView => self.toggle_the_listening_view(cx),
             PaletteAction::FocusSearch => self.enter_search(window, cx),
             PaletteAction::GoBack => self.go_back(cx),
             PaletteAction::GoForward => self.go_forward(cx),
@@ -504,18 +518,22 @@ impl RootView {
             PaletteAction::SelectZone(zone) => self.show_zone(zone, cx),
             PaletteAction::MovePlaybackTo(zone) => self.move_playback_to(zone, cx),
             PaletteAction::AddZone => self.add_a_zone(cx),
+
             PaletteAction::ToggleEqualiser => {
                 let on = self.equaliser.read(cx).bindings().enabled;
 
                 self.switch_the_equaliser(!on, cx);
             }
+
             PaletteAction::SelectEqProfile(profile) => {
                 let sink = self.player.read(cx).output_settings().sink.clone();
                 let binding = profile.map(Binding::Profile);
 
                 self.bind_a_curve(sink, binding, cx);
             }
+
             PaletteAction::SetSleep(until) => self.send(Command::SleepUntil(until), cx),
+
             PaletteAction::SelectTheme(palette) => {
                 let kept = theme::chosen();
                 let wearing = Appearance {
@@ -530,6 +548,7 @@ impl RootView {
                 self.wear(wearing, &Setting::Theme(palette), cx);
                 self.store(&Setting::FollowDesktopScheme(false), cx);
             }
+
             PaletteAction::SelectAccent(accent) => {
                 let dressed = Appearance {
                     accent,
@@ -538,31 +557,41 @@ impl RootView {
 
                 self.wear(dressed, &Setting::Accent(accent), cx);
             }
+
             PaletteAction::ToggleReducedMotion => {
                 let reduced = cx.global::<ResonateApp>().reduced_motion;
 
                 self.reduce_motion(!reduced, cx);
             }
+
             PaletteAction::ToggleFullScreen => window.toggle_fullscreen(),
+
             PaletteAction::ScanLibrary => {
                 self.library.update(cx, |library, cx| library.rescan(cx));
             }
+
             PaletteAction::EnrichLibrary => {
                 self.library
                     .update(cx, |library, cx| library.enrich(false, cx));
             }
+
             PaletteAction::OpenDownloads => {
                 self.open_the_downloads(cx);
             }
+
             PaletteAction::OpenWrapped => self.open_wrapped(cx),
+            PaletteAction::OpenShortcuts => self.open_the_shortcuts(cx),
+
             PaletteAction::OpenSettings(category, page) => {
                 self.set_pane(Pane::Settings, cx);
                 self.open_the_place(category, page, cx);
             }
+
             PaletteAction::OpenPlaylist(playlist) => {
                 self.set_pane(Pane::Playlists, cx);
                 self.show_playlist(Some(playlist), cx);
             }
+
             PaletteAction::OpenArtist(artist) => self.opened(Selection::Artist(artist), cx),
             PaletteAction::OpenAlbum(album) => self.opened(Selection::Album(album), cx),
             PaletteAction::PlayTrack(track) => self.play(&[*track], 0, cx),
@@ -575,7 +604,7 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let viewport = window.viewport_size();
-        let right_to_left = resonate_words::spoken().is_right_to_left();
+        let right_to_left = kit::right_to_left();
         let (mode, raw_query, selected, scroll, reached_unseen, query_entity, loading) = {
             let palette = self.command_palette.read(cx);
             (
@@ -657,7 +686,7 @@ impl RootView {
             .id("command-palette-backdrop")
             .absolute()
             .inset_0()
-            .flex()
+            .flex_in_reading_order()
             .justify_center()
             .items_start()
             .pt(px(top_inset))
@@ -689,7 +718,7 @@ impl RootView {
         let placeholder_for_mode = mode.placeholder();
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2p5()
@@ -711,7 +740,7 @@ impl RootView {
                             &words::command_palette::back_to_root_hint(key!(leave)),
                         )
                         .names(words::command_palette::back_to_root_hint(key!(leave)))
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_none()
                         .items_center()
                         .gap_1()
@@ -738,7 +767,7 @@ impl RootView {
             .child(
                 div()
                     .relative()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_w(px(0.0))
                     .items_center()
@@ -749,7 +778,7 @@ impl RootView {
                             div()
                                 .absolute()
                                 .inset_0()
-                                .flex()
+                                .flex_in_reading_order()
                                 .items_center()
                                 .bg(rgb(theme::surface()))
                                 .text_color(rgb(theme::faint()))
@@ -767,7 +796,7 @@ impl RootView {
                         .group("palette-clear-group")
                         .said_as(Role::Button, words::command_palette::clear_hint())
                         .names(words::command_palette::clear_hint())
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_none()
                         .items_center()
                         .justify_center()
@@ -821,7 +850,7 @@ impl RootView {
                         .text_size(px(theme::text_base()))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(theme::text()))
-                        .child(words::command_palette::empty_title()),
+                        .child(kit::paragraph(words::command_palette::empty_title())),
                 )
                 .child(
                     div()
@@ -829,7 +858,7 @@ impl RootView {
                         .read_plainly(words::command_palette::empty_hint())
                         .text_size(px(theme::text_sm()))
                         .text_color(rgb(theme::muted()))
-                        .child(words::command_palette::empty_hint()),
+                        .child(kit::paragraph(words::command_palette::empty_hint())),
                 );
         }
 
@@ -851,7 +880,7 @@ impl RootView {
                 last_section = Some(entry.section);
                 content = content.child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .px_2()
                         .pt(px(if top_pad { 8.0 } else { 2.0 }))
@@ -877,7 +906,7 @@ impl RootView {
         if loading {
             content = content.child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .px_3()
@@ -899,6 +928,7 @@ impl RootView {
             .child(
                 div()
                     .id("palette-results-scroll")
+                    .debug_selector(|| "palette-results-scroll".to_owned())
                     .w_full()
                     .max_h(px(max_height))
                     .overflow_y_scroll()
@@ -941,7 +971,7 @@ impl RootView {
                 of: total,
             })
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_3()
@@ -977,7 +1007,7 @@ impl RootView {
             .child(leading)
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_w(px(0.0))
                     .items_baseline()
@@ -1014,7 +1044,7 @@ impl RootView {
     }
 
     fn palette_footer(&self, mode: Mode, active_scope: Scope, cx: &mut Context<Self>) -> Div {
-        let mut scopes = div().flex().items_center().gap_1();
+        let mut scopes = div().flex_in_reading_order().items_center().gap_1();
 
         if mode == Mode::Root {
             for scope in Scope::FILTERS {
@@ -1029,7 +1059,7 @@ impl RootView {
                         .debug_selector(move || format!("palette-scope-{prefix}"))
                         .named_as(Role::Button, label, &hint)
                         .names(hint)
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_1()
                         .px_1p5()
@@ -1059,7 +1089,7 @@ impl RootView {
         }
 
         let hints = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .text_size(px(theme::text_xs()))
@@ -1078,7 +1108,7 @@ impl RootView {
             );
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_between()
@@ -1102,16 +1132,16 @@ fn scope_label(scope: Scope) -> &'static str {
 
 fn footer_hint(glyph: &'static str, label: &'static str) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_1()
         .child(keycap(glyph))
         .child(label)
 }
 
-fn keycap(text: impl Into<SharedString>) -> Div {
+pub(crate) fn keycap(text: impl Into<SharedString>) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -1126,7 +1156,7 @@ fn keycap(text: impl Into<SharedString>) -> Div {
 
 fn highlighted_title(text: SharedString, ranges: &[std::ops::Range<usize>]) -> AnyElement {
     if ranges.is_empty() {
-        return text.into_any_element();
+        return kit::paragraph(text);
     }
 
     let struck = HighlightStyle {
@@ -1135,9 +1165,7 @@ fn highlighted_title(text: SharedString, ranges: &[std::ops::Range<usize>]) -> A
         ..HighlightStyle::default()
     };
 
-    StyledText::new(text)
-        .with_highlights(ranges.iter().cloned().map(|range| (range, struck)))
-        .into_any_element()
+    kit::highlighted(text, ranges.iter().cloned().map(|range| (range, struck)))
 }
 
 fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
@@ -1152,6 +1180,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
             },
         )
         .into_any_element(),
+
         Leading::ThemeSwatch(palette) => {
             let sample = theme::sample(Appearance {
                 theme: *palette,
@@ -1159,7 +1188,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
             });
             let side = theme::palette_swatch();
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .overflow_hidden()
@@ -1172,6 +1201,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
                 .child(div().w(px(side * 0.55)).h_full().bg(rgb(sample.accent)))
                 .into_any_element()
         }
+
         Leading::AccentDot(accent) => {
             let sample = theme::sample(Appearance {
                 accent: *accent,
@@ -1179,7 +1209,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
             });
             let dot = theme::palette_swatch_dot();
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .justify_center()
@@ -1202,7 +1232,11 @@ fn draw_trailing(
     shortcut: Option<&'static str>,
     selected: bool,
 ) -> Div {
-    let mut row = div().flex().flex_none().items_center().gap_2();
+    let mut row = div()
+        .flex_in_reading_order()
+        .flex_none()
+        .items_center()
+        .gap_2();
 
     if let Some(status) = status {
         match status {
@@ -1213,6 +1247,7 @@ fn draw_trailing(
                     theme::accent(),
                 ));
             }
+
             StatusBadge::State(label) => {
                 row = row.child(kit::badge(
                     label.clone(),
@@ -1223,6 +1258,7 @@ fn draw_trailing(
                     },
                 ));
             }
+
             StatusBadge::DrillDown => {
                 row = row.child(icons::icon(
                     Icon::ChevronRight,
@@ -1252,7 +1288,13 @@ mod tests {
     use resonate_core::Theme;
     use resonate_library::Library;
 
-    use crate::{driven::Driven, theme, views::root::Pane};
+    use crate::{
+        driven::Driven,
+        keymap::{self, KeyAction},
+        theme,
+        views::{root::Pane, sheets},
+        words,
+    };
 
     #[gpui::test]
     fn command_palette_opens_on_ctrl_k_navigates_to_pane_and_closes(cx: &mut TestAppContext) {
@@ -1272,6 +1314,68 @@ mod tests {
         assert!(driven.read(|root, cx| {
             !root.command_palette.read(cx).is_open() && root.pane == Pane::Lyrics
         }));
+    }
+
+    #[gpui::test]
+    fn the_sidebars_palette_button_opens_the_palette_and_escape_puts_it_away(
+        cx: &mut TestAppContext,
+    ) {
+        let library = Arc::new(Library::open_in_memory().expect("an in-memory catalog"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.click("open-the-palette");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| root.command_palette.read(cx).is_open()));
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| !root.command_palette.read(cx).is_open()));
+    }
+
+    #[gpui::test]
+    fn the_palette_offers_the_keys_and_leaves_them_standing_and_focused_for_escape(
+        cx: &mut TestAppContext,
+    ) {
+        let library = Arc::new(Library::open_in_memory().expect("an in-memory catalog"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.cx.simulate_keystrokes("secondary-k");
+        driven.settle();
+        driven.cx.simulate_input("keyboard shortcuts");
+        driven.settle();
+
+        let root = driven.root.clone();
+        let entry = driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.command_palette_entries(cx)
+                    .into_iter()
+                    .find(|entry| entry.title.as_ref() == words::shortcuts::heading())
+            })
+        });
+
+        assert_eq!(
+            entry.and_then(|entry| entry.shortcut),
+            keymap::shown(KeyAction::Shortcuts)
+        );
+
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| root.sheets.read(cx).shortcuts_open()
+            && !root.command_palette.read(cx).is_open()));
+        assert!(driven.cx.update(|window, cx| {
+            root.read(cx)
+                .sheet_panels
+                .handle(sheets::SHORTCUTS_PANEL)
+                .is_some_and(|panel| panel.contains_focused(window, cx))
+        }));
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| !root.sheets.read(cx).shortcuts_open()));
     }
 
     #[gpui::test]

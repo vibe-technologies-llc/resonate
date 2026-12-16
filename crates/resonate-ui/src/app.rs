@@ -6,27 +6,28 @@ use std::{
     path::PathBuf,
     rc::Rc,
     sync::{Arc, atomic::AtomicBool},
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use ahash::AHashMap;
 use crossbeam_channel::{Receiver, Sender};
 use gpui::{
-    App, AppContext as _, Bounds, Context, Global, KeyBinding, OperatingSystem, Task,
+    App, AppContext as _, Bounds, Context, Global, OperatingSystem, Pixels, Size, Task,
     TitlebarOptions, WindowBounds, WindowDecorations, WindowOptions, actions, px, size,
 };
 use resonate_core::{
-    Appearance, ArtistsDrawn, DesktopLook, FrameSpan, Frames, HeadYaw, MediaLocation, Presence,
-    ScrollbarMode, SpeakerAngle, SpeakerElevation, Spectral, TrackId,
+    Appearance, ArtistsDrawn, Calendar, DesktopLook, FrameSpan, Frames, HeadYaw, MediaLocation,
+    Presence, ScrollbarMode, SpeakerAngle, SpeakerElevation, Spectral, TrackId,
 };
 use resonate_engine::{
-    ArtRead, BitRate, Command, CommandKind, Event, Learnt, MediaInfo, NodeName, Outcome,
+    ArtRead, BitRate, Cause, Command, CommandKind, Event, Learnt, MediaInfo, NodeName, Outcome,
     OutputSettings, PlaybackState, Player, PlayerState, QueueRows, Queued, SinkId, SinkInfo,
     StreamDigest, Tapped, TrackState, Watched, Zones,
 };
 use resonate_eq::Corrected;
 use resonate_library::{
-    Ceiling, Fingerprinters, HistoryKept, Library, Reference, Scrobblers, SignsInToSpotify,
+    ARRIVING, Ceiling, Fingerprinters, HistoryKept, Library, Reference, Scrobblers,
+    SignsInToSpotify,
 };
 use resonate_lyrics::Lyricists;
 use resonate_providers::SignsIn;
@@ -39,11 +40,12 @@ use crate::{
     bus_heard::{Heard, Told},
     drawing::Drawer,
     format, icons,
+    keymap::{Entry, KeyAction, Pressed, Where},
     listening::Listens,
     measure::Measures,
     models::{
         AtSide, Consulted, Drawn, FirstRead, Forget, Magnifying, Picture, Scale, drawn_within,
-        held, magnified_of,
+        held, magnified_of, picture_bytes,
     },
     pace::{self, POLL_INTERVAL, Pace, Poll, Presses, Woken},
     recent::Recent,
@@ -53,20 +55,25 @@ use crate::{
         SignsInToJellyfin, SignsInToYoutubeMusic, Sourcing, Stored, Tabs, WindowButtons,
         WindowSize,
     },
-    theme, toast,
+    settling, theme, toast,
     views::{chrome, dropping::Copying, field},
 };
 
 const APP_ID: &str = "resonate";
 pub(crate) const WINDOW_TITLE: &str = "Resonate";
 
+const OPENING_WIDTH: f32 = 1_280.0;
+const OPENING_HEIGHT: f32 = 820.0;
+
 const WIND_DOWN_WITHIN: Duration = Duration::from_secs(10);
 
 const CLOCK_STEP: Duration = Duration::from_secs(1);
 
-const STEPS_PER_PIXEL: f32 = 4.0;
+const STEPS_PER_PIXEL: f32 = 1.0;
 
 const PICTURES_HELD: NonZeroUsize = held(256);
+
+const PICTURES_BUDGET: NonZeroUsize = held(16 * 1024 * 1024);
 
 enum Drew {
     Settled(Option<Picture>),
@@ -159,6 +166,8 @@ actions!(
         BandWider,
         RailOn,
         RailBack,
+        RailRight,
+        RailLeft,
         OrderAbove,
         OrderBelow,
         OrderFirst,
@@ -171,8 +180,30 @@ actions!(
         PaletteBelow,
         PalettePageAbove,
         PalettePageBelow,
+        ShowShortcuts,
+        ToggleListeningView,
+        ShowTheWelcome,
+        ClearTheQueue,
+        SwitchTheEqualiser,
+        ChooseATheme,
+        SetTheSleepTimer,
+        ScanTheLibrary,
+        LoopFromHere,
+        LoopToHere,
+        StartTheLoopEarlier,
+        StartTheLoopLater,
+        EndTheLoopEarlier,
+        EndTheLoopLater,
+        ClearTheLoop,
+        BookmarkTheMoment,
+        SeekAStep,
+        SeekAStepBack,
     ]
 );
+
+#[derive(Clone, Copy, PartialEq, Eq, gpui::Action)]
+#[action(namespace = resonate, no_json)]
+pub(crate) struct ShowThePane(pub(crate) crate::Pane);
 
 pub struct Lookups {
     pub lyricists: Arc<Lyricists>,
@@ -229,6 +260,7 @@ pub struct ResonateApp {
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
     pub convolution: Option<PathBuf>,
+    pub setups: crate::SetupsHeld,
     pub speaker_angle: SpeakerAngle,
     pub speaker_elevation: SpeakerElevation,
     pub head_yaw: HeadYaw,
@@ -248,6 +280,7 @@ pub struct ResonateApp {
     pub remember_tab: bool,
     pub last_tab: Option<crate::Pane>,
     pub artists_drawn: ArtistsDrawn,
+    pub other_devices_folded: bool,
     pub remember_window_size: bool,
     pub window_size: Option<WindowSize>,
     pub remember_settings_category: bool,
@@ -265,12 +298,14 @@ pub struct ResonateApp {
     pub updates: Option<Arc<dyn crate::Updates>>,
     pub check_for_updates: bool,
     pub update_dismissed: Option<String>,
+    pub wrapped_reminded: Option<i64>,
     pub sourcing: Sourcing,
     pub serving: Serving,
     pub listens: Listens,
     pub mirroring: Option<Arc<dyn crate::Mirroring>>,
     pub(crate) first_read: Option<FirstRead>,
     pub(crate) copying: Copying,
+    pub(crate) keys: crate::Rebinding,
 }
 
 impl Global for ResonateApp {}
@@ -329,6 +364,7 @@ fn held_still(state: &PlayerState, like: &PlayerState) -> PlayerState {
     if let (Some(track), Some(was)) = (still.current.as_mut(), like.current) {
         track.position = was.position;
     }
+
     if let (Some(output), Some(was)) = (still.output.as_mut(), like.output) {
         output.latency = was.latency;
     }
@@ -410,7 +446,7 @@ impl PlayerModel {
             carried_lines: None,
             queued: player.queued(),
             reads: player.media_revision(),
-            pictures: Recent::new(PICTURES_HELD),
+            pictures: Recent::with_budget(PICTURES_HELD, PICTURES_BUDGET),
             decoding: Underway::decoding(),
             unsettled: AHashMap::new(),
             scale: Scale::ONE,
@@ -443,6 +479,7 @@ impl PlayerModel {
         };
 
         self.presses.press();
+
         match self.player.request(Command::Seek(position)) {
             Ok(outcome) => {
                 self.seeking = Some(Seeking {
@@ -451,11 +488,13 @@ impl PlayerModel {
                     outcome,
                 });
             }
+
             Err(error) => {
                 self.seeking = None;
                 Self::seek_refused(error, cx);
             }
         }
+
         self.moved = Moved::Clock;
         cx.notify();
     }
@@ -596,6 +635,12 @@ impl PlayerModel {
         if let Some(held) = self.pictures.get(&wanted) {
             return held.clone();
         }
+
+        #[cfg(any(test, feature = "lab"))]
+        if !self.decoding.has_failed(&wanted) {
+            settling::picture_pending();
+        }
+
         if !self.decoding.may_ask(&wanted) || self.unsettled.get(&wanted) == Some(&self.reads) {
             return None;
         }
@@ -622,17 +667,25 @@ impl PlayerModel {
                 match drawn {
                     Drew::Settled(decoded) => {
                         this.decoding.answered(&wanted, ask);
+
+                        let bytes = picture_bytes(&decoded);
+
                         this.unsettled.remove(&wanted);
-                        this.pictures.insert(wanted, decoded).forget(cx);
+                        this.pictures
+                            .insert_sized(wanted, decoded, bytes)
+                            .forget(cx);
                     }
+
                     Drew::NotYet => {
                         this.decoding.left(&wanted, ask);
                         this.unsettled.insert(wanted, asked_at);
                     }
+
                     Drew::Failed => {
                         this.decoding.failed(wanted, ask);
                     }
                 }
+
                 cx.notify();
             });
             let _ = landed;
@@ -649,8 +702,16 @@ impl PlayerModel {
         if let Some(magnified) = &self.magnified
             && magnified.names(location)
         {
-            return magnified.whole();
+            let whole = magnified.whole();
+
+            if matches!(magnified, Magnifying::Reading(_)) {
+                settling::picture_pending();
+            }
+
+            return whole;
         }
+
+        settling::picture_pending();
         self.magnified
             .replace(Magnifying::Reading(location.clone()))
             .forget(cx);
@@ -689,6 +750,7 @@ impl PlayerModel {
 
     pub fn send(&self, command: Command) {
         self.presses.press();
+
         if let Err(error) = self.player.send(command) {
             tracing::error!(?error, "the engine refused a transport command");
         }
@@ -700,6 +762,7 @@ impl PlayerModel {
 
     pub fn send_by_position_at(&self, revision: u64, command: Command) {
         self.presses.press();
+
         if let Err(error) = self.player.send_if_the_queue_is_still(revision, command) {
             tracing::error!(?error, "the engine refused a transport command");
         }
@@ -730,12 +793,29 @@ impl PlayerModel {
         POLL_INTERVAL
     }
 
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_catching_up(&self) -> bool {
+        !self.player.events().is_empty()
+            || self.seeking.is_some()
+            || self.state.playback == PlaybackState::Buffering
+            || self.state != read_to_the_second(self.player.state())
+            || self.queued.revision != self.player.queued().revision
+            || self.reads != self.player.media_revision()
+            || !is_same_digest(self.digest.as_ref(), self.player.digest().as_ref())
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_decoding_pictures(&self) -> bool {
+        !self.decoding.is_idle() || matches!(self.magnified, Some(Magnifying::Reading(_)))
+    }
+
     fn refresh(&mut self, cx: &mut Context<Self>) -> Poll {
         let mut moved = None;
 
         if let Some(outcome) = self.seeking.as_ref().and_then(|seek| seek.outcome.poll()) {
             self.seeking = None;
             moved = Some(Moved::More);
+
             if let Err(error) = outcome {
                 Self::seek_refused(error, cx);
             }
@@ -744,6 +824,10 @@ impl PlayerModel {
         for event in self.player.events().try_iter() {
             moved = Some(Moved::More);
             match event {
+                Event::Failed { track, error } if stopped_arriving(&error) => {
+                    tracing::warn!(%error, %track, "a song stopped arriving as it played");
+                }
+
                 Event::Failed { track, error } => {
                     tracing::error!(%error, %track, "playback failed");
 
@@ -757,6 +841,7 @@ impl PlayerModel {
 
                     toast::tell(Notice::Trouble(said), cx);
                 }
+
                 Event::Waiting { track, error } => {
                     tracing::warn!(%error, %track, "playback waits for a device");
                     toast::tell(
@@ -764,6 +849,7 @@ impl PlayerModel {
                         cx,
                     );
                 }
+
                 Event::CommandFailed { command, error } => {
                     tracing::warn!(%error, ?command, "the engine refused a command");
                     toast::tell(
@@ -771,6 +857,7 @@ impl PlayerModel {
                         cx,
                     );
                 }
+
                 Event::OutputChanged(_)
                 | Event::TrackStarted(_)
                 | Event::TrackFinished(_)
@@ -790,10 +877,12 @@ impl PlayerModel {
             self.seeking = None;
             moved = Some(Moved::More);
         }
+
         if state != self.state {
             if self.grain.shows(&self.state, &state) {
                 moved = moved.max(Some(moved_by(&self.state, &state)));
             }
+
             self.state = state;
         }
 
@@ -818,9 +907,11 @@ impl PlayerModel {
 
             self.digest = digest;
             self.graphed = None;
+
             if !grown {
                 self.carried_lines = None;
             }
+
             moved = moved.max(Some(if grown { Moved::Clock } else { Moved::More }));
         }
 
@@ -860,6 +951,13 @@ fn moved_by(before: &PlayerState, after: &PlayerState) -> Moved {
     } else {
         Moved::More
     }
+}
+
+fn stopped_arriving(error: &resonate_engine::Error) -> bool {
+    error.cause() == Cause::Unreadable
+        && error
+            .location()
+            .is_some_and(|location| location.source().as_str() == ARRIVING)
 }
 
 fn read_to_the_second(mut state: PlayerState) -> PlayerState {
@@ -912,144 +1010,239 @@ const BACK_KEY: &str = "back";
 
 const MENU_KEY: &str = "menu";
 
-fn answering_to_the_keys_a_keyboard_carries() -> Vec<KeyBinding> {
+fn answering_to_the_keys_a_keyboard_carries() -> Vec<Entry> {
+    let anywhere = Where::Anywhere;
+
     vec![
-        KeyBinding::new(PLAY_KEY, TogglePlayPause, None),
-        KeyBinding::new(PAUSE_KEY, Pause, None),
-        KeyBinding::new(STOP_KEY, Stop, None),
-        KeyBinding::new(NEXT_TRACK_KEY, Next, None),
-        KeyBinding::new(PREVIOUS_TRACK_KEY, Previous, None),
-        KeyBinding::new(FORWARD_KEY, Next, None),
-        KeyBinding::new(BACK_KEY, Previous, None),
+        Entry::fixed(PLAY_KEY, TogglePlayPause, anywhere),
+        Entry::fixed(PAUSE_KEY, Pause, anywhere),
+        Entry::fixed(STOP_KEY, Stop, anywhere),
+        Entry::fixed(NEXT_TRACK_KEY, Next, anywhere),
+        Entry::fixed(PREVIOUS_TRACK_KEY, Previous, anywhere),
+        Entry::fixed(FORWARD_KEY, Next, anywhere),
+        Entry::fixed(BACK_KEY, Previous, anywhere),
     ]
 }
 
-fn answering_as_a_mac_expects() -> Vec<KeyBinding> {
+fn answering_as_a_mac_expects() -> Vec<Entry> {
+    let anywhere = Where::Anywhere;
+
     vec![
-        KeyBinding::new("cmd-h", Hide, None),
-        KeyBinding::new("alt-cmd-h", HideOthers, None),
-        KeyBinding::new("cmd-m", Minimise, None),
-        KeyBinding::new("cmd-w", CloseTheWindow, None),
-        KeyBinding::new("ctrl-cmd-f", ToggleFullScreen, None),
-        KeyBinding::new("cmd-enter", TogglePlayPause, None),
+        Entry::fixed("cmd-h", Hide, anywhere),
+        Entry::fixed("alt-cmd-h", HideOthers, anywhere),
+        Entry::fixed("cmd-m", Minimise, anywhere),
+        Entry::fixed("cmd-w", CloseTheWindow, anywhere),
+        Entry::of(
+            KeyAction::FullScreen,
+            "ctrl-cmd-f",
+            ToggleFullScreen,
+            anywhere,
+        ),
+        Entry::of(KeyAction::PlayPause, "cmd-enter", TogglePlayPause, anywhere),
     ]
 }
 
-fn answering_anywhere(system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_anywhere(system: OperatingSystem) -> Vec<Entry> {
+    let anywhere = Where::Anywhere;
+
     vec![
-        KeyBinding::new(chord!(next_anywhere).on(system), Next, None),
-        KeyBinding::new(chord!(previous_anywhere).on(system), Previous, None),
-        KeyBinding::new(chord!(find).on(system), FocusSearch, None),
-        KeyBinding::new(chord!(command_palette).on(system), OpenCommandPalette, None),
-        KeyBinding::new("tab", ReachNext, None),
-        KeyBinding::new("shift-tab", ReachPrevious, None),
-        KeyBinding::new(chord!(next_pane).on(system), NextPane, None),
-        KeyBinding::new(chord!(previous_pane).on(system), PreviousPane, None),
-        KeyBinding::new(chord!(find_a_setting).on(system), FocusFilter, None),
-        KeyBinding::new(chord!(listen).on(system), Listen, None),
-        KeyBinding::new(chord!(quit).on(system), Quit, None),
+        Entry::of(
+            KeyAction::Next,
+            chord!(next_anywhere).on(system),
+            Next,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::Previous,
+            chord!(previous_anywhere).on(system),
+            Previous,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::Search,
+            chord!(find).on(system),
+            FocusSearch,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::CommandPalette,
+            chord!(command_palette).on(system),
+            OpenCommandPalette,
+            anywhere,
+        ),
+        Entry::fixed("tab", ReachNext, anywhere),
+        Entry::fixed("shift-tab", ReachPrevious, anywhere),
+        Entry::fixed(chord!(next_pane).on(system), NextPane, anywhere),
+        Entry::fixed(chord!(previous_pane).on(system), PreviousPane, anywhere),
+        Entry::of(
+            KeyAction::Settings,
+            chord!(find_a_setting).on(system),
+            FocusFilter,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::Listen,
+            chord!(listen).on(system),
+            Listen,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::ListeningView,
+            chord!(listening_view).on(system),
+            ToggleListeningView,
+            anywhere,
+        ),
+        Entry::fixed(chord!(quit).on(system), Quit, anywhere),
     ]
 }
 
-fn answering_away_from_a_field(typed: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_away_from_a_field(system: OperatingSystem) -> Vec<Entry> {
+    let away = Where::AwayFromAField;
+
     vec![
-        KeyBinding::new(chord!(play_pause).on(system), PlayPauseUnlessTyping, typed),
-        KeyBinding::new(chord!(stop).on(system), Stop, typed),
-        KeyBinding::new(chord!(seek).on(system), SeekForward, typed),
-        KeyBinding::new(chord!(seek_back).on(system), SeekBackward, typed),
-        KeyBinding::new(chord!(seek_further).on(system), SeekFurtherForward, typed),
-        KeyBinding::new(
+        Entry::of(
+            KeyAction::PlayPause,
+            chord!(play_pause).on(system),
+            PlayPauseUnlessTyping,
+            away,
+        ),
+        Entry::of(KeyAction::Stop, chord!(stop).on(system), Stop, away),
+        Entry::fixed(chord!(seek).on(system), SeekForward, away),
+        Entry::fixed(chord!(seek_back).on(system), SeekBackward, away),
+        Entry::of(
+            KeyAction::SeekFurtherForward,
+            chord!(seek_further).on(system),
+            SeekFurtherForward,
+            away,
+        ),
+        Entry::of(
+            KeyAction::SeekFurtherBack,
             chord!(seek_further_back).on(system),
             SeekFurtherBackward,
-            typed,
+            away,
         ),
-        KeyBinding::new(chord!(mute).on(system), ToggleMute, typed),
-        KeyBinding::new(chord!(queue).on(system), ToggleQueue, typed),
-        KeyBinding::new(chord!(hold_the_picture).on(system), HoldThePicture, typed),
-        KeyBinding::new(chord!(next).on(system), Next, typed),
-        KeyBinding::new(chord!(previous).on(system), Previous, typed),
-        KeyBinding::new(chord!(shuffle).on(system), ToggleShuffle, typed),
-        KeyBinding::new(chord!(repeat).on(system), CycleRepeat, typed),
-        KeyBinding::new(chord!(louder).on(system), VolumeUp, typed),
-        KeyBinding::new(chord!(quieter).on(system), VolumeDown, typed),
-        KeyBinding::new(chord!(reach_above).on(system), ReachAbove, typed),
-        KeyBinding::new(chord!(reach_below).on(system), ReachBelow, typed),
-        KeyBinding::new(chord!(widen_above).on(system), WidenAbove, typed),
-        KeyBinding::new(chord!(widen_below).on(system), WidenBelow, typed),
-        KeyBinding::new(chord!(reach_first).on(system), ReachFirst, typed),
-        KeyBinding::new(chord!(reach_last).on(system), ReachLast, typed),
-        KeyBinding::new(chord!(reach_page_above).on(system), ReachPageAbove, typed),
-        KeyBinding::new(chord!(reach_page_below).on(system), ReachPageBelow, typed),
-        KeyBinding::new(chord!(reach_everything).on(system), ReachEverything, typed),
-        KeyBinding::new(chord!(choose_reached).on(system), ChooseReached, typed),
-        KeyBinding::new(chord!(hop_above).on(system), HopAbove, typed),
-        KeyBinding::new(chord!(hop_below).on(system), HopBelow, typed),
-        KeyBinding::new(chord!(drop_reached).on(system), DropReached, typed),
-        KeyBinding::new(chord!(raise_row).on(system), RaiseRow, typed),
-        KeyBinding::new(chord!(lower_row).on(system), LowerRow, typed),
-        KeyBinding::new(chord!(play_reached).on(system), PlayReached, typed),
-        KeyBinding::new(chord!(open_menu).on(system), OpenTheMenu, typed),
-        KeyBinding::new(MENU_KEY, OpenTheMenu, typed),
-        KeyBinding::new(chord!(undo).on(system), UndoEdit, typed),
-        KeyBinding::new(chord!(redo).on(system), RedoEdit, typed),
-        KeyBinding::new(chord!(redo_also).on(system), RedoEdit, typed),
-        KeyBinding::new(chord!(paste).on(system), PasteAway, typed),
+        Entry::of(KeyAction::Mute, chord!(mute).on(system), ToggleMute, away),
+        Entry::of(
+            KeyAction::Queue,
+            chord!(queue).on(system),
+            ToggleQueue,
+            away,
+        ),
+        Entry::fixed(chord!(hold_the_picture).on(system), HoldThePicture, away),
+        Entry::of(KeyAction::Next, chord!(next).on(system), Next, away),
+        Entry::of(
+            KeyAction::Previous,
+            chord!(previous).on(system),
+            Previous,
+            away,
+        ),
+        Entry::of(
+            KeyAction::Shuffle,
+            chord!(shuffle).on(system),
+            ToggleShuffle,
+            away,
+        ),
+        Entry::of(
+            KeyAction::Repeat,
+            chord!(repeat).on(system),
+            CycleRepeat,
+            away,
+        ),
+        Entry::of(KeyAction::Louder, chord!(louder).on(system), VolumeUp, away),
+        Entry::of(
+            KeyAction::Quieter,
+            chord!(quieter).on(system),
+            VolumeDown,
+            away,
+        ),
+        Entry::fixed(chord!(reach_above).on(system), ReachAbove, away),
+        Entry::fixed(chord!(reach_below).on(system), ReachBelow, away),
+        Entry::fixed(chord!(widen_above).on(system), WidenAbove, away),
+        Entry::fixed(chord!(widen_below).on(system), WidenBelow, away),
+        Entry::fixed(chord!(reach_first).on(system), ReachFirst, away),
+        Entry::fixed(chord!(reach_last).on(system), ReachLast, away),
+        Entry::fixed(chord!(reach_page_above).on(system), ReachPageAbove, away),
+        Entry::fixed(chord!(reach_page_below).on(system), ReachPageBelow, away),
+        Entry::fixed(chord!(reach_everything).on(system), ReachEverything, away),
+        Entry::fixed(chord!(choose_reached).on(system), ChooseReached, away),
+        Entry::fixed(chord!(hop_above).on(system), HopAbove, away),
+        Entry::fixed(chord!(hop_below).on(system), HopBelow, away),
+        Entry::fixed(chord!(drop_reached).on(system), DropReached, away),
+        Entry::fixed(chord!(raise_row).on(system), RaiseRow, away),
+        Entry::fixed(chord!(lower_row).on(system), LowerRow, away),
+        Entry::fixed(chord!(play_reached).on(system), PlayReached, away),
+        Entry::fixed(chord!(open_menu).on(system), OpenTheMenu, away),
+        Entry::fixed(MENU_KEY, OpenTheMenu, away),
+        Entry::fixed(chord!(undo).on(system), UndoEdit, away),
+        Entry::fixed(chord!(redo).on(system), RedoEdit, away),
+        Entry::fixed(chord!(redo_also).on(system), RedoEdit, away),
+        Entry::fixed(chord!(paste).on(system), PasteAway, away),
+        Entry::of(
+            KeyAction::Shortcuts,
+            chord!(shortcuts).on(system),
+            Pressed(KeyAction::Shortcuts),
+            away,
+        ),
     ]
 }
 
-fn answering_where_the_caret_is(
-    on_a_control: Option<&str>,
-    system: OperatingSystem,
-) -> Vec<KeyBinding> {
-    let outside_the_palette = format!("{SEARCH_CONTEXT} && !{PALETTE_CONTEXT}");
+fn answering_where_the_caret_is(system: OperatingSystem) -> Vec<Entry> {
+    let in_a_field = Where::InAField;
+    let on_a_control = Where::OnAControl;
 
     vec![
-        KeyBinding::new(chord!(leave).on(system), LeaveSearch, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("down", GoToTheResults, Some(&outside_the_palette)),
-        KeyBinding::new("tab", TabOnward, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("space", PressControl, on_a_control),
-        KeyBinding::new("enter", PressControl, on_a_control),
-        KeyBinding::new("escape", LeaveControl, on_a_control),
+        Entry::fixed(chord!(leave).on(system), LeaveSearch, in_a_field),
+        Entry::fixed("down", GoToTheResults, Where::InTheSearchBox),
+        Entry::fixed("tab", TabOnward, in_a_field),
+        Entry::fixed("space", PressControl, on_a_control),
+        Entry::fixed("enter", PressControl, on_a_control),
+        Entry::fixed("escape", LeaveControl, on_a_control),
     ]
 }
 
-fn answering_on_a_band(on_a_band: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_on_a_band(system: OperatingSystem) -> Vec<Entry> {
+    let on_a_band = Where::OnABand;
+
     vec![
-        KeyBinding::new(chord!(band_higher).on(system), BandHigher, on_a_band),
-        KeyBinding::new(chord!(band_lower).on(system), BandLower, on_a_band),
-        KeyBinding::new(chord!(band_louder).on(system), BandLouder, on_a_band),
-        KeyBinding::new(chord!(band_quieter).on(system), BandQuieter, on_a_band),
-        KeyBinding::new(chord!(band_narrower).on(system), BandNarrower, on_a_band),
-        KeyBinding::new(chord!(band_wider).on(system), BandWider, on_a_band),
+        Entry::fixed(chord!(band_higher).on(system), BandHigher, on_a_band),
+        Entry::fixed(chord!(band_lower).on(system), BandLower, on_a_band),
+        Entry::fixed(chord!(band_louder).on(system), BandLouder, on_a_band),
+        Entry::fixed(chord!(band_quieter).on(system), BandQuieter, on_a_band),
+        Entry::fixed(chord!(band_narrower).on(system), BandNarrower, on_a_band),
+        Entry::fixed(chord!(band_wider).on(system), BandWider, on_a_band),
     ]
 }
 
-fn answering_on_a_rail(on_a_rail: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_on_a_rail(system: OperatingSystem) -> Vec<Entry> {
+    let on_a_rail = Where::OnARail;
+
     vec![
-        KeyBinding::new(chord!(rail_on).on(system), RailOn, on_a_rail),
-        KeyBinding::new(chord!(rail_back).on(system), RailBack, on_a_rail),
-        KeyBinding::new(chord!(rail_up).on(system), RailOn, on_a_rail),
-        KeyBinding::new(chord!(rail_down).on(system), RailBack, on_a_rail),
+        Entry::fixed(chord!(rail_on).on(system), RailRight, on_a_rail),
+        Entry::fixed(chord!(rail_back).on(system), RailLeft, on_a_rail),
+        Entry::fixed(chord!(rail_up).on(system), RailOn, on_a_rail),
+        Entry::fixed(chord!(rail_down).on(system), RailBack, on_a_rail),
     ]
 }
 
-fn answering_in_the_order(in_the_order: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_in_the_order(system: OperatingSystem) -> Vec<Entry> {
+    let in_the_order = Where::InTheOrder;
+
     vec![
-        KeyBinding::new(chord!(order_above).on(system), OrderAbove, in_the_order),
-        KeyBinding::new(chord!(order_below).on(system), OrderBelow, in_the_order),
-        KeyBinding::new(chord!(order_first).on(system), OrderFirst, in_the_order),
-        KeyBinding::new(chord!(order_last).on(system), OrderLast, in_the_order),
-        KeyBinding::new(
+        Entry::fixed(chord!(order_above).on(system), OrderAbove, in_the_order),
+        Entry::fixed(chord!(order_below).on(system), OrderBelow, in_the_order),
+        Entry::fixed(chord!(order_first).on(system), OrderFirst, in_the_order),
+        Entry::fixed(chord!(order_last).on(system), OrderLast, in_the_order),
+        Entry::fixed(
             chord!(read_the_first_way).on(system),
             ReadTheFirstWay,
             in_the_order,
         ),
-        KeyBinding::new(
+        Entry::fixed(
             chord!(read_the_other_way).on(system),
             ReadTheOtherWay,
             in_the_order,
         ),
-        KeyBinding::new(
+        Entry::fixed(
             chord!(take_the_order).on(system),
             TakeTheOrder,
             in_the_order,
@@ -1057,33 +1250,42 @@ fn answering_in_the_order(in_the_order: Option<&str>, system: OperatingSystem) -
     ]
 }
 
-fn answering_in_the_palette(in_the_palette: Option<&str>) -> Vec<KeyBinding> {
+fn answering_in_the_palette() -> Vec<Entry> {
+    let in_the_palette = Where::InThePalette;
+
     vec![
-        KeyBinding::new("up", PaletteAbove, in_the_palette),
-        KeyBinding::new("down", PaletteBelow, in_the_palette),
-        KeyBinding::new("pageup", PalettePageAbove, in_the_palette),
-        KeyBinding::new("pagedown", PalettePageBelow, in_the_palette),
+        Entry::fixed("up", PaletteAbove, in_the_palette),
+        Entry::fixed("down", PaletteBelow, in_the_palette),
+        Entry::fixed("pageup", PalettePageAbove, in_the_palette),
+        Entry::fixed("pagedown", PalettePageBelow, in_the_palette),
     ]
 }
 
-pub(crate) fn bindings(system: OperatingSystem) -> Vec<KeyBinding> {
-    let away_from_search = format!("!{SEARCH_CONTEXT} && !{CONTROL_CONTEXT}");
-
-    let mut bindings = if system == OperatingSystem::Mac {
+pub(crate) fn entries(system: OperatingSystem) -> Vec<Entry> {
+    let mut entries = if system == OperatingSystem::Mac {
         answering_as_a_mac_expects()
     } else {
         answering_to_the_keys_a_keyboard_carries()
     };
 
-    bindings.extend(answering_anywhere(system));
-    bindings.extend(answering_away_from_a_field(Some(&away_from_search), system));
-    bindings.extend(answering_where_the_caret_is(Some(CONTROL_CONTEXT), system));
-    bindings.extend(answering_on_a_band(Some(BAND_CONTEXT), system));
-    bindings.extend(answering_on_a_rail(Some(RAIL_CONTEXT), system));
-    bindings.extend(answering_in_the_order(Some(ORDER_CONTEXT), system));
-    bindings.extend(answering_in_the_palette(Some(PALETTE_CONTEXT)));
-    bindings.extend(field::bindings(system));
-    bindings
+    entries.extend(answering_anywhere(system));
+    entries.extend(answering_away_from_a_field(system));
+    entries.extend(answering_where_the_caret_is(system));
+    entries.extend(answering_on_a_band(system));
+    entries.extend(answering_on_a_rail(system));
+    entries.extend(answering_in_the_order(system));
+    entries.extend(answering_in_the_palette());
+    entries.extend(
+        field::bindings(system)
+            .into_iter()
+            .map(|binding| Entry::within(binding, Where::InAField)),
+    );
+    entries
+}
+
+#[cfg(test)]
+pub(crate) fn bindings(system: OperatingSystem) -> Vec<gpui::KeyBinding> {
+    crate::keymap::Keymap::as_built(system).bindings()
 }
 
 pub const fn seek_step() -> i64 {
@@ -1115,6 +1317,7 @@ impl LeftOnce {
 
     fn leave(&self) {
         let leaving = self.0.borrow_mut().take();
+
         if let Some(leaving) = leaving {
             leaving();
         }
@@ -1156,12 +1359,14 @@ fn follow(followed: &Followed, cx: &mut App) {
         followed,
         Followed::PartyOffered(_) | Followed::ListOffered(_)
     );
+
     for handle in cx.windows() {
         let Some(root) = handle.downcast::<RootView>() else {
             continue;
         };
         let _ = root.update(cx, |root, window, cx| {
             root.follow(followed.clone(), cx);
+
             if arrives {
                 window.activate_window();
             }
@@ -1171,6 +1376,7 @@ fn follow(followed: &Followed, cx: &mut App) {
 
 fn raise_every_window(cx: &mut App) {
     cx.activate(true);
+
     for handle in cx.windows() {
         let _ = handle.update(cx, |_, window, _| window.activate_window());
     }
@@ -1189,6 +1395,47 @@ fn quit_once_the_last_window_closes(cx: &mut App) {
         }
     })
     .detach();
+}
+
+pub(crate) fn application() -> gpui::Application {
+    gpui_platform::application().with_assets(icons::Embedded)
+}
+
+pub(crate) fn carry_the_fonts(cx: &mut App) {
+    let carried = crate::fonts::bundled();
+
+    if !carried.is_empty()
+        && let Err(error) = cx.text_system().add_fonts(carried)
+    {
+        tracing::warn!(
+            ?error,
+            "the fonts the application carries could not be loaded"
+        );
+    }
+
+    crate::fonts::settle(&cx.text_system().all_font_names());
+}
+
+pub(crate) fn as_opened_first() -> Size<Pixels> {
+    size(px(OPENING_WIDTH), px(OPENING_HEIGHT))
+}
+
+pub(crate) fn main_window(bounds: WindowBounds) -> WindowOptions {
+    WindowOptions {
+        app_id: Some(APP_ID.to_owned()),
+        window_bounds: Some(bounds),
+        titlebar: Some(TitlebarOptions {
+            title: Some(WINDOW_TITLE.into()),
+            appears_transparent: chrome::THE_HEADER_STANDS_IN_THE_TITLE_BAR,
+            traffic_light_position: chrome::traffic_lights_placed(),
+        }),
+        window_decorations: Some(WindowDecorations::Client),
+        window_min_size: Some(size(
+            theme::width(theme::WINDOW_MIN_WIDTH),
+            theme::width(theme::WINDOW_MIN_HEIGHT),
+        )),
+        ..WindowOptions::default()
+    }
 }
 
 pub fn run(
@@ -1216,14 +1463,16 @@ pub fn run(
         if !copying_when_closed.wind_down(WIND_DOWN_WITHIN) {
             tracing::warn!("a copy of dropped songs was still running when the window left");
         }
+
         if !winding_down.wind_down(WIND_DOWN_WITHIN) {
             tracing::warn!("a library pass was still running when the window left");
         }
+
         leaving();
     }));
     let left_as_the_app_quits = Rc::clone(&left);
 
-    let application = gpui_platform::application().with_assets(icons::Embedded);
+    let application = application();
     let opened = bus.opened.clone();
 
     application.on_open_urls(move |links| {
@@ -1239,14 +1488,7 @@ pub fn run(
         })
         .detach();
 
-        let carried = crate::fonts::bundled();
-
-        if !carried.is_empty()
-            && let Err(error) = cx.text_system().add_fonts(carried)
-        {
-            tracing::warn!(?error, "the fonts the application carries could not be loaded");
-        }
-        crate::fonts::settle(&cx.text_system().all_font_names());
+        carry_the_fonts(cx);
         cx.set_global(Drawer::new());
         cx.set_global(ResonateApp {
             zones: Arc::clone(&zones),
@@ -1280,6 +1522,7 @@ pub fn run(
             flac_above_96k_for: stored.flac_above_96k_for.clone(),
             formats_learnt_for: stored.formats_learnt_for.clone(),
             convolution: stored.convolution.clone(),
+            setups: stored.setups.clone(),
             speaker_angle: stored.speaker_angle,
             speaker_elevation: stored.speaker_elevation,
             head_yaw: stored.head_yaw,
@@ -1299,6 +1542,7 @@ pub fn run(
             remember_tab: stored.remember_tab,
             last_tab: stored.last_tab,
             artists_drawn: stored.artists_drawn,
+            other_devices_folded: stored.other_devices_folded,
             remember_window_size: stored.remember_window_size,
             window_size: stored.window_size,
             remember_settings_category: stored.remember_settings_category,
@@ -1316,15 +1560,20 @@ pub fn run(
             updates: stored.updates.clone(),
             check_for_updates: stored.check_for_updates,
             update_dismissed: stored.update_dismissed.clone(),
+            wrapped_reminded: stored.wrapped_reminded,
             sourcing: lookups.sourcing.clone(),
             serving: lookups.serving.clone(),
             listens: lookups.listens.clone(),
             mirroring: lookups.mirroring.clone(),
             first_read,
             copying,
+            keys: crate::Rebinding::default(),
         });
         cx.set_reduce_motion(stored.reduced_motion);
-        cx.bind_keys(bindings(cx.platform_info().os));
+
+        let keys = crate::keymap::bind(&stored.keys, cx);
+
+        cx.global_mut::<ResonateApp>().keys = keys;
         crate::app_menu::lay_out(cx);
         cx.activate(true);
         act_on_the_bus(
@@ -1342,37 +1591,37 @@ pub fn run(
             .window_size
             .filter(|_| stored.remember_window_size)
             .map(WindowSize::pixels)
-            .unwrap_or_else(|| size(px(1_280.0), px(820.0)));
+            .unwrap_or_else(as_opened_first);
         let bounds = Bounds::centered(None, opening_size, cx);
-        let options = WindowOptions {
-            app_id: Some(APP_ID.to_owned()),
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some(WINDOW_TITLE.into()),
-                appears_transparent: chrome::THE_HEADER_STANDS_IN_THE_TITLE_BAR,
-                traffic_light_position: chrome::traffic_lights_placed(),
-            }),
-            window_decorations: Some(WindowDecorations::Client),
-            window_min_size: Some(size(
-                theme::width(theme::WINDOW_MIN_WIDTH),
-                theme::width(theme::WINDOW_MIN_HEIGHT),
-            )),
-            ..WindowOptions::default()
-        };
+        let options = main_window(WindowBounds::Windowed(bounds));
 
-        let opened = cx.open_window(options, |window, cx| {
+        let welcomes = stored.welcome;
+        let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(WINDOW_TITLE);
             window.on_window_should_close(cx, chrome::closed_by_the_system);
-            cx.new(|cx| RootView::new(window, cx))
+            cx.new(move |cx| {
+                let mut root = RootView::new(window, cx);
+                let today = Calendar::local().date_at(SystemTime::now());
+
+                root.remind_of_wrapped(today, window, cx);
+
+                if welcomes {
+                    root.welcome(cx);
+                }
+                root
+            })
         });
 
-        if let Err(source) = opened {
-            tracing::error!(window = ?WindowKind::Main, error = ?source, "gpui failed to open a window");
-            *recorded.borrow_mut() = Some(Error::WindowOpen {
-                kind: WindowKind::Main,
-            });
-            cx.quit();
-        }
+        cx.spawn(async move |cx| {
+            if let Err(source) = opening.await {
+                tracing::error!(window = ?WindowKind::Main, error = ?source, "gpui failed to open a window");
+                *recorded.borrow_mut() = Some(Error::WindowOpen {
+                    kind: WindowKind::Main,
+                });
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
     });
 
     left.leave();
@@ -1403,7 +1652,7 @@ pub(crate) fn sink_in_use<'s>(
 #[cfg(test)]
 mod tests {
     use ahash::AHashSet;
-    use gpui::{KeyBindingContextPredicate, KeyContext, Keystroke, Modifiers};
+    use gpui::{KeyBinding, KeyBindingContextPredicate, KeyContext, Keystroke, Modifiers};
     use resonate_core::{ChannelLayout, Frames, SampleFormat, SampleRate, StreamSpec, TrackId};
     use resonate_engine::PlaybackState;
 
@@ -1612,10 +1861,8 @@ mod tests {
 
     #[test]
     fn every_key_not_named_to_answer_anywhere_is_dead_while_a_caret_is_held() {
-        let away_from_search = format!("!{SEARCH_CONTEXT} && !{CONTROL_CONTEXT}");
-
         for system in SYSTEMS {
-            for binding in answering_away_from_a_field(Some(&away_from_search), system) {
+            for Entry { binding, .. } in answering_away_from_a_field(system) {
                 let keys = format!("{:?}", binding.keystrokes());
                 let predicate = binding.predicate().unwrap_or_else(|| {
                     panic!("{keys} is bound away from a field with no predicate")
@@ -1745,6 +1992,7 @@ mod tests {
             ("right", "ReadTheOtherWay"),
         ] {
             let typed = [Keystroke::parse(key).expect("a key gpui reads")];
+
             for held in [&on_the_pop_up[..], &on_one_of_its_orders[..]] {
                 let (found, _) = keymap.bindings_for_input(&typed, held);
                 let first = found
@@ -1770,6 +2018,7 @@ mod tests {
     #[test]
     fn down_and_tab_in_a_field_are_the_fields_own_before_they_are_the_windows() {
         let keymap = gpui::Keymap::new(bindings(OperatingSystem::Linux));
+
         for (key, wanted) in [("down", "GoToTheResults"), ("tab", "TabOnward")] {
             let typed = [Keystroke::parse(key).expect("a key gpui reads")];
             let (found, _) = keymap.bindings_for_input(&typed, &in_the_search_field());
@@ -1817,7 +2066,7 @@ mod tests {
     #[test]
     fn the_keys_that_answer_anywhere_are_the_ones_a_field_could_never_want() {
         for system in SYSTEMS {
-            for binding in answering_anywhere(system) {
+            for Entry { binding, .. } in answering_anywhere(system) {
                 assert!(
                     binding.predicate().is_none(),
                     "a key named to answer anywhere carries a predicate"
@@ -1857,6 +2106,7 @@ mod tests {
                 source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
                 position: Frames::from_duration(Duration::from_secs_f64(seconds), rate),
                 duration: Some(Frames::from_duration(Duration::from_secs(200), rate)),
+                looped: None,
             }),
             ..PlayerState::default()
         }
@@ -1864,7 +2114,7 @@ mod tests {
 
     #[test]
     fn a_track_as_long_as_the_rail_is_wide_redraws_once_a_step() {
-        let grain = Grain::across(200.0, Some(Duration::from_secs(200)));
+        let grain = Grain::across(400.0, Some(Duration::from_secs(100)));
 
         assert_eq!(grain, Grain::Stepped(Duration::from_millis(250)));
         assert!(!grain.shows(&playing_at(10.01), &playing_at(10.2)));

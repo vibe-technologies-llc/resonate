@@ -2,8 +2,7 @@ package org.resonate.android.ui.together
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,8 +54,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import org.resonate.android.R
+import org.resonate.android.Together
 import org.resonate.android.TogetherWords
 import org.resonate.android.nativecore.ListeningParty
 import org.resonate.android.nativecore.PartyReactionKind
@@ -81,11 +86,61 @@ class PartyViewModel(private val resonate: Resonate) : ViewModel() {
     val party = together.party
 
     suspend fun follow() {
-        while (currentCoroutineContext().isActive) {
-            resonate.read { together.readParty() }
-            delay(PARTY_READ_EVERY_MS)
-        }
+        resonate.read { together.readParty() }
+        party
+            .map { it != null }
+            .distinctUntilChanged()
+            .collectLatest { active ->
+                if (!active) return@collectLatest
+                while (currentCoroutineContext().isActive) {
+                    delay(PARTY_READ_EVERY_MS)
+                    resonate.read { together.readParty() }
+                }
+            }
     }
+}
+
+interface PartyPresses {
+    fun beginListeningParty()
+
+    fun pasteAPartyLink()
+
+    fun sayAtTheParty(words: String)
+
+    fun reactAtTheParty(reaction: PartyReactionKind)
+
+    fun makePartyHost(person: ByteArray)
+
+    fun removeFromParty(person: ByteArray)
+
+    fun passOverPartyRequest(request: ByteArray)
+
+    fun playPartyRequestNext(request: ByteArray)
+
+    fun leaveTheParty()
+}
+
+private class ModelPartyPresses(
+    private val together: Together,
+    private val paste: () -> Unit,
+) : PartyPresses {
+    override fun beginListeningParty() = together.beginParty()
+
+    override fun pasteAPartyLink() = paste()
+
+    override fun sayAtTheParty(words: String) = together.say(words)
+
+    override fun reactAtTheParty(reaction: PartyReactionKind) = together.react(reaction)
+
+    override fun makePartyHost(person: ByteArray) = together.handOver(person)
+
+    override fun removeFromParty(person: ByteArray) = together.turnOut(person)
+
+    override fun passOverPartyRequest(request: ByteArray) = together.passOver(request)
+
+    override fun playPartyRequestNext(request: ByteArray) = together.playNext(request)
+
+    override fun leaveTheParty() = together.leaveParty()
 }
 
 @Composable
@@ -96,51 +151,62 @@ fun PartyScreen() {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.follow() }
     }
+    val paste by rememberUpdatedState(rememberPasteALink())
+    val presses = remember(model) { ModelPartyPresses(model.together) { paste() } }
+    val shareTitle = stringResource(R.string.party_link_title)
+    val linkSays = stringResource(R.string.party_link_says)
+    PartyPage(party, presses) { link ->
+        InvitationLink(linkSays, link, shareTitle, "party", qrAtFirst = true)
+    }
+}
+
+@Composable
+fun PartyPage(
+    party: ListeningParty?,
+    presses: PartyPresses,
+    invitation: @Composable (String) -> Unit,
+) {
     Page(stringResource(R.string.party_title)) { padding ->
-        val shown = party
-        if (shown == null) {
+        if (party == null) {
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                NoParty(model)
+                NoParty(presses)
             }
         } else {
             SettingsList(padding, Modifier.testTag("party-list")) {
-                item(key = "party") { AtTheParty(shown, model) }
+                item(key = "party") { AtTheParty(party, presses, invitation) }
             }
         }
     }
 }
 
 @Composable
-private fun NoParty(model: PartyViewModel) {
-    val paste = rememberPasteALink()
+private fun NoParty(presses: PartyPresses) {
     EmptyState(
         Icons.Rounded.Groups,
         stringResource(R.string.party_listen_together),
         Modifier.testTag("party-empty"),
         detail = stringResource(R.string.party_no_party_yet),
         action = stringResource(R.string.party_begin),
-        onAction = model.together::beginParty,
+        onAction = presses::beginListeningParty,
         second = {
-            TextButton(onClick = paste, modifier = Modifier.testTag("party-paste")) {
+            TextButton(onClick = presses::pasteAPartyLink, modifier = Modifier.testTag("party-paste")) {
                 Text(stringResource(R.string.party_paste_a_link))
             }
         },
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chat(party: ListeningParty, model: PartyViewModel) {
-    val together = model.together
+private fun Chat(party: ListeningParty, presses: PartyPresses) {
     val words = words()
     var typed by rememberSaveable { mutableStateOf("") }
     val send = {
         if (typed.isNotBlank()) {
-            together.say(typed)
+            presses.sayAtTheParty(typed)
             typed = ""
         }
     }
@@ -159,12 +225,13 @@ private fun Chat(party: ListeningParty, model: PartyViewModel) {
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = heard }.testTag("party-line"),
         )
     }
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         PartyReactionKind.entries.forEach { reaction ->
             val named = stringResource(R.string.party_react_with, TogetherWords.reactionNamed(words, reaction))
             TextButton(
-                onClick = { together.react(reaction) },
-                modifier = Modifier.semantics { contentDescription = named }.testTag("party-react"),
+                onClick = { presses.reactAtTheParty(reaction) },
+                modifier = Modifier.weight(1f).semantics { contentDescription = named }.testTag("party-react"),
+                contentPadding = PaddingValues(0.dp),
             ) {
                 Text(TogetherWords.reactionDrawn(reaction), style = MaterialTheme.typography.titleLarge)
             }
@@ -190,8 +257,11 @@ private fun Chat(party: ListeningParty, model: PartyViewModel) {
 }
 
 @Composable
-private fun AtTheParty(party: ListeningParty, model: PartyViewModel) {
-    val together = model.together
+private fun AtTheParty(
+    party: ListeningParty,
+    presses: PartyPresses,
+    invitation: @Composable (String) -> Unit,
+) {
     val press = rememberSecondPress()
     val over = TogetherWords.isOver(party.connection)
     val words = words()
@@ -206,7 +276,7 @@ private fun AtTheParty(party: ListeningParty, model: PartyViewModel) {
         }
         if (over) {
             ButtonRow {
-                Button(onClick = together::leaveParty, modifier = Modifier.testTag("party-close")) {
+                Button(onClick = presses::leaveTheParty, modifier = Modifier.testTag("party-close")) {
                     Text(stringResource(R.string.party_close))
                 }
             }
@@ -223,16 +293,10 @@ private fun AtTheParty(party: ListeningParty, model: PartyViewModel) {
         }
         if (party.hosting) {
             SectionHeader(stringResource(R.string.party_invite_people))
-            InvitationLink(
-                stringResource(R.string.party_link_says),
-                party.link,
-                stringResource(R.string.party_link_title),
-                "party",
-                qrAtFirst = true,
-            )
+            invitation(party.link)
         } else {
             Note(
-                TogetherWords.following(words, party.following),
+                TogetherWords.following(words, party.following, party.streamedBy),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("party-following"),
             )
         }
@@ -248,13 +312,13 @@ private fun AtTheParty(party: ListeningParty, model: PartyViewModel) {
                             val handing = "hand-over-" + person.id.joinToString("") { "%02x".format(it) }
                             Row {
                                 TextButton(
-                                    onClick = { press.press(handing) { together.handOver(person.id) } },
+                                    onClick = { press.press(handing) { presses.makePartyHost(person.id) } },
                                     modifier = Modifier.testTag("party-hand-over"),
                                 ) {
                                     Text(press.label(handing, stringResource(R.string.party_make_host)))
                                 }
                                 TextButton(
-                                    onClick = { together.turnOut(person.id) },
+                                    onClick = { presses.removeFromParty(person.id) },
                                     modifier = Modifier.testTag("party-remove"),
                                 ) {
                                     Text(stringResource(R.string.party_remove))
@@ -281,22 +345,22 @@ private fun AtTheParty(party: ListeningParty, model: PartyViewModel) {
                     modifier = Modifier.testTag("party-request"),
                 )
                 ButtonRow {
-                    TextButton(onClick = { together.passOver(request.id) }) {
+                    TextButton(onClick = { presses.passOverPartyRequest(request.id) }) {
                         Text(stringResource(R.string.party_pass))
                     }
-                    OutlinedButton(onClick = { together.playNext(request.id) }) {
+                    OutlinedButton(onClick = { presses.playPartyRequestNext(request.id) }) {
                         Text(stringResource(R.string.party_play_next))
                     }
                 }
             }
         }
-        Chat(party, model)
+        Chat(party, presses)
         if (!party.hosting) Note(stringResource(R.string.party_asks_the_host))
         ButtonRow {
             OutlinedButton(
                 onClick = {
-                    if (party.hosting) press.press(END_KEY) { together.leaveParty() }
-                    else together.leaveParty()
+                    if (party.hosting) press.press(END_KEY) { presses.leaveTheParty() }
+                    else presses.leaveTheParty()
                 },
                 colors =
                     ButtonDefaults.outlinedButtonColors(

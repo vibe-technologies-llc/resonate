@@ -1,2 +1,2 @@
-receiver-at = Récepteur moulé à { $address }
-a-format-tried = Resonate est en train d’apprendre ce que cet appareil joue
+receiver-at = Récepteur Cast à { $address }
+a-format-tried = Resonate découvre ce que cet appareil sait lire

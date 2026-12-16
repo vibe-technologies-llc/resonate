@@ -28,12 +28,14 @@ pub(crate) fn leaving_a_console_of_its_own(attachment: &impl Attachment) -> Resu
     let mut attached = [0_u32; PROCESSES_LISTED];
     match attachment.console_processes(&mut attached) {
         0 => Ok(Console::None),
+
         THIS_PROCESS_ALONE => {
             attachment
                 .free_console()
                 .map_err(refused(Op::LeaveTheConsole))?;
             Ok(Console::LeftBehind)
         }
+
         _ => Ok(Console::Shared),
     }
 }

@@ -1,5 +1,6 @@
 package org.resonate.android.ui.wrapped
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +91,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,6 +101,7 @@ import org.resonate.android.nativecore.WrappedRow
 import org.resonate.android.nativecore.WrappedSlide
 import org.resonate.android.nativecore.WrappedYear
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.rememberCalm
 import org.resonate.android.ui.settings.rememberCopy
 import org.resonate.android.ui.theme.LocalDarkTheme
@@ -116,8 +119,77 @@ private const val SMALLEST_BAR = 0.02f
 private val DECK_WIDTH = 560.dp
 private val COVER_BARS = listOf(0.38f, 0.66f, 1f, 0.78f, 0.48f)
 
+data class WrappedState(val year: WrappedYear)
+
+interface WrappedPresses {
+    fun chooseWrappedYear(year: Long)
+    fun closeWrapped()
+    fun copyWrapped(title: String, summary: String)
+    fun shareWrapped(year: Long, page: Int, card: GraphicsLayer, title: String, notDrawn: String)
+}
+
+private class ModelWrappedPresses(
+    private val resonate: Resonate,
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val onYear: (Long) -> Unit,
+    private val onClose: () -> Unit,
+    private val copy: (String, String) -> Unit,
+) : WrappedPresses {
+    override fun chooseWrappedYear(year: Long) = onYear(year)
+
+    override fun closeWrapped() = onClose()
+
+    override fun copyWrapped(title: String, summary: String) = copy(title, summary)
+
+    override fun shareWrapped(year: Long, page: Int, card: GraphicsLayer, title: String, notDrawn: String) {
+        scope.launch {
+            resonate
+                .read {
+                    val drawn = card.toImageBitmap().asAndroidBitmap()
+                    val file = File(File(context.cacheDir, CARD_FOLDER), WrappedWords.cardFileName(year, page))
+                    withContext(Dispatchers.IO) { writePng(drawn, file) }
+                    file
+                }
+                .onSuccess { resonate.host.shareImage(title, it) }
+                .onFailure {
+                    android.util.Log.w("Resonate", "The card was not drawn", it)
+                    resonate.library.notice(notDrawn)
+                }
+        }
+    }
+}
+
 @Composable
 fun WrappedDeck(year: WrappedYear, onYear: (Long) -> Unit, onClose: () -> Unit) {
+    val resonate = LocalResonate.current
+    val reminder = resonate.features.wrappedReminder
+    DisposableEffect(reminder, year.year) {
+        reminder.deckShown(year.year)
+        onDispose { reminder.deckClosed(year.year) }
+    }
+    val presses =
+        ModelWrappedPresses(
+            resonate,
+            LocalContext.current,
+            rememberCoroutineScope(),
+            onYear,
+            onClose,
+            rememberCopy(sensitive = false),
+        )
+    Dialog(
+        onDismissRequest = presses::closeWrapped,
+        properties =
+            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        BarsInkFollowsTheTheme()
+        WrappedPage(WrappedState(year), presses)
+    }
+}
+
+@Composable
+fun WrappedPage(state: WrappedState, presses: WrappedPresses) {
+    val year = state.year
     val pager = rememberPagerState { year.slides.size }
     var yearTurnedThrough by rememberSaveable { mutableLongStateOf(year.year) }
     LaunchedEffect(year.year) {
@@ -126,23 +198,6 @@ fun WrappedDeck(year: WrappedYear, onYear: (Long) -> Unit, onClose: () -> Unit) 
             pager.scrollToPage(0)
         }
     }
-    Dialog(
-        onDismissRequest = onClose,
-        properties =
-            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        Deck(year, pager, onYear, onClose)
-    }
-}
-
-@Composable
-private fun Deck(
-    year: WrappedYear,
-    pager: PagerState,
-    onYear: (Long) -> Unit,
-    onClose: () -> Unit,
-) {
-    BarsInkFollowsTheTheme()
     val slides = year.slides
     val calm = rememberCalm()
     val scope = rememberCoroutineScope()
@@ -192,16 +247,16 @@ private fun Deck(
                 Modifier.widthIn(max = DECK_WIDTH).fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onClose, modifier = Modifier.testTag("wrapped-close")) {
+                IconButton(onClick = presses::closeWrapped, modifier = Modifier.testTag("wrapped-close")) {
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.wrapped_close),
                     )
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Years(year, onYear)
+                    Years(year, presses::chooseWrappedYear)
                 }
-                WrappedActions(year, pager.currentPage, card, shown)
+                WrappedActions(year, pager.currentPage, card, shown, presses)
             }
             HorizontalPager(
                 state = pager,
@@ -258,18 +313,15 @@ private fun WrappedActions(
     page: Int,
     card: GraphicsLayer,
     shown: WrappedSlide?,
+    presses: WrappedPresses,
 ) {
-    val resonate = LocalResonate.current
-    val context = LocalContext.current
-    val copy = rememberCopy(sensitive = false)
-    val scope = rememberCoroutineScope()
     var copied by remember(year.year) { mutableStateOf(false) }
     val words = words()
     val entry = WrappedWords.entry(words, year.year)
     val notDrawn = stringResource(R.string.wrapped_not_drawn)
     IconButton(
         onClick = {
-            copy(entry, year.summary)
+            presses.copyWrapped(entry, year.summary)
             copied = true
         },
         modifier = Modifier.testTag("wrapped-copy"),
@@ -281,26 +333,7 @@ private fun WrappedActions(
         )
     }
     IconButton(
-        onClick = {
-            scope.launch {
-                resonate
-                    .read {
-                        val drawn = card.toImageBitmap().asAndroidBitmap()
-                        val file =
-                            File(
-                                File(context.cacheDir, CARD_FOLDER),
-                                WrappedWords.cardFileName(year.year, page),
-                            )
-                        withContext(Dispatchers.IO) { writePng(drawn, file) }
-                        file
-                    }
-                    .onSuccess { resonate.host.shareImage(entry, it) }
-                    .onFailure {
-                        android.util.Log.w("Resonate", "The card was not drawn", it)
-                        resonate.library.notice(notDrawn)
-                    }
-            }
-        },
+        onClick = { presses.shareWrapped(year.year, page, card, entry, notDrawn) },
         enabled = shown != null,
         modifier = Modifier.testTag("wrapped-share"),
     ) {

@@ -462,6 +462,7 @@ impl Trashes for RefusesWhatEndsIn {
         if file.to_string_lossy().ends_with(self.0) {
             return Removal::Kept;
         }
+
         fs::remove_file(file).expect("the desktop takes the file");
         Removal::Removed
     }

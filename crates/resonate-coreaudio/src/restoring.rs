@@ -41,12 +41,14 @@ impl<R: Restorable> Prior<R> {
         if let Some(mixed) = self.mixed {
             attempt(Setting::Mixing, self.output.set_mixing(mixed));
         }
+
         if let Some(format) = &self.format {
             attempt(
                 Setting::PhysicalFormat,
                 self.output.set_physical_format(format),
             );
         }
+
         if let Some(rate) = self.rate.filter(|rate| !self.output.runs_at(*rate)) {
             attempt(Setting::NominalRate, self.output.set_nominal_rate(rate));
         }

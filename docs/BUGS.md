@@ -12,6 +12,23 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · blocked: design] A host on the network may take several addresses and so pass the media server's
   per-neighbour share of its answers (`door.rs`); nothing on a LAN names a host better than its address
 
+## Playback and output
+- [M · 0.22.1] Lossy restoration leaves a cut far under the encoder's declared lowpass unrestored,
+  taking it for the master's own top (`audio.md`): LAME V5 at 13.8 kHz under 17, libvorbis q6 at 18.9
+  and 19.1 kHz under 22 and q9 at 19.6 and 20.2 kHz under 22, so a VBR or Vorbis cut that comes and
+  goes with the music is lost; telling a varying cut from a master's steady one would bring them back
+- [S · 0.22.1] A master's lowpass within 1 kHz of the encoder's declared one is still read as the
+  encoder's wall and extended (b11 under LAME at 320 kbit/s: 20.06 kHz under 20.5, 13.1 dB over the
+  original); ffmpeg's AAC at 256 kbit/s still finds one wall where the encoder kept the top, 12 dB over
+- [S · 0.22.1] Lossy restoration fills gated noise bursts that dip 20 to 28 dB and come back as slice
+  holes: one such excerpt takes libvorbis q9 8,044 dB a minute further from its original and fails
+  the corpus test on the 25-excerpt corpus (`corpus::real_music_is_restored_where_its_encoder_cut_and_nowhere_else`);
+  a cue that tells a gate from a coded hole is wanted
+- [M · 0.22.1] The restoration corpus's *loud where kept* is over its 10 % for eight settings (worst
+  libvorbis q9 at 17.8 %, LAME at 320 kbit/s and V2 rising once masters' walls stopped bounding the
+  window), so `corpus::real_music_is_restored_where_its_encoder_cut_and_nowhere_else` fails on the
+  26-excerpt corpus beside the gated bursts; which of the two each setting's excess is was not split
+
 ## Catalog
 - [M · blocked: platform] On macOS and Windows a retag that grows a hard-linked track's head while it
   plays still shifts the bytes under the decoder: neither can tell who holds a file
@@ -19,9 +36,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   before rather than refusing every such write; Linux and Android wait for the readers under a lease
 
 ## Search
-- [M · 0.19.1] Searching for an artist the library does not hold yet finds nothing: the search
-  should reach the artist and their releases on the services set up, as it reaches an unheld song or
-  album, but answers with no artist at all
 
 ## Sync
 
@@ -60,6 +74,12 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   symphonia 0.6.1 reads it into its own buffer before `probe_cover_art` can weigh it; its
   `limit_visual_bytes` is honoured by no reader
 
+## Lyrics
+
+## Window
+
+## Android
+
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
   to be the tap: `Heard::from` takes `streams(Direction::Input).next()`
@@ -71,3 +91,14 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Windows
 
 ## Command line
+
+## Later: Equaliser
+- [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
+  above full scale. A matched noise burst at −1.65 dBTP before correction reached +3.40 dBTP
+  through a unity direct tap and a quiet, two-second diffuse tail starting 0.25 s later.
+  The bound gave −0.41 dBTP, a 3.81 dB shortfall. Tail-only and whole-response binary bursts
+  exceeded the bound by 11.11 and 13.74 dB through the bench's ten-second room with its smile curve.
+  Pricing the late response by its whole-signal L1 covered the bursts but raised the twelve
+  ten-second room bounds by 18.97–32.64 dB and put a tone 32.20 dB below its bound. Find a tighter
+  transient price that the kept song figures can support, or determine what the study needs to
+  keep to support one (`eq.md`)

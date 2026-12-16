@@ -1,1 +1,1 @@
-a-list-with-no-name = Liste de lecture partagée
+a-list-with-no-name = Playlist partagée

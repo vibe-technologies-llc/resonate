@@ -16,11 +16,11 @@ use rusqlite::params_from_iter;
 
 use super::{
     following,
-    ordered::{album_order_by, artist_order_by, order_by},
+    ordered::{album_order_by, artist_order_by, order_by, track_order},
     searched::{self, Infix, listing, matching_tracks, scoped, sought},
     statements::{
-        ALBUMS_NOT_HELD_BY_AN_ARTIST, IDS_READ_AT_ONCE, MISSING_FROM_AN_ARTISTS_ALBUMS,
-        UNHELD_IN_ORDER, UNHELD_RELEASES,
+        ALBUMS_NOT_HELD_BY_AN_ARTIST, FEEL_OF_THE_ROW, FELT_AS, IDS_READ_AT_ONCE,
+        MISSING_FROM_AN_ARTISTS_ALBUMS, UNHELD_IN_ORDER, UNHELD_RELEASES,
     },
     *,
 };
@@ -522,6 +522,163 @@ fn every_order_the_panes_offer_is_read_off_an_index_either_way_round() {
     }
 }
 
+#[test]
+fn an_order_in_tune_with_no_seed_is_read_off_an_index_either_way_round() {
+    let library = Library::open_in_memory().expect("an in-memory catalog opens");
+
+    for reading in Direction::ALL {
+        let steps = plan(
+            &library,
+            &TrackQuery {
+                sort: SortOrder::InTune,
+                reading,
+                ..TrackQuery::default()
+            },
+        );
+
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.contains("tracks_by_plays_then_album")),
+            "in tune read {reading:?} passes its index by: {steps:?}"
+        );
+        assert!(
+            !steps.iter().any(|step| step.contains(A_TEMPORARY_SORT)),
+            "in tune read {reading:?} sorts the whole table before the limit lands: {steps:?}"
+        );
+    }
+}
+
+const FELT_AS_EACH_ROW_WAS_PROBED: &str =
+    "EXISTS (SELECT 1 FROM track_studies s WHERE s.track_id = tracks.id AND ";
+
+const FEEL_OF_THE_ROW_OFF_ITS_STUDY: &str = "FROM track_studies s WHERE s.track_id = tracks.id";
+
+const FELT_ROWS: usize = 60;
+
+const ASKED_OF_THE_FEEL: [&str; 14] = [
+    "key:8A",
+    "key:~8A",
+    "-key:8A",
+    "-key:~8A",
+    "bpm:~124",
+    "-bpm:~124",
+    "bpm:120..130",
+    "-bpm:>130",
+    "energy:>=7",
+    "-energy:<=4",
+    "key:~8A bpm:~124",
+    "key:~8A or -bpm:~124",
+    "key:~3B -energy:..3",
+    "-key:~8A or bpm:~90 energy:5..8",
+];
+
+fn felt_and_not(library: &Library) {
+    let mut sql = String::from(
+        "INSERT INTO roots (id, path) VALUES (1, '/music');
+         INSERT INTO albums (id, title) VALUES (1, 'One'), (2, 'Two'), (3, 'Three');",
+    );
+
+    for row in 0..FELT_ROWS {
+        let album = match row % 4 {
+            0 => "NULL".to_owned(),
+            held => held.to_string(),
+        };
+        let key = match row % 7 {
+            0 => "NULL".to_owned(),
+            _ => ((row * 5) % 24).to_string(),
+        };
+        let tempo = match row % 9 {
+            0 => "NULL".to_owned(),
+            _ => format!("{:.1}", 58.0 + ((row * 37) % 190) as f64 + 0.4),
+        };
+        let energy = match row % 6 {
+            0 => "NULL".to_owned(),
+            _ => format!("{:.2}", ((row * 13) % 100) as f64 / 100.0),
+        };
+
+        sql.push_str(&format!(
+            "INSERT INTO tracks (root_id, path, title, artist, album_id, track_number, sample_rate,
+                                 channels, sample_format, codec, file_size, modified, added, seen,
+                                 plays)
+             VALUES (1, '/music/{row:02}', 'Song {}', 'Band', {album}, {}, 44100, 2, 1, 1, 0, 0,
+                     5, 0, {});",
+            row % 11,
+            row % 5,
+            row % 3,
+        ));
+
+        if row % 10 != 0 {
+            sql.push_str(&format!(
+                "INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, clipped, mono_as_stereo, print,
+                                            felt_under, musical_key, tempo, energy)
+                 SELECT id, 1, 1, 'genuine', 0.9, 0.2, 0.9, 0, 0, 'AQAA', 1, {key}, {tempo},
+                        {energy}
+                   FROM tracks WHERE path = '/music/{row:02}';"
+            ));
+        }
+    }
+
+    run(library, &sql);
+}
+
+fn ids_read(library: &Library, sql: &str, binds: Vec<Value>) -> Vec<TrackId> {
+    ids(&collect(&library.inner, sql, binds).expect("the listing reads"))
+}
+
+#[test]
+fn a_term_of_the_feel_narrows_and_orders_off_its_index_as_each_row_probed_did() {
+    let library = Library::open_in_memory().expect("an in-memory catalog opens");
+
+    felt_and_not(&library);
+
+    for text in ASKED_OF_THE_FEEL {
+        for sort in [SortOrder::Title, SortOrder::InTune] {
+            for reading in Direction::ALL {
+                let query = TrackQuery {
+                    text: Some(text.to_owned()),
+                    sort,
+                    reading,
+                    ..TrackQuery::default()
+                };
+                let (sql, binds) = listing(&query, None, MusicFilters::default())
+                    .expect("a listing of the feel is scoped");
+                let probed = sql
+                    .replace(FELT_AS, FELT_AS_EACH_ROW_WAS_PROBED)
+                    .replace(FEEL_OF_THE_ROW, FEEL_OF_THE_ROW_OFF_ITS_STUDY);
+
+                let read = ids_read(&library, &sql, binds.clone());
+                let as_probed = ids_read(&library, &probed, binds);
+                let steps = plan(&library, &query);
+
+                assert!(sql.contains(FELT_AS), "{text} narrows by the feel: {sql}");
+                assert!(!probed.contains("track_studies_by_feel"), "{probed}");
+                assert!(
+                    !read.is_empty() && read.len() < FELT_ROWS,
+                    "{text} narrows the catalog to some of it: {read:?}"
+                );
+                assert_eq!(
+                    read, as_probed,
+                    "{text} {sort:?} read {reading:?} answers as each row probed did"
+                );
+                assert!(
+                    steps
+                        .iter()
+                        .any(|step| step.contains("COVERING INDEX track_studies_by_feel")),
+                    "{text} {sort:?} read {reading:?} passes the feel's index by: {steps:?}"
+                );
+                assert!(
+                    !steps
+                        .iter()
+                        .any(|step| step.contains("SCAN s") && !step.contains("COVERING INDEX")),
+                    "{text} {sort:?} read {reading:?} walks every study: {steps:?}"
+                );
+            }
+        }
+    }
+}
+
 fn explained(library: &Library, sql: &str, binds: Vec<Value>) -> Vec<String> {
     library
         .inner
@@ -593,6 +750,7 @@ fn every_seek_past_a_key_is_read_off_the_orders_index_either_way_round() {
                 .expect("an unnarrowed listing is always matched");
             let order = order_by(sort, reading, false);
             let terms = keyed::terms(order);
+
             for key in keys_held(&library, &terms) {
                 for seek in keyed::seeks(&terms, &key) {
                     if seek
@@ -682,6 +840,7 @@ fn paged_by_key(library: &Library, query: &TrackQuery) -> Result<Vec<TrackId>> {
         if after.is_empty() {
             break;
         }
+
         held.extend(after);
     }
     Ok(held)
@@ -713,6 +872,134 @@ fn paging_by_the_last_key_reads_every_row_once_in_the_order_read_whole() -> Resu
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn an_order_in_tune_pages_by_key_unseeded_and_by_offset_seeded_and_reads_every_row_once()
+-> Result<()> {
+    let library = Library::open_in_memory()?;
+
+    felt_and_not(&library);
+
+    for text in [
+        None,
+        Some("-key:~8A"),
+        Some("energy:>=3"),
+        Some("key:~8A"),
+        Some("bpm:~124"),
+        Some("key:~8A or bpm:~124"),
+        Some("key:~8A or -bpm:~124"),
+    ] {
+        for reading in Direction::ALL {
+            let query = TrackQuery {
+                sort: SortOrder::InTune,
+                reading,
+                text: text.map(str::to_owned),
+                ..TrackQuery::default()
+            };
+
+            let whole = ids(&library.tracks(&query)?);
+            let paged = paged_by_key(&library, &query)?;
+
+            assert!(whole.len() > PAGED_BY, "{text:?} reads more than a page");
+            assert_eq!(
+                paged, whole,
+                "in tune with {text:?} read {reading:?} paged from its last row"
+            );
+        }
+    }
+    Ok(())
+}
+
+fn albums_named_out_of_alphabetical_order(library: &Library) {
+    run(
+        library,
+        "INSERT INTO roots (id, path) VALUES (1, '/music');
+         INSERT INTO albums (id, title) VALUES (1, 'Zebra'), (2, 'apple'), (3, 'Mango');
+         INSERT INTO tracks (root_id, path, title, artist, album_id, disc_number, track_number,
+                             duration, sample_rate, channels, sample_format, codec, file_size,
+                             modified, added, seen, plays, played, favourite, hidden)
+         VALUES
+             (1, '/music/01', 'Z one', 'Band', 1, 1, 1, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/02', 'Z two', 'Band', 1, 1, 2, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/03', 'A one', 'Band', 2, 1, 1, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/04', 'A two', 'Band', 2, 1, 2, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/05', 'M one', 'Band', 3, 1, 1, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/06', 'M two', 'Band', 3, 1, 2, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/07', 'Loose', 'Band', NULL, NULL, NULL, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0);",
+    );
+}
+
+fn titles_in_the_album_order(library: &Library, reading: Direction) -> Result<Vec<String>> {
+    Ok(library
+        .tracks(&TrackQuery {
+            sort: SortOrder::Album,
+            reading,
+            ..TrackQuery::default()
+        })?
+        .into_iter()
+        .map(|track| track.title)
+        .collect())
+}
+
+#[test]
+fn the_album_order_reads_the_albums_names_a_to_z_and_back_and_pages_by_key_either_way() -> Result<()>
+{
+    let library = Library::open_in_memory()?;
+
+    albums_named_out_of_alphabetical_order(&library);
+
+    let to_z = titles_in_the_album_order(&library, Direction::Ascending)?;
+
+    assert_eq!(
+        to_z,
+        [
+            "Loose", "A one", "A two", "M one", "M two", "Z one", "Z two"
+        ]
+    );
+
+    let mut back = titles_in_the_album_order(&library, Direction::Descending)?;
+
+    back.reverse();
+
+    assert_eq!(back, to_z);
+
+    for reading in Direction::ALL {
+        let query = TrackQuery {
+            sort: SortOrder::Album,
+            reading,
+            ..TrackQuery::default()
+        };
+
+        assert_eq!(
+            paged_tracks(&library, &query)?,
+            ids(&library.tracks(&query)?),
+            "the album order read {reading:?} paged from its last row"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_track_is_filed_under_the_name_its_album_has_now_and_the_sort_title_outranks_it() -> Result<()>
+{
+    let library = Library::open_in_memory()?;
+
+    albums_named_out_of_alphabetical_order(&library);
+    run(
+        &library,
+        "UPDATE albums SET title = 'Aardvark' WHERE id = 1;
+         UPDATE albums SET tagged_sort = 'Zulu' WHERE id = 2;
+         UPDATE tracks SET album_id = 3 WHERE path = '/music/07';",
+    );
+
+    assert_eq!(
+        titles_in_the_album_order(&library, Direction::Ascending)?,
+        [
+            "Z one", "Z two", "Loose", "M one", "M two", "A one", "A two"
+        ]
+    );
     Ok(())
 }
 
@@ -749,6 +1036,7 @@ fn a_sheets_spans_are_counted_and_paged_by_key_beside_the_whole_files() -> Resul
         if page.len() == 1 {
             break;
         }
+
         paged.extend(page.into_iter().skip(1));
     }
 
@@ -790,6 +1078,7 @@ fn paged_tracks(library: &Library, query: &TrackQuery) -> Result<Vec<TrackId>> {
         if page.len() <= 1 {
             break;
         }
+
         paged.extend(page.into_iter().skip(1));
     }
     Ok(paged)
@@ -999,6 +1288,27 @@ fn every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie() {
                     "{sort:?} read {reading:?} ends on a tie: {order}"
                 );
             }
+
+            for text in [
+                None,
+                Some("key:~8A"),
+                Some("bpm:~124"),
+                Some("key:~8A bpm:~124"),
+            ] {
+                let query = TrackQuery {
+                    text: text.map(str::to_owned),
+                    sort: SortOrder::InTune,
+                    reading,
+                    ..TrackQuery::default()
+                };
+                let order = track_order(&query, ranked);
+
+                assert!(
+                    order.ends_with(", tracks.id") || order.ends_with(", tracks.id DESC"),
+                    "in tune with {text:?} read {reading:?} ends on a tie: {order}"
+                );
+            }
+
             for sort in AlbumOrder::ALL {
                 let order = album_order_by(sort, reading, ranked);
 
@@ -1007,6 +1317,7 @@ fn every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie() {
                     "{sort:?} read {reading:?} ends on a tie: {order}"
                 );
             }
+
             for sort in ArtistOrder::ALL {
                 let order = artist_order_by(sort, reading, ranked);
 
@@ -1030,6 +1341,20 @@ fn a_saved_query_remembers_which_way_round_it_was_read() {
             sort
         );
     }
+
+    for code in 0..=u8::MAX {
+        let sort = store::sort_of(playlist, i64::from(code))
+            .expect("every code a build may write is read, a later one as relevance");
+
+        assert_eq!(sort.code(), code);
+        assert_eq!(
+            SortOrder::ALL.contains(&sort),
+            !matches!(sort, SortOrder::Later(_))
+        );
+    }
+
+    assert!(store::sort_of(playlist, i64::from(u8::MAX) + 1).is_err());
+
     for reading in Direction::ALL {
         assert_eq!(
             store::direction_of(
@@ -1098,6 +1423,7 @@ fn a_format_order_puts_lossless_and_deeper_files_first_and_turns_round() -> Resu
     for title in ["Lossy", "Sixteen", "TwentyFour", "HighRate"] {
         titled(&library, title);
     }
+
     library.inner.write(|transaction| {
         transaction
             .execute(
@@ -1148,7 +1474,7 @@ fn a_format_order_puts_lossless_and_deeper_files_first_and_turns_round() -> Resu
     );
     assert_eq!(
         SortOrder::coded(SortOrder::Format.code()),
-        Some(SortOrder::Format)
+        SortOrder::Format
     );
     Ok(())
 }
@@ -1160,6 +1486,7 @@ fn music_filters_apply_before_paging_and_keep_excluded_tracks() -> Result<()> {
     for title in ["Below", "Boundary", "Long", "Unknown"] {
         titled(&library, title);
     }
+
     library.inner.write(|transaction| {
         transaction.execute_batch(
             "INSERT INTO artists (id, key, name) VALUES (1, 'one', 'One'), (2, 'two', 'Two'), (3, 'guest', 'Guest');
@@ -1287,6 +1614,7 @@ fn an_album_counted_order_reads_the_tracks_the_music_filters_leave() {
     ] {
         titled(&library, title);
     }
+
     run(
         &library,
         "INSERT INTO albums (id, title) VALUES (1, 'Alpha'), (2, 'Beta');
@@ -1326,6 +1654,7 @@ fn albums_with_no_year_come_last_whichever_way_the_year_is_read() {
     for title in ["One", "Two", "Three"] {
         titled(&library, title);
     }
+
     run(
         &library,
         "INSERT INTO albums (id, title, year) VALUES (1, 'Old', 1990), (2, 'New', 2000), (3, 'Undated', NULL);
@@ -1360,6 +1689,7 @@ fn the_albums_and_artists_panes_match_a_search_only_over_shown_best_copies() {
     ] {
         titled(&library, title);
     }
+
     run(
         &library,
         "INSERT INTO artists (id, key, name) VALUES (1, 'a', 'Hidden Maker'), (2, 'b', 'Copy Maker'), (3, 'c', 'Seen Maker');
@@ -2115,6 +2445,7 @@ fn tracks_read_by_ids_come_back_whole_across_full_batches_and_a_shorter_last_one
         transaction
             .execute("INSERT INTO roots (id, path) VALUES (1, '/music')", [])
             .map_err(|source| Error::store(StoreOp::Insert, source))?;
+
         for at in 0..held {
             transaction
                 .execute(
@@ -2451,6 +2782,7 @@ fn every_listen_read_by_pages_of_one(
         from = page.next;
         between(at);
     }
+
     read.sort();
     read
 }
@@ -2483,9 +2815,11 @@ fn the_history_is_read_from_one_snapshot_whatever_is_credited_or_removed_between
             if moved == 0 {
                 let_the_first_held_listen_go_unheld(&library);
             }
+
             if at == HistoryFrom::Unheld(0) {
                 credit_the_unheld_listens_of(&library, "Credited");
             }
+
             moved += 1;
         },
     );

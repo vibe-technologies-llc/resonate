@@ -3,11 +3,13 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use resonate_analysis::{BAND_PEAKS_BYTES, BANDS, BandPeaks, JUDGED_UNDER, LossyGuess, Verdict};
+use resonate_analysis::{
+    BAND_PEAKS_BYTES, BANDS, BandPeaks, FELT_UNDER, JUDGED_UNDER, LossyGuess, Verdict,
+};
 use resonate_core::{
     AlbumId, Answer, AnswerKind, Answered, AnswersMark, Figure, Link, Mbid, Recording,
-    SharedBandPeaks, SharedCredit, SharedLyrics, SharedLyricsfile, SharedMedium, SharedPrint,
-    SharedRecognition, SharedRelease, SharedStudy, SharedTrack, TrackId, WholeFile,
+    SharedBandPeaks, SharedCredit, SharedFeel, SharedLyrics, SharedLyricsfile, SharedMedium,
+    SharedPrint, SharedRecognition, SharedRelease, SharedStudy, SharedTrack, TrackId, WholeFile,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
@@ -17,7 +19,7 @@ use crate::{
     db::Inner,
     enrich::{EXACT_SCORE, Fit, Pressing, takes_strictly},
     enriched, store, studies,
-    studies::weighed_again,
+    studies::{FEEL_COLUMNS, weighed_again},
     sung,
     synced::{RECORDING_COLUMNS, RECORDING_JOINS, lasts_alike, recording_at, resolved},
 };
@@ -40,6 +42,7 @@ struct ReleaseHead {
 
 const WHOLE_FILE: &str = "t.span_start = 0 AND t.span_frames IS NULL";
 const ANSWER_ROW: &str = "answer_row";
+const LEARNT_AT: &str = "coalesce(s.measured_alone, s.studied)";
 
 const RELEASES_ANSWERED_SINCE: &str =
     "SELECT a.id, a.answered, a.mbid, a.release_group, a.release_title, a.date, a.country,
@@ -61,6 +64,7 @@ pub(crate) fn after(inner: &Inner, mark: AnswersMark, most: usize) -> Result<Vec
 
         answered.extend(studies_after(connection, mark, most)?);
         answered.extend(band_peaks_after(connection, mark, most)?);
+        answered.extend(feel_after(connection, mark, most)?);
         answered.extend(releases_after(connection, mark, most)?);
         Ok(answered)
     })?;
@@ -83,30 +87,43 @@ fn lyrics_kept_since() -> String {
 
 fn studies_kept_since() -> String {
     format!(
-        "SELECT s.studied, t.packets, t.duration, t.sample_rate, s.verdict, s.cutoff_hz,
+        "SELECT {LEARNT_AT}, t.packets, t.duration, t.sample_rate, s.verdict, s.cutoff_hz,
                 s.cutoff_drop, s.lossy_guess, s.upsampled_from, s.bits_in_use, s.declared_bits,
                 s.peak, s.rms, s.true_peak, s.loudness, s.loudness_range, s.dynamic_range,
                 s.clipped, s.mono_as_stereo, s.band_levels, {RECORDING_COLUMNS},
                 s.track_id AS {ANSWER_ROW}
            FROM track_studies s JOIN tracks t ON t.id = s.track_id
            {RECORDING_JOINS}
-          WHERE s.studied >= ?1 AND s.studied_under = ?3 AND length(s.band_levels) = ?4
-            AND (s.studied > ?1 OR ?5 IS NULL OR s.track_id > ?5)
+          WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND length(s.band_levels) = ?4
+            AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track_id > ?5)
             AND t.packets IS NOT NULL AND t.duration IS NOT NULL AND {WHOLE_FILE}
-          ORDER BY s.studied, s.track_id LIMIT ?2"
+          ORDER BY {LEARNT_AT}, s.track_id LIMIT ?2"
     )
 }
 
 fn band_peaks_kept_since() -> String {
     format!(
-        "SELECT s.studied, t.packets, t.duration, t.sample_rate, s.band_peaks, {RECORDING_COLUMNS},
+        "SELECT {LEARNT_AT}, t.packets, t.duration, t.sample_rate, s.band_peaks, {RECORDING_COLUMNS},
                 s.track_id AS {ANSWER_ROW}
            FROM track_studies s JOIN tracks t ON t.id = s.track_id
            {RECORDING_JOINS}
-          WHERE s.studied >= ?1 AND s.studied_under = ?3 AND length(s.band_peaks) = ?4
-            AND (s.studied > ?1 OR ?5 IS NULL OR s.track_id > ?5)
+          WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND length(s.band_peaks) = ?4
+            AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track_id > ?5)
             AND t.packets IS NOT NULL AND t.duration IS NOT NULL AND {WHOLE_FILE}
-          ORDER BY s.studied, s.track_id LIMIT ?2"
+          ORDER BY {LEARNT_AT}, s.track_id LIMIT ?2"
+    )
+}
+
+fn feel_kept_since() -> String {
+    format!(
+        "SELECT {LEARNT_AT}, t.packets, t.duration, t.sample_rate, {FEEL_COLUMNS}, {RECORDING_COLUMNS},
+                s.track_id AS {ANSWER_ROW}
+           FROM track_studies s JOIN tracks t ON t.id = s.track_id
+           {RECORDING_JOINS}
+          WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND s.felt_under = ?4
+            AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track_id > ?5)
+            AND t.packets IS NOT NULL AND t.duration IS NOT NULL AND {WHOLE_FILE}
+          ORDER BY {LEARNT_AT}, s.track_id LIMIT ?2"
     )
 }
 
@@ -212,6 +229,44 @@ fn band_peaks_after(
     Ok(rows.into_iter().flatten().collect())
 }
 
+fn feel_after(connection: &Connection, mark: AnswersMark, most: i64) -> Result<Vec<Answered>> {
+    let mut statement = connection
+        .prepare_cached(&feel_kept_since())
+        .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+
+    let rows = statement
+        .query_map(
+            params![
+                mark.at,
+                most,
+                i64::from(JUDGED_UNDER),
+                i64::from(FELT_UNDER),
+                mark.rows_after(AnswerKind::Feel)
+            ],
+            |row| {
+                let at: i64 = row.get(0)?;
+                let id = AnswerKind::Feel.id_of_row(row.get(ANSWER_ROW)?);
+                let file = WholeFile {
+                    packets: row.get::<_, i64>(1)?.cast_unsigned(),
+                    frames: row.get::<_, i64>(2)?.max(0).cast_unsigned(),
+                    rate: row.get(3)?,
+                };
+                let Some(feel) = studies::feel_from(row, 4)? else {
+                    return Ok(None);
+                };
+                Ok(recording_at(row, 9)?.map(|recording| Answered {
+                    recording,
+                    at,
+                    id,
+                    answer: Answer::Feel(SharedFeel::of(file, FELT_UNDER, &feel)),
+                }))
+            },
+        )
+        .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
+        .map_err(|source| Error::store(StoreOp::Query, source))?;
+    Ok(rows.into_iter().flatten().collect())
+}
+
 fn study_at(row: &Row<'_>) -> rusqlite::Result<SharedStudy> {
     let figure =
         |at: usize| -> rusqlite::Result<Figure> { Ok(Figure::of(row.get::<_, f64>(at)? as f32)) };
@@ -262,8 +317,11 @@ pub(crate) fn take(inner: &Inner, recording: &Recording, answer: &Answer) -> Res
         Answer::Lyrics(lyrics) => {
             inner.write(|transaction| take_lyrics(transaction, recording, lyrics))
         }
+
         Answer::Study(study) => take_study(inner, study),
         Answer::BandPeaks(peaks) => take_band_peaks(inner, peaks),
+        Answer::Feel(feel) => take_feel(inner, feel),
+
         Answer::Release(release) => {
             inner.write(|transaction| take_release(transaction, recording, release))
         }
@@ -294,6 +352,7 @@ fn take_lyrics(
     if held.is_some_and(|held| held.detail() >= told.detail()) {
         return Ok(true);
     }
+
     sung::keep(
         transaction,
         &path,
@@ -385,6 +444,27 @@ fn take_band_peaks(inner: &Inner, shared: &SharedBandPeaks) -> Result<bool> {
                         ],
                     )
                     .map_err(|source| Error::store(StoreOp::Update, source))?;
+            }
+        }
+        Ok(!copies.is_empty())
+    })
+}
+
+fn take_feel(inner: &Inner, shared: &SharedFeel) -> Result<bool> {
+    if shared.felt_under != FELT_UNDER {
+        return Ok(true);
+    }
+
+    let Some(feel) = shared.feel() else {
+        return Ok(true);
+    };
+
+    inner.write(|transaction| {
+        let copies = copies_of(transaction, shared.file)?;
+
+        for (track, studied) in &copies {
+            if *studied {
+                studies::land_feel(transaction, *track, &feel)?;
             }
         }
         Ok(!copies.is_empty())
@@ -772,6 +852,7 @@ fn albums_holding(
     let mut albums = BTreeSet::new();
 
     albums.extend(album_holding_strictly(connection, recording)?);
+
     if albums.is_empty() {
         albums.extend(albums_holding_its_recordings(connection, release)?);
     }
@@ -1160,6 +1241,7 @@ pub(crate) fn take_print(inner: &Inner, file: WholeFile, shared: &SharedPrint) -
             if unprinted {
                 landed |= studies::write_print(transaction, track, &shared.print)?;
             }
+
             if let (true, Some(recognition)) = (unrecognised, &shared.recognition) {
                 landed |= take_recognition(transaction, track, recognition)?;
             }
@@ -1216,12 +1298,17 @@ mod tests {
             (
                 studies_kept_since(),
                 vec![0, 64, judged, BANDS as i64, 5],
-                "track_studies_by_studied",
+                "track_studies_by_learnt",
             ),
             (
                 band_peaks_kept_since(),
                 vec![0, 64, judged, BAND_PEAKS_BYTES as i64, 5],
-                "track_studies_by_studied",
+                "track_studies_by_learnt",
+            ),
+            (
+                feel_kept_since(),
+                vec![0, 64, judged, i64::from(FELT_UNDER), 5],
+                "track_studies_by_learnt",
             ),
             (
                 RELEASES_ANSWERED_SINCE.to_owned(),

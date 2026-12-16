@@ -32,6 +32,7 @@ mod tests {
         "catalog_released_tests.rs",
         "catalog_steps_tests.rs",
         "harness.rs",
+        "output_setups_tests.rs",
         "relaunch_tests.rs",
         "resuming_tests.rs",
         "search_parity.rs",
@@ -39,7 +40,7 @@ mod tests {
 
     const SQL_OPENINGS: &[&str] = &[
         "SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "ALTER", "DROP", "WITH", "AND", "FROM",
-        "PRAGMA", "BEGIN",
+        "PRAGMA", "BEGIN", "COALESCE",
     ];
 
     fn reads_as_sql(text: &str) -> bool {
@@ -52,7 +53,10 @@ mod tests {
                 .trim_start();
         }
 
-        let first = rest.split_whitespace().next().unwrap_or_default();
+        let first = rest
+            .split(|letter: char| letter.is_whitespace() || letter == '(')
+            .next()
+            .unwrap_or_default();
 
         SQL_OPENINGS.contains(&first)
     }

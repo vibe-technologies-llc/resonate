@@ -56,6 +56,15 @@ passe-bas de l’autre canal. Le rendu au casque se rapproche de celui des encei
 particulier pour les sons placés d’un seul côté. Le niveau est ajusté pour limiter l’écrêtage.
 Valable en stéréo. Par défaut : off.
 .TP
+.B channels
+Chaîne : source, stereo ou mono. Les canaux demandés à la sortie. source joue la disposition du
+fichier autant que la sortie l’accepte ; stereo réduit à une paire une source de plus de deux
+canaux, et mono réduit à un seul canal une source de deux canaux ou plus, par la matrice qu’aurait
+utilisée une sortie de disposition plus étroite. Une sortie qui n’offre rien d’aussi étroit reçoit
+le mélange à sa place (une paire dans ses canaux avant gauche et droit, le mono entre les deux), ses
+autres canaux restant silencieux. Une source qui n’est pas plus large que le mélange est jouée telle
+quelle. Par défaut : source.
+.TP
 .B dither
 Chaîne : none, rectangular ou triangular. Dither appliqué lorsque la résolution de la sortie
 doit être réduite. Par défaut : triangular.
@@ -98,6 +107,23 @@ entendu qu’après ce que le rendeur détient. Par défaut: false.
 .TP
 .B volume
 Nombre de 0 à 1. La lecture du volume commence à. Par défaut: 1.
+.TP
+.B speed
+Nombre de 0,5 à 2. La vitesse à laquelle joue la première zone, rapportée à celle du morceau; une
+autre zone garde sa propre vitesse avec son appareil et son volume. Un flux qui doit atteindre
+l’appareil intact (le DSD en DoP) et une soirée d’écoute jouent à 1 quoi que dise ce réglage.
+Par défaut: 1.
+.TP
+.B speed-pitch
+Chaîne: kept ou tape. À une autre vitesse, kept garde la hauteur et étire le temps; tape laisse la
+hauteur suivre la vitesse. Par défaut: kept.
+.TP
+.B sing-along
+Booléen. Si la première zone joue en karaoké: le centre d’un morceau stéréo, où se tient d’ordinaire
+la voix, est retiré au-dessus de 150 Hz et les graves en dessous sont gardés; une autre zone garde le
+sien avec son appareil et son volume. Un morceau mono ou surround, une sortie qui n’est pas stéréo et
+un flux qui doit atteindre l’appareil intact (le DSD en DoP) jouent tels quels. Se règle depuis le
+panneau des paroles. Par défaut: false.
 .TP
 .B buffer-ms
 Entier de millisecondes. Combien d’audio est gardé tamponné devant l’appareil. Par défaut : 500.
@@ -159,6 +185,17 @@ pour la courbe propre de l’appareil. Par défaut: none.
 Table associant la valeur node.name d’une sortie à son profil, ou à true pour sa propre courbe.
 Une association qui ne désigne ni l’un ni l’autre est ignorée avec un avertissement. Par défaut
 : table vide.
+.TP
+.B output-setups
+Table associant la valeur node.name d’une sortie aux réglages nommés gardés pour elle : chosen, le
+nom du réglage en vigueur (absent pour le réglage standard, celui des clés ci\-dessus), et setups,
+une table des réglages par nom. Chaque réglage contient equaliser\-profile (un nom de profil, true
+pour la propre courbe de la sortie, ou vide pour la courbe des autres sorties), quality,
+filter\-phase, dither, noise\-shaping, restore\-lossy, crossfeed, channels, replay\-gain,
+replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (vide pour aucune), speaker\-angle,
+speaker\-elevation et head\-yaw, écrits comme les clés de même nom ; une valeur absente est celle
+du réglage standard, et une valeur illisible est ignorée avec un avertissement. Par défaut : table
+vide.
 .TP
 .B equaliser-measurer
 String. Le mesureur dont la correction AutoEq est préférable lorsque plusieurs mesures d’un
@@ -361,6 +398,14 @@ défaut: true.
 .TP
 .B fetch-lyrics
 Booléen. Demandez LRCLIB pour les paroles d’un track tel qu’il joue. Par défaut: true.
+.TP
+.B new-releases
+Booléen. Demandez à MusicBrainz une fois par jour, un artiste à la fois, les groupes de parutions
+sortis depuis la dernière demande de chaque artiste du catalogue qu’il nomme, et montrez-les sous
+Nouveautés. Par défaut: true.
+.TP
+.B new-releases-favourites-only
+Booléen. Ne demandez les nouveautés que des artistes favoris. Par défaut: false.
 .TP
 .B lyrics-language-from-locale
 Booléen. Choisissez parmi les feuilles lyriques nommées par langue par la locale. Par défaut:
@@ -607,7 +652,7 @@ Chaîne : small, medium, large, larger ou largest. La taille utilisée lorsque l
 propre au bureau n’est pas suivie ou n’est pas dite. Par défaut : medium.
 .TP
 .B language
-Chaîne : system, en ou fr. Langue de la fenêtre, du terminal et des notifications. system
+Chaîne : system, en, fr ou he. Langue de la fenêtre, du terminal et des notifications. system
 utilise la première langue compatible de la liste système. Si aucune langue ne convient,
 Resonate utilise l’anglais. Le fichier est lu au démarrage. Par défaut : system.
 .TP
@@ -643,6 +688,18 @@ est false, et une construction qui ne nomme aucun dépôt ne demande rien. Par d
 Chaîne. La version dont l’avis a été rejeté dans la fenêtre, de sorte qu’il n’est pas montré à
 nouveau; une version ultérieure est encore racontée. Écrit par la fenêtre. Par défaut: none.
 .TP
+.B wrapped-reminded
+Entier. La dernière année dont la fenêtre a rappelé le Resonate Wrapped en décembre, de sorte que
+le rappel n’est montré qu’une fois par an; une année ultérieure est rappelée à nouveau. Écrit par
+la fenêtre. Par défaut: none.
+.TP
+.B welcomed
+Booléen. Indique si la visite d’accueil a été terminée ou passée: false tant qu’elle attend
+d’être montrée au prochain démarrage de la fenêtre, true une fois faite. Absente, la fenêtre
+décide à son premier démarrage: un fichier de réglages qui en contient déjà, ou un catalogue
+qui contient un dossier ou un morceau, est une installation d’avant la visite et reçoit true;
+tout le reste est une installation neuve et reçoit false. Écrit par la fenêtre. Par défaut: none.
+.TP
 .B minimise-button
 Booléen. Dessinez le bouton minimiser de la fenêtre. Par défaut : true.
 .TP
@@ -666,6 +723,10 @@ caché. Par défaut: auto-hide.
 .TP
 .B artists-drawn
 Chaîne : grid ou list. Par défaut : grid.
+.TP
+.B other-devices-folded
+Booléen. Replier les cartes des autres appareils au pied de la barre latérale. Écrit par la fenêtre.
+Par défaut : false.
 .TP
 .B spectrum-tilt
 Chaîne : flat, pink ou steep. La pente du spectre en décibels par octave. Par défaut : pink.
@@ -714,6 +775,27 @@ Chaîne: sortie, traitement, égaliseur, lecture, bibliothèque, filtres, en lig
 comptes, synchronisation, bureau, apparence, fenêtre ou environ. Ecrit par la fenêtre.
 L’orthographe enrichit et scrobble, qui construit précédemment écrit, encore lue, comme
 bibliothèque et comptes.
+.TP
+.B keys
+Table. Associe les touches de la fenêtre à ses actions, chacune désignée par son nom :
+play-pause, stop, next, previous, shuffle, repeat, mute, louder, quieter, seek-forward,
+seek-back, seek-further-forward, seek-further-back, loop-start, loop-end, loop-start-earlier,
+loop-start-later, loop-end-earlier, loop-end-later, clear-loop, bookmark, queue, clear-queue,
+search, listen, settings, full-screen, command-palette, shortcuts, listening-view, show-albums,
+show-artists, show-tracks, show-statistics, show-favourites, show-playlists, show-suggestions,
+show-party, show-missing, show-services, show-lyrics, show-inspector, show-visualiser,
+show-analysis, equaliser, theme, sleep-timer ou scan. Les actions de seek-forward à bookmark,
+clear-queue, les actions show-, equaliser, theme, sleep-timer et scan n’ont aucune touche
+d’origine. La page Touches de la fenêtre, sous Fenêtre dans les réglages, écrit cette table à
+mesure que des touches y sont pressées et les associe aussitôt.
+Sa valeur est une chaîne désignant une touche et les touches tenues avec elle (ctrl-n, shift-f5,
+?), secondary valant Commande sur macOS et Contrôle ailleurs, ou un tableau de celles-ci ; none,
+ou un tableau vide, retire les touches de l’action. Les touches nommées remplacent celles que
+l’action a d’origine. Une touche tenue avec Contrôle ou Commande répond où que soit le curseur,
+toute autre seulement hors d’un champ de texte. Une action à laquelle aucune touche ne peut être
+associée, une touche illisible et une touche associée à deux actions qui répondent au même
+endroit sont refusées, en nommant ce qui l’est, et toutes les touches restent d’origine. Appuyez
+sur ? dans la fenêtre pour voir toutes les touches en vigueur. Par défaut : table vide.
 .SH FICHIERS
 .TP
 .I $XDG_CONFIG_HOME/resonate/config.toml

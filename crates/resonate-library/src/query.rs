@@ -16,12 +16,25 @@ pub enum SortOrder {
     Favourited,
     PlaysThisMonth,
     Format,
+    InTune,
+    Album,
+    Later(LaterOrder),
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct LaterOrder(u8);
+
+impl LaterOrder {
+    pub const fn code(self) -> u8 {
+        self.0
+    }
 }
 
 impl SortOrder {
-    pub const HELD_BY_AN_INDEX: [Self; 10] = [
+    pub const HELD_BY_AN_INDEX: [Self; 12] = [
         Self::Relevance,
         Self::AlbumThenTrack,
+        Self::Album,
         Self::Title,
         Self::Artist,
         Self::DateAdded,
@@ -30,11 +43,13 @@ impl SortOrder {
         Self::Plays,
         Self::Played,
         Self::Favourited,
+        Self::InTune,
     ];
 
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Relevance,
         Self::AlbumThenTrack,
+        Self::Album,
         Self::Title,
         Self::Artist,
         Self::DateAdded,
@@ -44,6 +59,7 @@ impl SortOrder {
         Self::Played,
         Self::Favourited,
         Self::PlaysThisMonth,
+        Self::InTune,
     ];
 
     pub const fn code(self) -> u8 {
@@ -59,11 +75,14 @@ impl SortOrder {
             Self::Favourited => 8,
             Self::PlaysThisMonth => 9,
             Self::Format => 10,
+            Self::InTune => 11,
+            Self::Album => 12,
+            Self::Later(later) => later.code(),
         }
     }
 
-    pub const fn coded(code: u8) -> Option<Self> {
-        Some(match code {
+    pub const fn coded(code: u8) -> Self {
+        match code {
             0 => Self::Relevance,
             1 => Self::AlbumThenTrack,
             2 => Self::Title,
@@ -75,17 +94,22 @@ impl SortOrder {
             8 => Self::Favourited,
             9 => Self::PlaysThisMonth,
             10 => Self::Format,
-            _ => return None,
-        })
+            11 => Self::InTune,
+            12 => Self::Album,
+            later => Self::Later(LaterOrder(later)),
+        }
     }
 
     pub const fn reads(self) -> Direction {
         match self {
             Self::Relevance
             | Self::AlbumThenTrack
+            | Self::Album
             | Self::Title
             | Self::Artist
-            | Self::Duration => Direction::Ascending,
+            | Self::Duration
+            | Self::InTune
+            | Self::Later(_) => Direction::Ascending,
             Self::DateAdded
             | Self::Plays
             | Self::Played
@@ -203,6 +227,7 @@ impl PlaylistOrder {
     pub const fn reads(self) -> Direction {
         match self {
             Self::Name => Direction::Ascending,
+
             Self::Created | Self::Modified | Self::Played | Self::Plays | Self::PlaysThisMonth => {
                 Direction::Descending
             }

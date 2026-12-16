@@ -49,6 +49,7 @@ impl Kinds {
             .map(|upnp| {
                 upnp.vouch(config.renderers_vouched_for());
                 upnp.teach(config.formats_learnt_for().clone());
+
                 for address in config.renderers_at() {
                     if let Err(error) = upnp.locate(address.clone()) {
                         tracing::warn!(%error, %address, "a renderer given by address could not be held");
@@ -63,6 +64,7 @@ impl Kinds {
             .ok()
             .map(|cast| {
                 cast.teach(config.formats_learnt_for().clone());
+
                 for address in config.cast_at() {
                     if let Err(error) = cast.locate(address.clone()) {
                         tracing::warn!(%error, %address, "a Cast receiver given by address could not be held");
@@ -85,9 +87,11 @@ impl Kinds {
         }
         match cast {
             Ok(None | Some(Ok(()))) => {}
+
             Ok(Some(Err(error))) => {
                 tracing::warn!(%error, "the network could not be browsed for Cast receivers");
             }
+
             Err(_) => tracing::warn!("browsing for Cast receivers panicked"),
         }
     }
@@ -106,9 +110,11 @@ impl Kinds {
         }
         match cast {
             Ok(None | Some(Ok(()))) => {}
+
             Ok(Some(Err(error))) => {
                 tracing::warn!(%error, "the Cast receivers given by address could not be reached");
             }
+
             Err(_) => tracing::warn!("reaching Cast receivers by address panicked"),
         }
     }
@@ -128,6 +134,7 @@ impl Kinds {
             (Some(upnp), Some(cast)) => {
                 Box::new(Beside::over(graph, upnp.clone()).and(cast.clone()))
             }
+
             (Some(upnp), None) => Box::new(Beside::over(graph, upnp.clone())),
             (None, Some(cast)) => Box::new(Beside::over(graph, cast.clone())),
             (None, None) => graph,
@@ -147,6 +154,7 @@ impl Kinds {
 
             return Ok(Heard { sink, learning });
         }
+
         if let Some(cast) = &self.cast
             && let Some(sink) = cast.sinks().into_iter().find(|sink| sink.is_named(wanted))
         {
@@ -167,6 +175,7 @@ impl Kinds {
         if let Some(upnp) = &self.upnp {
             upnp.stop_multicasting();
         }
+
         if let Some(cast) = &self.cast {
             cast.stop_browsing();
         }
@@ -319,6 +328,7 @@ impl resonate_ui::Renderers for Switched {
             if let Some(upnp) = upnp {
                 upnp.teach(learnt.clone());
             }
+
             if let Some(cast) = cast {
                 cast.teach(learnt);
             }
@@ -330,16 +340,19 @@ impl resonate_ui::Renderers for Switched {
 fn unlearnt(error: &Error) -> Unlearnt {
     match error {
         Error::NotANetworkDevice(_) => Unlearnt::NotListed,
+
         Error::RendererUnlearnt { source, .. }
             if matches!(**source, resonate_upnp::Error::InUse(_)) =>
         {
             Unlearnt::InUse
         }
+
         Error::ReceiverUnlearnt { source, .. }
             if matches!(**source, resonate_cast::Error::InUse(_)) =>
         {
             Unlearnt::InUse
         }
+
         _ => Unlearnt::Unreached,
     }
 }

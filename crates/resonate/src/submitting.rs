@@ -32,6 +32,8 @@ const SUBMITTED_EVERY: Duration = Duration::from_secs(30);
 #[cfg(feature = "online")]
 const PLAYING_LOOKED_AT_EVERY: Duration = Duration::from_secs(2);
 #[cfg(feature = "online")]
+const UNCONFIGURED_LOOKED_AT_EVERY: Duration = Duration::from_secs(10);
+#[cfg(feature = "online")]
 const WAITED_AT_MOST: Duration = Duration::from_secs(60 * 60);
 #[cfg(feature = "online")]
 const TOKEN_REFUSED: [u16; 2] = [401, 403];
@@ -77,6 +79,7 @@ impl Account {
 struct Paced {
     first_after: Duration,
     looked_at_every: Duration,
+    unconfigured_every: Duration,
 }
 
 #[cfg(feature = "online")]
@@ -84,6 +87,7 @@ impl Paced {
     const USUAL: Self = Self {
         first_after: FIRST_AFTER,
         looked_at_every: PLAYING_LOOKED_AT_EVERY,
+        unconfigured_every: UNCONFIGURED_LOOKED_AT_EVERY,
     };
 }
 
@@ -123,6 +127,7 @@ impl Telling {
 
         let scrobbler = match &self.scrobbling {
             Some((kept, scrobbler)) if *kept == account => Arc::clone(scrobbler),
+
             _ => {
                 let made = scrobbler_of(&account);
 
@@ -139,12 +144,14 @@ impl Telling {
             self.playing
                 .settle(|| tell_what_is_playing(library, &*scrobbler, row));
         }
+
         self.told_playing = playing;
 
         let outcomes = [
             self.listens.settle(|| told_listens(library, &*scrobbler)),
             self.loves.settle(|| told_loves(library, &*scrobbler)),
         ];
+
         if outcomes.contains(&Outcome::TokenRefused) {
             tracing::warn!(
                 service = scrobbler.service().name(),
@@ -158,30 +165,81 @@ impl Telling {
 #[cfg(feature = "online")]
 pub(crate) fn start(config: &Config, library: &Arc<Library>, player: &Arc<Player>) -> Submitting {
     let (stop, stopped) = bounded(0);
+    let accounts = config.submits_to();
+    let mut waiting = Vec::new();
 
     for service in LANES {
+        if Account::of(service, &accounts).is_some() {
+            start_lane(service, config, &stopped, library, player);
+        } else {
+            waiting.push(service);
+        }
+    }
+
+    if !waiting.is_empty() && config.read_from.is_some() {
         let config = config.clone();
+        let library = Arc::clone(library);
         let player = Arc::clone(player);
         let mut token = Token::of(&config);
 
-        let started = lane(
-            stopped.clone(),
-            Arc::clone(library),
-            Paced::USUAL,
-            Box::new(move || Account::of(service, token.current())),
-            Box::new(move |account| account.scrobbler(&config)),
-            Box::new(move || playing_row(&player)),
-        );
+        let started = thread::Builder::new()
+            .name("resonate-submit".to_owned())
+            .spawn(move || {
+                while !waiting.is_empty() {
+                    match stopped.recv_timeout(UNCONFIGURED_LOOKED_AT_EVERY) {
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
+                    }
+
+                    let current = token.current();
+
+                    waiting.retain(|&service| {
+                        if Account::of(service, current).is_some() {
+                            start_lane(service, &config, &stopped, &library, &player);
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                }
+            });
+
         if let Err(error) = started {
-            tracing::warn!(
-                %error,
-                service = service.name(),
-                "no thread could be started to submit what is heard"
-            );
+            tracing::warn!(%error, "no thread could be started to watch for submitting accounts");
         }
     }
 
     Submitting { _stop: stop }
+}
+
+#[cfg(feature = "online")]
+fn start_lane(
+    service: ListeningService,
+    config: &Config,
+    stopped: &Receiver<()>,
+    library: &Arc<Library>,
+    player: &Arc<Player>,
+) {
+    let config = config.clone();
+    let player = Arc::clone(player);
+    let mut token = Token::of(&config);
+
+    let started = lane(
+        stopped.clone(),
+        Arc::clone(library),
+        Paced::USUAL,
+        Box::new(move || Account::of(service, token.current())),
+        Box::new(move |account| account.scrobbler(&config)),
+        Box::new(move || playing_row(&player)),
+    );
+
+    if let Err(error) = started {
+        tracing::warn!(
+            %error,
+            service = service.name(),
+            "no thread could be started to submit what is heard"
+        );
+    }
 }
 
 #[cfg(feature = "online")]
@@ -206,14 +264,18 @@ fn lane(
         .name("resonate-submit".to_owned())
         .spawn(move || {
             let mut telling = Telling::new(paced.first_after);
+            let mut wait = paced.looked_at_every;
             loop {
-                match stopped.recv_timeout(paced.looked_at_every) {
+                match stopped.recv_timeout(wait) {
                     Err(RecvTimeoutError::Timeout) => {}
                     Ok(()) | Err(RecvTimeoutError::Disconnected) => return,
                 }
 
                 if let Some(account) = account() {
+                    wait = paced.looked_at_every;
                     telling.tell(account, &*scrobbler_of, &library, &*playing);
+                } else {
+                    wait = paced.unconfigured_every;
                 }
             }
         })
@@ -289,16 +351,19 @@ impl Pace {
         if Instant::now() < self.due {
             return Outcome::Waiting;
         }
+
         self.due = Instant::now() + self.every;
         match tell() {
             Ok(()) => {
                 self.failed = 0;
                 Outcome::Told
             }
+
             Err(LibraryError::Refused {
                 op: LookupOp::Submit | LookupOp::Love,
                 status,
             }) if TOKEN_REFUSED.contains(&status) => Outcome::TokenRefused,
+
             Err(LibraryError::AlreadySubmitting { service }) => {
                 tracing::debug!(
                     service = service.name(),
@@ -306,6 +371,7 @@ impl Pace {
                 );
                 Outcome::Waiting
             }
+
             Err(error) => {
                 self.failed += 1;
                 self.due = Instant::now() + backed_off(self.failed);
@@ -329,6 +395,7 @@ fn lapses(told: Option<&Row>, now: Option<&Row>) -> bool {
     match (told, now) {
         (_, None) => false,
         (None, Some(_)) => true,
+
         (Some(told), Some(now)) => {
             told.location != now.location || told.span != now.span || now.position < told.position
         }
@@ -405,6 +472,7 @@ impl Token {
     fn current(&mut self) -> &Accounts {
         if let Some(path) = self.path.as_deref() {
             let stamp = modified(path);
+
             if stamp != self.seen {
                 self.seen = stamp;
                 match config::submitting_in(path) {
@@ -438,6 +506,7 @@ mod tests {
     const PROMPTLY: Paced = Paced {
         first_after: Duration::ZERO,
         looked_at_every: Duration::from_millis(10),
+        unconfigured_every: Duration::from_millis(10),
     };
     const WAITED_FOR_AT_MOST: Duration = Duration::from_secs(30);
 
@@ -466,6 +535,7 @@ mod tests {
             if let Some(stalled) = &self.stalled {
                 stalled.wait();
             }
+
             self.told
                 .lock()
                 .extend(listens.iter().map(|listen| listen.billed.title.clone()));
@@ -523,6 +593,7 @@ mod tests {
         for heard in [&listenbrainz, &lastfm] {
             assert!(library.submit_listens(&**heard).expect("marked").started);
         }
+
         for title in ["Words", "Slow Water"] {
             library
                 .track_played(
@@ -564,6 +635,7 @@ mod tests {
         if let Some(stalled) = &lastfm.stalled {
             stalled.wait();
         }
+
         drop(stop);
         stalled.join().expect("the Last.fm lane");
         telling.join().expect("the ListenBrainz lane");

@@ -6,13 +6,14 @@ use gpui::{
 };
 use resonate_core::{AlbumId, PlaylistId, Span, TrackId};
 use resonate_engine::{QueueRows, Queued};
-use resonate_library::{Direction, Kept, RowOrder, SortOrder};
+use resonate_library::{Direction, Kept, PlaylistOrder, RowOrder, SortOrder};
 
 use crate::{
-    LibraryModel, Pressings,
-    models::AroundTheRows,
+    LibraryModel, Pressings, Selection,
+    models::{AroundTheRows, Sorting},
     views::{
         RootView,
+        browser::OpenedRecord,
         menu::AtTheReach,
         reorder::{Chosen, Reach, Shift},
         sorting::Ordered,
@@ -21,6 +22,7 @@ use crate::{
 };
 
 pub(crate) struct Scrolls {
+    pub(crate) artist_overview: ScrollHandle,
     pub(crate) artist_records: ScrollHandle,
     pub(crate) ordering: ScrollHandle,
     pub(crate) search: ScrollHandle,
@@ -72,10 +74,35 @@ struct QueueReach {
     moved_at: Option<u64>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Arrangement {
+    selection: Selection,
+    sorting: Sorting,
+    playlists: (PlaylistOrder, Direction),
+    opened_rows: (RowOrder, Direction),
+    search: (SortOrder, Direction),
+    shelves: (usize, usize),
+}
+
+impl Arrangement {
+    fn of(library: &LibraryModel, orders: &Orders) -> Self {
+        Self {
+            selection: library.selection(),
+            sorting: library.sorting(),
+            playlists: (library.playlist_order(), library.playlist_reading()),
+            opened_rows: (orders.row_order, orders.row_reading),
+            search: (orders.query_sort, orders.query_reading),
+            shelves: (library.favourited().artists, library.favourited().albums),
+        }
+    }
+}
+
 pub(crate) struct BrowsePanes {
     pub(crate) scrolls: Scrolls,
     pub(crate) orders: Orders,
     pub(crate) reach: Option<Reach>,
+    arranged_as: Arrangement,
+    record: Option<OpenedRecord>,
     queue_reach: QueueReach,
     around: AroundTheRows,
     pressed: Option<Pressed>,
@@ -84,8 +111,20 @@ pub(crate) struct BrowsePanes {
 
 impl BrowsePanes {
     pub(crate) fn new(library: &Entity<LibraryModel>, cx: &mut Context<Self>) -> Self {
+        let orders = Orders {
+            row_order: RowOrder::default(),
+            row_reading: Direction::default(),
+            keeping: false,
+            query_sort: SortOrder::default(),
+            query_reading: SortOrder::default().reads(),
+            query_cap: None,
+            ordering: None,
+            ordering_at: Point::default(),
+            ordering_typed: TypeAhead::default(),
+        };
         let mut panes = Self {
             scrolls: Scrolls {
+                artist_overview: ScrollHandle::new(),
                 artist_records: ScrollHandle::new(),
                 ordering: ScrollHandle::new(),
                 search: ScrollHandle::new(),
@@ -98,18 +137,10 @@ impl BrowsePanes {
                 shelves: RefCell::new(AHashMap::new()),
                 left_at: AHashMap::new(),
             },
-            orders: Orders {
-                row_order: RowOrder::default(),
-                row_reading: Direction::default(),
-                keeping: false,
-                query_sort: SortOrder::default(),
-                query_reading: SortOrder::default().reads(),
-                query_cap: None,
-                ordering: None,
-                ordering_at: Point::default(),
-                ordering_typed: TypeAhead::default(),
-            },
+            arranged_as: Arrangement::of(library.read(cx), &orders),
+            orders,
             reach: None,
+            record: None,
             queue_reach: QueueReach::default(),
             around: AroundTheRows::default(),
             pressed: None,
@@ -133,8 +164,21 @@ impl BrowsePanes {
             true => mem::take(&mut self.around.records),
             false => landed.records,
         };
+        let top_tracks = match *self.around.top_tracks == *landed.top_tracks {
+            true => mem::take(&mut self.around.top_tracks),
+            false => landed.top_tracks,
+        };
+        let similar = match *self.around.similar == *landed.similar {
+            true => mem::take(&mut self.around.similar),
+            false => landed.similar,
+        };
 
-        self.around = AroundTheRows { records, ..landed };
+        self.around = AroundTheRows {
+            records,
+            top_tracks,
+            similar,
+            ..landed
+        };
         cx.notify();
     }
 
@@ -178,6 +222,25 @@ impl BrowsePanes {
         cx.notify();
     }
 
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        let mut known = vec![
+            ("artist-overview", self.scrolls.artist_overview.clone()),
+            ("artist-records", self.scrolls.artist_records.clone()),
+            ("order-choices", self.scrolls.ordering.clone()),
+            ("top-results", self.scrolls.search.clone()),
+        ];
+
+        known.extend(
+            self.scrolls
+                .shelves
+                .borrow()
+                .iter()
+                .map(|(id, handle)| (*id, handle.clone())),
+        );
+        known
+    }
+
     pub(crate) fn shelf(&self, id: &'static str) -> ScrollHandle {
         self.scrolls
             .shelves
@@ -196,6 +259,7 @@ impl BrowsePanes {
 
     pub(crate) fn read_from_the_top(&mut self, opened: Option<PlaylistId>) {
         self.scrolls.playlist_rows = UniformListScrollHandle::default();
+
         if let Some(opened) = opened {
             self.scrolls
                 .left_at
@@ -272,13 +336,16 @@ impl BrowsePanes {
                 Some(sent_at) if sent_at == queued.revision => {
                     QueueReachOver::TheMoveSentAt(sent_at)
                 }
+
                 _ => QueueReachOver::drawn(queued),
             }),
             _ => None,
         };
+
         if reach.is_none() {
             self.queue_reach.moved_at = None;
         }
+
         self.reach = reach;
     }
 
@@ -297,6 +364,7 @@ impl BrowsePanes {
         let followed = match &self.queue_reach.over {
             Some(QueueReachOver::Drawn { revision, .. }) if *revision == now.revision => return,
             Some(QueueReachOver::TheMoveSentAt(sent_at)) if *sent_at == now.revision => return,
+
             Some(QueueReachOver::Drawn { rows: then, .. }) => {
                 let placed: AHashMap<TrackId, usize> = now
                     .rows
@@ -310,6 +378,7 @@ impl BrowsePanes {
                     .followed(now_at)
                     .or_else(|| reach.within(now.rows.len()))
             }
+
             Some(QueueReachOver::TheMoveSentAt(_)) | None => reach.within(now.rows.len()),
         };
 
@@ -321,6 +390,17 @@ impl BrowsePanes {
         if self.reach.as_ref().is_some_and(|reach| held(reach.shift)) {
             self.reach = None;
         }
+    }
+
+    fn let_go_of_a_reach_the_rows_left(&mut self, library: &LibraryModel) {
+        let arranged_as = Arrangement::of(library, &self.orders);
+
+        if arranged_as == self.arranged_as {
+            return;
+        }
+
+        self.arranged_as = arranged_as;
+        self.let_go_of_the_reach_where(|shift| shift != Shift::Queue);
     }
 }
 
@@ -351,6 +431,28 @@ impl RootView {
 
         self.browsing
             .update(cx, |browsing, _| browsing.reach_over(reach, &queued));
+    }
+
+    pub(crate) fn let_go_of_a_reach_the_rows_left(&self, cx: &mut App) {
+        let library = self.library.clone();
+
+        self.browsing.update(cx, |browsing, cx| {
+            browsing.let_go_of_a_reach_the_rows_left(library.read(cx));
+        });
+    }
+
+    pub(crate) fn record(&self, cx: &App) -> Option<OpenedRecord> {
+        self.browsing.read(cx).record
+    }
+
+    pub(crate) fn open_the_record(&self, record: OpenedRecord, cx: &mut App) {
+        self.browsing
+            .update(cx, |browsing, _| browsing.record = Some(record));
+    }
+
+    pub(crate) fn close_the_record(&self, cx: &mut App) {
+        self.browsing
+            .update(cx, |browsing, _| browsing.record = None);
     }
 
     pub(crate) fn follow_the_queue_reach(&self, cx: &mut App) {

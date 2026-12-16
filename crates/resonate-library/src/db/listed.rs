@@ -1,18 +1,21 @@
+use std::time::Duration;
+
 use resonate_core::{AlbumId, ArtistId};
 use rusqlite::{OptionalExtension as _, params, params_from_iter, types::Value};
 
 use super::{
     Library,
     ordered::{album_order_by, artist_order_by},
-    rows::{held_cover, limit, read_album, read_artist, rows},
+    rows::{RawTrack, held_cover, limit, read_album, read_artist, rows},
     searched::{measured, played, scoped_albums, scoped_artists},
     statements::{
-        A_FAVOURITE_ALBUM, A_FAVOURITE_ARTIST, WHAT_AN_ARTIST_HOLDS, album_columns, artist_columns,
+        A_FAVOURITE_ALBUM, A_FAVOURITE_ARTIST, BESIDE_A_TRACK, WHAT_AN_ARTIST_HOLDS, album_columns,
+        artist_columns, artist_top_tracks_sql, similar_artists_sql,
     },
 };
 use crate::{
-    Album, AlbumQuery, Artist, ArtistQuery, ArtistTotals, CoverArt, Error, Measured, Result,
-    Search, SearchResults, StoreOp, TrackQuery,
+    Album, AlbumQuery, Artist, ArtistQuery, ArtistTopTrack, ArtistTotals, CoverArt, Error,
+    Measured, Result, Search, SearchResults, StoreOp, TrackQuery,
     meant::{ByArtist, Meant},
     spelling, store,
 };
@@ -97,16 +100,57 @@ impl Library {
         self.inner.read(|connection| {
             connection
                 .query_row(&sql, [id.get() as i64], |row| {
+                    let listened = row.get::<_, Option<i64>>(6)?.unwrap_or_default();
                     Ok(ArtistTotals {
                         albums: row.get::<_, i64>(0)? as u32,
                         tracks: row.get::<_, i64>(1)? as u32,
                         length: played(row.get::<_, Option<f64>>(2)?),
                         plays: row.get::<_, Option<i64>>(3)?.unwrap_or_default() as u32,
                         played: row.get::<_, Option<i64>>(4)?.map(store::from_nanos),
+                        favourites: row.get::<_, Option<i64>>(5)?.unwrap_or_default() as u32,
+                        listened: Duration::from_nanos(u64::try_from(listened).unwrap_or_default()),
                     })
                 })
                 .map_err(|source| Error::store(StoreOp::Query, source))
         })
+    }
+
+    pub fn artist_top_tracks(&self, id: ArtistId, at_most: usize) -> Result<Vec<ArtistTopTrack>> {
+        if at_most == 0 {
+            return Ok(Vec::new());
+        }
+
+        let sql = artist_top_tracks_sql(self.music_filters());
+        let binds = vec![
+            Value::Integer(id.get() as i64),
+            Value::Integer(limit(Some(at_most))),
+        ];
+
+        self.inner.read(|connection| {
+            rows(connection, &sql, binds, |row| {
+                let raw = RawTrack::read(row)?;
+                let album_title: Option<String> = row.get(BESIDE_A_TRACK)?;
+
+                Ok(raw
+                    .into_track()
+                    .map(|track| ArtistTopTrack { track, album_title }))
+            })
+        })
+    }
+
+    pub fn similar_artists(&self, id: ArtistId, at_most: usize) -> Result<Vec<Artist>> {
+        if at_most == 0 {
+            return Ok(Vec::new());
+        }
+
+        let sql = similar_artists_sql(self.music_filters());
+        let binds = vec![
+            Value::Integer(id.get() as i64),
+            Value::Integer(limit(Some(at_most))),
+        ];
+
+        self.inner
+            .read(|connection| rows(connection, &sql, binds, read_artist))
     }
 
     pub(super) fn counted(&self, sql: &str, binds: Vec<Value>) -> Result<u32> {

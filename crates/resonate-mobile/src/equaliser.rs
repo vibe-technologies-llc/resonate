@@ -212,12 +212,14 @@ impl EqualiserBand {
                 hertz: self.frequency_hz,
             });
         }
+
         if !(-GAIN_AT_MOST_DB..=GAIN_AT_MOST_DB).contains(&self.gain_db) {
             return Err(Error::BandGain {
                 band: place,
                 decibels: self.gain_db,
             });
         }
+
         if !(Q_AT_LEAST..=Q_AT_MOST).contains(&self.q) {
             return Err(Error::BandQ {
                 band: place,
@@ -268,6 +270,7 @@ impl EqualiserCurve {
                 found: u32::try_from(self.bands.len()).unwrap_or(u32::MAX),
             });
         }
+
         if !(-PREAMP_AT_MOST_DB..=PREAMP_AT_MOST_DB).contains(&self.preamp_db) {
             return Err(Error::PreampRange {
                 decibels: self.preamp_db,
@@ -547,6 +550,7 @@ mod tests {
             "{} dB at the centre",
             drawn[points / 2]
         );
+
         for (hertz, decibels) in sweep(points).zip(&drawn) {
             let expected = designed.magnitude_db(hertz, FITTED_AT) as f32;
 
@@ -1147,6 +1151,7 @@ mod tests {
         assert_eq!(bass_only.curve.preamp_db, 0.0);
         assert!(bass_only_gains[..3].iter().all(|&gain| gain > 0.0));
         assert!(bass_only_gains[3..].iter().all(|&gain| gain == 0.0));
+
         for preset in &presets[1..] {
             let gains = ten_band_gains(preset.curve.clone()).expect("octave bands");
             let boosts = gains.iter().any(|&gain| gain > 0.0);
@@ -1163,6 +1168,7 @@ mod tests {
                 preset.name
             );
             assert!(!preset.detail.is_empty());
+
             if boosts && preset.name != "Bass only" {
                 assert!(
                     preset.curve.preamp_db < 0.0,

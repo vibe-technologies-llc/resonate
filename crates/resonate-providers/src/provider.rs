@@ -319,6 +319,7 @@ impl Providers {
                 {
                     continue;
                 }
+
                 if provider.last_resort()
                     && !(asking.earlier_rounds_said_no && answer.every_earlier_turn_said_no())
                 {
@@ -326,9 +327,11 @@ impl Providers {
                     turns[at] = Turn::Over;
                     continue;
                 }
+
                 (asking.turning_to)(provider.source());
                 turns[at] = match asked(provider, identity, at, &told) {
                     Ok(()) => Turn::Asked { since: now },
+
                     Err(error) => {
                         tracing::warn!(%error, provider = %provider.source(), "a provider could not be given a thread to answer on");
                         answer.refused += 1;
@@ -341,6 +344,7 @@ impl Providers {
             if let Some(best) = best {
                 let earlier_still_asked = turns[..best].iter().any(|turn| *turn != Turn::Over);
                 let grace_spent = grace_ends.is_some_and(|ends| now >= ends);
+
                 if !earlier_still_asked || grace_spent {
                     return answer.taking(offers);
                 }
@@ -369,6 +373,7 @@ impl Providers {
             if !matches!(turns[at], Turn::Asked { .. }) {
                 continue;
             }
+
             turns[at] = Turn::Over;
 
             let provider = asked_of[at];
@@ -385,18 +390,23 @@ impl Providers {
                         tracing::debug!(provider = %provider.source(), taken_from = %delivered.taken_from(), title = %identity.title, "an offer already found gone was offered again and passed over");
                         continue;
                     }
+
                     if (asking.declined)(&delivered) {
                         tracing::info!(provider = %provider.source(), taken_from = %delivered.taken_from(), title = %identity.title, "a delivery the poll declines was passed over");
                         answer.declined += 1;
                         continue;
                     }
+
                     offers[at] = Some(delivered);
                     grace_ends.get_or_insert_with(|| Instant::now() + asking.grace);
                 }
+
                 Ok(Obtained::Nothing) => {}
+
                 Err(error) => {
                     tracing::warn!(%error, cause = ?error.cause(), provider = %provider.source(), title = %identity.title, "a provider refused");
                     answer.refused += 1;
+
                     if error.is_the_provider_away() {
                         away.note_why(provider.source(), error.why_away());
                     }

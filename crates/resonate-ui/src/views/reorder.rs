@@ -2,8 +2,8 @@ use std::{sync::Arc, time::Duration};
 
 use gpui::{
     AnyElement, Bounds, Context, Div, DragMoveEvent, IntoElement, Pixels, Point, Render,
-    ScrollStrategy, SharedString, Stateful, UniformListScrollHandle, Window, div, prelude::*, px,
-    rgb, rgba,
+    SharedString, Stateful, Task, UniformListScrollHandle, Window, div, point, prelude::*, px, rgb,
+    rgba,
 };
 use resonate_core::{AlbumId, PlaylistId, Span};
 use resonate_engine::Placement;
@@ -14,7 +14,7 @@ use crate::{
     icons::{self, Icon},
     theme,
     views::{
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         root::RootView,
     },
     words,
@@ -234,6 +234,7 @@ impl Chosen {
                 Some(last) if span.first() <= last.last().saturating_add(1) => {
                     *last = Span::between(last.first(), last.last().max(span.last()));
                 }
+
                 _ => merged.push(span),
             }
         }
@@ -249,9 +250,11 @@ impl Chosen {
                 left.push(span);
                 continue;
             }
+
             if let Some(before) = row.checked_sub(1).filter(|before| *before >= span.first()) {
                 left.push(Span::between(span.first(), before));
             }
+
             if row < span.last() {
                 left.push(Span::between(row + 1, span.last()));
             }
@@ -610,7 +613,7 @@ impl Render for Ghost {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         div().pl(self.under.x).pt(self.under.y).child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .gap_2()
                 .max_w(theme::width(theme::ghost_width()))
@@ -657,7 +660,7 @@ pub(crate) fn marked<E: Styled + FluentBuilder>(listed: E, reached: bool) -> E {
     };
 
     listed
-        .border_l_2()
+        .start_border(px(2.0))
         .border_color(edge)
         .when(reached, |row| row.bg(theme::tinted(theme::accent(), 0x0f)))
 }
@@ -718,23 +721,21 @@ impl Creeping {
         let Some(toward) = toward_an_edge(at, self.bounds) else {
             return false;
         };
-        let (top, bottom) = {
-            let state = self.scroll.0.borrow();
-            (
-                state.base_handle.top_item(),
-                state.base_handle.bottom_item(),
-            )
-        };
+        let state = self.scroll.0.borrow();
 
-        match toward {
-            Toward::Start => self
-                .scroll
-                .scroll_to_item(top.saturating_sub(1), ScrollStrategy::Top),
-            Toward::End => self.scroll.scroll_to_item(
-                (bottom + 1).min(self.held.saturating_sub(1)),
-                ScrollStrategy::Bottom,
-            ),
+        if let Some(size) = state.last_item_size {
+            let offset = state.base_handle.offset();
+            let crept = crept_by_a_row(
+                offset.y,
+                size.contents.height,
+                size.item.height,
+                self.held,
+                toward,
+            );
+
+            state.base_handle.set_offset(point(offset.x, crept));
         }
+
         true
     }
 }
@@ -747,17 +748,33 @@ pub(crate) fn follows_a_drag(
 ) -> Stateful<Div> {
     listed.on_drag_move::<Carried>(cx.listener(
         move |this, event: &DragMoveEvent<Carried>, window, cx| {
-            this.creep(
-                Creeping {
-                    scroll: scroll.clone(),
-                    bounds: event.bounds,
-                    held,
-                },
-                window,
-                cx,
-            );
+            let creeping = Creeping {
+                scroll: scroll.clone(),
+                bounds: event.bounds,
+                held,
+            };
+
+            this.creep
+                .update(cx, |creep, cx| creep.creep(creeping, window, cx));
         },
     ))
+}
+
+fn crept_by_a_row(
+    offset: Pixels,
+    contents: Pixels,
+    viewport: Pixels,
+    held: usize,
+    toward: Toward,
+) -> Pixels {
+    let row = contents / held.max(1) as f32;
+    let farthest = (viewport - contents).min(px(0.0));
+    let moved = match toward {
+        Toward::Start => offset + row,
+        Toward::End => offset - row,
+    };
+
+    moved.max(farthest).min(px(0.0))
 }
 
 fn toward_an_edge(at: Point<Pixels>, bounds: Bounds<Pixels>) -> Option<Toward> {
@@ -776,8 +793,20 @@ fn toward_an_edge(at: Point<Pixels>, bounds: Bounds<Pixels>) -> Option<Toward> {
     }
 }
 
-impl RootView {
-    pub(crate) fn creep(&mut self, creeping: Creeping, window: &Window, cx: &mut Context<Self>) {
+pub(crate) struct Creep {
+    creeping: Option<Creeping>,
+    _creeping_on: Task<()>,
+}
+
+impl Creep {
+    pub(crate) fn new() -> Self {
+        Self {
+            creeping: None,
+            _creeping_on: Task::ready(()),
+        }
+    }
+
+    fn creep(&mut self, creeping: Creeping, window: &Window, cx: &mut Context<Self>) {
         let already = self.creeping.is_some();
 
         self.creeping = creeping.step(window.mouse_position()).then_some(creeping);
@@ -786,7 +815,7 @@ impl RootView {
             return;
         }
 
-        self.creeping_on = cx.spawn_in(window, async move |this, cx| {
+        self._creeping_on = cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor().timer(DRAGGING_STEP).await;
 
@@ -799,16 +828,20 @@ impl RootView {
                         this.creeping = None;
                         return false;
                     }
+
                     cx.notify();
                     true
                 });
+
                 if !matches!(carried_on, Ok(true)) {
                     return;
                 }
             }
         });
     }
+}
 
+impl RootView {
     pub(crate) fn mover(
         &self,
         id: &'static str,
@@ -826,7 +859,7 @@ impl RootView {
             .and_then(|bounds| step.landing(bounds, held))
         else {
             return div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .justify_center()
@@ -862,7 +895,7 @@ mod tests {
 
     use super::{
         Chosen, DRAGGING_EDGE, Lift, Lifted, Listed, Reach, Shift, Step, Toward, beside,
-        toward_an_edge,
+        crept_by_a_row, toward_an_edge,
     };
     use crate::held::Rows;
 
@@ -1132,6 +1165,7 @@ mod tests {
         ] {
             assert!(Shift::Listing(listed).chooses_apart(), "{listed:?}");
         }
+
         for listed in [Listed::Missing, Listed::Offered, Listed::Heard] {
             assert!(!Shift::Listing(listed).chooses_apart(), "{listed:?}");
         }
@@ -1266,6 +1300,30 @@ mod tests {
             Some(Toward::End)
         );
         assert_eq!(toward_an_edge(point(px(200.0), px(250.0)), listed), None);
+    }
+
+    #[test]
+    fn a_creeping_step_moves_the_list_one_row_and_stops_at_either_end() {
+        let contents = px(600.0);
+        let viewport = px(200.0);
+
+        let crept =
+            |offset: f32, toward| crept_by_a_row(px(offset), contents, viewport, 20, toward);
+
+        assert_eq!(crept(-100.0, Toward::Start), px(-70.0));
+        assert_eq!(crept(-100.0, Toward::End), px(-130.0));
+        assert_eq!(crept(-10.0, Toward::Start), px(0.0));
+        assert_eq!(crept(-390.0, Toward::End), px(-400.0));
+        assert_eq!(crept(-400.0, Toward::End), px(-400.0));
+        assert_eq!(crept(0.0, Toward::Start), px(0.0));
+    }
+
+    #[test]
+    fn a_list_shorter_than_its_room_creeps_nowhere() {
+        let crept = |toward| crept_by_a_row(px(0.0), px(100.0), px(200.0), 4, toward);
+
+        assert_eq!(crept(Toward::Start), px(0.0));
+        assert_eq!(crept(Toward::End), px(0.0));
     }
 
     #[test]

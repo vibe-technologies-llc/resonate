@@ -27,12 +27,15 @@ pub fn run(config: &Config) -> Result<()> {
     }
 
     said!("{}", words::updates::this_build(THIS_BUILD));
+
     match latest {
         None => said!("{}", words::updates::none_published()),
+
         Some(latest) if latest.version.outdates_this_build() => {
             said!("{}", words::updates::newer(latest.version.to_string()));
             said!("{}", latest.page);
         }
+
         Some(latest) => said!("{}", words::updates::not_behind(latest.version.to_string())),
     }
     Ok(())

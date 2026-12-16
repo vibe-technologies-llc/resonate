@@ -2,14 +2,16 @@ use std::{fmt, sync::Arc, time::Duration};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, bounded};
 use resonate_audio::NodeName;
-use resonate_core::{Frames, MediaLocation, Resumption, SampleRate, Span, Volume};
+use resonate_core::{
+    ChannelFold, Frames, MediaLocation, Resumption, SampleRate, Span, Speed, SpeedPitch, Volume,
+};
 use resonate_dsp::{
     Crossfeed, DitherKind, FilterPhase, Impulse, NoiseShaping, Quality, ReplayGainMode, Restoration,
 };
 
 use crate::{
-    Audition, BluetoothWake, Equalisation, Error, HeardClock, Levelling, Placement, QueueItem,
-    Result, SmartShuffle, Until, Within,
+    Audition, BluetoothWake, Equalisation, Error, HeardClock, Levelling, LoopEdit, Placement,
+    QueueItem, Result, SmartShuffle, Until, Within,
 };
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -87,10 +89,15 @@ pub enum Command {
     Seek(Frames),
     SeekToMoment(Duration),
     SeekBy(i64),
+    Loop(LoopEdit),
     Next,
     Previous,
     JumpTo(usize),
     SetVolume(Volume),
+    SetSpeed(Speed),
+    SetSpeedPitch(SpeedPitch),
+    HoldTheSpeed(bool),
+    SetSingAlong(bool),
     SetRepeat(RepeatMode),
     SetSkipUnderRepeat(SkipUnderRepeat),
     SetPreviousRestarts(PreviousRestarts),
@@ -103,6 +110,7 @@ pub enum Command {
     SetTruePeak(bool),
     SetRestoration(Restoration),
     SetCrossfeed(Crossfeed),
+    SetChannelFold(ChannelFold),
     SetDither(DitherKind),
     SetNoiseShaping(NoiseShaping),
     SetReplayGain(ReplayGainMode),
@@ -140,10 +148,15 @@ pub enum CommandKind {
     Stop,
     Seek,
     SeekBy,
+    Loop,
     Next,
     Previous,
     JumpTo,
     SetVolume,
+    SetSpeed,
+    SetSpeedPitch,
+    HoldTheSpeed,
+    SetSingAlong,
     SetRepeat,
     SetSkipUnderRepeat,
     SetPreviousRestarts,
@@ -156,6 +169,7 @@ pub enum CommandKind {
     SetTruePeak,
     SetRestoration,
     SetCrossfeed,
+    SetChannelFold,
     SetDither,
     SetNoiseShaping,
     SetReplayGain,
@@ -193,10 +207,15 @@ impl CommandKind {
             Self::TogglePlayPause => "play/pause",
             Self::Stop => "stop",
             Self::Seek | Self::SeekBy => "the seek",
+            Self::Loop => "the loop",
             Self::Next => "next",
             Self::Previous => "previous",
             Self::JumpTo => "the jump",
             Self::SetVolume => "the volume",
+            Self::SetSpeed => "the speed",
+            Self::SetSpeedPitch => "the pitch at another speed",
+            Self::HoldTheSpeed => "holding the speed",
+            Self::SetSingAlong => "sing-along",
             Self::SetRepeat => "repeat",
             Self::SetSkipUnderRepeat => "what a skip does to repeat",
             Self::SetPreviousRestarts => "what previous does past the opening",
@@ -209,6 +228,7 @@ impl CommandKind {
             Self::SetTruePeak => "true-peak clip prevention",
             Self::SetRestoration => "lossy restoration",
             Self::SetCrossfeed => "crossfeed",
+            Self::SetChannelFold => "the channels asked of the device",
             Self::SetDither => "dither",
             Self::SetNoiseShaping => "noise shaping",
             Self::SetReplayGain => "ReplayGain",
@@ -249,10 +269,15 @@ impl CommandKind {
             | Self::Stop
             | Self::Seek
             | Self::SeekBy
+            | Self::Loop
             | Self::Next
             | Self::Previous
             | Self::JumpTo
             | Self::SetVolume
+            | Self::SetSpeed
+            | Self::SetSpeedPitch
+            | Self::HoldTheSpeed
+            | Self::SetSingAlong
             | Self::SetRepeat
             | Self::SetShuffle
             | Self::SetSink
@@ -268,6 +293,7 @@ impl CommandKind {
             | Self::SetTruePeak
             | Self::SetRestoration
             | Self::SetCrossfeed
+            | Self::SetChannelFold
             | Self::SetDither
             | Self::SetNoiseShaping
             | Self::SetReplayGain
@@ -311,10 +337,15 @@ impl Command {
             Self::Stop => CommandKind::Stop,
             Self::Seek(_) | Self::SeekToMoment(_) => CommandKind::Seek,
             Self::SeekBy(_) => CommandKind::SeekBy,
+            Self::Loop(_) => CommandKind::Loop,
             Self::Next => CommandKind::Next,
             Self::Previous => CommandKind::Previous,
             Self::JumpTo(_) => CommandKind::JumpTo,
             Self::SetVolume(_) => CommandKind::SetVolume,
+            Self::SetSpeed(_) => CommandKind::SetSpeed,
+            Self::SetSpeedPitch(_) => CommandKind::SetSpeedPitch,
+            Self::HoldTheSpeed(_) => CommandKind::HoldTheSpeed,
+            Self::SetSingAlong(_) => CommandKind::SetSingAlong,
             Self::SetRepeat(_) => CommandKind::SetRepeat,
             Self::SetSkipUnderRepeat(_) => CommandKind::SetSkipUnderRepeat,
             Self::SetPreviousRestarts(_) => CommandKind::SetPreviousRestarts,
@@ -327,6 +358,7 @@ impl Command {
             Self::SetTruePeak(_) => CommandKind::SetTruePeak,
             Self::SetRestoration(_) => CommandKind::SetRestoration,
             Self::SetCrossfeed(_) => CommandKind::SetCrossfeed,
+            Self::SetChannelFold(_) => CommandKind::SetChannelFold,
             Self::SetDither(_) => CommandKind::SetDither,
             Self::SetNoiseShaping(_) => CommandKind::SetNoiseShaping,
             Self::SetReplayGain(_) => CommandKind::SetReplayGain,

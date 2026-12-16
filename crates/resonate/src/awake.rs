@@ -31,6 +31,7 @@ pub(crate) fn start(players: impl Fn() -> Vec<Arc<Player>> + Send + 'static) -> 
 impl Drop for Awake {
     fn drop(&mut self) {
         let _ = self.stopping.send(());
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -68,23 +69,28 @@ impl<H> Keeping<H> {
                     self.refused = false;
                     None
                 }
+
                 Err(error) if self.refused => {
                     tracing::debug!(%error, "the machine still may not be kept awake");
                     None
                 }
+
                 Err(error) => {
                     self.refused = true;
                     Some(error)
                 }
             },
+
             (false, true) => {
                 self.held = None;
                 None
             }
+
             (false, false) => {
                 self.refused = false;
                 None
             }
+
             (true, true) => None,
         }
     }
@@ -92,10 +98,12 @@ impl<H> Keeping<H> {
 
 fn watch(players: &dyn Fn() -> Vec<Arc<Player>>, stopped: &mpsc::Receiver<()>) {
     let mut keeping = Keeping::default();
+
     while stopped.recv_timeout(LOOKED_EVERY) == Err(mpsc::RecvTimeoutError::Timeout) {
         let wanted = players()
             .iter()
             .any(|player| sounding(player.state().playback));
+
         if let Some(error) = keeping.toward(wanted, taken) {
             tracing::warn!(%error, "the machine may sleep while a track plays");
         }

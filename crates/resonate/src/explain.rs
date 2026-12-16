@@ -2,9 +2,10 @@ use std::path::Path;
 
 use resonate_codec::Packing;
 use resonate_core::{MediaLocation, StreamSpec};
+use resonate_dsp::CROSSOVER_HZ;
 use resonate_engine::{
-    Decoded, EngineConfig, FilterPhase, NoiseShaping, OutputPlan, Quality, SinkInfo, Tuning, Words,
-    plan_output, resolve_replay_gain,
+    Decoded, EngineConfig, FilterPhase, NoiseShaping, OutputPlan, Quality, Remixing, SinkInfo,
+    Tuning, Words, plan_output, resolve_replay_gain,
 };
 
 use crate::{
@@ -53,6 +54,7 @@ fn lines(
             .said(),
         );
     }
+
     lines.push(
         words::main::ExplainSink {
             description: &sink.description,
@@ -67,6 +69,7 @@ fn lines(
         }
         .said(),
     );
+
     if let Some(framing) = sink.words_for(plan.stream.format)
         && framing != Words::Whole
     {
@@ -78,15 +81,11 @@ fn lines(
             .said(),
         );
     }
-    if let Some((from, to)) = plan.remix {
-        lines.push(
-            words::main::ExplainRemix {
-                from: from.to_string(),
-                to: to.to_string(),
-            }
-            .said(),
-        );
+
+    if let Some(remixing) = plan.remix {
+        lines.push(remixed(remixing));
     }
+
     if let Some((from, to)) = plan.resample {
         lines.push(
             words::main::ExplainResample {
@@ -98,6 +97,7 @@ fn lines(
             .said(),
         );
     }
+
     if let Some(profile) = plan.equalisation.as_ref() {
         lines.push(format!(
             "{}{}",
@@ -112,6 +112,7 @@ fn lines(
     } else if config.equaliser.enabled {
         lines.push(words::main::explain_eq_unbound().to_owned());
     }
+
     if let Some(impulse) = plan.convolution.as_ref() {
         lines.push(
             words::main::ExplainRoom {
@@ -122,6 +123,7 @@ fn lines(
             .said(),
         );
     }
+
     if let Some(restoring) = plan.restoration {
         let wall = restoring.wall.map_or_else(
             || words::main::found_as_it_plays().to_owned(),
@@ -139,12 +141,21 @@ fn lines(
             .said(),
         );
     }
+
+    if plan.sing_along {
+        lines.push(words::main::explain_sing_along(format!(
+            "{CROSSOVER_HZ:.0}"
+        )));
+    }
+
     if let Some(crossfeed) = plan.crossfeed {
         lines.push(words::main::explain_crossfeed(crossfeed.as_str()));
     }
+
     if plan.true_peak {
         lines.push(words::main::explain_guard().to_owned());
     }
+
     if let Some(depth) = plan.dither_to {
         lines.push(
             words::main::ExplainDither {
@@ -154,12 +165,29 @@ fn lines(
             .said(),
         );
     }
+
     if let Packing::DopMarked(_) = packing {
         lines.push(words::main::explain_dop(dop_reading(
             plan, sink, config, source,
         )));
     }
     lines
+}
+
+fn remixed(remixing: Remixing) -> String {
+    match remixing.folded {
+        Some(folded) => words::main::ExplainRemixFolded {
+            folded: folded.to_string(),
+            from: remixing.from.to_string(),
+            to: remixing.to.to_string(),
+        }
+        .said(),
+        None => words::main::ExplainRemix {
+            from: remixing.from.to_string(),
+            to: remixing.to.to_string(),
+        }
+        .said(),
+    }
 }
 
 fn quality_words(quality: Quality) -> &'static str {
@@ -211,9 +239,11 @@ fn dop_reading(
     if matches!(plan.packing, Packing::DopMarked(_)) {
         return words::main::dop_packed();
     }
+
     if !config.dop {
         return words::main::dop_off();
     }
+
     if !sink.supports(source) {
         return words::main::dop_inexact();
     }
@@ -222,7 +252,7 @@ fn dop_reading(
 
 #[cfg(test)]
 mod tests {
-    use resonate_core::{ChannelLayout, SampleFormat, SampleRate, StreamSpec};
+    use resonate_core::{ChannelFold, ChannelLayout, SampleFormat, SampleRate, StreamSpec};
     use resonate_engine::{DitherKind, NodeName, Restoration, SinkFormats, SinkId, plan_output};
 
     use super::*;
@@ -276,6 +306,33 @@ mod tests {
         let plan = plan_output(decoded, &sink, &config, Default::default());
 
         lines(source, Packing::Samples, &sink, &config, &plan).join("\n")
+    }
+
+    #[test]
+    fn explain_names_the_layout_a_fold_passes_through_on_its_way_to_the_device() {
+        let sink = SinkInfo {
+            formats: vec![SinkFormats {
+                format: SampleFormat::S16,
+                words: Words::offered_for(SampleFormat::S16),
+                rates: vec![SampleRate::HZ_48000],
+                channels: vec![ChannelLayout::Surround51],
+            }],
+            ..sink_taking_sixteen_bits_at_48k()
+        };
+        let source = StreamSpec::new(
+            SampleRate::HZ_48000,
+            ChannelLayout::Surround51,
+            SampleFormat::S16,
+        );
+        let config = EngineConfig {
+            channel_fold: ChannelFold::Stereo,
+            ..EngineConfig::default()
+        };
+
+        let plan = plan_output(Decoded::samples(source), &sink, &config, Default::default());
+        let text = lines(source, Packing::Samples, &sink, &config, &plan).join("\n");
+
+        assert!(text.contains("5.1 -> stereo -> 5.1"), "{text}");
     }
 
     fn assert_said_in_words(text: &str, fragment: &str, word: &str, debug: String) {

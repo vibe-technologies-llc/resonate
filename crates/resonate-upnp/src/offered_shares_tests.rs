@@ -242,8 +242,10 @@ fn answered_once_free(server: SocketAddr) -> Duration {
         if asked(server, "/description.xml") == Some(200) {
             return began.elapsed();
         }
+
         thread::sleep(ASKED_AGAIN_AFTER);
     }
+
     panic!("the answer held was never cut, so no other was answered");
 }
 
@@ -296,12 +298,15 @@ fn accepted_within(listener: &TcpListener, within: Duration) -> Option<TcpStream
                 stream.set_nonblocking(false).expect("a stream");
                 return Some(stream);
             }
+
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 if Instant::now() >= deadline {
                     return None;
                 }
+
                 thread::sleep(Duration::from_millis(10));
             }
+
             Err(error) => panic!("no event could be heard: {error}"),
         }
     }
@@ -384,6 +389,7 @@ fn one_senders_search_flood_leaves_another_senders_search_answered() {
     for _ in 0..100 {
         searched(&flooding, server.heard_at(), "ssdp:all");
     }
+
     searched(&elsewhere, server.heard_at(), crate::SERVER_TYPE);
 
     let mut answer = [0; 2048];

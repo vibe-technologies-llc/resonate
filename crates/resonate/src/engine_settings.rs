@@ -1,8 +1,8 @@
 use std::{path::Path, sync::Arc};
 
 use resonate_codec::Sources;
-use resonate_core::{MediaLocation, Speakers};
-use resonate_engine::{BluetoothWake, EngineConfig, Impulse, Levelling, read_impulse};
+use resonate_core::{MediaLocation, PlaybackSpeed, Speakers};
+use resonate_engine::{BluetoothWake, EngineConfig, Impulse, Levelling, Processing, read_impulse};
 
 use crate::{
     cli::Cli,
@@ -16,10 +16,12 @@ use crate::{
 fn impulse_at(path: &Path, speakers: Speakers) -> Option<Arc<Impulse>> {
     match read_impulse(&Sources::local(), &MediaLocation::local(path), speakers) {
         Ok(Some(impulse)) => Some(Arc::new(impulse)),
+
         Ok(None) => {
             tracing::warn!(path = %path.display(), "the room's response holds no taps, so nothing is corrected");
             None
         }
+
         Err(error) => {
             tracing::warn!(%error, "the room's response could not be read, so nothing is corrected");
             None
@@ -44,6 +46,66 @@ const fn bit_perfect_asked(cli: &Cli) -> Option<bool> {
 }
 
 pub(crate) fn engine_config(cli: &Cli, config: &Config) -> EngineConfig {
+    let mut standard = standard_engine_config(cli, config);
+
+    wear_the_chosen_setup(cli, config, &mut standard);
+    standard
+}
+
+fn wear_the_chosen_setup(cli: &Cli, config: &Config, engine: &mut EngineConfig) {
+    let setups = config.setups(Processing::of(engine));
+    let Some((name, setup)) = engine
+        .sink
+        .as_ref()
+        .and_then(|sink| setups.chosen_for(sink))
+    else {
+        return;
+    };
+    let mut processing = setup.processing;
+
+    if let Some(quality) = cli.quality {
+        processing.quality = quality.meaning();
+    }
+
+    if let Some(phase) = cli.filter_phase {
+        processing.filter_phase = phase.meaning();
+    }
+
+    if let Some(dither) = cli.dither {
+        processing.dither = dither.meaning();
+    }
+
+    if let Some(shaping) = cli.noise_shaping {
+        processing.noise_shaping = shaping.meaning();
+    }
+
+    tracing::debug!(setup = %name, "the device named plays the setup chosen for it");
+    processing.worn_by(engine);
+    engine.convolution = setup
+        .room
+        .response
+        .as_deref()
+        .and_then(|path| impulse_at(path, setup.room.speakers));
+}
+
+#[cfg(feature = "ui")]
+pub(crate) fn setups_held(cli: &Cli, config: &Config) -> resonate_ui::SetupsHeld {
+    let processing = Processing::of(&standard_engine_config(cli, config));
+
+    resonate_ui::SetupsHeld::new(
+        config.setups(processing),
+        resonate_ui::Standard {
+            processing,
+            room: resonate_engine::Room {
+                response: config.convolution.clone(),
+                speakers: config.speakers(),
+            },
+        },
+        crate::equaliser::bound(config),
+    )
+}
+
+pub(crate) fn standard_engine_config(cli: &Cli, config: &Config) -> EngineConfig {
     let defaults = EngineConfig::default();
     EngineConfig {
         sink: wanted_sink(cli, config),
@@ -81,6 +143,7 @@ pub(crate) fn engine_config(cli: &Cli, config: &Config) -> EngineConfig {
         true_peak: config.true_peak.unwrap_or(defaults.true_peak),
         restoration: config.restoration.unwrap_or(defaults.restoration),
         crossfeed: config.crossfeed.unwrap_or(defaults.crossfeed),
+        channel_fold: config.channel_fold.unwrap_or(defaults.channel_fold),
         force_graph_rate: config.force_graph_rate.unwrap_or(defaults.force_graph_rate),
         bluetooth: BluetoothWake {
             on: config.bluetooth_wake.unwrap_or(defaults.bluetooth.on),
@@ -90,6 +153,11 @@ pub(crate) fn engine_config(cli: &Cli, config: &Config) -> EngineConfig {
                 .unwrap_or(defaults.bluetooth.awake_for),
         },
         volume: config.volume.unwrap_or(defaults.volume),
+        speed: PlaybackSpeed {
+            speed: config.speed.unwrap_or(defaults.speed.speed),
+            pitch: config.speed_pitch.unwrap_or(defaults.speed.pitch),
+        },
+        sing_along: config.sing_along.unwrap_or(defaults.sing_along),
         buffer: config.buffer.unwrap_or(defaults.buffer),
         equaliser: Arc::new(equaliser::resolved(config)),
         convolution: config

@@ -47,6 +47,7 @@ fn told_slide(slide: &Slide) -> String {
         told.push_str(detail);
         told.push('\n');
     }
+
     if !slide.rows.is_empty() {
         let mut table = Table::new(vec!["", columns::by(), columns::listened()]);
 
@@ -57,8 +58,10 @@ fn told_slide(slide: &Slide) -> String {
                 row.figure.clone(),
             ]);
         }
+
         told.push_str(&table.render());
     }
+
     for bar in slide.bars.iter().filter(|bar| bar.share_permille > 0) {
         told.push_str(&bar.said);
         told.push('\n');

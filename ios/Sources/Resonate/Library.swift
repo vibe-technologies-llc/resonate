@@ -18,10 +18,11 @@ struct StatusMessage: Equatable {
         case failure
     }
 
-    enum Offer {
+    enum Offer: Equatable {
         case openCatalog
         case restoreQueueRow
         case restoreEqualiser
+        case openWrapped(Int64)
     }
 
     let text: String
@@ -40,32 +41,73 @@ struct RemovedQueueRow {
     let at: UInt32
 }
 
+struct ClockReading {
+    var positionMs: UInt64 = 0
+    var durationMs: UInt64 = 0
+    var sleepRemainingMs: UInt64?
+    var outputRate: UInt32 = 0
+    var underruns: UInt64 = 0
+    var overs: UInt64 = 0
+
+    init() {}
+
+    init(_ state: Snapshot) {
+        positionMs = state.positionMs
+        durationMs = state.durationMs
+        sleepRemainingMs = state.sleepRemainingMs
+        outputRate = state.outputRate
+        underruns = state.underruns
+        overs = state.overs
+    }
+}
+
 @MainActor
 @Observable
 final class PlayClock {
     private(set) var positionMs: UInt64 = 0
     private(set) var durationMs: UInt64 = 0
-    @ObservationIgnored private(set) var sleepRemainingMs: UInt64?
+    private(set) var elapsedSeconds: UInt64 = 0
+    private(set) var remainingSeconds: UInt64 = 0
     private(set) var sleepSecondsLeft: UInt64?
     private(set) var outputRate: UInt32 = 0
     private(set) var underruns: UInt64 = 0
     private(set) var overs: UInt64 = 0
+    @ObservationIgnored private(set) var live = ClockReading()
 
-    func follow(_ state: Snapshot) {
-        if positionMs != state.positionMs { positionMs = state.positionMs }
-        if durationMs != state.durationMs { durationMs = state.durationMs }
-        sleepRemainingMs = state.sleepRemainingMs
-        let secondsLeft = Polling.wholeSecondsLeft(state.sleepRemainingMs)
+    func follow(_ state: Snapshot, drawn: Bool) {
+        live = ClockReading(state)
+        if drawn { draw() }
+    }
+
+    func draw() {
+        if positionMs != live.positionMs { positionMs = live.positionMs }
+        if durationMs != live.durationMs { durationMs = live.durationMs }
+        let shownMs = min(live.positionMs, live.durationMs)
+        let elapsed = shownMs / 1000
+        let remaining = (live.durationMs - shownMs) / 1000
+        if elapsedSeconds != elapsed { elapsedSeconds = elapsed }
+        if remainingSeconds != remaining { remainingSeconds = remaining }
+        let secondsLeft = Polling.wholeSecondsLeft(live.sleepRemainingMs)
         if sleepSecondsLeft != secondsLeft { sleepSecondsLeft = secondsLeft }
-        if outputRate != state.outputRate { outputRate = state.outputRate }
-        if underruns != state.underruns { underruns = state.underruns }
-        if overs != state.overs { overs = state.overs }
+        if outputRate != live.outputRate { outputRate = live.outputRate }
+        if underruns != live.underruns { underruns = live.underruns }
+        if overs != live.overs { overs = live.overs }
     }
 }
 
 @MainActor
 @Observable
 final class FavouriteFlag {
+    var on: Bool
+
+    init(_ on: Bool) {
+        self.on = on
+    }
+}
+
+@MainActor
+@Observable
+final class PlayingFlag {
     var on: Bool
 
     init(_ on: Bool) {
@@ -205,7 +247,15 @@ final class Library {
         }
         set {
             withMutation(keyPath: \.tracks) { keptTracks = newValue }
+            syncHasTracks()
         }
+    }
+
+    private(set) var hasTracks = false
+
+    private func syncHasTracks() {
+        let any = !keptTracks.isEmpty
+        if hasTracks != any { hasTracks = any }
     }
 
     private(set) var albums: [AlbumHit] = []
@@ -246,6 +296,9 @@ final class Library {
     private(set) var transport = Transport.stopped
     private(set) var shuffled = false
     private(set) var repeatMode = RepeatMode.off
+    private(set) var pace = Pace.normal
+    private(set) var looped: LoopedPassage?
+    private(set) var signalPath: SignalPath?
     private(set) var sleepTimer: SleepTimer?
     private(set) var playingTrack: Track?
     private(set) var loaded = false
@@ -269,6 +322,8 @@ final class Library {
     var route: OutputRoute?
     var routeReading = RouteReading.unread
     var boundRoutes: [OutputRoute] = []
+    var outputSetups = OutputSetupsHeld(names: [], chosen: nil)
+    var roomWorn: Bool?
     nonisolated static let everything = SongBrowsing.defaultFilter
     nonisolated private static let favouritesSentTogether = 50
     var filter: TrackFilter = Library.everything
@@ -278,14 +333,34 @@ final class Library {
             features.downloads.wantsChanged()
         }
     }
-    private(set) var currentId: UInt64?
+    @ObservationIgnored private var keptCurrentId: UInt64?
+    @ObservationIgnored private var playingFlags: [UInt64: PlayingFlag] = [:]
+
+    private(set) var currentId: UInt64? {
+        get {
+            access(keyPath: \.currentId)
+            return keptCurrentId
+        }
+        set {
+            let previous = keptCurrentId
+            withMutation(keyPath: \.currentId) { keptCurrentId = newValue }
+            if let previous, previous != newValue { playingFlags[previous]?.on = false }
+            if let newValue, newValue != previous { playingFlags[newValue]?.on = true }
+        }
+    }
+
     private(set) var currentQueueId: UInt64? {
         didSet { findPlayingRow() }
     }
     @ObservationIgnored private var favouriteIds: Set<UInt64> = []
     @ObservationIgnored private var favouriteFlags: [UInt64: FavouriteFlag] = [:]
+    private(set) var hasFavourites = false
     private(set) var favouriteTracks: [Track] = [] {
-        didSet { favouriteEpoch &+= 1 }
+        didSet {
+            favouriteEpoch &+= 1
+            let any = !favouriteTracks.isEmpty
+            if hasFavourites != any { hasFavourites = any }
+        }
     }
     private(set) var favouriteEpoch = 0
     @ObservationIgnored private var favouriteWrites: [UInt64: FavouriteWrite] = [:]
@@ -347,6 +422,8 @@ final class Library {
     @ObservationIgnored private var removedFromQueue: RemovedQueueRow?
     @ObservationIgnored private var forgottenEqualiser: ForgottenEqualiser?
     @ObservationIgnored let support: URL
+    @ObservationIgnored let lab: LabLaunch
+    private(set) var staged: LabScene?
     @ObservationIgnored private var pollSleep: Task<Void, Never>?
     @ObservationIgnored private var wakeOwed = false
     @ObservationIgnored private var busyUntil = ContinuousClock.now
@@ -355,8 +432,9 @@ final class Library {
     @ObservationIgnored lazy var librarySearch = SearchModel(library: self, remembering: true)
     @ObservationIgnored lazy var tabSearch = SearchModel(library: self, remembering: true, ignoringLinks: true)
 
-    init() {
+    init(lab: LabLaunch) {
         support = Self.supportFolder
+        self.lab = lab
         folders = Folders(support: support)
         (actions, enqueue) = AsyncStream.makeStream(of: QueuedAction.self)
         Task { [weak self] in await self?.serveActions() }
@@ -384,6 +462,7 @@ final class Library {
         let folder = support.path
         let documents = folders
         let support = support
+        let lab = lab
         openingFailure = nil
         volumeSending = false
         volumeOwed = nil
@@ -392,34 +471,42 @@ final class Library {
                 async let opening = Work.inOrder {
                     documents.prepare()
                     _ = speakLanguages(tags: Locale.preferredLanguages)
-                    return try MobilePlayer(folder: folder, documents: documents)
+                    return try LabStage.opened(lab, folder: folder, documents: documents)
                 }
                 async let routed = Work.inSession { OutputRoute.current }
-                let opened = try await opening
+                let stage = try await opening
+                let opened = stage.player
+                let scene = stage.scene
                 let current = await routed
                 guard let self else { return }
+                staged = scene
                 route = current
                 let store = preferencesStore
-                let (routes, stored, shownVolume) = try await Work.inOrder {
+                let (routes, worn, setups, shownVolume) = try await Work.inOrder {
                     let routes = store.boundRoutes()
-                    let stored = store.read(for: current)
-                    try opened.configurePlayback(preferences: stored)
+                    let worn = try opened.wornOutputSetup(route: current?.id, standard: store.read(for: current))
+                    try opened.configurePlayback(preferences: worn.preferences)
+                    let setups = try Self.setups(of: current, in: opened)
                     let shownVolume = opened.zones().first { $0.shown }?.volume ?? 1
-                    return (routes, stored, shownVolume)
+                    return (routes, worn, setups, shownVolume)
                 }
                 boundRoutes = routes
-                preferences = stored
+                preferences = worn.preferences
+                outputSetups = setups
+                roomWorn = worn.roomCorrection
                 volume = shownVolume
                 native = opened
-                restoreRenderers()
-                restoreCatalogShared()
+                if scene == nil {
+                    restoreRenderers()
+                    restoreCatalogShared()
+                }
                 opened.watchPlayer(watch: PlayerWake(self))
                 Task.detached(priority: .utility) { [support] in Backup.leaveOutDerived(in: support) }
                 waiting.forEach { $0.resume(returning: opened) }
                 waiting.removeAll()
                 nowPlaying.start(opened)
                 features.initialize(opened)
-                watchDocuments()
+                if scene == nil { watchDocuments() }
                 Task {
                     await refresh()
                     if UIApplication.shared.applicationState != .background { rescanUnasked(.everything) }
@@ -479,13 +566,14 @@ final class Library {
                     save(native)
                 }
                 let steeringFresh = steeringSettled && steering.asked == steeringAsked
+                let drawn = features.foreground
 
                 pollFailures[.snapshot] = nil
                 if steeringFresh { steered = Steered() }
                 let shown = steeringFresh ? state : steered.applied(to: state)
-                publish(shown)
-                listQueue(of: native, as: state)
-                listZones(as: state)
+                publish(shown, drawn: drawn)
+                listQueue(of: native, as: state, drawn: drawn)
+                if drawn { listZones(as: state) }
                 nowPlaying.update(shown, answered: state)
                 features.tick(state)
             } catch {
@@ -506,9 +594,11 @@ final class Library {
         }
     }
 
-    private func listQueue(of native: MobilePlayer, as state: Snapshot) {
+    private func listQueue(of native: MobilePlayer, as state: Snapshot, drawn: Bool) {
         let wanted = QueueListed(state)
-        guard queueReading == nil, wanted.isDue(after: queueUnreadable ?? queueListed, since: queueReadAt) else { return }
+        guard queueReading == nil, wanted.isDue(after: queueUnreadable ?? queueListed, since: queueReadAt, drawn: drawn) else {
+            return
+        }
         let asked = queueSettling.asked
         let settled = queueSettling.settled
         let shown = queue
@@ -805,6 +895,11 @@ final class Library {
         pollSleep?.cancel()
     }
 
+    func drawnAgain() {
+        clock.draw()
+        zonesListed = nil
+    }
+
     func wakePoll() {
         wakeOwed = true
         pollSleep?.cancel()
@@ -841,8 +936,8 @@ final class Library {
         }
     }
 
-    private func publish(_ state: Snapshot) {
-        clock.follow(state)
+    private func publish(_ state: Snapshot, drawn: Bool) {
+        clock.follow(state, drawn: drawn)
         if snapshot.map(Polling.steady) != Polling.steady(state) { snapshot = state }
         if currentId != state.current?.id {
             currentId = state.current?.id
@@ -926,6 +1021,10 @@ final class Library {
         let shownRepeat = RepeatMode(engineValue: state?.repeat ?? 0)
         if shuffled != shownShuffle { shuffled = shownShuffle }
         if repeatMode != shownRepeat { repeatMode = shownRepeat }
+        let shownPace = state.map(Pace.init) ?? .normal
+        if pace != shownPace { pace = shownPace }
+        if looped != state?.looped { looped = state?.looped }
+        if signalPath != state?.signalPath { signalPath = state?.signalPath }
         if sleepTimer != state?.sleep { sleepTimer = state?.sleep }
         if playingTrack != state?.current {
             let anotherSong = playingTrack?.pictureKey != state?.current?.pictureKey
@@ -951,6 +1050,13 @@ final class Library {
     private func findPlayingRow() {
         let found = currentQueueId.flatMap { current in queue.firstIndex { $0.queueId == current } }
         if found != playingQueueRow { playingQueueRow = found }
+    }
+
+    func isPlaying(_ id: UInt64) -> Bool {
+        if let kept = playingFlags[id] { return kept.on }
+        let made = PlayingFlag(keptCurrentId == id)
+        playingFlags[id] = made
+        return made.on
     }
 
     func isFavourite(_ track: Track) -> Bool {
@@ -988,6 +1094,9 @@ final class Library {
         favouriteIds = catalog.favouriteIds
         if favouriteFlags.count > catalog.index.count {
             favouriteFlags = favouriteFlags.filter { catalog.index[$0.key] != nil }
+        }
+        if playingFlags.count > catalog.index.count {
+            playingFlags = playingFlags.filter { catalog.index[$0.key] != nil || $0.key == keptCurrentId }
         }
         flagFavourites(catalog.flagsMoved)
         if let favourites = catalog.favourites { favouriteTracks = favourites }
@@ -1161,8 +1270,8 @@ final class Library {
     func previous() {
         guard
             !Steering.previousRestarts(
-                positionMs: clock.positionMs,
-                durationMs: clock.durationMs,
+                positionMs: clock.live.positionMs,
+                durationMs: clock.live.durationMs,
                 restarting: preferences?.previousRestarts ?? true
             )
         else {
@@ -1217,18 +1326,18 @@ final class Library {
 
     private func withLiveClock(_ state: Snapshot) -> Snapshot {
         var live = state
-        live.positionMs = clock.positionMs
-        live.durationMs = clock.durationMs
-        live.sleepRemainingMs = clock.sleepRemainingMs
-        live.outputRate = clock.outputRate
-        live.underruns = clock.underruns
-        live.overs = clock.overs
+        live.positionMs = clock.live.positionMs
+        live.durationMs = clock.live.durationMs
+        live.sleepRemainingMs = clock.live.sleepRemainingMs
+        live.outputRate = clock.live.outputRate
+        live.underruns = clock.live.underruns
+        live.overs = clock.live.overs
         return live
     }
 
     private func showSteered(_ expected: Snapshot) {
         snapshot = expected
-        clock.follow(expected)
+        clock.follow(expected, drawn: features.foreground)
         if currentId != expected.current?.id {
             currentId = expected.current?.id
             shownFailure = nil
@@ -1413,6 +1522,7 @@ final class Library {
         if filter.favourites, !favourite {
             let gone = keptTracks.lazy.filter { ids.contains($0.id) }.reduce(UInt64(0)) { $0 + $1.durationMs }
             withMutation(keyPath: \.tracks) { keptTracks.removeAll { ids.contains($0.id) } }
+            syncHasTracks()
             tracksLengthMs -= min(gone, tracksLengthMs)
         }
         if let inspected = features.inspector?.track.id, ids.contains(inspected) { features.inspector?.track.favourite = favourite }
@@ -1440,6 +1550,7 @@ final class Library {
         if filter.favourites, !favourite, let at = keptTracks.firstIndex(where: { $0.id == id }) {
             let lengthMs = keptTracks[at].durationMs
             withMutation(keyPath: \.tracks) { _ = keptTracks.remove(at: at) }
+            syncHasTracks()
             tracksLengthMs -= min(lengthMs, tracksLengthMs)
         }
         let outsideTheCatalog = catalogIndex[id] == nil
@@ -1450,6 +1561,51 @@ final class Library {
         guard snapshot?.current?.id == id else { return }
         snapshot?.current?.favourite = favourite
         nowPlaying.favouriteChanged()
+    }
+
+    func setSpeed(_ rate: Double) {
+        request { try $0.setSpeed(rate: rate) }
+    }
+
+    func setPitchFollowsSpeed(_ follows: Bool) {
+        request { try $0.setPitchFollowsSpeed(follows: follows) }
+    }
+
+    func loopFromHere() {
+        request { try $0.setLoopStart(atMs: nil) }
+    }
+
+    func loopToHere() {
+        request { try $0.setLoopEnd(atMs: nil) }
+    }
+
+    func nudgeLoop(_ side: LoopSide, _ nudge: LoopNudge) {
+        request { try $0.nudgeLoop(side: side, nudge: nudge) }
+    }
+
+    func clearLoop() {
+        request { try $0.clearLoop() }
+    }
+
+    func bookmarks(of track: UInt64, then: @escaping @MainActor @Sendable ([Bookmark]) -> Void) {
+        request({ try $0.bookmarksOf(track: track) }, then: then)
+    }
+
+    func bookmarkHere(then: @escaping @MainActor @Sendable () -> Void) {
+        request({ try $0.bookmarkHere() }, then: { _ in then() })
+    }
+
+    func renameBookmark(_ id: UInt64, to name: String?, then: @escaping @MainActor @Sendable () -> Void) {
+        request({ try $0.renameBookmark(id: id, name: name) }, then: { _ in then() })
+    }
+
+    func forgetBookmark(_ id: UInt64, then: @escaping @MainActor @Sendable () -> Void) {
+        request({ try $0.forgetBookmark(id: id) }, then: { _ in then() })
+    }
+
+    func jumpTo(_ bookmark: Bookmark) {
+        let id = bookmark.id
+        request { _ = try $0.jumpToBookmark(id: id) }
     }
 
     func setVolume(_ level: Float) {
@@ -1479,9 +1635,48 @@ final class Library {
         request({ native in
             let next = change(native.playbackPreferences())
             try native.configurePlayback(preferences: next)
-            store.write(next, for: route)
+            if try native.keepInOutputSetup(route: route?.id, preferences: next, roomCorrection: nil) {
+                store.write(standardBesideASetup(changed: next, standard: store.read(for: route)), for: route)
+            } else {
+                store.write(next, for: route)
+            }
             return next
         }) { [self] next in preferences = next }
+    }
+
+    nonisolated static func setups(of route: OutputRoute?, in native: MobilePlayer) throws -> OutputSetupsHeld {
+        guard let route else { return OutputSetupsHeld(names: [], chosen: nil) }
+        return try native.outputSetups(route: route.id)
+    }
+
+    nonisolated static func roomKeptInSetup(_ on: Bool, by native: MobilePlayer, on route: OutputRoute?) throws -> Bool {
+        try native.keepInOutputSetup(route: route?.id, preferences: native.playbackPreferences(), roomCorrection: on)
+    }
+
+    func saveOutputSetup(_ name: String, roomCorrection: Bool) {
+        changeSetups { native, route in
+            try native.saveOutputSetup(route: route.id, name: name, roomCorrection: roomCorrection)
+        }
+    }
+
+    func renameOutputSetup(_ from: String, to: String) {
+        changeSetups { native, route in try native.renameOutputSetup(route: route.id, from: from, to: to) }
+    }
+
+    func forgetOutputSetup(_ name: String) {
+        changeSetups { native, route in try native.forgetOutputSetup(route: route.id, name: name) }
+    }
+
+    func chooseOutputSetup(_ name: String?) {
+        changeSetups { native, route in try native.chooseOutputSetup(route: route.id, name: name) }
+    }
+
+    private func changeSetups(_ change: @escaping @Sendable (MobilePlayer, OutputRoute) throws -> OutputSetupsHeld) {
+        guard let route else { return }
+        request({ native in try change(native, route) }) { [self] setups in
+            outputSetups = setups
+            followRoute()
+        }
     }
 
     var equaliserBound: Bool {
@@ -1552,17 +1747,20 @@ final class Library {
         guard native != nil else { return }
         let store = preferencesStore
         let chosen = route
-        let current = preferences?.equaliser
         request({ native in
-            let curve = store.read(for: chosen).equaliser
-            guard curve != current else { return nil as PlaybackPreferences? }
-            var next = native.playbackPreferences()
-            next.equaliser = curve
-            try native.configurePlayback(preferences: next)
-            store.write(next, for: chosen)
-            return next
-        }) { [self] next in
+            let worn = try native.wornOutputSetup(route: chosen?.id, standard: store.read(for: chosen))
+            let setups = try Self.setups(of: chosen, in: native)
+            guard worn.preferences != native.playbackPreferences() else { return (nil as PlaybackPreferences?, worn, setups) }
+            try native.configurePlayback(preferences: worn.preferences)
+            return (worn.preferences, worn, setups)
+        }) { [self] read in
+            let (next, worn, setups) = read
             if let next { preferences = next }
+            outputSetups = setups
+            if roomWorn != worn.roomCorrection {
+                roomWorn = worn.roomCorrection
+                features.room.wear(worn.roomCorrection)
+            }
         }
     }
 
@@ -1846,6 +2044,13 @@ final class Library {
         }
     }
 
+    func chose(_ folder: Result<URL, any Swift.Error>) {
+        switch folder {
+        case .success(let url): addFolder(url)
+        case .failure(let failure): report(failure)
+        }
+    }
+
     func addFolder(_ url: URL) {
         let folders = folders
         Task { [weak self] in
@@ -1915,6 +2120,7 @@ final class Library {
     }
 
     func scan(_ id: String) {
+        guard staged == nil else { return }
         guard !queuedScans.contains(QueuedScan(folder: id, asked: true)), scanningFolder != id || !scanTold else { return }
         if let unasked = queuedScans.firstIndex(of: QueuedScan(folder: id, asked: false)) {
             queuedScans[unasked] = QueuedScan(folder: id, asked: true)
@@ -1924,7 +2130,7 @@ final class Library {
     }
 
     func rescanUnasked(_ scope: RescanScope) {
-        guard !erasing, catalogRead else { return }
+        guard !erasing, catalogRead, staged == nil else { return }
         guard unaskedRescan == nil else {
             owedRescan = owedRescan.map { $0.joined(with: scope) } ?? scope
             return
@@ -2210,7 +2416,7 @@ final class Library {
 
     @discardableResult
     func forgetMissing() async -> MissingSongs? {
-        guard let native = try? await player() else { return nil }
+        guard let native = try? await player(), staged == nil else { return nil }
         let prefixes = await folders.refreshed()
             .filter(\.readable)
             .map { "\(Folders.scheme)://\($0.id)/" }
@@ -2240,6 +2446,10 @@ final class Library {
 
     func notice(_ message: String) {
         show(message, as: .notice)
+    }
+
+    func offer(_ message: String, _ offer: StatusMessage.Offer) {
+        show(message, as: .notice, offering: offer)
     }
 
     func noticeUnasked(_ message: String) {
@@ -2274,6 +2484,9 @@ final class Library {
         case .openCatalog: openAgain()
         case .restoreQueueRow: restoreQueueRow()
         case .restoreEqualiser: restoreEqualiser()
+        case .openWrapped(let year):
+            dismissStatus()
+            features.wrappedReminding.open(year)
         }
     }
 

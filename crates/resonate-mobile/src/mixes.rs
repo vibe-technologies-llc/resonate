@@ -16,7 +16,7 @@ use crate::{
     catalog_extras::the_listeners_calendar,
     features::TrackPage,
     saved_searches::SavedSearch,
-    search::{Index, LISTED_AT_MOST, Searching},
+    search::{Index, LISTED_AT_MOST, Searching, Studied},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -112,6 +112,9 @@ pub enum SuggestionReason {
     ShortAndSharp,
     Surround,
     Mono,
+    InTune,
+    Calm,
+    Lively,
 }
 
 impl From<Reason> for SuggestionReason {
@@ -142,6 +145,9 @@ impl From<Reason> for SuggestionReason {
             Reason::ShortAndSharp => Self::ShortAndSharp,
             Reason::Surround => Self::Surround,
             Reason::Mono => Self::Mono,
+            Reason::InTune => Self::InTune,
+            Reason::Calm => Self::Calm,
+            Reason::Lively => Self::Lively,
         }
     }
 }
@@ -176,6 +182,7 @@ pub(crate) struct Offered {
 
 pub(crate) struct KeptOffer {
     index: Arc<Index>,
+    studied: Arc<Studied>,
     today: i64,
     offered: Arc<[Offered]>,
 }
@@ -244,10 +251,12 @@ pub(crate) fn offer(
     now: SystemTime,
 ) -> Result<Arc<[Offered]>> {
     let index = searching.index(catalog)?;
+    let studied = searching.studied_by(catalog)?;
     let today = calendar.day_of(now);
 
     if let Some(kept) = searching.offering.lock().as_ref()
         && Arc::ptr_eq(&kept.index, &index)
+        && Arc::ptr_eq(&kept.studied, &studied)
         && kept.today == today
     {
         return Ok(Arc::clone(&kept.offered));
@@ -264,8 +273,9 @@ pub(crate) fn offer(
         Kinship::of(&index.genres_of_artists()),
     );
     let played_most = genres_ranked_by(index.genres_played());
+    let felt = searching.felt_lately(catalog, seconds_since_the_epoch(of_late))?;
 
-    let candidates = lists_to_offer(&filing, &heard, &lately, &played_most, today, now);
+    let candidates = lists_to_offer(&filing, &heard, &lately, &played_most, &felt, today, now);
 
     let mut pictured: HashMap<String, Vec<u64>> = HashMap::new();
 
@@ -295,6 +305,7 @@ pub(crate) fn offer(
 
     *searching.offering.lock() = Some(KeptOffer {
         index,
+        studied,
         today,
         offered: Arc::clone(&offered),
     });
@@ -372,6 +383,22 @@ impl MobilePlayer {
 }
 
 #[cfg(test)]
+impl MobilePlayer {
+    pub(crate) fn suggested_lists_at(
+        &self,
+        calendar: &Calendar,
+        now: SystemTime,
+    ) -> Result<Vec<SuggestedList>> {
+        Ok(
+            offer(&self.services.searching, &self.catalog, calendar, now)?
+                .iter()
+                .map(Offered::listed)
+                .collect(),
+        )
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use std::path::Path;
 
@@ -393,6 +420,7 @@ mod tests {
         now: SystemTime,
     ) {
         let began = seconds_since_the_epoch(now.checked_sub(heard_ago).expect("a moment"));
+
         for number in 0..songs {
             let held = catalog
                 .upsert(Track {
@@ -415,6 +443,7 @@ mod tests {
                     params![held.id as i64, genre],
                 )
                 .expect("a genre");
+
             for _ in 0..listens {
                 connection
                     .execute(
@@ -434,6 +463,7 @@ mod tests {
         shelve(&catalog, "A Neighbour", "Krautrock", 7, 0, A_WEEK, now);
         shelve(&catalog, "Long Gone", "Polka", 12, 5, LONG_AGO, now);
         shelve(&catalog, "Faded Out", "Fado", 5, 6, LONG_AGO, now);
+
         for quiet in ["Quiet One", "Quiet Two", "Quiet Three"] {
             shelve(&catalog, quiet, "Ambient", 6, 0, A_WEEK, now);
         }
@@ -489,6 +519,7 @@ mod tests {
         let offered = offer(&searching, &catalog, &Calendar::utc(), now).expect("lists");
 
         assert!(!offered.is_empty());
+
         for held in offered.iter() {
             let opened = searching
                 .saved_page(&catalog, &held.candidate.query, 0, 500)
@@ -624,6 +655,7 @@ mod tests {
         assert!(offered_in(&offered, SuggestionShelf::Artists).contains(&"Played Lately"));
         assert_eq!(songs_of(&offered, "Short and sharp"), 12);
         assert!(offered_in(&offered, SuggestionShelf::Sound).contains(&"Short and sharp"));
+
         for held in offered.iter() {
             let opened = searching
                 .saved_page(&catalog, &held.candidate.query, 0, 500)
@@ -648,6 +680,76 @@ mod tests {
         let offered = offer(&Searching::default(), &catalog, &Calendar::utc(), now).expect("lists");
 
         assert!(offered.is_empty());
+    }
+
+    fn felt(catalog: &Catalog, artist: &str, bpm: f64, key: &str, energy: f64) {
+        catalog
+            .0
+            .lock()
+            .execute(
+                "INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, felt_under, tempo, musical_key, key_confidence, energy)
+                 SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 1, ?2, ?3, 0.5, ?4 FROM documents WHERE artist = ?1",
+                params![
+                    artist,
+                    bpm,
+                    resonate_core::MusicalKey::parse(key).map(resonate_core::MusicalKey::code),
+                    energy
+                ],
+            )
+            .expect("a feel");
+    }
+
+    fn offered_for(offered: &[Offered], reason: SuggestionReason) -> Vec<(String, u32)> {
+        offered
+            .iter()
+            .map(Offered::listed)
+            .filter(|listed| listed.reason == reason)
+            .map(|listed| (listed.name, listed.songs))
+            .collect()
+    }
+
+    #[test]
+    fn songs_heard_lately_with_a_key_are_mixed_from_and_the_calm_and_lively_are_offered_each_with_its_own_reason()
+     {
+        let now = SystemTime::now();
+        let catalog = a_listeners_catalog(now);
+        let searching = Searching::default();
+
+        let unfelt = offer(&searching, &catalog, &Calendar::utc(), now).expect("lists");
+
+        felt(&catalog, "Played Lately", 124.0, "Am", 0.85);
+        felt(&catalog, "Long Gone", 90.0, "F#", 0.9);
+
+        for quiet in ["Quiet One", "Quiet Two"] {
+            felt(&catalog, quiet, 62.0, "C", 0.2);
+        }
+
+        let offered = offer(&searching, &catalog, &Calendar::utc(), now).expect("lists");
+        let in_tune = offered_for(&offered, SuggestionReason::InTune);
+
+        for reason in [
+            SuggestionReason::InTune,
+            SuggestionReason::Calm,
+            SuggestionReason::Lively,
+        ] {
+            assert!(offered_for(&unfelt, reason).is_empty(), "{reason:?}");
+        }
+
+        assert!(!in_tune.is_empty(), "{:?}", names(&offered));
+        assert!(
+            in_tune.iter().all(
+                |(name, songs)| name.starts_with("In tune with Played Lately") && *songs == 30
+            ),
+            "{in_tune:?}"
+        );
+        assert_eq!(
+            offered_for(&offered, SuggestionReason::Calm),
+            vec![("Calm".to_owned(), 12)]
+        );
+        assert_eq!(
+            offered_for(&offered, SuggestionReason::Lively),
+            vec![("Lively".to_owned(), 30)]
+        );
     }
 
     #[test]

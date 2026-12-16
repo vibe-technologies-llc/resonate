@@ -69,6 +69,7 @@ fn disagree(declared: Option<&str>, wanted: Option<&str>) -> bool {
     if declared == wanted {
         return false;
     }
+
     if declared.chars().chain(wanted.chars()).any(is_unspaced) {
         return !declared.contains(&wanted) && !wanted.contains(&declared);
     }
@@ -200,12 +201,15 @@ impl Stamped {
                 Some(_) => {}
                 None => lead.push_str(&word),
             }
+
             sung_from = Some(at);
             rest = tail;
         }
+
         if !stamped {
             return None;
         }
+
         gathering.push_str(rest);
 
         let mut ends = None;
@@ -215,9 +219,11 @@ impl Stamped {
             Some(at) => ends = Some(at),
             None => {}
         }
+
         if let Some((_, first)) = words.first_mut() {
             *first = format!("{lead}{first}").trim_start().to_owned();
         }
+
         for at in 1..words.len() {
             if words[at - 1].1.ends_with(char::is_whitespace) {
                 let spaced = words[at].1.trim_start().to_owned();
@@ -225,6 +231,7 @@ impl Stamped {
                 words[at].1 = spaced;
             }
         }
+
         if let Some((_, last)) = words.last_mut() {
             last.truncate(last.trim_end().len());
         }
@@ -307,10 +314,12 @@ impl Reading {
         while let Some((inside, tail)) = brackets(rest) {
             match Bracket::read(inside) {
                 Bracket::Moment(at) => moments.push(at),
+
                 Bracket::Identifying { tag, value } => {
                     self.identify(tag, value);
                     identified = true;
                 }
+
                 Bracket::Text
                     if moments.is_empty()
                         && *heads_a_timed_line_from_here
@@ -318,8 +327,10 @@ impl Reading {
                 {
                     heading.push(&rest[..rest.len() - tail.len()]);
                 }
+
                 Bracket::Text => break,
             }
+
             rest = tail.trim_start();
         }
 
@@ -344,6 +355,7 @@ impl Reading {
         {
             moments.push(first);
         }
+
         if !moments.is_empty() {
             let first = moments[0];
             let text = stamped
@@ -375,6 +387,7 @@ impl Reading {
                     ends,
                 });
             }
+
             return Ok(());
         }
 
@@ -400,11 +413,13 @@ impl Reading {
                     self.shift = shift;
                 }
             }
+
             Identified::Length => {
                 if let Some(length) = span(value) {
                     self.declared.length = Some(length);
                 }
             }
+
             Identified::Title => self.declared.title = Some(value.to_owned()),
             Identified::Artist => self.declared.artist = Some(value.to_owned()),
             Identified::Album => self.credits.album = Some(value.to_owned()),
@@ -443,8 +458,10 @@ impl Reading {
             while let Some((_, text)) = asides.next_if(|(after, _)| *after <= index) {
                 lines.push(LyricLine::untimed(text));
             }
+
             lines.push(lyric_of(timed, shift));
         }
+
         lines.extend(asides.map(|(_, text)| LyricLine::untimed(text)));
 
         Ok(Sheet {

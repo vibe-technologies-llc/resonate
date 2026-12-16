@@ -55,6 +55,12 @@ import Testing
         #expect(!draft.savable)
     }
 
+    @Test func aDraftInTuneReadsBackAsTheSearchItWasMadeFrom() {
+        let search = SavedSearch(text: "key:~8A bpm:~124", order: .inTune, descending: false, rows: nil)
+
+        #expect(SavedSearchDraft.of(name: "In tune", search: search).search == search)
+    }
+
     @Test func choosingAnOrderTakesItsNaturalDirection() {
         var draft = SavedSearchDraft.starting(name: "Jazz", text: "genre:jazz")
 
@@ -66,8 +72,23 @@ import Testing
 
     @Test func everyOrderIsOfferedOnceUnderItsOwnTitle() {
         let everyOrder = SearchOrder.offered.count
-        #expect(everyOrder == 11)
+        #expect(everyOrder == 12)
+        #expect(SearchOrder.offered.contains(.inTune))
         #expect(Set(SearchOrder.offered).count == everyOrder)
         #expect(Set(SearchOrder.offered.map(\.label)).count == everyOrder)
+    }
+
+    @Test func anOrderThisVersionDoesNotOfferIsKeptUntilAnotherIsChosen() {
+        let search = SavedSearch(text: "genre:jazz", order: .relevance, descending: false, rows: nil, keptOrder: 200)
+        var draft = SavedSearchDraft.of(name: "Later", search: search)
+
+        #expect(draft.search == search)
+
+        draft.text = " genre:jazz "
+        #expect(draft.search == search)
+
+        draft.choose(.title)
+        #expect(draft.keptOrder == nil)
+        #expect(draft.search == SavedSearch(text: "genre:jazz", order: .title, descending: false, rows: nil))
     }
 }

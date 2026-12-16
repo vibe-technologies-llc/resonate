@@ -63,6 +63,7 @@ pub fn past_leading_tags<S: Read + Seek + ?Sized>(stream: &mut S, length: u64) -
         if past > length {
             return None;
         }
+
         at = past;
     }
     Some(at)
@@ -98,6 +99,7 @@ pub(crate) fn trailing_tags<S: Read + Seek + ?Sized>(
         });
         end = start;
     }
+
     found.reverse();
     Some(found)
 }
@@ -112,9 +114,11 @@ fn trailing_tag<S: Read + Seek + ?Sized>(stream: &mut S, end: u64) -> Option<(Tr
             ENHANCED_ID3V1_BYTES + ID3V1_BYTES,
         ));
     }
+
     if ends_in_id3v1(stream, end) {
         return Some((TrailingKind::Id3v1, ID3V1_BYTES));
     }
+
     if let Some(at) = end.checked_sub(APE_FOOTER_BYTES)
         && let Some(footer) = read_at::<32, S>(stream, at)
         && footer.starts_with(APE_MAGIC)
@@ -132,6 +136,7 @@ fn trailing_tag<S: Read + Seek + ?Sized>(stream: &mut S, end: u64) -> Option<(Tr
             .filter(|shed| *shed >= APE_FOOTER_BYTES)
             .map(|shed| (TrailingKind::Ape, shed));
     }
+
     if let Some(at) = end.checked_sub(LYRICS3_TRAILER_BYTES)
         && let Some(trailer) = read_at::<15, S>(stream, at)
         && trailer.ends_with(LYRICS3_MAGIC)
@@ -144,6 +149,7 @@ fn trailing_tag<S: Read + Seek + ?Sized>(stream: &mut S, end: u64) -> Option<(Tr
             .checked_add(LYRICS3_TRAILER_BYTES)
             .map(|shed| (TrailingKind::Lyrics3, shed));
     }
+
     if let Some(at) = end.checked_sub(ID3V2_FOOTER_BYTES)
         && let Some(footer) = read_at::<10, S>(stream, at)
         && let Some(size) = id3v2_size(&footer, ID3V2_FOOTER_MAGIC)

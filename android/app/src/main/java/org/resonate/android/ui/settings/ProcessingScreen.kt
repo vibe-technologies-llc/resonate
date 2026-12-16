@@ -51,12 +51,16 @@ import org.resonate.android.nativecore.PlaybackPreferences
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.R
+import org.resonate.android.Words
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.decibelsReading
+import org.resonate.android.ui.millisecondsReading
 import org.resonate.android.ui.resonateViewModel
+import org.resonate.android.words
 
 class ProcessingViewModel(resonate: Resonate) : ViewModel() {
     private val library = resonate.library
@@ -83,10 +87,52 @@ class ProcessingViewModel(resonate: Resonate) : ViewModel() {
     fun buffer(ms: Int) = change { it.copy(bufferMs = ms.toUInt()) }
 }
 
+interface ProcessingPresses {
+    fun chooseReplayGain(mode: GainMode)
+
+    fun chooseQuality(quality: ResamplingQuality)
+
+    fun chooseResamplingPhase(phase: ResamplingPhase)
+
+    fun chooseRestoration(restoration: LossyRestoration)
+
+    fun chooseCrossfeed(level: CrossfeedLevel)
+
+    fun chooseTruePeak(enabled: Boolean)
+
+    fun chooseDsdLikePcm(enabled: Boolean)
+
+    fun chooseBuffer(ms: Int)
+}
+
+private class ModelProcessingPresses(private val model: ProcessingViewModel) : ProcessingPresses {
+    override fun chooseReplayGain(mode: GainMode) = model.replayGain(mode)
+
+    override fun chooseQuality(quality: ResamplingQuality) = model.quality(quality)
+
+    override fun chooseResamplingPhase(phase: ResamplingPhase) = model.phase(phase)
+
+    override fun chooseRestoration(restoration: LossyRestoration) = model.restoration(restoration)
+
+    override fun chooseCrossfeed(level: CrossfeedLevel) = model.crossfeed(level)
+
+    override fun chooseTruePeak(enabled: Boolean) = model.truePeak(enabled)
+
+    override fun chooseDsdLikePcm(enabled: Boolean) = model.dsdLikePcm(enabled)
+
+    override fun chooseBuffer(ms: Int) = model.buffer(ms)
+}
+
 @Composable
 fun ProcessingScreen() {
     val model = resonateViewModel { ProcessingViewModel(it) }
     val preferences by model.preferences.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelProcessingPresses(model) }
+    ProcessingPage(preferences, presses)
+}
+
+@Composable
+fun ProcessingPage(preferences: PlaybackPreferences?, presses: ProcessingPresses) {
     Page(stringResource(R.string.settings_processing_title)) { padding ->
         val current = preferences
         if (current == null) {
@@ -95,14 +141,14 @@ fun ProcessingScreen() {
         }
         SettingsList(padding, Modifier.testTag("processing-list")) {
             item(key = "volume") { SectionHeader(stringResource(R.string.processing_volume)) }
-            item(key = "replay-gain") { ReplayGain(current.replayGain, model::replayGain) }
+            item(key = "replay-gain") { ReplayGain(current.replayGain, presses::chooseReplayGain) }
             item(key = "true-peak") {
                 SwitchRow(
                     title = stringResource(R.string.processing_true_peak),
                     icon = Icons.AutoMirrored.Rounded.ShowChart,
                     supporting = stringResource(R.string.processing_true_peak_detail),
                     checked = current.truePeak,
-                    onCheckedChange = model::truePeak,
+                    onCheckedChange = presses::chooseTruePeak,
                     modifier = Modifier.testTag("true-peak"),
                 )
             }
@@ -115,7 +161,7 @@ fun ProcessingScreen() {
                     icon = Icons.Rounded.GraphicEq,
                     choices = qualityChoices,
                     selected = current.quality,
-                    onChoose = model::quality,
+                    onChoose = presses::chooseQuality,
                     modifier = Modifier.testTag("quality"),
                 )
             }
@@ -125,7 +171,7 @@ fun ProcessingScreen() {
                     icon = Icons.Rounded.Waves,
                     choices = phaseChoices,
                     selected = current.phase,
-                    onChoose = model::phase,
+                    onChoose = presses::chooseResamplingPhase,
                     modifier = Modifier.testTag("phase"),
                 )
             }
@@ -136,7 +182,7 @@ fun ProcessingScreen() {
                     icon = Icons.Rounded.Headphones,
                     choices = crossfeedChoices,
                     selected = current.crossfeed,
-                    onChoose = model::crossfeed,
+                    onChoose = presses::chooseCrossfeed,
                     modifier = Modifier.testTag("crossfeed"),
                 )
             }
@@ -148,16 +194,17 @@ fun ProcessingScreen() {
                 SwitchRow(
                     title = stringResource(R.string.settings_inner_play_dsd_at_pcm_level),
                     icon = Icons.Rounded.Memory,
-                    supporting = stringResource(R.string.processing_dsd_detail),
+                    supporting =
+                        stringResource(R.string.processing_dsd_detail, decibelsReading(words(), "6")),
                     checked = current.dsdLikePcm,
-                    onCheckedChange = model::dsdLikePcm,
+                    onCheckedChange = presses::chooseDsdLikePcm,
                 )
             }
-            item(key = "restoration") { Restoration(current.restoration, model::restoration) }
+            item(key = "restoration") { Restoration(current.restoration, presses::chooseRestoration) }
             item(key = "buffer-header") {
                 SectionHeader(stringResource(R.string.settings_inner_playback_buffer))
             }
-            item(key = "buffer") { Buffer(current.bufferMs.toInt(), model::buffer) }
+            item(key = "buffer") { Buffer(current.bufferMs.toInt(), presses::chooseBuffer) }
             item(key = "note") {
                 Footnote(stringResource(R.string.processing_note))
             }
@@ -247,6 +294,9 @@ private fun ExperimentalBadge() {
     }
 }
 
+internal fun bufferReading(words: Words, milliseconds: Int): String =
+    millisecondsReading(words, milliseconds.toString())
+
 @Composable
 private fun Buffer(stored: Int, onCommit: (Int) -> Unit) {
     var draft by remember { mutableStateOf<Float?>(null) }
@@ -260,7 +310,7 @@ private fun Buffer(stored: Int, onCommit: (Int) -> Unit) {
             supporting = stringResource(R.string.processing_buffer_detail),
             trailing = {
                 Text(
-                    stringResource(R.string.processing_buffer_ms, shown),
+                    bufferReading(words(), shown),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )

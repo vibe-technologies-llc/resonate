@@ -115,6 +115,7 @@ pub(crate) fn orbits_tree() -> Tree {
         if let Some(number) = number {
             track = track.text(TRACK, number);
         }
+
         tree.write(file, &track.build());
     }
 
@@ -156,6 +157,7 @@ pub(crate) fn write_orbits(tree: &Tree, tagged: bool) {
         if tagged {
             track = track.described(MUSICBRAINZ_ALBUM, RELEASE);
         }
+
         tree.write(&format!("Orbits/{number}.wav"), &track.build());
     }
 }
@@ -265,6 +267,7 @@ pub(crate) fn write_hours(tree: &Tree, picture: Option<&[u8]>) {
     if let Some(picture) = picture {
         track = track.picture(picture);
     }
+
     tree.write("Hours/1.wav", &track.build());
 }
 

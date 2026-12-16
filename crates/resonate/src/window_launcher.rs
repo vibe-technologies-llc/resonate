@@ -38,10 +38,12 @@ impl resonate_ui::Launcher for Icons {
 
 fn follow(asked: &Receiver<AppIcon>) {
     let mut worn = WindowIcons::new();
+
     while let Ok(mut icon) = asked.recv() {
         while let Ok(newer) = asked.recv_timeout(SETTLES_AFTER) {
             icon = newer;
         }
+
         worn_in(&mut worn, &icon);
     }
 }
@@ -52,6 +54,7 @@ fn worn_in(worn: &mut WindowIcons, icon: &AppIcon) {
         .and_then(|big| icon.png(SMALL_SIDE).map(|small| (big, small)));
     let (big, small) = match drawn {
         Ok(drawn) => drawn,
+
         Err(error) => {
             tracing::warn!(%error, "the window's icon could not be drawn in the accent");
             return;

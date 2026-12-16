@@ -10,6 +10,7 @@ pub(crate) fn stroke(
 ) {
     let colour = colour.into();
     let half = px(width * HALF);
+
     for pair in points.windows(2) {
         let [from, to] = pair else {
             continue;
@@ -34,6 +35,7 @@ pub(crate) fn wash(
     colour: impl Into<Background>,
 ) {
     let colour = colour.into();
+
     for pair in points.windows(2) {
         let [from, to] = pair else {
             continue;
@@ -44,6 +46,7 @@ pub(crate) fn wash(
         if reached == level {
             continue;
         }
+
         window.paint_quad(fill(
             Bounds::from_corners(
                 point(from.x.min(to.x), reached.min(level)),
@@ -61,6 +64,7 @@ pub(crate) fn between(
     colour: impl Into<Background>,
 ) {
     let colour = colour.into();
+
     for (over, under) in upper.windows(2).zip(lower.windows(2)) {
         let ([over_from, over_to], [under_from, under_to]) = (over, under) else {
             continue;

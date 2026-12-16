@@ -43,6 +43,7 @@ impl UtcClock {
         if self.samples.len() == SAMPLES_KEPT {
             self.samples.pop_front();
         }
+
         self.samples.push_back(Sample {
             round_trip,
             utc_ahead_by,
@@ -172,6 +173,7 @@ mod tests {
         let mut utc = UtcClock::default();
 
         utc.answered(0, 0, 0, MS);
+
         for at in 1..=u64::try_from(SAMPLES_KEPT).unwrap() {
             let sent = at * 1_000 * MS;
 

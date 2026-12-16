@@ -1,1 +1,1 @@
-playing = { $player } joue
+playing = { $player } est en cours de lecture

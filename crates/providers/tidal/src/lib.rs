@@ -206,9 +206,12 @@ impl Tidal {
             if rotated.is_empty() || account.refresh_token == rotated {
                 return;
             }
+
             account.refresh_token.clone_from(&rotated);
         }
+
         tracing::info!(provider = %self.asker.source, "TIDAL rotated the refresh token");
+
         if let Some(renewed) = &self.renewed {
             renewed(RefreshToken::new(rotated));
         }
@@ -255,6 +258,7 @@ impl Tidal {
                 .send_form(form.iter().copied())
         })? {
             Sent::Answered(response) => response,
+
             Sent::Refused { status, complaint } if matches!(status, BAD_REQUEST | UNAUTHORISED) => {
                 return Err(Error::Unwelcome {
                     provider: self.asker.source.clone(),
@@ -262,6 +266,7 @@ impl Tidal {
                     code: complaint.unwrap_or(status),
                 });
             }
+
             Sent::Refused { status, complaint } => {
                 return Err(self.refusal(op, status, complaint));
             }
@@ -284,6 +289,7 @@ impl Tidal {
                 country: Some(country),
                 user,
             }) => (country, user.or(granted.user_id)),
+
             _ => {
                 let sessions = self.sessions_of(&bearer)?;
                 (sessions.country, sessions.user.or(granted.user_id))
@@ -314,6 +320,7 @@ impl Tidal {
             Sent::Answered(response) => {
                 self.asker.parsed(op, &self.asker.read_whole(op, response)?)
             }
+
             Sent::Refused { status, complaint } => Err(self.refusal(op, status, complaint)),
         }
     }
@@ -400,6 +407,7 @@ impl Tidal {
                 Sent::Answered(response) => {
                     return self.asker.read_whole(op, response).map(Asked::Answered);
                 }
+
                 Sent::Refused {
                     status: UNAUTHORISED,
                     complaint,
@@ -407,10 +415,12 @@ impl Tidal {
                     *self.session.lock() = None;
                     renewed = true;
                 }
+
                 Sent::Refused {
                     status: FORBIDDEN | NOT_FOUND,
                     ..
                 } => return Ok(Asked::Unavailable),
+
                 Sent::Refused { status, complaint } => {
                     return Err(self.refusal(op, status, complaint));
                 }
@@ -434,9 +444,11 @@ impl Finds for Tidal {
                 }
             }
         }
+
         if tracks.is_empty() {
             return self.tracks_named(identity);
         }
+
         tracks.truncate(TRACKS_TRIED_AT_MOST);
         Ok(tracks)
     }
@@ -490,6 +502,7 @@ impl Tidal {
             for track in self.tracks_worded(words)? {
                 choosing.weigh(identity, &track.weighed(), track.id);
             }
+
             if choosing.holds_a_taken_listing() {
                 break;
             }

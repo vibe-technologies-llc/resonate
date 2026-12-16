@@ -380,6 +380,7 @@ impl resonate_ui::Together for Seen {
         if let Some(shared) = running() {
             shared.named(name.to_owned());
         }
+
         crate::party_room::named(name);
     }
 
@@ -411,6 +412,7 @@ impl resonate_ui::Together for Seen {
                 };
                 match handing {
                     PartyHanding::To(member) => resonate_ui::PartyHandingSeen::To(name_of(member)),
+
                     PartyHanding::NotTaken(member) => {
                         resonate_ui::PartyHandingSeen::NotTaken(name_of(member))
                     }
@@ -429,9 +431,11 @@ impl resonate_ui::Together for Seen {
                 Standing::WaitingForTheHost => resonate_ui::PartyStanding::WaitingForTheHost,
                 Standing::Finding => resonate_ui::PartyStanding::Finding,
                 Standing::SittingOut(SittingOut::NotHeld) => resonate_ui::PartyStanding::NotHeld,
+
                 Standing::SittingOut(SittingOut::CannotStartMidSong) => {
                     resonate_ui::PartyStanding::CannotStartMidSong
                 }
+
                 Standing::SittingOut(SittingOut::AskedTo) => resonate_ui::PartyStanding::SatOut,
                 Standing::HostPaused => resonate_ui::PartyStanding::HostPaused,
                 Standing::InStep => resonate_ui::PartyStanding::InStep,
@@ -463,6 +467,7 @@ impl resonate_ui::Together for Seen {
                     me: line.from == shown.me,
                     saying: match line.chat {
                         PartyChat::Words(words) => resonate_ui::PartySaying::Words(words),
+
                         PartyChat::Reaction(reaction) => {
                             resonate_ui::PartySaying::Reaction(reaction_seen(reaction))
                         }
@@ -623,12 +628,15 @@ pub(crate) fn accepted(text: &str, arrival: Arrival) -> bool {
                 if let Err(error) = shared.join(&invitation.code, invitation.server.clone()) {
                     tracing::warn!(%error, "a shared playlist's link could not be joined");
                 }
+
                 return;
             }
+
             if Instant::now() >= deadline {
                 tracing::warn!("a shared playlist's link came while nothing was sharing");
                 return;
             }
+
             thread::sleep(SETTLED_LOOKED_AT_EVERY);
         }
     });
@@ -680,6 +688,7 @@ fn waited_for<T>(
         if Instant::now() >= deadline || not_to_be_waited_out(standing) {
             return Err(Error::SharedNotSettled { standing });
         }
+
         thread::sleep(SETTLED_LOOKED_AT_EVERY);
     }
 }
@@ -721,6 +730,7 @@ fn given_time_to_settle(shared: &Shared) {
     let deadline = Instant::now() + SETTLES_WITHIN;
 
     shared.force();
+
     while Instant::now() < deadline {
         if shared
             .shown()
@@ -729,6 +739,7 @@ fn given_time_to_settle(shared: &Shared) {
         {
             return;
         }
+
         thread::sleep(SETTLED_LOOKED_AT_EVERY);
     }
 }
@@ -766,6 +777,7 @@ fn told_invites(list: &SharedShown) {
     {
         said!("{}\t{edit}", words::together::to_edit());
     }
+
     said!(
         "{}\t{}",
         words::together::to_follow(),
@@ -945,6 +957,7 @@ fn print_every_list(lists: &[SharedShown]) {
             said_of(list.standing).to_owned(),
         ]);
     }
+
     said_on!("{}", table.render());
 }
 

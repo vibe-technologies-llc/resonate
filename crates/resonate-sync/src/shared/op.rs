@@ -107,6 +107,7 @@ pub fn encoded_ops(ops: &[SharedOp]) -> Vec<u8> {
     let mut writer = Writer::new();
 
     writer.length(ops.len());
+
     for op in ops {
         writer.bytes(&encoded_op(op));
     }
@@ -138,6 +139,7 @@ fn decoded_at_most(bytes: &[u8], most: usize) -> Result<Vec<SharedOp>> {
             ops.push(op);
         }
     }
+
     reader.done()?;
 
     Ok(ops)
@@ -159,11 +161,14 @@ fn encoded_op(op: &SharedOp) -> Vec<u8> {
             writer.recording(recording);
             writer.bytes(&place.0);
             writer.flag(by.is_some());
+
             if let Some(by) = by {
                 writer.fixed(&by.0);
             }
+
             writer.stamp(*stamp);
         }
+
         SharedOp::Moved {
             entry,
             place,
@@ -174,16 +179,19 @@ fn encoded_op(op: &SharedOp) -> Vec<u8> {
             writer.bytes(&place.0);
             writer.stamp(*stamp);
         }
+
         SharedOp::Removed { entry, stamp } => {
             writer.byte(REMOVED);
             writer.fixed(&entry.0);
             writer.stamp(*stamp);
         }
+
         SharedOp::Renamed { name, stamp } => {
             writer.byte(RENAMED);
             writer.text(name);
             writer.stamp(*stamp);
         }
+
         SharedOp::Member {
             member,
             name,
@@ -196,6 +204,7 @@ fn encoded_op(op: &SharedOp) -> Vec<u8> {
             writer.fixed(public);
             writer.stamp(*stamp);
         }
+
         SharedOp::Left { member, stamp } => {
             writer.byte(LEFT);
             writer.fixed(&member.0);
@@ -324,12 +333,14 @@ impl SharedList {
                 self.applied(op);
                 self.rows.get(entry) != before.as_ref()
             }
+
             SharedOp::Renamed { .. } => {
                 let before = self.name.clone();
 
                 self.applied(op);
                 self.name != before
             }
+
             SharedOp::Member { member, .. } | SharedOp::Left { member, .. } => {
                 let before = self.people.get(member).cloned();
 
@@ -356,6 +367,7 @@ impl SharedList {
                     placed_later(row, place, *stamp);
                 }
             }
+
             SharedOp::Moved {
                 entry,
                 place,
@@ -367,6 +379,7 @@ impl SharedList {
                     placed_later(row, place, *stamp);
                 }
             }
+
             SharedOp::Removed { entry, stamp } => {
                 if let Some(row) = self.row_of(*entry) {
                     row.recording = None;
@@ -375,11 +388,13 @@ impl SharedList {
                     row.removed = Some(row.removed.map_or(*stamp, |held| held.max(*stamp)));
                 }
             }
+
             SharedOp::Renamed { name, stamp } => {
                 if self.name.as_ref().is_none_or(|(_, held)| *stamp > *held) {
                     self.name = Some((name.clone(), *stamp));
                 }
             }
+
             SharedOp::Member {
                 member,
                 name,
@@ -396,11 +411,13 @@ impl SharedList {
                 };
 
                 person.keyed_first(*public);
+
                 if *stamp >= person.stamp {
                     person.name.clone_from(name);
                     person.stamp = *stamp;
                 }
             }
+
             SharedOp::Left { member, stamp } => {
                 let Some(person) = self.person_of(*member, || Person {
                     name: String::new(),
@@ -426,6 +443,7 @@ impl SharedList {
             if entry > largest {
                 return None;
             }
+
             self.rows.remove(&largest);
         }
 
@@ -439,6 +457,7 @@ impl SharedList {
             if member > largest {
                 return None;
             }
+
             self.people.remove(&largest);
         }
 
@@ -514,6 +533,7 @@ impl SharedList {
                 stamp: *stamp,
             });
         }
+
         for (member, person) in &self.people {
             ops.push(SharedOp::Member {
                 member: *member,
@@ -521,6 +541,7 @@ impl SharedList {
                 public: person.public.unwrap_or(NO_KEY),
                 stamp: person.stamp,
             });
+
             if let Some(stamp) = person.left {
                 ops.push(SharedOp::Left {
                     member: *member,
@@ -528,6 +549,7 @@ impl SharedList {
                 });
             }
         }
+
         for (entry, row) in &self.rows {
             if let Some(stamp) = row.removed {
                 ops.push(SharedOp::Removed {
@@ -630,6 +652,7 @@ mod tests {
         for op in &hostile {
             forwards.apply(op);
         }
+
         for op in hostile.iter().rev() {
             backwards.apply(op);
         }
@@ -668,6 +691,7 @@ mod tests {
                 by: None,
                 stamp: stamp(1, 1),
             });
+
             if at % 7 == 0 {
                 ops.push(SharedOp::Moved {
                     entry: numbered(at),
@@ -675,6 +699,7 @@ mod tests {
                     stamp: stamp(2, 1),
                 });
             }
+
             if at % 11 == 0 {
                 ops.push(SharedOp::Removed {
                     entry: numbered(at),
@@ -690,6 +715,7 @@ mod tests {
         for op in &ops {
             forwards.apply(op);
         }
+
         for op in ops.iter().rev() {
             backwards.apply(op);
         }
@@ -700,6 +726,7 @@ mod tests {
             interleaved.apply(pair.1);
             interleaved.apply(pair.0);
         }
+
         for op in back.iter().rev().skip(front.len()) {
             interleaved.apply(op);
         }
@@ -728,6 +755,7 @@ mod tests {
                 public: [7; PUBLIC_BYTES],
                 stamp: stamp(1, 1),
             });
+
             if at % 7 == 0 {
                 ops.push(SharedOp::Member {
                     member: numbered(at),
@@ -736,6 +764,7 @@ mod tests {
                     stamp: stamp(2, 1),
                 });
             }
+
             if at % 11 == 0 {
                 ops.push(SharedOp::Left {
                     member: numbered(at),
@@ -751,6 +780,7 @@ mod tests {
         for op in &ops {
             forwards.apply(op);
         }
+
         for op in ops.iter().rev() {
             backwards.apply(op);
         }
@@ -761,6 +791,7 @@ mod tests {
             interleaved.apply(pair.1);
             interleaved.apply(pair.0);
         }
+
         for op in back.iter().rev().skip(front.len()) {
             interleaved.apply(op);
         }
@@ -855,6 +886,7 @@ mod tests {
             let mut rest = items.to_vec();
 
             let first = rest.remove(at);
+
             for mut order in every_order(&rest) {
                 order.insert(0, first.clone());
                 orders.push(order);
@@ -1043,9 +1075,11 @@ mod tests {
         let mut both = SharedList::default();
 
         only_left.apply(&left);
+
         for op in only_left.as_ops() {
             from_a_snapshot.apply(&op);
         }
+
         from_a_snapshot.apply(&joined);
         both.apply(&left);
         both.apply(&joined);

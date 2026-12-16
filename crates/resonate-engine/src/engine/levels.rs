@@ -35,9 +35,11 @@ impl Engine {
         info.playable = settled.playable;
         info.splices = settled.splices.clone();
         track.published = None;
+
         if !seekable || !mem::take(&mut self.rebind_owed) {
             return;
         }
+
         if let Err(error) = self.rebind_where_it_stands() {
             self.fail(error);
         }
@@ -52,6 +54,7 @@ impl Engine {
         if !heeded {
             return;
         }
+
         if let Err(error) = self.retune() {
             tracing::warn!(%error, "the peak measured for the playing track could not be heeded");
         }

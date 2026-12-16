@@ -69,6 +69,7 @@ impl LibraryModel {
                 .background_executor()
                 .spawn(async move { change(&library) })
                 .await;
+
             if let Err(error) = done {
                 tracing::error!(%error, edit = ?what, "an edit could not be made");
 
@@ -115,12 +116,15 @@ impl LibraryModel {
                         toast::tell(toast::could_not(what.doing(), &error), cx);
                         then(this, Edited::Failed, cx);
                     }
+
                     Ok(Some(said)) => {
                         toast::tell(Notice::Done(said), cx);
                         then(this, Edited::Landed, cx);
                     }
+
                     Ok(None) => then(this, Edited::Landed, cx),
                 }
+
                 this.read(wanted, cx);
             });
             let _ = outcome;

@@ -9,8 +9,10 @@ mod channel;
 mod config_key;
 mod date;
 pub mod elapsed;
+mod encoders;
 pub mod eq;
 mod error;
+mod feel;
 pub mod file_facts;
 mod fold;
 mod format;
@@ -34,8 +36,10 @@ mod quantise;
 mod recorded;
 mod resume;
 mod rt;
+mod setups;
 mod share_hosts;
 mod span;
+mod speed;
 mod spotify_quality;
 mod stamp;
 mod synced;
@@ -60,9 +64,9 @@ pub use crate::{
     answer::{
         Answer, AnswerKind, Answered, AnswersMark, CODES_SHARED_AT_MOST, Figure,
         HEAVIEST_SHARED_RELEASE, LARGEST_SHARED_LYRICSFILE, LINKS_SHARED_AT_MOST,
-        LONGEST_SHARED_LYRICS, LONGEST_SHARED_PRINT, SharedBandPeaks, SharedCredit, SharedHeard,
-        SharedLyrics, SharedLyricsfile, SharedMedium, SharedPrint, SharedRecognition,
-        SharedRelease, SharedStudy, SharedTrack, WholeFile,
+        LONGEST_SHARED_LYRICS, LONGEST_SHARED_PRINT, SharedBandPeaks, SharedCredit, SharedFeel,
+        SharedHeard, SharedKey, SharedLyrics, SharedLyricsfile, SharedMedium, SharedPrint,
+        SharedRecognition, SharedRelease, SharedStudy, SharedTrack, WholeFile,
     },
     appearance::{
         Accent, Appearance, ArtistsDrawn, DesktopLook, Following, Ground, ScrollbarMode, Spectral,
@@ -70,11 +74,13 @@ pub use crate::{
     },
     buffer::{AudioBuffer, SampleData},
     calendar::Calendar,
-    channel::{ChannelCount, ChannelLayout, ChannelPosition, Places},
+    channel::{ChannelCount, ChannelFold, ChannelLayout, ChannelPosition, Places},
     config_key::{ConfigKey, Sorted, Switch, Switches, Valued},
     date::{CivilDate, SECONDS_PER_DAY, seconds_since_the_epoch},
+    encoders::{Encoder, FaacLadder, FfmpegAacCoder, LibopusLadder},
     eq::{HeadYaw, SpeakerAngle, SpeakerElevation, Speakers},
     error::{Error, Result},
+    feel::{Camelot, Energy, Feel, Mode, MusicalKey, OpenKey, Tempo, Tonality},
     fold::{folded_letters, is_lettered, words_of_a_name},
     format::{BitDepth, RateFamily, Ratio, SampleFormat, SampleRate, StreamSpec},
     hints::{MeasuredGain, TrackHints},
@@ -89,11 +95,15 @@ pub use crate::{
     metered::{Gate, Meter, Metering},
     presence::{AppId, Icon, Pictured, Presence, Shown},
     print::Chromaprint,
-    recorded::{Recording, RecordingKey, title_words},
+    recorded::{
+        BOOKMARK_LENGTHS_AGREE_WITHIN, Recording, RecordingKey, bookmark_lengths_agree, title_words,
+    },
     resume::{Reordered, Resumable, Resumption, plays_in},
     rt::{RtFault, Silence},
+    setups::{LONGEST_SETUP_NAME, SETUPS_AT_MOST, SetupName, Setups},
     share_hosts::ShareHosts,
     span::Span,
+    speed::{PlaybackSpeed, Speed, SpeedPitch},
     spotify_quality::SpotifyQuality,
     stamp::{QueueStamp, RowStamp},
     synced::SyncedSongs,
@@ -158,6 +168,11 @@ mod said_through_the_catalog {
         "Wikimedia Commons",
         "Facebook",
         "Instagram",
+        "Lavf",
+        "Lavc",
+        "FAAC ",
+        "Xiph.Org libVorbis I ",
+        "libopus ",
     ];
 
     #[test]

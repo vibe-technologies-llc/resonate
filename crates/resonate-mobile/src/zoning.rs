@@ -10,7 +10,7 @@ use std::{
 
 use parking_lot::Mutex;
 use resonate_audio::SinkId;
-use resonate_core::{Volume, ZoneId, ZoneName};
+use resonate_core::{PlaybackSpeed, Volume, ZoneId, ZoneName};
 use resonate_engine::{
     Command, EngineConfig, Listening, NodeName, Opening, Opens, PlaybackState, Player, Zone, Zones,
 };
@@ -21,6 +21,7 @@ use crate::{
     catalog::Catalog,
     documents::document_uri,
     output::{self, OutputFormat, OutputMixer},
+    pacing::KeptSpeed,
     rendering, transport_of,
 };
 
@@ -49,6 +50,7 @@ impl Keeping {
         if self.restore_sent_over == Some(revision) {
             return true;
         }
+
         self.restore_sent_over = None;
         false
     }
@@ -61,6 +63,8 @@ pub(crate) struct Zoned {
     pub(crate) keeping: Mutex<Keeping>,
     pub(crate) listening: Mutex<(Listening, Option<i64>)>,
     pub(crate) renderer: Mutex<Option<KeptRenderer>>,
+    pub(crate) speed: Mutex<PlaybackSpeed>,
+    pub(crate) auditioning: AtomicBool,
     route: Mutex<String>,
     volume: Mutex<Volume>,
 }
@@ -70,6 +74,7 @@ impl Zoned {
         routing: Arc<output::Routing>,
         route: String,
         volume: Volume,
+        speed: PlaybackSpeed,
         renderer: Option<KeptRenderer>,
     ) -> Self {
         Self {
@@ -79,6 +84,8 @@ impl Zoned {
             keeping: Mutex::new(Keeping::default()),
             listening: Mutex::new((Listening::default(), None)),
             renderer: Mutex::new(renderer),
+            speed: Mutex::new(speed),
+            auditioning: AtomicBool::new(false),
             route: Mutex::new(route),
             volume: Mutex::new(volume),
         }
@@ -90,6 +97,7 @@ impl Zoned {
             name: name.as_str().to_owned(),
             route: self.route.lock().clone(),
             volume: *self.volume.lock(),
+            speed: *self.speed.lock(),
             renderer: self.renderer.lock().clone(),
         }
     }
@@ -110,12 +118,15 @@ pub(crate) struct Outputs {
 impl Outputs {
     fn followed_by(&self, routing: &output::Routing) {
         routing.follow_song_rate(self.follows.load(Ordering::Acquire));
+
         if let Some((device, formats)) = self.offers.lock().clone() {
             routing.offer(device, &formats);
         }
+
         if let Some(mixer) = self.mixer.lock().clone() {
             routing.watch_mixer(mixer);
         }
+
         if let Some((rate, latency_ms)) = *self.route.lock() {
             routing.route_changed(rate, latency_ms);
         }
@@ -151,6 +162,7 @@ impl Opens for Opener {
         let config = EngineConfig {
             sink: rendering::sink_of(renderer.as_ref()).or_else(|| opening.sink.clone()),
             volume: opening.volume,
+            speed: opening.speed,
             ..alongside
                 .output_settings()
                 .applied_to(EngineConfig::default())
@@ -160,7 +172,13 @@ impl Opens for Opener {
 
         self.zoned.lock().insert(
             opening.id,
-            Arc::new(Zoned::new(routing, route, opening.volume, renderer)),
+            Arc::new(Zoned::new(
+                routing,
+                route,
+                opening.volume,
+                opening.speed,
+                renderer,
+            )),
         );
         Ok(Arc::new(player))
     }
@@ -187,6 +205,7 @@ impl Playing {
     ) -> Self {
         let route = kept.map(|kept| kept.route.clone()).unwrap_or_default();
         let volume = kept.map_or(Volume::MAX, |kept| kept.volume);
+        let speed = kept.map_or(PlaybackSpeed::NORMAL, |kept| kept.speed);
         let renderer = kept.and_then(|kept| kept.renderer.clone());
         let name = kept
             .and_then(|kept| ZoneName::given(&kept.name))
@@ -194,7 +213,7 @@ impl Playing {
 
         let zoned = Arc::new(Mutex::new(BTreeMap::from([(
             ZoneId::FIRST,
-            Arc::new(Zoned::new(routing, route, volume, renderer)),
+            Arc::new(Zoned::new(routing, route, volume, speed, renderer)),
         )])));
         let outputs = Arc::new(Outputs::default());
 
@@ -331,6 +350,7 @@ impl Playing {
 
     pub(crate) fn watch_mixer(&self, mixer: &Arc<dyn OutputMixer>) {
         *self.outputs.mixer.lock() = Some(Arc::clone(mixer));
+
         for (_, zoned) in self.every_zoned() {
             zoned.routing.watch_mixer(Arc::clone(mixer));
         }
@@ -387,12 +407,19 @@ pub(crate) fn first_zones_volume(kept: &[KeptZone]) -> Volume {
         .map_or(Volume::MAX, |zone| zone.volume)
 }
 
+pub(crate) fn first_zones_speed(kept: &[KeptZone]) -> PlaybackSpeed {
+    kept.iter()
+        .find(|zone| zone.id.is_first())
+        .map_or(PlaybackSpeed::NORMAL, |zone| zone.speed)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct KeptZone {
     pub(crate) id: ZoneId,
     pub(crate) name: String,
     pub(crate) route: String,
     pub(crate) volume: Volume,
+    pub(crate) speed: PlaybackSpeed,
     pub(crate) renderer: Option<KeptRenderer>,
 }
 
@@ -407,7 +434,7 @@ impl Catalog {
         let connection = self.0.lock();
         let mut query = connection
             .prepare(
-                "SELECT id, name, route, volume, renderer, renderer_name FROM zones ORDER BY id",
+                "SELECT id, name, route, volume, renderer, renderer_name, speed, pitch FROM zones ORDER BY id",
             )
             .map_err(|source| Error::store(StoreOp::Read, source))?;
 
@@ -420,6 +447,10 @@ impl Catalog {
                     row.get::<_, f32>(3)?,
                     row.get::<_, Option<String>>(4)?,
                     row.get::<_, Option<String>>(5)?,
+                    KeptSpeed {
+                        hundredths: row.get(6)?,
+                        pitch: row.get(7)?,
+                    },
                 ))
             })
             .map_err(|source| Error::store(StoreOp::Read, source))?
@@ -427,12 +458,13 @@ impl Catalog {
             .map_err(|source| Error::store(StoreOp::Read, source))?;
         Ok(rows
             .into_iter()
-            .filter_map(|(id, name, route, volume, node, renderer_name)| {
+            .filter_map(|(id, name, route, volume, node, renderer_name, speed)| {
                 Some(KeptZone {
                     id: ZoneId::new(id)?,
                     name,
                     route,
                     volume: Volume::new(volume).unwrap_or(Volume::MAX),
+                    speed: speed.chosen(),
                     renderer: node.map(|node| KeptRenderer {
                         name: renderer_name.unwrap_or_else(|| node.clone()),
                         node,
@@ -446,7 +478,7 @@ impl Catalog {
         self.0
             .lock()
             .execute(
-                "INSERT INTO zones(id, name, route, volume, renderer, renderer_name) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(id) DO UPDATE SET name = excluded.name, route = excluded.route, renderer = excluded.renderer, renderer_name = excluded.renderer_name",
+                "INSERT INTO zones(id, name, route, volume, renderer, renderer_name, speed, pitch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT(id) DO UPDATE SET name = excluded.name, route = excluded.route, renderer = excluded.renderer, renderer_name = excluded.renderer_name",
                 params![
                     zone.id.get(),
                     zone.name,
@@ -454,6 +486,8 @@ impl Catalog {
                     zone.volume.get(),
                     zone.renderer.as_ref().map(|renderer| renderer.node.as_str()),
                     zone.renderer.as_ref().map(|renderer| renderer.name.as_str()),
+                    KeptSpeed::of(zone.speed).hundredths,
+                    KeptSpeed::of(zone.speed).pitch,
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -464,7 +498,7 @@ impl Catalog {
         self.0
             .lock()
             .execute(
-                "INSERT INTO zones(id, name, route, volume, renderer, renderer_name) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(id) DO UPDATE SET volume = excluded.volume",
+                "INSERT INTO zones(id, name, route, volume, renderer, renderer_name, speed, pitch) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT(id) DO UPDATE SET volume = excluded.volume",
                 params![
                     zone.id.get(),
                     zone.name,
@@ -472,6 +506,8 @@ impl Catalog {
                     zone.volume.get(),
                     zone.renderer.as_ref().map(|renderer| renderer.node.as_str()),
                     zone.renderer.as_ref().map(|renderer| renderer.name.as_str()),
+                    KeptSpeed::of(zone.speed).hundredths,
+                    KeptSpeed::of(zone.speed).pitch,
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -567,6 +603,7 @@ impl MobilePlayer {
         let zoned = self.playing.zoned(id)?;
 
         self.party_left_on(id);
+
         if let Err(error) = self.settle_listening(&zoned) {
             tracing::warn!(%error, zone, "the listen of a zone taken away was not kept");
         }
@@ -574,6 +611,7 @@ impl MobilePlayer {
         let keeping = zoned.keeping.lock();
 
         zones.remove(id)?;
+
         if self.playing.shown() == id {
             self.playing
                 .shown
@@ -600,11 +638,15 @@ impl MobilePlayer {
         if device < 0 {
             return Err(Error::OutputUnavailable);
         }
+
         self.playing.refusing_a_device_held(id, device)?;
+
         if !zoned.routing.select(device) {
             return Err(Error::OutputUnavailable);
         }
+
         *zoned.route.lock() = route;
+
         {
             let _keeping = zoned.keeping.lock();
 
@@ -655,6 +697,7 @@ impl MobilePlayer {
             name: name.as_str().to_owned(),
             route,
             volume: Volume::MAX,
+            speed: PlaybackSpeed::NORMAL,
             renderer: None,
         };
 
@@ -682,9 +725,16 @@ impl MobilePlayer {
         let volume = state.volume.get();
         let playing = state.current.and_then(|current| {
             let queued = zone.player.queued();
-            let row = queued.rows.iter().find(|row| row.id == current.id)?;
+            let row = state
+                .queue_position
+                .and_then(|index| queued.rows.get(index))
+                .filter(|row| row.id == current.id)
+                .or_else(|| queued.rows.iter().find(|row| row.id == current.id))?;
             let uri = document_uri(&row.location).ok()?;
-            self.catalog.track_uri(&uri).ok().map(|track| track.title)
+            self.catalog
+                .kept_track_uri(&uri)
+                .ok()
+                .map(|track| track.title)
         });
 
         let renderer_name = renderer.as_ref().map(|renderer| {
@@ -718,15 +768,16 @@ impl MobilePlayer {
         self.playing.bind_on_opening(kept.id, device, kept);
 
         let zone = zones.open(&Opening {
-            id: kept.id,
-            name,
-            sink: None,
             volume: kept.volume,
+            speed: kept.speed,
+            name,
+            ..Opening::anew(kept.id)
         })?;
 
         if let Some(impulse) = self.room.applied() {
             zone.player.send(Command::SetConvolution(Some(impulse)))?;
         }
+
         for command in self.preferences.lock().behaviour() {
             zone.player.send(command)?;
         }
@@ -745,9 +796,11 @@ impl MobilePlayer {
                 tracing::warn!(%error, zone = %kept.id, "a zone kept from the last run did not open");
                 continue;
             }
+
             if carried_over && let Err(error) = self.resume_saved_in(kept.id) {
                 tracing::warn!(%error, zone = %kept.id, "a zone's queue kept from the last run was not taken up");
             }
+
             crate::watching::keep(self, kept.id);
         }
         Ok(())
@@ -761,6 +814,7 @@ impl MobilePlayer {
         if (volume.get() - zoned.volume.lock().get()).abs() < VOLUME_KEPT_WITHIN {
             return Ok(());
         }
+
         self.catalog.keep_volume(&KeptZone {
             volume,
             ..zoned.kept(zone.id, &zone.name)
@@ -801,6 +855,7 @@ fn sole_holder(
         match Arc::try_unwrap(player) {
             Ok(player) => return Ok(player),
             Err(held) if Instant::now() >= gave_up_at => return Err(held),
+
             Err(held) => {
                 player = held;
                 thread::sleep(LAST_HOLDER_LOOKED_AGAIN_AFTER);
@@ -902,6 +957,7 @@ mod tests {
 
     fn settled_at(player: &Player, wanted: f32) {
         let began = Instant::now();
+
         while !volume_near(player, wanted) {
             assert!(
                 began.elapsed() < SETTLED_WITHIN,
@@ -1026,6 +1082,7 @@ mod tests {
             name: "Study".into(),
             route: String::new(),
             volume: Volume::new(0.4).expect("a volume"),
+            speed: PlaybackSpeed::NORMAL,
             renderer: None,
         };
         let zones = harness.player.playing.zones().expect("the zones");
@@ -1059,6 +1116,7 @@ mod tests {
             name: "Zone".into(),
             route: String::new(),
             volume: Volume::new(volume).expect("a volume"),
+            speed: PlaybackSpeed::NORMAL,
             renderer: None,
         };
 
@@ -1170,6 +1228,7 @@ mod tests {
                 name: "Study".into(),
                 route: String::new(),
                 volume: Volume::MAX,
+                speed: PlaybackSpeed::NORMAL,
                 renderer: None,
             }]
         );

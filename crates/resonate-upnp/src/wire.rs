@@ -17,6 +17,7 @@ impl Wire {
                 let (live, head) = Live::begin(spec)?;
                 Ok((Self::Flac(Box::new(live)), head))
             }
+
             wrapping => {
                 let head = if wrapping == Wrapping::Wave {
                     wave::header(spec)
@@ -40,6 +41,7 @@ impl Wire {
                 wave::carried(ring, *format, *wrapping, wire);
                 Ok(frames)
             }
+
             Self::Flac(live) => live.carry(ring, wire),
         }
     }
@@ -50,6 +52,7 @@ impl Wire {
                 wire.clear();
                 Ok(0)
             }
+
             Self::Flac(live) => live.finish(wire),
         }
     }

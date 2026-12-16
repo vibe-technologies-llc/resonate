@@ -117,7 +117,9 @@ mod fallocating {
                     drop(lease);
                     Some(worked)
                 }
+
                 Err(LeaseError::OpenElsewhere) => None,
+
                 Err(error) => {
                     tracing::debug!(%error, "no write lease could be taken on the track, so the processes holding it are looked for instead");
                     (!held_open_elsewhere(file)).then(work)
@@ -187,6 +189,7 @@ pub(crate) fn lengthened(
     }];
     let undo = match Undo::kept_shifting(track, stood, shifted, &changes) {
         Ok(undo) => undo,
+
         Err(error) => {
             tracing::debug!(%error, path = %track.display(), "no undo could be kept beside the track, so its head is not lengthened in place");
             return Ok(false);
@@ -208,9 +211,11 @@ pub(crate) fn lengthened(
             undo.done();
             Ok(true)
         }
+
         Err(error) => {
             match taken_back(shifting, file, shifted, &changes[0].before) {
                 Ok(()) => undo.done(),
+
                 Err(rollback) => {
                     tracing::warn!(error = %rollback, path = %track.display(), "a head lengthened in place failed part way and could not be taken back, so its undo is left for the next run");
                 }
@@ -436,6 +441,7 @@ mod tests {
                 format!("Name:\tsomething\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n"),
             )
             .expect("a status");
+
             if !readable {
                 fs::set_permissions(folder.join("fd"), fs::Permissions::from_mode(0o000))
                     .expect("a closed folder");

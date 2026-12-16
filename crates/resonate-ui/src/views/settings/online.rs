@@ -50,12 +50,14 @@ fn step_standing(taken: MirrorStep, step: MirrorStep, done: Option<(u64, u64)>) 
     if place < at {
         return (words::settings_online::mirror_step_done().to_owned(), 1.0);
     }
+
     if place > at {
         return (
             words::settings_online::mirror_step_to_come().to_owned(),
             0.0,
         );
     }
+
     if step == MirrorStep::Waiting {
         return (words::settings_online::mirror_step_waits().to_owned(), 0.0);
     }
@@ -75,6 +77,7 @@ fn step_standing(taken: MirrorStep, step: MirrorStep, done: Option<(u64, u64)>) 
             };
             (said, share as f32)
         }
+
         _ => (
             words::settings_online::mirror_step_under_way().to_owned(),
             0.0,
@@ -101,9 +104,11 @@ fn mirror_steps(step: MirrorStep, done: Option<(u64, u64)>) -> gpui::Div {
 fn mirror_said(told: &MirrorTold) -> String {
     match told {
         MirrorTold::Absent => words::settings_online::mirror_absent().to_owned(),
+
         MirrorTold::Building { step, .. } => {
             words::settings_online::mirror_building(step_said(*step))
         }
+
         MirrorTold::Updating(standing) => updating_said(standing),
         MirrorTold::Held { dump, bytes, .. } => words::settings_online::MirrorHeld {
             dump: dump.to_string(),
@@ -126,9 +131,11 @@ fn followed_said(followed: Option<MirrorFollowed>, follows: MirrorFollows) -> St
             packet: followed.packet.to_string(),
         }
         .said(),
+
         (MirrorFollows::TheChanges, None) => {
             words::settings_online::mirror_follows_from_the_export().to_owned()
         }
+
         (MirrorFollows::NoToken, Some(followed)) => {
             words::settings_online::MirrorFollowedNoFurther {
                 ago: ago(followed.at),
@@ -136,9 +143,11 @@ fn followed_said(followed: Option<MirrorFollowed>, follows: MirrorFollows) -> St
             }
             .said()
         }
+
         (MirrorFollows::NoToken, None) => {
             words::settings_online::mirror_follows_without_a_token().to_owned()
         }
+
         (MirrorFollows::NoTables, _) => {
             words::settings_online::mirror_follows_without_its_tables().to_owned()
         }
@@ -478,6 +487,7 @@ impl RootView {
                                     {
                                         mirroring.build();
                                     }
+
                                     cx.notify();
                                 },
                                 self,
@@ -495,6 +505,7 @@ impl RootView {
                                         {
                                             mirroring.cancel();
                                         }
+
                                         cx.notify();
                                     },
                                     self,
@@ -513,6 +524,7 @@ impl RootView {
                                         {
                                             mirroring.update();
                                         }
+
                                         cx.notify();
                                     },
                                     self,
@@ -531,6 +543,7 @@ impl RootView {
                                         {
                                             mirroring.stop_updating();
                                         }
+
                                         cx.notify();
                                     },
                                     self,
@@ -549,6 +562,7 @@ impl RootView {
                                         {
                                             mirroring.remove();
                                         }
+
                                         cx.notify();
                                     },
                                     self,
@@ -748,6 +762,58 @@ impl RootView {
         cx.notify();
     }
 
+    pub(super) fn new_releases_group(&mut self, cx: &mut Context<Self>) -> Rows {
+        let online = &cx.global::<ResonateApp>().online;
+        let looks = online.new_releases;
+        let favourites_only = online.new_releases_favourites_only;
+
+        kit::rows()
+            .child(self.in_the_ring(
+                "new-releases",
+                switch_row(
+                    words::settings_online::look_for_new_releases(),
+                    words::settings_online::off_no_artist_is_asked_for_new(),
+                    looks,
+                    "new-releases",
+                ),
+                move |this, _, cx| this.look_for_new_releases(!looks, cx),
+                cx,
+            ))
+            .child(self.in_the_ring(
+                "new-releases-favourites-only",
+                switch_row(
+                    words::settings_online::only_from_favourite_artists(),
+                    words::settings_online::off_every_artist_held_is_asked(),
+                    favourites_only,
+                    "new-releases-favourites-only",
+                ),
+                move |this, _, cx| this.look_only_among_favourites(!favourites_only, cx),
+                cx,
+            ))
+            .note(words::settings_online::new_releases_note())
+    }
+
+    pub(crate) fn look_for_new_releases(&mut self, looks: bool, cx: &mut Context<Self>) {
+        cx.update_global::<ResonateApp, _>(|global, _| global.online.new_releases = looks);
+        self.store(&Setting::Switched(Switch::NewReleases, looks), cx);
+        self.library.update(cx, |library, cx| match looks {
+            true => library.look_for_new_releases(cx),
+            false => library.stop_looking_for_new_releases(),
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn look_only_among_favourites(&mut self, only: bool, cx: &mut Context<Self>) {
+        cx.update_global::<ResonateApp, _>(|global, _| {
+            global.online.new_releases_favourites_only = only;
+        });
+        self.store(
+            &Setting::Switched(Switch::NewReleasesFavouritesOnly, only),
+            cx,
+        );
+        cx.notify();
+    }
+
     pub(super) fn recognition_group(&mut self, cx: &mut Context<Self>) -> Rows {
         kit::rows()
             .child(
@@ -786,7 +852,7 @@ impl RootView {
             .trim()
             .is_empty();
         let armed = self.is_armed(&Armed::TellTheEarlierPlays, cx);
-        let asked = self.earlier_plays_asked;
+        let asked = self.settings_pane.read(cx).shown.earlier_plays_asked;
 
         kit::rows()
             .child(kit::field(
@@ -836,9 +902,13 @@ impl RootView {
 
     fn send_the_earlier_plays(&mut self, cx: &mut Context<Self>) {
         self.lower(&Armed::TellTheEarlierPlays, cx);
-        self.earlier_plays_asked = self
+
+        let asked = self
             .library
             .update(cx, |library, cx| library.tell_earlier_listens(cx));
+
+        self.settings_pane
+            .update(cx, |pane, _| pane.shown.earlier_plays_asked = asked);
         cx.notify();
     }
 

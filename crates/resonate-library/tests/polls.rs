@@ -51,6 +51,7 @@ impl Provider for CancelledAsItAnswers {
                 poll.cancel();
                 break;
             }
+
             thread::sleep(Duration::from_millis(5));
         }
         Ok(Obtained::Found(Delivery::File(self.file.clone())))
@@ -77,6 +78,7 @@ impl Provider for WatchedAsItAnswers {
                 self.heard.lock().push(poll.asking());
                 break;
             }
+
             thread::sleep(Duration::from_millis(5));
         }
         Ok(Obtained::Found(Delivery::File(self.file.clone())))
@@ -617,11 +619,13 @@ fn two_wants_filed_in_the_music_folder() -> Result<(Tree, Arc<Library>)> {
     rows.push(release_row(4, "Harbour Lights", Vec::new()));
     rows.push(release_row(5, "Marlow", Vec::new()));
     library.land_release(album.id, &orbits(rows, Vec::new()))?;
+
     for row in library.release_tracks(album.id)? {
         if row.title == "Harbour Lights" || row.title == "Marlow" {
             library.want(row.id)?;
         }
     }
+
     library.deliver_into(Some(DeliveryFolder {
         path: tree.path().to_path_buf(),
         layout: Layout::default(),
@@ -743,6 +747,7 @@ impl io::Read for HeldUntilAskedAgain {
             {
                 thread::sleep(Duration::from_millis(10));
             }
+
             self.overlapped
                 .store(self.asked_again.load(Ordering::SeqCst), Ordering::SeqCst);
         }
@@ -1062,6 +1067,7 @@ impl Provider for TurnsMeteredDuring {
                     Opening::ready(io::Cursor::new(bytes)).open()
                 })
             }
+
             TurnsMetered::WhenToldTo => Opening::new(move || {
                 opened.fetch_add(1, Ordering::SeqCst);
                 Opening::ready(ReadsSlowly {
@@ -1157,6 +1163,7 @@ fn a_download_under_way_stops_reading_when_the_connection_turns_metered_and_fini
 
         thread::sleep(Duration::from_millis(2));
     }
+
     metering.report(Meter::Metered);
 
     assert!(waited_for(|| progress.is_waiting_on_the_meter()));

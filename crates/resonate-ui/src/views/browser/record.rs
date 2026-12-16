@@ -11,7 +11,8 @@ use super::pressings::pressings;
 use crate::{
     Selection, motion, theme,
     views::{
-        hint::Names, kit, pointed::LitUnderThePointer, root::RootView, sheets, spoken::Spoken,
+        hint::Names, kit, kit::Reading as _, pointed::LitUnderThePointer, root::RootView, sheets,
+        spoken::Spoken,
     },
     words,
 };
@@ -25,16 +26,21 @@ impl RootView {
         at: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        if matches!(self.record, Some(OpenedRecord::Album { album: open, .. }) if open == album) {
-            self.record = None;
+        if matches!(self.record(cx), Some(OpenedRecord::Album { album: open, .. }) if open == album)
+        {
+            self.close_the_record(cx);
         } else {
             self.close_the_menu(cx);
-            self.record = Some(OpenedRecord::Album {
-                album,
-                at,
-                forgetting: false,
-            });
+            self.open_the_record(
+                OpenedRecord::Album {
+                    album,
+                    at,
+                    forgetting: false,
+                },
+                cx,
+            );
         }
+
         cx.notify();
     }
 
@@ -44,19 +50,20 @@ impl RootView {
         at: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        if matches!(self.record, Some(OpenedRecord::Artist { artist: open, .. }) if open == artist)
+        if matches!(self.record(cx), Some(OpenedRecord::Artist { artist: open, .. }) if open == artist)
         {
-            self.record = None;
+            self.close_the_record(cx);
         } else {
             self.close_the_menu(cx);
-            self.record = Some(OpenedRecord::Artist { artist, at });
+            self.open_the_record(OpenedRecord::Artist { artist, at }, cx);
         }
+
         cx.notify();
     }
 
     pub(crate) fn record_over_the_app(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (at, card) = {
-            let opened = *self.record.as_ref()?;
+            let opened = self.record(cx)?;
             let library = self.library.read(cx);
             match opened {
                 OpenedRecord::Album {
@@ -104,6 +111,7 @@ impl RootView {
                     };
                     (at, card)
                 }
+
                 OpenedRecord::Artist { artist, at } => {
                     if library.selection() != Selection::Artist(artist) {
                         return None;
@@ -140,20 +148,21 @@ impl RootView {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                    this.record = None;
+                    this.close_the_record(cx);
                     cx.notify();
                 }),
             )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                    this.record = None;
+                    this.close_the_record(cx);
                     cx.notify();
                 }),
             )
             .child(
                 deferred(
                     anchored()
+                        .anchor(kit::opening_corner())
                         .position(at)
                         .snap_to_window_with_margin(px(8.0))
                         .child(motion::lifted_in(
@@ -176,36 +185,42 @@ pub(super) fn record_of(release: &ReleaseDetail) -> Option<Record> {
             value: date,
         });
     }
+
     if let Some(format) = pressings(&release.media) {
         facts.push(Fact {
             label: words::browser::format(),
             value: format,
         });
     }
+
     if let Some(label) = release.label.clone() {
         facts.push(Fact {
             label: words::browser::label(),
             value: label,
         });
     }
+
     if let Some(number) = release.catalog_number.clone() {
         facts.push(Fact {
             label: words::browser::catalogue_number(),
             value: number,
         });
     }
+
     if let Some(barcode) = release.barcode.clone() {
         facts.push(Fact {
             label: words::browser::barcode(),
             value: barcode,
         });
     }
+
     if let Some(country) = release.country.clone() {
         facts.push(Fact {
             label: words::browser::country(),
             value: country,
         });
     }
+
     if let Some(kind) = release.kind.clone() {
         facts.push(Fact {
             label: words::browser::kind(),
@@ -299,7 +314,7 @@ fn detail_card(title: &'static str) -> Stateful<Div> {
                 .text_size(px(theme::text_sm()))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme::text()))
-                .child(title),
+                .child(kit::paragraph(title)),
         )
 }
 
@@ -309,14 +324,16 @@ fn record_card(root: &RootView, record: &Record, cx: &mut Context<RootView>) -> 
     for fact in &record.facts {
         card = card.child(fact_row(fact));
     }
+
     if let Some(note) = &record.note {
         card = card.child(
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(note.clone()),
+                .child(kit::paragraph(note.clone())),
         );
     }
+
     if !record.on.is_empty() {
         card = card.child(record_services(root, &record.on, cx));
     }
@@ -324,7 +341,7 @@ fn record_card(root: &RootView, record: &Record, cx: &mut Context<RootView>) -> 
 }
 
 fn genre_card(genres: &[String]) -> Stateful<Div> {
-    let mut tags = div().flex().flex_wrap().gap_1p5();
+    let mut tags = div().flex_in_reading_order().flex_wrap().gap_1p5();
 
     for genre in genres {
         tags = tags.child(kit::tag(genre.clone()));
@@ -341,6 +358,7 @@ pub(super) fn service_names(links: &[Link]) -> Vec<HeardOn> {
         }
 
         let name = link.service.title();
+
         if !named.iter().any(|held| held.name == name) {
             named.push(HeardOn {
                 name,
@@ -374,6 +392,7 @@ pub(super) fn heard_on(
         if at > 0 {
             line = line.child(div().px_1().child("·"));
         }
+
         line = line.child(service_link(
             root,
             ElementId::NamedInteger(id.into(), at as u64),
@@ -384,9 +403,9 @@ pub(super) fn heard_on(
     Some(line)
 }
 
-fn fact_row(fact: &Fact) -> Div {
+pub(super) fn fact_row(fact: &Fact) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_baseline()
         .gap_3()
         .child(
@@ -395,7 +414,7 @@ fn fact_row(fact: &Fact) -> Div {
                 .flex_none()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(fact.label),
+                .child(kit::paragraph(fact.label)),
         )
         .child(
             div()
@@ -409,7 +428,7 @@ fn fact_row(fact: &Fact) -> Div {
 
 fn record_services(root: &RootView, services: &[HeardOn], cx: &mut Context<RootView>) -> Div {
     let mut links = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .flex_wrap()
@@ -427,7 +446,7 @@ fn record_services(root: &RootView, services: &[HeardOn], cx: &mut Context<RootV
     }
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_baseline()
         .gap_3()
         .child(
@@ -436,12 +455,12 @@ fn record_services(root: &RootView, services: &[HeardOn], cx: &mut Context<RootV
                 .flex_none()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(words::browser::on()),
+                .child(kit::paragraph(words::browser::on())),
         )
         .child(links)
 }
 
-fn service_link(
+pub(super) fn service_link(
     root: &RootView,
     id: ElementId,
     heard: HeardOn,

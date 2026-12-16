@@ -1,12 +1,17 @@
 package org.resonate.android
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Bundle
 import android.util.Log
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -232,6 +237,7 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val coldSkips = Mutex()
     private var resumedForASkip = false
+    private var rowsResumedForASkip = false
 
     override fun onCreate() {
         super.onCreate()
@@ -279,7 +285,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun skippedCold(skip: ColdSkip) {
-        val open = session ?: return
+        startedInTheForeground()
+        val open = session ?: return givenUpTheForeground()
         addSession(open)
         val library = (application as ResonateApplication).library
         scope.launch {
@@ -288,7 +295,7 @@ class PlaybackService : MediaLibraryService() {
                 val holdsARow = player.currentMediaItem != null
                 if (WidgetPresses.resumesBeforeSkipping(holdsARow, resumedForASkip)) {
                     resumedForASkip = true
-                    resumed(player, library)
+                    rowsResumedForASkip = resumed(player, library)
                 }
                 when (skip) {
                     ColdSkip.PREVIOUS -> player.seekToPrevious()
@@ -296,22 +303,54 @@ class PlaybackService : MediaLibraryService() {
                 }
                 player.prepare()
                 player.play()
+                if (!holdsARow && !rowsResumedForASkip) givenUpTheForeground()
             }
         }
     }
 
-    private suspend fun resumed(player: Player, library: LibraryRepository) {
+    private fun startedInTheForeground() {
+        val notifications = getSystemService(NotificationManager::class.java)
+        notifications.createNotificationChannel(
+            NotificationChannel(
+                DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID,
+                getString(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_NAME_RESOURCE_ID),
+                NotificationManager.IMPORTANCE_LOW,
+            )
+        )
+        startForeground(
+            DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+            standInNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+        )
+    }
+
+    private fun givenUpTheForeground() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun standInNotification(): Notification =
+        Notification.Builder(this, DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentIntent(session?.sessionActivity)
+            .setOngoing(true)
+            .build()
+
+    private suspend fun resumed(player: Player, library: LibraryRepository): Boolean =
         try {
             val saved = library.savedQueue()
             player.setMediaItems(saved.mediaItems, saved.startIndex, saved.startPositionMs)
+            true
         } catch (late: TimeoutCancellationException) {
             Log.w("PlaybackService", "Resume the saved queue for a widget skip", late)
+            false
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             Log.w("PlaybackService", "Resume the saved queue for a widget skip", failure)
+            false
         }
-    }
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
         val holdsAParty = (application as ResonateApplication).library.features.together.keepsTheServiceForeground

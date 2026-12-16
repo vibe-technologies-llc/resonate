@@ -7,7 +7,6 @@ use super::{Pane, PlayingRow, RootView, somewhere_in, unsaved};
 use crate::{
     ConfigKey, Notice, PlayerModel, ResonateApp, Setting, SettingChange,
     toast::{self},
-    views::zones::{self},
 };
 
 impl RootView {
@@ -21,11 +20,11 @@ impl RootView {
             let model = player.read(cx);
             (model.state().clone(), model.queue())
         };
-        let Some(zone) = self.zones.iter_mut().find(|zone| zone.id == id) else {
-            return;
-        };
 
-        let Some(counting) = zone.listening.heard(&state, &queue) else {
+        let Some(counting) = self
+            .zones
+            .update(cx, |zones, _| zones.heard(id, &state, &queue))
+        else {
             return;
         };
 
@@ -51,11 +50,11 @@ impl RootView {
             let model = player.read(cx);
             (model.state().clone(), model.queued())
         };
-        let Some(zone) = self.zones.iter_mut().find(|zone| zone.id == id) else {
-            return;
-        };
 
-        let Some(keep) = zone.resuming.kept(&state, &queued) else {
+        let Some(keep) = self
+            .zones
+            .update(cx, |zones, _| zones.queue_to_keep(id, &state, &queued))
+        else {
             return;
         };
 
@@ -95,40 +94,48 @@ impl RootView {
         toast::is_showing(cx)
     }
 
-    pub(crate) fn zone_acted_on(&self) -> ZoneId {
-        self.acting_on.unwrap_or_else(|| self.switcher.selected())
+    pub(crate) fn zone_acted_on(&self, cx: &App) -> ZoneId {
+        self.zones.read(cx).acted_on()
     }
 
-    pub(crate) fn player_acted_on(&self) -> &Entity<PlayerModel> {
-        self.acting_on
-            .and_then(|acting_on| self.zones.iter().find(|zone| zone.id == acting_on))
-            .map_or(&self.player, |zone| &zone.player)
+    pub(crate) fn player_acted_on(&self, cx: &App) -> Entity<PlayerModel> {
+        self.zones
+            .read(cx)
+            .player_acted_on()
+            .unwrap_or_else(|| self.player.clone())
     }
 
-    pub(crate) fn act_on_the_zone(&mut self, zone: ZoneId, act: impl FnOnce(&mut Self)) {
-        if !self.zones.iter().any(|shown| shown.id == zone) {
+    pub(crate) fn act_on_the_zone(
+        &mut self,
+        zone: ZoneId,
+        cx: &mut Context<Self>,
+        act: impl FnOnce(&mut Self, &mut Context<Self>),
+    ) {
+        let Some(around) = self.zones.update(cx, |zones, _| zones.aim_at(zone)) else {
             tracing::debug!(%zone, "the zone acted on was taken away before its rows were read");
             return;
-        }
+        };
 
-        let around = self.acting_on.replace(zone);
-
-        act(self);
-        self.acting_on = around;
+        act(self, cx);
+        self.zones.update(cx, |zones, _| zones.aim_back(around));
     }
 
-    pub(crate) const fn acting_on_another_zone(&self) -> bool {
-        self.acting_on.is_some()
+    pub(crate) fn acting_on_another_zone(&self, cx: &App) -> bool {
+        self.zones.read(cx).acting_on_another_zone()
     }
 
     pub(crate) fn send(&self, command: Command, cx: &mut Context<Self>) {
         if self.sent_to_spotify(&command, cx) {
             return;
         }
-        self.send_to(self.zone_acted_on(), command, cx);
+        self.send_to(self.zone_acted_on(cx), command, cx);
     }
 
     pub(crate) fn send_to(&self, zone: ZoneId, command: Command, cx: &mut Context<Self>) {
+        if matches!(command, Command::SetShuffle(true)) && self.refuses_to_shuffle(zone, cx) {
+            return;
+        }
+
         let command = match command {
             Command::Load {
                 items,
@@ -147,14 +154,18 @@ impl RootView {
             other => other,
         };
         let kind = command.kind();
+
         if let Err(error) = Self::zones(cx).send(zone, command) {
             tracing::warn!(%error, command = ?kind, "the engine refused a command");
-            toast::tell(Notice::Trouble(zones::refusal(&error, &self.switcher)), cx);
+
+            let said = self.refused(&error, cx);
+
+            toast::tell(Notice::Trouble(said), cx);
         }
     }
 
     pub(crate) fn send_by_position(&self, command: Command, cx: &mut Context<Self>) {
-        self.player_acted_on().read(cx).send_by_position(command);
+        self.player_acted_on(cx).read(cx).send_by_position(command);
     }
 
     pub(crate) fn send_by_position_at(
@@ -163,7 +174,7 @@ impl RootView {
         command: Command,
         cx: &mut Context<Self>,
     ) {
-        self.player_acted_on()
+        self.player_acted_on(cx)
             .read(cx)
             .send_by_position_at(revision, command);
     }
@@ -185,6 +196,7 @@ impl RootView {
         if self.shows.artists == drawn {
             return;
         }
+
         self.shows.artists = drawn;
         cx.update_global::<ResonateApp, _>(|global, _| global.artists_drawn = drawn);
         self.store(&Setting::ArtistsDrawn(drawn), cx);
@@ -192,24 +204,37 @@ impl RootView {
     }
 
     pub(crate) fn store(&mut self, setting: &Setting, cx: &mut Context<Self>) {
-        self.store_for(self.switcher.selected(), setting, cx);
+        self.store_for(self.zone_shown(cx), setting, cx);
     }
 
     pub(super) fn store_for(&mut self, zone: ZoneId, setting: &Setting, cx: &mut Context<Self>) {
         if crate::settings::is_the_zones_own(setting.key()) && !zone.is_first() {
             return;
         }
+
+        let written = self.redirected(zone, setting, cx);
+
+        self.write_unredirected(&written, cx);
+    }
+
+    pub(crate) fn write_unredirected(&mut self, setting: &Setting, cx: &mut Context<Self>) {
         self.settings_written
             .change(SettingChange::Store(setting.clone()));
         self.write_the_settings(cx);
     }
 
     pub(crate) fn forget(&mut self, key: ConfigKey, cx: &mut Context<Self>) {
-        if crate::settings::is_the_zones_own(key) && !self.switcher.selected().is_first() {
+        if crate::settings::is_the_zones_own(key) && !self.zone_shown(cx).is_first() {
             return;
         }
-        self.settings_written.change(SettingChange::Forget(key));
-        self.write_the_settings(cx);
+        match self.redirected_forgetting(key, cx) {
+            Some(written) => self.write_unredirected(&written, cx),
+
+            None => {
+                self.settings_written.change(SettingChange::Forget(key));
+                self.write_the_settings(cx);
+            }
+        }
     }
 
     pub(super) fn write_the_settings(&mut self, cx: &mut Context<Self>) {
@@ -221,9 +246,11 @@ impl RootView {
             let written = landed.await;
             let landed = this.update(cx, |this, cx| {
                 this.settings_written.landed();
+
                 if let Some(notice) = unsaved(written) {
                     toast::tell(notice, cx);
                 }
+
                 this.write_the_settings(cx);
             });
             let _ = landed;

@@ -143,6 +143,7 @@ public struct NowPlayingShown: Equatable, Sendable {
     public let artRevision: UInt64
     public let artworkReady: Bool
     public let zoneHeard: UInt32?
+    public let speedHeard: Double
 
     public init(
         track: Track,
@@ -154,7 +155,8 @@ public struct NowPlayingShown: Equatable, Sendable {
         repeatMode: UInt32,
         artRevision: UInt64,
         artworkReady: Bool,
-        zoneHeard: UInt32? = nil
+        zoneHeard: UInt32? = nil,
+        speedHeard: Double = Pace.normalSpeed
     ) {
         self.track = track
         self.transport = transport
@@ -166,12 +168,15 @@ public struct NowPlayingShown: Equatable, Sendable {
         self.artRevision = artRevision
         self.artworkReady = artworkReady
         self.zoneHeard = zoneHeard
+        self.speedHeard = speedHeard
     }
 
     public static let driftBeforeRewriteMs: Double = 1500
     public static let repeatsAll: UInt32 = 2
 
     public var speaksFor: SessionSpeaksFor { zoneHeard == nil ? .shown : .elsewhere }
+
+    public var playbackRate: Double { Pacing.nowPlayingRate(transport, heard: speedHeard) }
 
     public func rewrites(over shown: NowPlayingShown?, forced: Bool, drift: Double) -> Bool {
         forced || self != shown || drift > Self.driftBeforeRewriteMs

@@ -11,7 +11,7 @@ The Android front end is Jetpack Compose with Material 3 (`material3` 1.5, expre
 in the Gradle project under `android/`. Android Studio opens `android/` and runs the shared
 `Resonate Android` configuration in `android/.run/` (or the generated `app` configuration), which
 runs Gradle before deploying the default Activity, preserving app storage. Gradle builds Rust and
-the generated Kotlin bindings before Kotlin. Android 13 (API 33) is the minimum. ARM64 phones and
+the generated Kotlin bindings before Kotlin. Android 14 (API 34) is the minimum, and the native libraries link against it. ARM64 phones and
 x86_64 emulators share the debug APK; compile SDK 37.1 (required by Compose 1.13), target SDK 36,
 AGP 9.5, Gradle 9.9, Kotlin 2.4 (built-in
 Kotlin, with the Compose and serialization compiler plugins at the same version) and NDK
@@ -20,8 +20,8 @@ Host binding generation reads ELF metadata and needs no PipeWire. `versionName` 
 `Cargo.toml`'s `version` read by Gradle, and `versionCode` is derived from it (a pre-release's
 candidate digit, 9 for a final), so a release is versioned in one place.
 
-**Every word the app shows is a resource** (`language.md`): English in `res/values/strings.xml` and
-French in `res/values-fr/strings.xml`, with `<plurals>` for a count, the launcher's name `@string/app_name`; `generateLocaleConfig` and `res/resources.properties`
+**Every word the app shows is a resource** (`language.md`): English in `res/values/strings.xml`,
+French in `res/values-fr/strings.xml` and Hebrew in `res/values-iw/strings.xml` (Android's runtime matches Hebrew by the legacy `iw`, so a `values-he` folder is never read; `generateLocaleConfig` writes `iw`, which the per-app picker lists as Hebrew), with `<plurals>` for a count, the launcher's name `@string/app_name`; `generateLocaleConfig` and `res/resources.properties`
 (`unqualifiedResLocale=en`) make the language the system's per-app setting, and `SpokenLanguages`
 tells the boundary the configuration's locales as the player opens and on every configuration change
 (`ResonateApplication.onConfigurationChanged`, once the engine is open). Composables read
@@ -32,6 +32,41 @@ app (`LibraryRepository.words`, `words()` in a composable) and, in JVM tests, `E
 (`DeletionSentences`, `SyncWords`, `TagSentences` and the rest) takes a `Words` and its tests assert the
 same English without Robolectric. `WordsTest` refuses a prose literal in any Kotlin source; `PROPER`
 names the literals that are proper names.
+
+**Text of mixed direction is said once, in `Bidi` and `SuppliedText`.** A song's title, artist and
+album, a playlist's or a device's name and any text a tag or a listener supplied is drawn through
+`SuppliedText` (`TextStyle.supplied`, Compose's `TextDirection.Content`), so it takes its direction
+and its side from its first strong letter, not from the layout's: *Three A.M.* keeps its final dot
+and a Latin title sits at the left in a Hebrew layout, as on the desktop. `Page`'s `supplied` does
+the same for a title that is a name. Words a catalog said keep the layout's direction, since a
+Hebrew sentence that opens on a Latin word would otherwise turn left to right. A line joined from
+parts (`Track.byline`, `Track.quality`, a collection's summary) goes through `Bidi.joined`, which
+puts a first-strong isolate around each part only where the line holds both scripts, so English and
+single-script lines are byte for byte as before and a figure beside its Hebrew unit stays together
+(*FLAC · 44.1 kHz · סיביות 16*); the *Audio output* page's *Current stream*, *This output takes* and
+device lines and a room response's line are joined the same way. A figure with a sign or a Latin unit
+(`signedDb`, `hertzLabel`, `qLabel`, `signed`, `kilohertz` and a range of rates, `speedReading`,
+`percentReading`, `bufferReading`, `degreesReading`, a megabyte, hertz, LUFS or BPM reading) is
+wrapped by `Bidi.leftToRight` as a whole where it is built, so `+3.0 dB`, `-15`, *70 %*, *500 ms* and
+*0.5×* never reorder beside a Hebrew word; the equaliser graph draws its labels with
+`TextStyle.leftToRight`, and the exact entry's field the same. **A sentence never writes a figure
+beside a Latin unit itself**, since Hebrew would read it unit first (*kHz 48*): it takes the whole
+reading as one argument, built in Kotlin and already isolated (`millisecondsReading`, `kibibytes`,
+`decibelsReading`, `decibelsToTenths`, `hertzReading`, `kilohertz`, `gigabytesReading`), a figure
+that is fixed included, and English and French take the same arguments; a decimal such a figure
+carries is formatted by its resource (`unit_decibels_tenths`), so French keeps its comma. A string
+of `values-iw` is worded so a Latin run is not the first thing next to a comma
+(*דגימה מחדש, ReplayGain ומניעת חיתוך*), and it carries no direction mark. `BidiTest` pins the
+helpers and refuses a `values-iw` string that writes a figure and its unit apart. `CommitSlider`'s own 4 dp track is drawn mirrored in a
+right-to-left layout, so it fills from the side its thumb starts from, loop band and all
+(`CommitSliderDirectionTest`).
+
+Organise draws the editable template with `TextStyle.leftToRight`, leaving the field's label and
+help in the layout's direction. Both paths in a proposed move use `Bidi.path`, which isolates
+the whole path left to right and bounds right-to-left components and the filename extension so
+the slashes and the extension stay in their written order. On Home a device or handoff aligns
+both lines to the side picked by the name's first strong letter, falling back to the layout's
+start for a name with no strong letter. The status or song count keeps the catalog's direction.
 
 `MainActivity` is a `ComponentActivity` that draws edge to edge and sets `ResonateApp`; it keeps
 the `MediaController` connection (made again on start where none is, or the last one failed or was
@@ -61,7 +96,13 @@ widget) carries the widget's own `WidgetPresses.PREVIOUS` or `NEXT` as the inten
 Media3 passes a next or previous key on a cold session over (its notification controller not yet
 connected) or hands it to a player holding no queue, either way skipping nothing and never reaching
 the foreground. `PlaybackService.onStartCommand` reads that action
-(`WidgetPresses.coldSkip`), adds the session to the service so its notification can take the
+(`WidgetPresses.coldSkip`), first calls `startForeground` at once (`startedInTheForeground`, a stand-in
+notification on Media3's own channel and id, so its first real notification replaces it), since the
+saved queue may take seconds to load and Android crashes a service started with
+`startForegroundService` that has not called it within ten (a skip that finds no row held and resumes
+no saved queue hands the foreground back and stops the service, `givenUpTheForeground`; Media3's
+`currentMediaItem` is not asked after the resume, since `RustMediaPlayer` builds its items off the main
+thread and a fresh resume still reads none), adds the session to the service so its notification can take the
 foreground, and under one mutex, so a second quick press neither resumes again nor is lost to the
 first's jump, resumes the saved queue the way `onPlaybackResumption` answers it (`savedQueue`, the
 same 8 s wait, its `setMediaItems` naming the held queue and so only jumping to the row), then
@@ -88,9 +129,10 @@ screen, and write the preferences only when the words or the artwork move, never
 play or a pause; a drawing that fails (a launcher refusing the views, a cover too big for memory, the
 cover decoded at most 512 px) is logged and never ends the process. No widget starts a second engine or decodes the original music file.
 
-Each APK variant owns its native build task. Release uses Cargo's release profile, including
-optimization and thin LTO, in a separate generated directory and packages ARM64 alone without
-emulator binaries; it never packages
+Each APK variant owns its native build task. `build-native.py` builds every ABI the variant packages in one `cargo build` with a `--target` per triple (each triple's linker, `CC`, `CXX` and `AR` named in one environment), so one jobserver keeps the cores busy across both graphs where two runs left them idle while one ABI's last crates compiled and linked. The debug variant builds the ABIs `debugAbis` names: the first ABI the app ships among those Android Studio passes for the device it deploys to (`android.injected.build.abi`), else `-Presonate.debugAbis` (a comma-separated list), else both, so a run from Studio or the `run-android` skill compiles one. Debug passes `--lab` to `build-native.py`, building
+`resonate-mobile` with its `lab` feature; release omits it (and `build-native.py --lab` refuses
+`--profile release`), uses Cargo's release profile, including optimization and thin LTO, in a
+separate generated directory and packages ARM64 alone without emulator binaries; it never packages
 the debug variant's native libraries. Native symbols remain until binding generation finishes;
 Android packaging strips the APK's libraries afterward. Release signing is supplied separately, with no signing
 key or password stored in the repository: the `release` signing config exists only where Gradle
@@ -107,7 +149,8 @@ The four absent `java.awt` types referenced by JNA's desktop-only helpers have e
 suppressions; no missing Android or native-boundary type is suppressed.
 Keeping only Java references is insufficient: renaming `Pointer.peer` makes JNA's `initIDs`
 fail at startup with `UnsatisfiedLinkError`, before the Rust player opens. Debug startup cannot
-verify these rules; CI checks the release APK's DEX for the kept names (`check-release.py`), and
+verify these rules; CI checks the release APK's DEX for the kept names and the absence of
+`org.resonate.android.lab`, and its native library for the absence of lab scenes (`check-release.py`), and
 release validation by hand cold-starts the signed release APK through native player initialization.
 
 The native boundary is `resonate-mobile`, shared with iOS (`mobile.md`). On Android the owned
@@ -139,8 +182,7 @@ across a Binder timeline. Art revision and cache generation refresh the session 
 Dismissing the app task pauses every zone that sounds (`pause_sounding_zones`) and stops the
 foreground service. Going Home
 keeps playback running; an active download may retain the engine but never keeps music playing
-across task dismissal. The media notification offers Close as a session command, including on
-Android 13's system controls: it stops every zone (`stop_every_zone`), abandons audio focus and
+across task dismissal. The media notification offers Close as a session command: it stops every zone (`stop_every_zone`), abandons audio focus and
 stops the started service. A stopped transport is Media3 idle and idle players show no notification, so the card
 disappears even while an Activity or another controller remains bound. Playing again restores it;
 pausing keeps the card. Stop clears pending audio-focus resumption so a later focus gain cannot
@@ -166,6 +208,16 @@ receiver and focus request are removed. Only the service's own controllers, the 
 notification and controllers the platform trusts (`ControllerInfo.isTrusted`) may connect
 (`TrustedControllers`); a controller's add, move and remove become engine queue edits
 (`QueueEdits`: an append then moves, a range as moves of the rows it passes, a removal by queue id).
+**An edit is counted from the queue as it stands when it runs and is not done until the session
+holds it** (`LibraryRepository.editQueue`, `RustMediaPlayer.queueEdited`): its rows are worked out on
+the ordered worker against a window read just before it, the window is read and published again just
+after, and the future Media3 waits on completes only once the items built from that read are the
+session's (`QueueRead.begun`, at most `QUEUE_EDIT_HEARD_WITHIN_MS`). `SimpleBasePlayer` shows its own
+placeholder while the future is open and hands a second edit indices into it, so a controller's quick
+second edit lands where it asked; an already-completed future made it fall back at once to the window
+read before the first edit, and the second was clamped against that (`PlaybackLifecycleTest`'s
+queue edits). Every queue read takes a ticket before it reads and is published only when no later
+ticket was (`publishQueue`), so the reader's slower read never puts back the queue an edit replaced.
 A headset, Bluetooth or lock-screen play reaches a service that is gone through the manifest's
 `MediaButtonReceiver`, which starts it; a `setMediaItems` that names the queue the engine already holds
 (`namesTheQueueHeld`, every item's media id in order, a served song's being its uri) only jumps to
@@ -208,8 +260,15 @@ rebuilt per controller when the mode moves). The notification shows five actions
 button pushes Close out of it (`BackgroundPlaybackTest`). That test reads the paused position only a background poll after the pause (`PAUSE_HEARD_OUT_AND_POLLED_WITHIN_MS`): a pause fades out over `FADED_OVER` on frames the graph still pulls (`audio.md`), so the heard place moves on some tens of milliseconds after the transport reads Paused, and the snapshot taken mid-fade is published as the paused one until the next poll, two seconds later in the background. Tests: `ArtworkUrisTest`, `BrowseStyleTest`. A real car or the Desktop Head Unit is not checked here.
 Audio focus loss and noisy-output events pause playback; a transient loss resumes on regaining
 focus if the engine was playing or loading, and a duck is left to the platform
-(`setWillPauseWhenDucked(false)`). The Media3 state is invalidated only when the transport, queue
-place, repeat, shuffle, volume or song moved, or the position jumped more than a second from where
+(`setWillPauseWhenDucked(false)`). **The session plays at the speed heard**: the state carries
+`PlaybackParameters` of `speed_heard`, the pitch moved with it only where the pitch follows the speed
+(`Pacing.parameters`; the zone heard elsewhere's own `speed_heard` while the session speaks for it),
+so the system extrapolates the notification's bar at 1.5× as the engine plays, and
+`COMMAND_SET_SPEED_AND_PITCH` is offered: `handleSetPlaybackParameters` sends the speed asked,
+held within the first and last of `speed_steps()` (`Pacing.asked`), to `set_speed`, and the pitch a
+controller sends is not read (the app's switch alone chooses it). The `Place` clock and
+`positionJumped` advance at the speed heard (`Pacing.reached`). The Media3 state is invalidated only when the transport, queue
+place, repeat, shuffle, volume, speed heard, pitch or song moved, or the position jumped more than a second from where
 the last snapshot and the time since put it (`positionJumped`: a seek or a restart within the song,
 which the system session would otherwise go on extrapolating past); the position is read live from
 the latest snapshot, so *previous* past 3 s restarts the song and the notification's bar moves, and its playlist is
@@ -268,7 +327,7 @@ here**, since the only formats it adds are unmixed ones and an exclusive stream 
 mode) has the surveyor offer, beside that mixer format, what the route takes unmixed, so the engine's
 plan (`prefer_bit_perfect`, `best_spec_for`) picks the song's own rate and a word that holds it whole
 (a 24-bit song in a 32-bit word is `Repacked`) where one is offered, and resamples into the mixer
-where none is: **the bit-perfect mixer** (Android 14+, USB): `OutputWatch` reads the route's
+where none is: **the bit-perfect mixer** (USB): `OutputWatch` reads the route's
 `AudioManager.getSupportedMixerAttributes` of `MIXER_BEHAVIOR_BIT_PERFECT` (`bitPerfectFormats`, PCM
 16, 32 and float, one or two channels) on every route change and hands them over with the route's
 device id (`output_offers_changed`; used only while the system default or that device is chosen);
@@ -321,6 +380,8 @@ are published from a worker through the existing stream events.
 NDK libc++ is packaged beside the Rust library. Native linking rejects undefined symbols and
 sets a 16 KB maximum page size; APK native libraries are uncompressed and aligned by AGP.
 The emulator's native playback test must load and play audio, not merely install the APK.
+
+Words a song's lyrics sing in the order typed are offered as a *Sung in N songs* chip among the search's hints (`search_sung_in`, `LibrarySearch.sung`, `mobile.md`'s *Lyrics*), which searches its `lyrics:"…"` query.
 
 With shuffle on, a song pressed in the Search tab's library results plays the whole catalog (`Playback.playFromSearch`) from that song, shuffle sent after the load (the load resumes with shuffle off) and so left on, the results themselves where the song is not in the catalog; with shuffle off the results are the queue.
 
@@ -466,7 +527,10 @@ and *Search online* open Search at its base (`Navigator.selectAtRoot`), the onli
 `SearchViewModel.search`.
 Home stays composed beside the selected root. A pushed page slides a sixth of the width and fades
 (300 ms), and the pop reverses it; the system's back swipe (`predictivePopTransitionSpec`) slides the leaving page wholly off, opaque, over the one beneath shifting a sixth of the width, since a fading or shrinking leaving page shows the page beneath through it; each page is a `Page`, a Scaffold with a large, medium or small
-flexible top bar that stays `surface` when content scrolls under it (no scrolled container colour). Above the navigation bar sit the banners and the mini-player, so they show
+flexible top bar that stays `surface` when content scrolls under it (no scrolled container colour). A title
+on a medium or large bar with no subtitle wraps to a second line rather than being cut, the bar growing
+to hold it (*Measure with a microphone* on a 360 dp phone); a small bar's and a subtitled one's stay on
+one line until the text is scaled up (`titleLinesAt`). Above the navigation bar sit the banners and the mini-player, so they show
 on every page. They overlay the pages in a transparent bottom-aligned column, so page content
 continues behind the mini-player's outer padding instead of ending at an opaque strip. The footer draws the page's `surface` behind itself, clear at its top and whole from 70 % of its height down (`GROUND_WHOLE_FROM`), so a row passing under the mini-player dissolves instead of showing as a cut sliver between it and the navigation bar. The measured
 banner and mini-player height supplies each `Page`'s bottom content inset and floating-action-button
@@ -486,7 +550,7 @@ arriving on a first scan never squeeze its buttons.
 *Library* (Music folders, Library tools, Listening statistics, Made for you, Saved for later, Manage storage), *Online &
 services* (Online features, the root's one switch; Download sources; Server, only while serving;
 Scrobbling; Spotify), *Devices* (Device sync), *Appearance* (Appearance) and *App* (Playback
-notifications, with *Allow* while refused; Check for updates, Android's alone so far; and the version, a
+notifications, with *Allow* while refused; Check for updates, Android's alone so far; Welcome tour, opening the first-launch tour again; and the version, a
 newer release told under it). Every row is an icon, its page's title and
 a one-line status, live where there is one to tell (the equaliser's *On · <curve>* or *Off*, the output
 in use, the theme and accent). Search folds accents and matches word starts across a row's title, line,
@@ -512,7 +576,37 @@ mini-player and the page beneath are never two routes with two exit animations. 
 a `surfaceContainerHighest` capsule (16 dp corners) with 48 dp artwork inset 8 dp at the start and top, its corners the capsule's less the inset so the two curves are concentric (4 dp and 36 dp in a short window), the title, artist, previous, play and next and
 a line of progress, inset like the artwork, that says *Song progress* with its percentage. `NowPlaying` wears an `ArtworkTheme`
 of the scheme of a 96-pixel sample of the cover (`rememberSeedOf`, `rememberSchemeOf`; a cover with no colour keeps the
-app's primary). **A song change never passes through the app's own colour and recomposes the player once**: a seed outlasts its cover by `SEED_OUTLASTS_ITS_COVER_MS` (600 ms), since a cover still decoding reads as none; seeds and schemes are made off the main thread and kept (`LruCache`s), and the next song's cover, seed and scheme are made ahead, so a skip wears them on its first frame; the scheme steps with the cover and the title, and the ground alone glides, three `animateColorAsState`s read only in `drawBehind` (450 ms, `GROUND_GLIDES`), since a theme animated colour by colour changes a static composition local every frame and so recomposed the whole player (`ArtworkSeedTest`). Album, artist and playlist pages, which change colour once, keep the animated theme. It shows the cover or the lyrics, and opens the queue as a sheet. Its action row is *Lyrics*, *Queue* and *Zones* (the shown zone's name where there are several), each measured at its natural button width (`PlayerActions`), so a row that fits never cuts a label and one that does not wraps; proportional weights based on separately measured text can shrink a button below its content width and ellipsize Queue; the sleep timer is *Sleep timer* in the player's song sheet (`Sheets.sleeping`) and its chip shows in the row only while a timer runs. The title opens the album and the artist the artist; sliders draw a 4 dp track (`CommitSlider`'s `trackHeight`). The cover's gradient strength is *Player background* in Settings › Appearance (`backgroundStrength`, 0.7 by default, kept in the `appearance` preferences); at 0 the player has no coloured background, and with *Pitch black* it is black. *Now Playing intensity* (`nowPlayingIntensity`, 0.5 by default, `now-playing-intensity` in the same preferences, the slider under it with *Reset to default*) darkens or enriches that colour as iOS's does (`PlayerTone.top`, in HCT: at 0.5 the colour as it was, below it the tone dimmed by up to half in the dark theme and a quarter in the light and the chroma down to 0.6, above it the tone up 12 % to at most 95 and the chroma up 50 %), applied to the gradient's top before the strength sets its alpha (`PlayerToneTest`).
+app's primary). **A song change never passes through the app's own colour and recomposes the player once**: a seed outlasts its cover by `SEED_OUTLASTS_ITS_COVER_MS` (600 ms), since a cover still decoding reads as none; seeds and schemes are made off the main thread and kept (`LruCache`s), and the next song's cover, seed and scheme are made ahead, so a skip wears them on its first frame; the scheme steps with the cover and the title, and the ground alone glides, three `animateColorAsState`s read only in `drawBehind` (450 ms, `GROUND_GLIDES`), since a theme animated colour by colour changes a static composition local every frame and so recomposed the whole player (`ArtworkSeedTest`). Album, artist and playlist pages, which change colour once, keep the animated theme. It shows the cover or the lyrics, and opens the queue as a sheet. Its action row is *Lyrics*, *Queue*, *Zones* (the shown zone's name where there are several), the speed (its reading, *1×* or *1.5×*, checked away from 1×) and *Bookmarks* (the loop's span, *0:12–0:30*, checked while one is held), each measured at its natural button width (`PlayerActions`), so a row that fits never cuts a label and one that does not wraps; proportional weights based on separately measured text can shrink a button below its content width and ellipsize Queue; the sleep timer is *Sleep timer* in the player's song sheet (`Sheets.sleeping`) and its chip shows in the row only while a timer runs. **The speed opens `SpeedSheet`** (`mobile.md`'s
+*Zones*): the nine `speed_steps()` as a choice of one, each read as `Pacing.figure` writes it in the
+listener's locale (*0,75×* in French), then *Pitch follows the speed*, a switch; a choice goes to the
+zone shown (`set_speed`, `set_pitch_follows_speed`) and the sheet stays open. Where `Snapshot.speed_held`
+names a `SpeedHold` the sheet says why above the choices (`Pacing.heldBy`: a listening party, a
+listening test, an output that plays the song at its own speed) and the button speaks it, and a choice
+made then is kept for after (`PacingTest`). **Bookmarks opens `MarksSheet`, the loop and the song's
+bookmarks** (`mobile.md`'s *An A-B loop and the places kept in a song*): *Loop from here* and *Loop to
+here* send `set_loop_start` and `set_loop_end` with no moment, so the ends land where the zone is heard
+rather than where the last poll drew it; while a loop is held the sheet reads it (`Looping.reading`),
+offers each end a little earlier or later (`nudge_loop`, B's only once set) and *Clear the loop*.
+*Bookmark this moment* is `bookmark_here()` (off for a song played in place, which says it keeps
+none); each bookmark is its time, or *1:23 · Chorus* once named (`Looping.named`), a press seeking to
+it (`jump_to_bookmark`) and its menu offering *Name* (`NameBookmarkDialog`, a blank name clearing it
+back to the time alone, `Looping.nameKept`) and *Forget*; the list is read again after each change.
+**The seek bar draws the loop**: `CommitSlider`'s `band` (`Looping.band`, A and B as shares of the
+length) lays a `tertiary` band over the 4 dp track, `LOOP_BAND_SEEN_THROUGH` opaque so the played
+part shows through, with an edge (`LOOP_EDGE`) at each end set (`LoopingTest`). **The signal path
+is the chip between the times** (`ScrubberTimes`): while `Snapshot.signal_path` names one it reads the
+source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz · 16 bit · Bit-perfect*), wears the
+route's icon (`SignalWords.icon`: phone, headphones, USB, Bluetooth, HDMI, car, renderer, Cast) and
+says the route too to TalkBack (`SignalWords.described`); a press opens `SignalPathSheet`, which reads
+the same flow so it moves while open: *Source* (codec, rate, depth, channels), *Processing* (each
+stage in the chain's order, a resample or remix saying what it went from and to (a remix through a
+fold naming the fold between, *stereo to mono to stereo*, `signal_from_through_to`) and a dither or
+rounding the depth it went to, or *Nothing is done to the signal*), *Output* (the route's name under
+its kind where the two differ, `SignalWords.kindAbove`, the negotiated format, the Oboe path in the
+output settings' words where it passes the mixer by, `SignalWords.way` and `outputPathWords`, since a
+mixed path is the mode already, and the mode with a sentence of what it means). With no path (nothing open yet) the chip is the song's
+`Track.quality` and opens nothing. Its words are the `signal_*` resources
+(`SignalWordsTest`). The title opens the album and the artist the artist; sliders draw a 4 dp track (`CommitSlider`'s `trackHeight`). The cover's gradient strength is *Player background* in Settings › Appearance (`backgroundStrength`, 0.7 by default, kept in the `appearance` preferences); at 0 the player has no coloured background, and with *Pitch black* it is black. *Now Playing intensity* (`nowPlayingIntensity`, 0.5 by default, `now-playing-intensity` in the same preferences, the slider under it with *Reset to default*) darkens or enriches that colour as iOS's does (`PlayerTone.top`, in HCT: at 0.5 the colour as it was, below it the tone dimmed by up to half in the dark theme and a quarter in the light and the chroma down to 0.6, above it the tone up 12 % to at most 95 and the chroma up 50 %), applied to the gradient's top before the strength sets its alpha (`PlayerToneTest`).
 Album, artist and playlist pages wear the same theme from their first cover.
 
 **Zones are the player's *Zones* sheet** (`ZonesSheet`, `PlayerZones`, `ZonePlan`; `mobile.md`'s
@@ -584,13 +678,17 @@ shows the engine's order), sent as `queueLanding(from, to)` since the engine's
 `move_in_queue` counts the landing row before the move, so a downward drag adds one and the end is
 the queue's length. *Save queue as playlist* and *Clear* sit in its header; *Clear* asks first (history and up next go, the playing song stays), and a swipe the engine refuses puts its row back after `UNREMOVED_AFTER_MS`, as a playlist row does.
 
-**Home opens with six browse shortcuts under the greeting**, shared with the empty Search page
-(`BrowseShortcuts`): *Favourites*, *Recently added*, *Most played*, *Never heard*, *High resolution*
-and *Saved for later*. They open their own collections and are available even before any songs
-have been added or played. The grid uses two columns on a phone, three when there is room and one
-past a font scale of 1.3 so labels can wrap.
+**Home opens with six browse tiles under the greeting** (`BrowseTiles`): *Favourites*, *Recently
+added*, *Most played*, *Never heard*, *High resolution* and *Saved for later*, the same six the empty
+Search page offers as compact shortcuts (`BrowseShortcuts`). Each is a `CoverTile`, the shape of
+iOS's *Jump back in* tile and Android's own: a square flush to the tile's leading edge, the title on
+two lines beside it, `surfaceContainerHigh` at the medium (12 dp) corner, the square here a generated
+`SymbolArt` (the symbol in `primary`, four tenths of the side, on `surfaceContainerHighest`, iOS's
+`ShelfTile`), which the *Favourites* tile of *Jump back in* wears too. They open their own
+collections and are available even before any songs have been added or played. The grid is two
+across on a phone, three from 600 dp and one past a font scale of 1.3 so labels can wrap.
 
-**Below the shortcuts, Home is the listening feed in iOS's order** (`HomeScreen`, `HomeShelves.kt`, `HomeFeed`, `JumpBackIn.kt`, `ListeningGlance.kt`, `ListeningGlanceCard.kt`; `ios.md`): *Jump back in*, *Made for you*, *Recently added*, *Artists you play*, *Your playlists*, *Your listening*, *Your devices* and *Listen together*, with *Recently added* before *Made for you* while *Jump back in* has no tiles; an empty catalog shows *Welcome* (`WelcomeWords`, the words and buttons without their own scroll, so they sit in the feed's `LazyColumn`), then the playlists if any, the devices and the party. A pull rescans, loads the playlists and reads the feed afresh (`HomeViewModel.pull`, `PullToRefreshBox`). **Jump back in** is the albums of the last `SONGS_READ` (100) songs heard (`JumpBackIn.heardLately` over the default filter), each album once at its latest song, keyed by `album_key` and cut to `ALBUMS_KEPT` (8) (`JumpBackIn.albums`); a *Favourites* tile takes the last place while any song is a favourite, and the section is hidden under `FEWEST_SHOWN` (2) tiles (`JumpBackIn.shown`). The grid is two across and six tiles on a phone, four and eight on a wide window, one and four past a font scale of 1.3 (`JumpBackGrid`); a tile is the cover flush to its leading edge and the title on `surfaceContainerHigh`, heard by TalkBack as the album and its artist. **Made for you** is `HomeFeed.mixes` as `CoverCard`s with *Play* on the cover (`PlayOnCover`, *Play <name>*), its *See all* `Screen.Suggestions`; **Recently added** a snapping row of large album cards (the edge 200 dp scaled by the font, at most 260 dp), each with its *Play*, and a row shown from its start stays at its start when an album arrives at its head, as every `Shelf` does (`rememberRowHeldAtItsHead`, `ShelfHeadTest`), where a row keyed by item would hold on the item it showed and leave the new one off its leading edge; **Artists you play** the most played artists with their play count. **See all opens the Library on its shelf and order** (`LibraryOpening`, `LibraryShelf`, `showLibrary`): *Recently added* the Albums by recently added, *Artists you play* the Artists by most played, *Your playlists* the Playlists, as a shared playlist's invitation arriving does; `LibraryFeatures.libraryOpening` carries it and the Library screen takes it once (`LibraryOpeningTest`). **Your listening is a glance** (`ListeningGlance`, `ListeningTrend`, iOS's port through the `Words` seam): the last seven days' time with its pace a day and the trend on the week before, a chart of the seven days ending today (today in `primary`, a dashed average line), and the facts (a run of days, the weekday heard most, all time, songs heard); a listener away this week reads all time and when they last heard, with no chart; it opens Statistics, and its words are made at composition from the raw `ListeningGlance.Heard`, so a new language reaches them. **Your devices** lists the paired devices this phone may drive (`mayDrive`), each opening `Screen.SyncDevice` (`SyncDeviceScreen`, the zones of that device alone), then *Remote control* (`Screen.Sync`) and the handoffs (`HandoffRow`, shared with the queue sheet); **Listen together** opens the party. **The feed is one process-lived read** (`HomeFeed`, `LibraryFeatures.home`), keyed by `HomeMoment` (the catalog revision and the local day): its three parts (the shelves, the suggestions, the listening) are read concurrently on the IO dispatcher, each `StateFlow` set only when its value moved, one read at a time (an ask meanwhile is owed once and awaited), and the moment kept only when all three succeed, so a failed part is read again. It is asked on resume, on every `catalogChanges` (which a counted play moves), when the player collapses over Home and by the pull; Home no longer reads `statistics` for itself (`JumpBackInTest`, `HomeMomentTest`, `ListeningGlanceTest`).
+**Below the shortcuts, Home is the listening feed in iOS's order** (`HomeScreen`, `HomeShelves.kt`, `HomeFeed`, `JumpBackIn.kt`, `ListeningGlance.kt`, `ListeningGlanceCard.kt`; `ios.md`): *Jump back in*, *Made for you*, *Recently added*, *Artists you play*, *Your playlists*, *Your listening*, *Your devices* and *Listen together*, with *Recently added* before *Made for you* while *Jump back in* has no tiles; an empty catalog shows *Welcome* (`WelcomeWords`, the words and buttons without their own scroll, so they sit in the feed's `LazyColumn`), then the playlists if any, the devices and the party. A pull rescans, loads the playlists and reads the feed afresh (`HomeViewModel.pull`, `PullToRefreshBox`). **Jump back in** is the albums of the last `SONGS_READ` (100) songs heard (`JumpBackIn.heardLately` over the default filter), each album once at its latest song, keyed by `album_key` and cut to `ALBUMS_KEPT` (8) (`JumpBackIn.albums`); a *Favourites* tile takes the last place while any song is a favourite, and the section is hidden under `FEWEST_SHOWN` (2) tiles (`JumpBackIn.shown`). The grid is two across and six tiles on a phone, four and eight on a wide window, one and four past a font scale of 1.3 (`JumpBackGrid`); a tile is a `CoverTile` (above), the album's cover in its square, heard by TalkBack as the album and its artist (`CoverTile`'s `spoken`). **Made for you** is `HomeFeed.mixes` as `CoverCard`s with *Play* on the cover (`PlayOnCover`, *Play <name>*), its *See all* `Screen.Suggestions`; **Recently added** a snapping row of large album cards (the edge 200 dp scaled by the font, at most 260 dp), each with its *Play*, and a row shown from its start stays at its start when an album arrives at its head, as every `Shelf` does (`rememberRowHeldAtItsHead`, `ShelfHeadTest`), where a row keyed by item would hold on the item it showed and leave the new one off its leading edge; **Artists you play** the most played artists with their play count. **See all opens the Library on its shelf and order** (`LibraryOpening`, `LibraryShelf`, `showLibrary`): *Recently added* the Albums by recently added, *Artists you play* the Artists by most played, *Your playlists* the Playlists, as a shared playlist's invitation arriving does; `LibraryFeatures.libraryOpening` carries it and the Library screen takes it once (`LibraryOpeningTest`). **Your listening is a glance** (`ListeningGlance`, `ListeningTrend`, iOS's port through the `Words` seam): the last seven days' time with its pace a day and the trend on the week before, a chart of the seven days ending today (today in `primary`, a dashed average line), and the facts (a run of days, the weekday heard most, all time, songs heard); a listener away this week reads all time and when they last heard, with no chart; it opens Statistics, and its words are made at composition from the raw `ListeningGlance.Heard`, so a new language reaches them. **Your devices** lists the paired devices this phone may drive (`mayDrive`), each opening `Screen.SyncDevice` (`SyncDeviceScreen`, the zones of that device alone), then *Remote control* (`Screen.Sync`) and the handoffs (`HandoffRow`, shared with the queue sheet); **Listen together** opens the party. **The feed is one process-lived read** (`HomeFeed`, `LibraryFeatures.home`), keyed by `HomeMoment` (the catalog revision and the local day): its three parts (the shelves, the suggestions, the listening) are read concurrently on the IO dispatcher, each `StateFlow` set only when its value moved, one read at a time (an ask meanwhile is owed once and awaited), and the moment kept only when all three succeed, so a failed part is read again. It is asked on resume, on every `catalogChanges` (which a counted play moves), when the player collapses over Home and by the pull; Home no longer reads `statistics` for itself (`JumpBackInTest`, `HomeMomentTest`, `ListeningGlanceTest`).
 
 **Library** is a pager of Songs, Albums, Artists and Playlists under a tab row (scrollable past a
 font scale of 1.3), *New playlist* a floating `+` on Playlists, named so to TalkBack (the heading carries no second one), **Playlists** opening on two `Shortcut` tiles, *Favourites* and *Party* (stacked above a font scale of 1.3, `ShortcutPair`), then *Your playlists* with *Paste a link* and a grid of `PlaylistCard`s as wide as Albums' (a shared, followed or saved-search list says so before its count; none is *No playlists yet* over the button), Songs opening on full-width *Play* and *Shuffle* with the count at the start and sort and filters at the end of one row, as Albums and Artists put their sort, the active filters on a row beneath, *More* the folder, rescan and
@@ -631,7 +729,7 @@ bytes' hash or by the release group, so a sleeve scrolled back into view is neit
 again.
 
 **Collection pages** (album, artist, playlist, mix, favourites) share cover-led headers with the song
-count and length and Play and Shuffle. Albums keep disc and track order (`album_tracks`); an artist
+count and length and Play and Shuffle. A mix's or suggested list's *Include suggestions* (`ExploreMixToggle`, while Explore is on) is one row in the header under Play and Shuffle (`CollectionHeader`'s `below`), as wide as they are: the Explore mark, the words with the feed's state as their second line (offline, finding, failed with *Retry*, no service, nothing found) and a switch, on `surfaceContainerHigh` at the large corner, toggled as one `Role.Switch` target; never a chip centred over empty sides or a note on a line of its own. Albums keep disc and track order (`album_tracks`); an artist
 page lists their albums and songs, its profile read by its own `ArtistViewModel` (never the shared
 `LibraryFeatures.artist` that Details reads, so another artist's page cannot lend it theirs) and each link
 listed once, its album cards saying the year alone, since the page names the artist. **What the artist's discography holds that the library lacks follows, greyed** (`mobile.md`'s *The releases and songs an artist lacks*): `ArtistViewModel` asks `learn_artist_discography` and then `learn_artist_songs` until it answers 0, then `learn_artist_covers` the same way, reading the page again (`Retry`) after each batch, and the page follows the albums with *Not in your library · N releases* (`UnheldReleaseCard`, the release's sleeve (`unheldReleaseCover`, read when `ReleaseNotHeld.covered`) at half strength, a placeholder until it arrives or where none was found; a press opens `UnheldReleaseSheet`, which reads the release's songs and offers *Download N songs*, *Save N songs for later* and a row for each) and the songs with *Not in your library · N songs* (`NotHeldSongRow`, the first twenty and *Show all*, each a press to download through `Downloads.request`, its *More* the online song sheet). Play, Shuffle, the summary and the selection read the songs held alone; offline the lists kept are drawn and nothing is asked (`firstOf`, `releaseLine`). An album's rows are a tracklist:
@@ -673,6 +771,15 @@ full size and ink, the rest 0.94 scale at 38 % alpha with the distant ones blurr
 each line's words by their UTF-16 ranges, the edges faded. A drag pauses following for five seconds
 and offers *Follow lyrics*; tapping a timed line seeks. Blur is dropped where animations are off
 (`ANIMATOR_DURATION_SCALE` zero) or TalkBack is exploring (`rememberCalm`). A pane with no lyrics scrolls its empty state (`NoLyrics`), since large text makes it taller than the room above the controls and an unscrolled column squeezes its last child, the button; `EmptyState` itself cannot scroll, as many callers put it in a `LazyColumn` item.
+
+**The player's lyrics pane carries the *Sing along* switch** (`SingAlongSwitch`, `SingAlong.kt`, under
+the lyric lines in `LyricsPane`): a row with a Material switch, toggled as one `Role.Switch` target.
+The wired pane reads the shown zone's `sing_along` from the snapshot (`singingAlong`, through
+`snapshotPart`) and `ModelLyricsPresses` presses `setSingAlong` through `LibraryRepository.request`,
+so the switch shows what the engine published. A refusal (`SingAlongRefusal`, worded by `words` into `sing_along_mono`,
+`sing_along_surround`, `sing_along_not_stereo` and `sing_along_untouched`) is said beneath it while the
+switch stays pressable, so a choice made on a mono song can still be turned off
+(`SingAlongWordsTest`). The choice is kept per zone by the boundary (`mobile.md`'s *Lyrics*).
 
 **The equaliser is one page, the curve drawn and shaped where it is drawn, the phones' shared page**
 (`EqualiserScreen`, `eq.md`'s *The phones*): the boundary's parametric curve, any number of bands up to
@@ -772,8 +879,15 @@ a headset on either profile is one route), usb or hdmi, and `which` is the Bluet
 product name (a USB card number moves between plugs; neither needs a permission). The name shown is
 the output page's title (`outputName`). `OutputWatch` (started by `LibraryFeatures.initialize`, stopped
 by `stop`) registers an `AudioDeviceCallback` and is told the stream's device every tick; each change
-reaches `LibraryRepository.outputRouteChanged` on the ordered worker, which sends the bound curve, else
-the shared one, where it differs from the one playing (`followRoute`), writing nothing.
+reaches `LibraryRepository.outputRouteChanged` on the ordered worker, which reads the stored
+preferences with the bound curve, else the shared one, has `worn_output_setup` lay the route's chosen
+setup over them (`mobile.md`'s *Setups of an output*) and sends them where they differ from what
+plays (`followRoute`), writing nothing; the setup's room reaches `RoomCorrectionState` through
+`LibraryRepository.roomWorn`, applied without touching the stored switch. Each change also describes
+every output to the boundary (`outputDevices`: the device id, its `RouteKind` by `routeKindOf`, its
+`outputName`, and whether `getAudioDevicesForAttributes` names it for music;
+`LibraryRepository.describeOutputDevices`), which is how the signal path names the route
+(`mobile.md`'s *The signal path*, `OutputRoutesTest`).
 `PlaybackPreferencesStore` keeps a bound curve in `playback` beside the shared one:
 `equaliser-curve-for.<id>` (EqualizerAPO text), `equaliser-curve-name-for.<id>` and
 `equaliser-route-names.<id>`. While the output in use is bound every edit (graph, band card, AutoEq,
@@ -783,7 +897,22 @@ on the equaliser page binds the curve playing to that output or unbinds it, fall
 curve at once; *Curves for other outputs* (`OutputCurvesScreen`, a Corrections row shown only while
 another output keeps one) lists the rest, each *Forget* confirmed and told in a notice (Android's idiom, where iOS offers Undo). The equaliser switch and
 room correction stay one for every output, as on the desktop and iOS
-(`OutputRoutesTest`, `OutputCurvesTest`, `PlaybackPreferencesTest`).
+(`OutputRoutesTest`, `OutputCurvesTest`, `PlaybackPreferencesTest`), but for a named setup.
+
+**Setups of the output in use are chosen on the output page** (`OutputScreen`, *Setups of <output>*):
+*Standard* and each named setup as radios, a name field, *Save as a new setup* (what plays now, room
+correction's switch included), *Rename* and *Remove* (confirmed) for the chosen one. While a named
+setup is chosen, `updatePreferences` keeps the change in it (`keep_in_output_setup`) and writes the
+store `standard_beside_a_setup`, so the standard choices stay as they were; room correction turned
+on or off is kept in the setup too (`roomKeptInSetup`). A setup's name is the listener's own text, so
+its row draws it through `SuppliedText` (`RadioRow`'s `titleSupplied`, full width so a Latin name sits at
+the left in a Hebrew layout). Created, chosen, renamed, removed and kept over a restart on the emulator
+(English, Hebrew, dark and at font scale 2).
+
+**The channels asked of the output sit under the song rate switch** (`OutputScreen`, *Channels*: *The file's
+own channels*, *Fold to stereo*, *Fold to mono*, `channelFoldChoices`), stored as `channel-fold` in
+`playback` and changed through `updatePreferences`, so with a named setup chosen the choice is kept
+in that setup and switching setups sends it (`mobile.md`'s *Playback behaviour*).
 
 **A measurement of the listener's own is fitted on *Measure with a microphone*** (`MeasurementScreen`,
 its own `MeasurementViewModel`, `MeasurementAim.kt`): *Fit toward* is a row opening a `ChoiceDialog`
@@ -925,12 +1054,18 @@ from a queue row's *More* button, *Remove from queue* by `queueId`; the swipe st
 
 **A playlist is a list or a saved search, as on the desktop** (`saved_searches.rs`). A saved search
 is a `playlists` row with a `playlist_queries` row beside it, holding no `playlist_rows`; the boundary's
-`SavedSearch` is its text (blank asks every song), a `SearchOrder` (the desktop's ten `SortOrder`s),
+`SavedSearch` is its text (blank asks every song), a `SearchOrder` (every `SortOrder` the desktop offers, `InTune` among them, but for `SortOrder::Album`, the albums' names A to Z, which reads as `Album`; a later build's order
+reads as `Relevance`, and both ride their code in `kept_order`, which `SavedSearch::query` writes back unless the editor clears it by
+choosing an order: `a_later_order_survives_a_revision_in_which_the_listener_chose_no_other`,
+`an_order_the_listener_chooses_replaces_a_later_one`),
 `descending` and an optional row cap, and `MusicPlaylist.search` carries it (`None` for a list). It is
 read when asked, never stored as rows: `playlist_tracks`, `export_playlist` and the listing's `songs`
 and `covers` run it through the search index (`Searching::saved`: the grammar's every clause, then
 `SortOrder::Relevance` ranks as `search_library` does where the text has lone words and is the album
-order otherwise, the other orders read the index's columns with the desktop's tie on the title, the
+order otherwise, `SortOrder::InTune` compares each row's studied key and tempo with the search's own
+seed through `Tuning::nearer`, then the most played, then the album order, as the desktop does
+(`a_saved_search_in_tune_puts_the_same_key_first_then_its_neighbours_then_by_tempo`), the other
+orders read the index's columns with the desktop's tie on the title, the
 reading reverses, the cap cuts), so it answers differently once the catalog or the clock moves; a
 page's `queue_id` is the row's place in the answer. `save_search(name, search)` makes one (one undo
 step) and `revise_search(id, revision, name, search)` rewrites its name, text, order, direction and cap
@@ -946,9 +1081,10 @@ a cap of 0 is no cap, since a search asking no row would only be empty
 `a_saved_search_refuses_list_edits_and_is_renamed_deleted_and_restored_whole`).
 `search_order_reads_descending(order)` is the desktop's `SortOrder::reads`. Android saves a search from
 Search's Songs scope (*Save as playlist*) in `SavedSearchDialog`: a name, the search text, an order
-menu of the ten `SearchOrder`s (choosing one takes `search_order_reads_descending`), a *Descending*
+menu of every `SearchOrder` (choosing one takes `search_order_reads_descending`), a *Descending*
 switch and a *Limit* (`SavedSearchDraft`: blank for every row, else a whole number above zero, which
-`capped` holds); its playlist page shows *Saved search*, the text and the order, direction and cap
+`capped` holds; a search holding a `keptOrder` shows *Kept: an order this version does not offer* in the menu
+and in `SavedSearch.reading`, and `ordered` clears it); its playlist page shows *Saved search*, the text and the order, direction and cap
 (`SavedSearch.reading`), plain rows without swipe, handle or *Add songs*, and its menu offers *Edit
 search* (the same dialog, `revise_search`) beside rename, undo and delete; the *Add to playlist*
 picker lists lists alone (`SavedSearchDraftTest`).
@@ -987,7 +1123,7 @@ refresh per playlist at a time (`claimRefresh`), reads the playlists and the ope
 when something moved and says it (`LinkedPlaylistWords.refreshed`: added, taken out, saved for later).
 While the Activity is visible and online is on, `keepLinkedPlaylistsInStep` looks a minute after
 start and then every ten minutes at `playlists_due_a_refresh` (six hours since the last read) and
-refreshes each; a quiet refresh says nothing, a moved one is a finding (`tellFinding`), and a failure
+refreshes each, resting without a timer whenever the app leaves the foreground or goes offline; a quiet refresh says nothing, a moved one is a finding (`tellFinding`), and a failure
 is said once per distinct message (`LinkedPlaylistWordsTest`).
 **A public profile is followed the same way** (`profile_links.rs`). Where `profile_link_service` names
 the pasted text's service (a Deezer profile), Search shows a profile card in place of the empty
@@ -1041,6 +1177,12 @@ summary studies are persisted. A `Watch` cancels decoding. The live visualizer s
 engine tap only while visible and samples on a worker; it never involves Kotlin in the callback.
 The inspector probes the original document and displays both technical and tagged metadata; each
 Details page reads its own (`InspectorState`), offering *Try again* where the file could not be read.
+**The feel is said where it is known**: Details puts a *Feel* section after *Audio*
+(`feelDetails`: *126 BPM*, *A minor · 8A, 70% sure*, *6 out of 10*) and the analysis pane a *Feel*
+grid after *Levels* (`feelMetrics`, the key's Camelot form and certainty under its name), each row
+only for a figure heard and the section only where one was (`SongFeel.isHeard`), never a blank row
+(`aSongsFeelIsSaidAsItsTempoKeyAndEnergy`, `theAnalysisSaysTheFeelItMeasuredWithWhatEachFigureMeans`,
+`aFeelNeverMeasuredOrNeverHeardSaysNothing`).
 The analysis pane shows the pass running only for the song it was started on (`analysisTrack`), and
 the lyrics view keeps the sheet it was given for its song, asking again only where the shared sheet
 moved to another song before it saw one. **A lookup that throws is not asked again by itself**:
@@ -1362,7 +1504,9 @@ lyrics), then favourites, then play count, then folded title and id. Exports:
 full `track_count`, the albums and artists holding them with those named by the words first, the
 *Reads* chips, completions from `Spellings::completing`, and `did_you_mean` only where nothing
 matched), and `search_tracks(text, offset, limit)` the same ranking a page at a time (Search's *Show more* in the Songs scope reads the next 500 and lights them); `highlights(query, text, column)` is `Search::lit` in UTF-16 code units, as Swift and
-Kotlin index. `albums(order)`/`artists(order)` (`CollectionOrder`: alphabetical, artist, year newest
+Kotlin index. A completion chip takes at most the search row's width inside its gutters, with a
+single line ellipsised at that width. The row scrolls to the remaining chips and each chip submits
+its whole completion. `albums(order)`/`artists(order)` (`CollectionOrder`: alphabetical, artist, year newest
 first, recently added, plays) group in Rust: an album by folded title plus folded album artist,
 else artist (an empty album title is no album), and then, as the desktop's `grouping_keys` gather,
 keys meeting in a release id, or in one title and one sleeve (`sleeve_of`: the document's folder
@@ -1377,7 +1521,8 @@ the same key for one song (`None` without an album), so a song's page needs no l
 `albums_by(name)` lists an artist's albums, newest first, and `most_played_by(name, limit)` its
 songs by counted plays; `pictured_by(filter)` answers the
 artwork songs of up to four pictured albums the filter's rows fall on, first rows first; an artist by folded name, holding every song whose
-artist or album artist folds to it. `artist_tracks("")` is the songs naming no artist alone, the
+artist or album artist folds to it or credits it as a collaboration (`KnownArtists::credited`, as
+the desktop splits one: `library.md`). `artist_tracks("")` is the songs naming no artist alone, the
 *Unknown artist* group, never every song lacking an album artist. `filtered_tracks` reads the same
 index: its text is the grammar, its album, artist and genre compare folded, and a page costs a sort
 of the matches rather than an `OFFSET` walk.
@@ -1453,11 +1598,20 @@ the doubled wait its misses earned.
 
 **The pass studies and recognises beside it** when it is given an AcoustID key
 (`EnrichmentOptions::acoustid_key`, the key both phones keep encrypted and read at each start; a blank key
-studies, measures bands and recognises nothing, so a phone with no key never decodes its library in the background, and
+studies, measures bands, feels and recognises nothing, so a phone with no key never decodes its library in the background, and
 saving a key starts a pass). `resonate-study` is one thread (the desktop's pool is half the cores; a phone
 keeps one) over `tracks_to_hear`: visible documents with no `studies.agreement`, and those studied under this
 `JUDGED_UNDER` keeping a print with no `recognised` (every visible one under
-`refresh`), cut to `at_most`, downloads first and then in id order. A song whose study keeps a print
+`refresh`), cut to `at_most`, downloads first and then in id order. Before them it measures the
+bands of a study kept without them (`measure_the_unmeasured`, `eq.md`) and then the tempo, key and
+energy of one kept unfelt (`feel_the_unfelt` over `Catalog::feel_to_measure`: every visible document
+whose study was felt under no `FELT_UNDER` or another, cut to `at_most`), one `resonate_analysis::feel`
+decode each, stopped as a study is; a file that will not decode is noted in `unstudied` as a failed
+study is, and one out of reach is left owed. The feel kept is read at once by search, smart playlists,
+the mixes and the details (`mobile.md`)
+(`a_study_kept_before_the_feel_is_felt_alone_by_the_pass_and_searched_at_once`,
+`a_pass_without_a_recognition_key_leaves_an_unfelt_study_unfelt`,
+`a_feel_that_cannot_be_measured_is_skipped_until_refresh_and_a_stopped_one_keeps_nothing`). A song whose study keeps a print
 (`kept_print`, its own or one landed from another device) is not decoded again; any other is studied by `resonate_analysis::study` (one decode, the
 levels, verdict and print, stopped within a decode by `stop_enrichment` through `Hearing`, on the background crew unless `EnrichmentOptions::hurried` asks otherwise, `analysis.md`), kept with its print through
 `keep_studied`. The print is then asked of `AcoustId` over the pass's yielding client through
@@ -1703,6 +1857,8 @@ document the catalog does not hold, publishing one it does, since an indexed son
 `unfinished-sync-landing` is settled the same way (`DownloadPlanTest`). *Remember this folder* in the chooser keeps a folder
 (`download-folder`), after which a download goes straight there; **Saved for later** offers *Download N missing
 songs* and *Download saved songs automatically* (on unless switched off, `download-wants-automatically`).
+A saved song row measures the duration beside the options button before laying out the artist and
+album, which share one ellipsized line.
 Automatic asking runs only while the Activity is visible, online is on and the network unmetered,
 a provider is set up and the remembered folder is readable and writable: it waits for
 `next_wanted_due` (30 s at least, 30 min at most), asks `poll_wanted_due`, and enqueues what is not already
@@ -1788,6 +1944,26 @@ dismisses that version for good (`update-dismissed`), and a later version is tol
 (`NewerReleases.shown`, `newerReleasesAreLookedForUnlessTurnedOff`). Turning the switch off hides
 the row and asks nothing more. iOS reaches the same call and shows nothing yet.
 
+### New releases
+
+**The phone looks for what the held artists have newly released** (`NewReleases.kt`, over
+`mobile.md`'s *New releases*). `NewReleasesLook`, begun with the rest of `LibraryFeatures` once the
+engine opens, rests without a timer whenever the look is off, offline or in the background, and
+while `NewReleases.mayLook` holds waits `FIRST_LOOK_MS` (two minutes) for its first look and then
+`LOOKED_AT_EVERY_MS` (an hour) from the last (`NewReleases.waitUntil`), calling
+`look_for_new_releases` until it answers a `stopped` (`NewReleases.goesOn`), each call holding the
+engine only for itself. After a look it reads `new_releases_untold`, raises one notification a
+release on the `new-releases` channel (*New from* the artist, the title, kind and day; tagged by
+the release group, so wanting or dismissing it takes the notification down), or one in-app notice
+counting them where notifications are not allowed, and marks them told. The switch is Library
+tools' *Look for new releases* (`setting-new-releases`, the `new-releases` preference, on by
+default, beside the metered lookup switch and off with online). Home draws what stands as *New
+releases* below *Artists you play* (`NewReleasesShelf.kt`): each a not-held cover card (the sleeve
+dimmed, `NOT_HELD_COVER_ALPHA`) with the artist, kind and day under the title (`NewReleases.detailLinesAt`: three lines at every text size, so the day is never the part cut off), a close mark
+dismissing it, a download mark wanting it (the wants are read again and the download queue told,
+with the *Saved N recordings for later* notice), and the card opening the artist's page
+(`NewReleasesTest`).
+
 ## Services played in place
 
 **The Server page browses and plays every service that plays in place** (Subsonic, Jellyfin or Emby, TIDAL,
@@ -1834,7 +2010,12 @@ the placeholder) drawn by `Artwork`, `WideArtwork` and Now Playing through `reme
 session's thumbnail is the same bitmap (`artworkBitmap`), so the media notification, the lock
 screen, the mini-player and the widgets show it. A served row's song sheet offers only the player's
 own entries and *Remove from queue*; the player's lyrics button, favourite heart and the title links
-are off; *Save queue as playlist* leaves served rows out (`ServedTest`, `ServerWordsTest`). **A served
+are off; *Save queue as playlist* leaves served rows out (`ServedTest`, `ServerWordsTest`). **A party's streamed row is id 0 with a `party:<row>.<extension>` uri**, told by `Track.streamed`; it is keyed
+like a served row (`pictureKey`, `rowKey`) and its cover is `Served.bitmap` too, asked through
+`streamed_cover` and keyed by the uri and `Track.artRevision` (the party), a failure not
+remembered since the head may not have arrived. Its lyrics pane runs on `Track.lyricsKey` (the
+boundary's `StreamedKey`), which `Place.track`, `rememberLyricsState` and `LyricLines` use in
+place of the id (`ServedTest`). **A served
 song is counted and starred** (`mobile.md`): its listens are in the statistics with no change here, and
 a song row whose `ServedSong.favourite` is not null draws `ServedStar`, a star toggled at once and put
 back with the notice if `favour_served_song` fails (`ServerActions.favour`); Now Playing's heart is on
@@ -1906,8 +2087,9 @@ within 2 s, the desktop rule; the lookup reads an in-memory index rebuilt whenev
 revision moves. That revision is an update hook over `documents`, `playlists`, `playlist_rows`,
 `playlist_queries`, `received` and inserted or deleted `listens`. **The phones keep saved queries**
 (`keeps_queries`): `DocumentCatalog::playlists` lists only the playlists with no `playlist_queries`
-row and `queries` the rest, `write_query` refuses a sort or reading code `SortOrder::coded` or
-`Direction::coded` cannot read (`Refused::Unwritable`) and makes a new playlist where `at` names a
+row and `queries` the rest, `write_query` refuses a reading code `Direction::coded`
+cannot read (`Refused::Unwritable`) and writes a sort code a later build added as it came, read as
+relevance (`an_order_a_later_build_added_is_read_as_relevance_and_kept_as_it_came`) and makes a new playlist where `at` names a
 list, as `write_playlist` does where it names a saved search
 (`a_saved_query_from_another_device_is_held_as_a_saved_search_apart_from_the_lists`). A synced playlist write replaces its rows, takes a free
 name and steps `playlists.revision`, so an undo step from before it is refused as changed. Only this
@@ -2007,13 +2189,60 @@ controller when that device was playing.
 
 Remaining desktop capabilities are open work in `docs/FEATURES.md`.
 
+## The welcome tour
+
+**A fresh install is welcomed once; an install already in use never is.** `Welcoming` is built in
+`ResonateApplication.onCreate`, before the engine opens a catalog, and reads `welcomed` in
+`library-features` (`Welcomes.WELCOMED`). Where the key is absent it is settled at once by
+`Welcomes.welcomed`: an install that left a trace from before the tour (`EarlierInstall.of`: the catalog
+file `documents.sqlite`, any key in the `appearance`, `library-features` or `playback` preferences, or a
+persisted folder grant) is written as welcomed, so an upgrade never sees the tour, and anything else is
+written as not yet. Only finishing or skipping writes true (`Welcoming.welcomed`), so a listener who leaves
+midway meets the tour again at the next launch (`WelcomingTest`, each older shape among its cases).
+*Settings › Welcome tour* (`setting-welcome-tour`, in the App group) opens it again through
+`Welcoming.again`; opened that way, Back on its first step closes it (`TourFlow.backward` answers
+`Finish` while `returning`).
+
+**The tour is drawn over the shell, not pushed on its back stack.** `rememberTouring` mirrors
+`Welcoming.shown` into saved state, so after process death the tour comes back on the step it was on (both
+pager states are saveable), and while it is shown the shell beneath is hidden from accessibility as it is
+under Now Playing. `WelcomeHost` keeps a back stack of its own (`Screen.Welcome`, drawn by `WelcomeTour`)
+through the shell's `Pages`, so a step that opens an existing page pushes it inside the tour and Back
+returns to the step. Only `StatusNotice` stands under the tour, not the banners, since the Library step
+shows the scan itself.
+
+**Six steps** (`WelcomeStep`), the content held to `TOUR_WIDTH` and every step scrolling:
+
+- **Hello**: the mark, its bars lifted in turn through `ResonateMark`'s `lift`, a one-line promise and
+  three more, *Get started* and *Skip setup*.
+- **Look**: three previews drawn from each scheme (System split by the system's own dark setting, never the
+  app's), choosing through the Appearance page's store so the whole app changes at once, then the same
+  accent `Swatches` and the pitch-black switch.
+- **Library**: *Choose a folder* and *Use Downloads*, the host's own flows. A refused permission is
+  explained with *Try again* and *Open app settings*, and coming back from the app's settings with it
+  granted takes Downloads in at once. The scan's live count reads `scanRead`; the folders chosen are listed.
+- **Accounts**: cards opening Music services, Scrobbling, Spotify and Device sync, each telling its state
+  live, an *Online* switch above them while offline. `AccountsHeld` counts only what the listener
+  brought: `servicesBrought` passes over the default Monochrome account and `otherDevices` over this
+  device in the sync list.
+- **How it works**: five swipeable cards (`GuideCard`), each a Canvas illustration that moves only while
+  it is the card shown, drawn left to right in a right-to-left language (`LeftToRight`).
+- **Done**: the look, the music and the accounts summed up (`TourWords`), and *Start listening*.
+
+Every step but the first and the last has Back, Next and *Skip setup* (`TourFlow.skips`); system back goes
+back a card or a step. `rememberCalm` stops every loop and turns each move into a snap (`Calm.still`).
+`TourWordsTest` holds the flow and the summary's words. **Instrumented tests start welcomed**:
+`WelcomedRunner` writes `welcomed` before the application is created, so the tour never covers the
+screens they drive.
+
 ## Checks
 
 From the repository root, `android/gradlew -p android :app:assembleDebug :app:lintDebug` builds
 both native ABIs and checks Kotlin and the manifest, and `:app:testDebugUnitTest` runs the plain
-JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one).
+JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one, the welcome tour's first-launch decision and its steps) and the screenshot tests of
+`android/app/src/testDebug` (*Previews and screenshots*, below).
 `python3 android/check-native.py --sdk "$ANDROID_HOME"` checks ELF/APK alignment and runs
-clippy for both native targets. With an emulator or device connected,
+clippy for both native targets in one run each, with and without `resonate-mobile`'s `lab` feature. With an emulator or device connected,
 `android/gradlew -p android :app:connectedDebugAndroidTest` exercises native loading, document
 identity, decode, playback, seeking, resumption, sound-setting restoration, sleep timers,
 metadata/artwork/sidecar lyrics, analysis, filtering, duplicate playlist/queue rows, listening
@@ -2021,15 +2250,12 @@ thresholds, offline enrichment, wants and playlist import, a loopback provider d
 MediaStore Downloads publication and stable rescan identity, encrypted account storage,
 favourites, playlist edit/undo, navigation, Activity recreation, Media3 background controls and
 notification, task-dismissal pause, audio focus and noisy-output events, a controller's queue
-edits, the service's destruction giving the repository back and a failing poll tick said once. CI uses API 33 (the minimum) and API 36 x86_64
+edits, the service's destruction giving the repository back and a failing poll tick said once. CI uses API 34 (the minimum) and API 36 x86_64
 emulators; the local Pixel_10_Pro AVD additionally exercises 16 KB pages. Real hardware
 remains necessary for Bluetooth, USB DAC and device-fidelity claims. UI checks clear the
 accessibility cache before each poll (`forgetTheCachedTree`): an API 36 screenshot can show current controls while the
-cached tree still reports the preceding value. `UiAutomation.clearCache` is API 34, so below it the
-cache is cleared by setting the automation's own `serviceInfo` again, which clears it first; left
-alone on API 33, the settings list's cached node stopped reporting a row once the tree moved under
-a swipe and `UiSmokeTest` scrolled past *Online features* for good. All write tests use copies.
-The API 33 emulator image reports an output latency that climbs to about six seconds (Oboe's
+cached tree still reports the preceding value. All write tests use copies.
+An emulator image can report an output latency that climbs to about six seconds (Oboe's
 `calculateLatencyMillis` against a deep sink), so the heard position trails the decode by that much,
 the visualiser's tap (which reaches back the ring, half a second and 32 768 frames) draws silence,
 and a song shorter than the latency is never heard to its end. `LibraryFeaturesTest` therefore
@@ -2041,6 +2267,260 @@ pauses), so a test that builds its own adapter stops the service first
 instrumented test with its trace from `androidTest-results`; CI runs it after each emulator step so
 a failure reads in the log without the uploaded report.
 
+## Previews and screenshots
+
+**A screen drawn on the JVM takes plain Kotlin state, never the boundary**, since a JVM test cannot
+load the native library. Such a screen is two composables: the wired one collects the view model
+and `LocalResonate` into a state class and implements an interface of presses over them, and the
+plain one draws from those alone. `NowPlaying` builds `NowPlayingState` (the `Playing`, the next
+song, the `Appearance`, the sleep timer's remainder, the zone shown, whether a favourite may be
+marked) and `ModelPresses` (a `PlayerPresses`) for `NowPlayingScreen`, which takes the position as a
+`State<Long>` (read only by the scrubber, so the 50 ms ticks recompose nothing else) and takes the
+key handling as a modifier. It draws its lyrics, served download and sheet slots inside the
+artwork's theme. The wired `LyricsPane` supplies `LyricsState`, the zone's `SingingAlong`, and
+`ModelLyricsPresses` to the plain pane. The state carries the song's sheet, whether to follow it,
+and the empty state's flags. Only the lines read the clock's `State<LyricFrame?>`.
+`LyricsScreen` supplies `SongLyricsState` and `SongLyricsPresses` to `SongLyricsPage`,
+which shares `LyricsContent` with the pane and also draws the timing and save controls.
+`MiniPlayer` gives `MiniPlayerCapsule` a `MiniPlayerState`, the position as a `State<Long>`, and
+`ModelMiniPlayerPresses` for transport and expansion. `LibraryScreen` builds
+`LibraryState` and `ModelLibraryPresses` for `LibraryPage`, whose shelves are a slot; `SongsTab`
+builds the default filter (`defaultTrackFilter` is a native call) and `ModelSongsPresses` for
+`SongsShelf`, which takes the whole song count apart from its rows so a paged scene reads its whole
+library (grouped as the region formats `%1$,d`); `AlbumsTab` builds `AlbumsState` and
+`ModelAlbumsPresses` (`AlbumsPresses`) for `AlbumsShelf`, `ArtistsTab` builds `ArtistsState` and
+`ModelArtistsPresses` (`ArtistsPresses`) for `ArtistsShelf`, and `PlaylistsTab` builds
+`PlaylistsState` and `ModelPlaylistsPresses` (`PlaylistsPresses`) for `PlaylistsShelf`.
+The player's sheets split the same way, each wired composable owning its `ModalBottomSheet` around
+a plain content composable: `QueueContent` draws the `QueueView` through `QueuePresses` and takes
+the mix button and a served song's download as slots, `ZonesContent` draws a `ZonesState` through
+`ZonesPresses`, `SpeedContent` a `SpeedState` through `SpeedPresses`, `MarksContent` a
+`MarksState` through `MarksPresses`, and `SignalPathContent` a `SignalPathState` alone. The dialogs
+a sheet's rows open belong to its content.
+`AlbumScreen`, `ArtistScreen` and `PlaylistScreen` each collect their view model into
+`AlbumScreenState`, `ArtistScreenState` and `PlaylistScreenState` for their plain overloads.
+`ModelAlbumPresses`, `ModelArtistPresses` and `ModelPlaylistPresses` wire their page actions and
+share playback, queue, song options and the live selection bar through `ModelCollectionPresses`.
+The wired screens host the dialogs and sheets for their page actions.
+`FavouritesScreen`, `MixScreen` and `SuggestedScreen` share `SongCollectionPage`, which takes a
+`SongCollectionState` and the Explore rows and counts when offered. `ModelSongCollectionPresses`
+wires playback, Explore, selection and queue actions. The wired collection owns the Explore feed
+and download chooser. `ExplorePlaylistScreen` supplies `ExplorePlaylistState` and
+`ExplorePlaylistPresses` to `ExplorePlaylistPage` and owns the download card and chooser.
+`DetailsScreen` draws `DetailsPage` from `DetailsState` (including `InspectorState`), and
+`AnalysisScreen` draws `AnalysisPage` from `AnalysisState`. `VisualizerScreen` owns the lifecycle
+of the tap and rotation, giving `VisualizerPage` its drawing state so only the plot reads each
+frame. `WelcomeTour` gives `WelcomePage` the look, library and accounts in `WelcomeState`; the
+page holds the two saveable pagers and its presses run permission checks and navigation.
+`IdenticalSongsScreen` and `OrganiseScreen` draw `IdenticalSongsPage` and `OrganisePage` with
+their result and preview state. The wired Organise screen checks a typed layout through the
+boundary before the plain page sees the result. `WrappedDeck` owns the dialog, reminder tracking
+and share action around `WrappedPage`.
+`SettingsScreen` builds
+`SettingsState` and `ModelSettingsPresses` (`SettingsPresses`) for `SettingsPage`, the settings
+root, which holds the search typed into it; `AppearanceScreen`, `PlaybackScreen`,
+`ProcessingScreen` and `OutputScreen` build `ModelAppearancePresses`, `ModelPlaybackPresses`,
+`ModelProcessingPresses` and `ModelOutputPresses` for `AppearancePage` (an `Appearance`),
+`PlaybackPage` and `ProcessingPage` (the `PlaybackPreferences`, none while they are read) and
+`OutputPage` (an `OutputState`), and `OutputScreen` follows the device list while it is up.
+The equaliser and its pages split alike: `EqualiserScreen` draws `EqualiserPage` (an
+`EqualiserState` and `EqualiserPresses`), `HeadphoneCorrectionScreen` `HeadphoneCorrectionPage` (a
+`CorrectionState`), `OutputCurvesScreen` `OutputCurvesPage` (an `OutputCurvesState`),
+`ListeningTestScreen` `ListeningTestPage` (a `ListeningPageState`), `MeasurementScreen`
+`MeasurementPage` (the view model's `MeasurementView`) and `RoomCorrectionScreen`
+`RoomCorrectionPage` (a `RoomCorrectionPageState`), each plain page making no native call while it
+composes.
+The other pages Settings opens split alike, each with a presses interface: `FoldersScreen` draws
+`FoldersPage` (a `FoldersState`), `LibraryToolsScreen` `LibraryToolsPage` (a `LibraryToolsState`),
+`StatisticsScreen` `StatisticsPage` (a `StatisticsPageState`, which carries the zone, the locale and
+the year in review, so a stage fixes all three), `SuggestionsScreen` `SuggestionsPage` (a
+`SuggestionsState`), `WantedScreen` `WantedPage` (a `WantedState`, the download card a slot),
+`StorageScreen` `StoragePage` (a `StoragePageState`), `MusicbrainzCopyScreen` `MusicbrainzCopyPage`
+(a `MusicbrainzCopyPageState`), `ProvidersScreen` `ProvidersPage` (a `ProvidersState`),
+`ProviderAccountScreen` `ProviderAccountPage` (a `ProviderAccountState`), `ServerScreen`
+`ServerPage` (a `ServerPageState`, its rows pressed through `ServedPresses`, which `ServerActions`
+implements), `ScrobblingScreen` `ScrobblingPage` (a `ScrobblingState`), `SpotifyScreen`
+`SpotifyPage` (a `SpotifyState`) and `SyncScreen` `SyncPage` (a `SyncPageState`, which carries the
+device-control wording, a native call, and takes a driven device's zones as a slot).
+`SyncDeviceScreen` supplies a `SyncDeviceState` and `DrivenPresses` to `SyncDevicePage`,
+whose zones share `DrivenDeviceContent` with the slot on `SyncPage`. The wired screens
+own the lifecycle of the remote watch. `ServedArtistScreen` and `ServedAlbumScreen` give
+`ServedArtistPage` and `ServedAlbumPage` their loaded state and `ServedPagePresses`.
+`HomeScreen` builds `HomeState` and `ModelHomePresses` (`HomePresses`) for `HomePage`; the state
+carries the greeting's hour, the glance's day and its time zone, so a stage fixes all three.
+`SearchScreen` builds `SearchState` and `ModelSearchPresses` (`SearchPresses`) for `SearchPage`,
+which draws the library answer through `LibraryResults` and takes slots for the selection bar, the
+`DownloadCard` and the online page (`OnlineResults`). The wired online page collects
+`OnlineResultsState`, including the services a link names, and supplies `OnlineResultsPresses`
+and a download card to the plain overload. `Welcome` and `WelcomeWords` take their two
+presses. `PartyScreen` builds `ModelPartyPresses` (`PartyPresses`) for `PartyPage`, which takes the
+`ListeningParty` (none shows *Listen together*) and the host's invitation link as a slot.
+`InvitationLinkContent` draws the link, QR code and buttons with copy and share supplied as
+presses by `InvitationLink`. `Banners` builds `BannersState` (folder reading, sync activity,
+whether the notice is drawn here and its message) and `BannersPresses` for `BannerStack`, and
+`ResonateApp` lays the footer over its pages
+through `AppShell`, which a stage draws as well. A plain screen still reads the UI holders
+`LocalSheets` and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
+`LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
+`rememberArtwork` read the catalog's art, and a served row draws no cover while covers are held) and
+`LocalSchemeWork` (where a cover's seed and scheme
+are worked out, `Dispatchers.Default` in the app, inline on a stage so the palette is settled before
+the shot).
+
+**The scenes are the state** (`lab.md`): the debug source set (`android/app/src/debug`, let past
+the root `.gitignore`'s `debug`) holds `LabScene`, which reads `lab/<scene>.json` from the debug
+assets (the build adds `src/test/resources` to them), `Staged`, which speaks the scene's language
+and direction through a configuration context of its own and Compose's
+`LocalProvidableLocaleList` (which dates and weekday letters are read from), holds its covers, works
+schemes inline and draws under `ResonateTheme` with the mauve accent, light or dark,
+`NowPlayingOnStage`, `MiniPlayerOnStage`, `HomeOnStage`, `SearchOnStage`, `LibraryOnStage`,
+`AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`, `AlbumOnStage`, `ArtistOnStage`,
+`PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`, `PlaybackOnStage`, `ProcessingOnStage`,
+`OutputOnStage`, `EqualiserOnStage`, `HeadphoneCorrectionOnStage`, `OutputCurvesOnStage`,
+`ListeningTestOnStage`, `ListeningRunOnStage`, `MeasurementOnStage`, `RoomCorrectionOnStage`,
+`FoldersOnStage`, `LibraryToolsOnStage`, `StatisticsOnStage`, `SuggestionsOnStage`, `WantedOnStage`,
+`StorageOnStage`, `MusicbrainzCopyOnStage`, `ProvidersOnStage`, `ProviderAccountOnStage`,
+`ServerOnStage`, `ScrobblingOnStage`, `SpotifyOnStage`, `SyncOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage`, `PartyOnStage`,
+`PartyHostOnStage`, `BannersOnStage` (the shell on the Library's songs under its banners and
+mini-player), `ScanAndSyncOnStage`, `FetchingOnStage`,
+`FavouritesOnStage`, `MixOnStage`, `ExplorePlaylistOnStage`, `SyncDeviceOnStage`,
+`ServedArtistOnStage`, `ServedAlbumOnStage`, `SongLyricsOnStage`, `OnlineResultsOnStage`,
+`DetailsOnStage`, `AnalysisOnStage`, `VisualizerOnStage`,
+`WelcomeOnStage`, `IdenticalSongsOnStage`, `OrganiseOnStage`, `WrappedOnStage` and
+`Unpressed` (every press ignored). The analysis stage draws fixed levels, a generated
+waveform envelope and spectrum, and a lossless verdict. The visualiser draws a fixed angle,
+band heights and a triangle wave in place of its live tap. Welcome uses the staged appearance,
+no granted folders or linked accounts, and reduced motion so it draws a settled step. The settings
+stages draw the scene's
+`PlaybackPreferences` and, since a JVM test has no `AudioManager` devices, made-up outputs of their
+own and a fixed version, so a release changes no reference. The equaliser's stages draw what the
+scene exported of the boundary (`LabScene.equaliser`, `measurementOffers`, `speakerLimits`,
+`listeningTest`) and make up what only a phone or a listener holds: the kept outputs, the AutoEq
+results (none while the scene is offline), a room response, a calibration file and a test's
+standing. The other settings pages' stages draw what the scene exported
+(`LabScene.statistics`, `suggestions`, `largest`, `wanted` and `syncControl`) and make up what only a
+phone, a server or a listener holds: music folders, download accounts, a served catalog cut from the
+scene's artists and albums, scrobbling and Spotify accounts, paired devices and a copy of
+MusicBrainz. There the scene's online state also picks between two states of a page (folders or
+none, a saved account or one being added, a copy held or arriving, a browsed server or a service
+that shows nothing until searched). `SearchOnStage` draws a chosen library scope, and `OnlineSearchOnStage` gives it a
+fixed `OnlineTop` for the inline section on the Top scope, using the same rows as the nested
+`OnlineResults` page. `OnlineResultsOnStage` opens the nested songs result inside Search.
+The Explore playlist uses the lab mix's songs as served offers with one already held.
+The paired desktop shows the scene's queue and zones, and the served pages use the same
+Subsonic catalog as the server stage. The song's lyrics page draws the same timed lines
+as the lyrics pane, with the song title, timing and save controls. A sheet is staged as its content at full
+size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
+the zones stage lists the settings stages' USB output.
+`DeviceActivityStages.kt` gives the party host a fixed example invitation and QR, a named guest
+with hand-over under way, and a request made from one of the scene's songs. The augmented Home
+stage draws a release without a fetched cover and with a fixed date, the reachable paired desktop
+from the settings stage, and that desktop's handoff with four songs. The progress stages pass a
+folder read alongside indeterminate sync, or three fetching songs at 60%, to `BannerStack`.
+`ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
+`LyricsSceneNames` selects the two with lyrics for Now Playing
+with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
+`CollectionPageSceneNames` selects the scenes with album, artist and playlist pages,
+`SettingsSceneNames` the two the settings pages are drawn from, `SearchResultSceneNames` the two
+for the Songs, Albums, Artists and inline online results previews, `PartySceneNames` the party's guest
+and a scene with none, `BannerSceneNames` the two the banners are drawn over,
+`WantedSceneNames` the settings scenes and `long-titles`, `SongPageSceneNames`
+`playing-with-lyrics` and `hebrew-rtl`, `WrappedSceneNames` `long-titles` and
+`hebrew-rtl`, and `DeviceActivitySceneNames` the scenes for the host, Home with releases and
+devices, and progress.
+
+**Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
+SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
+540 by 1140 px for a full screen). Tests in `android/app/src/testDebug` read the debug sources
+and draw in light and dark. `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`, `long-titles` and
+`playing-with-lyrics`; `LyricsScenesTest` shows the lyric pane in `hebrew-rtl` and
+`playing-with-lyrics`; `MiniPlayerScenesTest` captures the capsule in every queued scene.
+`HomeScenesTest`, `SearchScenesTest` and `LibraryScenesTest` draw `empty`, `hebrew-rtl`,
+`long-titles` and `huge-library`; `AlbumsScenesTest` and `ArtistsScenesTest` draw `hebrew-rtl`,
+`long-titles` and `huge-library`; `PlaylistsScenesTest` draws `hebrew-rtl` and `huge-library`.
+`SearchScenesTest` shows the Top scope of the query the scene's export typed, and in `empty` the
+page before a query is typed. Where a scene has songs, `HomeScenesTest` also scrolls to the artists
+and to the listening glance for a reference of each, and `SearchScenesTest` to the artist results of
+a scene with a query.
+`SearchResultScenesTest` draws the Songs, Albums and Artists scopes in `long-titles` and
+`hebrew-rtl`, and captures each scene's Top scope scrolled to its inline online results.
+`OnlineResultsScenesTest` draws the nested songs result in those same scenes.
+`ExplorePlaylistScenesTest`, `SyncDeviceScenesTest`, `ServedArtistScenesTest`,
+`ServedAlbumScenesTest` and `SongLyricsScenesTest` draw `playing-with-lyrics` and `hebrew-rtl`.
+`AlbumPageScenesTest`, `ArtistPageScenesTest` and `PlaylistPageScenesTest` each draw
+`hebrew-rtl`, `long-titles` and `huge-library`. The artist test captures the header and album shelf,
+then scrolls to the songs for a second reference. `SettingsScenesTest`, `AppearanceScenesTest`,
+`PlaybackScenesTest`, `ProcessingScenesTest` and `OutputScenesTest` draw `hebrew-rtl` and
+`offline`, each page at its top and again scrolled to its end (`-end` in the reference's name).
+`EqualiserScenesTest`, `HeadphoneCorrectionScenesTest` and `RoomCorrectionScenesTest` do the same;
+`OutputCurvesScenesTest`, `ListeningTestScenesTest`, `ListeningRunScenesTest` (a test under way)
+and `MeasurementScenesTest` draw each page once. `FoldersScenesTest`, `WantedScenesTest`,
+`MusicbrainzCopyScenesTest`, `ProviderAccountScenesTest`, `ServerScenesTest` and `SpotifyScenesTest`
+draw each page once. `WantedScenesTest` also draws `long-titles` to hold the durations beside
+ellipsized artist and album names.
+`StorageScenesTest`, `StatisticsScenesTest` (its end being the library),
+`ProvidersScenesTest` and `ScrobblingScenesTest` at the top and the end; `LibraryToolsScenesTest`
+also at its library section (`library-tools-library`), `SyncScenesTest` also at what follows the
+listener (`sync-follow`), and `SuggestionsScenesTest` scrolls to Explore only offline
+(`suggestions-explore`), where the short list of a scene online fits one shot.
+`FavouritesScenesTest`, `MixScenesTest`, `DetailsScenesTest`, `AnalysisScenesTest`,
+`VisualizerScenesTest`, `WelcomeScenesTest`, `IdenticalSongsScenesTest` and
+`OrganiseScenesTest` draw `playing-with-lyrics` and `hebrew-rtl`. Details also captures the
+tags, Analysis its levels, Welcome the Look step, and Organise the proposed moves. Identical
+Songs shows the empty result because these scenes carry no identical files. `WrappedScenesTest`
+draws the first two slides from `long-titles` and `hebrew-rtl`.
+The Hebrew Organise shots hold the layout template and mixed-script destinations, and
+`OrganiseSentencesTest` holds the isolated source path inside its Hebrew sentence.
+`QueueScenesTest` draws `empty`, `playing-with-lyrics`, `hebrew-rtl` and `long-titles`;
+`ZonesScenesTest` the last three; `SpeedScenesTest` `playing-with-lyrics` and `hebrew-rtl`;
+`MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those
+two with `empty`. `PartyScenesTest` draws `party-guest`, at its top and its end (`party-end`), and
+`empty`, where no party is on. `BannersScenesTest` draws `errors`, whose failure stands on the
+notice, and `offline`, where no banner stands since the app raises none for being offline.
+`DeviceActivityScenesTest` draws `playing-with-lyrics` and `hebrew-rtl` in light and dark.
+Its references show the party invitation, then the guest controls, hand-over and request actions.
+Home is scrolled to its new releases and to its devices and handoff, holding the alignment of the
+Latin device names with their Hebrew subtitles. The footer shows each of the
+two staged progress states, with the indeterminate indicators captured at a fixed Compose frame.
+The tests compare against the references in
+`android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
+(beside the tests, one folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
+`roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a
+difference or a missing reference, writing nothing under `src`; a failure leaves the reference, the
+diff and the new shot side by side in `android/app/build/outputs/roborazzi/*_compare.png`. The
+comparison is Roborazzi's default: no pixel may move further than its distance of 0.007 and no
+share of pixels may change, which has held across runs and a clean build on Linux. To record after a
+deliberate change, run `android/gradlew -p android :app:testDebugUnitTest --tests
+'org.resonate.android.lab.*' -Proborazzi.test.record=true -Proborazzi.test.verify=false`, look at
+the shots and commit them with the change. Robolectric's test JVM is capped at 2 GB
+(`testOptions.unitTests`).
+
+## Lab scenes
+
+- **A debug build opens a lab scene from an intent extra** (`lab.md`'s *The phones*):
+  `adb shell am start -n org.resonate.android/.MainActivity --es lab <scene>` (`LabLaunch.EXTRA`).
+  `Staging` (`Staging.kt`, `StageRequest`, `StagedPlayer`) is the seam in `main`, filled by
+  `LabStage` (`android/app/src/debug/java/org/resonate/android/lab/`) through `labStaging` in
+  `src/debug` and a no-op in `src/release`, so release carries none of the lab code or extra
+  handling.
+- **Switching scenes needs no reinstall.** `MainActivity` hands launch (`onCreate`, when
+  `savedInstanceState` is null, before `startService` and `setContent`) and `onNewIntent` intents
+  to `ResonateApplication.stageFrom`: an intent carrying the extra hides the welcome tour without
+  marking `welcomed` (`Welcoming.hide`) and calls `LibraryRepository.stage`, which restarts a
+  running player after `clearForStage` (evicting artwork and theme caches, resetting `HomeFeed.clear`
+  and `LibraryFeatures.resetForStage`) and opens `MobilePlayer.staged` over a fresh
+  `cacheDir/lab/<scene>` (`LabLaunch.freshFolder`). `LabStage.Present` wraps `ResonateApp` in the
+  scene's `language` and layout direction while staged.
+- **What cannot be staged opens the ordinary library and logs why** under `ResonateLab`: a blank or
+  non-string extra (`LabLaunch.Unnamed`), a native library built without scenes
+  (`LabLaunch.NoScenesBuilt`), an unknown scene name listing the offered ones (`LabLaunch.Unknown`)
+  or a staging failure (`LabLaunchTest`, `LabStageTest`).
+- **A staged library reaches nothing of the listener's**: `LibraryFeatures.initializeStaged` sets
+  `online` from `LabScene.online` and reads `Together.readParty` while leaving the native online
+  client off, accounts unread, and sync, scrobbling, enrichment, downloads, renderers, scans,
+  `forgetMissing`, `carryOnInBackground`, `saveNow` and `WrappedReminder` off. The app's own look
+  and playback preferences stay the device's.
+
 ## Together
 
 `Together.kt`, `PartyService.kt`, `InvitationLinks.kt`, `ui/together/` and `ui/wrapped/` hold shared playlists,
@@ -2050,7 +2530,9 @@ it, since a guest would otherwise go on playing unseen. `resonate://shared`, `re
 for `https://resonate.tecnio.dev/s/` and `/p/` all reach `accept_invitation`; the links verify against
 `[web] android_certificates` on the server, which names the release key, so a debug build shows them
 unverified. The QR is `com.google.zxing:core` (pure Java), since pairing draws none. The typed name is
-`shared-name`. **What stops a list being shared is a `SharingBlock`** (`TogetherWords.sharingBlock`: sync off, this network only, online off), and the sheet's button goes where its sentence points: *Open Devices* for the first two, *Open Settings* for online off, whose switch is on Settings' root (`TogetherWordsTest`). **The sheet knows a list is shared from the catalog, not the service**: with sync stopped `shared_playlists()` is empty, so `SharingSheet` takes `MusicPlaylist.shared` (`sharedHere`) and reads *This playlist is shared* beside the same block and button rather than offering to share it anew, and the playlist's overline says *Shared*; its menu offers no *Delete* either way (`TogetherWords.inShare`), since a list in a share is left from the sheet, never deleted from under it. **A Resonate invitation typed or pasted into Search is not searched for** (`invitationIn`, `isOnlineLink`, `SearchLogicTest`): `isLink` holds it, no online link view is rooted for it (`OnlineTrailTest`), and the results show a *Join* card that calls `Together.arrive`, as *Paste a link* does. The card is drawn through a graphics layer to a PNG for the system's sheet
+`shared-name`. A guest hearing the host's copy of a song, or another guest's, is told whose
+under the song (`IN_STEP_STREAMED`, `IN_STEP_STREAMED_FROM_A_GUEST` with `ListeningParty.streamedBy`,
+`TogetherWords.following`; `party.md`). **What stops a list being shared is a `SharingBlock`** (`TogetherWords.sharingBlock`: sync off, this network only, online off), and the sheet's button goes where its sentence points: *Open Devices* for the first two, *Open Settings* for online off, whose switch is on Settings' root (`TogetherWordsTest`). **The sheet knows a list is shared from the catalog, not the service**: with sync stopped `shared_playlists()` is empty, so `SharingSheet` takes `MusicPlaylist.shared` (`sharedHere`) and reads *This playlist is shared* beside the same block and button rather than offering to share it anew, and the playlist's overline says *Shared*; its menu offers no *Delete* either way (`TogetherWords.inShare`), since a list in a share is left from the sheet, never deleted from under it. **A Resonate invitation typed or pasted into Search is not searched for** (`invitationIn`, `isOnlineLink`, `SearchLogicTest`): `isLink` holds it, no online link view is rooted for it (`OnlineTrailTest`), and the results show a *Join* card that calls `Together.arrive`, as *Paste a link* does. The card is drawn through a graphics layer to a PNG for the system's sheet
 (`shared-playlists.md`, `party.md`).
 
 ## Wrapped
@@ -2060,6 +2542,19 @@ The opening summary and other slides without rows or charts centre their content
 mark. Rankings and charts start at the top of the same surface, and all slides scroll vertically
 when their content needs more room. The toolbar holds the year picker, copy and share. The bottom
 controls show the current page and progress alongside Previous and Next.
+
+**December recalls the year once, as a snackbar opening the deck** (`WrappedReminded`, hosted by
+`ResonateApp` beside the other offers). Past `REMINDED_AFTER_MS` (5 s) `WrappedReminder` asks
+`year_to_remind_of` with the year kept under `WRAPPED_REMINDED` (`wrapped-reminded`, in
+`library-features`); with a year it waits, a second at a time, for a quiet moment
+(`WrappedReminders.quiet`: the activity resumed, no status notice and no snackbar standing) with no
+deck in front (`WrappedReminders.step`; `WrappedDeck` reports the year it shows wherever it was opened).
+Then it keeps the year and shows *Your 2026 in Resonate Wrapped is ready* with *Open Wrapped*, which
+reads the year and opens the deck over whatever screen stands; where a deck already shows that year the
+year is kept and nothing told. A year kept is never told again, whether taken, dismissed or let go
+(`WrappedRemindersTest`; the decision is the boundary's, `mobile.md`). Seen on the emulator: the
+snackbar over Home and over the output page, *Open Wrapped* opening the deck over each and closing back
+to it (`run-android` has how to stage December's offer).
 
 ## Accessibility
 
@@ -2077,7 +2572,7 @@ controls show the current page and progress alongside Previous and Next.
   the scrubber ten second skips; `PlayerKeys.kt` binds Space, media play-pause and the arrows on Now Playing.
 - **Now Playing hides what is under it.** While open it has a pane title, the screens behind are hidden from
   accessibility, and the snackbar host is drawn above it. Pages carry a pane title and a heading.
-- **Contrast follows the system.** `schemeOf` and `ArtworkTheme` take `UiModeManager.contrast` (API 34) joined
+- **Contrast follows the system.** `schemeOf` and `ArtworkTheme` take `UiModeManager.contrast` joined
   with the stored *High contrast* switch (the higher wins); Now Playing drops its cover wash at high contrast.
   Lyrics' quiet ink is `QUIET_ALPHA` 0.85 with the active line bold, held by the contrast test.
 - **Held by** `ThemeContrastTest` (JVM: every accent in light, dark and pitch black, standard and high contrast;

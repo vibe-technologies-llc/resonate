@@ -56,6 +56,7 @@ impl RootView {
                 album,
                 theme::shelf_cover(),
                 Some(Chooses::among(listed, at)),
+                None,
                 cx,
             );
 
@@ -81,6 +82,7 @@ impl RootView {
                 artist,
                 theme::shelf_cover(),
                 Some(Chooses::among(listed, at)),
+                None,
                 cx,
             );
 
@@ -107,6 +109,7 @@ pub(super) fn shelf(
     };
     let strip = div()
         .id(id)
+        .debug_selector(|| id.to_owned())
         .flex()
         .flex_none()
         .items_start()
@@ -114,6 +117,7 @@ pub(super) fn shelf(
         .px(px(SHELF_INSET))
         .pb_3()
         .overflow_x_scroll()
+        .restrict_scroll_to_axis()
         .track_scroll(&scroll)
         .children(cells);
 

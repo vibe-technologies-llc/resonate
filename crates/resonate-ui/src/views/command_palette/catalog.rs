@@ -1,8 +1,10 @@
 use std::{cmp::Reverse, ops::Range, time::Duration};
 
 use gpui::{Context, SharedString};
-use resonate_core::{Accent, AlbumId, ArtistId, PlaylistId, Theme, ZoneId};
-use resonate_engine::{NodeName, PlaybackState, RepeatMode, Until};
+use resonate_core::{Accent, AlbumId, ArtistId, PlaylistId, Speed, Theme, ZoneId};
+use resonate_engine::{
+    LoopEdit, LoopEnd, NodeName, Nudged, PlaybackState, RepeatMode, SpeedState, TrackState, Until,
+};
 use resonate_eq::{Binding, ProfileName};
 use resonate_library::{Album, Artist, Track};
 
@@ -10,9 +12,10 @@ use super::matching::{Scope, fuzzy_match};
 use crate::{
     ResonateApp, app, format,
     icons::Icon,
+    keymap::{self, KeyAction},
     theme,
     views::{
-        root::{Pane, RootView},
+        root::{Pace, Pane, RootView},
         settings::{Category, Group, Page},
     },
     words,
@@ -134,15 +137,23 @@ pub(crate) enum CommandKey {
     ToggleMute,
     VolumeUp,
     VolumeDown,
+    Faster,
+    Slower,
+    NormalSpeed,
     SeekForward,
     SeekBack,
     SeekFurtherForward,
     SeekFurtherBack,
+    LoopFromNow,
+    LoopToNow,
+    EditTheLoop(LoopEdit),
+    BookmarkNow,
     ClearQueue,
     ToggleFavouritePlaying,
     GoToPlayingAlbum,
     GoToPlayingArtist,
     OpenListen,
+    ToggleListeningView,
     OpenSleep,
     FocusSearch,
     GoBack,
@@ -161,6 +172,7 @@ pub(crate) enum CommandKey {
     EnrichLibrary,
     OpenDownloads,
     OpenWrapped,
+    OpenShortcuts,
 }
 
 #[derive(Clone, Debug)]
@@ -187,12 +199,18 @@ pub(crate) enum PaletteAction {
     CycleRepeat,
     ToggleMute,
     VolumeStep(f32),
+    Pace(Pace),
     SeekBy(i64),
+    LoopFromNow,
+    LoopToNow,
+    EditTheLoop(LoopEdit),
+    BookmarkNow,
     ClearQueue,
     ToggleFavouritePlaying,
     GoToPlayingAlbum(AlbumId),
     GoToPlayingArtist(ArtistId),
     OpenListen,
+    ToggleListeningView,
     FocusSearch,
     GoBack,
     GoForward,
@@ -213,6 +231,7 @@ pub(crate) enum PaletteAction {
     EnrichLibrary,
     OpenDownloads,
     OpenWrapped,
+    OpenShortcuts,
     OpenSettings(Category, Option<Page>),
     OpenPlaylist(PlaylistId),
     OpenArtist(ArtistId),
@@ -297,6 +316,7 @@ fn rank_candidates(
         if mode == Mode::Root && !candidate.section.matches_scope(scope) {
             continue;
         }
+
         if empty && mode == Mode::Root && scope == Scope::All && !candidate.show_when_empty {
             continue;
         }
@@ -319,6 +339,7 @@ fn rank_candidates(
             if settings_added >= SETTINGS_MATCHES_AT_MOST && scope != Scope::Settings {
                 continue;
             }
+
             settings_added += 1;
         }
 
@@ -419,7 +440,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_playback().to_owned(),
         status: None,
-        shortcut: Some(key!(play_pause)),
+        shortcut: keymap::shown(KeyAction::PlayPause),
         action: PaletteAction::TogglePlayPause,
         mru_key: Some(CommandKey::TogglePlayPause),
         show_when_empty: true,
@@ -432,7 +453,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_next().to_owned(),
         status: None,
-        shortcut: Some(key!(next)),
+        shortcut: keymap::shown(KeyAction::Next),
         action: PaletteAction::Next,
         mru_key: Some(CommandKey::Next),
         show_when_empty: true,
@@ -445,7 +466,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_previous().to_owned(),
         status: None,
-        shortcut: Some(key!(previous)),
+        shortcut: keymap::shown(KeyAction::Previous),
         action: PaletteAction::Previous,
         mru_key: Some(CommandKey::Previous),
         show_when_empty: true,
@@ -458,7 +479,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_stop().to_owned(),
         status: None,
-        shortcut: Some(key!(stop)),
+        shortcut: keymap::shown(KeyAction::Stop),
         action: PaletteAction::Stop,
         mru_key: Some(CommandKey::Stop),
         show_when_empty: false,
@@ -477,7 +498,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
                 words::command_palette::state_off()
             },
         ))),
-        shortcut: Some(key!(shuffle)),
+        shortcut: keymap::shown(KeyAction::Shuffle),
         action: PaletteAction::ToggleShuffle,
         mru_key: Some(CommandKey::ToggleShuffle),
         show_when_empty: true,
@@ -500,7 +521,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_repeat().to_owned(),
         status: Some(StatusBadge::State(SharedString::new_static(repeat_label))),
-        shortcut: Some(key!(repeat)),
+        shortcut: keymap::shown(KeyAction::Repeat),
         action: PaletteAction::CycleRepeat,
         mru_key: Some(CommandKey::CycleRepeat),
         show_when_empty: false,
@@ -517,7 +538,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
                 words::command_palette::state_muted(),
             ))
         }),
-        shortcut: Some(key!(mute)),
+        shortcut: keymap::shown(KeyAction::Mute),
         action: PaletteAction::ToggleMute,
         mru_key: Some(CommandKey::ToggleMute),
         show_when_empty: false,
@@ -530,7 +551,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_volume().to_owned(),
         status: None,
-        shortcut: Some(key!(louder)),
+        shortcut: keymap::shown(KeyAction::Louder),
         action: PaletteAction::VolumeStep(crate::views::root::VOLUME_STEP),
         mru_key: Some(CommandKey::VolumeUp),
         show_when_empty: false,
@@ -543,11 +564,13 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_volume().to_owned(),
         status: None,
-        shortcut: Some(key!(quieter)),
+        shortcut: keymap::shown(KeyAction::Quieter),
         action: PaletteAction::VolumeStep(-crate::views::root::VOLUME_STEP),
         mru_key: Some(CommandKey::VolumeDown),
         show_when_empty: false,
     });
+
+    list.extend(speed_candidates(state.speed));
 
     list.push(Candidate {
         section: SectionKind::Playback,
@@ -556,7 +579,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_seek().to_owned(),
         status: None,
-        shortcut: Some(key!(seek)),
+        shortcut: keymap::shown(KeyAction::SeekForward).or(Some(key!(seek))),
         action: PaletteAction::SeekBy(app::seek_step()),
         mru_key: Some(CommandKey::SeekForward),
         show_when_empty: false,
@@ -569,7 +592,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_seek().to_owned(),
         status: None,
-        shortcut: Some(key!(seek_back)),
+        shortcut: keymap::shown(KeyAction::SeekBack).or(Some(key!(seek_back))),
         action: PaletteAction::SeekBy(-app::seek_step()),
         mru_key: Some(CommandKey::SeekBack),
         show_when_empty: false,
@@ -582,7 +605,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_seek().to_owned(),
         status: None,
-        shortcut: Some(key!(seek_further)),
+        shortcut: keymap::shown(KeyAction::SeekFurtherForward),
         action: PaletteAction::SeekBy(app::seek_further()),
         mru_key: Some(CommandKey::SeekFurtherForward),
         show_when_empty: false,
@@ -595,11 +618,30 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_seek().to_owned(),
         status: None,
-        shortcut: Some(key!(seek_further_back)),
+        shortcut: keymap::shown(KeyAction::SeekFurtherBack),
         action: PaletteAction::SeekBy(-app::seek_further()),
         mru_key: Some(CommandKey::SeekFurtherBack),
         show_when_empty: false,
     });
+
+    if let Some(current) = state.current {
+        list.extend(loop_candidates(&current));
+    }
+
+    if playing_now.track.is_some() {
+        list.push(Candidate {
+            section: SectionKind::Playback,
+            leading: Leading::Icon(Icon::Pin),
+            title: SharedString::new_static(words::looping::bookmark_this_moment()),
+            subtitle: None,
+            keywords: words::command_palette::kw_bookmark().to_owned(),
+            status: None,
+            shortcut: keymap::shown(KeyAction::Bookmark),
+            action: PaletteAction::BookmarkNow,
+            mru_key: Some(CommandKey::BookmarkNow),
+            show_when_empty: false,
+        });
+    }
 
     if queue_len > 0 {
         list.push(Candidate {
@@ -611,7 +653,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
             ))),
             keywords: words::command_palette::kw_queue().to_owned(),
             status: None,
-            shortcut: None,
+            shortcut: keymap::shown(KeyAction::ClearQueue),
             action: PaletteAction::ClearQueue,
             mru_key: Some(CommandKey::ClearQueue),
             show_when_empty: false,
@@ -680,9 +722,28 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_listen().to_owned(),
         status: None,
-        shortcut: Some(key!(listen)),
+        shortcut: keymap::shown(KeyAction::Listen),
         action: PaletteAction::OpenListen,
         mru_key: Some(CommandKey::OpenListen),
+        show_when_empty: false,
+    });
+
+    list.push(Candidate {
+        section: SectionKind::Playback,
+        leading: Leading::Icon(Icon::Expand),
+        title: SharedString::new_static(words::command_palette::cmd_listening_view()),
+        subtitle: None,
+        keywords: words::command_palette::kw_listening_view().to_owned(),
+        status: Some(StatusBadge::State(SharedString::new_static(
+            if root.listening_view.read(cx).is_open() {
+                words::command_palette::state_on()
+            } else {
+                words::command_palette::state_off()
+            },
+        ))),
+        shortcut: keymap::shown(KeyAction::ListeningView),
+        action: PaletteAction::ToggleListeningView,
+        mru_key: Some(CommandKey::ToggleListeningView),
         show_when_empty: false,
     });
 
@@ -691,6 +752,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
             Until::After(_) => {
                 SharedString::from(format::counting_down(asleep.left.unwrap_or_default()))
             }
+
             Until::EndOfTrack => SharedString::new_static(words::transport::end_of_track_reading()),
             Until::EndOfQueue => SharedString::new_static(words::transport::end_of_queue_reading()),
         };
@@ -706,7 +768,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         )),
         keywords: words::command_palette::kw_sleep().to_owned(),
         status: sleep_status.or(Some(StatusBadge::DrillDown)),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::SleepTimer),
         action: PaletteAction::EnterMode(Mode::Sleep),
         mru_key: Some(CommandKey::OpenSleep),
         show_when_empty: false,
@@ -725,13 +787,26 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
         subtitle: None,
         keywords: words::command_palette::kw_search().to_owned(),
         status: None,
-        shortcut: Some(key!(find)),
+        shortcut: keymap::shown(KeyAction::Search),
         action: PaletteAction::FocusSearch,
         mru_key: Some(CommandKey::FocusSearch),
         show_when_empty: false,
     });
 
-    if root.can_go_back() {
+    list.push(Candidate {
+        section: SectionKind::Navigation,
+        leading: Leading::Icon(Icon::Keyboard),
+        title: SharedString::new_static(words::shortcuts::heading()),
+        subtitle: None,
+        keywords: words::command_palette::kw_keyboard_shortcuts().to_owned(),
+        status: None,
+        shortcut: keymap::shown(KeyAction::Shortcuts),
+        action: PaletteAction::OpenShortcuts,
+        mru_key: Some(CommandKey::OpenShortcuts),
+        show_when_empty: false,
+    });
+
+    if root.can_go_back(cx) {
         list.push(Candidate {
             section: SectionKind::Navigation,
             leading: Leading::Icon(Icon::Back),
@@ -746,7 +821,7 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
         });
     }
 
-    if root.can_go_forward() {
+    if root.can_go_forward(cx) {
         list.push(Candidate {
             section: SectionKind::Navigation,
             leading: Leading::Icon(Icon::ChevronRight),
@@ -766,11 +841,7 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
             continue;
         }
 
-        let shortcut = match pane {
-            Pane::Queue => Some(key!(queue)),
-            Pane::Settings => Some(key!(find_a_setting)),
-            _ => None,
-        };
+        let shortcut = keymap::shown(KeyAction::showing(pane));
         let show_when_empty = matches!(
             pane,
             Pane::Albums
@@ -828,9 +899,9 @@ fn add_audio_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Context
         show_when_empty: true,
     });
 
-    let active_zone = root
-        .switcher
-        .name_of(root.switcher.selected())
+    let switcher = root.zones.read(cx).switcher();
+    let active_zone = switcher
+        .name_of(switcher.selected())
         .map(|name| SharedString::from(name.as_str().to_owned()));
 
     list.push(Candidate {
@@ -843,7 +914,7 @@ fn add_audio_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Context
         shortcut: None,
         action: PaletteAction::EnterMode(Mode::Zones),
         mru_key: Some(CommandKey::OpenZones),
-        show_when_empty: root.switcher.several(),
+        show_when_empty: switcher.several(),
     });
 
     list.push(Candidate {
@@ -874,7 +945,7 @@ fn add_audio_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Context
         } else {
             words::command_palette::state_off()
         }))),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::Equaliser),
         action: PaletteAction::ToggleEqualiser,
         mru_key: Some(CommandKey::ToggleEqualiser),
         show_when_empty: true,
@@ -907,7 +978,7 @@ fn add_appearance_candidates(list: &mut Vec<Candidate>, empty: bool, cx: &Contex
         subtitle: Some(SharedString::new_static(worn.theme.label())),
         keywords: words::command_palette::kw_theme().to_owned(),
         status: Some(StatusBadge::DrillDown),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::Theme),
         action: PaletteAction::EnterMode(Mode::Themes),
         mru_key: Some(CommandKey::OpenThemes),
         show_when_empty: true,
@@ -976,7 +1047,7 @@ fn add_appearance_candidates(list: &mut Vec<Candidate>, empty: bool, cx: &Contex
         subtitle: None,
         keywords: words::command_palette::kw_fullscreen().to_owned(),
         status: None,
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::FullScreen),
         action: PaletteAction::ToggleFullScreen,
         mru_key: Some(CommandKey::ToggleFullScreen),
         show_when_empty: false,
@@ -1005,7 +1076,7 @@ fn add_library_action_candidates(
                 words::command_palette::state_running(),
             ))
         }),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::Scan),
         action: PaletteAction::ScanLibrary,
         mru_key: Some(CommandKey::ScanLibrary),
         show_when_empty: false,
@@ -1117,6 +1188,7 @@ fn add_playlist_candidates(
     if !include {
         return;
     }
+
     for playlist in root.library.read(cx).playlists() {
         list.push(Candidate {
             section: SectionKind::Playlists,
@@ -1183,6 +1255,7 @@ fn add_library_hit_candidates(list: &mut Vec<Candidate>, hits: &LibraryHits) {
             (Some(artist), Some(clock)) if !artist.is_empty() => {
                 Some(SharedString::from(format!("{artist} · {clock}")))
             }
+
             (Some(artist), _) if !artist.is_empty() => Some(SharedString::from(artist.to_owned())),
             (_, Some(clock)) => Some(SharedString::from(clock.to_owned())),
             _ => None,
@@ -1303,11 +1376,12 @@ fn output_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> 
 }
 
 fn zone_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> {
-    let selected = root.switcher.selected();
+    let switcher = root.zones.read(cx).switcher();
+    let selected = switcher.selected();
     let has_current = root.player.read(cx).state().current.is_some();
     let mut list = Vec::new();
 
-    for zone in root.switcher.shown() {
+    for zone in switcher.shown() {
         list.push(Candidate {
             section: SectionKind::Audio,
             leading: Leading::Icon(Icon::Server),
@@ -1325,7 +1399,7 @@ fn zone_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> {
     }
 
     if has_current {
-        for zone in root.switcher.elsewhere() {
+        for zone in switcher.elsewhere() {
             list.push(Candidate {
                 section: SectionKind::Audio,
                 leading: Leading::Icon(Icon::Next),
@@ -1425,6 +1499,145 @@ fn equaliser_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidat
     }
 
     list
+}
+
+fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
+    let looped = current.looped;
+    let closed = looped.is_some_and(|looped| looped.b.is_some());
+    let candidate = |icon, title: &'static str, action, key, bound| Candidate {
+        section: SectionKind::Playback,
+        leading: Leading::Icon(icon),
+        title: SharedString::new_static(title),
+        subtitle: None,
+        keywords: words::command_palette::kw_loop().to_owned(),
+        status: None,
+        shortcut: keymap::shown(bound),
+        action,
+        mru_key: Some(key),
+        show_when_empty: false,
+    };
+    let nudged = |icon, title, end, nudged, bound| {
+        let edit = LoopEdit::Nudge(end, nudged);
+
+        candidate(
+            icon,
+            title,
+            PaletteAction::EditTheLoop(edit),
+            CommandKey::EditTheLoop(edit),
+            bound,
+        )
+    };
+
+    let mut list = vec![
+        candidate(
+            Icon::Repeat,
+            words::command_palette::cmd_loop_from_now(),
+            PaletteAction::LoopFromNow,
+            CommandKey::LoopFromNow,
+            KeyAction::LoopStart,
+        ),
+        candidate(
+            Icon::Repeat,
+            words::command_palette::cmd_loop_to_now(),
+            PaletteAction::LoopToNow,
+            CommandKey::LoopToNow,
+            KeyAction::LoopEnd,
+        ),
+    ];
+
+    if looped.is_none() {
+        return list;
+    }
+
+    list.extend([
+        nudged(
+            Icon::Previous,
+            words::command_palette::cmd_loop_start_earlier(),
+            LoopEnd::A,
+            Nudged::Earlier,
+            KeyAction::LoopStartEarlier,
+        ),
+        nudged(
+            Icon::Next,
+            words::command_palette::cmd_loop_start_later(),
+            LoopEnd::A,
+            Nudged::Later,
+            KeyAction::LoopStartLater,
+        ),
+    ]);
+
+    if closed {
+        list.extend([
+            nudged(
+                Icon::Previous,
+                words::command_palette::cmd_loop_end_earlier(),
+                LoopEnd::B,
+                Nudged::Earlier,
+                KeyAction::LoopEndEarlier,
+            ),
+            nudged(
+                Icon::Next,
+                words::command_palette::cmd_loop_end_later(),
+                LoopEnd::B,
+                Nudged::Later,
+                KeyAction::LoopEndLater,
+            ),
+        ]);
+    }
+
+    list.push(candidate(
+        Icon::Discard,
+        words::looping::clear_the_loop(),
+        PaletteAction::EditTheLoop(LoopEdit::Clear),
+        CommandKey::EditTheLoop(LoopEdit::Clear),
+        KeyAction::ClearLoop,
+    ));
+    list
+}
+
+fn speed_candidates(speed: SpeedState) -> impl Iterator<Item = Candidate> {
+    let held = speed.held;
+    let chosen = speed.chosen.speed;
+    let reading = SharedString::from(format::speed(chosen));
+    let paces = [
+        (
+            Pace::Faster,
+            Icon::SpeedFaster,
+            words::command_palette::cmd_faster(),
+            CommandKey::Faster,
+            chosen != Speed::FASTEST,
+        ),
+        (
+            Pace::Slower,
+            Icon::SpeedSlower,
+            words::command_palette::cmd_slower(),
+            CommandKey::Slower,
+            chosen != Speed::SLOWEST,
+        ),
+        (
+            Pace::Normal,
+            Icon::Speed,
+            words::command_palette::cmd_normal_speed(),
+            CommandKey::NormalSpeed,
+            !chosen.is_normal(),
+        ),
+    ];
+
+    paces
+        .into_iter()
+        .filter(move |(_, _, _, _, moves)| *moves && !held)
+        .map(move |(pace, icon, title, key, _)| Candidate {
+            section: SectionKind::Playback,
+            leading: Leading::Icon(icon),
+            title: SharedString::new_static(title),
+            subtitle: None,
+            keywords: words::command_palette::kw_speed().to_owned(),
+            status: Some(StatusBadge::State(reading.clone())),
+            shortcut: None,
+            action: PaletteAction::Pace(pace),
+            mru_key: Some(key),
+            show_when_empty: false,
+        })
 }
 
 fn sleep_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> {

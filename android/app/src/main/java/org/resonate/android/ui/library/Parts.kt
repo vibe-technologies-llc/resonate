@@ -56,12 +56,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.MusicPlaylist
-import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.ArtistPortrait
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.PlayShuffleButtons
@@ -69,6 +69,7 @@ import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.ResonateMark
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongArtwork
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.words
@@ -107,7 +108,7 @@ fun AlbumHit.byline(words: Words): String =
             else artist.ifBlank { words.string(R.string.unknown_artist) },
             year?.toString(),
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 val AlbumHit.byline: String
     @Composable get() = byline(words())
@@ -163,7 +164,7 @@ fun PlaylistCard(
                     badge ?: stringResource(R.string.library_saved_search).takeIf { playlist.search != null },
                     pluralStringResource(R.plurals.count_songs, songs, songs),
                 )
-                .joinToString(" · "),
+                .let(Bidi::joined),
         onClick = onClick,
         modifier = modifier,
     ) {
@@ -191,7 +192,7 @@ fun CoverCard(
     ) {
         cover()
         Spacer(Modifier.height(8.dp))
-        Text(
+        SuppliedText(
             title,
             style = MaterialTheme.typography.titleSmall,
             maxLines = titleLines,
@@ -199,7 +200,7 @@ fun CoverCard(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         if (detail != null) {
-            Text(
+            SuppliedText(
                 detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -230,7 +231,7 @@ fun ArtistCard(
     ) {
         ArtistPortrait(song, Shelves.artistWidth - 8.dp)
         Spacer(Modifier.height(8.dp))
-        Text(
+        SuppliedText(
             name,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
@@ -301,6 +302,7 @@ fun CollectionHeader(
     link: (@Composable () -> Unit)? = null,
     extra: (@Composable (TextAlign) -> Unit)? = null,
     coverShape: Shape = MaterialTheme.shapes.extraLarge,
+    below: (@Composable () -> Unit)? = null,
     cover: @Composable (Dp) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -317,7 +319,7 @@ fun CollectionHeader(
                     )
                     Spacer(Modifier.height(4.dp))
                 }
-                Text(
+                SuppliedText(
                     title,
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = align,
@@ -356,6 +358,10 @@ fun CollectionHeader(
                     Spacer(Modifier.height(20.dp))
                     PlayShuffleButtons(onPlay, onShuffle, modifier = Modifier.widthIn(max = 520.dp))
                 }
+                if (below != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = Sizes.gutter)) { below() }
+                }
             }
         } else {
             Column(
@@ -370,6 +376,10 @@ fun CollectionHeader(
                 if (playable) {
                     Spacer(Modifier.height(20.dp))
                     PlayShuffleButtons(onPlay, onShuffle)
+                }
+                if (below != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter)) { below() }
                 }
             }
         }
@@ -390,7 +400,7 @@ fun ArtistLink(name: String, song: ULong?, onClick: (() -> Unit)?) {
         ) {
             ArtistPortrait(song, 32.dp)
             Spacer(Modifier.width(8.dp))
-            Text(
+            SuppliedText(
                 name,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
@@ -447,17 +457,18 @@ fun <T> LoadedContent(
 }
 
 @Composable
-fun Welcome(modifier: Modifier = Modifier) {
+fun Welcome(onAddFolder: () -> Unit, onUseDownloads: () -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         WelcomeWords(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+            onAddFolder,
+            onUseDownloads,
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
         )
     }
 }
 
 @Composable
-fun WelcomeWords(modifier: Modifier = Modifier) {
-    val host = LocalResonate.current.host
+fun WelcomeWords(onAddFolder: () -> Unit, onUseDownloads: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -481,7 +492,7 @@ fun WelcomeWords(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(24.dp))
         Button(
-            onClick = host::chooseFolder,
+            onClick = onAddFolder,
             modifier = Modifier.widthIn(min = WELCOME_BUTTON_WIDTH).testTag("add-folder"),
         ) {
             Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(ButtonDefaults.IconSize))
@@ -490,7 +501,7 @@ fun WelcomeWords(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
-            onClick = host::useDownloads,
+            onClick = onUseDownloads,
             modifier = Modifier.widthIn(min = WELCOME_BUTTON_WIDTH).testTag("use-downloads"),
         ) {
             Icon(Icons.Rounded.Download, null, Modifier.size(ButtonDefaults.IconSize))

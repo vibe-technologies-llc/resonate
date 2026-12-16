@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,10 +68,48 @@ fun shuffleChoices(words: Words): List<Choice<ShuffleStyle>> =
         ),
     )
 
+interface PlaybackPresses {
+    fun carryOver(carried: Boolean)
+
+    fun skipRepeatsTheQueue(repeats: Boolean)
+
+    fun chooseShuffle(style: ShuffleStyle)
+
+    fun spreadArtists(spread: Boolean)
+
+    fun spreadAlbums(spread: Boolean)
+
+    fun freshFirst(fresh: Boolean)
+
+    fun previousRestarts(restarts: Boolean)
+}
+
+private class ModelPlaybackPresses(private val model: PlaybackViewModel) : PlaybackPresses {
+    override fun carryOver(carried: Boolean) = model.carryOver(carried)
+
+    override fun skipRepeatsTheQueue(repeats: Boolean) = model.skipRepeatsTheQueue(repeats)
+
+    override fun chooseShuffle(style: ShuffleStyle) = model.shuffle(style)
+
+    override fun spreadArtists(spread: Boolean) = model.spreadArtists(spread)
+
+    override fun spreadAlbums(spread: Boolean) = model.spreadAlbums(spread)
+
+    override fun freshFirst(fresh: Boolean) = model.freshFirst(fresh)
+
+    override fun previousRestarts(restarts: Boolean) = model.previousRestarts(restarts)
+}
+
 @Composable
 fun PlaybackScreen() {
     val model = resonateViewModel { PlaybackViewModel(it) }
     val preferences by model.preferences.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelPlaybackPresses(model) }
+    PlaybackPage(preferences, presses)
+}
+
+@Composable
+fun PlaybackPage(preferences: PlaybackPreferences?, presses: PlaybackPresses) {
     val words = words()
     Page(stringResource(R.string.settings_playback_title)) { padding ->
         val current = preferences
@@ -86,7 +125,7 @@ fun PlaybackScreen() {
                     icon = Icons.Rounded.History,
                     supporting = stringResource(R.string.playback_carry_over_off),
                     checked = current.carriesTheQueueOver,
-                    onCheckedChange = model::carryOver,
+                    onCheckedChange = presses::carryOver,
                     modifier = Modifier.testTag("carry-over"),
                 )
             }
@@ -98,7 +137,7 @@ fun PlaybackScreen() {
                     icon = Icons.Rounded.Shuffle,
                     choices = shuffleChoices(words),
                     selected = current.shuffle,
-                    onChoose = model::shuffle,
+                    onChoose = presses::chooseShuffle,
                     modifier = Modifier.testTag("shuffle-style"),
                 )
             }
@@ -109,7 +148,7 @@ fun PlaybackScreen() {
                         icon = Icons.Rounded.People,
                         supporting = stringResource(R.string.playback_spread_artists_detail),
                         checked = current.shuffleSpreadsArtists,
-                        onCheckedChange = model::spreadArtists,
+                        onCheckedChange = presses::spreadArtists,
                     )
                 }
                 item(key = "spread-albums") {
@@ -118,7 +157,7 @@ fun PlaybackScreen() {
                         icon = Icons.Rounded.Album,
                         supporting = stringResource(R.string.playback_spread_albums_detail),
                         checked = current.shuffleSpreadsAlbums,
-                        onCheckedChange = model::spreadAlbums,
+                        onCheckedChange = presses::spreadAlbums,
                     )
                 }
                 item(key = "fresh-first") {
@@ -127,7 +166,7 @@ fun PlaybackScreen() {
                         icon = Icons.AutoMirrored.Rounded.QueueMusic,
                         supporting = stringResource(R.string.playback_fresh_first_detail),
                         checked = current.shuffleFreshFirst,
-                        onCheckedChange = model::freshFirst,
+                        onCheckedChange = presses::freshFirst,
                     )
                 }
             }
@@ -138,7 +177,7 @@ fun PlaybackScreen() {
                     icon = Icons.Rounded.Repeat,
                     supporting = stringResource(R.string.playback_skip_repeats_off),
                     checked = current.skipRepeatsTheQueue,
-                    onCheckedChange = model::skipRepeatsTheQueue,
+                    onCheckedChange = presses::skipRepeatsTheQueue,
                     modifier = Modifier.testTag("skip-repeats"),
                 )
             }
@@ -149,7 +188,7 @@ fun PlaybackScreen() {
                     icon = Icons.Rounded.SkipPrevious,
                     supporting = stringResource(R.string.playback_previous_restarts_off),
                     checked = current.previousRestarts,
-                    onCheckedChange = model::previousRestarts,
+                    onCheckedChange = presses::previousRestarts,
                     modifier = Modifier.testTag("previous-restarts"),
                 )
             }

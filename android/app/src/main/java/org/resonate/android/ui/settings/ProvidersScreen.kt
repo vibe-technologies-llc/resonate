@@ -1,5 +1,7 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.ui.navigation.Navigator
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -36,6 +38,35 @@ class ProvidersViewModel(resonate: Resonate) : ViewModel() {
     fun setDownloadOnMetered(enabled: Boolean) = features.setDownloadOnMetered(enabled)
 }
 
+data class ProvidersState(
+    val book: ProviderAccountBook?,
+    val hostedServices: Boolean,
+    val downloadOnMetered: Boolean,
+)
+
+interface ProvidersPresses {
+    fun open(screen: Screen)
+
+    fun turnAccount(id: Long, on: Boolean)
+
+    fun setHostedServices(enabled: Boolean)
+
+    fun setDownloadOnMetered(enabled: Boolean)
+}
+
+private class ModelProvidersPresses(
+    private val model: ProvidersViewModel,
+    private val navigator: Navigator,
+) : ProvidersPresses {
+    override fun open(screen: Screen) = navigator.open(screen)
+
+    override fun turnAccount(id: Long, on: Boolean) = model.turn(id, on)
+
+    override fun setHostedServices(enabled: Boolean) = model.setHostedServices(enabled)
+
+    override fun setDownloadOnMetered(enabled: Boolean) = model.setDownloadOnMetered(enabled)
+}
+
 @Composable
 fun ProvidersScreen() {
     val model = resonateViewModel { ProvidersViewModel(it) }
@@ -43,9 +74,15 @@ fun ProvidersScreen() {
     val book by model.book.collectAsStateWithLifecycle()
     val hostedServices by model.hostedServices.collectAsStateWithLifecycle()
     val downloadOnMetered by model.downloadOnMetered.collectAsStateWithLifecycle()
+    val presses = remember(model, navigator) { ModelProvidersPresses(model, navigator) }
+    ProvidersPage(ProvidersState(book, hostedServices, downloadOnMetered), presses)
+}
+
+@Composable
+fun ProvidersPage(state: ProvidersState, presses: ProvidersPresses) {
     val words = words()
     Page(stringResource(R.string.providers_title)) { padding ->
-        val all = book
+        val all = state.book
         if (all == null) {
             Loading(padding)
             return@Page
@@ -61,8 +98,8 @@ fun ProvidersScreen() {
                     title = stringResource(R.string.providers_hosted_services),
                     icon = Icons.Rounded.Cloud,
                     supporting = stringResource(R.string.providers_hosted_services_detail),
-                    checked = hostedServices,
-                    onCheckedChange = model::setHostedServices,
+                    checked = state.hostedServices,
+                    onCheckedChange = presses::setHostedServices,
                     modifier = Modifier.testTag("setting-hosted-services"),
                 )
             }
@@ -71,8 +108,8 @@ fun ProvidersScreen() {
                     title = stringResource(R.string.providers_download_on_metered),
                     icon = Icons.Rounded.SignalCellularAlt,
                     supporting = stringResource(R.string.providers_download_on_metered_detail),
-                    checked = downloadOnMetered,
-                    onCheckedChange = model::setDownloadOnMetered,
+                    checked = state.downloadOnMetered,
+                    onCheckedChange = presses::setDownloadOnMetered,
                     modifier = Modifier.testTag("setting-download-on-metered"),
                 )
             }
@@ -89,12 +126,12 @@ fun ProvidersScreen() {
                         trailing = {
                             Switch(
                                 checked = kept.on,
-                                onCheckedChange = { model.turn(kept.id, it) },
+                                onCheckedChange = { presses.turnAccount(kept.id, it) },
                                 modifier = Modifier.testTag("provider-on-${kept.id}"),
                             )
                         },
                         onClick = {
-                            navigator.open(
+                            presses.open(
                                 Screen.ProviderAccount(kept.id, kept.account.provider.name)
                             )
                         },
@@ -110,7 +147,7 @@ fun ProvidersScreen() {
                         icon = Icons.Rounded.Add,
                         supporting = providerDetail(words, provider),
                         onClick = {
-                            navigator.open(
+                            presses.open(
                                 Screen.ProviderAccount(ProviderAccountBook.UNSAVED, provider.name)
                             )
                         },

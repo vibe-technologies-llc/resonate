@@ -37,6 +37,7 @@ impl Library {
     pub fn follow_link(&self, reference: &dyn Reference, link: &SongLink) -> Result<Linked> {
         match link {
             SongLink::MusicBrainz(id) => self.follow_recording(reference, id),
+
             SongLink::Deezer(_) | SongLink::Elsewhere(_) => {
                 let Some(song) = reference.song_linked(link)? else {
                     return Ok(Linked::Unnamed);
@@ -77,6 +78,7 @@ impl Library {
             let takes = reference.recordings_of_isrc(isrc)?;
 
             taken = linked::the_take_linked(takes, song.length);
+
             if taken.is_some() {
                 break;
             }
@@ -127,9 +129,11 @@ impl Library {
         for song in &linked.songs {
             let song = match song {
                 ListedSong::Recording(id) => self.follow_recording(reference, id)?,
+
                 ListedSong::Named(names) => {
                     self.follow_names(reference, names, linked::Footage::Heard)?
                 }
+
                 ListedSong::Uploaded(names) => {
                     self.follow_names(reference, names, linked::Footage::Filmed)?
                 }
@@ -182,11 +186,13 @@ impl Library {
         if let ArtistLink::MusicBrainz(mbid) = link {
             return self.follow_artist_named(reference, mbid);
         }
+
         for page in link.pages() {
             if let Some(mbid) = reference.artist_at(&page)? {
                 return self.follow_artist_named(reference, &mbid);
             }
         }
+
         if !matches!(link, ArtistLink::Deezer(_)) {
             return Ok(Linked::Unnamed);
         }
@@ -274,6 +280,7 @@ impl Library {
             ) {
                 break;
             }
+
             tracing::debug!(%release, error = %failed, "a found song is wanted from its next release");
             failed = match self.want_found_on(reference, found, release) {
                 Ok(wanted) => return Ok(wanted),
@@ -347,6 +354,8 @@ impl Library {
 
         let Uncovered { wanted, covering } = self.want_from_landed(&landed, &recordings, &[])?;
         let wanted: AHashMap<Mbid, WantId> = wanted.into_iter().collect();
+
+        self.new_release_offered(group)?;
         Ok(Uncovered {
             wanted: songs
                 .into_iter()
@@ -369,12 +378,21 @@ impl Library {
         self.land_release_of(reference, &release)
     }
 
+    pub fn open_release_uncovered(
+        &self,
+        reference: &dyn Reference,
+        release: &Mbid,
+    ) -> Result<Uncovered<AlbumId>> {
+        self.land_release_of(reference, release)
+    }
+
     fn songs_read_for(&self, reference: &dyn Reference, group: &Mbid) -> Result<Vec<Found>> {
         let songs = self.songs_of_group(group)?;
 
         if !songs.is_empty() {
             return Ok(songs);
         }
+
         self.learn_the_songs_of(reference, group)?;
         self.songs_of_group(group)
     }
@@ -432,7 +450,9 @@ impl Library {
                     tracing::warn!(%error, %album, "a cover for a found song was dropped");
                 }
             }
+
             Ok(None) => {}
+
             Err(error) => {
                 tracing::warn!(%error, %album, "a cover for a found song did not arrive");
             }
@@ -481,6 +501,7 @@ impl Library {
                 enriched::code(transaction, row.get() as i64, &coded)?;
                 wanted.push((recording.clone(), elsewhere::want_in(transaction, row, now)?));
             }
+
             if wanted.is_empty()
                 && let Some(recording) = recordings.first()
             {

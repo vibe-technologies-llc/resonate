@@ -4,7 +4,7 @@ import ResonateNative
 
 struct ResumePlaybackIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play"
-    static let description = IntentDescription("Carries on with what was playing, or shuffles your library when nothing was.")
+    static let description = IntentDescription("Starts music playing in Resonate: carries on with the song that was playing, or shuffles every song in the person's library when nothing was.")
 
     @Dependency private var library: Library
 
@@ -25,9 +25,9 @@ struct ResumePlaybackIntent: AudioPlaybackIntent {
 
 struct PlayFromLibraryIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play from Your Library"
-    static let description = IntentDescription("Plays a playlist, artist, album or songs from your library that match what you ask for.")
+    static let description = IntentDescription("Plays music from the person's own library in Resonate, replacing what is queued: a playlist, an artist, an album or songs that match what they asked for.")
 
-    @Parameter(title: "Music", requestValueDialog: "What would you like to play?")
+    @Parameter(title: "Music", description: "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best.", requestValueDialog: "What would you like to play?")
     var music: String
 
     @Dependency private var library: Library
@@ -40,17 +40,115 @@ struct PlayFromLibraryIntent: AudioPlaybackIntent {
         let asked = music.trimmingCharacters(in: .whitespacesAndNewlines)
         let wanted = try await Work.aside { try Wanted.matching(asked, from: native) }
 
-        guard !wanted.tracks.isEmpty else {
+        guard let found = wanted.found else {
             return .result(dialog: "\(said("siri.nothing-matches", asked))")
         }
         library.play(wanted.tracks, at: 0)
-        return .result(dialog: "\(wanted.announced)")
+        return .result(dialog: "\(found.playing)")
     }
 }
 
+struct AddToQueueIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Add to Queue"
+    static let description = IntentDescription("Adds music from the person's own library to the end of Resonate's queue, keeping what plays now; when nothing is queued it starts playing instead.")
+
+    @Parameter(title: "Music", description: "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best.", requestValueDialog: "What would you like to add to the queue?")
+    var music: String
+
+    @Dependency private var library: Library
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        .result(dialog: try await MusicAsked.queue(music, in: library, placed: .last))
+    }
+}
+
+struct PlayNextIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play Next"
+    static let description = IntentDescription("Puts music from the person's own library right after the song playing now in Resonate, keeping the rest of the queue; when nothing is queued it starts playing instead.")
+
+    @Parameter(title: "Music", description: "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best.", requestValueDialog: "What would you like to hear next?")
+    var music: String
+
+    @Dependency private var library: Library
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        .result(dialog: try await MusicAsked.queue(music, in: library, placed: .next))
+    }
+}
+
+struct NowPlayingIntent: AppIntent {
+    static let title: LocalizedStringResource = "What's Playing"
+    static let description = IntentDescription("Tells which song Resonate is playing or paused on, with its artist and album, or that nothing is playing.")
+
+    @Dependency private var library: Library
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let native = try await Spoken.player(of: library)
+        let snapshot = try await Work.inOrder { try native.snapshot() }
+        return .result(dialog: "\(SiriAnswer.nowPlaying(snapshot.current, transport: snapshot.transport))")
+    }
+}
+
+struct SearchLibraryIntent: AppIntent {
+    static let title: LocalizedStringResource = "Search Your Library"
+    static let description = IntentDescription("Looks through the person's own music library in Resonate without playing anything, and names the playlists, artists, albums and songs that match.")
+
+    @Parameter(title: "Search", description: "Words to look for in the person's library: part of a song title, an artist's name, an album title or a playlist name.", requestValueDialog: "What would you like to find?")
+    var query: String
+
+    @Dependency private var library: Library
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let native = try await Spoken.player(of: library)
+        let asked = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let answer = try await Work.aside {
+            let playlists = SiriAnswer.playlistsNaming(asked, among: try native.playlists().map(\.name))
+            let found = try native.searchLibrary(text: asked, limit: UInt32(SiriAnswer.mostSongsNamed))
+            return SiriAnswer.found(asked, playlists: playlists, in: found)
+        }
+        return .result(dialog: "\(answer)")
+    }
+}
+
+@available(iOS 27.3, *)
+extension ResumePlaybackIntent: ToolIntent {}
+
+@available(iOS 27.3, *)
+extension PlayFromLibraryIntent: ToolIntent {}
+
+@available(iOS 27.3, *)
+extension AddToQueueIntent: ToolIntent {}
+
+@available(iOS 27.3, *)
+extension PlayNextIntent: ToolIntent {}
+
+@available(iOS 27.3, *)
+extension ShuffleLibraryIntent: ToolIntent {}
+
+@available(iOS 27.3, *)
+extension PlayFavouritesIntent: ToolIntent {}
+
+@available(iOS 27.3, *)
+extension NowPlayingIntent: ToolIntent {}
+
+@available(iOS 27.3, *)
+extension SearchLibraryIntent: ToolIntent {}
+
 struct ShuffleLibraryIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Shuffle Your Library"
-    static let description = IntentDescription("Shuffles every song in your library.")
+    static let description = IntentDescription("Shuffles every song in the person's library in Resonate, replacing what is queued.")
 
     @Dependency private var library: Library
 
@@ -65,7 +163,7 @@ struct ShuffleLibraryIntent: AudioPlaybackIntent {
 
 struct PlayFavouritesIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Favourites"
-    static let description = IntentDescription("Plays the songs you marked as favourites.")
+    static let description = IntentDescription("Plays the songs the person marked as favourites in Resonate, replacing what is queued.")
 
     @Dependency private var library: Library
 
@@ -133,6 +231,44 @@ struct ResonateShortcuts: AppShortcutsProvider {
             shortTitle: "Favourites",
             systemImageName: "heart.fill"
         )
+        AppShortcut(
+            intent: AddToQueueIntent(),
+            phrases: [
+                "Add to the queue in \(.applicationName)",
+                "Queue a song in \(.applicationName)",
+                "Queue an album in \(.applicationName)",
+            ],
+            shortTitle: "Add to Queue",
+            systemImageName: "text.append"
+        )
+        AppShortcut(
+            intent: PlayNextIntent(),
+            phrases: [
+                "Play next in \(.applicationName)",
+                "Play a song next in \(.applicationName)",
+            ],
+            shortTitle: "Play Next",
+            systemImageName: "text.insert"
+        )
+        AppShortcut(
+            intent: NowPlayingIntent(),
+            phrases: [
+                "What's playing in \(.applicationName)",
+                "What song is playing in \(.applicationName)",
+                "What am I listening to in \(.applicationName)",
+            ],
+            shortTitle: "What's Playing",
+            systemImageName: "music.note"
+        )
+        AppShortcut(
+            intent: SearchLibraryIntent(),
+            phrases: [
+                "Search \(.applicationName)",
+                "Search my library in \(.applicationName)",
+            ],
+            shortTitle: "Search Library",
+            systemImageName: "magnifyingglass"
+        )
     }
 }
 
@@ -150,27 +286,60 @@ enum Spoken {
     }
 }
 
+enum Placed {
+    case next
+    case last
+}
+
+@MainActor
+enum MusicAsked {
+    static func queue(_ music: String, in library: Library, placed: Placed) async throws -> IntentDialog {
+        let native = try await Spoken.player(of: library)
+        let asked = music.trimmingCharacters(in: .whitespacesAndNewlines)
+        let wanted = try await Work.aside { try Wanted.matching(asked, from: native) }
+        let current = try await Work.inOrder { try native.snapshot().current }
+
+        guard let found = wanted.found else { return "\(said("siri.nothing-matches", asked))" }
+        guard current != nil else {
+            library.play(wanted.tracks, at: 0)
+            return "\(found.playing)"
+        }
+        switch placed {
+        case .next:
+            library.playNext(wanted.tracks)
+            return "\(found.playingNext)"
+        case .last:
+            library.addToQueue(wanted.tracks)
+            return "\(found.queued)"
+        }
+    }
+}
+
 struct Wanted: Sendable {
     let tracks: [Track]
-    let announced: String
+    let found: SiriFound?
+
+    static let nothing = Wanted(tracks: [], found: nil)
 
     nonisolated static func matching(_ asked: String, from native: MobilePlayer) throws -> Wanted {
         let folded = asked.searchFolded
-        guard !folded.isEmpty else { return Wanted(tracks: [], announced: "") }
+        guard !folded.isEmpty else { return nothing }
 
         if let playlist = try native.playlists().first(where: { $0.name.searchFolded == folded }) {
             let tracks = try Library.everyPage { try native.playlistTracks(id: playlist.id, offset: $0, limit: Library.page) }
-            return Wanted(tracks: tracks, announced: said("siri.playing.playlist", playlist.name))
+            return Wanted(tracks: tracks, found: tracks.isEmpty ? nil : .playlist(playlist.name))
         }
 
         let found = try native.searchLibrary(text: asked, limit: SearchModel.mostSongs)
         if let artist = found.artists.first(where: { $0.name.searchFolded == folded }) {
-            return Wanted(tracks: try native.artistTracks(name: artist.name), announced: said("siri.playing.artist", artist.shownName))
+            let tracks = try native.artistTracks(name: artist.name)
+            return Wanted(tracks: tracks, found: tracks.isEmpty ? nil : .artist(artist.shownName))
         }
         if let album = found.albums.first(where: { $0.title.searchFolded == folded }) {
-            return Wanted(tracks: try native.albumTracks(key: album.key), announced: said("siri.playing.album", album.shownTitle, album.shownArtist))
+            let tracks = try native.albumTracks(key: album.key)
+            return Wanted(tracks: tracks, found: tracks.isEmpty ? nil : .album(title: album.shownTitle, artist: album.shownArtist))
         }
-        guard let first = found.tracks.first else { return Wanted(tracks: [], announced: "") }
-        return Wanted(tracks: found.tracks, announced: said("siri.playing.song", first.title))
+        guard let first = found.tracks.first else { return nothing }
+        return Wanted(tracks: found.tracks, found: .song(first.shownTitle))
     }
 }

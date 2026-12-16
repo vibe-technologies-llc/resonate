@@ -59,9 +59,11 @@ fn template_for(command: &Command) -> String {
     if command.has_subcommands() {
         template.push_str(&format!("\n{}\n{SUBCOMMANDS}\n", words::said::commands()));
     }
+
     if command.get_positionals().next().is_some() {
         template.push_str(&format!("\n{}\n{POSITIONALS}\n", words::said::arguments()));
     }
+
     template.push_str(&format!("\n{}\n{OPTIONS}\n", words::said::options()));
     template.push_str(AFTER_HELP);
     template

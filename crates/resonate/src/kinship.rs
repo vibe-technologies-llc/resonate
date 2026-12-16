@@ -17,6 +17,7 @@ impl Kinship for Catalogued {
         let ids: Vec<TrackId> = rows.iter().map(|row| row.id).collect();
         let tracks = match self.0.tracks_with_ids(&ids) {
             Ok(tracks) => tracks,
+
             Err(error) => {
                 tracing::warn!(%error, "the queue's artists and albums were not read");
                 return vec![None; rows.len()];

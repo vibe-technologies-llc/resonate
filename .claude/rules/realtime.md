@@ -23,8 +23,8 @@ PipeWire's `process` callback runs on the data thread (`StreamFlags::RT_PROCESS`
 `StreamRequest::realtime`, which the engine sets; capture always). Its only job: ring → graph
 buffer. Decode, resample and dither stay on the engine thread, since a top-quality sinc resampler
 cannot fit a 256-frame callback budget. Exception: a track that cannot seek decodes on a worker
-(`audio.md`). The engine thread has no slack either, hence the optimised `[profile.dev]`; costs
-measured on an unoptimised build mean nothing.
+(`audio.md`). The engine thread has no slack either, hence `[profile.dev]` optimising every crate on this
+path (`build.md`); costs measured on an unoptimised build mean nothing.
 
 In the RT modules and everything they call:
 
@@ -179,6 +179,12 @@ every block `frames_in - frames_out` is `frames_held`, and the chain's formula (
 `latency_frames`, plus `frames_past_its_latency`, less `frames_short_of_its_latency`) equals what the
 stage holds plus the frames its output lags its input by, the lag being found by cross-correlating
 each channel with the input, over a long run, one cut short by a reset, and tracks shorter than a hop.
+A time-stretch's output is not its input delayed, so `Stage::follows` keeps it out of the
+cross-correlation and `the_time_stretch_holds_what_it_claims` holds the count and that a click is
+heard where its place over the speed puts it, within a hop. The sing-along's output is not its
+input delayed either (the centre is gone), so it too is out of the cross-correlation, and
+`the_sing_along_holds_what_it_claims` holds its count; it holds as `Restore` does, its output
+aligned with its input, and `what_it_hands_on_lines_up_with_what_it_took` holds the alignment.
 A convolver's latency is all lag (its output is its input delayed, nothing held); `Restore`'s is all
 held (its output is aligned with its input, handed on a hop late), which is why the lab's claimed and
 measured latency rows differ for it. Both files share `tests/stages/mod.rs`.

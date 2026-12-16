@@ -49,7 +49,16 @@ fun SavedSearchDialog(request: SearchEditing, dismiss: () -> Unit) {
     var order by rememberSaveable { mutableStateOf(request.draft.order) }
     var descending by rememberSaveable { mutableStateOf(request.draft.descending) }
     var cap by rememberSaveable { mutableStateOf(request.draft.cap) }
-    val draft = SavedSearchDraft(name.trim(), text, order, descending, cap)
+    var keeping by rememberSaveable { mutableStateOf(request.draft.keptOrder != null) }
+    val draft =
+        SavedSearchDraft(
+            name.trim(),
+            text,
+            order,
+            descending,
+            cap,
+            keptOrder = request.draft.keptOrder.takeIf { keeping },
+        )
     val search = draft.search()
     AlertDialog(
         onDismissRequest = dismiss,
@@ -71,10 +80,11 @@ fun SavedSearchDialog(request: SearchEditing, dismiss: () -> Unit) {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("saved-search-query"),
                 )
-                OrderMenu(order) {
+                OrderMenu(order, keeping) {
                     val moved = draft.ordered(it)
                     order = moved.order
                     descending = moved.descending
+                    keeping = false
                 }
                 Row(
                     Modifier.fillMaxWidth()
@@ -124,11 +134,11 @@ fun SavedSearchDialog(request: SearchEditing, dismiss: () -> Unit) {
 }
 
 @Composable
-private fun OrderMenu(order: SearchOrder, onChoose: (SearchOrder) -> Unit) {
+private fun OrderMenu(order: SearchOrder, keeping: Boolean, onChoose: (SearchOrder) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         OutlinedTextField(
-            value = stringResource(order.label),
+            value = stringResource(if (keeping) R.string.library_search_order_kept else order.label),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
@@ -145,7 +155,7 @@ private fun OrderMenu(order: SearchOrder, onChoose: (SearchOrder) -> Unit) {
                     text = { Text(stringResource(choice.label)) },
                     onClick = {
                         open = false
-                        if (choice != order) onChoose(choice)
+                        if (keeping || choice != order) onChoose(choice)
                     },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )

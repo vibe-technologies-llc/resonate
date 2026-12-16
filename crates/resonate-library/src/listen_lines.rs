@@ -52,9 +52,11 @@ pub(crate) fn each_listen_read(
     let mut number = 0;
     loop {
         raw.clear();
+
         if read.read_until(b'\n', &mut raw).map_err(unread)? == 0 {
             return Ok(());
         }
+
         number += 1;
 
         let line = raw.strip_suffix(b"\n").unwrap_or(&raw);
@@ -148,13 +150,16 @@ pub fn line_of(heard: &HeardOnce) -> String {
             "release_group_mbid",
             billed.release_group.as_ref().map(|mbid| mbid.as_str()),
         );
+
         if let Some(artist) = &billed.artist_mbid {
             told.raw("artist_mbids", &format!("[{}]", quoted(artist.as_str())));
         }
+
         told.text("isrc", billed.isrc.as_ref().map(|isrc| isrc.as_str()));
         told.number("tracknumber", billed.number.map(u64::from));
         told.number("duration_ms", billed.length.map(milliseconds));
     }
+
     told.number("listened_ms", Some(milliseconds(heard.heard)));
     told.raw(
         "heard_elsewhere",
@@ -178,6 +183,7 @@ pub fn line_of(heard: &HeardOnce) -> String {
         metadata.text("track_name", Some(title));
         metadata.text("release_name", album.as_deref());
     }
+
     metadata.raw("additional_info", &told.closed());
 
     let mut listen = Object::default();
@@ -224,6 +230,7 @@ fn quoted(text: &str) -> String {
     let mut quoted = String::with_capacity(text.len() + 2);
 
     quoted.push('"');
+
     for letter in text.chars() {
         match letter {
             '"' => quoted.push_str("\\\""),
@@ -231,12 +238,15 @@ fn quoted(text: &str) -> String {
             '\n' => quoted.push_str("\\n"),
             '\r' => quoted.push_str("\\r"),
             '\t' => quoted.push_str("\\t"),
+
             control if u32::from(control) < 0x20 => {
                 quoted.push_str(&format!("\\u{:04x}", u32::from(control)));
             }
+
             other => quoted.push(other),
         }
     }
+
     quoted.push('"');
     quoted
 }

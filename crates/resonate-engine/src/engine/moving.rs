@@ -48,6 +48,7 @@ impl Engine {
         if removal == Removal::Queued || (self.track.is_none() && self.opening.is_none()) {
             return Ok(());
         }
+
         if self.queue.current().is_none() {
             self.finish_the_queue();
             return Ok(());
@@ -93,6 +94,7 @@ impl Engine {
         if self.sleep.is_some_and(Sleeping::ends_the_queue) {
             self.sleep = None;
         }
+
         self.stop();
         self.emit(Event::QueueFinished);
     }
@@ -123,9 +125,11 @@ impl Engine {
         if self.queue.current().is_none() {
             return Err(Error::QueueEmpty);
         }
+
         if natural && !self.boundaries.is_empty() && !self.pass_every_boundary() {
             return Ok(());
         }
+
         if natural && let Some(id) = self.track.as_ref().map(|track| track.id) {
             self.emit(Event::TrackFinished(id));
         }
@@ -136,13 +140,16 @@ impl Engine {
         if natural && self.sleep.is_some_and(Sleeping::ends_the_track) {
             self.nods_off();
         }
+
         if self.queue.advance(natural).is_none() {
             self.finish_the_queue();
             return Ok(());
         }
+
         if wraps && self.sleep.is_some_and(Sleeping::ends_the_queue) {
             self.nods_off();
         }
+
         if self.queue.current().map(|item| item.id) == leaving {
             self.seeks = self.seeks.stepped();
         }

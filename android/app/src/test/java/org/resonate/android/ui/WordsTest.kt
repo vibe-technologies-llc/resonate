@@ -2,6 +2,7 @@ package org.resonate.android.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.R
 
@@ -29,14 +30,15 @@ class WordsTest {
 
     @Test
     fun ratesReadInKilohertz() {
-        assertEquals("44.1 kHz", kilohertz(English, 44_100u))
-        assertEquals("96 kHz", kilohertz(English, 96_000u))
+        assertEquals(Bidi.leftToRight("44.1 kHz"), kilohertz(English, 44_100u))
+        assertEquals(Bidi.leftToRight("96 kHz"), kilohertz(English, 96_000u))
     }
 
     @Test
     fun countsTakeTheirPlural() {
         assertEquals("1 song", English.plural(R.plurals.count_songs, 1, 1))
         assertEquals("3 songs", English.plural(R.plurals.count_songs, 3, 3))
+        assertEquals("3,000 songs", English.plural(R.plurals.count_songs, 3_000, 3_000))
     }
 
     @Test

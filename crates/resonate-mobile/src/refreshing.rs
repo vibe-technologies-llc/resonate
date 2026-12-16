@@ -131,6 +131,7 @@ impl Catalog {
         transaction
             .execute("DELETE FROM release_songs WHERE album_key = ?1", [&album])
             .map_err(write_error)?;
+
         if let Some(picture) = picture {
             unreferenced_picture_dropped(&transaction, picture).map_err(write_error)?;
             transaction
@@ -140,6 +141,7 @@ impl Catalog {
                 )
                 .map_err(write_error)?;
         }
+
         transaction.commit().map_err(write_error)?;
         Ok(cleared)
     }

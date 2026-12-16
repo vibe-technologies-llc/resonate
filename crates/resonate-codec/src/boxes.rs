@@ -78,6 +78,8 @@ const STSZ: BoxKind = BoxKind(*b"stsz");
 const STSC: BoxKind = BoxKind(*b"stsc");
 const STCO: BoxKind = BoxKind(*b"stco");
 const CO64: BoxKind = BoxKind(*b"co64");
+const STSD: BoxKind = BoxKind(*b"stsd");
+const ESDS: BoxKind = BoxKind(*b"esds");
 
 const TRACK_ID_AT: usize = 12;
 const WIDE_TRACK_ID_AT: usize = 20;
@@ -90,6 +92,20 @@ const NERO_RESERVED_BYTES: usize = 4;
 const TEXT_LENGTH_BYTES: u64 = 2;
 const LONGEST_CHAPTER_TITLE: u64 = 1 << 10;
 const UTF16_BIG_ENDIAN_MARK: [u8; 2] = [0xFE, 0xFF];
+const SAMPLE_ENTRIES_AT: u64 = 8;
+const SOUND_ENTRY_VERSION_AT: u64 = 8;
+const SOUND_ENTRY_FIELDS: [u64; 3] = [28, 44, 64];
+const ES_DESCRIPTOR: u8 = 0x03;
+const DECODER_CONFIG_DESCRIPTOR: u8 = 0x04;
+const ES_FIELDS_BYTES: usize = 3;
+const ES_FLAGS_AT: usize = 2;
+const ES_DEPENDS_ON_A_STREAM: u8 = 0x80;
+const ES_NAMES_A_URL: u8 = 0x40;
+const ES_NAMES_A_CLOCK_STREAM: u8 = 0x20;
+const STREAM_ID_BYTES: usize = 2;
+const DESCRIPTOR_LENGTH_BYTES_AT_MOST: usize = 4;
+const DESCRIPTOR_LENGTH_GOES_ON: u8 = 0x80;
+const AVERAGE_BITRATE_AT: usize = 9;
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub struct BoxKind([u8; 4]);
@@ -113,6 +129,7 @@ impl fmt::Display for BoxKind {
                 byte if byte.is_ascii_graphic() || byte == b' ' => {
                     f.write_fmt(format_args!("{}", byte as char))?;
                 }
+
                 byte => f.write_fmt(format_args!("\\x{byte:02x}"))?,
             }
         }
@@ -234,6 +251,7 @@ pub(crate) struct Movie {
     fragmented: Option<Ticks>,
     pub(crate) chapters: Vec<Marked>,
     pub(crate) sound_check: Option<String>,
+    pub(crate) average_bitrate: Option<u32>,
 }
 
 impl Movie {
@@ -378,7 +396,78 @@ fn scan_movie<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Movie> {
             .filter(|marked| !marked.is_empty())
             .or_else(|| nero_chapters(source, moov))
             .unwrap_or_default(),
+        average_bitrate: average_bitrate(source, mdia),
     })
+}
+
+fn average_bitrate<S: Read + Seek + ?Sized>(source: &mut S, mdia: Extent) -> Option<u32> {
+    let stsd = descend(source, mdia, &[MINF, STBL, STSD])?;
+    let entry = children(
+        source,
+        Extent {
+            at: stsd.at.checked_add(SAMPLE_ENTRIES_AT)?,
+            end: stsd.end,
+        },
+    )
+    .into_iter()
+    .next()?
+    .body;
+    let version = u16::from_be_bytes(read_at::<2, S>(
+        source,
+        entry.at.checked_add(SOUND_ENTRY_VERSION_AT)?,
+    )?);
+    let fields = SOUND_ENTRY_FIELDS.get(usize::from(version))?;
+
+    let esds = child(
+        source,
+        Extent {
+            at: entry.at.checked_add(*fields)?,
+            end: entry.end,
+        },
+        ESDS,
+    )?;
+    let bytes = leaf(source, esds)?;
+
+    let (tag, at) = descriptor(&bytes, VERSION_AND_FLAGS as usize)?;
+
+    if tag != ES_DESCRIPTOR {
+        return None;
+    }
+
+    let flags = *bytes.get(at + ES_FLAGS_AT)?;
+    let mut config_at = at + ES_FIELDS_BYTES;
+
+    if flags & ES_DEPENDS_ON_A_STREAM != 0 {
+        config_at += STREAM_ID_BYTES;
+    }
+
+    if flags & ES_NAMES_A_URL != 0 {
+        config_at += 1 + usize::from(*bytes.get(config_at)?);
+    }
+
+    if flags & ES_NAMES_A_CLOCK_STREAM != 0 {
+        config_at += STREAM_ID_BYTES;
+    }
+
+    let (tag, at) = descriptor(&bytes, config_at)?;
+
+    if tag != DECODER_CONFIG_DESCRIPTOR {
+        return None;
+    }
+    be32(&bytes, at + AVERAGE_BITRATE_AT).filter(|bitrate| *bitrate > 0)
+}
+
+fn descriptor(bytes: &[u8], at: usize) -> Option<(u8, usize)> {
+    let tag = *bytes.get(at)?;
+
+    for read in 1..=DESCRIPTOR_LENGTH_BYTES_AT_MOST {
+        let length = *bytes.get(at + read)?;
+
+        if length & DESCRIPTOR_LENGTH_GOES_ON == 0 {
+            return Some((tag, at + read + 1));
+        }
+    }
+    None
 }
 
 fn nero_chapters<S: Read + Seek + ?Sized>(source: &mut S, moov: Extent) -> Option<Vec<Marked>> {
@@ -514,6 +603,7 @@ fn sample_offsets<S: Read + Seek + ?Sized>(
         }
 
         let mut at = start;
+
         for _ in 0..run(entry)?.1 {
             let Some(size) = sizes.next() else {
                 return Some(offsets);
@@ -639,6 +729,7 @@ fn index_boxes<S: Read + Seek + ?Sized>(source: &mut S, top: &[Child], end: u64)
             if more.is_empty() {
                 break;
             }
+
             seen.extend(more);
         }
     }
@@ -843,6 +934,7 @@ fn edit_list<S: Read + Seek + ?Sized>(
 
         joined(&mut listed, edit);
     }
+
     while matches!(listed.last(), Some(Listed::Empty { .. })) {
         listed.pop();
     }
@@ -858,6 +950,7 @@ fn edit_list<S: Read + Seek + ?Sized>(
 fn joined(listed: &mut Vec<Listed>, edit: Listed) {
     let merged = match (listed.last_mut(), edit) {
         (None, Listed::Empty { .. }) => true,
+
         (
             Some(Listed::Media { from, lasting }),
             Listed::Media {
@@ -868,12 +961,15 @@ fn joined(listed: &mut Vec<Listed>, edit: Listed) {
             *lasting = lasting.saturating_add(more);
             true
         }
+
         (Some(Listed::Empty { lasting }), Listed::Empty { lasting: more }) => {
             *lasting = lasting.saturating_add(more);
             true
         }
+
         _ => false,
     };
+
     if !merged {
         listed.push(edit);
     }
@@ -1815,6 +1911,7 @@ mod tests {
         payload.extend_from_slice(&[0; 8]);
         payload.extend_from_slice(&[0, 0]);
         payload.extend_from_slice(&(durations.len() as u16).to_be_bytes());
+
         for duration in durations {
             payload.extend_from_slice(&[0; 4]);
             payload.extend_from_slice(&duration.to_be_bytes());
@@ -1902,6 +1999,62 @@ mod tests {
             held.fragmented_length(SampleRate::HZ_48000),
             Some(Frames(48_000 * segments as u64))
         );
+    }
+
+    fn described(esds: &[u8]) -> Vec<u8> {
+        let mut entry = vec![0; 6];
+
+        entry.extend_from_slice(&1_u16.to_be_bytes());
+        entry.extend_from_slice(&[0; 8]);
+        entry.extend_from_slice(&2_u16.to_be_bytes());
+        entry.extend_from_slice(&16_u16.to_be_bytes());
+        entry.extend_from_slice(&[0; 4]);
+        entry.extend_from_slice(&(RATE << 16).to_be_bytes());
+        entry.extend_from_slice(&full_atom(b"esds", 0, esds));
+
+        let stsd = full_atom(
+            b"stsd",
+            0,
+            &[1_u32.to_be_bytes().to_vec(), atom(b"mp4a", &entry)].concat(),
+        );
+        let stbl = atom(
+            b"stbl",
+            &[stsd, time_to_sample(&[(PACKETS, PACKET)])].concat(),
+        );
+        let mdia = atom(
+            b"mdia",
+            &[
+                header_atom(b"mdhd", RATE, PRIMING + MUSIC),
+                handler(b"soun"),
+                atom(b"minf", &stbl),
+            ]
+            .concat(),
+        );
+
+        atom(b"trak", &mdia)
+    }
+
+    #[test]
+    fn the_average_bitrate_an_elementary_stream_declares_is_read() {
+        let config = [
+            vec![0x04, 0x80, 0x80, 0x80, 0x17, 0x40, 0x15, 0, 0, 0],
+            256_161_u32.to_be_bytes().to_vec(),
+            256_161_u32.to_be_bytes().to_vec(),
+            vec![0x05, 0x02, 0x12, 0x10],
+        ]
+        .concat();
+        let plain = [vec![0x03, 0x80, 0x80, 0x80, 0x25, 0, 1, 0], config.clone()].concat();
+        let with_a_url = [vec![0x03, 0x2a, 0, 1, 0x40, 3], b"abc".to_vec(), config].concat();
+
+        for esds in [plain, with_a_url] {
+            let held = read_movie(&mut Cursor::new(movie(&[described(&esds)], &[])));
+
+            assert_eq!(held.average_bitrate, Some(256_161));
+        }
+
+        let unsaid = read_movie(&mut Cursor::new(movie(&[sound(&[])], &[])));
+
+        assert_eq!(unsaid.average_bitrate, None);
     }
 
     #[test]

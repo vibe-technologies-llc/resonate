@@ -225,6 +225,7 @@ pub(crate) fn read_a_request_head(held: &[u8]) {
     if let Asked::Fetch { path, .. } = asked_in(held) {
         let _ = token_in(path);
     }
+
     if let Ok(text) = std::str::from_utf8(held) {
         let _ = token_in(text);
     }

@@ -31,6 +31,7 @@ class TogetherWordsTest {
             apart = null,
             chat = emptyList(),
             handing = null,
+            streamedBy = null,
         )
 
     private val list =
@@ -89,12 +90,33 @@ class TogetherWordsTest {
                 PartyFollowing.SAT_OUT to "Paused here; press play to rejoin",
                 PartyFollowing.HOST_PAUSED to "The host has paused",
                 PartyFollowing.IN_STEP to "In step with the host",
+                PartyFollowing.IN_STEP_STREAMED to "In step with the host, hearing the host's copy",
+                PartyFollowing.IN_STEP_STREAMED_FROM_A_GUEST to
+                    "In step with the host, hearing another guest's copy",
             )
 
         said.forEach { (following, sentence) ->
             assertEquals(sentence, TogetherWords.following(English, following))
         }
         assertEquals(PartyFollowing.entries.size, said.size)
+    }
+
+    @Test
+    fun aCopyHeardFromAnotherGuestIsSaidToBeTheirsWhereTheRoomNamesThem() {
+        val streamed = PartyFollowing.IN_STEP_STREAMED_FROM_A_GUEST
+
+        assertEquals(
+            "In step with the host, hearing Ada's copy",
+            TogetherWords.following(English, streamed, "Ada"),
+        )
+        assertEquals(
+            "In step with the host, hearing another guest's copy",
+            TogetherWords.following(English, streamed, " "),
+        )
+        assertEquals(
+            "In step with the host, hearing Ada's copy",
+            TogetherWords.partyLine(English, party.copy(following = streamed, streamedBy = "Ada")),
+        )
     }
 
     @Test
@@ -110,11 +132,11 @@ class TogetherWordsTest {
     @Test
     fun theGapFromTheHostsClockIsSaidSignedToATenthAndWhetherItWasPutRight() {
         assertEquals(
-            "Your clock was -30.0 ms off the host's and is put right",
+            "Your clock was ${Bidi.leftToRight("-30.0 ms")} off the host's and is put right",
             TogetherWords.apart(English, PartyClockApart(-30_040_000L, true)),
         )
         assertEquals(
-            "Your clock is +1.3 ms off the host's",
+            "Your clock is ${Bidi.leftToRight("+1.3 ms")} off the host's",
             TogetherWords.apart(English, PartyClockApart(1_260_000L, false)),
         )
     }

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use gpui::{
     AnyElement, App, Bounds, Canvas, Context, Corners, Div, Entity, Pixels, Point, Render,
     SharedString, Subscription, Task, Window, canvas, div, fill, linear_color_stop,
-    linear_gradient, point, prelude::*, px, rgb,
+    linear_gradient, point, prelude::*, px, rems, rgb,
 };
 use resonate_core::{Frames, SampleRate, Spectral, SpectrumBands, SpectrumTilt};
 use resonate_engine::{Caught, PlaybackState, Tap, Tapped};
@@ -18,7 +18,7 @@ use crate::{
     theme,
     views::{
         hint::{self, Names},
-        kit::{self, Tone},
+        kit::{self, Reading as _, Tone},
         plot,
         root::RootView,
         settings::marked_at,
@@ -237,6 +237,7 @@ impl Visualiser {
 
         let caught = match tap {
             Some(tap) => tap.around(now, &mut self.left, &mut self.right),
+
             None => {
                 self.left.fill(0.0);
                 self.right.fill(0.0);
@@ -361,19 +362,23 @@ impl Render for Visualiser {
         let settling = reads
             && match self.showing {
                 Showing::Spectrum => self.read_the_spectrum(tap, now, step),
+
                 Showing::Scope => {
                     self.read_the_scope(tap, now);
                     false
                 }
+
                 Showing::Stereo => self.read_the_stereo(tap, now, step),
             };
 
         if still && reads {
             self.still_of = Some(self.showing);
         }
+
         if !still {
             self.still_of = None;
         }
+
         if settling && !still {
             self.settle(cx);
         }
@@ -396,7 +401,9 @@ impl Render for Visualiser {
                     spectrum::across(hertz, top)
                 }))
             }
+
             Showing::Scope => plot.child(traced(self.trace())),
+
             Showing::Stereo => {
                 let metered = self.stereo.metered();
                 plot.child(stereo_plot(self.dots(), metered))
@@ -448,6 +455,7 @@ fn bars(columns: Columns, heard_to: f64, floor: f32) -> Canvas<()> {
             }
 
             let accent = theme::accent();
+
             for column in columns {
                 let from = across(column.low_hz) + BAR_GAP * HALF;
                 let to = across(column.high_hz) - BAR_GAP * HALF;
@@ -455,6 +463,7 @@ fn bars(columns: Columns, heard_to: f64, floor: f32) -> Canvas<()> {
                 if to <= from {
                     continue;
                 }
+
                 if column.level > 0.0 {
                     window.paint_quad(
                         fill(
@@ -476,6 +485,7 @@ fn bars(columns: Columns, heard_to: f64, floor: f32) -> Canvas<()> {
                         }),
                     );
                 }
+
                 if column.peak > 0.0 {
                     let y = down(column.peak);
 
@@ -557,8 +567,8 @@ fn stereo_readings(metered: Metered) -> Div {
     div()
         .absolute()
         .top_2()
-        .left_3()
-        .flex()
+        .inset_at_the_start(rems(0.75))
+        .flex_in_reading_order()
         .gap_3()
         .child(
             div()
@@ -643,6 +653,7 @@ fn goniometer(window: &mut Window, centre: Point<f32>, reach: f32, dots: &[(f32,
 
     for at in 0..=steps {
         let along = (at as f32 / steps as f32).mul_add(2.0, -1.0) * reach * HALF;
+
         for (x, y) in [
             (centre.x + along, centre.y - along),
             (centre.x + along, centre.y + along),
@@ -655,6 +666,7 @@ fn goniometer(window: &mut Window, centre: Point<f32>, reach: f32, dots: &[(f32,
     }
 
     let colour = theme::tinted(theme::accent(), DOT_ALPHA);
+
     for (side, mid) in dots {
         let x = centre.x + side.clamp(-1.0, 1.0) * reach;
         let y = centre.y - mid.clamp(-1.0, 1.0) * reach;
@@ -699,6 +711,7 @@ fn meter(window: &mut Window, left: f32, top: f32, tall: f32, meter: Meter) {
             .corner_radii(Corners::all(px(BAR_ROUNDING))),
         );
     }
+
     if meter.peak > 0.0 {
         let y = bottom - meter.peak * tall;
 

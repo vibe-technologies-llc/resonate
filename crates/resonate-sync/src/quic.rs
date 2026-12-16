@@ -6,6 +6,8 @@ use std::time::Duration;
 use quinn::{IdleTimeout, RecvStream, SendStream, TransportConfig, VarInt};
 
 #[cfg(feature = "device")]
+pub(crate) use self::device::ring_provider;
+#[cfg(feature = "device")]
 pub use self::device::{
     FrameReader, KEEP_THE_SERVER_EVERY, PEER_NAME, PeerIdentity, check_trusted_certificate,
     to_the_server, trusted_roots,
@@ -46,6 +48,7 @@ pub async fn send_frame(stream: &mut SendStream, payload: &[u8]) -> Result<()> {
             length: payload.len(),
         });
     }
+
     stream
         .write_all(&length.to_be_bytes())
         .await
@@ -75,12 +78,14 @@ pub async fn read_frame_held<H>(
     match stream.read_exact(&mut length).await {
         Ok(()) => {}
         Err(quinn::ReadExactError::FinishedEarly(0)) => return Ok(None),
+
         Err(quinn::ReadExactError::FinishedEarly(_)) => {
             return Err(Error::stream(
                 StreamOp::Read,
                 std::io::Error::from(std::io::ErrorKind::UnexpectedEof),
             ));
         }
+
         Err(quinn::ReadExactError::ReadError(source)) => {
             return Err(Error::stream(StreamOp::Read, source));
         }

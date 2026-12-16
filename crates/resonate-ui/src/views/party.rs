@@ -15,7 +15,7 @@ use crate::{
     },
     views::{
         field::{Field, Submitted},
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         pulse::{Beat, Pulse},
         root::RootView,
         scrollbar::Scrollbars,
@@ -40,6 +40,8 @@ const STEP_AT_LEAST: f32 = 170.0;
 const COLUMN_AT_LEAST: f32 = 320.0;
 
 const CHAT_LINES_SHOWN: usize = 40;
+
+const STANDING_LEADING: f32 = 1.45;
 
 const fn reaction_drawn(reaction: PartyReaction) -> &'static str {
     match reaction {
@@ -67,6 +69,7 @@ fn line_said_by(line: &PartyLineSeen) -> SharedString {
     if line.me {
         return SharedString::new_static(words::party::you());
     }
+
     if line.name.is_empty() {
         return SharedString::new_static(words::party::a_nameless_person());
     }
@@ -97,7 +100,7 @@ fn chat_line(line: &PartyLineSeen) -> Stateful<Div> {
         PartySaying::Words(words) => div()
             .text_size(px(theme::text_sm()))
             .text_color(rgb(theme::text()))
-            .child(SharedString::from(words.clone())),
+            .child(kit::paragraph(SharedString::from(words.clone()))),
         PartySaying::Reaction(reaction) => div()
             .text_size(px(theme::text_lg()))
             .child(reaction_drawn(*reaction)),
@@ -107,7 +110,7 @@ fn chat_line(line: &PartyLineSeen) -> Stateful<Div> {
     div()
         .id(("party-line", line.id))
         .read_plainly_as(move || heard)
-        .flex()
+        .flex_in_reading_order()
         .items_start()
         .gap_2p5()
         .px_2()
@@ -172,6 +175,32 @@ fn standing_said(standing: PartyStanding) -> &'static str {
     }
 }
 
+fn standing_line(shade: u32, standing: &'static str) -> Div {
+    let line = theme::text_xs() * STANDING_LEADING;
+
+    div()
+        .flex_in_reading_order()
+        .items_start()
+        .gap_1p5()
+        .max_w_full()
+        .min_w(px(0.0))
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .h(px(line))
+                .child(kit::mode_dot(shade)),
+        )
+        .child(
+            said(standing)
+                .flex_1()
+                .min_w(px(0.0))
+                .text_size(px(theme::text_xs()))
+                .line_height(px(line)),
+        )
+}
+
 fn what_happens() -> [(Icon, &'static str, &'static str); 3] {
     [
         (
@@ -196,6 +225,7 @@ fn person_said(person: &SharedPerson) -> SharedString {
     if person.me {
         return SharedString::new_static(words::party::you());
     }
+
     if person.name.is_empty() {
         return SharedString::new_static(words::party::a_nameless_person());
     }
@@ -208,6 +238,7 @@ fn standing_shade(standing: PartyStanding) -> u32 {
         PartyStanding::InStep => theme::done(),
         PartyStanding::Finding => theme::accent(),
         PartyStanding::NotHeld | PartyStanding::CannotStartMidSong => theme::dithered(),
+
         PartyStanding::WaitingForTheHost | PartyStanding::SatOut | PartyStanding::HostPaused => {
             theme::faint()
         }
@@ -229,7 +260,7 @@ fn said(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::muted()))
-        .child(text.into())
+        .child(kit::paragraph(text.into()))
 }
 
 fn card(name: impl Into<SharedString>) -> Div {
@@ -263,7 +294,7 @@ fn song_lines(title: impl Into<SharedString>, artist: impl Into<SharedString>) -
 
 fn no_art() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -303,7 +334,7 @@ fn step_card((icon, name, what): (Icon, &'static str, &'static str)) -> Div {
             div()
                 .text_size(px(theme::text_xs()))
                 .text_color(rgb(theme::muted()))
-                .child(what),
+                .child(kit::paragraph(what)),
         )
 }
 
@@ -317,6 +348,11 @@ pub(crate) struct PartyPane {
 impl EventEmitter<Beat> for PartyPane {}
 
 impl PartyPane {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("party-page", self.scroll.clone())]
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chat = cx.new(|cx| Field::new(words::party::say_something, window, cx));
 
@@ -355,9 +391,11 @@ impl PartyPane {
         if typed.is_empty() {
             return;
         }
+
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.say_in_party(&typed);
         }
+
         self.chat.update(cx, |field, cx| field.clear(cx));
         cx.notify();
     }
@@ -366,6 +404,7 @@ impl PartyPane {
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.react_in_party(reaction);
         }
+
         cx.notify();
     }
 
@@ -377,9 +416,11 @@ impl PartyPane {
         }
 
         self.handing_armed = None;
+
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.hand_over(person);
         }
+
         cx.notify();
     }
 }
@@ -414,11 +455,15 @@ impl RootView {
             .flex_1()
             .min_w(px(0.0))
             .min_h(px(0.0))
-            .child(Scrollbars::of(cx).around(
-                "party-scrollbar",
-                scroll.clone(),
-                page.overflow_y_scroll().track_scroll(&scroll),
-            ))
+            .child(
+                Scrollbars::of(cx).around(
+                    "party-scrollbar",
+                    scroll.clone(),
+                    page.debug_selector(|| "party-page".to_owned())
+                        .overflow_y_scroll()
+                        .track_scroll(&scroll),
+                ),
+            )
             .into_any_element()
     }
 
@@ -481,7 +526,7 @@ impl RootView {
                     .text_size(px(theme::text_title()))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme::text()))
-                    .child(words::party::welcome_title()),
+                    .child(kit::paragraph(words::party::welcome_title())),
             )
             .child(
                 said(words::party::welcome())
@@ -500,7 +545,7 @@ impl RootView {
             cx,
         );
         let joining = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_1p5()
             .child(icons::icon(
@@ -512,7 +557,7 @@ impl RootView {
                 div()
                     .text_size(px(theme::text_sm()))
                     .text_color(rgb(theme::faint()))
-                    .child(words::party::joining()),
+                    .child(kit::paragraph(words::party::joining())),
             );
 
         div()
@@ -536,7 +581,7 @@ impl RootView {
                     .child(begin)
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_wrap()
                             .gap_3()
                             .w_full()
@@ -586,7 +631,7 @@ impl RootView {
 
                 page.child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_2()
                         .px_4()
@@ -603,7 +648,7 @@ impl RootView {
             })
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_wrap()
                     .items_start()
                     .gap_4()
@@ -615,9 +660,9 @@ impl RootView {
     fn party_song(&self, seen: &PartySeen, cx: &mut Context<Self>) -> Div {
         let shown_is_the_partys = self
             .zones
-            .iter()
-            .find(|zone| zone.id == seen.zone)
-            .is_some_and(|zone| zone.player.entity_id() == self.player.entity_id());
+            .read(cx)
+            .player_of(seen.zone)
+            .is_some_and(|player| player.entity_id() == self.player.entity_id());
         let heard_here = seen.hosting || seen.standing == PartyStanding::InStep;
 
         let art = (shown_is_the_partys && heard_here && seen.song.is_some())
@@ -641,64 +686,63 @@ impl RootView {
         };
 
         kit::section().child(
-            div().flex().items_center().gap_4().p_4().child(art).child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .gap_1()
-                    .min_w(px(0.0))
-                    .child(kit::eyebrow(words::party::now_playing()))
-                    .child(
-                        div()
-                            .text_size(px(theme::text_lg()))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(theme::text()))
-                            .truncate()
-                            .ends_in_an_ellipsis()
-                            .child(title),
-                    )
-                    .child(said(artist).truncate().ends_in_an_ellipsis())
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .gap_x_3()
-                            .gap_y_1()
-                            .pt_2()
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_1p5()
-                                    .child(kit::mode_dot(shade))
-                                    .child(said(standing).text_size(px(theme::text_xs()))),
-                            )
-                            .when_some(seen.round_trip, |line, round_trip| {
-                                line.child(
-                                    kit::figure(SharedString::from(words::party::round_trip(
-                                        round_trip.as_millis().max(1).to_string(),
-                                    )))
-                                    .text_color(rgb(theme::faint())),
-                                )
-                            })
-                            .when_some(seen.apart, |line, apart| {
-                                line.child(
-                                    kit::figure(SharedString::from(apart_said(apart)))
-                                        .text_color(rgb(theme::faint())),
-                                )
-                            }),
-                    )
-                    .when(!seen.hosting, |column| {
-                        column.child(
-                            said(words::party::suggesting())
-                                .pt_1()
-                                .text_size(px(theme::text_xs()))
-                                .text_color(rgb(theme::faint())),
+            div()
+                .flex_in_reading_order()
+                .items_center()
+                .gap_4()
+                .p_4()
+                .child(art)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .gap_1()
+                        .min_w(px(0.0))
+                        .child(kit::eyebrow(words::party::now_playing()))
+                        .child(
+                            div()
+                                .text_size(px(theme::text_lg()))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(theme::text()))
+                                .truncate()
+                                .ends_in_an_ellipsis()
+                                .child(title),
                         )
-                    }),
-            ),
+                        .child(said(artist).truncate().ends_in_an_ellipsis())
+                        .child(
+                            div()
+                                .flex_in_reading_order()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_x_3()
+                                .gap_y_1()
+                                .pt_2()
+                                .child(standing_line(shade, standing))
+                                .when_some(seen.round_trip, |line, round_trip| {
+                                    line.child(
+                                        kit::figure(SharedString::from(words::party::round_trip(
+                                            round_trip.as_millis().max(1).to_string(),
+                                        )))
+                                        .text_color(rgb(theme::faint())),
+                                    )
+                                })
+                                .when_some(seen.apart, |line, apart| {
+                                    line.child(
+                                        kit::figure(SharedString::from(apart_said(apart)))
+                                            .text_color(rgb(theme::faint())),
+                                    )
+                                }),
+                        )
+                        .when(!seen.hosting, |column| {
+                            column.child(
+                                said(words::party::suggesting())
+                                    .pt_1()
+                                    .text_size(px(theme::text_xs()))
+                                    .text_color(rgb(theme::faint())),
+                            )
+                        }),
+                ),
         )
     }
 
@@ -707,7 +751,7 @@ impl RootView {
 
         card(words::party::invite_people()).child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_wrap()
                 .items_center()
                 .gap_4()
@@ -735,7 +779,7 @@ impl RootView {
                                         .ends_in_an_ellipsis(),
                                 ),
                         )
-                        .child(div().flex().child(self.in_the_pane_ring(
+                        .child(div().flex_in_reading_order().child(self.in_the_pane_ring(
                             kit::button(
                                 "party-copy",
                                 None,
@@ -766,7 +810,7 @@ impl RootView {
 
             people = people.child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2p5()
                     .h(px(theme::row_height()))
@@ -845,7 +889,7 @@ impl RootView {
                 lines.child(said(words::party::nothing_said_yet()).px_2().py_1())
             })
             .children(seen.chat[shown_from..].iter().map(chat_line));
-        let mut reactions = div().flex().flex_wrap().gap_1p5();
+        let mut reactions = div().flex_in_reading_order().flex_wrap().gap_1p5();
 
         for (at, reaction) in PartyReaction::ALL.into_iter().enumerate() {
             reactions = reactions.child(self.in_the_pane_ring(
@@ -864,7 +908,7 @@ impl RootView {
         }
 
         let typing = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(div().flex_1().min_w(px(0.0)).child(self.text_field(
@@ -908,7 +952,7 @@ impl RootView {
 
             asked = asked.child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .px_2()
@@ -945,12 +989,7 @@ impl RootView {
             return;
         };
         let shown = self.player.entity_id();
-        let Some(zone) = self
-            .zones
-            .iter()
-            .find(|zone| zone.player.entity_id() == shown)
-            .map(|zone| zone.id)
-        else {
+        let Some(zone) = self.zones.read(cx).zone_of(shown) else {
             return;
         };
 
@@ -965,6 +1004,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 cx.notify();
             });
             let _ = told;
@@ -986,6 +1026,7 @@ impl RootView {
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.turn_out(person);
         }
+
         cx.notify();
     }
 
@@ -1004,6 +1045,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 cx.notify();
             });
             let _ = told;
@@ -1015,6 +1057,7 @@ impl RootView {
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.dismiss_request(request);
         }
+
         cx.notify();
     }
 }
@@ -1035,6 +1078,7 @@ mod tests {
     #[test]
     fn being_at_the_party_says_nothing_and_anything_else_says_why() {
         assert_eq!(reach_said(PartyReached::Here), None);
+
         for reach in [
             PartyReached::Connecting,
             PartyReached::Reconnecting,

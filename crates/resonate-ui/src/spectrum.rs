@@ -170,6 +170,7 @@ impl Fft {
                 re: self.windowed.get(2 * at).copied().unwrap_or(0.0),
                 im: self.windowed.get(2 * at + 1).copied().unwrap_or(0.0),
             };
+
             if let Some(slot) = self.work.get_mut(*reversed) {
                 *slot = pair;
             }
@@ -183,6 +184,7 @@ impl Fft {
             for block in self.work.chunks_exact_mut(span * 2) {
                 let (lower, upper) = block.split_at_mut(span);
                 let turns = self.turns.iter().step_by(stride);
+
                 for ((low, high), turn) in lower.iter_mut().zip(upper.iter_mut()).zip(turns) {
                     let turned = *high * *turn;
 
@@ -190,10 +192,12 @@ impl Fft {
                     *low = *low + turned;
                 }
             }
+
             span *= 2;
         }
 
         self.bins.clear();
+
         for (at, unzipped) in self.unzipped.iter().enumerate() {
             let ahead = self.work.get(at % half).copied().unwrap_or_default();
             let mirrored = self
@@ -300,7 +304,9 @@ impl Bar {
             self.held = Duration::ZERO;
             return;
         }
+
         self.held = self.held.saturating_add(step);
+
         if self.held > PEAK_HELD_FOR {
             self.peak = self
                 .falling
@@ -374,6 +380,7 @@ impl Spectrum {
 
         let step = step.min(LONGEST_STEP);
         let floor = self.floor();
+
         for (bar, band) in self.bars.iter_mut().zip(self.bands.iter()) {
             bar.fold(reading(&self.bins, *band, floor), step);
         }
@@ -410,11 +417,13 @@ fn reading(bins: &[f32], band: Band, floor: f32) -> f32 {
         Reach::Bins { first, last } => bins.get(first..=last).map_or(QUIETEST_DB, |run| {
             run.iter().copied().fold(QUIETEST_DB, f32::max)
         }),
+
         Reach::Between { below, towards } => {
             let under = bins.get(below).copied().unwrap_or(QUIETEST_DB);
             let over = bins.get(below + 1).copied().unwrap_or(under);
             (over - under).mul_add(towards, under)
         }
+
         Reach::Beyond => return floor,
     };
 
@@ -520,6 +529,7 @@ pub(crate) fn rising_edge(levels: &[f32], within: usize) -> usize {
         };
 
         armed |= *before < armed_under;
+
         if armed && *before < 0.0 && *after >= 0.0 {
             return at + 1;
         }
@@ -712,6 +722,7 @@ mod tests {
                 .iter()
                 .any(|band| (band.centre - PIVOT_HZ).abs() < 1e-9)
         );
+
         for pair in bands.windows(2) {
             assert!((pair[0].high - pair[1].low).abs() < 1e-9);
         }

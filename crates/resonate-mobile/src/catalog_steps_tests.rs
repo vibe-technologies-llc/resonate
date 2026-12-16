@@ -19,8 +19,21 @@ const TEENS: [&str; 10] = [
     "eighteenth",
     "nineteenth",
 ];
-const TENS_OF_UNITS: [&str; 5] = ["", "", "twenty", "thirty", "forty"];
-const TENS_ORDINAL: [&str; 5] = ["", "", "twentieth", "thirtieth", "fortieth"];
+const TENS_OF_UNITS: [&str; 10] = [
+    "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+];
+const TENS_ORDINAL: [&str; 10] = [
+    "",
+    "",
+    "twentieth",
+    "thirtieth",
+    "fortieth",
+    "fiftieth",
+    "sixtieth",
+    "seventieth",
+    "eightieth",
+    "ninetieth",
+];
 
 fn step_names() -> Vec<&'static str> {
     let after = CATALOG_SOURCE
@@ -70,11 +83,13 @@ fn wrong_citations(rule: &str, names: &[&str]) -> Vec<String> {
 
     for (index, name) in names.iter().enumerate() {
         let quoted = format!("`{name}`");
+
         for (at, _) in flat.match_indices(&quoted) {
             let from = flat.floor_char_boundary(at.saturating_sub(CITATION_REACH));
             let Some(cited) = number_before(&flat[from..at]) else {
                 continue;
             };
+
             if cited != index + 1 {
                 wrong.push(format!(
                     "{name} is step {} of the chain, cited as {cited}",

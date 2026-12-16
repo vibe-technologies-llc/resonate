@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use resonate_core::CivilDate;
-use resonate_providers::{Album, Artist, Id, Mix, Rating, Song};
+use resonate_providers::{Album, Artist, ArtistNames, Id, Mix, Rating, Song};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -196,6 +196,10 @@ fn joined(artists: &[Named]) -> Option<String> {
     (!names.is_empty()).then(|| names.join(ARTIST_SEPARATOR))
 }
 
+fn credited(artists: &[Named]) -> Option<ArtistNames> {
+    ArtistNames::of(artists.iter().map(|artist| artist.name.as_str()))
+}
+
 fn year_of(date: Option<&str>) -> Option<u16> {
     date?.get(..YEAR_DIGITS)?.parse().ok()
 }
@@ -260,7 +264,7 @@ impl Track {
 
         Some(Song {
             title: self.name.clone(),
-            artist: joined(&self.artists),
+            artists: credited(&self.artists),
             album: album.map(|album| album.name.clone()),
             disc: self.disc_number,
             track: self.track_number,
@@ -298,9 +302,9 @@ impl EpisodeRead {
 
         Some(Song {
             title: self.name.clone(),
-            artist: show
-                .and_then(|show| show.publisher.clone())
-                .filter(|name| !name.is_empty()),
+            artists: show
+                .and_then(|show| show.publisher.as_deref())
+                .and_then(ArtistNames::one),
             album: show.map(|show| show.name.clone()),
             length: self.duration_ms.map(Duration::from_millis),
             cover: cover_of(&self.images).or_else(|| show.and_then(|show| cover_of(&show.images))),

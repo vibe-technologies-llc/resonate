@@ -62,6 +62,7 @@ impl Measuring {
                         sources.measured(&location, span, peak);
                         Measured::Peaking(peak)
                     }
+
                     Some(None) => Measured::Unmeasured,
                     None => return,
                 };
@@ -70,6 +71,7 @@ impl Measuring {
             });
         match spawned {
             Ok(_) => Some(Self { landed, stop }),
+
             Err(error) => {
                 tracing::debug!(%error, "the thread that measures a track's peak could not start");
                 None
@@ -100,6 +102,7 @@ fn loudest(
     };
     let (mut decoder, info) = match opened {
         Ok(opened) => opened,
+
         Err(error) => {
             tracing::debug!(%error, %location, "a track's peak could not be measured");
             return Some(None);
@@ -123,14 +126,17 @@ fn loudest(
         }
         match decoder.next_block(&mut block) {
             Ok(DecodeStatus::EndOfStream) => break,
+
             Ok(DecodeStatus::Reformatted(sounding)) => {
                 loudest = loudest.max(mem::replace(&mut meter, meter_for(sounding)).finish());
             }
+
             Ok(DecodeStatus::Decoded) => {
                 if let SampleData::F32(samples) = block.data() {
                     meter.note(samples);
                 }
             }
+
             Err(error) => {
                 tracing::debug!(%error, %location, "a track's peak could not be measured to its end");
                 return Some(None);
@@ -215,6 +221,7 @@ mod tests {
                 passed_over("no ffmpeg with libvorbis to write a link");
                 return None;
             }
+
             whole.extend_from_slice(&fs::read(&part).ok()?);
         }
 

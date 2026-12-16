@@ -144,6 +144,7 @@ impl Pictures {
             }
             stays
         });
+
         for path in gone {
             laid.let_go_of(&path);
         }
@@ -164,6 +165,7 @@ impl Pictures {
             if laid.made.is_none() {
                 match made_ours(&self.folder.0) {
                     Ok(marked) => laid.made = Some(marked),
+
                     Err(error) => {
                         tracing::debug!(
                             %error,
@@ -205,6 +207,7 @@ impl Pictures {
         let written = lay_down(&path, &art.bytes);
 
         drop(laying);
+
         if let Err(error) = written {
             tracing::debug!(
                 %error,
@@ -235,8 +238,10 @@ impl Pictures {
                     laid.let_go_of(&replaced.path);
                 }
             }
+
             (Kept::Queued, None) | (Kept::Playing, _) => {
                 laid.drawn.push_back(drawn);
+
                 while laid.drawn.len() > COVERS_KEPT {
                     let Some(gone) = laid.drawn.pop_front() else {
                         break;
@@ -255,6 +260,7 @@ impl Pictures {
         if laid.made.take().is_some() {
             let _ = fs::remove_dir_all(&self.folder.0);
         }
+
         laid.drawn.clear();
         laid.queued.clear();
     }
@@ -267,6 +273,7 @@ fn name_of(art: &CoverArt) -> String {
     for byte in digest {
         let _ = write!(name, "{byte:02x}");
     }
+
     name.push('.');
     name.push_str(art.format.extension());
     name
@@ -297,12 +304,14 @@ fn sweep_the_departed(temporary: &Path) {
     let Ok(entries) = fs::read_dir(temporary) else {
         return;
     };
+
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(pid) = name.to_str().and_then(laid_down_by) else {
             continue;
         };
         let marker = entry.path().join(HELD_WHILE_LAID);
+
         if pid != process::id()
             && marker.exists()
             && writer::writer_of(&marker, pid) == Writer::Gone
@@ -317,11 +326,13 @@ fn sweep_the_departed(temporary: &Path) {
     let Ok(entries) = fs::read_dir(temporary) else {
         return;
     };
+
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(pid) = name.to_str().and_then(laid_down_by) else {
             continue;
         };
+
         if pid != process::id() && !Path::new(RUNNING_PROCESSES).join(pid.to_string()).exists() {
             let _ = fs::remove_dir_all(entry.path());
         }

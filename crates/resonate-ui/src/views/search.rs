@@ -1,25 +1,32 @@
 use std::{ops::Range, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Role, SharedString, Stateful, Window, div,
-    prelude::*, px, rgb, transparent_black,
+    AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Role, SharedString, Stateful,
+    Window, div, prelude::*, px, rems, rgb, transparent_black,
 };
+use resonate_core::{AlbumId, ArtistId, ArtistsDrawn};
+use resonate_engine::Placement;
 use resonate_library::{
-    AlbumFound, ArtistFound, FilledFromTheLink, FollowedLink, FollowedPlaylist, FollowedProfile,
-    Linked, PlaylistLink, ProfileLink, Upkeep,
+    Album, AlbumFound, Artist, ArtistFound, Column, Favoured, FilledFromTheLink, FollowedLink,
+    FollowedPlaylist, FollowedProfile, Found, Linked, PlaylistLink, ProfileLink, Track, Upkeep,
+    folded_letters,
 };
 
 use crate::{
-    Beyond, LibraryModel, Notice, Selection, format,
-    icons::Icon,
-    theme, toast,
+    Beyond, Drawn, LibraryModel, Notice, Portrayed, Selection, format,
+    icons::{self, Icon},
+    motion, theme, toast,
     views::{
-        browser::{Chooses, Plays, Rowed, reached_ring},
+        browser::{
+            AlbumMenu, ArtistMenu, Chooses, Plays, Rowed, album_menu_of, artist_found_menu,
+            artist_menu_of, found_menu, portrait_frame, reached_ring, unheld_album_menu,
+        },
         hint::Names,
-        kit::{self, Found as _, Tone},
-        listing,
+        kit::{self, Casts as _, EndsInAnEllipsis, Found as _, Reading as _, Tone},
+        listing::{self, Pictured},
+        menu,
         playlists::Naming,
-        pointed::LitUnderThePointer,
+        pointed::{self, LitUnderThePointer},
         reorder::{self, Listed, Shift, Step},
         root::{Pane, RootView},
         scrollbar::{SHELF_INSET, Scrollbars},
@@ -35,7 +42,13 @@ pub(crate) const FOUND_AT_THE_TOP: usize = 6;
 
 const STRIP_AT_MOST: usize = 24;
 
-const ARTIST_AT_THE_TOP: f32 = 72.0;
+const ARTIST_AT_THE_TOP: f32 = 96.0;
+
+const TOP_RESULT_CARD_WIDTH: f32 = 340.0;
+
+const TOP_RESULT_ART: f32 = 88.0;
+
+const TOP_RESULT_GROUP: &str = "top-result-card";
 
 fn profile_told(name: &str, service: &str, kept: usize, wanted: usize) -> String {
     let told = words::search::KeepingInStep {
@@ -67,9 +80,11 @@ fn playlist_told(
             ..
         }) => words::search::MadeOf { count: added, name }.said(),
         Some(FilledFromTheLink { added: 0, .. }) => words::search::already_holds_every_song(name),
+
         Some(FilledFromTheLink { added, .. }) => {
             words::search::AddedTo { count: added, name }.said()
         }
+
         None => words::search::nothing_held_yet(name),
     };
 
@@ -80,6 +95,7 @@ fn playlist_told(
         }
         .said();
     }
+
     if unnamed > 0 {
         told = words::search::Unnamed {
             count: unnamed,
@@ -88,6 +104,109 @@ fn playlist_told(
         .said();
     }
     told
+}
+
+#[derive(Clone)]
+enum BestMatch {
+    Artist(Artist),
+    Album(Album),
+    Song(Track),
+    ArtistFound(ArtistFound),
+    AlbumFound(AlbumFound),
+    SongFound(Found),
+}
+
+fn match_score(name: &str, query: &str) -> u8 {
+    let folded_name = folded_letters(name);
+    let folded_query = folded_letters(query);
+
+    if folded_query.is_empty() || folded_name.is_empty() {
+        return 0;
+    }
+
+    if folded_name == folded_query {
+        return 3;
+    }
+
+    if folded_name.starts_with(&folded_query) {
+        return 2;
+    }
+
+    if folded_name.contains(&folded_query) {
+        return 1;
+    }
+    0
+}
+
+fn best_match(library: &LibraryModel) -> Option<BestMatch> {
+    let query = library.query();
+    let artists = library.artists();
+    let albums = library.albums();
+    let tracks = library.listing();
+    let artists_found = library.artists_found();
+    let albums_found = library.albums_found();
+    let found = library.found();
+
+    let mut best: Option<(u8, u8, BestMatch)> = None;
+
+    let mut weigh = |rank: u8, tie: u8, candidate: BestMatch| {
+        if best
+            .as_ref()
+            .is_none_or(|(best_rank, best_tie, _)| (rank, tie) > (*best_rank, *best_tie))
+        {
+            best = Some((rank, tie, candidate));
+        }
+    };
+
+    if let Some(artist) = artists.get(0) {
+        weigh(
+            match_score(&artist.name, query) + 4,
+            6,
+            BestMatch::Artist(artist.clone()),
+        );
+    }
+
+    if let Some(album) = albums.get(0) {
+        weigh(
+            match_score(&album.title, query) + 4,
+            5,
+            BestMatch::Album(album.clone()),
+        );
+    }
+
+    if let Some(track) = tracks.get(0) {
+        weigh(
+            match_score(&track.title, query) + 4,
+            4,
+            BestMatch::Song(track.clone()),
+        );
+    }
+
+    if let Some(artist) = artists_found.first() {
+        weigh(
+            match_score(&artist.name, query) + 1,
+            3,
+            BestMatch::ArtistFound(artist.clone()),
+        );
+    }
+
+    if let Some(album) = albums_found.first() {
+        weigh(
+            match_score(&album.title, query) + 1,
+            2,
+            BestMatch::AlbumFound(album.clone()),
+        );
+    }
+
+    if let Some(song) = found.first() {
+        weigh(
+            match_score(&song.title, query) + 1,
+            1,
+            BestMatch::SongFound(song.clone()),
+        );
+    }
+
+    best.map(|(_, _, chosen)| chosen)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,6 +269,7 @@ impl TopRun {
             if row < before + rows {
                 return Some(entry(row - before));
             }
+
             before += rows;
         }
         None
@@ -178,6 +298,7 @@ impl TopRun {
                     false => Line::Row(row),
                 };
             }
+
             before += rows;
         }
         Line::Row(row)
@@ -190,6 +311,7 @@ impl TopRun {
                 let end = line.end();
                 (end < self.len()).then_some(end)
             }
+
             Step::Above => line
                 .start()
                 .checked_sub(1)
@@ -347,15 +469,17 @@ enum Section {
     Songs,
     Found,
     Albums,
+    AlbumsFound,
     Artists,
+    ArtistsFound,
 }
 
 impl Section {
     const fn shows(self) -> SearchShows {
         match self {
             Self::Songs | Self::Found => SearchShows::Songs,
-            Self::Albums => SearchShows::Albums,
-            Self::Artists => SearchShows::Artists,
+            Self::Albums | Self::AlbumsFound => SearchShows::Albums,
+            Self::Artists | Self::ArtistsFound => SearchShows::Artists,
         }
     }
 
@@ -364,7 +488,9 @@ impl Section {
             Self::Songs => words::search::songs(),
             Self::Found => words::search::not_in_your_library(),
             Self::Albums => words::search::albums(),
+            Self::AlbumsFound => words::search::albums_not_held(),
             Self::Artists => words::search::artists(),
+            Self::ArtistsFound => words::search::artists_not_held(),
         }
     }
 
@@ -373,7 +499,9 @@ impl Section {
             Self::Songs => "search-songs",
             Self::Found => "search-found",
             Self::Albums => "search-albums",
+            Self::AlbumsFound => "search-albums-found",
             Self::Artists => "search-artists",
+            Self::ArtistsFound => "search-artists-found",
         }
     }
 
@@ -382,6 +510,7 @@ impl Section {
             Self::Songs => SONGS_AT_THE_TOP,
             Self::Found => FOUND_AT_THE_TOP,
             Self::Albums | Self::Artists => STRIP_AT_MOST,
+            Self::AlbumsFound | Self::ArtistsFound => 0,
         }
     }
 
@@ -390,7 +519,9 @@ impl Section {
             Self::Songs => words::search::see_every_song(),
             Self::Found => words::search::see_every_song_beyond(),
             Self::Albums => words::search::see_every_album(),
+            Self::AlbumsFound => words::search::see_every_album_beyond(),
             Self::Artists => words::search::see_every_artist(),
+            Self::ArtistsFound => words::search::see_every_artist_beyond(),
         }
     }
 }
@@ -440,6 +571,7 @@ impl Matched {
             Some(Beyond::Elsewhere(found) | Beyond::Refining(found) | Beyond::Unreached(found)) => {
                 found
             }
+
             Some(Beyond::Asking) | None => 0,
         }
     }
@@ -541,12 +673,15 @@ impl RootView {
                         FollowedLink::Song(song) => {
                             Following::Linked(library.follow_link(reference, song))
                         }
+
                         FollowedLink::Album(album) => {
                             Following::Linked(library.follow_album_link(reference, album))
                         }
+
                         FollowedLink::Artist(artist) => {
                             Following::Linked(library.follow_artist_link(reference, artist))
                         }
+
                         FollowedLink::Playlist(playlist) => Following::Playlist(
                             playlist.clone(),
                             library.follow_playlist_link(reference, playlist),
@@ -560,9 +695,11 @@ impl RootView {
                 .await;
             let _ = this.update(cx, |this, cx| match followed {
                 Following::Linked(linked) => this.followed(linked, &told, cx),
+
                 Following::Playlist(link, playlist) => {
                     this.followed_a_playlist(link, playlist, &told, cx);
                 }
+
                 Following::Profile(link, profile) => {
                     this.followed_a_profile(&link, profile, &told, cx);
                 }
@@ -587,32 +724,39 @@ impl RootView {
                 Notice::Done(words::search::already_in_your_library(title.as_str())),
                 cx,
             ),
+
             Ok(Linked::Found(found)) => {
                 toast::dismiss(cx);
                 self.library
                     .update(cx, |library, cx| library.want_found(*found, cx));
             }
+
             Ok(Linked::HeldAlbum { album, .. }) => {
                 toast::dismiss(cx);
                 self.library
                     .update(cx, |library, cx| library.want_missing_tracks(album, cx));
             }
+
             Ok(Linked::Album { group, release, .. }) => {
                 toast::dismiss(cx);
                 self.library
                     .update(cx, |library, cx| library.want_album(group, release, cx));
             }
+
             Ok(Linked::HeldArtist { artist, .. }) => {
                 toast::dismiss(cx);
                 self.opened(Selection::Artist(artist), cx);
             }
+
             Ok(Linked::Artist(found)) => {
                 toast::dismiss(cx);
                 self.open_artist_found(found, cx);
             }
+
             Ok(Linked::Unnamed) => {
                 toast::tell(Notice::Trouble(told.nothing.to_owned()), cx);
             }
+
             Err(error) => toast::tell(
                 toast::could_not(words::search::following_the_link(), &error),
                 cx,
@@ -629,10 +773,12 @@ impl RootView {
     ) {
         let followed = match followed {
             Ok(Some(followed)) => followed,
+
             Ok(None) => {
                 toast::tell(Notice::Trouble(told.nothing.to_owned()), cx);
                 return;
             }
+
             Err(error) => {
                 toast::tell(
                     toast::could_not(words::search::following_the_link(), &error),
@@ -653,6 +799,7 @@ impl RootView {
             self.library
                 .update(cx, |library, cx| library.want_found(found, cx));
         }
+
         if held.is_empty() {
             toast::tell(
                 Notice::Noted(playlist_told(&name, None, wanted, unnamed)),
@@ -682,6 +829,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Err(error) => toast::tell(
                     toast::could_not(words::search::filling_the_playlist(), &error),
                     cx,
@@ -700,10 +848,12 @@ impl RootView {
     ) {
         let followed = match followed {
             Ok(Some(followed)) if !followed.playlists.is_empty() => followed,
+
             Ok(_) => {
                 toast::tell(Notice::Trouble(told.nothing.to_owned()), cx);
                 return;
             }
+
             Err(error) => {
                 toast::tell(
                     toast::could_not(words::search::following_the_link(), &error),
@@ -722,6 +872,7 @@ impl RootView {
                     .update(cx, |library, cx| library.want_found(found, cx));
             }
         }
+
         self.library
             .update(cx, |library, cx| library.reload_playlists(cx));
         self.set_pane(Pane::Playlists, cx);
@@ -762,6 +913,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Ok(None) => toast::tell(
                     Notice::Trouble(words::search::no_profile_at_the_link().to_owned()),
                     cx,
@@ -789,7 +941,11 @@ impl RootView {
         let library = self.library.read(cx);
         let query = library.query().to_owned();
         let reads = library.search().reads();
-        let naming = self.naming.filter(|naming| naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| naming.is_a_search());
 
         let meant = library.meant().map(|meant| {
             words::search::ReadAs {
@@ -836,6 +992,8 @@ impl RootView {
                 cx,
             )
         });
+        let drawn_artists =
+            (shows == SearchShows::Artists).then(|| self.artists_drawn_as(self.shows.artists, cx));
         let orders = shows
             .ordered_by()
             .map(|(named, ordered)| self.orders_a_listing(named, ordered, cx));
@@ -849,6 +1007,7 @@ impl RootView {
             .children(sung)
             .children(saves)
             .when_some(plays, |bar, (shuffle, play)| bar.child(shuffle).child(play))
+            .children(drawn_artists)
             .children(orders);
 
         Some(
@@ -896,7 +1055,7 @@ impl RootView {
         let mut tabs = div()
             .id("search-tabs")
             .spoken_as(Role::TabList)
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_end()
             .gap_5();
@@ -922,7 +1081,7 @@ impl RootView {
             .found_as(&id)
             .named_as(Role::Tab, tab.label(), tab.saying())
             .chosen(chosen)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_1p5()
@@ -972,6 +1131,527 @@ impl RootView {
         )
     }
 
+    fn top_result_card(&self, best: BestMatch, cx: &mut Context<Self>) -> Div {
+        let card_id = ElementId::from("top-result-card");
+        let pointed = pointed::is_pointed_at(&card_id);
+        let can_ask = self.library.read(cx).can_enrich();
+
+        let (art, title_el, kind_label, unheld, subtitle, card_action) = match best.clone() {
+            BestMatch::Artist(artist) => {
+                let id = artist.id;
+                let portrait = artist
+                    .has_portrait
+                    .then(|| {
+                        self.library.update(cx, |library, cx| {
+                            library.portrait(id, Portrayed::InAGrid, cx)
+                        })
+                    })
+                    .flatten();
+                let art = match portrait {
+                    Some(art) => portrait_frame(art, TOP_RESULT_ART).into_any_element(),
+
+                    None => {
+                        kit::avatar_at(&artist.name, true, TOP_RESULT_ART, TOP_RESULT_ART * 0.36)
+                            .into_any_element()
+                    }
+                };
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&artist.name, Column::Artist);
+                let title_el = listing::matched(SharedString::from(artist.name.clone()), lit);
+                let sub = format!(
+                    "{} · {}",
+                    words::browser::albums_counted(artist.album_count),
+                    words::browser::tracks_counted(artist.track_count)
+                );
+                let fav = self
+                    .library
+                    .read(cx)
+                    .favours(Favoured::Artist(id), artist.favourite.is_some());
+
+                let menu_artist = ArtistMenu {
+                    id,
+                    name: SharedString::from(artist.name),
+                    favourite: fav,
+                    on_its_page: false,
+                };
+                (
+                    art,
+                    title_el,
+                    words::search::artist_kind(),
+                    false,
+                    sub,
+                    TopCardAction::Artist { id, menu_artist },
+                )
+            }
+
+            BestMatch::Album(album) => {
+                let id = album.id;
+                let art = self
+                    .cover_sized(Pictured::Album(id), Drawn::InAGrid, TOP_RESULT_ART, cx)
+                    .into_any_element();
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&album.title, Column::Album);
+                let title_el = listing::matched(SharedString::from(album.title.clone()), lit);
+                let sub = match (album.artist.as_deref(), album.year) {
+                    (Some(artist), Some(year)) => format!("{artist} · {year}"),
+                    (Some(artist), None) => artist.to_owned(),
+
+                    (None, Some(year)) => {
+                        format!(
+                            "{year} · {}",
+                            words::browser::tracks_counted(album.track_count)
+                        )
+                    }
+
+                    (None, None) => words::browser::tracks_counted(album.track_count),
+                };
+                let fav = self
+                    .library
+                    .read(cx)
+                    .favours(Favoured::Album(id), album.favourite.is_some());
+
+                let menu_album = AlbumMenu {
+                    id,
+                    title: SharedString::from(album.title),
+                    artist: album.artist.clone().map(SharedString::from),
+                    owner: album.artist.as_ref().and(album.artist_id),
+                    favourite: fav,
+                    missing: album.missing,
+                    has_cover_art: album.has_cover_art,
+                    on_its_page: false,
+                };
+                (
+                    art,
+                    title_el,
+                    words::search::album_kind(),
+                    false,
+                    sub,
+                    TopCardAction::Album { id, menu_album },
+                )
+            }
+
+            BestMatch::Song(track) => {
+                let art = self
+                    .cover_sized(
+                        Pictured::Track {
+                            album: track.album_id,
+                            file: &track.location,
+                        },
+                        Drawn::InAGrid,
+                        TOP_RESULT_ART,
+                        cx,
+                    )
+                    .into_any_element();
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&track.title, Column::Title);
+                let title_el = listing::matched(SharedString::from(track.title.clone()), lit);
+                let sub = track.artist.clone().unwrap_or_default();
+                (
+                    art,
+                    title_el,
+                    words::search::song_kind(),
+                    false,
+                    sub,
+                    TopCardAction::Song(track),
+                )
+            }
+
+            BestMatch::ArtistFound(artist) => {
+                let art =
+                    kit::avatar_at(&artist.name, false, TOP_RESULT_ART, TOP_RESULT_ART * 0.36)
+                        .into_any_element();
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&artist.name, Column::Artist);
+                let title_el = listing::matched(SharedString::from(artist.name.clone()), lit);
+                (
+                    art,
+                    title_el,
+                    words::search::artist_kind(),
+                    true,
+                    words::search::not_in_library_badge().to_owned(),
+                    TopCardAction::ArtistFound(artist),
+                )
+            }
+
+            BestMatch::AlbumFound(album) => {
+                let cover = self
+                    .library
+                    .update(cx, |library, cx| {
+                        library.released_cover_with_group(
+                            &album.group,
+                            Some(&album.group),
+                            Drawn::InAGrid,
+                            cx,
+                        )
+                    })
+                    .map(|art| {
+                        crate::views::root::framed_cover(Some(art), TOP_RESULT_ART)
+                            .opacity(0.65)
+                            .into_any_element()
+                    })
+                    .unwrap_or_else(|| {
+                        div()
+                            .flex_in_reading_order()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(TOP_RESULT_ART))
+                            .rounded(px(8.0))
+                            .border_1()
+                            .border_dashed()
+                            .border_color(rgb(theme::border()))
+                            .child(icons::icon(
+                                Icon::Missing,
+                                TOP_RESULT_ART * 0.4,
+                                theme::faint(),
+                            ))
+                            .into_any_element()
+                    });
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&album.title, Column::Album);
+                let title_el = listing::matched(SharedString::from(album.title.clone()), lit);
+                let sub = album.artist.clone();
+                (
+                    cover,
+                    title_el,
+                    words::search::album_kind(),
+                    true,
+                    sub,
+                    TopCardAction::AlbumFound(album),
+                )
+            }
+
+            BestMatch::SongFound(song) => {
+                let cover = song
+                    .release
+                    .as_ref()
+                    .and_then(|release| {
+                        self.library.update(cx, |library, cx| {
+                            library.released_cover(&release.id, Drawn::InAGrid, cx)
+                        })
+                    })
+                    .map(|art| {
+                        crate::views::root::framed_cover(Some(art), TOP_RESULT_ART)
+                            .opacity(0.65)
+                            .into_any_element()
+                    })
+                    .unwrap_or_else(|| {
+                        div()
+                            .flex_in_reading_order()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(TOP_RESULT_ART))
+                            .rounded(px(8.0))
+                            .border_1()
+                            .border_dashed()
+                            .border_color(rgb(theme::border()))
+                            .child(icons::icon(
+                                Icon::Missing,
+                                TOP_RESULT_ART * 0.4,
+                                theme::faint(),
+                            ))
+                            .into_any_element()
+                    });
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&song.title, Column::Title);
+                let title_el = listing::matched(SharedString::from(song.title.clone()), lit);
+                let sub = song.artist.clone();
+                (
+                    cover,
+                    title_el,
+                    words::search::song_kind(),
+                    true,
+                    sub,
+                    TopCardAction::SongFound(song),
+                )
+            }
+        };
+
+        let quick_play =
+            match &card_action {
+                TopCardAction::Artist { id, .. } => {
+                    let id = *id;
+                    Some(
+                        kit::play_on_the_art("top-result-play", words::search::play_hint())
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.plays_everything_in(
+                                    Selection::Artist(id),
+                                    Placement::Queued,
+                                    true,
+                                    window,
+                                    cx,
+                                );
+                            })),
+                    )
+                }
+
+                TopCardAction::Album { id, .. } => {
+                    let id = *id;
+                    Some(
+                        kit::play_on_the_art("top-result-play", words::search::play_hint())
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                cx.stop_propagation();
+                                this.plays_everything_in(
+                                    Selection::Album(id),
+                                    Placement::Queued,
+                                    true,
+                                    window,
+                                    cx,
+                                );
+                            })),
+                    )
+                }
+
+                TopCardAction::Song(track) => {
+                    let played = vec![track.clone()];
+                    Some(
+                        kit::play_on_the_art("top-result-play", words::search::play_hint())
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.play(&played, 0, cx);
+                            })),
+                    )
+                }
+
+                TopCardAction::SongFound(song) => {
+                    let wanted = song.clone();
+                    Some(
+                        kit::play_on_the_art("top-result-play", words::browser::fetch_found_hint())
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                cx.stop_propagation();
+
+                                let zone = this.zone_acted_on(cx);
+
+                                this.library.update(cx, |library, cx| {
+                                    library.fetch_and_play(wanted.clone(), zone, cx);
+                                });
+                            })),
+                    )
+                }
+
+                TopCardAction::ArtistFound(_) | TopCardAction::AlbumFound(_) => None,
+            };
+
+        let clicked = card_action.clone();
+        let card = div()
+            .id(card_id.clone())
+            .debug_selector(|| "top-result-card".to_owned())
+            .said_as(Role::Button, words::search::top_result())
+            .follows_the_pointer(card_id)
+            .group(TOP_RESULT_GROUP)
+            .relative()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_4()
+            .rounded_lg()
+            .bg(rgb(theme::raised()))
+            .border_1()
+            .border_color(rgb(theme::border()))
+            .cursor_pointer()
+            .hover(|card| card.bg(rgb(theme::hover())).casting(kit::Cast::Slight))
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .items_center()
+                    .justify_between()
+                    .child(art)
+                    .when_some(quick_play, |row, button| {
+                        row.child(
+                            button
+                                .opacity(0.0)
+                                .group_hover(TOP_RESULT_GROUP, |mark| mark.opacity(1.0)),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .min_w(px(0.0))
+                    .child(
+                        div()
+                            .text_size(px(theme::text_lg()))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(if pointed {
+                                theme::accent()
+                            } else {
+                                theme::text()
+                            }))
+                            .truncate()
+                            .ends_in_an_ellipsis()
+                            .child(title_el),
+                    )
+                    .child(
+                        div()
+                            .flex_in_reading_order()
+                            .items_center()
+                            .gap_2()
+                            .min_w(px(0.0))
+                            .child(kit::badge(kind_label, theme::accent()))
+                            .when(unheld, |row| {
+                                row.child(kit::tag(words::search::not_in_library_badge()))
+                            })
+                            .when(!subtitle.is_empty() && !unheld, |row| {
+                                row.child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .text_size(px(theme::text_xs()))
+                                        .text_color(rgb(theme::muted()))
+                                        .truncate()
+                                        .ends_in_an_ellipsis()
+                                        .child(SharedString::from(subtitle.clone())),
+                                )
+                            })
+                            .when(
+                                !subtitle.is_empty()
+                                    && unheld
+                                    && subtitle != words::search::not_in_library_badge(),
+                                |row| {
+                                    row.child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(px(0.0))
+                                            .text_size(px(theme::text_xs()))
+                                            .text_color(rgb(theme::faint()))
+                                            .truncate()
+                                            .ends_in_an_ellipsis()
+                                            .child(SharedString::from(subtitle)),
+                                    )
+                                },
+                            ),
+                    ),
+            )
+            .on_click(
+                cx.listener(move |this, _: &ClickEvent, window, cx| match &clicked {
+                    TopCardAction::Artist { id, .. } => this.opened(Selection::Artist(*id), cx),
+                    TopCardAction::Album { id, .. } => this.opened(Selection::Album(*id), cx),
+
+                    TopCardAction::Song(_) => {
+                        if let Some((played, start)) = this.library.read(cx).played_from(0) {
+                            this.play_the_listing_from(&played, start, window, cx);
+                        }
+                    }
+
+                    TopCardAction::ArtistFound(artist) => {
+                        this.open_artist_found(artist.clone(), cx)
+                    }
+
+                    TopCardAction::AlbumFound(album) => {
+                        this.open_album_not_held(album.group.clone(), cx);
+                    }
+
+                    TopCardAction::SongFound(song) => {
+                        let zone = this.zone_acted_on(cx);
+
+                        this.library.update(cx, |library, cx| {
+                            library.fetch_and_play(song.clone(), zone, cx);
+                        });
+                    }
+                }),
+            );
+
+        let card = match card_action {
+            TopCardAction::Artist { menu_artist, .. } => {
+                menu::opens_a_menu(card, move |_, at, _| artist_menu_of(at, &menu_artist), cx)
+            }
+
+            TopCardAction::Album { menu_album, .. } => {
+                menu::opens_a_menu(card, move |_, at, _| album_menu_of(at, &menu_album), cx)
+            }
+
+            TopCardAction::ArtistFound(artist) => menu::opens_a_menu(
+                card,
+                move |_, at, _| artist_found_menu(at, &artist, can_ask),
+                cx,
+            ),
+
+            TopCardAction::AlbumFound(album) => {
+                let fetching = self.library.read(cx).fetching_album(&album.group).is_some();
+                menu::opens_a_menu(
+                    card,
+                    move |_, at, _| {
+                        unheld_album_menu(
+                            at,
+                            album.group.clone(),
+                            None,
+                            SharedString::from(album.title.clone()),
+                            Some(SharedString::from(album.artist.clone())),
+                            fetching,
+                            can_ask,
+                        )
+                    },
+                    cx,
+                )
+            }
+
+            TopCardAction::SongFound(song) => {
+                let downloading = self
+                    .library
+                    .read(cx)
+                    .fetching_found(&song)
+                    .is_some_and(|fetching| !fetching.can_be_asked_again());
+                menu::opens_a_menu(card, move |_, at, _| found_menu(at, &song, downloading), cx)
+            }
+
+            TopCardAction::Song(_) => {
+                let tracks = self.library.read(cx).tracks();
+                menu::opens_a_menu(
+                    card,
+                    move |this, at, cx| {
+                        this.track_row_menu(
+                            at,
+                            &tracks,
+                            0,
+                            Plays::AsTheListingIsDrawn { in_an_album: false },
+                            None,
+                            cx,
+                        )
+                    },
+                    cx,
+                )
+            }
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(TOP_RESULT_CARD_WIDTH))
+            .child(
+                div()
+                    .pt_5()
+                    .pb_2()
+                    .text_size(px(theme::text_base()))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(theme::text()))
+                    .child(kit::paragraph(words::search::top_result())),
+            )
+            .child(card)
+    }
+
     fn top_results(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let heading = self.search_heading(cx);
         let matched = Matched::read(self, cx);
@@ -983,6 +1663,7 @@ impl RootView {
         let artists_found = library.artists_found();
         let albums_found = library.albums_found();
         let run = TopRun::of(library);
+        let best = best_match(library);
         let playing = self.playing_now(cx).track;
         let pane = kit::pane().children(heading);
 
@@ -1013,15 +1694,17 @@ impl RootView {
 
         let mut sections = div()
             .id("top-results")
+            .debug_selector(|| "top-results".to_owned())
             .flex()
             .flex_col()
             .flex_1()
             .min_h(px(0.0))
             .pb_6()
             .overflow_y_scroll()
+            .restrict_scroll_to_axis()
             .track_scroll(&self.scrolls(cx).search);
 
-        if !tracks.is_empty() {
+        let songs_section = (!tracks.is_empty()).then(|| {
             let mut rows = div().flex().flex_col();
 
             for (index, track) in tracks.iter().enumerate().take(SONGS_AT_THE_TOP) {
@@ -1047,31 +1730,89 @@ impl RootView {
                         .when(reached, |row| row.child(self.brought_into_view(None, cx))),
                 );
             }
-            sections = sections
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w(px(0.0))
                 .child(self.section_heading(Section::Songs, matched.songs, None, cx))
-                .child(rows);
+                .child(rows)
+        });
+
+        match (best, songs_section) {
+            (Some(best), Some(songs)) => {
+                let card = self.top_result_card(best, cx);
+
+                sections = sections.child(
+                    div()
+                        .flex_in_reading_order()
+                        .flex_wrap()
+                        .items_start()
+                        .gap_4()
+                        .child(div().start_padding(rems(1.5)).child(card))
+                        .child(songs),
+                );
+            }
+
+            (Some(best), None) => {
+                sections = sections.child(div().px_6().child(self.top_result_card(best, cx)));
+            }
+
+            (None, Some(songs)) => {
+                sections = sections.child(songs);
+            }
+
+            (None, None) => {}
         }
 
         if let Some(beyond) = matched.elsewhere {
-            let said = match beyond {
-                Beyond::Elsewhere(_) => words::search::press_to_download(),
-                Beyond::Refining(_) | Beyond::Asking => words::search::asking(),
-                Beyond::Unreached(_) => words::search::unreached(),
-            };
-            let mut rows = div().flex().flex_col();
+            if found.is_empty() {
+                if matches!(beyond, Beyond::Asking | Beyond::Refining(_)) {
+                    sections = sections.child(
+                        div()
+                            .flex_in_reading_order()
+                            .items_center()
+                            .gap_2()
+                            .px_6()
+                            .pt_5()
+                            .pb_2()
+                            .child(motion::spinning(
+                                icons::icon(Icon::Spinner, 14.0, theme::accent()),
+                                "search-asking-spinner",
+                            ))
+                            .child(
+                                div()
+                                    .text_size(px(theme::text_xs()))
+                                    .text_color(rgb(theme::faint()))
+                                    .child(kit::paragraph(words::search::asking())),
+                            ),
+                    );
+                }
+            } else {
+                let said = match beyond {
+                    Beyond::Elsewhere(_) => words::search::press_to_download(),
+                    Beyond::Refining(_) | Beyond::Asking => words::search::asking(),
+                    Beyond::Unreached(_) => words::search::unreached(),
+                };
+                let mut rows = div().flex().flex_col();
 
-            for (index, song) in found.iter().enumerate().take(FOUND_AT_THE_TOP) {
-                let row = run.row_of(TopEntry::Found(index));
-                let reached = self.reaches(Shift::Listing(Listed::Top), row, cx);
+                for (index, song) in found.iter().enumerate().take(FOUND_AT_THE_TOP) {
+                    let row = run.row_of(TopEntry::Found(index));
+                    let shift = Shift::Listing(Listed::Top);
 
-                rows = rows.child(
-                    reorder::marked(self.found_row(index, song, cx), reached)
-                        .when(reached, |row| row.child(self.brought_into_view(None, cx))),
-                );
+                    let reached = self.reaches(shift, row, cx);
+                    let reach = self.at_the_reach(shift, row, cx);
+
+                    rows = rows.child(
+                        reorder::marked(self.found_row(index, song, reach, cx), reached)
+                            .when(reached, |row| row.child(self.brought_into_view(None, cx))),
+                    );
+                }
+
+                sections = sections
+                    .child(self.section_heading(Section::Found, found.len(), Some(said), cx))
+                    .child(rows);
             }
-            sections = sections
-                .child(self.section_heading(Section::Found, found.len(), Some(said), cx))
-                .child(rows);
         }
 
         if !artists.is_empty() {
@@ -1080,13 +1821,10 @@ impl RootView {
                 .take(STRIP_AT_MOST)
                 .enumerate()
                 .map(|(at, artist)| {
-                    let cell = self.artist_cell_at(artist, ARTIST_AT_THE_TOP, None, cx);
-                    self.at_the_top(
-                        cell,
-                        run.row_of(TopEntry::Artist(at)),
-                        Some("search-artist-strip"),
-                        cx,
-                    )
+                    let row = run.row_of(TopEntry::Artist(at));
+                    let reach = self.at_the_reach(Shift::Listing(Listed::Top), row, cx);
+                    let cell = self.artist_cell_at(artist, ARTIST_AT_THE_TOP, None, reach, cx);
+                    self.at_the_top(cell, row, Some("search-artist-strip"), cx)
                 })
                 .collect();
 
@@ -1105,13 +1843,10 @@ impl RootView {
                 .take(STRIP_AT_MOST)
                 .enumerate()
                 .map(|(at, album)| {
-                    let cell = self.album_cell_at(album, theme::shelf_cover(), None, cx);
-                    self.at_the_top(
-                        cell,
-                        run.row_of(TopEntry::Album(at)),
-                        Some("search-album-strip"),
-                        cx,
-                    )
+                    let row = run.row_of(TopEntry::Album(at));
+                    let reach = self.at_the_reach(Shift::Listing(Listed::Top), row, cx);
+                    let cell = self.album_cell_at(album, theme::shelf_cover(), None, reach, cx);
+                    self.at_the_top(cell, row, Some("search-album-strip"), cx)
                 })
                 .collect();
 
@@ -1154,7 +1889,7 @@ impl RootView {
         });
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_3()
@@ -1193,7 +1928,14 @@ impl RootView {
             .iter()
             .enumerate()
             .map(|(at, artist)| {
-                let cell = self.artist_found_cell(artist, ARTIST_AT_THE_TOP, cx);
+                let reach = in_the_top.and_then(|run| {
+                    self.at_the_reach(
+                        Shift::Listing(Listed::Top),
+                        run.row_of(TopEntry::ArtistFound(at)),
+                        cx,
+                    )
+                });
+                let cell = self.artist_found_cell(artist, ARTIST_AT_THE_TOP, reach, cx);
                 match in_the_top {
                     Some(run) => self.at_the_top(
                         cell,
@@ -1206,7 +1948,15 @@ impl RootView {
             })
             .collect();
 
-        self.found_strip(words::search::artists_not_held(), STRIP, cells, cx)
+        match in_the_top {
+            Some(_) => div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .child(self.section_heading(Section::ArtistsFound, found.len(), None, cx))
+                .child(self.strip(STRIP, cells, cx)),
+            None => self.found_strip(words::search::artists_not_held(), STRIP, cells, cx),
+        }
     }
 
     pub(crate) fn albums_found_strip(
@@ -1221,17 +1971,171 @@ impl RootView {
             .iter()
             .enumerate()
             .map(|(at, album)| {
-                let cell = self.album_found_cell(album, theme::shelf_cover(), cx);
+                let reach = in_the_top.and_then(|run| {
+                    self.at_the_reach(
+                        Shift::Listing(Listed::Top),
+                        run.row_of(TopEntry::AlbumFound(at)),
+                        cx,
+                    )
+                });
+                let cell = self.album_found_cell(album, theme::shelf_cover(), reach, cx);
                 match in_the_top {
                     Some(run) => {
                         self.at_the_top(cell, run.row_of(TopEntry::AlbumFound(at)), Some(STRIP), cx)
                     }
+
                     None => cell.into_any_element(),
                 }
             })
             .collect();
 
-        self.found_strip(words::search::albums_not_held(), STRIP, cells, cx)
+        match in_the_top {
+            Some(_) => div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .child(self.section_heading(Section::AlbumsFound, found.len(), None, cx))
+                .child(self.strip(STRIP, cells, cx)),
+            None => self.found_strip(words::search::albums_not_held(), STRIP, cells, cx),
+        }
+    }
+
+    pub(crate) fn albums_found_grid(&self, found: &[AlbumFound], cx: &mut Context<Self>) -> Div {
+        let side = self.grid_side();
+        let scroll = self.browsing.read(cx).shelf("search-albums-found-grid");
+        let cells: Vec<AnyElement> = found
+            .iter()
+            .map(|album| {
+                self.album_found_cell(album, side, None, cx)
+                    .into_any_element()
+            })
+            .collect();
+
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(px(0.0))
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .flex_none()
+                    .items_center()
+                    .gap_2()
+                    .px_6()
+                    .pt_4()
+                    .pb_2()
+                    .child(
+                        div()
+                            .text_size(px(theme::text_base()))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(theme::text()))
+                            .child(kit::paragraph(words::search::albums_not_held())),
+                    )
+                    .child(kit::figure(format::count(found.len()))),
+            )
+            .child(
+                Scrollbars::of(cx).around(
+                    "search-albums-found-scrollbar",
+                    scroll.clone(),
+                    div()
+                        .id("search-albums-found-grid")
+                        .debug_selector(|| "search-albums-found-grid".to_owned())
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .overflow_y_scroll()
+                        .track_scroll(&scroll)
+                        .child(
+                            div()
+                                .flex_in_reading_order()
+                                .flex_wrap()
+                                .items_start()
+                                .gap(px(theme::grid_gap()))
+                                .px_6()
+                                .pt_1()
+                                .pb_6()
+                                .children(cells),
+                        ),
+                ),
+            )
+    }
+
+    pub(crate) fn artists_found_beyond_section(
+        &self,
+        found: &[ArtistFound],
+        drawn: ArtistsDrawn,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let scroll = self.browsing.read(cx).shelf("search-artists-found-section");
+        let body = match drawn {
+            ArtistsDrawn::Grid => {
+                let side = self.grid_side();
+                let cells: Vec<AnyElement> = found
+                    .iter()
+                    .map(|artist| {
+                        self.artist_found_cell(artist, side, None, cx)
+                            .into_any_element()
+                    })
+                    .collect();
+
+                div()
+                    .flex_in_reading_order()
+                    .flex_wrap()
+                    .items_start()
+                    .gap(px(theme::grid_gap()))
+                    .px_6()
+                    .pt_1()
+                    .pb_6()
+                    .children(cells)
+            }
+
+            ArtistsDrawn::List => {
+                let rows: Vec<AnyElement> = found
+                    .iter()
+                    .map(|artist| self.artist_found_row(artist, cx).into_any_element())
+                    .collect();
+
+                div().flex().flex_col().pb_6().children(rows)
+            }
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(px(0.0))
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .flex_none()
+                    .items_center()
+                    .gap_2()
+                    .px_6()
+                    .pt_4()
+                    .pb_2()
+                    .child(
+                        div()
+                            .text_size(px(theme::text_base()))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(theme::text()))
+                            .child(kit::paragraph(words::search::artists_not_held())),
+                    )
+                    .child(kit::figure(format::count(found.len()))),
+            )
+            .child(
+                Scrollbars::of(cx).around(
+                    "search-artists-found-scrollbar",
+                    scroll.clone(),
+                    div()
+                        .id("search-artists-found-section")
+                        .debug_selector(|| "search-artists-found-section".to_owned())
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .overflow_y_scroll()
+                        .track_scroll(&scroll)
+                        .child(body),
+                ),
+            )
     }
 
     fn at_the_top(
@@ -1296,12 +2200,14 @@ impl RootView {
             .child(
                 div()
                     .id(id)
+                    .debug_selector(|| id.to_owned())
                     .flex()
                     .items_start()
                     .gap_4()
                     .px(px(SHELF_INSET))
                     .pb_3()
                     .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
                     .track_scroll(&scroll)
                     .children(cells),
             )
@@ -1345,6 +2251,22 @@ impl RootView {
             Some(words::search::unreached_more()),
         )
     }
+}
+
+#[derive(Clone)]
+enum TopCardAction {
+    Artist {
+        id: ArtistId,
+        menu_artist: ArtistMenu,
+    },
+    Album {
+        id: AlbumId,
+        menu_album: AlbumMenu,
+    },
+    Song(Track),
+    ArtistFound(ArtistFound),
+    AlbumFound(AlbumFound),
+    SongFound(Found),
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use resonate_providers::{
-    Album, AlbumSongs, Artist, ArtistAlbums, Found, Id, Song, rating_in_the_title,
+    Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Found, Id, Song, rating_in_the_title,
 };
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use serde_json::Value;
@@ -188,11 +188,9 @@ impl ItemDoc {
         })
     }
 
-    fn lead_artist(&self) -> Option<String> {
-        if self.artists.is_empty() {
-            return self.album_artist.clone().filter(|name| !name.is_empty());
-        }
-        Some(self.artists.join(", "))
+    fn artists_credited(&self) -> Option<ArtistNames> {
+        ArtistNames::of(&self.artists)
+            .or_else(|| self.album_artist.as_deref().and_then(ArtistNames::one))
     }
 
     pub(crate) fn artist(self) -> Option<Artist> {
@@ -223,7 +221,7 @@ impl ItemDoc {
     pub(crate) fn song(self) -> Option<Song> {
         Some(Song {
             cover: self.cover(),
-            artist: self.lead_artist(),
+            artists: self.artists_credited(),
             id: Id::new(&self.id)?,
             rating: rating_in_the_title(self.name.as_deref().unwrap_or_default()),
             title: self.name.unwrap_or_default(),
@@ -336,10 +334,24 @@ mod tests {
 
         assert_eq!(song.length, Some(Duration::from_secs(1412)));
         assert_eq!(song.suffix.as_deref(), Some("m4a"));
-        assert_eq!(song.artist.as_deref(), Some("Example Band, Guest"));
+        assert_eq!(
+            song.artists.as_ref().map(ArtistNames::names),
+            Some(["Example Band".to_owned(), "Guest".to_owned()].as_slice())
+        );
         assert_eq!(song.cover.as_ref().map(Id::as_str), Some("al1"));
         assert_eq!((song.disc, song.track), (Some(1), Some(6)));
         assert_eq!(song.favourite, Some(true));
+    }
+
+    #[test]
+    fn a_song_naming_no_artist_is_credited_to_its_album_artist() {
+        let song: ItemDoc = serde_json::from_str(
+            r#"{"Id":"s1","Name":"Slow Water","Artists":[" "],"AlbumArtist":"Example Band"}"#,
+        )
+        .expect("a song");
+        let song = song.song().expect("a readable song");
+
+        assert_eq!(song.artists, ArtistNames::one("Example Band"));
     }
 
     #[test]

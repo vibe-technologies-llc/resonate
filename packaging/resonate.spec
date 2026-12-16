@@ -1,5 +1,5 @@
 Name:           resonate
-Version:        0.20.0
+Version:        0.23.0
 Release:        1%{?dist}
 Summary:        High-fidelity music player with native PipeWire output
 License:        AGPL-3.0-or-later
@@ -78,11 +78,19 @@ install -Dm644 "$generated/resonate.fish" %{buildroot}%{_datadir}/fish/vendor_co
 %{_mandir}/man5/resonate-config.toml.5*
 %lang(fr) %{_mandir}/fr/man1/resonate*.1*
 %lang(fr) %{_mandir}/fr/man5/resonate-config.toml.5*
+%lang(he) %{_mandir}/he/man1/resonate*.1*
+%lang(he) %{_mandir}/he/man5/resonate-config.toml.5*
 %{_datadir}/bash-completion/completions/resonate
 %{_datadir}/zsh/site-functions/_resonate
 %{_datadir}/fish/vendor_completions.d/resonate.fish
 
 %changelog
+* Thu Dec 10 2026 Resonate - 0.22.0-1
+- Features; see the GitHub release for the list
+* Sun Dec 06 2026 Resonate - 0.21.0-1
+- Features; see the GitHub release for the list
+* Sun Dec 06 2026 Resonate - 0.20.0-1
+- Features; see the GitHub release for the list
 * Thu Dec 03 2026 Resonate - 0.19.0-1
 - Features; see the GitHub release for the list
 * Wed Dec 02 2026 Resonate - 0.18.0-1

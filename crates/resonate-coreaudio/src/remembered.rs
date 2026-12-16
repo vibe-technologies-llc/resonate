@@ -15,6 +15,7 @@ impl Remembered {
                     .insert(uid.to_owned(), offered.clone());
                 offered
             }
+
             None => self.taken_while_free.get(uid).cloned().unwrap_or_default(),
         }
     }

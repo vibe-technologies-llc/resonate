@@ -1,6 +1,9 @@
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
-use gpui::{Font, FontFeatures, FontStyle, FontWeight, Pixels, Rgba, SharedString, Size, px, rgba};
+use gpui::{
+    Font, FontFeatureTag, FontFeatures, FontStyle, FontWeight, Pixels, Rgba, SharedString, Size,
+    px, rgba,
+};
 use parking_lot::RwLock;
 use resonate_core::{Accent, Appearance, DesktopLook, Ground, Theme};
 
@@ -873,6 +876,61 @@ pub(crate) fn ink_over(colour: u32) -> u32 {
     reads_better_on(colour, worn.flavour.pitch, worn.flavour.paper)
 }
 
+const LEGIBLE_AT_LEAST: f32 = 4.5;
+
+const LEGIBLE_STEPS: u8 = 20;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Inks {
+    pub(crate) loud: u32,
+    pub(crate) quiet: u32,
+    pub(crate) faint: u32,
+}
+
+impl Inks {
+    pub(crate) fn of_the_theme() -> Self {
+        let worn = worn_read();
+
+        Self {
+            loud: worn.flavour.text,
+            quiet: worn.flavour.muted,
+            faint: worn.flavour.faint,
+        }
+    }
+
+    pub(crate) fn legible_over(grounds: &[u32]) -> Self {
+        let worn = worn_read();
+        let flavour = worn.flavour;
+
+        let least = |ink: u32| {
+            grounds
+                .iter()
+                .map(|ground| contrast(ink, *ground))
+                .fold(f32::INFINITY, f32::min)
+        };
+        let toward = if least(flavour.pitch) >= least(flavour.paper) {
+            flavour.pitch
+        } else {
+            flavour.paper
+        };
+
+        let legible = |ink: u32| {
+            (0..=LEGIBLE_STEPS)
+                .map(|step| {
+                    motion::blended(ink, toward, f32::from(step) / f32::from(LEGIBLE_STEPS))
+                })
+                .find(|stepped| least(*stepped) >= LEGIBLE_AT_LEAST)
+                .unwrap_or(toward)
+        };
+
+        Self {
+            loud: legible(flavour.text),
+            quiet: legible(flavour.muted),
+            faint: legible(flavour.faint),
+        }
+    }
+}
+
 pub(crate) fn accent_ink() -> u32 {
     ink_over(accent())
 }
@@ -1079,6 +1137,7 @@ const TRANSPORT_PLAY: Control = Control::of(40.0, 20.0);
 const TOGGLE: Control = Control::of(32.0, 16.0);
 const VOLUME_READING: f32 = 34.0;
 const SLEEP_READING: f32 = 34.0;
+const SPEED_READING: f32 = 38.0;
 const TYPE_AHEAD_LIFT: f32 = 22.0;
 const PANE_ICON: f32 = 16.0;
 const SEARCH_ICON: f32 = 15.0;
@@ -1092,6 +1151,10 @@ const ORDER_WIDTH: f32 = 280.0;
 
 const WRAPPED_WIDTH: f32 = 640.0;
 const WRAPPED_STAGE: f32 = 380.0;
+const WELCOME_COLUMN: f32 = 680.0;
+const WELCOME_HERO: f32 = 132.0;
+const GUIDE_CARD: f32 = 184.0;
+const GUIDE_SKETCH: f32 = 92.0;
 const LISTEN_COVER: f32 = 112.0;
 const PAIRING_TILE: f32 = 176.0;
 const STANDING_MARK: f32 = 40.0;
@@ -1156,6 +1219,8 @@ const LYRIC_DOT: f32 = 7.0;
 const LYRIC_DOT_GAP: f32 = 10.0;
 const LYRIC_BREATH: f32 = 28.0;
 const VOLUME_WIDTH: f32 = 88.0;
+const LISTENING_COLUMN: f32 = 320.0;
+const LISTENING_CONTROLS: f32 = 152.0;
 const AVATAR: f32 = 34.0;
 const CHART_HEIGHT: f32 = 148.0;
 const CHART_AXIS: f32 = 56.0;
@@ -1196,6 +1261,8 @@ pub const CHART_BASELINE: f32 = 2.0;
 pub const RAIL_THUMB: f32 = 12.0;
 pub const RAIL_BUBBLE_WIDTH: f32 = 64.0;
 pub const RAIL_BUBBLE_GAP: f32 = 8.0;
+pub const RAIL_LOOP_BAND: f32 = 10.0;
+pub const RAIL_LOOP_EDGE: f32 = 2.0;
 pub const WINDOW_CONTROL: f32 = 31.0;
 pub const WINDOW_MARK: f32 = 14.0;
 pub const WINDOW_MARK_OVERLAP: f32 = 3.0;
@@ -1204,6 +1271,9 @@ pub const CORNER_RADIUS: f32 = 12.0;
 pub const FRAME_BORDER: f32 = 1.0;
 pub const MAGNIFIED_COVER_SHARE: f32 = 0.7;
 pub const MAGNIFIED_COVER_MAX: f32 = 720.0;
+pub const LISTENING_COVER_WIDE: f32 = 0.42;
+pub const LISTENING_COVER_STACKED: f32 = 0.3;
+pub const LISTENING_COVER_MAX: f32 = 960.0;
 
 fn scaled(base: f32) -> f32 {
     base * worn_read().scale
@@ -1273,6 +1343,7 @@ measures! {
     toggle_icon => TOGGLE.mark,
     volume_reading => VOLUME_READING,
     sleep_reading => SLEEP_READING,
+    speed_reading => SPEED_READING,
     type_ahead_lift => TYPE_AHEAD_LIFT,
     pane_icon => PANE_ICON,
     search_icon => SEARCH_ICON,
@@ -1285,6 +1356,10 @@ measures! {
     order_width => ORDER_WIDTH,
     wrapped_width => WRAPPED_WIDTH,
     wrapped_stage => WRAPPED_STAGE,
+    welcome_column => WELCOME_COLUMN,
+    welcome_hero => WELCOME_HERO,
+    guide_card => GUIDE_CARD,
+    guide_sketch => GUIDE_SKETCH,
     listen_cover => LISTEN_COVER,
     pairing_tile => PAIRING_TILE,
     standing_mark => STANDING_MARK,
@@ -1350,6 +1425,8 @@ measures! {
     lyric_dot_gap => LYRIC_DOT_GAP,
     lyric_breath => LYRIC_BREATH,
     volume_width => VOLUME_WIDTH,
+    listening_column => LISTENING_COLUMN,
+    listening_controls => LISTENING_CONTROLS,
     avatar => AVATAR,
     chart_height => CHART_HEIGHT,
     chart_axis => CHART_AXIS,
@@ -1397,7 +1474,7 @@ pub fn tinted(colour: u32, alpha: u8) -> Rgba {
 }
 
 static TABULAR_FIGURES: LazyLock<FontFeatures> =
-    LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
+    LazyLock::new(|| FontFeatures::new([(FontFeatureTag::expect_valid(*b"tnum"), 1)]));
 
 pub fn tabular() -> FontFeatures {
     TABULAR_FIGURES.clone()
@@ -1453,6 +1530,7 @@ mod tests {
     const WASH_ALPHA: u8 = 0x1c;
     const SEVEN_TO_ONE: f32 = 7.0;
     const FOUR_AND_A_HALF: f32 = 4.5;
+    const SCRIM_SHARE: f32 = 0.44;
 
     fn mixed(over: u32, alpha: u8, under: u32) -> u32 {
         let share = f32::from(alpha) / 255.0;
@@ -1522,6 +1600,7 @@ mod tests {
                     "{theme}: text on {pane:06x} reads at {read:.1}"
                 );
             }
+
             for lifted in [flavour.raised, flavour.hover] {
                 let read = contrast(flavour.text, lifted);
 
@@ -1539,6 +1618,7 @@ mod tests {
                     "{theme}: muted text on {under:06x} reads at {read:.2}"
                 );
             }
+
             for pane in [flavour.background, flavour.surface] {
                 let read = contrast(flavour.faint, pane);
 
@@ -1657,6 +1737,7 @@ mod tests {
     fn no_theme_gives_two_accents_the_same_colour() {
         for theme in Theme::ALL {
             let accents = &flavour(theme).accents;
+
             for accent in Accent::ALL {
                 let sharing = Accent::ALL
                     .into_iter()
@@ -1739,6 +1820,46 @@ mod tests {
     }
 
     #[test]
+    fn inks_over_a_backdrop_are_walked_until_they_read_and_left_alone_where_they_already_do() {
+        let _worn = alone();
+
+        for appearance in every_appearance() {
+            wear(appearance);
+
+            let veil = background();
+            let grounds = [
+                0x00ff_ffff,
+                0x00ff_d400,
+                0x0000_0000,
+                0x0020_40ff,
+                0x0080_8080,
+            ]
+            .map(|colour| motion::blended(colour, veil, SCRIM_SHARE));
+            let least = |ink: u32| {
+                grounds
+                    .iter()
+                    .map(|ground| contrast(ink, *ground))
+                    .fold(f32::INFINITY, f32::min)
+            };
+            let best = least(worn_read().flavour.pitch).max(least(worn_read().flavour.paper));
+
+            let inks = Inks::legible_over(&grounds);
+
+            assert_eq!(Inks::legible_over(&[veil]), Inks::of_the_theme());
+
+            for ink in [inks.loud, inks.quiet, inks.faint] {
+                assert!(
+                    least(ink) >= LEGIBLE_AT_LEAST.min(best),
+                    "{appearance:?}: {ink:06x} reads at {} where {best} was reachable",
+                    least(ink)
+                );
+            }
+        }
+
+        wear(Appearance::DEFAULT);
+    }
+
+    #[test]
     fn a_larger_text_size_draws_every_measure_larger() {
         let _worn = alone();
 
@@ -1790,6 +1911,7 @@ mod tests {
             let knob = reads_better_on(flavour.outline, flavour.pitch, flavour.paper);
 
             let read = contrast(knob, flavour.outline);
+
             if read < RING_STANDS_APART {
                 failures.push(format!(
                     "{theme}: the off knob reads at {read:.2} on its track"
@@ -1806,8 +1928,10 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (name, pane) in resting_panes_of(flavour) {
                 let read = contrast(flavour.outline, pane);
+
                 if read < STANDS_APART {
                     failures.push(format!("{theme}: outline on {name} reads at {read:.2}"));
                 }
@@ -1834,12 +1958,14 @@ mod tests {
                         "{theme}: the soft edge on {name} reads at {read:.2}"
                     ));
                 }
+
                 if !strong && read >= STANDS_APART {
                     failures.push(format!(
                         "{theme}: the soft edge on {name} glows at {read:.2}"
                     ));
                 }
             }
+
             if contrast(soft, flavour.raised) <= 1.0 {
                 failures.push(format!("{theme}: the soft edge is lost on what floats"));
             }
@@ -1861,11 +1987,13 @@ mod tests {
             if pressed == flavour.hover {
                 failures.push(format!("{theme}: a press looks as the hover does"));
             }
+
             if read < READS_AS_BODY {
                 failures.push(format!(
                     "{theme}: text on a pressed ground reads at {read:.2}"
                 ));
             }
+
             if pressed == flavour.raised {
                 failures.push(format!("{theme}: a press looks as a resting button does"));
             }
@@ -1886,6 +2014,7 @@ mod tests {
 
             for (name, pane) in panes_of(flavour) {
                 let read = contrast(ring, pane);
+
                 if read < STANDS_APART {
                     failures.push(format!(
                         "{theme}/{named}: the focus ring on {name} reads at {read:.2}"
@@ -1903,9 +2032,11 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (hue, colour) in colours_of(flavour) {
                 for (name, pane) in panes_of(flavour) {
                     let read = contrast(colour, pane);
+
                     if read < READS_AS_BODY {
                         failures.push(format!("{theme}: {hue} text on {name} reads at {read:.2}"));
                     }
@@ -1922,10 +2053,12 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (hue, colour) in colours_of(flavour) {
                 for (name, pane) in resting_panes_of(flavour) {
                     let washed = mixed(colour, WASH_ALPHA, pane);
                     let read = contrast(colour, washed);
+
                     if read < READS_AS_BODY {
                         failures.push(format!(
                             "{theme}: {hue} text on its wash over {name} reads at {read:.2}"
@@ -1944,9 +2077,11 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (name, pane) in resting_panes_of(flavour) {
                 for (ink, colour) in [("muted", flavour.muted), ("faint", flavour.faint)] {
                     let read = contrast(colour, pane);
+
                     if read < READS_AS_BODY {
                         failures.push(format!("{theme}: {ink} on {name} reads at {read:.2}"));
                     }
@@ -1970,6 +2105,7 @@ mod tests {
             for (name, pane) in resting_panes_of(flavour) {
                 let selected = mixed(accent, SELECTION_ALPHA, pane);
                 let read = contrast(flavour.text, selected);
+
                 if read < READS_AS_BODY {
                     failures.push(format!(
                         "{theme}/{named}: text on the selection over {name} reads at {read:.2}"
@@ -2019,38 +2155,45 @@ mod tests {
                 ("faint", flavour.faint),
             ] {
                 let read = contrast(colour, pane);
+
                 if read < SEVEN_TO_ONE {
                     failures.push(format!("{ink} on {name} reads at {read:.2}"));
                 }
             }
+
             for (hue, colour) in colours_of(flavour) {
                 let read = contrast(colour, pane);
 
                 if read < SEVEN_TO_ONE {
                     failures.push(format!("{hue} on {name} reads at {read:.2}"));
                 }
+
                 if name == "hover" {
                     continue;
                 }
 
                 let washed = mixed(colour, WASH_ALPHA, pane);
                 let read = contrast(colour, washed);
+
                 if read < SEVEN_TO_ONE {
                     failures.push(format!("{hue} on its wash over {name} reads at {read:.2}"));
                 }
             }
+
             for (edge, colour) in [("border", flavour.border), ("outline", flavour.outline)] {
                 if name == "hover" {
                     continue;
                 }
 
                 let read = contrast(colour, pane);
+
                 if read < FOUR_AND_A_HALF {
                     failures.push(format!("{edge} on {name} reads at {read:.2}"));
                 }
             }
 
             let ring = contrast(ring_of(flavour, flavour.accent(None)), pane);
+
             if ring < SEVEN_TO_ONE {
                 failures.push(format!("the focus ring on {name} reads at {ring:.2}"));
             }
@@ -2231,8 +2374,10 @@ mod tests {
 
         for line in source.lines() {
             let line = line.trim();
+
             for call in HEIGHT_CALLS {
                 let mut rest = line;
+
                 while let Some(at) = rest.find(call) {
                     let after = &rest[at + call.len()..];
                     let digits: String = after
@@ -2247,6 +2392,7 @@ mod tests {
                     if drawn && !hairline {
                         found.push(format!("{call}{digits}))"));
                     }
+
                     rest = after;
                 }
             }
@@ -2293,6 +2439,7 @@ mod tests {
             unlisted.is_empty(),
             "a pixel height that does not grow with the text size: {unlisted:?}"
         );
+
         for (file, literal) in FIXED_BY_DESIGN {
             assert!(
                 used.iter()

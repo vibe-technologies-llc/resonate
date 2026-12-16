@@ -5,7 +5,7 @@ use std::{
 
 use gpui::{Context, SharedString, Task};
 use resonate_core::{AlbumId, ArtistId, ZoneId};
-use resonate_library::{ArtistFound, Found, Mbid, PollOptions};
+use resonate_library::{ArtistFound, Found, Library, Mbid, PollOptions, Reference, Uncovered};
 use resonate_providers::Providers;
 
 use super::{LibraryModel, Wanted, told::cover_what_was_wanted};
@@ -13,6 +13,9 @@ use crate::{
     downloads::{self, Download, Fetcher, Fetching},
     toast, words,
 };
+
+type OpensAnAlbum =
+    fn(&Library, &dyn Reference, &Mbid) -> resonate_library::Result<Uncovered<AlbumId>>;
 
 impl LibraryModel {
     pub fn want_found(&mut self, found: Found, cx: &mut Context<Self>) {
@@ -23,6 +26,7 @@ impl LibraryModel {
         if self.wishes.wanting.contains_key(&found.recording) {
             return;
         }
+
         self.delivered
             .downloads
             .landing(found.clone(), SystemTime::now());
@@ -59,6 +63,7 @@ impl LibraryModel {
                 if let Some(finished) = this.wishes.wanting.remove(&found.recording) {
                     finished.detach();
                 }
+
                 match wanted.map(|wanted| wanted.wanted) {
                     Ok(want) => {
                         let fetched_by = this.fetched_by(cx);
@@ -66,21 +71,25 @@ impl LibraryModel {
                         this.delivered
                             .downloads
                             .wanted(&found.recording, want, fetched_by);
+
                         if fetched_by == Fetcher::AProvider && !awaiting_the_providers {
                             this.fetch_what_was_wanted(PollOptions::default(), cx);
                         }
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "a song found elsewhere could not be wanted");
                         this.delivered.downloads.unwanted(&found.recording);
                     }
                 }
+
                 this.read(Wanted::Everything, cx);
             });
 
             if landed.is_err() {
                 return;
             }
+
             if let Some(foreseeing) = foreseeing {
                 foreseeing.await;
                 if was_wanted {
@@ -89,6 +98,7 @@ impl LibraryModel {
                             this.fetch_what_was_wanted(PollOptions::default(), cx);
                         }
                     });
+
                     if polled.is_err() {
                         return;
                     }
@@ -96,6 +106,7 @@ impl LibraryModel {
                     covered_by.forget_foresight(&found.recording);
                 }
             }
+
             if let Some(covering) = covering {
                 cover_what_was_wanted(&this, cx, covered_by, covering_with, covering).await;
             }
@@ -107,8 +118,13 @@ impl LibraryModel {
     pub fn fetch_and_play(&mut self, found: Found, zone: ZoneId, cx: &mut Context<Self>) {
         let recording = found.recording.clone();
 
+        self.hear_as_it_arrives(&recording, cx);
         self.want_found(found, cx);
-        self.play_if_landing(recording, zone);
+        self.play_if_landing(recording.clone(), zone);
+
+        if self.is_awaited(&recording) {
+            self.watch_what_arrives(cx);
+        }
     }
 
     pub(super) fn play_if_landing(&mut self, recording: Mbid, zone: ZoneId) {
@@ -117,6 +133,7 @@ impl LibraryModel {
             .downloads
             .of(&recording)
             .is_some_and(|download| self.fetching(download).is_underway());
+
         if landing {
             self.delivered
                 .downloads
@@ -159,6 +176,7 @@ impl LibraryModel {
                 if let Some(finished) = this.unheld.albums_wanted.remove(&group) {
                     finished.detach();
                 }
+
                 match wanted.map(|wanted| wanted.wanted) {
                     Ok(wanted) => {
                         let fetched_by = this.fetched_by(cx);
@@ -171,6 +189,7 @@ impl LibraryModel {
                                 .map(|(song, _)| song.recording.clone())
                                 .collect(),
                         );
+
                         for (song, want) in wanted {
                             let recording = song.recording.clone();
 
@@ -179,21 +198,25 @@ impl LibraryModel {
                                 .downloads
                                 .wanted(&recording, want, fetched_by);
                         }
+
                         if fetched_by == Fetcher::AProvider {
                             this.fetch_what_was_wanted(PollOptions::default(), cx);
                         }
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "an album not held could not be wanted");
                         toast::tell(toast::could_not(words::models::add_the_album(), &error), cx);
                     }
                 }
+
                 this.read(Wanted::Everything, cx);
             });
 
             if landed.is_err() {
                 return;
             }
+
             if let Some(covering) = covering {
                 cover_what_was_wanted(&this, cx, covered_by, covering_with, covering).await;
             }
@@ -208,34 +231,53 @@ impl LibraryModel {
         group: Mbid,
         cx: &mut Context<Self>,
     ) -> Task<Option<AlbumId>> {
+        self.land_opened(group, Library::open_album_uncovered, cx)
+    }
+
+    pub fn land_release_not_held(
+        &mut self,
+        release: Mbid,
+        cx: &mut Context<Self>,
+    ) -> Task<Option<AlbumId>> {
+        self.land_opened(release, Library::open_release_uncovered, cx)
+    }
+
+    fn land_opened(
+        &mut self,
+        named: Mbid,
+        open: OpensAnAlbum,
+        cx: &mut Context<Self>,
+    ) -> Task<Option<AlbumId>> {
         let Some(reference) = self.reference.clone() else {
             return Task::ready(None);
         };
 
-        if !self.unheld.albums_opening.insert(group.clone()) {
+        if !self.unheld.albums_opening.insert(named.clone()) {
             return Task::ready(None);
         }
+
         cx.notify();
 
         let library = Arc::clone(&self.library);
-        let asked = group.clone();
+        let asked = named.clone();
 
         cx.spawn(async move |this, cx| {
             let covered_by = Arc::clone(&library);
             let covering_with = Arc::clone(&reference);
             let landed = cx
                 .background_executor()
-                .spawn(async move { library.open_album_uncovered(reference.as_ref(), &asked) })
+                .spawn(async move { open(&library, reference.as_ref(), &asked) })
                 .await;
 
             let opened = this
                 .update(cx, |this, cx| {
-                    this.unheld.albums_opening.remove(&group);
+                    this.unheld.albums_opening.remove(&named);
                     match landed {
                         Ok(landed) => {
                             this.read(Wanted::Everything, cx);
                             Some(landed)
                         }
+
                         Err(error) => {
                             tracing::error!(%error, "an album not held could not be opened");
                             toast::tell(
@@ -271,6 +313,7 @@ impl LibraryModel {
         if !self.unheld.artists_opening.insert(found.mbid.clone()) {
             return Task::ready(None);
         }
+
         cx.notify();
 
         let library = Arc::clone(&self.library);
@@ -291,6 +334,7 @@ impl LibraryModel {
                         this.read(Wanted::Everything, cx);
                         Some(artist)
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "an artist found elsewhere could not be opened");
                         toast::tell(

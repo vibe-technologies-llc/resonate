@@ -22,7 +22,9 @@ use crate::{
     enrich, import,
     organise::{self},
     retag::{self, Followed, TrackToTag},
-    scan, sheeted, store, supply, undo,
+    scan, sheeted, store,
+    studies::{self, FEEL_COLUMNS},
+    supply, undo,
 };
 
 impl Library {
@@ -33,6 +35,7 @@ impl Library {
         if let Some(pass) = held.as_ref() {
             pass.cancel();
         }
+
         while self.inner.walking.load(Ordering::Acquire) {
             if self
                 .inner
@@ -140,6 +143,10 @@ impl Library {
         )
     }
 
+    pub fn read_unwalked(&self, root: &Path, files: &[PathBuf], sources: &Sources) -> Result<u64> {
+        scan::read_unwalked(&self.inner, root, files, sources)
+    }
+
     fn settle_after_a_scan(self) -> impl FnOnce() -> Replaced + Send + 'static {
         move || {
             self.settle_replacements().unwrap_or_else(|error| {
@@ -243,6 +250,7 @@ impl Library {
         if let Some(after) = after {
             binds.push(Value::Text(store::path_text(after).into_owned()));
         }
+
         binds.push(Value::Integer(i64::try_from(at_most).unwrap_or(i64::MAX)));
 
         self.inner.read(|connection| {
@@ -276,6 +284,36 @@ impl Library {
                             cut: row.get(1)?,
                             vaulted: row.get(2)?,
                             kept: row.get(3)?,
+                        })
+                    },
+                )
+                .optional()
+                .map_err(|source| Error::store(StoreOp::Query, source))
+        })
+    }
+
+    pub(crate) fn feel_to_tag(&self, track: TrackId) -> Result<Option<retag::FeelToTag>> {
+        self.inner.read(|connection| {
+            connection
+                .query_row(
+                    &format!(
+                        "SELECT t.path,
+                                t.span_frames IS NOT NULL OR t.span_start <> 0
+                                    OR EXISTS (SELECT 1 FROM tracks o
+                                                WHERE o.path = t.path AND o.id <> t.id),
+                                t.vault_key IS NOT NULL,
+                                {FEEL_COLUMNS}
+                           FROM tracks t
+                           LEFT JOIN track_studies s ON s.track_id = t.id
+                          WHERE t.id = ?1"
+                    ),
+                    params![track.get() as i64],
+                    |row| {
+                        Ok(retag::FeelToTag {
+                            path: store::path_of(&row.get::<_, String>(0)?),
+                            cut: row.get(1)?,
+                            vaulted: row.get(2)?,
+                            feel: studies::feel_from(row, 3)?,
                         })
                     },
                 )

@@ -101,6 +101,7 @@ impl MobilePlayer {
         for old in &rekeyed.handed_over {
             analyses.remove(old);
         }
+
         drop(analyses);
 
         if !rekeyed.relocated.is_empty() {
@@ -205,12 +206,14 @@ impl crate::catalog::Catalog {
             {
                 rekeyed.handed_over.push(old);
             }
+
             transaction
                 .execute(
                     "UPDATE documents SET uri = ?2 WHERE id = ?1",
                     params![document.id as i64, document.uri],
                 )
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
+
             if let Some(left) = left
                 && left != document.uri
                 && let (Ok(from), Ok(to)) = (location(&left), location(&document.uri))
@@ -218,6 +221,7 @@ impl crate::catalog::Catalog {
                 rekeyed.relocated.push((from, to));
             }
         }
+
         transaction
             .commit()
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -233,7 +237,12 @@ fn within_of(folder: &str) -> String {
     }
 }
 
-fn planned(layout: &Layout, within: &str, held: &[Track], only: &BTreeSet<String>) -> OrganisePlan {
+pub(crate) fn planned(
+    layout: &Layout,
+    within: &str,
+    held: &[Track],
+    only: &BTreeSet<String>,
+) -> OrganisePlan {
     let mut discs: BTreeMap<String, u32> = BTreeMap::new();
 
     for track in held {
@@ -272,10 +281,12 @@ fn planned(layout: &Layout, within: &str, held: &[Track], only: &BTreeSet<String
             claimed.insert(joined);
             continue;
         }
+
         if standing.contains(&joined) || !claimed.insert(joined) {
             plan.taken += 1;
             continue;
         }
+
         plan.moves.push(FiledSong {
             id: track.id,
             from: track.uri.clone(),
@@ -358,6 +369,7 @@ fn unescaped(text: &str) -> String {
                 kept.push(byte);
                 at += 3;
             }
+
             None => {
                 kept.push(bytes[at]);
                 at += 1;
@@ -739,6 +751,7 @@ mod tests {
 
                 std::thread::sleep(crate::harness::LOOKED_AGAIN_AFTER);
             }
+
             harness.settled(|snapshot| snapshot.position_ms == before.2);
 
             assert_eq!(harness.queued(), "abcd");
@@ -948,6 +961,7 @@ mod tests {
 
         fn settled_on(until: impl Fn() -> bool, never: &str) {
             let began = std::time::Instant::now();
+
             while !until() {
                 assert!(began.elapsed() < crate::harness::SETTLED_WITHIN, "{never}");
 

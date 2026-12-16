@@ -149,6 +149,7 @@ impl Asker {
             Sent::Answered(response) if is_a_document(response.body().mime_type()) => {
                 Err(self.unreadable(op))
             }
+
             Sent::Answered(response) => self.read_whole(op, response),
             Sent::Refused { status, .. } => Err(Error::Refused {
                 provider: self.source.clone(),

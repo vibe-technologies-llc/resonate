@@ -27,7 +27,17 @@ with tempfile.TemporaryDirectory(prefix="resonate-native-") as temporary:
                     raise SystemExit(f"{entry} is not aligned for 16 KB pages")
                 print(f"{entry}: 16 KB page alignment passed")
 subprocess.run([str(args.sdk / f"build-tools/36.0.0/zipalign{executable}"), "-c", "-P", "16", "4", str(apk)], check=True)
-for abi in ("arm64-v8a", "x86_64"):
+TARGETS = [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]
+toolchain = readelf.parent
+compiler = ".cmd" if sys.platform == "win32" else ""
+environment = os.environ.copy()
+environment.update({
+    "CARGO_TARGET_DIR": str(repository / "android/.cargo-target"),
+    "RUSTFLAGS": "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--no-undefined",
+    "CARGO_PROFILE_DEV_DEBUG": "0",
+})
+targets = []
+for triple, abi in TARGETS:
     folder = repository / "android/app/build/generated/jniLibs" / abi
     for name in ("libresonate_mobile.so", "libc++_shared.so"):
         library = folder / name
@@ -36,18 +46,13 @@ for abi in ("arm64-v8a", "x86_64"):
         if not loads or any(int(parts[-1], 16) < 16384 for parts in loads):
             raise SystemExit(f"{abi}/{name} is not aligned for 16 KB pages")
         print(f"{abi}/{name}: 16 KB page alignment passed")
-    environment = os.environ.copy()
-    triple = "aarch64-linux-android" if abi == "arm64-v8a" else "x86_64-linux-android"
-    toolchain = readelf.parent
-    compiler = ".cmd" if sys.platform == "win32" else ""
     key = triple.replace("-", "_")
     environment.update({
-        "CARGO_TARGET_DIR": str(repository / "android/.cargo-target"),
-        f"CARGO_TARGET_{key.upper()}_LINKER": str(toolchain / f"{triple}31-clang{compiler}"),
-        f"CC_{key}": str(toolchain / f"{triple}31-clang{compiler}"),
-        f"CXX_{key}": str(toolchain / f"{triple}31-clang++{compiler}"),
+        f"CARGO_TARGET_{key.upper()}_LINKER": str(toolchain / f"{triple}34-clang{compiler}"),
+        f"CC_{key}": str(toolchain / f"{triple}34-clang{compiler}"),
+        f"CXX_{key}": str(toolchain / f"{triple}34-clang++{compiler}"),
         f"AR_{key}": str(toolchain / f"llvm-ar{executable}"),
-        "RUSTFLAGS": "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--no-undefined",
-        "CARGO_PROFILE_DEV_DEBUG": "0",
     })
-    subprocess.run(["cargo", "clippy", "--locked", "-p", "resonate-mobile", "--lib", "--target", triple, "--", "-D", "warnings"], cwd=repository, env=environment, check=True)
+    targets += ["--target", triple]
+for features in ([], ["--features", "lab"]):
+    subprocess.run(["cargo", "clippy", "--locked", "-p", "resonate-mobile", "--lib", *features, *targets, "--", "-D", "warnings"], cwd=repository, env=environment, check=True)

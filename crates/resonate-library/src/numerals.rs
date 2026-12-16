@@ -35,6 +35,7 @@ impl Numerals {
                 for spelling in (language.cardinals)(number) {
                     cardinals.insert(plainly(&spelling), number);
                 }
+
                 for spelling in (language.ordinals)(number) {
                     ordinals.insert(plainly(&spelling), number);
                 }
@@ -147,6 +148,7 @@ fn french_cardinal(number: u32) -> String {
     match number {
         1..=9 => FRENCH_UNITS[units].to_owned(),
         10..=19 => FRENCH_TEENS[units].to_owned(),
+
         20..=69 => {
             let tens = FRENCH_TENS[tens_of(number)];
             match units {
@@ -155,6 +157,7 @@ fn french_cardinal(number: u32) -> String {
                 _ => format!("{tens}-{}", FRENCH_UNITS[units]),
             }
         }
+
         71 => "soixante-et-onze".to_owned(),
         70..=79 => format!("soixante-{}", FRENCH_TEENS[units]),
         80 => "quatre-vingts".to_owned(),
@@ -170,6 +173,7 @@ fn french_cardinals(number: u32) -> Vec<String> {
     if number == 80 {
         spellings.push("quatre-vingt".to_owned());
     }
+
     if let Some(stem) = cardinal.strip_suffix("un") {
         spellings.push(format!("{stem}une"));
     }
@@ -179,6 +183,7 @@ fn french_cardinals(number: u32) -> Vec<String> {
 fn french_ordinals(number: u32) -> Vec<String> {
     match number {
         1 => vec!["premier".to_owned(), "premiere".to_owned()],
+
         _ => {
             let cardinal = match number {
                 80 => "quatre-vingt".to_owned(),
@@ -271,6 +276,7 @@ fn spanish_ordinals(number: u32) -> Vec<String> {
     let mut spellings = match (tens_of(number), units) {
         (0, _) => vec![SPANISH_ORDINAL_UNITS[units].to_owned()],
         (tens, 0) => vec![SPANISH_ORDINAL_TENS[tens].to_owned()],
+
         (tens, _) => {
             let tens = SPANISH_ORDINAL_TENS[tens];
             let units = SPANISH_ORDINAL_UNITS[units];
@@ -324,6 +330,7 @@ fn italian_cardinal(number: u32) -> String {
     match number {
         1..=9 => ITALIAN_UNITS[units].to_owned(),
         10..=19 => ITALIAN_TEENS[units].to_owned(),
+
         _ => {
             let tens = ITALIAN_TENS[tens_of(number)];
             match units {
@@ -347,6 +354,7 @@ const ITALIAN_ORDINAL_UNITS: [&str; 11] = [
 fn italian_ordinals(number: u32) -> Vec<String> {
     let spelling = match number {
         1..=10 => ITALIAN_ORDINAL_UNITS[number as usize].to_owned(),
+
         _ => {
             let cardinal = italian_cardinal(number);
             if cardinal.ends_with("tre") || cardinal.ends_with("sei") {
@@ -381,6 +389,7 @@ fn german_cardinal(number: u32) -> String {
         1..=9 => GERMAN_UNITS[units].to_owned(),
         10..=19 => GERMAN_TEENS[units].to_owned(),
         _ if units == 0 => GERMAN_TENS[tens_of(number)].to_owned(),
+
         _ => {
             let joined = if units == 1 {
                 "ein"
@@ -508,6 +517,7 @@ fn portuguese_cardinals(number: u32) -> Vec<String> {
             .filter(|(teen, _)| *teen == number)
             .map(|(_, spelling)| (*spelling).to_owned()),
     );
+
     if tens != 1 {
         for (unit, feminine) in PORTUGUESE_FEMININE_UNITS {
             if unit == units {
@@ -642,6 +652,7 @@ mod tests {
                 .filter(|(_, beyond)| beyond.is_empty())
                 .map(|(number, _)| number.get())
         };
+
         for (word, number) in [
             ("vingt-et-unième", 21),
             ("quatre-vingtième", 80),

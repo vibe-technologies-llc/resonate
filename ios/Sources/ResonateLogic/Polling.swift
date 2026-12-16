@@ -14,10 +14,10 @@ public struct QueueListed: Equatable {
         catalog = state.catalogRevision
     }
 
-    public func isDue(after read: QueueListed?, since readAt: ContinuousClock.Instant) -> Bool {
+    public func isDue(after read: QueueListed?, since readAt: ContinuousClock.Instant, drawn: Bool = true) -> Bool {
         guard let read else { return true }
         if zone != read.zone || queue != read.queue { return true }
-        return catalog != read.catalog && readAt.duration(to: .now) >= Self.catalogRereadAfter
+        return drawn && catalog != read.catalog && readAt.duration(to: .now) >= Self.catalogRereadAfter
     }
 }
 
@@ -79,6 +79,7 @@ public enum Polling {
     public static let nearEnd: Duration = .milliseconds(100)
     public static let idle: Duration = .seconds(1)
     public static let background: Duration = .seconds(2)
+    public static let besideTheWatch: Duration = .seconds(10)
     public static let untilWoken: Duration = .seconds(UInt32.max)
     public static let nearTheEndMs: UInt64 = 1500
 
@@ -90,12 +91,18 @@ public enum Polling {
         switch (foreground, moving) {
         case (true, true): return endingSoon(state) ? nearEnd : busy
         case (true, false): return idle
-        case (false, _): return needsWatching(state, held: held) ? background : nil
+        case (false, _):
+            guard needsWatching(state, held: held) else { return nil }
+            return toldByTheWatch(state, held: held) ? besideTheWatch : background
         }
     }
 
     public static func needsWatching(_ state: Snapshot, held: Bool) -> Bool {
         held || state.anyZoneSounds || state.waiting != nil
+    }
+
+    public static func toldByTheWatch(_ state: Snapshot, held: Bool) -> Bool {
+        !held && state.waiting == nil && state.anyZonePlays
     }
 
     public static func wholeSecondsLeft(_ milliseconds: UInt64?) -> UInt64? {

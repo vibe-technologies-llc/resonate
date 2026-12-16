@@ -150,6 +150,7 @@ fn encoded_lasting(
         .arg(&source)
         .args(*codec)
         .args(shaped);
+
     for tag in tags {
         command.args(["-metadata", tag]);
     }
@@ -1073,6 +1074,7 @@ impl Trashes for HeldOpenByTheDesktop {
         if let Some(reached) = self.reached.lock().take() {
             reached.send(()).expect("the test waits for the trash");
         }
+
         self.lifted.lock().recv().expect("the test lifts the trash");
         fs::remove_file(file).expect("the desktop takes the file");
         Removal::Removed
@@ -1517,6 +1519,7 @@ fn a_cancelled_scan_settles_no_replacement() -> Result<()> {
 
     scan(&library, &options(&tree))?;
     offered(&library, &flac)?;
+
     for index in 0..200 {
         tree.write(
             &format!("padding/{index}.wav"),

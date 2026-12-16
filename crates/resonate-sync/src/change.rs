@@ -5,6 +5,7 @@ use resonate_core::{Answer, Recording};
 use crate::{DeviceId, Result, key::random_bytes, words};
 
 pub const PLAYLIST_KEY_BYTES: usize = 16;
+pub const BOOKMARK_KEY_BYTES: usize = 16;
 const MINTED_KEY_MARK: [u8; 4] = *b"RSK1";
 const MINTED_NANOS_FROM: usize = MINTED_KEY_MARK.len();
 const MINTED_NANOS_TO: usize = MINTED_NANOS_FROM + 8;
@@ -19,6 +20,9 @@ pub struct Stamp {
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PlaylistKey(pub [u8; PLAYLIST_KEY_BYTES]);
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
+pub struct BookmarkKey(pub [u8; BOOKMARK_KEY_BYTES]);
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Platform {
@@ -158,6 +162,21 @@ pub struct DeletionNote {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BookmarkBody {
+    pub recording: Recording,
+    pub length: Duration,
+    pub at: Duration,
+    pub name: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BookmarkNote {
+    pub key: BookmarkKey,
+    pub stamp: Stamp,
+    pub body: Option<BookmarkBody>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Change {
     Device(DeviceNote),
     Forgotten(DeviceForgotten),
@@ -172,11 +191,24 @@ pub enum Change {
     Share(ShareNote),
     Layout(LayoutNote),
     Deletion(DeletionNote),
+    Bookmark(BookmarkNote),
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Clock {
     last: i64,
+}
+
+impl BookmarkKey {
+    pub fn minted() -> Result<Self> {
+        random_bytes().map(Self)
+    }
+}
+
+impl BookmarkBody {
+    pub fn lands_on(&self, length: Duration) -> bool {
+        resonate_core::bookmark_lengths_agree(self.length, length)
+    }
 }
 
 impl PlaylistKey {
@@ -281,6 +313,7 @@ impl Change {
             Self::Share(note) => Some(note.stamp),
             Self::Layout(note) => Some(note.stamp),
             Self::Deletion(note) => Some(note.stamp),
+            Self::Bookmark(note) => Some(note.stamp),
             Self::Listen(_) | Self::PlaylistFolded(_) | Self::QueryFolded(_) => None,
         }
     }

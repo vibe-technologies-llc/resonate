@@ -10,6 +10,7 @@ use crate::{
     toast,
     views::{
         kit,
+        kit::Reading as _,
         root::RootView,
         settings::{Armed, Group, Rows, SettingsPane, action, reading, switch_row},
     },
@@ -41,6 +42,19 @@ impl RootView {
                 } else {
                     words::settings_about::none_this_run_the_feature_is()
                 },
+            ))
+            .child(kit::row(
+                words::settings_about::welcome_tour(),
+                words::settings_about::welcome_tour_about(),
+                action(
+                    "show-the-welcome-tour",
+                    words::settings_about::show_the_welcome_tour(),
+                    Icon::Info,
+                    false,
+                    |this, _, cx| this.welcome(cx),
+                    self,
+                    cx,
+                ),
             ))
             .note(words::settings_about::this_build())
     }
@@ -74,7 +88,7 @@ impl RootView {
                 words::settings_about::newer_is_out(newer.version.to_string()),
                 words::settings_about::this_build_is(VERSION),
                 gpui::div()
-                    .flex()
+                    .flex_in_reading_order()
                     .gap_2()
                     .child(action(
                         "open-the-release",
@@ -191,6 +205,7 @@ impl RootView {
         for group in Group::ALL {
             self.put_back(group, cx);
         }
+
         self.lower(&Armed::ResetEverything, cx);
         self.settings_pane
             .update(cx, |pane, _| pane.shown.reset_everything_landed = true);
@@ -222,6 +237,7 @@ impl SettingsPane {
                 {
                     return;
                 }
+
                 cx.background_executor().timer(LOOKED_AT_AGAIN_EVERY).await;
             }
         });
@@ -246,6 +262,7 @@ impl SettingsPane {
                 cx,
             );
         }
+
         cx.notify();
     }
 }
@@ -361,5 +378,60 @@ mod tests {
         assert!(driven.read(|root, cx| root.settings_pane.read(cx).shown.newer.is_none()));
         assert!(!driven.read(|_, cx| cx.global::<ResonateApp>().check_for_updates));
         assert_eq!(released.asked.load(Ordering::Relaxed), 1);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    mod drawn_text {
+        use gpui::TextAlign;
+        use resonate_words::Language;
+
+        use super::*;
+        use crate::views::{kit::drawn, settings::Category};
+
+        #[gpui::test]
+        fn a_hebrew_note_under_a_group_breaks_within_its_box_and_reads_from_the_right(
+            cx: &mut TestAppContext,
+        ) {
+            let mut shaped = drawn::shaped_as_on_screen(cx);
+
+            resonate_words::speak(Language::Hebrew);
+
+            let mut driven = Driven::open(
+                &mut shaped,
+                Arc::new(Library::open_in_memory().expect("a catalog")),
+            );
+
+            let root = driven.root.clone();
+
+            driven
+                .cx
+                .simulate_resize(gpui::size(gpui::px(900.0), gpui::px(1_100.0)));
+            driven.click("tab-settings");
+            driven.cx.update(|_, cx| {
+                root.update(cx, |root, cx| {
+                    root.open_the_place(Category::About, None, cx);
+                });
+            });
+            driven.settle();
+
+            let note = words::settings_about::places();
+            let drawn = drawn::last(note);
+
+            resonate_words::speak(Language::English);
+
+            let drawn = drawn.expect("the note was drawn");
+
+            assert!(drawn.lines.len() > 1, "{:?}", drawn.words());
+            assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
+            assert!(drawn.stands_as(TextAlign::Right), "{:?}", drawn.words());
+            assert!(drawn.goes_down_a_line_at_a_time());
+            assert!(
+                drawn
+                    .lines
+                    .iter()
+                    .all(drawn::DrawnLine::reads_from_the_right)
+            );
+            assert!(drawn.says(note), "{:?}", drawn.words());
+        }
     }
 }

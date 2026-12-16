@@ -331,6 +331,7 @@ mod tests {
 
         fn enumerator(&self) -> Raw<Held> {
             self.calls.lock().push(Call::Enumerator);
+
             if self.refusing == Some("enumerator") {
                 return Err(CO_E_NOTINITIALIZED);
             }

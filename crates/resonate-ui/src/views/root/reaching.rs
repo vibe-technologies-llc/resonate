@@ -2,7 +2,7 @@ use gpui::{App, Context, Modifiers, prelude::*};
 use resonate_core::{AlbumId, ArtistId, ArtistsDrawn, Span};
 use resonate_library::Track;
 
-use super::{Arrangement, RootView};
+use super::RootView;
 use crate::{
     theme,
     views::{
@@ -16,32 +16,6 @@ use crate::{
 };
 
 impl RootView {
-    pub(super) fn arrangement(&self, cx: &App) -> Arrangement {
-        let library = self.library.read(cx);
-        let orders = self.orders(cx);
-
-        Arrangement {
-            selection: library.selection(),
-            sorting: library.sorting(),
-            playlists: (library.playlist_order(), library.playlist_reading()),
-            opened_rows: (orders.row_order, orders.row_reading),
-            search: (orders.query_sort, orders.query_reading),
-            shelves: (library.favourited().artists, library.favourited().albums),
-        }
-    }
-
-    pub(super) fn let_go_of_a_reach_the_rows_left(&mut self, cx: &mut App) {
-        let arranged_as = self.arrangement(cx);
-
-        if arranged_as == self.arranged_as {
-            return;
-        }
-        self.arranged_as = arranged_as;
-        self.browsing.update(cx, |browsing, _| {
-            browsing.let_go_of_the_reach_where(|shift| shift != Shift::Queue);
-        });
-    }
-
     pub(crate) fn reaches(&self, shift: Shift, row: usize, cx: &App) -> bool {
         self.browsing.read(cx).reaches(shift, row)
     }
@@ -54,6 +28,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -67,6 +42,7 @@ impl RootView {
             shift,
             row: reach.row,
         };
+
         if let Some(menu) = menu::offered_at_the_reach(at, self, cx) {
             self.open_a_menu(menu, cx);
         }
@@ -117,6 +93,7 @@ impl RootView {
                 .read(cx)
                 .opened()
                 .map_or_else(Vec::new, |opened| picked(&opened.tracks)),
+
             Shift::Listing(Listed::Top) => {
                 let songs = TopRun::of(library).songs();
                 picked(
@@ -128,6 +105,7 @@ impl RootView {
                         .collect::<Vec<_>>(),
                 )
             }
+
             _ => Vec::new(),
         }
     }
@@ -142,6 +120,7 @@ impl RootView {
                     .filter_map(|row| shelf.get(row).map(|album| album.id))
                     .collect()
             }
+
             _ => library.albums_at(chosen.rows()),
         }
     }
@@ -156,6 +135,7 @@ impl RootView {
                     .filter_map(|row| shelf.get(row).map(|artist| artist.id))
                     .collect()
             }
+
             _ => library.artists_at(chosen.rows()),
         }
     }
@@ -192,6 +172,7 @@ impl RootView {
         if row >= choosable {
             return false;
         }
+
         self.reach_by_hand(cx);
 
         let held = self
@@ -216,6 +197,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -242,6 +224,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -287,9 +270,11 @@ impl RootView {
         extending: bool,
         cx: &mut Context<Self>,
     ) {
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
+
         let held = self.reach(cx).filter(|reach| reach.shift == shift);
 
-        self.typing.landed_by_a_jump = None;
         self.set_reach(
             Some(match (extending, held) {
                 (true, Some(reach)) => reach.widened_to(row),
@@ -302,6 +287,7 @@ impl RootView {
 
     pub(super) fn reach_row(&mut self, step: Step, cx: &mut Context<Self>) {
         self.reach_by_hand(cx);
+
         if self.step_the_menu(
             match step {
                 Step::Above => -1,
@@ -419,6 +405,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -438,6 +425,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -463,6 +451,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -489,6 +478,7 @@ impl RootView {
         if !shift.is_edited() {
             return false;
         }
+
         if matches!(shift, Shift::Playlist(_)) && !self.opened_rows(cx).are_edited() {
             return false;
         }
@@ -509,9 +499,11 @@ impl RootView {
             Shift::Listing(Listed::FavouriteArtists | Listed::FavouriteAlbums) => return 1,
             Shift::Listing(Listed::Missing) => self.missing.read(cx).rows(),
             Shift::Listing(Listed::Suggested) => self.suggestions.read(cx).rows(),
+
             Shift::Listing(Listed::Top) => {
                 return search::SONGS_AT_THE_TOP + search::FOUND_AT_THE_TOP;
             }
+
             Shift::Listing(Listed::Offered) => return self.cards_a_page(cx),
             Shift::Listing(Listed::Heard) => return self.heard_a_page(cx),
         };
@@ -537,6 +529,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {

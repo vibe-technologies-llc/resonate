@@ -175,6 +175,7 @@ fn a_file_dragged_from_another_client_onto_a_hosted_kwin_is_copied_into_the_musi
         eprintln!("skipped: {OPTED_IN} is not set");
         return;
     }
+
     if let Some(missing) = TOOLS.into_iter().find(|tool| !on_the_path(tool)) {
         panic!("no {missing} to host a compositor with, and {OPTED_IN} asks for it");
     }

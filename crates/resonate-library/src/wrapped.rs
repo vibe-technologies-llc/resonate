@@ -172,6 +172,7 @@ fn years_listened(inner: &Inner, calendar: &Calendar) -> Result<Vec<i64>> {
                     row.get::<_, bool>(0)
                 })
                 .map_err(|source| Error::store(StoreOp::Query, source))?;
+
             if held {
                 years.push(year);
             }
@@ -198,6 +199,7 @@ fn kept_year(connection: &Connection, year: i64) -> Result<Kept> {
 
     match YearReview::unfrozen(&bytes) {
         Ok(review) => Ok(Kept::Review(Box::new(review))),
+
         Err(error) => {
             tracing::warn!(%error, year, "a year kept as it was heard could not be read");
             Ok(if error.is_from_a_later_build() {

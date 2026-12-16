@@ -226,6 +226,7 @@ fn started_through(
 
 fn eventually(what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + SETTLES_WITHIN;
+
     while !done() {
         assert!(Instant::now() < deadline, "{what} never happened");
 
@@ -1507,12 +1508,14 @@ fn a_device_is_followed_by_one_run_at_a_time_however_many_records_arrive_meanwhi
     eventually("the phone asking the desk for the favoured song", || {
         desk_shelf.inside.lock().opened > 0
     });
+
     for name in ["One", "Two", "Three"] {
         desk_shelf.make_playlist(name, &["A"]);
         eventually("the playlist reaching the phone", || {
             phone_shelf.playlist_named(name).is_some()
         });
     }
+
     thread::sleep(Duration::from_millis(1500));
 
     let listed_meanwhile = desk_shelf.inside.lock().listed;
@@ -2061,6 +2064,7 @@ impl Controlled for Stage {
         if zone != ZoneId::FIRST {
             return Err(Uncontrolled::NoSuchZone);
         }
+
         self.seen.lock().push(None);
         self.applied(command)
     }
@@ -2074,7 +2078,9 @@ impl Controlled for Stage {
         if zone != ZoneId::FIRST {
             return Err(Uncontrolled::NoSuchZone);
         }
+
         self.seen.lock().push(Some(revision));
+
         if revision != *self.queue_now.lock() {
             return Err(Uncontrolled::QueueMoved);
         }
@@ -2091,9 +2097,11 @@ impl Stage {
         match command {
             RemoteCommand::Play => held.playback = RemotePlayback::Playing,
             RemoteCommand::Volume(volume) => held.volume = volume,
+
             RemoteCommand::Remove(row) if row >= held.rows.len() => {
                 return Err(Uncontrolled::NoSuchRow);
             }
+
             _ => {}
         }
         Ok(())
@@ -2351,6 +2359,69 @@ fn a_mirror_expires_once_its_device_goes_quiet_and_a_fresh_one_is_live_again() {
         RemoteTrust::Everything,
     );
     eventually("a fresh mirror from the desk back again", live);
+
+    drop(phone);
+    drop(desk);
+
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_paused_device_is_told_again_so_its_mirror_never_expires_while_the_link_stands() {
+    let folder = scratch("paused-told-again");
+    let key = SyncKey::minted().expect("a key");
+    let stage = Arc::new(Stage::paused());
+
+    let desk = device(
+        &folder,
+        &key,
+        "Desk",
+        Arc::new(Shelf::holding(&["A"])),
+        None,
+    );
+    let desk_id = desk.device();
+
+    desk.control_with(
+        Arc::clone(&stage) as Arc<dyn Controlled>,
+        RemoteTrust::Everything,
+    );
+
+    let phone = device(
+        &folder,
+        &key,
+        "Phone",
+        Arc::new(Shelf::holding(&["A"])),
+        Some(&desk),
+    );
+    let heard = || {
+        phone.watch(desk_id);
+        match phone.watched(desk_id) {
+            Watched::Mirrored(mirror) => Some(mirror.heard_at),
+            _ => None,
+        }
+    };
+
+    eventually("the phone meeting the desk", || nearby_of(&phone, "Desk"));
+    eventually("the desk's zone mirrored on the phone", || {
+        heard().is_some()
+    });
+
+    let first_heard = heard().expect("a mirror heard");
+    let until = Instant::now() + MIRROR_EXPIRES_AFTER + Duration::from_secs(3);
+
+    while Instant::now() < until {
+        assert!(
+            heard().is_some(),
+            "a paused desk's mirror expired while the link stood"
+        );
+
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    let last_heard = heard().expect("a mirror heard");
+
+    assert!(last_heard > first_heard);
+    assert!(last_heard.elapsed() < MIRROR_EXPIRES_AFTER);
 
     drop(phone);
     drop(desk);

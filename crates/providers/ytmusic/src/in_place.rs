@@ -3,8 +3,8 @@ use std::sync::Arc;
 use resonate_core::SourceId;
 use resonate_fetch::is_a_document;
 use resonate_providers::{
-    AlbumSongs, Artist, ArtistAlbums, Error, Found, Id, Mix, MixSongs, Named, PlaysInPlace,
-    ProviderOp, Rating, Result, Song, Streamed, not_offered,
+    AlbumSongs, Artist, ArtistAlbums, ArtistNames, Error, Found, Id, Mix, MixSongs, Named,
+    PlaysInPlace, ProviderOp, Rating, Result, Song, Streamed, not_offered,
 };
 use ureq::http::Uri;
 
@@ -34,7 +34,7 @@ fn song_of(row: Row) -> Option<Song> {
         rating: Rating::of(Rating::flagged(Some(row.explicit)), &row.title, None),
         cover: row.thumbnail.as_deref().and_then(Id::new),
         title: row.title,
-        artist: row.artist,
+        artists: ArtistNames::of(row.artists),
         album: row.album,
         length: row.length,
         ..Song::only(id)
@@ -61,6 +61,7 @@ impl YtMusic {
                 status: status.as_u16(),
             });
         }
+
         if is_a_document(response.body().mime_type()) {
             return Err(Error::Unreadable {
                 provider: self.source.clone(),
@@ -192,6 +193,7 @@ mod tests {
         ] {
             assert!(is_on_youtubes_image_hosts(fetched), "{fetched}");
         }
+
         for refused in [
             "http://i.ytimg.com/vi/a/hqdefault.jpg",
             "https://i.ytimg.com:8443/vi/a/hqdefault.jpg",

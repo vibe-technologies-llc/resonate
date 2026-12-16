@@ -22,15 +22,15 @@ use resonate_library::{
     TagSink as _, TagSource as _, Track, TrackQuery,
 };
 use resonate_providers::{
-    Delivery, Error as ProvidedError, Extension, Identity, Obtained, Opened, Opening, Provider,
-    ProviderOp, Providers, Result as ProvidedResult, WhyAway,
+    ArtistNames, Delivery, Error as ProvidedError, Extension, Identity, Obtained, Opened, Opening,
+    Provider, ProviderOp, Providers, Result as ProvidedResult, WhyAway,
 };
 
 use crate::support::{
     DiesPartWay, RATE, Stall, THE_POLL_HAS_WAITED, Tree, Wav, WhenAsked, a_music_folder,
-    a_music_folder_on_disk, beside, delivering_into, ffmpeg, files_under, followed, held_as,
-    only_album, opened_with_a_vault, options, orbits, orbits_rows, orbits_tree, png, release_row,
-    scan, scanned_orbits, songs_under, source, waited_for,
+    a_music_folder_on_disk, artist_named, beside, delivering_into, ffmpeg, files_under, followed,
+    held_as, only_album, opened_with_a_vault, options, orbits, orbits_rows, orbits_tree, png,
+    release_row, scan, scanned_orbits, songs_under, source, waited_for,
 };
 
 const REQUIRED_BY: &str = "RESONATE_LIBRARY_FFMPEG_TESTS";
@@ -141,6 +141,7 @@ impl Provider for Tube {
 
     fn picture(&self, address: &str) -> ProvidedResult<Vec<u8>> {
         self.pictures_asked.lock().push(address.to_owned());
+
         if address == A_PICTURE_THE_TUBE_REFUSES {
             return Err(ProvidedError::Refused {
                 provider: self.source.clone(),
@@ -234,7 +235,7 @@ fn song_to_keep(video: &str, title: &str) -> SongToKeep {
         source: source(KEPT_BY),
         video: video.to_owned(),
         title: title.to_owned(),
-        artist: Some("The Orbiters".to_owned()),
+        artists: ArtistNames::one("The Orbiters"),
         album: Some("Kept Songs".to_owned()),
         length: Some(Duration::from_secs(1)),
         cover: None,
@@ -343,6 +344,55 @@ fn a_song_kept_lands_in_the_music_folder_tagged_as_the_service_named_it() -> Res
     assert_eq!(tags.tags.album.as_deref(), Some("Kept Songs"));
     assert_eq!(tags.tags.album_artist, None);
     assert!(library.wants()?.is_empty(), "a keep wrote a want");
+    Ok(())
+}
+
+#[test]
+fn a_song_kept_from_a_service_naming_two_artists_is_tagged_with_each_and_listed_under_both()
+-> Result<()> {
+    let (tree, library) = a_music_folder()?;
+    let tube = Tube::new();
+
+    library.keep_song(SongToKeep {
+        artists: ArtistNames::of(["Ada Lumen", "Grace Harbour"]),
+        ..song_to_keep("abc123", "Harbour Lights")
+    })?;
+
+    assert_eq!(pass(&library, &tube)?.landed, 1);
+
+    let asked = tube.asked.lock()[0].clone();
+    let track = track_titled(&library, "Harbour Lights")?;
+    let tags = FileTags::over(Sources::local())
+        .read(&track.location, Picturing::Whether)
+        .expect("the file reads");
+
+    assert_eq!(asked.lead_artist(), Some("Ada Lumen"));
+    assert_eq!(
+        tags.tags.artist.as_deref(),
+        Some("Ada Lumen; Grace Harbour")
+    );
+    assert_eq!(
+        track.location.as_path(),
+        Some(
+            tree.path()
+                .join("Ada Lumen/Kept Songs/Harbour Lights.wav")
+                .as_path()
+        )
+    );
+
+    for name in ["Ada Lumen", "Grace Harbour"] {
+        let artist = artist_named(&library, name)?;
+        let titles: Vec<String> = library
+            .tracks(&TrackQuery {
+                artist: Some(artist.id),
+                ..TrackQuery::default()
+            })?
+            .into_iter()
+            .map(|track| track.title)
+            .collect();
+
+        assert_eq!(titles, ["Harbour Lights"], "{name}");
+    }
     Ok(())
 }
 
@@ -541,7 +591,7 @@ fn a_keep_with_no_length_or_artist_is_still_asked_and_lands_whatever_it_lasts() 
         &[TubeAnswer::Lasting(LONGER_THAN_ANY_LENGTH_AGREES)],
     );
     library.keep_song(SongToKeep {
-        artist: None,
+        artists: None,
         album: None,
         length: None,
         ..song_to_keep("abc123", "Harbour Lights")
@@ -609,7 +659,7 @@ fn a_song_named_alike_but_apart_in_length_or_by_another_artist_is_not_held() -> 
     assert_eq!(
         library.keep_song(SongToKeep {
             length: Some(Duration::from_secs(4)),
-            artist: Some("The Other Orbiters".to_owned()),
+            artists: ArtistNames::one("The Other Orbiters"),
             ..song_to_keep("second", "Two")
         })?,
         KeptSong::Queued
@@ -677,7 +727,7 @@ fn a_song_kept_with_no_name_to_weigh_is_known_by_its_video_once_it_has_landed() 
     let (_tree, library) = a_music_folder()?;
     let tube = Tube::new();
     let by_link = SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         ..song_to_keep("abc123", "Harbour Lights")
     };
@@ -701,6 +751,7 @@ fn a_kept_song_deleted_by_hand_is_queued_again_when_pressed_again() -> Result<()
 
     library.keep_song(song_to_keep("abc123", "Harbour Lights"))?;
     pass(&library, &tube)?;
+
     for song in songs_under(&tree) {
         fs::remove_file(song).expect("the file goes");
     }
@@ -839,7 +890,7 @@ fn a_song_in_two_kept_lists_is_downloaded_once_and_fills_both() -> Result<()> {
     let (tree, library) = a_music_folder()?;
     let tube = Tube::new();
     let by_link = SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         ..song_to_keep("both", "Both")
     };
@@ -1160,6 +1211,7 @@ fn a_keep_that_keeps_failing_is_given_up_at_its_fifth_try_and_a_press_brings_it_
 
     tube.answering("one", &[TubeAnswer::Busy; 4]);
     library.keep_song(song_to_keep("one", "One"))?;
+
     for _ in 0..4 {
         assert_eq!(pass(&library, &tube)?.unkept, 1);
     }
@@ -1230,6 +1282,7 @@ fn a_music_folder_that_cannot_be_written_moves_a_keep_back_and_costs_it_no_try()
     library.keep_song(song_to_keep("one", "One"))?;
     fs::set_permissions(tree.path(), fs::Permissions::from_mode(0o555))
         .expect("the music folder takes a mode");
+
     if fs::write(tree.path().join("probe"), b"").is_ok() {
         fs::set_permissions(tree.path(), fs::Permissions::from_mode(0o755))
             .expect("the music folder takes a mode");
@@ -1240,6 +1293,7 @@ fn a_music_folder_that_cannot_be_written_moves_a_keep_back_and_costs_it_no_try()
     for _ in 0..7 {
         pass(&library, &tube)?;
     }
+
     fs::set_permissions(tree.path(), fs::Permissions::from_mode(0o755))
         .expect("the music folder takes a mode");
 
@@ -1303,6 +1357,7 @@ fn one_want_of(library: &Library, title: &str) -> Result<()> {
 
     rows.push(release_row(4, title, Vec::new()));
     library.land_release(album.id, &orbits(rows, Vec::new()))?;
+
     for row in library.release_tracks(album.id)? {
         if row.title == title {
             library.want(row.id)?;
@@ -1313,7 +1368,7 @@ fn one_want_of(library: &Library, title: &str) -> Result<()> {
 
 fn named_otherwise(video: &str) -> SongToKeep {
     SongToKeep {
-        artist: Some("Someone Else Entirely".to_owned()),
+        artists: ArtistNames::one("Someone Else Entirely"),
         ..song_to_keep(video, "A Name No Want Gave")
     }
 }
@@ -1748,7 +1803,7 @@ fn a_song_with_no_album_is_filed_under_its_artist_and_one_with_neither_at_the_to
         ..song_to_keep("artist", "Artist Alone")
     })?;
     library.keep_song(SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         album: None,
         ..song_to_keep("neither", "Neither")
@@ -1928,7 +1983,7 @@ fn a_file_landed_that_no_scan_reached_is_read_at_the_head_of_the_next_pass() -> 
     let (database, library) = on_disc(&tree)?;
     let tube = Tube::new();
     let by_link = SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         ..song_to_keep("abc123", "Harbour Lights")
     };
@@ -2137,7 +2192,7 @@ fn a_kept_list_deleted_with_a_file_of_its_gone_asks_for_that_song_again() -> Res
         songs: vec![
             song_to_keep("one", "One"),
             SongToKeep {
-                artist: None,
+                artists: None,
                 length: None,
                 album: None,
                 ..song_to_keep("two", "Two")
@@ -2426,7 +2481,7 @@ fn a_press_of_a_song_landed_in_a_forgotten_folder_brings_the_folder_back() -> Re
     let (_database, library) = on_disc(&tree)?;
     let tube = Tube::new();
     let by_link = SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         ..song_to_keep("abc123", "Harbour Lights")
     };
@@ -2460,7 +2515,7 @@ fn a_song_of_a_new_list_landed_in_a_forgotten_folder_is_read_by_the_pass() -> Re
     let (_database, library) = on_disc(&tree)?;
     let tube = Tube::new();
     let by_link = SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         ..song_to_keep("abc123", "Harbour Lights")
     };
@@ -2521,7 +2576,7 @@ fn a_kept_song_folded_into_its_twin_is_still_known_by_its_video() -> Result<()> 
 
     let tube = Tube::new();
     let by_link = SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         album: None,
         ..song_to_keep("abc123", "Harbour Lights")
@@ -2574,7 +2629,7 @@ fn a_song_kept_by_its_link_on_a_drive_unplugged_is_not_fetched_again() -> Result
 
     let tube = Tube::new();
     let by_link = SongToKeep {
-        artist: None,
+        artists: None,
         length: None,
         ..song_to_keep("abc123", "Harbour Lights")
     };

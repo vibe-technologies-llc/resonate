@@ -9,7 +9,7 @@ use crate::{
     icons::Icon,
     models::StoredFile,
     views::{
-        kit::{self, Press},
+        kit::{self, Press, Reading as _},
         root::{Deleting, RootView},
         settings::{Armed, Choice, Rows, action, note, progress},
     },
@@ -286,7 +286,7 @@ impl RootView {
         );
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(kit::format_badge(stored.file.codec, stored.file.spec))
@@ -395,6 +395,10 @@ mod tests {
         library
     }
 
+    fn deletion_asked(root: &RootView, cx: &gpui::App) -> Option<Deleting> {
+        root.sheets.read(cx).deleting().cloned()
+    }
+
     fn on_the_page(cx: &mut TestAppContext, folder: &Folder) -> Driven {
         let library = scanned(folder);
         let mut driven = Driven::opened_in(cx, library, folder);
@@ -419,6 +423,7 @@ mod tests {
 
         folder.tone("Long.wav", 3);
         folder.tone("Short.wav", 1);
+
         for filler in 0..FILES_A_PAGE {
             folder.tone(&format!("Filler {filler:02}.wav"), 2);
         }
@@ -481,7 +486,7 @@ mod tests {
         driven.click(delete);
 
         let asked = driven
-            .read(|root, _| root.deleting.clone())
+            .read(deletion_asked)
             .expect("the deletion is asked about");
 
         assert!(!asked.everywhere);
@@ -496,7 +501,7 @@ mod tests {
         driven.settle();
 
         let asked = driven
-            .read(|root, _| root.deleting.clone())
+            .read(deletion_asked)
             .expect("the deletion is asked about");
 
         assert!(asked.everywhere);

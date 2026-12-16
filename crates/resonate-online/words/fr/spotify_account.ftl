@@ -1,4 +1,4 @@
-liked-songs = Des chansons aimées
-back-in-the-app = Signé à Spotify. Vous pouvez retourner à Resonate.
-told-not-to = Spotify a été dit de ne pas vous connecter. Vous pouvez retourner à Resonate.
-not-this-sign-in = Cette page n’est pas la connexion Resonate en attente.
+liked-songs = Titres likés
+back-in-the-app = Connecté à Spotify. Vous pouvez revenir dans Resonate.
+told-not-to = La connexion à Spotify a été refusée. Vous pouvez revenir dans Resonate.
+not-this-sign-in = Cette page n’est pas la connexion qu’attend Resonate.

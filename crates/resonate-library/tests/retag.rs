@@ -117,6 +117,7 @@ impl Aiff {
 
         aiff_chunk(&mut body, b"COMM", &common);
         aiff_chunk(&mut body, b"SSND", &sound);
+
         if !self.id3.is_empty() {
             let mut tag = b"ID3\x04\x00\x00".to_vec();
 
@@ -137,6 +138,7 @@ fn aiff_chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_be_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -324,6 +326,7 @@ impl TwoRoots {
                     apply,
                     undo: false,
                     lyrics: Vec::new(),
+                    tempo_and_key: Vec::new(),
                 },
             )?
             .join()
@@ -463,6 +466,7 @@ fn walked_back(library: &Library, apply: bool) -> Result<RetagSummary> {
                 apply,
                 undo: true,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
         )?
         .join()?;
@@ -572,6 +576,134 @@ fn fetched_lyrics_go_into_a_songs_tags_only_when_asked_and_the_walk_back_takes_t
     Ok(())
 }
 
+fn tempo_and_key_tagged(
+    library: &Library,
+    tracks: Vec<TrackId>,
+    apply: bool,
+) -> Result<RetagSummary> {
+    let summary = library
+        .retag(
+            Arc::new(FileTags::default()),
+            RetagOptions {
+                apply,
+                tempo_and_key: tracks,
+                ..RetagOptions::default()
+            },
+        )?
+        .join()?;
+
+    assert!(!summary.cancelled, "the pass reported itself cancelled");
+    Ok(summary)
+}
+
+#[test]
+fn a_measured_tempo_and_key_go_into_a_songs_tags_only_when_asked_and_the_walk_back_takes_them_out()
+-> Result<()> {
+    let tree = Tree::new();
+    let felt = tree.write(
+        "1.aiff",
+        &Aiff::new()
+            .text(TITLE, "Lantern")
+            .text(ARTIST, "Example Band")
+            .build(),
+    );
+    let unfelt = tree.write(
+        "2.aiff",
+        &Aiff::new()
+            .text(TITLE, "Small Mercies")
+            .text(ARTIST, "Example Band")
+            .build(),
+    );
+    let keyed = tree.write(
+        "3.aiff",
+        &Aiff::new()
+            .text(TITLE, "Tideline")
+            .text(ARTIST, "Example Band")
+            .text(b"TBPM", "128")
+            .text(b"TKEY", "8A")
+            .build(),
+    );
+    let database = tree.path().join("library.db");
+    let library = Library::open(&database)?;
+
+    scan(&library, &options(&tree))?;
+    enrich(&library, &Arc::new(Fake::new(Canned::default())), false)?;
+
+    let asked = [&felt, &unfelt, &keyed]
+        .into_iter()
+        .map(|file| Ok(library.track_at(file, None)?.expect("a scanned song").id))
+        .collect::<Result<Vec<_>>>()?;
+
+    beside(&database)
+        .execute(
+            "UPDATE track_studies
+                SET felt_under = 1, tempo = 127.6, musical_key = 21, key_confidence = 0.8,
+                    energy = 0.5
+              WHERE track_id IN (?1, ?2)",
+            [asked[0].get() as i64, asked[2].get() as i64],
+        )
+        .expect("a tempo and a key measured for two of the songs");
+
+    let everything = retagged(&library, true)?;
+    let planned = tempo_and_key_tagged(&library, asked.clone(), false)?;
+    let untouched = tags_of(&felt);
+    let written = tempo_and_key_tagged(&library, asked.clone(), true)?;
+    let tagged = tags_of(&felt);
+    let again = tempo_and_key_tagged(&library, asked, true)?;
+    let put_back = walked_back(&library, true)?;
+
+    assert!(
+        everything
+            .retagging
+            .writes
+            .iter()
+            .flat_map(|write| &write.edits)
+            .all(|edit| !matches!(edit.field, TagField::BeatsPerMinute | TagField::InitialKey)),
+        "a run nobody asked a tempo of wrote one"
+    );
+    assert_eq!(planned.retagging.writes.len(), 1);
+    assert_eq!(
+        planned.retagging.writes[0].edits,
+        [
+            TagEdit {
+                field: TagField::BeatsPerMinute,
+                value: "128".to_owned(),
+            },
+            TagEdit {
+                field: TagField::InitialKey,
+                value: "Am".to_owned(),
+            },
+        ]
+    );
+    assert_eq!(
+        planned
+            .retagging
+            .passed_over
+            .iter()
+            .map(|over| (over.path.clone(), over.why))
+            .collect::<Vec<_>>(),
+        [(unfelt.clone(), Unwritten::NothingMeasured)]
+    );
+    assert_eq!(planned.stats.unchanged, 1);
+    assert_eq!(
+        (untouched.beats_per_minute, untouched.initial_key),
+        (None, None)
+    );
+    assert_eq!(written.stats.written, 1);
+    assert_eq!(tagged.beats_per_minute, Some(128));
+    assert_eq!(tagged.initial_key.as_deref(), Some("Am"));
+    assert_eq!(again.stats.written, 0);
+    assert_eq!(again.stats.unchanged, 2);
+    assert_eq!(put_back.stats.written, 1);
+    assert_eq!(
+        (tags_of(&felt).beats_per_minute, tags_of(&felt).initial_key),
+        (None, None)
+    );
+    assert_eq!(tags_of(&felt).title.as_deref(), Some("Lantern"));
+    assert_eq!(tags_of(&keyed).initial_key.as_deref(), Some("8A"));
+    Ok(())
+}
+
 const TIMED_LYRICS: &[u8; 4] = b"SYLT";
 
 const PRIVATE: &[u8; 4] = b"PRIV";
@@ -589,6 +721,7 @@ fn timed_lyrics(lines: &[(&str, u32)]) -> Vec<u8> {
 
     body.extend_from_slice(b"eng");
     body.extend_from_slice(&[STAMPED_IN_MILLISECONDS, CONTENT_OF_LYRICS, 0]);
+
     for (text, at) in lines {
         body.extend_from_slice(text.as_bytes());
         body.push(0);
@@ -1041,7 +1174,9 @@ impl TagSink for Interrupting {
                 location: location.clone(),
             });
         }
+
         self.tags.write(location, writing)?;
+
         if let Some(gate) = self.gate.as_ref().filter(|gate| gate.at == path) {
             gate.reached.send(()).expect("the test waits at the gate");
             gate.released
@@ -1098,6 +1233,7 @@ impl ThreeFilesRetagged {
         let library = Library::open(&database)?;
 
         scan(&library, &options(&tree))?;
+
         for (file, (_, right)) in files.iter().zip(MISSPELT_AND_RIGHT) {
             answer_track(&database, file, right, "The Orbiters", "Orbits");
         }
@@ -1162,6 +1298,7 @@ impl ThreeFilesRetagged {
                 apply: true,
                 undo: true,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
         )
     }
@@ -1385,6 +1522,7 @@ fn a_write_that_lands_but_reads_back_otherwise_can_still_be_put_back() -> Result
                 apply: true,
                 undo: false,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
         )?
         .join()?;
@@ -1504,6 +1642,7 @@ fn an_edit_another_program_lands_while_a_write_is_read_back_is_read_by_the_next_
                 apply: true,
                 undo: false,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
         )?
         .join()?;
@@ -1574,6 +1713,7 @@ fn a_write_that_fails_is_not_noted_as_one_to_put_back() -> Result<()> {
     answer_track(&database, &file, "Lantern", "The Orbiters", "Orbits");
 
     forbid_writing(&file);
+
     if can_write(&file) {
         allow_writing(&file);
         eprintln!("skipping: this user writes a file whatever its mode");
@@ -2074,6 +2214,7 @@ fn matroska_named(tree: &Tree, name: &str, tags: &[&str]) -> Option<PathBuf> {
         .args(["-y", "-v", "error", "-i"])
         .arg(&source)
         .args(["-c:a", "flac"]);
+
     for tag in tags {
         command.args(["-metadata", tag]);
     }

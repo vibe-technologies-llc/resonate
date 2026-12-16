@@ -23,7 +23,7 @@ use crate::{
     views::{
         browser::portrait_frame,
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         listing::Pictured,
         reorder::{self, Listed, Shift},
         root::{RootView, empty, framed_cover, tall_row},
@@ -103,6 +103,11 @@ pub(crate) struct StatisticsPane {
 }
 
 impl StatisticsPane {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("statistics", self.scroll.clone())]
+    }
+
     pub(crate) fn new(library: &Entity<LibraryModel>, cx: &mut Context<Self>) -> Self {
         let mut pane = Self {
             scroll: ScrollHandle::new(),
@@ -129,16 +134,21 @@ impl StatisticsPane {
         if counts.is_none() && heard.is_none() {
             return;
         }
+
         if let Some(counts) = counts {
             self.counts = counts;
         }
+
         if let Some(heard) = heard {
             self.most_listened = Arc::new(heard.most_listened);
+
             if renewed(&mut self.by_day, heard.by_day) {
                 self.charted = Arc::new(Chart::of(&self.by_day, SystemTime::now(), BARS_AT_MOST));
             }
+
             self.habits = Arc::new(heard.habits);
         }
+
         cx.notify();
     }
 
@@ -571,6 +581,7 @@ impl RootView {
 
         div()
             .id("statistics")
+            .debug_selector(|| "statistics".to_owned())
             .flex()
             .flex_col()
             .flex_1()
@@ -692,6 +703,7 @@ impl RootView {
                 .into_any_element(),
             );
         }
+
         if let Some(album) = listened.albums.first() {
             drawn.push(
                 number_one(
@@ -706,6 +718,7 @@ impl RootView {
                 .into_any_element(),
             );
         }
+
         if let Some(artist) = listened.artists.first() {
             drawn.push(
                 number_one(
@@ -720,6 +733,7 @@ impl RootView {
                 .into_any_element(),
             );
         }
+
         if drawn.is_empty() {
             return None;
         }
@@ -810,6 +824,7 @@ impl RootView {
                 .get(row - tracks)
                 .map(|held| Selection::Album(held.id)),
         };
+
         if let Some(opened) = opened {
             self.opened(opened, cx);
         }
@@ -828,7 +843,7 @@ impl RootView {
 
         let named = match opens {
             Some((selection, saying)) => div()
-                .flex()
+                .flex_in_reading_order()
                 .min_w(px(0.0))
                 .text_color(rgb(theme::text()))
                 .child(self.opens((kind.id, rank), name, saying, Some(selection), cx))
@@ -863,7 +878,7 @@ impl RootView {
                 kit::figure(format::heard_for(held.listened))
                     .flex_none()
                     .w(px(theme::row_length()))
-                    .text_right(),
+                    .text_at_the_end(),
             )
     }
 }
@@ -911,7 +926,7 @@ fn side_by_side(wide: bool, one: impl IntoElement, other: impl IntoElement) -> D
     };
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .gap_3()
         .when(!wide, |row| row.flex_col())
@@ -952,7 +967,7 @@ fn the_headline(wide: bool, counts: Statistics, habits: &Habits, days_spanned: u
     };
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .gap_6()
         .pb_2()
@@ -1021,6 +1036,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             words::statistics::listened(format::heard_for(busiest.listened)),
         ));
     }
+
     if let Some(streak) = rhythm.longest_streak {
         drawn.push(moment(
             "longest-run",
@@ -1029,6 +1045,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             words::statistics::from(dated(streak.from, this_year)),
         ));
     }
+
     if let Some(hour) = rhythm.busiest_hour() {
         drawn.push(moment(
             "most-often-at",
@@ -1037,6 +1054,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             words::statistics::the_hour_heard_most().to_owned(),
         ));
     }
+
     if let Some(day) = rhythm.busiest_weekday() {
         drawn.push(moment(
             "most-often-on",
@@ -1341,7 +1359,11 @@ fn the_sound_heard(wide: bool, habits: &Habits) -> Option<Div> {
 
     match (genres, sound) {
         (Some(genres), Some(sound)) => Some(side_by_side(wide, genres, sound)),
-        (Some(alone), None) | (None, Some(alone)) => Some(div().flex().child(alone)),
+
+        (Some(alone), None) | (None, Some(alone)) => {
+            Some(div().flex_in_reading_order().child(alone))
+        }
+
         (None, None) => None,
     }
 }
@@ -1396,7 +1418,7 @@ fn genres_heard(genres: &[Ranked]) -> Div {
                 .gap_1()
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_2()
                         .text_size(px(theme::text_sm()))
@@ -1423,7 +1445,7 @@ fn genres_heard(genres: &[Ranked]) -> Div {
 fn sound_heard(shares: FormatShares) -> Div {
     let parts = SoundShares::of(shares).parts();
     let lead = div()
-        .flex()
+        .flex_in_reading_order()
         .items_baseline()
         .gap_2()
         .child(
@@ -1434,7 +1456,7 @@ fn sound_heard(shares: FormatShares) -> Div {
         )
         .child(kit::figure(words::statistics::of_it_lossless()).text_color(rgb(theme::muted())));
     let stacked = div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .h(px(theme::meter_height()))
         .rounded_full()
@@ -1456,7 +1478,7 @@ fn sound_heard(shares: FormatShares) -> Div {
                 div()
                     .id(("sound-heard", at))
                     .read_plainly(&format!("{named}: {reading}"))
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .text_size(px(theme::text_sm()))
@@ -1502,7 +1524,7 @@ fn number_one(
     div()
         .id(id)
         .read_plainly(&format!("{named}: {name}, {line}, {heard}"))
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .min_w(px(0.0))
@@ -1607,6 +1629,7 @@ mod tests {
 
         assert_eq!(driven.read(|root, _| root.pane), Pane::Statistics);
         assert!(driven.cx.debug_bounds("open-wrapped").is_some());
+
         for window in 0..Window::ALL.len() {
             assert!(
                 driven
@@ -1713,8 +1736,10 @@ mod tests {
         );
 
         driven.cx.simulate_keystrokes("enter");
-        driven.until(|root, _| {
-            root.social.wrapped.is_some() || root.social.reading_wrapped.is_some()
+        driven.until(|root, cx| {
+            let social = root.social.read(cx);
+
+            social.wrapped.is_some() || social.reading_wrapped.is_some()
         });
     }
 
@@ -1918,10 +1943,10 @@ mod tests {
             yesterday.label(),
             Some("yesterday · 3 plays · 1h 0m listened")
         );
-        assert_eq!(yesterday.position_in_set(), Some(1));
+        assert_eq!(yesterday.position_in_set(), Some(0));
         assert_eq!(yesterday.size_of_set(), Some(2));
         assert_eq!(today.label(), Some("today · nothing played"));
-        assert_eq!(today.position_in_set(), Some(2));
+        assert_eq!(today.position_in_set(), Some(1));
     }
 
     #[test]

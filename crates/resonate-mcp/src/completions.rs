@@ -70,6 +70,7 @@ impl Completable {
             Self::Brief => library.names_completing(typed)?,
             Self::Window => matching(typed, Window::ALL.map(|window| window.name().to_owned())),
             Self::Playlist => matching(typed, held_playlists(library)?),
+
             Self::NewPlaylist => {
                 let taken: AHashSet<String> = held_playlists(library)?
                     .iter()

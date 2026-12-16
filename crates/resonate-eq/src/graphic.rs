@@ -313,8 +313,10 @@ mod tests {
         let fitted = std::sync::Arc::new(Profile::fitted_to(curve));
 
         assert!(fitted.preamp().decibels() <= -11.0, "{}", fitted.preamp());
+
         for rate in EVERY_RATE_PLAYED {
             let played = fitted.at_rate(rate);
+
             for point in sweep(128) {
                 assert!(
                     played.magnitude_db(point, rate) <= 0.05,

@@ -34,6 +34,7 @@ impl Bucket {
         if self.tokens < needed {
             return false;
         }
+
         self.tokens -= needed;
         true
     }

@@ -1,0 +1,22 @@
+[package]
+name = "resonate-lab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+ahash.workspace = true
+crossbeam-channel.workspace = true
+parking_lot.workspace = true
+png.workspace = true
+resonate-audio.workspace = true
+resonate-codec.workspace = true
+resonate-core.workspace = true
+resonate-words.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

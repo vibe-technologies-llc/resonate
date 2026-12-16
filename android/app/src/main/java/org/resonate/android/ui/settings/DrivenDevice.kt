@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -57,6 +58,7 @@ import org.resonate.android.nativecore.RemoteStanding
 import org.resonate.android.nativecore.RemoteZoneState
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.CommitSlider
+import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.words
 
@@ -186,34 +188,45 @@ object DrivenWords {
         }
 }
 
+fun interface DrivenPresses {
+    fun control(zone: UInt, control: RemoteControl, queueRevision: ULong?)
+}
+
 @Composable
-fun DrivenDevice(resonate: Resonate, device: String, press: (UInt, RemoteControl, ULong?) -> Unit) {
+fun DrivenDevice(resonate: Resonate, device: String, presses: DrivenPresses) {
+    DrivenDeviceContent(rememberDrivenWatch(resonate, device).value, presses)
+}
+
+@Composable
+internal fun rememberDrivenWatch(resonate: Resonate, device: String): State<DrivenWatch> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val shown by
-        produceState<DrivenWatch>(DrivenWatch.Asking, device, lifecycle) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                if (value is DrivenWatch.Ended) return@repeatOnLifecycle
-                try {
-                    while (true) {
-                        value =
-                            DrivenWords.watched(
-                                resonate.read { native -> withContext(Dispatchers.IO) { native.syncWatch(device) } }
-                            )
-                        if (value is DrivenWatch.Ended) break
-                        delay(DRIVEN_READ_EVERY_MS)
-                    }
-                } finally {
-                    withContext(NonCancellable + Dispatchers.IO) {
-                        resonate.read { native -> native.syncUnwatch(device) }
-                    }
+    return produceState<DrivenWatch>(DrivenWatch.Asking, device, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (value is DrivenWatch.Ended) return@repeatOnLifecycle
+            try {
+                while (true) {
+                    value =
+                        DrivenWords.watched(
+                            resonate.read { native -> withContext(Dispatchers.IO) { native.syncWatch(device) } }
+                        )
+                    if (value is DrivenWatch.Ended) break
+                    delay(DRIVEN_READ_EVERY_MS)
+                }
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    resonate.read { native -> native.syncUnwatch(device) }
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun DrivenDeviceContent(watch: DrivenWatch, presses: DrivenPresses) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp).testTag("driven-device"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val watch = shown
         val now = (watch as? DrivenWatch.Heard)?.device
         when {
             watch is DrivenWatch.Ended -> Note(stringResource(DrivenWords.ending(watch.end)))
@@ -229,7 +242,7 @@ fun DrivenDevice(resonate: Resonate, device: String, press: (UInt, RemoteControl
             else -> {
                 val enabled = DrivenWords.controllable(now)
                 now.zones.forEach { zone ->
-                    DrivenZone(zone, enabled) { control -> press(zone.zone, control, zone.queueRevision) }
+                    DrivenZone(zone, enabled) { control -> presses.control(zone.zone, control, zone.queueRevision) }
                 }
             }
         }
@@ -254,56 +267,58 @@ private fun DrivenZone(zone: RemoteZoneState, enabled: Boolean, press: (RemoteCo
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             Text(DrivenWords.place(zone), style = MaterialTheme.typography.bodySmall)
-            if ((zone.lengthMillis ?: 0uL) > 0uL) {
-                CommitSlider(
-                    value = DrivenWords.share(zone),
-                    onCommit = { share -> DrivenWords.seekTo(zone, share)?.let(press) },
-                    enabled = enabled,
-                    trackHeight = 4.dp,
-                    stateText = { share ->
-                        val at = (zone.lengthMillis ?: 0uL).toDouble() * share
-                        words.string(
-                            R.string.driven_seek_state,
-                            DrivenWords.clock(at.toULong()),
-                            DrivenWords.clock(zone.lengthMillis ?: 0uL),
+            LeftToRight {
+                if ((zone.lengthMillis ?: 0uL) > 0uL) {
+                    CommitSlider(
+                        value = DrivenWords.share(zone),
+                        onCommit = { share -> DrivenWords.seekTo(zone, share)?.let(press) },
+                        enabled = enabled,
+                        trackHeight = 4.dp,
+                        stateText = { share ->
+                            val at = (zone.lengthMillis ?: 0uL).toDouble() * share
+                            words.string(
+                                R.string.driven_seek_state,
+                                DrivenWords.clock(at.toULong()),
+                                DrivenWords.clock(zone.lengthMillis ?: 0uL),
+                            )
+                        },
+                        modifier = Modifier.testTag("driven-seek-${zone.zone}"),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { press(RemoteControl.Previous) }, enabled = enabled) {
+                        Icon(
+                            Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.driven_previous),
                         )
-                    },
-                    modifier = Modifier.testTag("driven-seek-${zone.zone}"),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { press(RemoteControl.Previous) }, enabled = enabled) {
-                    Icon(
-                        Icons.Rounded.SkipPrevious,
-                        contentDescription = stringResource(R.string.driven_previous),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Toggle) }, enabled = enabled) {
-                    Icon(
-                        if (sounding) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription =
-                            stringResource(
-                                if (sounding) R.string.driven_pause else R.string.driven_play
-                            ),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Next) }, enabled = enabled) {
-                    Icon(
-                        Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.driven_next),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.quieter(zone))) }, enabled = enabled) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.VolumeDown,
-                        contentDescription = stringResource(R.string.driven_quieter),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.louder(zone))) }, enabled = enabled) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = stringResource(R.string.driven_louder),
-                    )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Toggle) }, enabled = enabled) {
+                        Icon(
+                            if (sounding) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription =
+                                stringResource(
+                                    if (sounding) R.string.driven_pause else R.string.driven_play
+                                ),
+                        )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Next) }, enabled = enabled) {
+                        Icon(
+                            Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.driven_next),
+                        )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.quieter(zone))) }, enabled = enabled) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.VolumeDown,
+                            contentDescription = stringResource(R.string.driven_quieter),
+                        )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.louder(zone))) }, enabled = enabled) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = stringResource(R.string.driven_louder),
+                        )
+                    }
                 }
             }
             DrivenRows(zone, enabled, press)

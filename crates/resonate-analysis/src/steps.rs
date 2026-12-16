@@ -320,6 +320,7 @@ impl Phases {
             mass += weight;
             spread += weight * weight;
         }
+
         *summing = Summing {
             re,
             im,
@@ -347,10 +348,12 @@ pub(crate) fn phased(
                 phases.sum_into(piece, &mut reads, &mut summing);
             }
         }
+
         Some(right) if mid_and_side => {
             const LANES: usize = 4;
 
             let mut woven = [0.0_f32; COEFFICIENTS_READ_AT_ONCE];
+
             for (left, right) in left
                 .chunks(COEFFICIENTS_READ_AT_ONCE / LANES)
                 .zip(right.chunks(COEFFICIENTS_READ_AT_ONCE / LANES))
@@ -364,13 +367,16 @@ pub(crate) fn phased(
                 {
                     *into = [*one, *other, (one + other) / 2.0, (one - other) / 2.0];
                 }
+
                 phases.sum_into(&woven[..left.len() * LANES], &mut reads, &mut summing);
             }
         }
+
         Some(right) => {
             const LANES: usize = 2;
 
             let mut woven = [0.0_f32; COEFFICIENTS_READ_AT_ONCE];
+
             for (left, right) in left
                 .chunks(COEFFICIENTS_READ_AT_ONCE / LANES)
                 .zip(right.chunks(COEFFICIENTS_READ_AT_ONCE / LANES))
@@ -384,6 +390,7 @@ pub(crate) fn phased(
                 {
                     *into = [*one, *other];
                 }
+
                 phases.sum_into(&woven[..left.len() * LANES], &mut reads, &mut summing);
             }
         }
@@ -550,6 +557,7 @@ impl<G: Grid> Reader<G> {
                 .iter()
                 .map(|lane| &lane[start..start + G::SPAN])
                 .collect();
+
             if let Some(tally) = self.grid.undone(at, &lanes) {
                 chosen_strength = tally.rayleigh();
                 chosen = tally;
@@ -561,6 +569,7 @@ impl<G: Grid> Reader<G> {
         for kind in (0..G::KINDS).filter(|kind| !searching || G::searched(*kind)) {
             let tally = self.tally_kind(heard, start, shape, kind);
             let strength = tally.rayleigh();
+
             if strength > chosen_strength {
                 chosen_strength = strength;
                 chosen = tally;
@@ -680,6 +689,7 @@ impl<G: Grid> Readers<G> {
         if let Some(reader) = self.first.as_mut() {
             reader.grid.forget();
         }
+
         self.shelf.get_mut().clear();
     }
 }
@@ -754,12 +764,15 @@ impl<G: Grid> Stepping<G> {
         if self.is_done() {
             return;
         }
+
         for frame in interleaved.chunks_exact(self.channels) {
             self.held[0].push(frame[0] * SIXTEEN_BIT_STEPS);
+
             if self.paired {
                 self.held[1].push(frame[1] * SIXTEEN_BIT_STEPS);
             }
         }
+
         self.reached += (interleaved.len() / self.channels) as u64;
         self.advance();
     }
@@ -779,20 +792,26 @@ impl<G: Grid> Stepping<G> {
                     let next = *next;
 
                     self.forget_before(next);
+
                     if self.reached < next + Self::searched_through() {
                         return;
                     }
+
                     self.search_at(next);
                 }
+
                 Stage::Confirming { from, .. } => {
                     let from = *from;
 
                     self.forget_before(from);
+
                     if self.reached < from + Self::confirmed_through() {
                         return;
                     }
+
                     self.confirm();
                 }
+
                 Stage::Done(_) => {
                     self.held = [Vec::new(), Vec::new()];
                     self.readers = Readers::of(None);
@@ -809,6 +828,7 @@ impl<G: Grid> Stepping<G> {
         for lane in &mut self.held {
             lane.drain(..gone.min(lane.len()));
         }
+
         self.held_from += gone as u64;
     }
 
@@ -875,12 +895,15 @@ impl<G: Grid> Stepping<G> {
         };
 
         *tried += 1;
+
         if busy {
             *taken += 1;
+
             for (held, more) in tallies.iter_mut().zip(&found) {
                 held.add(*more);
             }
         }
+
         *next += self.every;
 
         if *taken >= searches || *tried >= TRIED_FOR_EACH_SEARCH_AT_MOST * searches {
@@ -923,6 +946,7 @@ impl<G: Grid> Stepping<G> {
                         std::slice::from_ref(candidate),
                         Pass::Undoing,
                     );
+
                     if let Some(undone) = undone.first()
                         && undone.lattice > confirmed.lattice
                     {
@@ -1082,9 +1106,11 @@ impl Mdct {
         for ((slot, third), fourth) in low.iter_mut().zip(third.iter().rev()).zip(fourth) {
             *slot = -third - fourth;
         }
+
         for ((slot, first), second) in high.iter_mut().zip(first).zip(second.iter().rev()) {
             *slot = first - second;
         }
+
         for (((slot, even), odd), turn) in self
             .buffer
             .iter_mut()
@@ -1094,12 +1120,14 @@ impl Mdct {
         {
             *slot = Complex::new(*even, *odd) * turn;
         }
+
         self.fft
             .process_with_scratch(&mut self.buffer, &mut self.scratch);
 
         let bins = self.bins_reaching(&lines);
         let values = &self.buffer[bins.clone()];
         let turns = &self.turning_out[bins.clone()];
+
         for (nth, (value, turn)) in (bins.start..).zip(values.iter().zip(turns)) {
             let turned = value * turn;
 
@@ -1148,6 +1176,7 @@ fn bessel_i0(value: f64) -> f64 {
     for order in 1..64 {
         term *= quarter_square / (order * order) as f64;
         sum += term;
+
         if term < sum * f64::EPSILON {
             break;
         }
@@ -1299,11 +1328,13 @@ impl Aac {
                         mid += (a + b) * (a + b);
                         side += (a - b) * (a - b);
                     }
+
                     add(one);
                     add(other);
                     add(mid / 4.0);
                     add(side / 4.0);
                 }
+
                 None => add(left.iter().map(|value| value * value).sum()),
             }
         }
@@ -1397,16 +1428,19 @@ impl Grid for Aac {
                     .coefficients_within(samples, shape, band.first..band.past, into);
                 band.first..band.past
             }
+
             AacBlock::Start => {
                 self.long
                     .coefficients_within(samples, 2 + shape, band.first..band.past, into);
                 band.first..band.past
             }
+
             AacBlock::Stop => {
                 self.long
                     .coefficients_within(samples, 4 + shape, band.first..band.past, into);
                 band.first..band.past
             }
+
             AacBlock::Eight => {
                 let width = self.short_band.width();
 
@@ -1572,6 +1606,7 @@ pub(crate) mod tests {
                     for window in 0..AAC_SHORTS {
                         let held: Vec<f64> = (0..AAC_SHORT_HOP).map(&mut coefficients).collect();
                         let from = frame * AAC_HOP + AAC_SHORTS_START + window * AAC_SHORT_HOP;
+
                         for nth in 0..2 * AAC_SHORT_HOP {
                             let row =
                                 &short_cosines[nth * AAC_SHORT_HOP..(nth + 1) * AAC_SHORT_HOP];
@@ -1585,6 +1620,7 @@ pub(crate) mod tests {
                         }
                     }
                 }
+
                 AacBlock::Long | AacBlock::Start | AacBlock::Stop => {
                     let which = match block {
                         AacBlock::Long => shape,
@@ -1593,6 +1629,7 @@ pub(crate) mod tests {
                     };
                     let window = aac.long.window(which);
                     let held: Vec<f64> = (0..AAC_HOP).map(&mut coefficients).collect();
+
                     for nth in 0..2 * AAC_HOP {
                         let row = &long_cosines[nth * AAC_HOP..(nth + 1) * AAC_HOP];
                         let sum: f64 = row
@@ -1624,6 +1661,7 @@ pub(crate) mod tests {
 
         for frame in 0..frames {
             let held: Vec<f64> = (0..AAC_HOP).map(&mut coefficients).collect();
+
             for nth in 0..2 * AAC_HOP {
                 let row = &cosines[nth * AAC_HOP..(nth + 1) * AAC_HOP];
                 let sum: f64 = row
@@ -1737,6 +1775,7 @@ pub(crate) mod tests {
                 .collect();
 
             let slow = naive(&windowed);
+
             for (fast, slow) in fast.iter().zip(&slow) {
                 assert!((f64::from(*fast) - slow * scale).abs() < 1e-5);
             }
@@ -1746,6 +1785,7 @@ pub(crate) mod tests {
     #[test]
     fn the_lines_of_a_band_are_the_lines_the_whole_transform_gives() {
         let mut wandering = Wandering(11);
+
         for hop in [AAC_SHORT_HOP, AAC_HOP, 960, 2 * AAC_HOP] {
             let samples: Vec<f32> = (0..2 * hop)
                 .map(|_| (wandering.next() as f32 - 0.5) * 3.0)
@@ -1772,6 +1812,7 @@ pub(crate) mod tests {
                 hop / 4..hop / 4,
                 hop..hop,
             ];
+
             for band in bands {
                 let mut within = vec![f32::NAN; hop];
 
@@ -1813,6 +1854,7 @@ pub(crate) mod tests {
 
         for window in windows {
             let hop = window.len() / 2;
+
             for nth in 0..hop {
                 let sum = window[nth] * window[nth] + window[nth + hop] * window[nth + hop];
 

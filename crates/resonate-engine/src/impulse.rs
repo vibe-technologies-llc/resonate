@@ -83,6 +83,7 @@ pub fn binaural_wave(impulse: &Impulse) -> Result<Vec<u8>, PairedReadError> {
     file.extend_from_slice(&IEEE_FLOAT_SUBFORMAT);
     file.extend_from_slice(b"data");
     file.extend_from_slice(&data_bytes.to_le_bytes());
+
     for frame in 0..frames {
         for channel in taps.iter() {
             let tap = channel.get(frame).copied().unwrap_or(0.0);
@@ -121,12 +122,14 @@ fn read_unscaled(
         let SampleData::F32(samples) = block.data() else {
             continue;
         };
+
         for frame in samples.chunks_exact(channels) {
             for (channel, sample) in taps.iter_mut().zip(frame) {
                 channel.push(f64::from(*sample));
             }
         }
     }
+
     for channel in &mut taps {
         channel.truncate(most);
     }
@@ -337,6 +340,7 @@ mod tests {
 
         let before = pair.at(pair.rate()).expect("taps");
         let after = read.at(read.rate()).expect("taps");
+
         for (a, b) in before.iter().flatten().zip(after.iter().flatten()) {
             assert!((a - b).abs() < 1e-6);
         }
@@ -426,6 +430,7 @@ mod tests {
 
         let taps = read.at(read.rate()).expect("taps");
         let firsts: Vec<f64> = taps.iter().map(|channel| channel[0]).collect();
+
         for (heard, wanted) in firsts.iter().zip([0.3, 0.4, 0.5, 0.6]) {
             assert!((heard - wanted).abs() < 1e-9, "{firsts:?}");
         }
@@ -446,6 +451,7 @@ mod tests {
 
         let taps = read.at(read.rate()).expect("taps");
         let firsts: Vec<f64> = taps.iter().map(|channel| channel[0]).collect();
+
         for (heard, wanted) in firsts
             .iter()
             .zip([0.4 / 3.0, 0.7 / 3.0, 0.5 / 3.0, 0.8 / 3.0])
@@ -474,6 +480,7 @@ mod tests {
         assert_eq!(at_stream.len(), 4);
 
         let expected = SOFA_FRAMES as f64 * 96_000.0 / 44_100.0;
+
         for channel in at_stream.iter() {
             assert!(
                 (channel.len() as f64 - expected).abs() <= 2.0,

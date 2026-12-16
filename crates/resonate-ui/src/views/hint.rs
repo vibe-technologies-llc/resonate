@@ -12,7 +12,7 @@ use gpui::{
 use crate::{
     icons::{self, Icon},
     motion, theme,
-    views::kit::{self, Casts as _},
+    views::kit::{self, Casts as _, Reading as _},
 };
 
 const HINT_GROUP: &str = "hint";
@@ -39,6 +39,7 @@ fn remember(id: Option<ElementId>, wording: Wording) {
         if named.len() >= NAMED_AT_MOST && !named.contains_key(&id) {
             named.clear();
         }
+
         named.insert(id, wording);
     });
 }
@@ -64,6 +65,7 @@ pub(crate) trait Names: StatefulInteractiveElement {
             self.interactivity().element_id.clone(),
             Rc::new(move || spoken.clone()),
         );
+
         if !asked() {
             return self;
         }
@@ -75,6 +77,7 @@ pub(crate) trait Names: StatefulInteractiveElement {
         let itself = Rc::new(itself);
 
         remember(self.interactivity().element_id.clone(), itself.clone());
+
         if !asked() {
             return self;
         }
@@ -103,8 +106,9 @@ fn plate(text: SharedString) -> Div {
         .text_size(px(theme::text_sm()))
         .line_height(px(theme::text_sm() * 1.45))
         .text_color(rgb(theme::text()))
+        .text_at_the_start()
         .debug_selector(|| HINT_PLATE.to_owned())
-        .child(text)
+        .child(kit::paragraph(text))
 }
 
 impl Render for Hint {
@@ -121,7 +125,7 @@ pub(crate) fn caption(text: SharedString) -> impl IntoElement {
     motion::faded_in(
         div()
             .absolute()
-            .left(px(CAPTION_FROM_THE_EDGE))
+            .inset_at_the_start(px(CAPTION_FROM_THE_EDGE))
             .bottom(px(theme::transport_height() + CAPTION_FROM_THE_EDGE))
             .child(plate(text)),
         "focus-caption",
@@ -133,7 +137,7 @@ pub(crate) fn explains(about: &'static str, text: impl Into<SharedString>) -> St
     div()
         .id(SharedString::new_static(about))
         .group(HINT_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()

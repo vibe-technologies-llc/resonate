@@ -338,6 +338,27 @@ extension LyricPace {
         #expect(LyricHeard.of(nil, showing: track(7)) == nil)
         #expect(LyricHeard.of(snapshot(.playing), showing: track(7)) == nil)
     }
+
+    @Test func aStreamedRowIsHeardByItsPartyAndRowAndNeverAsACatalogSong() {
+        var streamed = track(0)
+        streamed.uri = "party:9.flac"
+        streamed.artRevision = (2 << 32) | 1
+        var another = streamed
+        another.uri = "party:10.flac"
+        another.artRevision = (2 << 32) | 2
+        let key: UInt64 = (1 << 63) | (2 << 32) | 1
+
+        #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: streamed) == LyricHeard(track: key, playing: true))
+        #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: another) == nil)
+        #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: track(7)) == nil)
+    }
+
+    @Test func aCurrentSongAndTransportMatchAsASnapshotDoes() {
+        #expect(LyricHeard.of(current: track(7), transport: .playing, showing: track(7)) == LyricHeard(track: 7, playing: true))
+        #expect(LyricHeard.of(current: track(7), transport: .paused, showing: track(7)) == LyricHeard(track: 7, playing: false))
+        #expect(LyricHeard.of(current: track(7), transport: .playing, showing: track(8)) == nil)
+        #expect(LyricHeard.of(current: nil, transport: .playing, showing: track(7)) == nil)
+    }
 }
 
 @Suite struct LyricBreathingTests {

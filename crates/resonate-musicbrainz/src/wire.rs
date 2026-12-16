@@ -41,10 +41,12 @@ impl Writer {
             let low = (number & 0x7f) as u8;
 
             number >>= 7;
+
             if number == 0 {
                 self.0.push(low);
                 return;
             }
+
             self.0.push(low | 0x80);
         }
     }
@@ -72,6 +74,7 @@ impl Writer {
         while !text.is_char_boundary(end) {
             end -= 1;
         }
+
         self.bytes(&text.as_bytes()[..end]);
     }
 
@@ -81,6 +84,7 @@ impl Writer {
                 self.byte(1);
                 self.text(text);
             }
+
             None => self.byte(0),
         }
     }
@@ -91,6 +95,7 @@ impl Writer {
                 self.byte(1);
                 self.number(number);
             }
+
             None => self.byte(0),
         }
     }
@@ -105,6 +110,7 @@ impl Writer {
                 self.byte(1);
                 self.mbid(mbid);
             }
+
             None => self.byte(0),
         }
     }
@@ -117,6 +123,7 @@ impl Writer {
 
     pub fn texts(&mut self, texts: &[String]) {
         self.length(texts.len());
+
         for text in texts {
             self.text(text);
         }
@@ -124,6 +131,7 @@ impl Writer {
 
     pub fn isrcs(&mut self, isrcs: &[Isrc]) {
         self.length(isrcs.len());
+
         for isrc in isrcs {
             self.text(isrc.as_str());
         }
@@ -131,6 +139,7 @@ impl Writer {
 
     pub fn credit(&mut self, credit: &[Credit]) {
         self.length(credit.len());
+
         for named in credit {
             self.text(&named.name);
             self.text(&named.joined_by);
@@ -140,6 +149,7 @@ impl Writer {
 
     pub fn links(&mut self, links: &[Link]) {
         self.length(links.len());
+
         for link in links {
             self.text(link.relation.spelled());
             self.text(&link.url);
@@ -168,6 +178,7 @@ impl Writer {
         self.flag(release.has_front_cover);
         self.links(&release.links);
         self.length(release.media.len());
+
         for medium in &release.media {
             self.medium(medium);
         }
@@ -178,6 +189,7 @@ impl Writer {
         self.maybe_text(medium.format.as_deref());
         self.maybe_text(medium.title.as_deref());
         self.length(medium.tracks.len());
+
         for track in &medium.tracks {
             self.number(u64::from(track.position));
             self.text(&track.number);
@@ -193,6 +205,7 @@ impl Writer {
 
     pub fn releases(&mut self, releases: &[Release]) {
         self.length(releases.len());
+
         for release in releases {
             self.release(release);
         }
@@ -209,6 +222,7 @@ impl Writer {
 
     fn recording_releases(&mut self, releases: &[RecordingRelease]) {
         self.length(releases.len());
+
         for release in releases {
             self.mbid(&release.id);
             self.text(&release.title);
@@ -223,6 +237,7 @@ impl Writer {
 
     pub fn recordings(&mut self, recordings: &[Recording]) {
         self.length(recordings.len());
+
         for recording in recordings {
             self.recording(recording);
         }
@@ -230,6 +245,7 @@ impl Writer {
 
     pub fn recording_matches(&mut self, matches: &[RecordingMatch]) {
         self.length(matches.len());
+
         for found in matches {
             self.mbid(&found.recording);
             self.byte(found.score);
@@ -243,6 +259,7 @@ impl Writer {
 
     pub fn release_matches(&mut self, matches: &[ReleaseMatch]) {
         self.length(matches.len());
+
         for found in matches {
             self.mbid(&found.release);
             self.maybe_mbid(found.group.as_ref());
@@ -256,6 +273,7 @@ impl Writer {
 
     pub fn barcode_matches(&mut self, matches: &[BarcodeMatch]) {
         self.length(matches.len());
+
         for found in matches {
             self.mbid(&found.release);
             self.maybe_mbid(found.group.as_ref());
@@ -274,6 +292,7 @@ impl Writer {
         self.maybe_text(group.disambiguation.as_deref());
         self.links(&group.links);
         self.length(group.releases.len());
+
         for release in &group.releases {
             self.mbid(&release.id);
             self.text(&release.title);
@@ -281,6 +300,7 @@ impl Writer {
             self.maybe_text(release.country.as_deref());
             self.maybe_number(release.track_count.map(u64::from));
             self.length(release.discs.len());
+
             for disc in &release.discs {
                 self.number(u64::from(*disc));
             }
@@ -289,6 +309,7 @@ impl Writer {
 
     pub fn group_matches(&mut self, matches: &[GroupMatch]) {
         self.length(matches.len());
+
         for found in matches {
             self.mbid(&found.group);
             self.byte(found.score);
@@ -299,6 +320,7 @@ impl Writer {
 
     pub fn album_matches(&mut self, matches: &[AlbumMatch]) {
         self.length(matches.len());
+
         for found in matches {
             self.mbid(&found.group);
             self.byte(found.score);
@@ -325,15 +347,18 @@ impl Writer {
         self.maybe_text(artist.disambiguation.as_deref());
         self.texts(&artist.aliases);
         self.length(artist.genres.len());
+
         for genre in &artist.genres {
             self.text(&genre.name);
             self.number(u64::from(genre.weight));
         }
+
         self.links(&artist.links);
     }
 
     pub fn artist_matches(&mut self, matches: &[ArtistMatch]) {
         self.length(matches.len());
+
         for found in matches {
             self.mbid(&found.mbid);
             self.text(&found.name);
@@ -346,6 +371,7 @@ impl Writer {
 
     pub fn artist_releases(&mut self, releases: &[ArtistRelease]) {
         self.length(releases.len());
+
         for release in releases {
             self.mbid(&release.mbid);
             self.text(&release.title);
@@ -389,13 +415,16 @@ impl Writer {
         self.text(&asked.title);
         self.maybe_text(asked.artist.as_deref());
         self.maybe_mbid(asked.artist_mbid.as_ref());
+
         match asked.year {
             Some(year) => {
                 self.byte(1);
                 self.signed(i64::from(year));
             }
+
             None => self.byte(0),
         }
+
         self.wording(asked.wording);
     }
 
@@ -408,6 +437,7 @@ impl Writer {
                 self.text(&by.title);
                 self.text(&by.artist);
             }
+
             None => self.byte(0),
         }
     }
@@ -464,7 +494,9 @@ impl<'a> Reader<'a> {
             if shift == 63 && low > 1 {
                 return Err(malformed(Malformed::Number));
             }
+
             number |= low << shift;
+
             if byte & 0x80 == 0 {
                 return Ok(number);
             }
@@ -908,6 +940,7 @@ pub fn mbid_of(raw: [u8; MBID_BYTES]) -> Mbid {
         if group > 0 {
             dashed.push('-');
         }
+
         dashed.extend(digits.by_ref().take(*width).map(char::from));
     }
     Mbid::new(&dashed).unwrap_or_else(|_| unreachable!("thirty-two hex digits dashed as an mbid"))
@@ -1133,6 +1166,7 @@ mod tests {
 
         let bytes = written(|writer| {
             writer.number(u64::try_from(told).expect("a count"));
+
             for empty in &empties {
                 writer.text(empty);
             }

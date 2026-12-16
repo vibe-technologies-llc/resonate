@@ -172,6 +172,7 @@ impl Feed {
 
     pub(crate) fn serve(&self, stream: &mut TcpStream, head_only: bool) -> io::Result<()> {
         stream.set_write_timeout(Some(WRITE_WAKES_EVERY))?;
+
         if head_only {
             return stream.write_all(self.answer_head().as_bytes());
         }
@@ -224,9 +225,11 @@ impl Feed {
             if let Some(source) = self.source.lock().take() {
                 return Some(source);
             }
+
             if self.superseded(mine) || since.elapsed() > SOURCE_HANDED_WITHIN {
                 return None;
             }
+
             thread::sleep(IDLE_TICK);
         }
     }
@@ -251,12 +254,14 @@ impl Feed {
             if self.superseded(mine) {
                 return Ok(());
             }
+
             if !self.active.load(Ordering::Acquire) {
                 let mut guard = self.wake.0.lock();
 
                 while !self.active.load(Ordering::Acquire) && !self.superseded(mine) {
                     self.wake.1.wait(&mut guard);
                 }
+
                 drop(guard);
                 from = Instant::now();
                 sent = 0;
@@ -271,8 +276,10 @@ impl Feed {
                 if self.active.load(Ordering::Acquire) && !self.superseded(mine) {
                     self.wake.1.wait_for(&mut guard, lasting(sent - due, rate));
                 }
+
                 continue;
             }
+
             if due > sent + quantum {
                 from += lasting(due - sent - quantum, rate);
             }
@@ -289,12 +296,15 @@ impl Feed {
             if !self.written(stream, &carried, mine)? {
                 return Ok(());
             }
+
             if ending {
                 written += wire.finish(&mut carried).map_err(io::Error::other)?;
+
                 if !self.written(stream, &carried, mine)? {
                     return Ok(());
                 }
             }
+
             sent = sent.saturating_add(pulled);
 
             let served = self.served.fetch_add(written, Ordering::AcqRel) + written;
@@ -311,6 +321,7 @@ impl Feed {
             match stream.write(bytes) {
                 Ok(0) => return Err(io::Error::from(io::ErrorKind::WriteZero)),
                 Ok(written) => bytes = bytes.get(written..).unwrap_or_default(),
+
                 Err(error)
                     if matches!(
                         error.kind(),
@@ -323,6 +334,7 @@ impl Feed {
                         return Ok(false);
                     }
                 }
+
                 Err(error) => return Err(error),
             }
         }
@@ -368,6 +380,7 @@ mod tests {
 
     fn waited_for(mut ready: impl FnMut() -> bool) {
         let until = Instant::now() + Duration::from_secs(10);
+
         while !ready() {
             assert!(Instant::now() < until, "never became ready");
 

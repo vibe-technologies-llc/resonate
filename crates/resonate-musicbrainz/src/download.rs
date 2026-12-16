@@ -127,6 +127,7 @@ pub fn summed(path: &Path, building: &Building) -> Result<String> {
         if read == 0 {
             break;
         }
+
         hasher.update(&buffer[..read]);
         read_so_far += read as u64;
         building.reached(read_so_far);
@@ -151,6 +152,7 @@ pub fn fetched(
     let into = downloads.join(dump);
 
     fs::create_dir_all(&into).map_err(Error::archive(&into, ArchiveOp::Stage))?;
+
     if let Ok(earlier) = fs::read_dir(&downloads) {
         for entry in earlier.flatten() {
             if entry.file_name() != dump {
@@ -226,6 +228,7 @@ fn newest_from(agent: &Agent, url: &str, token: &str) -> Result<Option<u64>> {
     if TOKEN_REFUSALS.contains(&status) {
         return Err(Error::TokenRefused { status });
     }
+
     if status != 200 {
         return Err(Error::Refused {
             url: url.to_owned(),
@@ -290,15 +293,18 @@ fn packet_from(
     if status == NOT_YET_PUBLISHED {
         return Ok(None);
     }
+
     if TOKEN_REFUSALS.contains(&status) {
         return Err(Error::TokenRefused { status });
     }
+
     if status != 200 {
         return Err(Error::Refused {
             url: url.to_owned(),
             status,
         });
     }
+
     if response
         .body()
         .content_length()
@@ -337,6 +343,7 @@ impl<R: Read> Read for Received<R> {
                 self.read += read as u64;
                 Ok(read)
             }
+
             Err(failure) => {
                 let kind = failure.kind();
 
@@ -352,6 +359,7 @@ impl<R: Read> Received<R> {
         if self.failure.is_none() {
             let _ = io::copy(self, &mut io::sink());
         }
+
         if self.read > largest {
             return Some(too_large);
         }
@@ -410,6 +418,7 @@ fn downloaded(
                 started_over = true;
                 continue;
             }
+
             return Err(Error::Fetch {
                 url: url.to_owned(),
                 source,
@@ -434,10 +443,12 @@ fn downloaded(
             started_over = true;
             continue;
         }
+
         return Err(Error::Checksum {
             file: file.to_owned(),
         });
     }
+
     fs::rename(&partial, &whole).map_err(Error::archive(&partial, ArchiveOp::Rename))?;
     fs::write(&verified, sum).map_err(Error::archive(&verified, ArchiveOp::Stage))?;
     Ok(whole)
@@ -461,11 +472,13 @@ fn fetched_whole(
 
     loop {
         building.enter(Phase::Downloading);
+
         while gate.is_shut() {
             building.enter(Phase::Waiting);
             building.looked_at()?;
             gate.wait_while_shut(GATE_LOOKED_AT_EVERY);
         }
+
         building.enter(Phase::Downloading);
 
         let from = fs::metadata(partial).map_or(0, |meta| meta.len());
@@ -505,15 +518,18 @@ fn copied(
     let mut source = match Ranged::opened_from(agent.clone(), url.to_owned(), from, RESUMED_AFTER) {
         Ok(source) => source,
         Err(Unfetched::Refused(RANGE_PAST_THE_END)) if from > 0 => return Ok(Copied::PastTheEnd),
+
         Err(stale @ (Unfetched::Changed | Unfetched::Misranged)) if from > 0 => {
             return Ok(Copied::Stale(stale.into_io()));
         }
+
         Err(Unfetched::Refused(status)) => {
             return Err(Error::Refused {
                 url: url.to_owned(),
                 status,
             });
         }
+
         Err(unfetched) => {
             return Err(Error::Fetch {
                 url: url.to_owned(),
@@ -543,11 +559,13 @@ fn copied(
                 .map_err(Error::archive(partial, ArchiveOp::Stage))?;
             return Ok(Copied::Shut);
         }
+
         building.looked_at()?;
 
         let read = match source.read(&mut buffer) {
             Ok(read) => read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+
             Err(source) => {
                 return Err(Error::Fetch {
                     url: url.to_owned(),
@@ -559,11 +577,13 @@ fn copied(
         if read == 0 {
             break;
         }
+
         file.write_all(&buffer[..read])
             .map_err(Error::archive(partial, ArchiveOp::Stage))?;
         written += read as u64;
         building.reached(written);
     }
+
     file.sync_all()
         .map_err(Error::archive(partial, ArchiveOp::Stage))?;
     Ok(Copied::Whole)
@@ -658,6 +678,7 @@ mod tests {
             if stream.read(&mut byte).expect("the request") == 0 {
                 break;
             }
+
             asked.push(byte[0]);
         }
         String::from_utf8_lossy(&asked).to_ascii_lowercase()
@@ -1063,6 +1084,7 @@ mod tests {
             if stream.read(&mut byte).expect("the request") == 0 {
                 break;
             }
+
             asked.push(byte[0]);
         }
 

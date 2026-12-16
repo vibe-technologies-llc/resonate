@@ -276,6 +276,7 @@ impl Shelves {
         if !counts.saved.contains(&id.get()) {
             return Ok(counts.rows.get(&id.get()).copied().unwrap_or_default());
         }
+
         if let Some(kept) = counts.searched.lock().get(&id.get()) {
             return Ok(*kept);
         }
@@ -306,6 +307,7 @@ impl Shelves {
         if self.playlist(id)?.is_none() {
             return Ok(None);
         }
+
         if self.counts(view)?.saved.contains(&id.get()) {
             return Ok(Some(view.songs_paged(&self.listed(view, id)?, page)));
         }
@@ -355,6 +357,7 @@ impl Shelves {
                     .map(|at| index.rows[at].track.id)
                     .collect()
             }
+
             None => {
                 let connection = self.catalog.0.lock();
                 let mut query = connection
@@ -381,6 +384,7 @@ impl Shelves {
         if lists.len() >= LISTS_KEPT_AT_MOST {
             lists.clear();
         }
+
         lists.insert(id.get(), Arc::clone(&rows));
         Ok(rows)
     }
@@ -473,6 +477,7 @@ impl View {
                 tracing::warn!(album = %held.title, "an album named like another is left off the network");
                 continue;
             }
+
             album_at.insert(id, albums.len());
             album_of_group.insert(group, albums.len());
             albums.push(Album { id, group, songs });
@@ -712,6 +717,7 @@ impl resonate_upnp::Catalog for Shelves {
                     total: 0,
                 })
             }
+
             (Kind::Song, _) => {
                 let found: Vec<usize> = self
                     .songs_within(&view, within)?
@@ -721,6 +727,7 @@ impl resonate_upnp::Catalog for Shelves {
                     .collect();
                 view.songs_paged(&found, page)
             }
+
             (
                 Kind::Album,
                 Within::Catalog | Within::Artists | Within::Albums | Within::Artist(_),
@@ -732,6 +739,7 @@ impl resonate_upnp::Catalog for Shelves {
                         .map(|at| view.artists[*at].albums.clone())
                         .unwrap_or_default(),
                     Within::Artists => view.albums_by_an_artist.clone(),
+
                     Within::Catalog | Within::Albums | Within::Album(_) | Within::Playlist(_) => {
                         (0..view.albums.len()).collect()
                     }
@@ -748,6 +756,7 @@ impl resonate_upnp::Catalog for Shelves {
                     total: counted(found.len()),
                 }
             }
+
             (Kind::Artist, Within::Catalog | Within::Artists) => {
                 let found: Vec<usize> = (0..view.artists.len())
                     .filter(|at| wanted.holds(&|field| view.artist_values(*at, field)))
@@ -760,6 +769,7 @@ impl resonate_upnp::Catalog for Shelves {
                     total: counted(found.len()),
                 }
             }
+
             (Kind::Playlist, Within::Catalog) => {
                 let found = self
                     .playlists()?
@@ -774,6 +784,7 @@ impl resonate_upnp::Catalog for Shelves {
                     .collect();
                 self.playlists_held(&view, found, page)?
             }
+
             (Kind::Album | Kind::Artist | Kind::Playlist, _) => Shelved {
                 held: Vec::new(),
                 total: 0,
@@ -794,6 +805,7 @@ impl resonate_upnp::Catalog for Shelves {
                     .collect(),
                 total: counted(view.artists.len()),
             },
+
             Shelf::Artist(id) => {
                 let Some(at) = view.artist_at.get(&id) else {
                     return Ok(None);
@@ -807,6 +819,7 @@ impl resonate_upnp::Catalog for Shelves {
                     total: counted(albums.len()),
                 }
             }
+
             Shelf::Albums => Shelved {
                 held: paged(&(0..view.albums.len()).collect::<Vec<_>>(), page)
                     .iter()
@@ -814,13 +827,16 @@ impl resonate_upnp::Catalog for Shelves {
                     .collect(),
                 total: counted(view.albums.len()),
             },
+
             Shelf::Album(id) => {
                 let Some(at) = view.album_at.get(&id) else {
                     return Ok(None);
                 };
                 view.songs_paged(&view.albums[*at].songs, page)
             }
+
             Shelf::Songs => view.songs_paged(&view.songs, page),
+
             Shelf::Playlists => {
                 let (names, total) = self.playlists_paged(page)?;
                 Shelved {
@@ -831,6 +847,7 @@ impl resonate_upnp::Catalog for Shelves {
                     total,
                 }
             }
+
             Shelf::Playlist(id) => return self.playlist_songs(&view, id, page),
         }))
     }
@@ -875,6 +892,7 @@ impl resonate_upnp::Catalog for Shelves {
                 kind,
                 content: Content::Untouched,
             })),
+
             Err(error) => {
                 tracing::debug!(%error, "a song asked for on the network could not be opened");
                 Ok(None)
@@ -933,6 +951,7 @@ impl Wanted {
                         denied: *test == Test::IsNot,
                     }
                 }
+
                 Test::Contains | Test::Lacks => {
                     let words = pieces_of(&folded_letters(text))
                         .map(str::to_owned)
@@ -957,9 +976,11 @@ impl Wanted {
         match self {
             Self::All(all) => all.iter().all(|one| one.holds(values)),
             Self::Any(any) => any.iter().any(|one| one.holds(values)),
+
             Self::Present { field, held } => {
                 values(*field).iter().any(|value| !value.is_empty()) == *held
             }
+
             Self::Named {
                 field,
                 whole,
@@ -970,6 +991,7 @@ impl Wanted {
                     .any(|value| !value.is_empty() && value == whole);
                 named != *denied
             }
+
             Self::Begun {
                 field,
                 words,
@@ -1105,6 +1127,7 @@ impl Offered {
         if running.is_some() {
             return Ok(());
         }
+
         *running = Some(self.started(shelves)?);
         Ok(())
     }
@@ -1139,6 +1162,7 @@ impl Offered {
             if *kept == name {
                 return Ok(shown);
             }
+
             *kept = name;
         }
 
@@ -1442,6 +1466,7 @@ mod tests {
                 .expect("read")
                 .is_none()
         );
+
         for unheld in [
             Shelf::Artist(ArtistId::new(1).expect("an id")),
             Shelf::Album(AlbumId::new(1).expect("an id")),
@@ -1535,6 +1560,7 @@ mod tests {
                     order: SearchOrder::Title,
                     descending: false,
                     rows: None,
+                    kept_order: None,
                 },
             )
             .expect("a saved search");
@@ -1762,6 +1788,7 @@ mod tests {
         assert_eq!(in_the_evening.total, 2);
         assert_eq!(titled(&carrow_in_the_evening), ["Brook River"]);
         assert_eq!(carrow_in_the_evening.total, 1);
+
         for nothing in [no_artist_on_the_album, no_album_in_the_evening, unheld] {
             assert!(nothing.held.is_empty());
             assert_eq!(nothing.total, 0);
@@ -1773,6 +1800,7 @@ mod tests {
         let harness = Harness::new();
 
         filed(&harness);
+
         for loose in [
             Filed {
                 name: "demo.flac",
@@ -1870,6 +1898,7 @@ mod tests {
                 .iter()
                 .all(|title| titled(&every_song).contains(&(*title).to_owned()))
         );
+
         for nothing in [no_playlist_under_the_artists, no_artist_under_the_albums] {
             assert!(nothing.held.is_empty());
             assert_eq!(nothing.total, 0);
@@ -1938,10 +1967,12 @@ mod tests {
                 continue;
             };
             let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+
             if text.contains(said) {
                 return text;
             }
         }
+
         panic!("{said} was never told");
     }
 
@@ -2103,6 +2134,7 @@ mod tests {
 
             titles.extend(titled(&page));
             from += returned;
+
             if returned == 0 || from >= page.total {
                 return (titles, page.total);
             }
@@ -2204,6 +2236,7 @@ mod tests {
                     order: SearchOrder::Title,
                     descending: false,
                     rows: None,
+                    kept_order: None,
                 },
             )
             .expect("a saved search");
@@ -2338,6 +2371,7 @@ mod tests {
                         format!("list {list:03}")
                     ])
                     .expect("a playlist");
+
                 for position in 0..ROWS_A_PLAYLIST {
                     entry
                         .execute(params![
@@ -2349,6 +2383,7 @@ mod tests {
                 }
             }
         }
+
         filling.commit().expect("the playlists are kept");
     }
 
@@ -2424,6 +2459,7 @@ mod tests {
                 .expect("a song");
             }
         }
+
         filling.commit().expect("the songs are kept");
         connection.last_insert_rowid() as u64
     }

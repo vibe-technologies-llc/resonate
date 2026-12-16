@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -10,12 +10,16 @@ use parking_lot::Mutex;
 use resonate_sync::{DeviceId, SpaceId, wire::Refusal};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+use crate::hub::{RELAY_BACKLOG_BYTES_AT_MOST, relayed_weight};
+
 pub const ROOM_BACKLOG_BYTES_AT_MOST: usize = 1024 * 1024;
 pub const SEATS_BOUND_AT_MOST: usize = 1024;
+const TURNED_OUT_AT_MOST: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RoomNotice {
     Heard { from: DeviceId, sealed: Vec<u8> },
+    Relayed { from: DeviceId, datagram: Vec<u8> },
     Arrived(DeviceId),
     Left(DeviceId),
     Replaced,
@@ -26,6 +30,9 @@ struct Member {
     notices: UnboundedSender<RoomNotice>,
     session: u64,
     backlog: Arc<AtomicUsize>,
+    relayed: Arc<AtomicUsize>,
+    relaying: bool,
+    opened_toward: BTreeSet<DeviceId>,
 }
 
 struct Room {
@@ -36,6 +43,7 @@ struct Room {
     host_away: Option<Absence>,
     members: BTreeMap<DeviceId, Member>,
     seats: BTreeMap<DeviceId, [u8; 32]>,
+    turned_out: BTreeSet<DeviceId>,
 }
 
 #[derive(Default)]
@@ -55,6 +63,7 @@ pub struct JoinedRoom {
     pub members: Vec<DeviceId>,
     pub host: DeviceId,
     pub backlog: Arc<AtomicUsize>,
+    pub relayed: Arc<AtomicUsize>,
 }
 
 pub struct Asked<'a> {
@@ -63,6 +72,18 @@ pub struct Asked<'a> {
     pub host_token: Option<&'a [u8; 32]>,
     pub member: DeviceId,
     pub seat: Option<&'a [u8; 32]>,
+}
+
+#[derive(Debug)]
+pub enum NotLetIn {
+    Refused(Refusal),
+    TurnedOut,
+}
+
+impl From<Refusal> for NotLetIn {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
 }
 
 pub struct RoomLimits {
@@ -76,7 +97,7 @@ impl Rooms {
         asked: &Asked<'_>,
         limits: &RoomLimits,
         may_host: impl FnOnce() -> bool,
-    ) -> Result<JoinedRoom, Refusal> {
+    ) -> Result<JoinedRoom, NotLetIn> {
         let mut held = self.held.lock();
 
         held.sessions += 1;
@@ -86,19 +107,22 @@ impl Rooms {
 
         let room = match held.rooms.entry(asked.room) {
             std::collections::btree_map::Entry::Occupied(found) => found.into_mut(),
+
             std::collections::btree_map::Entry::Vacant(free) => {
                 let Some(host_token) = asked.host_token else {
-                    return Err(Refusal::NoSuchRoom);
+                    return Err(Refusal::NoSuchRoom.into());
                 };
 
                 if !asked.room.may_be_made_by(host_token) {
-                    return Err(Refusal::Token);
+                    return Err(Refusal::Token.into());
                 }
+
                 if rooms_held >= limits.rooms {
-                    return Err(Refusal::Busy);
+                    return Err(Refusal::Busy.into());
                 }
+
                 if !may_host() {
-                    return Err(Refusal::TooFast);
+                    return Err(Refusal::TooFast.into());
                 }
                 free.insert(Room {
                     token: *asked.token,
@@ -108,43 +132,54 @@ impl Rooms {
                     host_away: None,
                     members: BTreeMap::new(),
                     seats: BTreeMap::new(),
+                    turned_out: BTreeSet::new(),
                 })
             }
         };
 
         if room.token != *asked.token {
-            return Err(Refusal::Token);
+            return Err(Refusal::Token.into());
         }
 
         let hosting = match asked.host_token {
             Some(host_token) if room.host_token == *host_token => true,
-            Some(_) => return Err(Refusal::Token),
-            None if asked.member == room.host => return Err(Refusal::Token),
+            Some(_) => return Err(Refusal::Token.into()),
+            None if asked.member == room.host => return Err(Refusal::Token.into()),
             None => false,
         };
 
         if !hosting {
             match (room.seats.get(&asked.member), asked.seat) {
                 (Some(bound), Some(given)) if bound == given => {}
-                (Some(_), _) => return Err(Refusal::Token),
+                (Some(_), _) => return Err(Refusal::Token.into()),
+
                 (None, _) if room.members.contains_key(&asked.member) => {
-                    return Err(Refusal::Busy);
+                    return Err(Refusal::Busy.into());
                 }
+
                 (None, Some(_)) if room.seats.len() >= SEATS_BOUND_AT_MOST => {
-                    return Err(Refusal::Busy);
+                    return Err(Refusal::Busy.into());
                 }
+
                 (None, _) => {}
             }
+
+            if room.turned_out.contains(&asked.member) {
+                return Err(NotLetIn::TurnedOut);
+            }
         }
+
         if !room.members.contains_key(&asked.member) && room.members.len() >= limits.members {
-            return Err(Refusal::Busy);
+            return Err(Refusal::Busy.into());
         }
+
         if let (false, Some(seat)) = (hosting, asked.seat) {
             room.seats.insert(asked.member, *seat);
         }
 
         let (notices, received) = unbounded_channel();
         let backlog = Arc::new(AtomicUsize::new(0));
+        let relayed = Arc::new(AtomicUsize::new(0));
 
         if let Some(replaced) = room.members.insert(
             asked.member,
@@ -152,10 +187,14 @@ impl Rooms {
                 notices,
                 session,
                 backlog: Arc::clone(&backlog),
+                relayed: Arc::clone(&relayed),
+                relaying: false,
+                opened_toward: BTreeSet::new(),
             },
         ) {
             let _ = replaced.notices.send(RoomNotice::Replaced);
         }
+
         if hosting {
             room.host = asked.member;
             room.host_session = Some(session);
@@ -181,6 +220,7 @@ impl Rooms {
             members,
             host: room.host,
             backlog,
+            relayed,
         })
     }
 
@@ -200,7 +240,10 @@ impl Rooms {
         }
 
         found.members.remove(&member);
-        for other in found.members.values() {
+
+        for other in found.members.values_mut() {
+            other.opened_toward.remove(&member);
+
             let _ = other.notices.send(RoomNotice::Left(member));
         }
 
@@ -210,6 +253,7 @@ impl Rooms {
             found.host_session = None;
             found.host_away = Some(Absence(session));
         }
+
         if found.members.is_empty() && found.host_session.is_none() {
             held.rooms.remove(&room);
             return Leaving::Plainly;
@@ -236,6 +280,7 @@ impl Rooms {
         for member in found.members.values() {
             let _ = member.notices.send(RoomNotice::Ended);
         }
+
         held.rooms.remove(&room);
 
         true
@@ -255,6 +300,7 @@ impl Rooms {
         for member in found.members.values() {
             let _ = member.notices.send(RoomNotice::Ended);
         }
+
         held.rooms.remove(&room);
     }
 
@@ -278,6 +324,7 @@ impl Rooms {
                         told(member, from, sealed);
                     }
                 }
+
                 None => {
                     for (id, member) in &found.members {
                         if *id != from {
@@ -291,14 +338,97 @@ impl Rooms {
         }
     }
 
+    pub fn relaying(&self, room: SpaceId, member: DeviceId, session: u64) -> bool {
+        let mut held = self.held.lock();
+
+        let Some(present) = held
+            .rooms
+            .get_mut(&room)
+            .and_then(|found| found.members.get_mut(&member))
+            .filter(|present| present.session == session)
+        else {
+            return false;
+        };
+
+        present.relaying = true;
+        true
+    }
+
+    pub fn relay(
+        &self,
+        room: SpaceId,
+        from: DeviceId,
+        session: u64,
+        to: DeviceId,
+        datagram: Vec<u8>,
+    ) -> bool {
+        let mut held = self.held.lock();
+
+        let Some(found) = held.rooms.get_mut(&room) else {
+            return false;
+        };
+
+        let from_the_host = found.host_session == Some(session);
+        let between_guests = !from_the_host && to != found.host;
+        let to_present = found.members.contains_key(&to);
+        let Some(sender) = found
+            .members
+            .get_mut(&from)
+            .filter(|present| present.session == session)
+        else {
+            return false;
+        };
+
+        if to == from {
+            return false;
+        }
+
+        if between_guests && to_present {
+            sender.opened_toward.insert(to);
+        }
+
+        let Some(target) = found.members.get(&to).filter(|target| target.relaying) else {
+            return false;
+        };
+
+        if between_guests && !target.opened_toward.contains(&from) {
+            return false;
+        }
+
+        let weight = relayed_weight(datagram.len());
+
+        if target.relayed.load(Ordering::Relaxed) + weight > RELAY_BACKLOG_BYTES_AT_MOST {
+            return false;
+        }
+
+        target.relayed.fetch_add(weight, Ordering::Relaxed);
+
+        let sent = target
+            .notices
+            .send(RoomNotice::Relayed { from, datagram })
+            .is_ok();
+
+        if !sent {
+            target.relayed.fetch_sub(weight, Ordering::Relaxed);
+        }
+        sent
+    }
+
     pub fn kick(&self, room: SpaceId, session: u64, member: DeviceId) -> bool {
-        let held = self.held.lock();
-        let Some(found) = held.rooms.get(&room) else {
+        let mut held = self.held.lock();
+
+        let Some(found) = held.rooms.get_mut(&room) else {
             return false;
         };
 
         if found.host_session != Some(session) || member == found.host {
             return false;
+        }
+
+        let known = found.members.contains_key(&member) || found.seats.contains_key(&member);
+
+        if known && found.turned_out.len() < TURNED_OUT_AT_MOST {
+            found.turned_out.insert(member);
         }
 
         found
@@ -333,6 +463,7 @@ fn told(member: &Member, from: DeviceId, sealed: &[u8]) {
             sealed: sealed.to_vec(),
         })
         .is_ok();
+
     if !sent {
         member.backlog.fetch_sub(sealed.len(), Ordering::Relaxed);
     }
@@ -369,7 +500,7 @@ mod tests {
             .expect("a room is made")
     }
 
-    fn guest(rooms: &Rooms, member: DeviceId) -> Result<JoinedRoom, Refusal> {
+    fn guest(rooms: &Rooms, member: DeviceId) -> Result<JoinedRoom, NotLetIn> {
         seated(rooms, member, None)
     }
 
@@ -377,7 +508,7 @@ mod tests {
         rooms: &Rooms,
         member: DeviceId,
         seat: Option<&[u8; 32]>,
-    ) -> Result<JoinedRoom, Refusal> {
+    ) -> Result<JoinedRoom, NotLetIn> {
         rooms.join(
             &Asked {
                 room: ROOM,
@@ -395,7 +526,10 @@ mod tests {
     fn a_guest_finds_no_room_until_its_host_made_it_and_a_wrong_token_is_turned_away() {
         let rooms = Rooms::default();
 
-        assert!(matches!(guest(&rooms, GUEST), Err(Refusal::NoSuchRoom)));
+        assert!(matches!(
+            guest(&rooms, GUEST),
+            Err(NotLetIn::Refused(Refusal::NoSuchRoom))
+        ));
 
         let _host = host(&rooms);
         let wrong = rooms.join(
@@ -411,7 +545,7 @@ mod tests {
         );
         let joined = guest(&rooms, GUEST).expect("the token fits");
 
-        assert!(matches!(wrong, Err(Refusal::Token)));
+        assert!(matches!(wrong, Err(NotLetIn::Refused(Refusal::Token))));
         assert_eq!(joined.members, [HOST]);
         assert_eq!(joined.host, HOST);
     }
@@ -433,7 +567,7 @@ mod tests {
             || true,
         );
 
-        assert!(matches!(forged, Err(Refusal::Token)));
+        assert!(matches!(forged, Err(NotLetIn::Refused(Refusal::Token))));
     }
 
     #[test]
@@ -445,13 +579,16 @@ mod tests {
 
         let seated = guest(&rooms, HOST);
 
-        assert!(matches!(seated, Err(Refusal::Token)));
+        assert!(matches!(seated, Err(NotLetIn::Refused(Refusal::Token))));
         assert!(hosting.notices.try_recv().is_err());
         assert!(matches!(
             rooms.leave(ROOM, HOST, hosting.session),
             Leaving::TheHostLeft(_)
         ));
-        assert!(matches!(guest(&rooms, HOST), Err(Refusal::Token)));
+        assert!(matches!(
+            guest(&rooms, HOST),
+            Err(NotLetIn::Refused(Refusal::Token))
+        ));
     }
 
     #[test]
@@ -463,8 +600,8 @@ mod tests {
         let wrong = seated(&rooms, GUEST, Some(&[11; 32]));
         let none = guest(&rooms, GUEST);
 
-        assert!(matches!(wrong, Err(Refusal::Token)));
-        assert!(matches!(none, Err(Refusal::Token)));
+        assert!(matches!(wrong, Err(NotLetIn::Refused(Refusal::Token))));
+        assert!(matches!(none, Err(NotLetIn::Refused(Refusal::Token))));
         assert!(victim.notices.try_recv().is_err(), "the guest was replaced");
     }
 
@@ -479,7 +616,7 @@ mod tests {
         let stranger = seated(&rooms, GUEST, Some(&[11; 32]));
         let back = seated(&rooms, GUEST, Some(&[10; 32]));
 
-        assert!(matches!(stranger, Err(Refusal::Token)));
+        assert!(matches!(stranger, Err(NotLetIn::Refused(Refusal::Token))));
         assert!(back.is_ok());
     }
 
@@ -515,8 +652,11 @@ mod tests {
         let second = guest(&rooms, GUEST);
         let with_a_secret = seated(&rooms, GUEST, Some(&[10; 32]));
 
-        assert!(matches!(second, Err(Refusal::Busy)));
-        assert!(matches!(with_a_secret, Err(Refusal::Busy)));
+        assert!(matches!(second, Err(NotLetIn::Refused(Refusal::Busy))));
+        assert!(matches!(
+            with_a_secret,
+            Err(NotLetIn::Refused(Refusal::Busy))
+        ));
         assert!(first.notices.try_recv().is_err(), "the guest was replaced");
 
         rooms.leave(ROOM, GUEST, first.session);
@@ -573,7 +713,10 @@ mod tests {
             join(u32::try_from(index).expect("a small number")).expect("a place is bound");
         }
 
-        assert!(matches!(join(u32::MAX), Err(Refusal::Busy)));
+        assert!(matches!(
+            join(u32::MAX),
+            Err(NotLetIn::Refused(Refusal::Busy))
+        ));
     }
 
     #[test]
@@ -640,7 +783,10 @@ mod tests {
         }
 
         assert!(ended);
-        assert!(matches!(guest(&rooms, GUEST), Err(Refusal::NoSuchRoom)));
+        assert!(matches!(
+            guest(&rooms, GUEST),
+            Err(NotLetIn::Refused(Refusal::NoSuchRoom))
+        ));
     }
 
     #[test]
@@ -692,8 +838,14 @@ mod tests {
         let stranger_after = rooms.join(&knocking(GUEST, Some(&TOKEN)), &LIMITS, || true);
         let host_back = rooms.join(&knocking(HOST, Some(&HOST_TOKEN)), &LIMITS, || true);
 
-        assert!(matches!(stranger_first, Err(Refusal::Token)));
-        assert!(matches!(stranger_after, Err(Refusal::Token)));
+        assert!(matches!(
+            stranger_first,
+            Err(NotLetIn::Refused(Refusal::Token))
+        ));
+        assert!(matches!(
+            stranger_after,
+            Err(NotLetIn::Refused(Refusal::Token))
+        ));
         assert!(host_back.is_ok());
     }
 
@@ -706,7 +858,7 @@ mod tests {
 
         assert!(matches!(
             guest(&rooms, DeviceId([9; 16])),
-            Err(Refusal::Busy)
+            Err(NotLetIn::Refused(Refusal::Busy))
         ));
         assert!(
             seated(&rooms, GUEST, Some(&[10; 32])).is_ok(),
@@ -729,7 +881,7 @@ mod tests {
             || true,
         );
 
-        assert!(matches!(another, Err(Refusal::Busy)));
+        assert!(matches!(another, Err(NotLetIn::Refused(Refusal::Busy))));
     }
 
     #[test]
@@ -750,6 +902,171 @@ mod tests {
         }
 
         assert!(ended);
+    }
+
+    #[test]
+    fn a_guest_turned_out_is_told_so_each_time_it_comes_back() {
+        let rooms = Rooms::default();
+        let hosting = host(&rooms);
+        let seat = [10; 32];
+
+        let turned_out = seated(&rooms, GUEST, Some(&seat)).expect("joined");
+        let stayed = guest(&rooms, OTHER).expect("joined");
+
+        assert!(rooms.kick(ROOM, hosting.session, GUEST));
+
+        let still_there = seated(&rooms, GUEST, Some(&seat));
+
+        rooms.leave(ROOM, GUEST, turned_out.session);
+
+        let back = seated(&rooms, GUEST, Some(&seat));
+        let posing = seated(&rooms, GUEST, Some(&[11; 32]));
+
+        assert!(matches!(still_there, Err(NotLetIn::TurnedOut)));
+        assert!(matches!(back, Err(NotLetIn::TurnedOut)));
+        assert!(matches!(posing, Err(NotLetIn::Refused(Refusal::Token))));
+
+        rooms.leave(ROOM, OTHER, stayed.session);
+
+        assert!(guest(&rooms, OTHER).is_ok(), "a guest left in comes back");
+    }
+
+    #[test]
+    fn a_guest_turned_out_while_it_was_away_is_told_so_as_it_comes_back() {
+        let rooms = Rooms::default();
+        let hosting = host(&rooms);
+        let seat = [10; 32];
+
+        let away = seated(&rooms, GUEST, Some(&seat)).expect("joined");
+        let seatless = guest(&rooms, OTHER).expect("joined");
+
+        rooms.leave(ROOM, GUEST, away.session);
+        rooms.leave(ROOM, OTHER, seatless.session);
+
+        assert!(!rooms.kick(ROOM, hosting.session, GUEST));
+        assert!(!rooms.kick(ROOM, hosting.session, OTHER));
+        assert!(matches!(
+            seated(&rooms, GUEST, Some(&seat)),
+            Err(NotLetIn::TurnedOut)
+        ));
+        assert!(
+            guest(&rooms, OTHER).is_ok(),
+            "an id the room no longer holds is not barred"
+        );
+    }
+
+    #[test]
+    fn a_datagram_crosses_the_room_only_between_the_host_and_a_guest_that_reads_them() {
+        let rooms = Rooms::default();
+        let mut hosting = host(&rooms);
+        let mut one = guest(&rooms, GUEST).expect("joined");
+        let mut other = guest(&rooms, OTHER).expect("joined");
+
+        while hosting.notices.try_recv().is_ok() {}
+        while one.notices.try_recv().is_ok() {}
+
+        let before_reading = rooms.relay(ROOM, HOST, hosting.session, GUEST, vec![1]);
+
+        assert!(rooms.relaying(ROOM, GUEST, one.session));
+        assert!(rooms.relaying(ROOM, OTHER, other.session));
+        assert!(rooms.relaying(ROOM, HOST, hosting.session));
+        assert!(!rooms.relaying(ROOM, GUEST, one.session + 100));
+
+        let to_a_guest = rooms.relay(ROOM, HOST, hosting.session, GUEST, vec![2]);
+        let guest_to_guest = rooms.relay(ROOM, GUEST, one.session, OTHER, vec![3]);
+        let guest_to_host = rooms.relay(ROOM, GUEST, one.session, HOST, vec![4]);
+        let forged = rooms.relay(ROOM, HOST, one.session, OTHER, vec![5]);
+
+        assert!(!before_reading);
+        assert!(to_a_guest);
+        assert!(!guest_to_guest);
+        assert!(guest_to_host);
+        assert!(!forged);
+        assert_eq!(
+            one.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: HOST,
+                datagram: vec![2]
+            })
+        );
+        assert!(other.notices.try_recv().is_err(), "a guest reached a guest");
+        assert_eq!(
+            hosting.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: GUEST,
+                datagram: vec![4]
+            })
+        );
+    }
+
+    #[test]
+    fn a_datagram_crosses_between_two_guests_only_once_the_one_reached_has_sent_toward_the_other() {
+        let rooms = Rooms::default();
+        let mut hosting = host(&rooms);
+        let mut one = guest(&rooms, GUEST).expect("joined");
+        let mut other = guest(&rooms, OTHER).expect("joined");
+
+        while hosting.notices.try_recv().is_ok() {}
+        while one.notices.try_recv().is_ok() {}
+
+        rooms.relaying(ROOM, GUEST, one.session);
+        rooms.relaying(ROOM, OTHER, other.session);
+
+        let unasked = rooms.relay(ROOM, GUEST, one.session, OTHER, vec![1]);
+        let opened = rooms.relay(ROOM, OTHER, other.session, GUEST, Vec::new());
+        let answered = rooms.relay(ROOM, GUEST, one.session, OTHER, vec![2]);
+        let back = rooms.relay(ROOM, OTHER, other.session, GUEST, vec![3]);
+
+        assert!(!unasked);
+        assert!(opened, "the guest that had sent first is reached");
+        assert!(answered);
+        assert!(back);
+        assert_eq!(
+            other.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: GUEST,
+                datagram: vec![2]
+            })
+        );
+        assert_eq!(
+            one.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: OTHER,
+                datagram: Vec::new()
+            })
+        );
+
+        rooms.leave(ROOM, OTHER, other.session);
+
+        let again = guest(&rooms, OTHER).expect("back");
+
+        rooms.relaying(ROOM, OTHER, again.session);
+
+        assert!(
+            !rooms.relay(ROOM, OTHER, again.session, GUEST, vec![4]),
+            "what was opened toward a guest outlived its leaving"
+        );
+    }
+
+    #[test]
+    fn a_guest_who_reads_no_datagram_holds_a_bounded_backlog_of_them() {
+        let rooms = Rooms::default();
+        let hosting = host(&rooms);
+        let one = guest(&rooms, GUEST).expect("joined");
+
+        rooms.relaying(ROOM, GUEST, one.session);
+
+        let fitting = RELAY_BACKLOG_BYTES_AT_MOST / relayed_weight(0);
+        let taken = (0..fitting)
+            .filter(|_| rooms.relay(ROOM, HOST, hosting.session, GUEST, Vec::new()))
+            .count();
+
+        assert_eq!(taken, fitting);
+        assert!(!rooms.relay(ROOM, HOST, hosting.session, GUEST, Vec::new()));
+        assert_eq!(
+            one.relayed.load(Ordering::Relaxed),
+            RELAY_BACKLOG_BYTES_AT_MOST
+        );
     }
 
     #[test]

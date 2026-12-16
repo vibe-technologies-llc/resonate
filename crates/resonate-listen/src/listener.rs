@@ -127,6 +127,7 @@ impl Listener {
 
         let accompanying = match accompanied_by(&pipewire) {
             Ok(stream) => stream,
+
             Err(error) => {
                 let _ = opened.stop();
                 let _ = pipewire.shutdown();

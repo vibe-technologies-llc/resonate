@@ -197,6 +197,7 @@ impl<S: AsyncRead + Unpin> AsyncRead for Budgeted<S> {
 
         if let Poll::Ready(Ok(())) = polled {
             let read = buffer.filled().len() - before;
+
             if let Err(refused) = self.spending.lock().spend(read) {
                 return Poll::Ready(Err(refused));
             }
@@ -294,6 +295,7 @@ impl Outgoing {
     pub async fn send(&mut self, payload: &[u8]) -> Result<()> {
         match self {
             Self::Quic(stream) => send_frame(stream, payload).await,
+
             Self::Web(sink) => {
                 if payload.len() > LARGEST_FRAME {
                     return Err(Error::Oversized {
@@ -322,6 +324,7 @@ impl Outgoing {
             Self::Quic(stream) => {
                 let _ = stream.finish();
             }
+
             Self::Web(sink) => {
                 let _ = sink.close().await;
             }
@@ -357,17 +360,20 @@ impl Incoming {
         loop {
             match next_message(stream, budget).await? {
                 None => return Ok(None),
+
                 Some((Message::Binary(payload), _)) if payload.len() > most => {
                     return Err(Error::Oversized {
                         length: payload.len(),
                     });
                 }
+
                 Some((Message::Binary(payload), _)) => {
                     let length = payload.len();
                     let held = hold(length).ok_or(Error::NoRoom { length })?;
 
                     return Ok(Some((payload.to_vec(), held)));
                 }
+
                 Some(_) => {}
             }
         }
@@ -387,6 +393,7 @@ impl Incoming {
                     held: Some(held),
                 }));
             }
+
             Self::Web(stream, budget) => (stream, budget),
         };
 
@@ -419,10 +426,12 @@ async fn next_message(
         | Some(Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed)) => {
             Ok(None)
         }
+
         Some(Ok(message)) => {
             let held = budget.taken_by(&message);
             Ok(Some((message, held)))
         }
+
         Some(Err(error)) => Err(budget
             .refused_at()
             .map_or_else(|| Error::web(error), |length| Error::NoRoom { length })),
@@ -433,7 +442,7 @@ async fn next_message(
 mod tests {
     use std::net::SocketAddr;
 
-    use rustls::{RootCertStore, ServerConfig, crypto::ring::default_provider, version::TLS13};
+    use rustls::{RootCertStore, ServerConfig, version::TLS13};
     use rustls_pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt, duplex},
@@ -534,6 +543,7 @@ mod tests {
                 let ended = !matches!(read, Ok(Some(_)));
 
                 heard.push(read);
+
                 if ended {
                     return (heard, accepted.outgoing);
                 }
@@ -544,6 +554,7 @@ mod tests {
 
     async fn settled(what: &str, done: impl Fn() -> bool) {
         let deadline = Instant::now() + SETTLES_WITHIN;
+
         while !done() {
             assert!(Instant::now() < deadline, "{what} never happened");
 
@@ -736,12 +747,13 @@ mod tests {
 
         roots.add(certificate.der().clone()).expect("trusted");
 
-        let mut serving = ServerConfig::builder_with_provider(Arc::new(default_provider()))
-            .with_protocol_versions(&[&TLS13])
-            .expect("TLS 1.3")
-            .with_no_client_auth()
-            .with_single_cert(vec![certificate.der().clone()], key)
-            .expect("a server configuration");
+        let mut serving =
+            ServerConfig::builder_with_provider(Arc::new(crate::quic::ring_provider()))
+                .with_protocol_versions(&[&TLS13])
+                .expect("TLS 1.3")
+                .with_no_client_auth()
+                .with_single_cert(vec![certificate.der().clone()], key)
+                .expect("a server configuration");
 
         serving.alpn_protocols = vec![WEB_ALPN.to_vec()];
         Certified {
@@ -768,6 +780,7 @@ mod tests {
                     let secured = TlsAcceptor::from(config).accept(stream).await.ok()?;
                     accepted(secured, None).await.ok()
                 }
+
                 None => accepted(stream, None).await.ok(),
             }
         });

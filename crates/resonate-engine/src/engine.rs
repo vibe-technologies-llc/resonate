@@ -15,11 +15,14 @@ use resonate_core::{
 use resonate_dsp::Chain;
 use smallvec::SmallVec;
 
-use self::output::{Kept, Output, Retiring};
+use self::{
+    looping::Blending,
+    output::{Kept, Output, Retiring},
+};
 use crate::{
-    Backend, CommandKind, EngineConfig, Error, Event, HeardClock, Opener, OutputPlan, Published,
-    ReplayGainMode, Reply, Request, Result, Seeks, Sleeping, Stepping, StreamDigest, Surveyor,
-    TransportState, Watched,
+    Backend, CommandKind, EngineConfig, Error, Event, HeardClock, Loop, Opener, OutputPlan,
+    Published, ReplayGainMode, Reply, Request, Result, Seeks, Sleeping, Stepping, StreamDigest,
+    Surveyor, TransportState, Watched,
     audition::{Audition, Contested},
     lending::{Block, Decoding, Lost, Returned},
     measure::{Measured, Measuring},
@@ -42,6 +45,7 @@ mod filling;
 mod graph;
 mod in_step;
 mod levels;
+mod looping;
 mod moving;
 mod opening;
 mod output;
@@ -59,7 +63,7 @@ const DOWNSTREAM_RESTARTED_AFTER_QUIET_FOR: Duration = Duration::from_millis(300
 const PUBLISH_TICK: Duration = Duration::from_millis(16);
 const LOOSE_TICK: Duration = Duration::from_millis(200);
 const IDLE_TICK: Duration = Duration::from_millis(100);
-const AT_REST_TICK: Duration = Duration::from_secs(1);
+const AT_REST_TICK: Duration = Duration::from_secs(10);
 const EVENTS_A_PASS_HELD_INLINE: usize = 4;
 
 type Drained = SmallVec<[StreamEvent; EVENTS_A_PASS_HELD_INLINE]>;
@@ -139,6 +143,8 @@ struct Track {
     sampled: Option<Frames>,
     published: Option<usize>,
     ended: bool,
+    looped: Option<Loop>,
+    blending: Option<Blending>,
 }
 
 enum Peak {
@@ -286,7 +292,9 @@ impl Ahead {
                 self.came = Some(came);
                 true
             }
+
             Err(TryRecvError::Empty) => false,
+
             Err(TryRecvError::Disconnected) => {
                 self.lost = true;
                 false
@@ -391,6 +399,8 @@ impl Track {
             sampled: None,
             published: None,
             ended: false,
+            looped: None,
+            blending: None,
         };
 
         track.measure_where_wanted(sources, config);
@@ -418,6 +428,7 @@ impl Track {
         {
             return;
         }
+
         if let Some(measuring) =
             Measuring::start(Arc::clone(sources), self.location.clone(), self.span)
         {
@@ -470,6 +481,7 @@ impl Track {
     fn rewind_carry(&mut self) {
         self.decoded.set_frames(0);
         self.decoded_at = 0;
+        self.blending = None;
     }
 
     fn seek(&mut self, to: Frames) -> Result<Frames> {
@@ -510,6 +522,7 @@ impl Track {
         if self.sampled == Some(packet.at) {
             return;
         }
+
         self.sampled = Some(packet.at);
         self.profile.push(packet);
     }
@@ -615,6 +628,7 @@ pub struct Engine {
     lockstep: Option<Following>,
     nudging: Option<Following>,
     faded_for_a_nudge: bool,
+    held_by_a_party: bool,
     stepping: Stepping,
     auditioning: Option<Auditioning>,
     kin: Option<KinAsking>,
@@ -662,27 +676,35 @@ impl Heard {
         let mut select = Select::new();
 
         select.recv(commands);
+
         if let Some(changes) = self.changes.as_ref() {
             select.recv(changes);
         }
+
         if let Some(surveyed) = self.surveyed.as_ref() {
             select.recv(surveyed);
         }
+
         if let Some(events) = self.events.as_ref() {
             select.recv(events);
         }
+
         if let Some(opened) = self.opened.as_ref() {
             select.recv(opened);
         }
+
         if let Some(ahead) = self.ahead.as_ref() {
             select.recv(ahead);
         }
+
         if let Some(decoded) = self.decoded.as_ref() {
             select.recv(decoded);
         }
+
         if let Some(streamed) = self.streamed.as_ref() {
             select.recv(streamed);
         }
+
         if let Some(kin) = self.kin.as_ref() {
             select.recv(kin);
         }
@@ -809,6 +831,7 @@ impl Engine {
             lockstep: None,
             nudging: None,
             faded_for_a_nudge: false,
+            held_by_a_party: false,
             stepping: Stepping::Alone,
             auditioning: None,
             kin: None,
@@ -843,6 +866,7 @@ impl Engine {
                 self.watch_discard();
                 self.take_what_was_decoded();
                 self.reach_the_boundary();
+                self.reach_the_seams();
                 self.fail_what_waited_for_the_boundary();
                 self.pump();
                 self.open_ahead();
@@ -876,17 +900,26 @@ impl Engine {
 
         self.publish();
         self.tell_what_was_published();
-        if let Some(output) = self.output.as_mut() {
-            output.close();
+        self.retire_the_output();
+
+        while self.retiring.is_some() {
+            self.finish_fading();
+
+            if self.retiring.is_some() {
+                thread::sleep(SHORTEST_TICK);
+            }
         }
-        self.close_what_was_retiring();
+
         self.close_what_was_kept();
+
         if let Some(streaming) = self.streaming.as_mut() {
             streaming.stop();
         }
+
         if let Some(surveying) = self.surveying.as_mut() {
             surveying.stop();
         }
+
         if let Err(error) = self.backend.shutdown() {
             tracing::warn!(%error, "the sink backend did not shut down cleanly");
         }
@@ -924,6 +957,7 @@ impl Engine {
         let Some(kinship) = self.config.kinship.kinship() else {
             return;
         };
+
         if let Some(ask) = self.queue.kin_wanted() {
             self.kin = ask.sent_to(kinship);
         }
@@ -936,6 +970,7 @@ impl Engine {
         let landed = match asking.landed.try_recv() {
             Ok(landed) => landed,
             Err(TryRecvError::Empty) => return,
+
             Err(TryRecvError::Disconnected) => {
                 self.kin = None;
                 return;
@@ -949,6 +984,7 @@ impl Engine {
             self.queue.owe_the_kin_again();
             return;
         }
+
         if let Some(revision) = respread_at {
             self.queue.respread_unless_moved_since(revision);
         }
@@ -1027,6 +1063,7 @@ const DIGEST_STEP_AT_MOST: usize = 30;
 fn digest_is_due(published: Option<usize>, points: usize) -> bool {
     match published {
         None => true,
+
         Some(published) => {
             let step = (published / DIGEST_GROWTH_DIVISOR).clamp(1, DIGEST_STEP_AT_MOST);
             points >= published + step

@@ -280,6 +280,7 @@ impl Catalog {
         for group in groups {
             held.groups.insert(group.map_err(read_error)?);
         }
+
         held.groups.remove("");
         held.releases.remove("");
         held.albums.remove("");
@@ -319,7 +320,7 @@ impl Catalog {
             .map_err(read_error)
     }
 
-    fn group_is_read(connection: &Connection, group: &str) -> Result<bool> {
+    pub(crate) fn group_is_read(connection: &Connection, group: &str) -> Result<bool> {
         connection
             .query_row(GROUP_IS_READ, [group], |row| row.get(0))
             .map_err(read_error)
@@ -391,10 +392,12 @@ impl Catalog {
 
         for release in Self::releases_kept(&connection, &artist, &held)? {
             let songs = Self::songs_of_the_group(&connection, &release.group)?;
+
             for song in Self::songs_left_by(&connection, &held, songs)? {
                 let new_recording =
                     song.recording.is_empty() || seen_recordings.insert(song.recording.clone());
                 let new_title = seen_titles.insert(folded_letters(song.title.trim()));
+
                 if new_recording && new_title {
                     offered.push(song);
                 }
@@ -451,6 +454,7 @@ impl Catalog {
                      VALUES (?1, ?2, ?3, ?4, ?5)",
                 )
                 .map_err(write_error)?;
+
             for release in releases.iter().filter(|release| worth_keeping(release)) {
                 kept += insert
                     .execute(params![
@@ -463,6 +467,7 @@ impl Catalog {
                     .map_err(write_error)?;
             }
         }
+
         transaction
             .execute(
                 "INSERT INTO artist_discographies (artist, read_at) VALUES (?1, unixepoch())
@@ -495,6 +500,7 @@ impl Catalog {
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 )
                 .map_err(write_error)?;
+
             for song in songs_of(pressing) {
                 kept += insert
                     .execute(params![
@@ -514,6 +520,7 @@ impl Catalog {
                     .map_err(write_error)?;
             }
         }
+
         transaction
             .execute(
                 "INSERT INTO groups_read (release_group, read_at) VALUES (?1, unixepoch())
@@ -550,6 +557,7 @@ impl Catalog {
                 })
                 .optional()
                 .map_err(read_error)?;
+
             if let Ok(group) = Mbid::new(&release.group) {
                 due.push((group, pressing.and_then(|id| Mbid::new(&id).ok())));
             }
@@ -558,7 +566,7 @@ impl Catalog {
         Ok(due)
     }
 
-    fn keep_unheld_cover(&self, group: &Mbid, art: Option<&CoverArt>) -> Result<()> {
+    pub(crate) fn keep_unheld_cover(&self, group: &Mbid, art: Option<&CoverArt>) -> Result<()> {
         self.0
             .lock()
             .execute(
@@ -631,7 +639,7 @@ fn learned_discography(
     Ok(catalog.keep_discography(&artist, &releases)? > 0)
 }
 
-fn learned_group(
+pub(crate) fn learned_group(
     catalog: &Catalog,
     group: &str,
     mut asked: impl FnMut(&Mbid) -> resonate_library::Result<Vec<Release>>,

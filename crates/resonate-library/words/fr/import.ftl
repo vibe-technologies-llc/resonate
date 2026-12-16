@@ -1,2 +1,2 @@
-source-gone = n’y est plus.
-unreadable = ne pouvait pas être lu
+source-gone = n’existe plus
+unreadable = n’a pas pu être lu

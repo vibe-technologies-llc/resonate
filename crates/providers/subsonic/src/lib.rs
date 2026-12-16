@@ -198,6 +198,7 @@ fn weighed(
     if let Some(song) = by_recording {
         return Some(song.clone());
     }
+
     for song in songs {
         choosing.weigh(identity, &song.listed(), song.clone());
     }
@@ -301,6 +302,7 @@ impl Subsonic {
                 retried += 1;
                 continue;
             }
+
             return Err(Error::Refused {
                 provider: self.source.clone(),
                 op,
@@ -348,6 +350,7 @@ impl Subsonic {
                     "the Subsonic server could not be reached"
                 );
             }
+
             None => {
                 tracing::debug!(
                     ?op,
@@ -455,6 +458,7 @@ impl Subsonic {
                 let song = self.song(id)?;
                 Ok(song.cover.unwrap_or(song.id))
             }
+
             Named::Album(id) | Named::Artist(id) => Ok(id.clone()),
             Named::Mix(_) => Err(not_offered(&self.source, ProviderOp::Cover)),
         }
@@ -490,11 +494,13 @@ impl Subsonic {
         match named {
             Named::Song(id) => Ok(vec![self.song(id)?]),
             Named::Album(id) => Ok(self.album(id)?.songs),
+
             Named::Artist(id) => {
                 let albums = self.artist(id)?.albums;
 
                 songs_of_an_artist(&self.source, albums, cancelled, |album| self.album(album))
             }
+
             Named::Mix(_) => Err(not_offered(&self.source, ProviderOp::Browse)),
         }
     }
@@ -560,10 +566,12 @@ impl Subsonic {
                 if let Some(song) = weighed(identity, &songs, &mut choosing) {
                     return Ok(Some(song));
                 }
+
                 if songs.len() < SONGS_A_PAGE {
                     break;
                 }
             }
+
             if choosing.holds_a_coded_listing() {
                 break;
             }
@@ -644,6 +652,7 @@ impl Subsonic {
             {
                 return self.downloaded(url, None);
             }
+
             called => called?,
         };
 
@@ -664,6 +673,7 @@ impl Subsonic {
                     None => return self.downloaded(url, None),
                 }
             }
+
             None => Ranged::continuing(agent, url.to_owned(), response, resumed_after),
         };
         Ok(Reopened::Reading(ranged.into_resumed()))
@@ -834,6 +844,7 @@ mod tests {
             (0..1000).map(|_| Subsonic::salt()).collect();
 
         assert_eq!(salts.len(), 1000);
+
         for salt in &salts {
             assert_eq!(salt.len(), 32);
             assert!(salt.bytes().all(|byte| byte.is_ascii_hexdigit()));

@@ -135,6 +135,7 @@ impl KeyAtATime {
         if !io::stdin().is_terminal() {
             return None;
         }
+
         crossterm::terminal::enable_raw_mode().ok()?;
         RAW.store(true, std::sync::atomic::Ordering::Release);
         restore_the_terminal_on_a_panic();
@@ -269,6 +270,7 @@ pub fn lines() -> Receiver<Pressed> {
     listening(|send| {
         for line in io::stdin().lock().lines() {
             let Ok(line) = line else { break };
+
             if send.send(read_as_typed(&line)).is_err() {
                 break;
             }
@@ -281,6 +283,7 @@ pub fn typed_lines() -> Receiver<String> {
     listening(|send| {
         for line in io::stdin().lock().lines() {
             let Ok(line) = line else { break };
+
             if send.send(line).is_err() {
                 break;
             }
@@ -326,6 +329,7 @@ fn stdin_chunks(mut feed: impl FnMut(&[u8]) -> bool) {
         };
 
         stdin.consume(taken);
+
         if !kept_going {
             return;
         }
@@ -358,12 +362,14 @@ fn key_events_as_bytes(mut feed: impl FnMut(&[u8]) -> bool) {
         if key.kind == KeyEventKind::Release {
             continue;
         }
+
         if is_an_interrupt(&key) {
             crate::signals::interrupted();
             continue;
         }
 
         let bytes = bytes_of(&key);
+
         if !bytes.is_empty() && !feed(&bytes) {
             return;
         }
@@ -407,14 +413,17 @@ impl Struck {
                 self.escaping = Some(Escaping::ControlSequence);
                 return None;
             }
+
             Some(Escaping::Escaped) if byte == SINGLE_SHIFT => {
                 self.escaping = Some(Escaping::SingleShift);
                 return None;
             }
+
             Some(Escaping::ControlSequence) if !FINAL_BYTES.contains(&byte) => {
                 self.escaping = Some(Escaping::ControlSequence);
                 return None;
             }
+
             Some(Escaping::ControlSequence | Escaping::SingleShift) => return None,
             Some(Escaping::Escaped) | None => {}
         }
@@ -463,17 +472,21 @@ impl Keyed {
                 self.escaping = Some(Escaping::ControlSequence);
                 return Vec::new();
             }
+
             Some(Escaping::Escaped) if byte == SINGLE_SHIFT => {
                 self.escaping = Some(Escaping::SingleShift);
                 return Vec::new();
             }
+
             Some(Escaping::ControlSequence) if !FINAL_BYTES.contains(&byte) => {
                 self.escaping = Some(Escaping::ControlSequence);
                 return Vec::new();
             }
+
             Some(Escaping::ControlSequence | Escaping::SingleShift) => {
                 return arrowed(byte).map(Pressed::Acted).into_iter().collect();
             }
+
             Some(Escaping::Escaped) | None => {}
         }
 
@@ -496,6 +509,7 @@ impl Keyed {
                         read_as_typed(line.trim_start_matches(char::from(TYPED))),
                     ]
                 }
+
                 RUBOUT | BACKSPACE => {
                     typed.pop();
                     if typed.is_empty() {
@@ -505,10 +519,12 @@ impl Keyed {
                         vec![Pressed::Typing(typed.clone())]
                     }
                 }
+
                 printable if printable.is_ascii_graphic() || printable == b' ' => {
                     typed.push(char::from(printable));
                     vec![Pressed::Typing(typed.clone())]
                 }
+
                 _ => Vec::new(),
             };
         }
@@ -523,9 +539,11 @@ impl Keyed {
         match byte {
             b' ' | b'\r' | b'\n' => vec![Pressed::Acted(Action::Toggle)],
             b'=' => vec![Pressed::Acted(Action::VolumeBy(VOLUME_STEP))],
+
             printable if printable.is_ascii_graphic() => {
                 vec![read_as_typed(&char::from(printable).to_string())]
             }
+
             _ => Vec::new(),
         }
     }

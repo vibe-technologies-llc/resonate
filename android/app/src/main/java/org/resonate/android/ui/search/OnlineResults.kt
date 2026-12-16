@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.resonate.android.Bidi
 import org.resonate.android.LinkedPlaylistWords
 import org.resonate.android.R
 import org.resonate.android.Words
@@ -95,6 +96,37 @@ class OnlineScroll {
         get() = current?.isScrollInProgress == true
 }
 
+data class OnlineResultsState(
+    val trail: OnlineTrail,
+    val shown: OnlineShown,
+    val online: Boolean,
+    val following: Set<String>,
+    val profileService: String?,
+    val playlistService: String?,
+)
+
+interface OnlineResultsPresses {
+    fun back(): Boolean
+
+    fun turnOnline()
+
+    fun followProfile(link: String, keptInStep: Boolean)
+
+    fun retryOnline()
+
+    fun open(view: OnlineView)
+
+    fun more()
+
+    fun saveAll(songs: List<SearchSong>)
+
+    fun pressSong(song: SearchSong)
+
+    fun import(name: String, songs: List<SearchSong>)
+
+    fun importLinked(link: String, name: String, songs: List<SearchSong>, keptInStep: Boolean)
+}
+
 @Composable
 fun OnlineResults(
     model: SearchViewModel,
@@ -108,37 +140,92 @@ fun OnlineResults(
     val following by model.followingProfiles.collectAsStateWithLifecycle()
     val sheets = LocalSheets.current
     val words = words()
+    val link = (trail.top as? OnlineView.Link)?.text
+    val profileService = remember(link) { link?.let(::profileLinkService) }
+    val linkedSongs = ((shown as? OnlineShown.Ready)?.answer as? OnlineAnswer.Link)?.songs
+    val importLink = link?.takeIf { !linkedSongs.isNullOrEmpty() }
+    val playlistService = remember(importLink) { importLink?.let(::playlistLinkService) }
+    val presses = remember(model, sheets, words, act) {
+        object : OnlineResultsPresses {
+            override fun back() = model.back()
+
+            override fun turnOnline() = model.turnOnline()
+
+            override fun followProfile(link: String, keptInStep: Boolean) =
+                model.followProfile(link, keptInStep)
+
+            override fun retryOnline() = model.retryOnline()
+
+            override fun open(view: OnlineView) = model.open(view)
+
+            override fun more() = model.more()
+
+            override fun saveAll(songs: List<SearchSong>) = model.saveAll(songs)
+
+            override fun pressSong(song: SearchSong) = act(song)
+
+            override fun import(name: String, songs: List<SearchSong>) {
+                sheets.name(words.string(R.string.online_import_title), name) {
+                    model.import(it, songs)
+                }
+            }
+
+            override fun importLinked(link: String, name: String, songs: List<SearchSong>, keptInStep: Boolean) {
+                sheets.name(LinkedPlaylistWords.naming(words, keptInStep), name) {
+                    model.importLinked(link, it, songs, keptInStep)
+                }
+            }
+        }
+    }
+    OnlineResults(
+        OnlineResultsState(trail, shown, online, following, profileService, playlistService),
+        presses,
+        scroll,
+        padding,
+        downloadCard = { DownloadCard(model.downloads) },
+    )
+}
+
+@Composable
+fun OnlineResults(
+    state: OnlineResultsState,
+    presses: OnlineResultsPresses,
+    scroll: OnlineScroll,
+    padding: PaddingValues,
+    downloadCard: @Composable () -> Unit = {},
+) {
+    val trail = state.trail
     val levels = remember { mutableMapOf<List<OnlineView>, LazyListState>() }
     levels.keys.retainAll { place -> trail.views.take(place.size) == place }
     val profileLink = (trail.top as? OnlineView.Link)?.text
-    val profileService = remember(profileLink) { profileLink?.let(::profileLinkService) }
+    val profileService = state.profileService
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         key(trail.views) {
-            val state = levels.getOrPut(trail.views) { LazyListState() }
-            SideEffect { scroll.current = state }
+            val list = levels.getOrPut(trail.views) { LazyListState() }
+            SideEffect { scroll.current = list }
             LazyColumn(
-                state = state,
+                state = list,
                 contentPadding = padding,
                 modifier = Modifier.widthIn(max = ContentWidth).fillMaxSize().testTag("online-results"),
             ) {
-                item(key = "download") { DownloadCard(model.downloads) }
+                item(key = "download") { downloadCard() }
                 val top = trail.top
-                if (trail.nested) item(key = "heading") { Heading(top, model::back) }
-                val current = shown
+                if (trail.nested) item(key = "heading") { Heading(top, presses::back) }
+                val current = state.shown
                 if (profileLink != null && profileService != null) {
-                    if (!online) item(key = "online-off") { OnlineOffCard(model::turnOnline) }
+                    if (!state.online) item(key = "online-off") { OnlineOffCard(presses::turnOnline) }
                     else
                         item(key = "profile") {
                             ProfileCard(
                                 service = profileService,
                                 link = profileLink,
-                                following = profileLink in following,
-                                onFollow = { model.followProfile(profileLink, keptInStep = true) },
-                                onMove = { model.followProfile(profileLink, keptInStep = false) },
+                                following = profileLink in state.following,
+                                onFollow = { presses.followProfile(profileLink, keptInStep = true) },
+                                onMove = { presses.followProfile(profileLink, keptInStep = false) },
                             )
                         }
-                } else if (!online && current !is OnlineShown.Ready) {
-                    item(key = "online-off") { OnlineOffCard(model::turnOnline) }
+                } else if (!state.online && current !is OnlineShown.Ready) {
+                    item(key = "online-off") { OnlineOffCard(presses::turnOnline) }
                 } else when (current) {
                     OnlineShown.Idle -> loading()
                     OnlineShown.Loading -> loading()
@@ -152,7 +239,7 @@ fun OnlineResults(
                                     current.reason
                                         ?: stringResource(R.string.online_unreached_detail),
                                 action = stringResource(R.string.online_try_again),
-                                onAction = model::retryOnline,
+                                onAction = presses::retryOnline,
                             )
                         }
                     is OnlineShown.Ready ->
@@ -160,18 +247,8 @@ fun OnlineResults(
                             top = top,
                             answer = current.answer,
                             loadingMore = current.more,
-                            model = model,
-                            act = act,
-                            import = { name, songs ->
-                                sheets.name(words.string(R.string.online_import_title), name) {
-                                    model.import(it, songs)
-                                }
-                            },
-                            importLinked = { link, name, songs, keptInStep ->
-                                sheets.name(LinkedPlaylistWords.naming(words, keptInStep), name) {
-                                    model.importLinked(link, it, songs, keptInStep)
-                                }
-                            },
+                            presses = presses,
+                            playlistService = state.playlistService,
                         )
                 }
             }
@@ -279,7 +356,7 @@ private fun Heading(view: OnlineView, back: () -> Boolean) {
 private fun editionsDetail(words: Words, view: OnlineView.Editions): String =
     listOf(view.artist, words.string(R.string.online_editions))
         .filter { it.isNotBlank() }
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 private fun releaseDetail(words: Words, release: SearchRelease): String =
     listOfNotNull(
@@ -289,19 +366,17 @@ private fun releaseDetail(words: Words, release: SearchRelease): String =
                 .takeIf { it > 0u }
                 ?.let { words.plural(R.plurals.count_songs, it.toInt(), it.toInt()) },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 private fun albumDetail(album: SearchAlbum): String =
-    listOf(album.artist, album.date.take(4)).filter { it.isNotBlank() }.joinToString(" · ")
+    listOf(album.artist, album.date.take(4)).filter { it.isNotBlank() }.let(Bidi::joined)
 
 private fun LazyListScope.answer(
     top: OnlineView,
     answer: OnlineAnswer,
     loadingMore: Boolean,
-    model: SearchViewModel,
-    act: (SearchSong) -> Unit,
-    import: (String, List<SearchSong>) -> Unit,
-    importLinked: (String, String, List<SearchSong>, Boolean) -> Unit,
+    presses: OnlineResultsPresses,
+    playlistService: String?,
 ) {
     when (answer) {
         is OnlineAnswer.Songs -> {
@@ -320,12 +395,12 @@ private fun LazyListScope.answer(
                     CollectionActions(
                         songs = answer.songs,
                         importable = null,
-                        save = model::saveAll,
-                        import = import,
+                        save = presses::saveAll,
+                        import = presses::import,
                     )
                 }
             }
-            songs(answer.songs, numbered = top is OnlineView.Release, act = act)
+            songs(answer.songs, numbered = top is OnlineView.Release, act = presses::pressSong)
         }
         is OnlineAnswer.Albums -> {
             if (answer.albums.isEmpty()) {
@@ -336,14 +411,14 @@ private fun LazyListScope.answer(
                 )
                 return
             }
-            albums(answer.albums, model)
+            albums(answer.albums, presses::open)
             if (top is OnlineView.Discography && answer.next != null) {
                 item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         if (loadingMore) {
                             LoadingIndicator(Modifier.size(40.dp))
                         } else {
-                            OutlinedButton(onClick = model::more, modifier = Modifier.testTag("more-albums")) {
+                            OutlinedButton(onClick = presses::more, modifier = Modifier.testTag("more-albums")) {
                                 Text(stringResource(R.string.online_more_albums))
                             }
                         }
@@ -360,7 +435,7 @@ private fun LazyListScope.answer(
                 )
                 return
             }
-            artists(answer.artists, model)
+            artists(answer.artists, presses::open)
         }
         is OnlineAnswer.Editions -> {
             if (answer.releases.isEmpty()) {
@@ -371,7 +446,7 @@ private fun LazyListScope.answer(
                 )
                 return
             }
-            releases(answer.releases, model)
+            releases(answer.releases, presses::open)
         }
         is OnlineAnswer.Link -> {
             if (answer.songs.isEmpty() && answer.releases.isEmpty() && answer.artists.isEmpty()) {
@@ -412,26 +487,27 @@ private fun LazyListScope.answer(
                             answer.name.ifBlank {
                                 stringResource(R.string.online_imported_playlist)
                             },
-                        save = model::saveAll,
-                        import = import,
+                        save = presses::saveAll,
+                        import = presses::import,
                         link = (top as? OnlineView.Link)?.text,
-                        importLinked = importLinked,
+                        service = playlistService,
+                        importLinked = presses::importLinked,
                     )
                 }
                 item(key = "link-songs") { SectionHeader(stringResource(R.string.search_songs)) }
-                songs(answer.songs, numbered = false, act = act)
+                songs(answer.songs, numbered = false, act = presses::pressSong)
             }
             if (answer.releases.isNotEmpty()) {
                 item(key = "link-releases") {
                     SectionHeader(stringResource(R.string.online_editions))
                 }
-                releases(answer.releases, model)
+                releases(answer.releases, presses::open)
             }
             if (answer.artists.isNotEmpty()) {
                 item(key = "link-artists") {
                     SectionHeader(stringResource(R.string.search_artists))
                 }
-                artists(answer.artists, model)
+                artists(answer.artists, presses::open)
             }
         }
     }
@@ -463,39 +539,39 @@ private fun LazyListScope.songs(songs: List<SearchSong>, numbered: Boolean, act:
     }
 }
 
-private fun LazyListScope.albums(albums: List<SearchAlbum>, model: SearchViewModel) {
+private fun LazyListScope.albums(albums: List<SearchAlbum>, open: (OnlineView) -> Unit) {
     items(albums, key = { "album-${it.id}" }) { album ->
         OnlineCollectionRow(
             title = album.title,
             detail = albumDetail(album),
             icon = Icons.Rounded.Album,
-            onClick = { model.open(OnlineView.Editions(album.id, album.title, album.artist)) },
+            onClick = { open(OnlineView.Editions(album.id, album.title, album.artist)) },
             modifier = Modifier.testTag("online-album"),
         )
     }
 }
 
-private fun LazyListScope.artists(artists: List<SearchArtist>, model: SearchViewModel) {
+private fun LazyListScope.artists(artists: List<SearchArtist>, open: (OnlineView) -> Unit) {
     items(artists, key = { "artist-${it.id}" }) { artist ->
         OnlineCollectionRow(
             title = artist.name,
             detail = artist.kind,
             icon = Icons.Rounded.Person,
             round = true,
-            onClick = { model.open(OnlineView.Discography(artist.id, artist.name)) },
+            onClick = { open(OnlineView.Discography(artist.id, artist.name)) },
             modifier = Modifier.testTag("online-artist"),
         )
     }
 }
 
-private fun LazyListScope.releases(releases: List<SearchRelease>, model: SearchViewModel) {
+private fun LazyListScope.releases(releases: List<SearchRelease>, open: (OnlineView) -> Unit) {
     items(releases, key = { "release-${it.id}" }) { release ->
         val detail = releaseDetail(words(), release)
         OnlineCollectionRow(
             title = release.title,
             detail = detail,
             icon = Icons.Rounded.Album,
-            onClick = { model.open(OnlineView.Release(release.id, release.title, detail)) },
+            onClick = { open(OnlineView.Release(release.id, release.title, detail)) },
             modifier = Modifier.testTag("online-release"),
         )
     }
@@ -508,9 +584,9 @@ private fun CollectionActions(
     save: (List<SearchSong>) -> Unit,
     import: (String, List<SearchSong>) -> Unit,
     link: String? = null,
+    service: String? = null,
     importLinked: (String, String, List<SearchSong>, Boolean) -> Unit = { _, _, _, _ -> },
 ) {
-    val service = remember(link) { link?.let(::playlistLinkService) }
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -552,7 +628,12 @@ private fun CollectionActions(
 private const val ONLINE_SONGS_SHOWN = 5
 private const val ONLINE_SHELF_SHOWN = 3
 
-fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (SearchSong) -> Unit) {
+fun LazyListScope.onlineTop(
+    top: OnlineTop,
+    onRetry: () -> Unit,
+    onOpen: (OnlineView) -> Unit,
+    act: (SearchSong) -> Unit,
+) {
     item(key = "online-header") { SectionHeader(stringResource(R.string.search_online)) }
     val sections = listOf(top.songs, top.albums, top.artists)
     if (sections.all { it is OnlineSection.Failed }) {
@@ -565,7 +646,7 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                     Text(reason ?: stringResource(R.string.online_unreached_detail))
                 },
                 trailingContent = {
-                    TextButton(onClick = model::retryOnline) {
+                    TextButton(onClick = onRetry) {
                         Text(stringResource(R.string.online_try_again))
                     }
                 },
@@ -585,7 +666,7 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                 action =
                     if (songs.size > ONLINE_SONGS_SHOWN) stringResource(R.string.search_see_all)
                     else null,
-                onAction = { model.open(OnlineView.Found(OnlineKind.SONGS)) },
+                onAction = { onOpen(OnlineView.Found(OnlineKind.SONGS)) },
             )
         }
         songs(songs.take(ONLINE_SONGS_SHOWN), numbered = false, act = act)
@@ -597,10 +678,10 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                 action =
                     if (albums.size > ONLINE_SHELF_SHOWN) stringResource(R.string.search_see_all)
                     else null,
-                onAction = { model.open(OnlineView.Found(OnlineKind.ALBUMS)) },
+                onAction = { onOpen(OnlineView.Found(OnlineKind.ALBUMS)) },
             )
         }
-        albums(albums.take(ONLINE_SHELF_SHOWN), model)
+        albums(albums.take(ONLINE_SHELF_SHOWN), onOpen)
     }
     if (artists.isNotEmpty()) {
         item(key = "online-artists-header") {
@@ -609,10 +690,10 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                 action =
                     if (artists.size > ONLINE_SHELF_SHOWN) stringResource(R.string.search_see_all)
                     else null,
-                onAction = { model.open(OnlineView.Found(OnlineKind.ARTISTS)) },
+                onAction = { onOpen(OnlineView.Found(OnlineKind.ARTISTS)) },
             )
         }
-        artists(artists.take(ONLINE_SHELF_SHOWN), model)
+        artists(artists.take(ONLINE_SHELF_SHOWN), onOpen)
     }
     val awaited =
         listOf(

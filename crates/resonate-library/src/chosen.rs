@@ -104,6 +104,7 @@ pub(crate) fn choose(
 ) -> Result<bool> {
     held(transaction, track)?;
     held(transaction, copy)?;
+
     if copy == track {
         return forget(transaction, track);
     }

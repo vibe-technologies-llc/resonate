@@ -51,6 +51,7 @@ impl Blend {
                 self.wet_for = 0;
                 self.toward_wet = true;
             }
+
             Easing::Returning => self.toward_wet = true,
             Easing::Leaving => self.toward_wet = false,
         }
@@ -74,6 +75,7 @@ impl Blend {
 
     fn mixed(&mut self, dry: &[f64], wet: &mut [f64], channels: usize) {
         let over = self.over.get();
+
         for (dry, wet) in dry
             .chunks_exact(channels)
             .zip(wet.chunks_exact_mut(channels))
@@ -81,13 +83,16 @@ impl Blend {
             match self.wet_for {
                 0 => wet.copy_from_slice(dry),
                 all if all == over => {}
+
                 some => {
                     let weight = some as f64 / over as f64;
+
                     for (dry, wet) in dry.iter().zip(wet.iter_mut()) {
                         *wet = dry + (*wet - dry) * weight;
                     }
                 }
             }
+
             self.wet_for = if self.toward_wet {
                 (self.wet_for + 1).min(over)
             } else {
@@ -282,6 +287,7 @@ impl<const WIDTH: usize> Lanes<WIDTH> {
         for ((sample, history), filter) in leaving.iter_mut().zip(self.histories()).zip(filters) {
             *sample = biquad(*filter, *sample, history);
         }
+
         self.further_behind_in = self.behind_in;
         self.behind_in = entering;
         self.further_behind_out = self.behind_out;
@@ -304,6 +310,7 @@ fn run_staggered<const WIDTH: usize, const SECTIONS: usize>(
             }
         }
     }
+
     *kept = held.map(Lanes::scattered);
 }
 
@@ -411,7 +418,9 @@ impl Piece<'_> {
                 );
             }
         }
+
         cascade(coefficients, state, frames);
+
         if self.channels == WIDTH {
             narrow(frames.as_flattened(), self.made);
         } else {
@@ -419,6 +428,7 @@ impl Piece<'_> {
                 narrow(slot, made.get_mut(self.first_channel..).unwrap_or_default());
             }
         }
+
         self.first_channel += WIDTH;
     }
 }
@@ -493,6 +503,7 @@ impl Equaliser {
         self.coefficients.clear();
 
         let mut first_channel = 0;
+
         for group in Group::splitting(self.channels.get()) {
             for band in bands {
                 self.coefficients
@@ -502,6 +513,7 @@ impl Equaliser {
                         }),
                     );
             }
+
             first_channel += group.width();
         }
     }
@@ -509,6 +521,7 @@ impl Equaliser {
     fn silence_what_is_no_longer_reached(&mut self) {
         let reached = self.bands;
         let mut state = self.state.as_mut_slice();
+
         for group in Group::splitting(self.channels.get()) {
             let Some((kept, rest)) = state.split_at_mut_checked(group.width() * MAX_BANDS) else {
                 return;
@@ -517,6 +530,7 @@ impl Equaliser {
             for section in kept.iter_mut().skip(group.width() * reached) {
                 *section = Section::default();
             }
+
             state = rest;
         }
     }
@@ -580,9 +594,11 @@ impl Processor for Equaliser {
 
         self.profile = Arc::clone(profile);
         self.take_the_profile();
+
         if replaced {
             self.state.fill(Section::default());
         }
+
         self.preamp = self
             .preamp
             .toward(self.profile.preamp().amplitude(), eased_over(self.rate));
@@ -629,23 +645,29 @@ impl Processor for Equaliser {
                     Group::One => {
                         piece.equalise::<{ Group::One.width() }>(ours, kept, block);
                     }
+
                     Group::Two => {
                         piece.equalise::<{ Group::Two.width() }>(ours, kept, block);
                     }
+
                     Group::Four => {
                         piece.equalise::<{ Group::Four.width() }>(ours, kept, block);
                     }
+
                     Group::Six => {
                         piece.equalise::<{ Group::Six.width() }>(ours, kept, block);
                     }
+
                     Group::Eight => {
                         piece.equalise::<{ Group::Eight.width() }>(ours, kept, block);
                     }
                 }
+
                 state = more_kept;
                 widened = more_room;
                 coefficients = theirs;
             }
+
             if !self.blend.is_settled_wet() {
                 let reached = whole * channels;
 
@@ -655,6 +677,7 @@ impl Processor for Equaliser {
                     channels,
                 );
             }
+
             self.preamp = self.preamp.advanced(whole);
         }
 
@@ -730,6 +753,7 @@ mod tests {
             let input = tone(hertz, rate, block * BLOCK, BLOCK);
 
             stage.process(&input, &mut output);
+
             if block >= settling.saturating_sub(4) {
                 highest = output
                     .iter()
@@ -1079,6 +1103,7 @@ mod tests {
             let input = tone(200.0, rate, block * BLOCK, BLOCK);
 
             stage.process(&input, &mut output);
+
             for pair in output.as_chunks::<2>().0.windows(2) {
                 widest_within = widest_within.max((pair[1][0] - pair[0][0]).abs());
             }
@@ -1173,6 +1198,7 @@ mod tests {
 
         stage.process(&tone(1_000.0, rate, 0, BLOCK), &mut output);
         stage.set_equalisation(&profile(vec![loud]));
+
         for _ in 0..8 {
             stage.process(&quiet, &mut output);
         }
@@ -1200,6 +1226,7 @@ mod tests {
         if let Some(slot) = kick.first_mut() {
             *slot = 1.0;
         }
+
         stage.process(&kick, &mut output);
 
         let quiet = vec![0.0_f64; BLOCK * 2];
@@ -1324,6 +1351,7 @@ mod tests {
             if bands_apart(&self.bands, profile.bands()) > BANDS_A_RETUNE_MOVES_AT_MOST {
                 self.histories.fill([0.0; 4]);
             }
+
             self.bands = profile.bands().to_vec();
             self.preamp = self
                 .preamp
@@ -1331,6 +1359,7 @@ mod tests {
             self.coefficients = profile.designed(self.rate).collect();
 
             let reached = self.coefficients.len();
+
             for lane in self.histories.as_chunks_mut::<MAX_BANDS>().0 {
                 for history in lane.iter_mut().skip(reached) {
                     *history = [0.0; 4];
@@ -1353,6 +1382,7 @@ mod tests {
                 let preamp = self.preamp.at(0);
 
                 self.preamp = self.preamp.advanced(1);
+
                 for ((sample, slot), lane) in taken
                     .iter()
                     .zip(made.iter_mut())
@@ -1373,6 +1403,7 @@ mod tests {
                         *history = [carried, behind_in, out, behind_out];
                         carried = out;
                     }
+
                     *slot = carried;
                 }
             }
@@ -1491,6 +1522,7 @@ mod tests {
         for (slot, value) in corrupt.iter_mut().step_by(17).zip(wild.iter().cycle()) {
             *slot = *value;
         }
+
         twins.feed(
             &corrupt,
             corrupt.len(),
@@ -1528,6 +1560,7 @@ mod tests {
             ChannelLayout::Surround71,
             discrete(12),
         ];
+
         for layout in layouts {
             for bands in [1, 2, 3, 5, 10, MAX_BANDS] {
                 for rate in [SampleRate::HZ_44100, SampleRate::HZ_192000] {

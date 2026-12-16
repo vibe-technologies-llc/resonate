@@ -99,6 +99,7 @@ impl Head {
     pub(crate) fn tail_read(self, stood: u64) -> Option<u64> {
         match self.padded {
             Padded::Ogg(_) => Some(0),
+
             Padded::Flac | Padded::Id3 => {
                 let tail = stood.saturating_sub(self.length).min(LEEWAY_PAST_THE_HEAD);
                 (tail > 0).then_some(tail)
@@ -168,7 +169,9 @@ fn ogg_rebuilt(layout: Layout, standing: u64, written: &[u8], room: Room) -> Opt
             let length = usize::try_from(layout.comment).ok()?;
             (comment.len() <= length).then_some(length)?
         }
+
         Room::Generous => comment.len() + usize::try_from(PADDING_LEFT_FOR_THE_NEXT_EDIT).ok()?,
+
         Room::Blocks(block) => {
             let pages = usize::try_from(layout.pages).ok()?;
             (1..=MOST_BLOCKS_INSERTED).find_map(|blocks| {
@@ -219,9 +222,11 @@ fn flac_metadata_end<S: Read + Seek + ?Sized>(source: &mut S) -> Option<u64> {
     let mut at = past_id3(source)?;
 
     source.seek(std::io::SeekFrom::Start(at)).ok()?;
+
     if read_exact::<4, S>(source)? != FLAC_MAGIC {
         return None;
     }
+
     at += FLAC_MAGIC.len() as u64;
 
     for _ in 0..MOST_BLOCKS {
@@ -229,9 +234,11 @@ fn flac_metadata_end<S: Read + Seek + ?Sized>(source: &mut S) -> Option<u64> {
         let length = block_length(header);
 
         at = at.checked_add(BLOCK_HEADER_BYTES + length)?;
+
         if header[0] & LAST_BLOCK != 0 {
             return Some(at);
         }
+
         source.seek(std::io::SeekFrom::Start(at)).ok()?;
     }
     None
@@ -280,14 +287,18 @@ fn flac_blocks(written: &[u8]) -> Option<FlacBlocks<'_>> {
         if header[0] & BLOCK_KIND != PADDING {
             kept.push(block);
         }
+
         at = end;
+
         if header[0] & LAST_BLOCK != 0 {
             break;
         }
+
         if kept.len() > MOST_BLOCKS {
             return None;
         }
     }
+
     if at != written.len() {
         return None;
     }
@@ -321,6 +332,7 @@ fn flac_absorbed(written: &[u8], length: u64) -> Option<Vec<u8>> {
         });
         absorbed.extend_from_slice(&block[1..]);
     }
+
     if let Some(padding) = padding {
         let [_, high, middle, low] = u32::try_from(padding).ok()?.to_be_bytes();
 
@@ -363,6 +375,7 @@ fn id3_content(written: &[u8]) -> Option<u64> {
         at = at
             .checked_add(header)?
             .checked_add(usize::try_from(size).ok()?)?;
+
         if at > written.len() {
             return None;
         }

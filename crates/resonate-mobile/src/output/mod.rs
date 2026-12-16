@@ -27,7 +27,7 @@ use std::sync::Arc;
 use resonate_codec::Sources;
 use resonate_engine::{EngineConfig, Player};
 
-pub use self::formats::{OutputFormat, OutputMixer, OutputStream};
+pub use self::formats::{OutputFormat, OutputMixer, OutputPath, OutputStream};
 #[cfg(target_os = "android")]
 pub(crate) use self::oboe::Routing;
 #[cfg(target_os = "ios")]

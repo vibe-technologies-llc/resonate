@@ -1,12 +1,15 @@
 mod arranged;
+mod arriving;
 mod asking;
 mod deleting;
 mod detail;
 mod downloading;
 mod enriching;
 mod favours;
+mod feeling;
 mod filing;
 mod found;
+mod fresh;
 mod heard;
 mod holding;
 mod importing;
@@ -48,20 +51,20 @@ use std::{
 use ahash::{AHashMap, AHashSet};
 use crossbeam_channel::{Receiver, bounded};
 use futures_channel::mpsc::UnboundedSender;
-use gpui::{App, Context, Task};
+use gpui::{App, Context, SharedString, Task};
 use resonate_core::{
     AlbumId, ArtistId, Gate, MediaLocation, PlaylistId, ReleaseTrackId, TrackId, WantId,
 };
 use resonate_library::{
     Album, AlbumFound, AlbumMatch, AlbumNotHeld, AlbumOrder, Artist, ArtistDetail, ArtistFound,
-    ArtistOrder, ArtistTotals, CatalogStamp, Day, DeliveryFolder, Direction, EnrichProgress,
-    EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease, Habits, HeldReleaseTrack,
-    HiddenTracks, ImportProgress, ImportSummary, KeepStopped, KeepSummary, KeptList, Layout,
-    Learning, Library, Listen, Mbid, Meant, Measured, Missing, MissingTrack, MostListened,
-    NamedPlaylist, OrganiseProgress, OrganiseSummary, Playlist, PlaylistEntry, PlaylistOrder,
-    PollOptions, PollProgress, PollStats, RecordingMatch, Reference, ReleaseDetail, RetagProgress,
-    RetagSummary, SavedQuery, ScanProgress, Search, SongsAsked, SortOrder, Sought, Statistics,
-    Suggestion, Sung, Track, UnheldRelease, Window,
+    ArtistMatch, ArtistOrder, ArtistTopTrack, ArtistTotals, CatalogStamp, Day, DeliveryFolder,
+    Direction, EnrichProgress, EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease,
+    Habits, HeldReleaseTrack, HiddenTracks, ImportProgress, ImportSummary, KeepStopped,
+    KeepSummary, KeptList, Layout, Learning, Library, Listen, Mbid, Meant, Measured, Missing,
+    MissingTrack, MostListened, NamedPlaylist, NewRelease, OrganiseProgress, OrganiseSummary,
+    Playlist, PlaylistEntry, PlaylistOrder, PollOptions, PollProgress, PollStats, RecordingMatch,
+    Reference, ReleaseDetail, RetagProgress, RetagSummary, SavedQuery, ScanProgress, Search,
+    SongsAsked, SortOrder, Sought, Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
 };
 use resonate_providers::WhyAway;
 
@@ -74,8 +77,10 @@ use self::{
 };
 pub(crate) use self::{
     arranged::{missing_track_rows, queued_rows, unheld_release_rows},
+    arriving::Streamed,
     pictures::{
-        AtSide, Forget, Magnifying, Picture, drawn_within, magnified_of, picture_of, renewed,
+        AtSide, Forget, Magnifying, Picture, drawn_within, magnified_of, picture_bytes, picture_of,
+        renewed,
     },
 };
 pub use self::{
@@ -87,7 +92,7 @@ pub use self::{
 use crate::{
     ResonateApp,
     asking::Underway,
-    downloads::{Arrival, Downloads, Unfinished, WantStanding},
+    downloads::{Arrival, Downloads, Landing, Unfinished, WantStanding},
     format,
     held::Rows,
     keys,
@@ -100,6 +105,9 @@ const PAGE: usize = 2_000;
 const FIRST_READ_THREAD: &str = "resonate-first-read";
 
 const ARTIST_ALBUMS: usize = 500;
+const ARTIST_TOP_TRACKS: usize = 10;
+const SIMILAR_ARTISTS: usize = 8;
+const BIOGRAPHIES_HELD: NonZeroUsize = held(64);
 const LOOK_AHEAD: usize = 200;
 const _: () = assert!(
     LOOK_AHEAD < PAGE,
@@ -110,12 +118,16 @@ const PREVIEWED_AT_MOST: usize = 500;
 const FAVOURITES_AT_MOST: usize = 5_000;
 const MOST_LISTENED: usize = 10;
 const COVERS_HELD: NonZeroUsize = held(512);
-const COVERS_WARMED: usize = 256;
+const COVERS_BUDGET: NonZeroUsize = held(32 * 1024 * 1024);
+const COVERS_WARMED: usize = 36;
 const NAMES_HELD: NonZeroUsize = held(4_096);
 const ALBUMS_HELD: NonZeroUsize = held(256);
+const FEELS_HELD: NonZeroUsize = held(64);
 const PORTRAITS_HELD: NonZeroUsize = held(256);
+const PORTRAITS_BUDGET: NonZeroUsize = held(16 * 1024 * 1024);
 const DECODES_KEPT_FOR_WHAT_IS_SHOWN: usize = 1;
 const RELEASED_COVERS_HELD: NonZeroUsize = held(512);
+const RELEASED_COVERS_BUDGET: NonZeroUsize = held(24 * 1024 * 1024);
 const ANSWERS_HELD: NonZeroUsize = held(128);
 
 const OWED_ASKED_AGAIN_AFTER: Duration = Duration::from_secs(30);
@@ -132,6 +144,7 @@ const ASKED_EVERY: Duration = Duration::from_secs(30 * 60);
 const RETRIES_ASKED_AT_LEAST: Duration = Duration::from_secs(30);
 const UNHEARD_RETRIES_DOUBLE_AT_MOST: u32 = 5;
 const WATCHED_EVERY: Duration = Duration::from_secs(2);
+const WATCHED_EVERY_UNSEEN: Duration = Duration::from_secs(30);
 const ROOTS_LOOKED_AT_EVERY: Duration = Duration::from_secs(1);
 const ROOTS_LOOKED_AT_EVERY_UNSEEN: Duration = Duration::from_secs(60);
 const ROOTS_READ_EVERY: Duration = Duration::from_secs(5);
@@ -202,6 +215,8 @@ struct Browsed {
     release: Option<ReleaseDetail>,
     artist: Option<ArtistDetail>,
     artist_albums: Vec<Album>,
+    artist_top_tracks: Vec<ArtistTopTrack>,
+    similar_artists: Vec<Artist>,
     artist_totals: ArtistTotals,
     album: Option<Album>,
     gone: Option<Selection>,
@@ -263,6 +278,7 @@ struct Standing {
     statistics: Statistics,
     heard: Option<Heard>,
     suggestions: Arc<[Suggestion]>,
+    new_releases: Arc<[NewRelease]>,
     roots: Vec<PathBuf>,
     hidden: HiddenTracks,
 }
@@ -334,12 +350,14 @@ impl WantsRead {
 struct Answer {
     songs: Arc<[RecordingMatch]>,
     albums: Arc<[AlbumMatch]>,
+    artists: Arc<[ArtistMatch]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shown {
     InPart,
     Whole,
+    Refused,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -392,6 +410,7 @@ impl Previewed {
         if held < self.asked || drawn_to + LOOK_AHEAD < held {
             return None;
         }
+
         self.asked = self.asked.saturating_add(PREVIEWED_AT_MOST);
 
         Some((self.query.clone(), self.asked))
@@ -870,7 +889,11 @@ pub struct Consulted {
     pub reference: Option<Arc<dyn Reference>>,
     pub fingerprinters: Arc<Fingerprinters>,
     pub lookups: Gate,
+    pub musicbrainz_itself: Option<Arc<dyn Reference>>,
+    pub tell_of_new: TellsOfNew,
 }
+
+pub type TellsOfNew = Arc<dyn Fn(&[NewRelease]) + Send + Sync>;
 
 struct PageLearning {
     told: UnboundedSender<usize>,
@@ -906,6 +929,7 @@ struct Landed {
     heard: Option<Heard>,
     short_of: Option<ShortOf>,
     offered: Option<Arc<[Suggestion]>>,
+    fresh: Option<Arc<[NewRelease]>>,
     around: Option<AroundTheRows>,
 }
 
@@ -913,6 +937,8 @@ struct Landed {
 pub(crate) struct AroundTheRows {
     pub(crate) artist: Option<ArtistDetail>,
     pub(crate) records: Arc<[Album]>,
+    pub(crate) top_tracks: Arc<[ArtistTopTrack]>,
+    pub(crate) similar: Arc<[Artist]>,
     pub(crate) totals: ArtistTotals,
     pub(crate) sung: Option<Sung>,
     pub(crate) instead: Option<String>,
@@ -937,6 +963,9 @@ struct Pictures {
     portraits: Recent<AtSide<ArtistId>, Option<Picture>>,
     decoding_portraits: Underway<AtSide<ArtistId>>,
     scale: Scale,
+    albums_shown: bool,
+    #[cfg(any(test, feature = "lab"))]
+    warming: bool,
 }
 
 struct Shelf {
@@ -1019,6 +1048,8 @@ struct Detail {
     release_tracks: Arc<[HeldReleaseTrack]>,
     release: Option<ReleaseDetail>,
     album: Option<Album>,
+    biographies: Recent<ArtistId, Option<SharedString>>,
+    asking_biographies: Underway<ArtistId>,
 }
 
 struct Wishes {
@@ -1031,6 +1062,7 @@ struct Delivered {
     downloads: Downloads,
     restored: bool,
     to_file: Option<ToFile>,
+    leaving_up_to: Option<Landing>,
 }
 
 struct Versions {
@@ -1103,6 +1135,7 @@ struct Running {
     _retag: Task<()>,
     _recompress: Task<()>,
     _passed: Task<()>,
+    _arrivals: Task<()>,
 }
 
 pub struct LibraryModel {
@@ -1121,6 +1154,7 @@ pub struct LibraryModel {
     typed_on_the_scope: bool,
     search: Search,
     arrived: Option<Arrival>,
+    streamed: Vec<Streamed>,
     sourcing: Sourcing,
     playing: bool,
     revision: u64,
@@ -1147,12 +1181,14 @@ pub struct LibraryModel {
     wishes: Wishes,
     delivered: Delivered,
     naming: Naming,
+    feeling: feeling::Feeling,
     versions: Versions,
     browse: Browse,
     choices: Choices,
     watchers: Watchers,
     running: Running,
     storage: Storage,
+    fresh: fresh::Fresh,
 }
 
 #[derive(Debug, Default)]
@@ -1162,13 +1198,15 @@ struct Followed {
 }
 
 impl Followed {
-    fn reread(&mut self, now: PollStats) -> Option<Wanted> {
+    fn reread(&mut self, now: PollStats, awaited: bool) -> Option<Wanted> {
         self.since = self.since.saturating_add(1);
-        if now == self.seen || self.since < POLLS_PER_REREAD_WHILE_ASKING {
-            return None;
-        }
 
         let landed = now.kept > self.seen.kept;
+        let waited_for = landed && awaited;
+
+        if now == self.seen || (self.since < POLLS_PER_REREAD_WHILE_ASKING && !waited_for) {
+            return None;
+        }
 
         self.seen = now;
         self.since = 0;
@@ -1211,9 +1249,11 @@ fn keep_refused(error: &resonate_library::Error) -> Notice {
         resonate_library::Error::NoDeliveryFolder => {
             Notice::Trouble(words::models::no_music_folder().to_owned())
         }
+
         resonate_library::Error::KeptWithNoTitle => {
             Notice::Trouble(words::models::no_title_to_keep().to_owned())
         }
+
         error => toast::could_not(words::models::keep_the_song(), error),
     }
 }
@@ -1285,6 +1325,7 @@ impl LibraryModel {
             typed_on_the_scope: false,
             search: Search::default(),
             arrived: None,
+            streamed: Vec::new(),
             sourcing,
             playing: false,
             revision: 0,
@@ -1315,6 +1356,7 @@ impl LibraryModel {
                 heard: None,
                 short_of: None,
                 offered: None,
+                fresh: None,
                 around: None,
             },
             favours: Favours {
@@ -1327,14 +1369,17 @@ impl LibraryModel {
                 written: Vec::new(),
             },
             pictures: Pictures {
-                covers: Recent::new(COVERS_HELD),
+                covers: Recent::with_budget(COVERS_HELD, COVERS_BUDGET),
                 decoding: Underway::decoding(),
-                released_covers: Recent::new(RELEASED_COVERS_HELD),
+                released_covers: Recent::with_budget(RELEASED_COVERS_HELD, RELEASED_COVERS_BUDGET),
                 fetching_covers: Underway::fetching(),
                 magnified: None,
-                portraits: Recent::new(PORTRAITS_HELD),
+                portraits: Recent::with_budget(PORTRAITS_HELD, PORTRAITS_BUDGET),
                 decoding_portraits: Underway::decoding(),
                 scale: Scale::ONE,
+                albums_shown: false,
+                #[cfg(any(test, feature = "lab"))]
+                warming: false,
             },
             shelf: Shelf {
                 playlists: Arc::default(),
@@ -1411,6 +1456,8 @@ impl LibraryModel {
                 release_tracks: Arc::default(),
                 release: None,
                 album: None,
+                biographies: Recent::new(BIOGRAPHIES_HELD),
+                asking_biographies: Underway::fetching(),
             },
             wishes: Wishes {
                 wanting: AHashMap::new(),
@@ -1421,6 +1468,7 @@ impl LibraryModel {
                 downloads: Downloads::default(),
                 restored: false,
                 to_file: None,
+                leaving_up_to: None,
             },
             versions: Versions {
                 chosen: AHashSet::new(),
@@ -1437,6 +1485,7 @@ impl LibraryModel {
                 read_albums: Recent::new(ALBUMS_HELD),
                 read_albums_at: None,
             },
+            feeling: feeling::Feeling::new(),
             browse: Browse {
                 albums: Rows::default(),
                 artists: Rows::default(),
@@ -1487,8 +1536,10 @@ impl LibraryModel {
                 _retag: Task::ready(()),
                 _recompress: Task::ready(()),
                 _passed: Task::ready(()),
+                _arrivals: Task::ready(()),
             },
             storage: Storage::default(),
+            fresh: fresh::Fresh::idle(),
         };
 
         model.reload(cx);
@@ -1498,7 +1549,22 @@ impl LibraryModel {
         model.watch_the_roots(cx);
         model.watch_the_inbox(cx);
         model.keep_the_linked_in_step(cx);
+        model.look_for_new_releases_now_and_then(cx);
         model.keep_what_was_left_queued(cx);
         model
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_reading_catalog(&self) -> bool {
+        self.in_flight.is_some() || !self.versions.read
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_decoding_pictures(&self) -> bool {
+        !self.pictures.decoding.is_idle()
+            || !self.pictures.fetching_covers.is_idle()
+            || !self.pictures.decoding_portraits.is_idle()
+            || matches!(self.pictures.magnified, Some(Magnifying::Reading(_)))
+            || self.pictures.warming
     }
 }

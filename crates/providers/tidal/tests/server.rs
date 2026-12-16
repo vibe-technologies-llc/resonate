@@ -263,6 +263,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering, o
     for (name, value) in &canned.headers {
         written.push_str(&format!("{name}: {value}\r\n"));
     }
+
     written.push_str("\r\n");
 
     let mut stream = reader.into_inner();
@@ -294,9 +295,11 @@ fn segmented() -> Vec<Vec<u8>> {
             segments.push(Vec::new());
             opened = true;
         }
+
         if kind == b"mdat" {
             opened = false;
         }
+
         segments
             .last_mut()
             .expect("a segment")
@@ -391,9 +394,11 @@ fn tidal_server(
             "/auth/token" => granted(),
             "/openapi/tracks" => listed(SLOW_WATER_ISRC),
             path if is_a_text_search(path) => Canned::json(SEARCH_RESULTS),
+
             "/api/tracks/55391743/playbackinfopostpaywall" => {
                 playback(presentation, &dash(&media_at(own), count))
             }
+
             _ => Canned::refused(404, "{}"),
         }
     })
@@ -446,6 +451,7 @@ fn streamed(obtained: Obtained) -> Option<(String, String, Vec<u8>)> {
             reader.read_to_end(&mut bytes).expect("the stream reads");
             Some((key.into_string(), extension.to_string(), bytes))
         }
+
         Obtained::Found(Delivery::File(_)) | Obtained::Nothing => None,
     }
 }
@@ -655,9 +661,11 @@ fn a_search_result_that_does_not_read_is_passed_over_and_the_rest_taken() {
     let fake = Fake::serving(move |asked, _, own| match asked.path.as_str() {
         "/auth/token" => granted(),
         path if is_a_text_search(path) => Canned::json(&odd),
+
         "/api/tracks/55391743/playbackinfopostpaywall" => {
             playback("FULL", &dash(&on_itself(own), segmented().len() - 1))
         }
+
         path => segment(path).map_or_else(
             || Canned::refused(404, "{}"),
             |nth| whole_segment(asked, nth, &[]),
@@ -835,6 +843,7 @@ fn a_segment_that_breaks_off_is_asked_for_again_from_where_it_stopped() {
                 cut_after: Some(half),
                 ..Canned::media(whole)
             },
+
             (Some(range), true, 2) => {
                 let from: usize = range
                     .trim_start_matches("bytes=")
@@ -850,6 +859,7 @@ fn a_segment_that_breaks_off_is_asked_for_again_from_where_it_stopped() {
                     ..Canned::media(&whole[from..])
                 }
             }
+
             _ => Canned::media(whole),
         }
     });
@@ -954,6 +964,7 @@ fn a_session_said_to_last_past_any_clock_is_refused_as_unreadable() {
 fn a_session_that_lapsed_signs_in_again_once() {
     let fake = Fake::serving(|asked, before, _| match asked.path.as_str() {
         "/auth/token" => granted(),
+
         "/openapi/tracks"
             if before
                 .iter()
@@ -966,6 +977,7 @@ fn a_session_that_lapsed_signs_in_again_once() {
                 r#"{"status":401,"subStatus":11002,"userMessage":"expired"}"#,
             )
         }
+
         "/openapi/tracks" => Canned::json(r#"{"data":[]}"#),
         path if is_a_text_search(path) => nothing_searched(),
         _ => Canned::refused(500, "{}"),
@@ -1012,6 +1024,7 @@ fn a_refresh_token_tidal_rotates_is_handed_back_once_and_signed_in_with_from_the
         "/auth/token" => Canned::json(
             r#"{"access_token":"fresh-access","refresh_token":"rotated","expires_in":604800,"user":{"countryCode":"GB"}}"#,
         ),
+
         "/openapi/tracks"
             if before
                 .iter()
@@ -1021,6 +1034,7 @@ fn a_refresh_token_tidal_rotates_is_handed_back_once_and_signed_in_with_from_the
         {
             Canned::refused(401, r#"{"status":401,"subStatus":11002}"#)
         }
+
         "/openapi/tracks" => Canned::json(r#"{"data":[]}"#),
         path if is_a_text_search(path) => nothing_searched(),
         _ => Canned::refused(500, "{}"),
@@ -1142,6 +1156,7 @@ fn never() -> bool {
 fn a_device_sign_in_waits_while_it_is_pending_and_answers_the_refresh_token() {
     let fake = Fake::serving(|asked, before, _| match asked.path.as_str() {
         "/auth/device" => device_code(),
+
         "/auth/token"
             if before
                 .iter()
@@ -1154,6 +1169,7 @@ fn a_device_sign_in_waits_while_it_is_pending_and_answers_the_refresh_token() {
                 r#"{"status":400,"error":"authorization_pending","sub_status":1002}"#,
             )
         }
+
         "/auth/token" => Canned::json(
             r#"{"access_token":"fresh-access","refresh_token":"fresh-refresh","expires_in":604800}"#,
         ),
@@ -1469,6 +1485,7 @@ fn a_hifi_api_track_whose_isrc_is_not_the_wanted_one_is_never_asked_for() {
 fn a_hifi_api_request_held_in_its_queue_is_waited_for() {
     let fake = hifi_server(|asked, before, own| match asked.path.as_str() {
         "/track/" => queued(),
+
         path if path == format!("/playback/requests/{QUEUED}") => {
             let looked = before
                 .iter()
@@ -1480,6 +1497,7 @@ fn a_hifi_api_request_held_in_its_queue_is_waited_for() {
                 whole_track(own)
             }
         }
+
         _ => Canned::refused(404, "{}"),
     });
 
@@ -1606,9 +1624,11 @@ fn hosted_answer(asked: &Asked, own: &str) -> Canned {
     match asked.path.as_str() {
         "/tidal/token" => token(TIDAL_BEARER),
         "/hifi/token" => token(HIFI_BEARER),
+
         "/v1/search/tracks" if asked.authorization.as_deref() == Some(TIDAL_BEARER) => {
             hosted_listing()
         }
+
         "/manifests" if asked.authorization.as_deref() == Some(HIFI_BEARER) => hosted_manifest(own),
         "/manifest/document" => Canned {
             headers: vec![("Content-Type", "application/dash+xml".to_owned())],
@@ -1681,6 +1701,7 @@ fn the_hosted_hifi_service_is_asked_in_this_builds_name_alone_and_each_token_onc
             .all(|asked| asked.origin.is_none() && asked.referer.is_none()),
         "{heard:?}"
     );
+
     for token in ["/tidal/token", "/hifi/token"] {
         assert_eq!(
             heard.iter().filter(|asked| asked.path == token).count(),
@@ -1744,6 +1765,7 @@ fn a_hosted_hifi_answer_redirected_within_its_server_is_followed_with_its_token(
         "/manifests" if !asked.query.starts_with("moved") => {
             Canned::redirecting_to(&format!("?moved=1&{}", asked.query))
         }
+
         _ => hosted_answer(asked, own),
     });
 
@@ -1894,6 +1916,7 @@ fn a_keyed_download_cut_off_part_way_is_asked_of_the_server_again_from_where_it_
                 cut_after: Some(12),
                 ..Canned::media(&served)
             },
+
             ("/file/", Some(range)) => {
                 let from: usize = range
                     .trim_start_matches("bytes=")
@@ -1909,6 +1932,7 @@ fn a_keyed_download_cut_off_part_way_is_asked_of_the_server_again_from_where_it_
                     ..Canned::media(&served[from..])
                 }
             }
+
             _ => Canned::refused(404, "{}"),
         },
     );
@@ -1962,6 +1986,7 @@ fn a_keyed_download_opened_with_what_is_held_is_asked_from_there_and_read_on() {
                     ..Canned::media(&served[from..])
                 }
             }
+
             ("/file/", None) => Canned::media(&served),
             _ => Canned::refused(404, "{}"),
         },
@@ -2190,6 +2215,7 @@ fn a_want_with_no_code_is_searched_by_its_name_and_a_listing_with_a_code_is_aske
             |asked, _, own| match (asked.path.as_str(), asked.query.contains("s=")) {
                 ("/search/", true) => named_listing(),
                 ("/file/", _) => Canned::media(b"fLaC-by-name"),
+
                 _ => {
                     let _ = own;
                     Canned::refused(404, "{}")

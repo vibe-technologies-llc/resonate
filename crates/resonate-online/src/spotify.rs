@@ -46,6 +46,7 @@ pub(crate) fn artist(url: &str) -> Option<&str> {
     if kind.starts_with("intl-") {
         kind = segments.next()?;
     }
+
     if kind != "artist" {
         return None;
     }

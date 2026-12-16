@@ -1,34 +1,37 @@
 nothing-missing = Rien ne manque
-nothing-matches = Rien ne manque d’allumettes
-nothing-short-matches = Aucune trace manquante ou sortie ne correspond à cette recherche.
-whole = Chaque sortie de la bibliothèque est complète.
-look-it-up = Consultez la bibliothèque de Paramètres › Online pour savoir de quoi il s’agit.
-dismiss-release-hint = Retirez cette version de la liste manquante
-bring-back-hint = Répertoriez chaque piste et sortie rejetée d’ici.
-tracks-missing-from-albums = { $tracks ->
-    [one] { $tracks } piste
-   *[other] { $tracks } voies
-} manquant de { $albums ->
-    [one] { $albums } album
-   *[other] { $albums } albums
-}
-releases-by-artists-not-held = { $releases ->
-    [one] { $releases } libération
-   *[other] { $releases } rejets
-} par { $artists ->
-    [one] { $artists } artiste
-   *[other] { $artists } artistes
-} non détenu
-missing = Manque
-bring-back = Ramener { $count } renvoyé
+nothing-matches = Aucun manquant ne correspond
+nothing-short-matches = Aucune piste ni parution manquante ne correspond à cette recherche.
+whole = Chaque parution connue de la bibliothèque est complète.
+look-it-up = Enrichissez la bibliothèque depuis Paramètres › En ligne pour savoir ce qui manque à ses parutions.
+dismiss-release-hint = Retirer cette parution de la liste Manquants
+bring-back-hint = Lister de nouveau chaque piste et parution écartée d’ici
+tracks-missing-from-albums =
+    { $tracks ->
+        [one] { $tracks } piste manquante
+       *[other] { $tracks } pistes manquantes
+    } dans { $albums ->
+        [one] { $albums } album
+       *[other] { $albums } albums
+    }
+releases-by-artists-not-held =
+    { $releases ->
+        [one] { $releases } parution absente
+       *[other] { $releases } parutions absentes
+    } de { $artists ->
+        [one] { $artists } artiste
+       *[other] { $artists } artistes
+    }
+missing = Manquants
+bring-back = Rétablir { $count } écartés
 tracks = Pistes
-releases = Sorties
-missing-from-album = { $count } manquant
-releases-unheld = { $count ->
-    [one] { $count } libération
-   *[other] { $count } rejets
-}
+releases = Parutions
+missing-from-album = { $count } manquantes
+releases-unheld =
+    { $count ->
+        [one] { $count } parution
+       *[other] { $count } parutions
+    }
 disc = Disque { $disc }
-disc-eyebrow = Dénomination commune { $disc }
-tracks-listed-short = { $listed } de { $counted } voies énumérées; type à restreindre au reste
-releases-listed-short = { $listed } des rejets de { $counted } énumérés; type à réduire au reste
+disc-eyebrow = DISQUE { $disc }
+tracks-listed-short = { $listed } pistes listées sur { $counted } ; tapez pour filtrer le reste
+releases-listed-short = { $listed } parutions listées sur { $counted } ; tapez pour filtrer le reste

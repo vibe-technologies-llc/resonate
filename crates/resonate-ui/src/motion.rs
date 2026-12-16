@@ -9,6 +9,8 @@ use gpui::{
     Transformation, Window, px, radians, size,
 };
 
+use crate::settling;
+
 pub(crate) const ARRIVES_OVER: Duration = Duration::from_millis(150);
 
 pub(crate) const FLIPS_OVER: Duration = Duration::from_millis(140);
@@ -17,15 +19,29 @@ pub(crate) const HANDS_OVER: Duration = Duration::from_millis(280);
 
 pub(crate) const HINT_ARRIVES_OVER: Duration = Duration::from_millis(100);
 
+pub(crate) const LEAVES_OVER: Duration = Duration::from_millis(220);
+
 pub(crate) const TURNS_OVER: Duration = Duration::from_millis(900);
 
+pub(crate) const DRIFTS_EVERY: Duration = Duration::from_millis(50);
+
 pub(crate) const LIFT: Pixels = px(4.0);
+
+pub(crate) const STEPS_OVER: Duration = Duration::from_millis(320);
+
+pub(crate) const SLIDES_BY: Pixels = px(28.0);
+
+pub(crate) const SKETCHES_OVER: Duration = Duration::from_millis(1_100);
+
+pub(crate) const STAGGERED_BY: Duration = Duration::from_millis(70);
 
 const POPPED_FROM: f32 = 0.82;
 
 const STARRED_FROM: f32 = 0.6;
 
 const FADED_FROM: f32 = 0.4;
+
+const RESTS_AT: f32 = 0.92;
 
 pub(crate) fn settling(share: f32) -> f32 {
     1.0 - (1.0 - share).powi(3)
@@ -86,7 +102,7 @@ pub(crate) fn lifted_in<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(ARRIVES_OVER).with_easing(settling),
+        Animation::new(ARRIVES_OVER).with_easing(settling::tracked(settling)),
         |arriving, share| arriving.relative().top(LIFT * (1.0 - share)).opacity(share),
     )
 }
@@ -98,7 +114,7 @@ pub(crate) fn risen_in<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(ARRIVES_OVER).with_easing(settling),
+        Animation::new(ARRIVES_OVER).with_easing(settling::tracked(settling)),
         move |arriving, share| {
             arriving
                 .bottom(resting - LIFT * (1.0 - share))
@@ -114,15 +130,87 @@ pub(crate) fn faded_in<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(over).with_easing(settling),
+        Animation::new(over).with_easing(settling::tracked(settling)),
         |arriving, share| arriving.opacity(share),
     )
 }
 
-pub(crate) fn spinning(icon: Svg, key: impl Into<ElementId>) -> AnimationElement<Svg> {
-    icon.with_animation(key, Animation::new(TURNS_OVER).repeat(), |icon, share| {
-        icon.with_transformation(Transformation::rotate(radians(share * TAU)))
+pub(crate) fn slid_in<E: IntoElement + Styled + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+    from: Pixels,
+) -> AnimationElement<E> {
+    element.with_animation(
+        key,
+        Animation::new(STEPS_OVER).with_easing(settling::tracked(settling)),
+        move |arriving, share| {
+            arriving
+                .relative()
+                .left(from * (1.0 - share))
+                .opacity(share)
+        },
+    )
+}
+
+pub(crate) fn waited(place: usize, over: Duration) -> (Duration, impl Fn(f32) -> f32) {
+    let waits = STAGGERED_BY.saturating_mul(u32::try_from(place).unwrap_or(u32::MAX));
+    let whole = waits.saturating_add(over);
+
+    let begins = waits.as_secs_f32() / whole.as_secs_f32().max(f32::EPSILON);
+
+    (whole, move |share: f32| {
+        settling(((share - begins) / (1.0 - begins).max(f32::EPSILON)).clamp(0.0, 1.0))
     })
+}
+
+pub(crate) fn staggered_in<E: IntoElement + Styled + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+    place: usize,
+) -> AnimationElement<E> {
+    let (whole, eased) = waited(place, ARRIVES_OVER);
+
+    element.with_animation(
+        key,
+        Animation::new(whole).with_easing(settling::tracked(eased)),
+        |arriving, share| arriving.relative().top(LIFT * (1.0 - share)).opacity(share),
+    )
+}
+
+pub(crate) fn sketched<E: IntoElement + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+    place: usize,
+    drawn: impl Fn(E, f32) -> E + 'static,
+) -> AnimationElement<E> {
+    let (whole, eased) = waited(place, SKETCHES_OVER);
+
+    element.with_animation(
+        key,
+        Animation::new(whole).with_easing(settling::tracked(eased)),
+        drawn,
+    )
+}
+
+pub(crate) fn faded_out<E: IntoElement + Styled + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+) -> AnimationElement<E> {
+    element.with_animation(
+        key,
+        Animation::new(LEAVES_OVER).with_easing(settling::tracked(smooth)),
+        |leaving, share| leaving.opacity(1.0 - share),
+    )
+}
+
+pub(crate) fn spinning(icon: Svg, key: impl Into<ElementId>) -> AnimationElement<Svg> {
+    icon.with_animation(
+        key,
+        Animation::new(TURNS_OVER)
+            .repeat()
+            .with_easing(settling::tracked_repeating(linear)),
+        |icon, share| icon.with_transformation(Transformation::rotate(radians(share * TAU))),
+    )
 }
 
 pub(crate) fn popped<T: Copy + PartialEq + 'static>(
@@ -133,6 +221,23 @@ pub(crate) fn popped<T: Copy + PartialEq + 'static>(
     flips(icon, id, value, |icon, _, _, share| {
         scaled(icon, between(POPPED_FROM, 1.0, share)).opacity(between(FADED_FROM, 1.0, share))
     })
+}
+
+pub(crate) fn raised(from: bool, to: bool, share: f32) -> f32 {
+    between(RESTS_AT, 1.0, turned(from, to, share))
+}
+
+pub(crate) fn raised_while<E: IntoElement + 'static>(
+    holder: E,
+    id: impl Into<ElementId>,
+    up: bool,
+    drawn: impl FnOnce(E, f32) -> E + 'static,
+) -> Flip<E, bool> {
+    flips(holder, id, up, move |holder, from, to, share| {
+        drawn(holder, raised(from, to, share))
+    })
+    .lasting(HANDS_OVER)
+    .eased_by(smooth)
 }
 
 pub(crate) fn starred(icon: Svg, id: impl Into<ElementId>, favoured: bool) -> Flip<Svg, bool> {
@@ -151,7 +256,7 @@ fn scaled(icon: Svg, by: f32) -> Svg {
     icon.with_transformation(Transformation::scale(size(by, by)))
 }
 
-fn linear(share: f32) -> f32 {
+pub(crate) fn linear(share: f32) -> f32 {
     share
 }
 
@@ -241,6 +346,11 @@ impl<E, T> Flip<E, T> {
         self.easing = easing;
         self
     }
+
+    pub(crate) fn lasting(mut self, over: Duration) -> Self {
+        self.over = over;
+        self
+    }
 }
 
 impl<E: IntoElement + 'static, T: Copy + PartialEq + 'static> Element for Flip<E, T> {
@@ -279,6 +389,7 @@ impl<E: IntoElement + 'static, T: Copy + PartialEq + 'static> Element for Flip<E
             });
 
         if share < 1.0 {
+            settling::motion_running();
             window.request_animation_frame();
         }
 
@@ -350,6 +461,7 @@ impl<K: PartialEq, T> Handover<K, T> {
 
         match self.shown.take() {
             Some((shown, _)) if shown == key => {}
+
             Some((_, before)) => {
                 self.leaving = Some(Leaving {
                     what: before,
@@ -357,9 +469,15 @@ impl<K: PartialEq, T> Handover<K, T> {
                 });
                 self.serial += 1;
             }
+
             None => {}
         }
+
         self.shown = Some((key, what));
+    }
+
+    pub(crate) fn shown(&self) -> Option<&T> {
+        self.shown.as_ref().map(|(_, what)| what)
     }
 
     pub(crate) fn leaving(&self) -> Option<&Leaving<T>> {
@@ -374,6 +492,19 @@ impl<K: PartialEq, T> Handover<K, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_later_place_waits_its_turn_and_every_place_lands_whole() {
+        let (first, first_eased) = waited(0, SKETCHES_OVER);
+        let (third, third_eased) = waited(2, SKETCHES_OVER);
+
+        assert_eq!(first, SKETCHES_OVER);
+        assert_eq!(third, SKETCHES_OVER + STAGGERED_BY * 2);
+        assert!(first_eased(0.1) > 0.0);
+        assert!(third_eased(0.1).abs() < f32::EPSILON);
+        assert!((first_eased(1.0) - 1.0).abs() < f32::EPSILON);
+        assert!((third_eased(1.0) - 1.0).abs() < f32::EPSILON);
+    }
 
     #[test]
     fn the_same_song_drawn_again_hands_nothing_over() {
@@ -504,6 +635,38 @@ mod tests {
 
         assert!((leaving_opacity(0.0) - 1.0).abs() < 1e-6);
         assert!((arriving_opacity(1.0) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_cover_rests_smaller_while_paused_and_stands_whole_while_playing() {
+        assert!((raised(false, false, 1.0) - RESTS_AT).abs() < 1e-6);
+        assert!((raised(true, true, 1.0) - 1.0).abs() < 1e-6);
+
+        let rising = raised(false, true, 0.5);
+        let settling_down = raised(true, false, 0.5);
+
+        assert!(RESTS_AT < rising && rising < 1.0);
+        assert!((rising - settling_down).abs() < 1e-6);
+        assert!((raised(false, true, 1.0) - 1.0).abs() < 1e-6);
+        assert!((raised(true, false, 1.0) - RESTS_AT).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_cover_told_to_keep_still_is_raised_or_rested_at_once() {
+        let now = Instant::now();
+        let mut flipping = Flipping::still(false);
+
+        flipping.moves_to(true, now, HANDS_OVER, true);
+
+        let (from, to, share) = flipping.at(now, HANDS_OVER);
+
+        assert!((raised(from, to, share) - 1.0).abs() < 1e-6);
+
+        flipping.moves_to(false, now, HANDS_OVER, true);
+
+        let (from, to, share) = flipping.at(now, HANDS_OVER);
+
+        assert!((raised(from, to, share) - RESTS_AT).abs() < 1e-6);
     }
 
     #[test]

@@ -3,7 +3,6 @@ package org.resonate.android.ui.settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,13 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -30,17 +30,19 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import java.time.ZoneId
+import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +63,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.LibraryBreakdown
 import org.resonate.android.nativecore.LibraryShare
@@ -76,11 +81,13 @@ import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.Shortcut
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.wrapped.WrappedDeck
@@ -120,6 +127,10 @@ private fun artistSong(entry: ListenedTo, tracks: List<Track>): ULong? =
     (tracks.firstOrNull { it.artist.equals(entry.name, ignoreCase = true) }
             ?: tracks.firstOrNull { it.albumArtist.equals(entry.name, ignoreCase = true) })
         ?.id
+
+fun rankedBy(detail: ListeningDetail?, tracks: List<Track>): Pair<List<Ranked>, List<Ranked>> =
+    detail?.albums.orEmpty().map { Ranked(it, albumSong(it, tracks)) } to
+        detail?.artists.orEmpty().map { Ranked(it, artistSong(it, tracks)) }
 
 class StatisticsViewModel(private val resonate: Resonate) : ViewModel() {
     private val mutableWrapped = MutableStateFlow<WrappedYear?>(null)
@@ -169,10 +180,7 @@ class StatisticsViewModel(private val resonate: Resonate) : ViewModel() {
                     onSuccess = { (totals, detail) ->
                         val tracks = resonate.library.allTracks.value
                         val ranked =
-                            withContext(Dispatchers.Default) {
-                                (detail?.albums.orEmpty().map { Ranked(it, albumSong(it, tracks)) }) to
-                                    detail?.artists.orEmpty().map { Ranked(it, artistSong(it, tracks)) }
-                            }
+                            withContext(Dispatchers.Default) { rankedBy(detail, tracks) }
                         StatisticsState.Ready(
                             Listening(period, totals, detail, ranked.first, ranked.second)
                         )
@@ -213,12 +221,56 @@ private fun LibraryBreakdown.of(kind: BreakdownKind): List<LibraryShare> =
         BreakdownKind.DECADES -> decades
     }
 
+data class StatisticsPageState(
+    val period: Period,
+    val listening: StatisticsState,
+    val breakdown: LibraryBreakdown?,
+    val wrappedYear: Long?,
+    val zone: ZoneId,
+    val locale: Locale,
+)
+
+interface StatisticsPresses {
+    fun open(screen: Screen)
+
+    fun choosePeriod(period: Period)
+
+    fun retryStatistics()
+
+    fun openWrapped()
+
+    fun playSongs(tracks: List<Track>, index: Int)
+
+    fun songMenu(track: Track)
+}
+
+private class ModelStatisticsPresses(
+    private val resonate: Resonate,
+    private val sheets: Sheets,
+    private val navigator: Navigator,
+    private val choose: (Period) -> Unit,
+    private val retry: () -> Unit,
+    private val wrapped: () -> Unit,
+) : StatisticsPresses {
+    override fun open(screen: Screen) = navigator.open(screen)
+
+    override fun choosePeriod(period: Period) = choose(period)
+
+    override fun retryStatistics() = retry()
+
+    override fun openWrapped() = wrapped()
+
+    override fun playSongs(tracks: List<Track>, index: Int) = resonate.playback.play(tracks, index)
+
+    override fun songMenu(track: Track) {
+        sheets.song(track)
+    }
+}
+
 @Composable
 fun StatisticsScreen() {
     val model = resonateViewModel { StatisticsViewModel(it) }
     var period by rememberSaveable { mutableStateOf(Period.ALL_TIME) }
-    var allSongs by rememberSaveable { mutableStateOf(false) }
-    var kind by rememberSaveable { mutableStateOf(BreakdownKind.FORMATS) }
     val state by model.state.collectAsStateWithLifecycle()
     val breakdown by model.breakdown.collectAsStateWithLifecycle()
     val resonate = LocalResonate.current
@@ -228,17 +280,49 @@ fun StatisticsScreen() {
     var deckOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(period) { model.load(period) }
     LaunchedEffect(Unit) { model.readWrapped() }
+    val presses =
+        remember(model, resonate, sheets, navigator) {
+            ModelStatisticsPresses(
+                resonate,
+                sheets,
+                navigator,
+                choose = { period = it },
+                retry = { model.retry(period) },
+                wrapped = { deckOpen = true },
+            )
+        }
+    StatisticsPage(
+        StatisticsPageState(
+            period = period,
+            listening = state,
+            breakdown = breakdown,
+            wrappedYear = wrapped?.year,
+            zone = ZoneId.systemDefault(),
+            locale = LocalLocale.current.platformLocale,
+        ),
+        presses,
+    )
+    val year = wrapped
+    if (deckOpen && year != null) {
+        WrappedDeck(year, onYear = model::readWrapped, onClose = { deckOpen = false })
+    }
+}
+
+@Composable
+fun StatisticsPage(state: StatisticsPageState, presses: StatisticsPresses) {
+    var allSongs by rememberSaveable { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf(BreakdownKind.FORMATS) }
     val words = words()
     Page(stringResource(R.string.stats_title)) { padding ->
         SettingsList(padding, Modifier.testTag("statistics-list")) {
-            item(key = "periods") { Periods(period) { period = it } }
-            wrapped?.let { year ->
+            item(key = "periods") { Periods(state.period, presses::choosePeriod) }
+            state.wrappedYear?.let { year ->
                 item(key = "wrapped") {
                     Shortcut(
                         icon = Icons.Rounded.History,
-                        title = WrappedWords.entry(words, year.year),
+                        title = WrappedWords.entry(words, year),
                         detail = stringResource(R.string.stats_wrapped_detail),
-                        onClick = { deckOpen = true },
+                        onClick = presses::openWrapped,
                         modifier =
                             Modifier.fillMaxWidth()
                                 .padding(horizontal = Sizes.gutter, vertical = 4.dp)
@@ -246,7 +330,7 @@ fun StatisticsScreen() {
                     )
                 }
             }
-            when (val current = state) {
+            when (val current = state.listening) {
                 StatisticsState.Loading -> item(key = "loading") { ListLoading() }
                 is StatisticsState.Failed ->
                     item(key = "failed") {
@@ -255,7 +339,7 @@ fun StatisticsScreen() {
                             stringResource(R.string.stats_unread),
                             detail = current.message,
                             action = stringResource(R.string.stats_try_again),
-                            onAction = { model.retry(period) },
+                            onAction = presses::retryStatistics,
                         )
                     }
                 is StatisticsState.Ready -> {
@@ -264,10 +348,10 @@ fun StatisticsScreen() {
                     item(key = "listening-header") {
                         SectionHeader(stringResource(R.string.stats_listening_header))
                     }
-                    item(key = "listening") { ListeningFigures(listening) }
+                    item(key = "listening") { ListeningFigures(listening, state.zone, state.locale) }
                     val days = listening.detail?.days.orEmpty()
                     if (days.count { it.listenedMs > 0uL } > 1) {
-                        item(key = "days") { DaysChart(daysShown(days, DAYS_DRAWN)) }
+                        item(key = "days") { DaysChart(daysShown(days, DAYS_DRAWN), state.zone, state.locale) }
                     }
                     if (totals.topTracks.isNotEmpty()) {
                         val shown =
@@ -289,8 +373,8 @@ fun StatisticsScreen() {
                         itemsIndexed(shown, key = { _, track -> "top-${track.id}" }) { index, track ->
                             TrackRow(
                                 track = track,
-                                onClick = { resonate.playback.play(totals.topTracks, index) },
-                                onMore = { sheets.song(track) },
+                                onClick = { presses.playSongs(totals.topTracks, index) },
+                                onMore = { presses.songMenu(track) },
                                 modifier = Modifier.testTag("top-song"),
                             )
                         }
@@ -301,7 +385,7 @@ fun StatisticsScreen() {
                         }
                         itemsIndexed(listening.albums, key = { _, it -> "album-${it.entry.key}" }) { _, ranked ->
                             RankedRow(ranked, circle = false) {
-                                navigator.open(
+                                presses.open(
                                     Screen.Album(
                                         ranked.entry.key,
                                         ranked.entry.name,
@@ -318,7 +402,7 @@ fun StatisticsScreen() {
                         }
                         itemsIndexed(listening.artists, key = { _, it -> "artist-${it.entry.key}" }) { _, ranked ->
                             RankedRow(ranked, circle = true) {
-                                navigator.open(Screen.Artist(ranked.entry.name, ranked.artworkSong))
+                                presses.open(Screen.Artist(ranked.entry.name, ranked.artworkSong))
                             }
                         }
                     }
@@ -334,7 +418,7 @@ fun StatisticsScreen() {
                         SectionHeader(stringResource(R.string.stats_library_header))
                     }
                     item(key = "library") { LibraryFigures(totals) }
-                    breakdown?.let { found ->
+                    state.breakdown?.let { found ->
                         item(key = "kinds") { Kinds(kind) { kind = it } }
                         val shares = found.of(kind)
                         val whole = shareWhole(shares, totals.songs)
@@ -350,10 +434,6 @@ fun StatisticsScreen() {
                 }
             }
         }
-    }
-    val year = wrapped
-    if (deckOpen && year != null) {
-        WrappedDeck(year, onYear = model::readWrapped, onClose = { deckOpen = false })
     }
 }
 
@@ -445,7 +525,7 @@ private fun Figures(tiles: List<Pair<String, Figure>>) {
 private fun count(value: ULong, unit: String = "") = Figure(grouped(value), unit)
 
 @Composable
-private fun ListeningFigures(listening: Listening) {
+private fun ListeningFigures(listening: Listening, zone: ZoneId, locale: Locale) {
     val totals = listening.totals
     val words = words()
     Column(
@@ -474,7 +554,7 @@ private fun ListeningFigures(listening: Listening) {
         }
     }
     listening.detail?.firstHeard?.let {
-        Footnote(stringResource(R.string.stats_counting_since, dayLabel(it)))
+        Footnote(stringResource(R.string.stats_counting_since, dayLabel(it, zone, locale)))
     }
 }
 
@@ -496,7 +576,7 @@ private val MAX_DAY_BAR_WIDTH = 24.dp
 private val MAX_DAY_BAR_CORNER = 6.dp
 
 @Composable
-private fun DaysChart(days: List<ListenedOnDay>) {
+private fun DaysChart(days: List<ListenedOnDay>, zone: ZoneId, locale: Locale) {
     val scheme = MaterialTheme.colorScheme
     val most = days.maxOf { it.listenedMs }.coerceAtLeast(1uL)
     val busiest = busiestDay(days)
@@ -509,7 +589,7 @@ private fun DaysChart(days: List<ListenedOnDay>) {
                 R.plurals.stats_days_described_busiest,
                 days.size,
                 days.size,
-                dayLabel(busiest.starts),
+                dayLabel(busiest.starts, zone, locale),
             )
         } else {
             pluralStringResource(R.plurals.stats_days_described, days.size, days.size)
@@ -528,7 +608,7 @@ private fun DaysChart(days: List<ListenedOnDay>) {
                 Text(
                     stringResource(
                         R.string.stats_busiest,
-                        dayLabel(it.starts),
+                        dayLabel(it.starts, zone, locale),
                         listenedLine(words, it.plays, it.listenedMs),
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -559,13 +639,13 @@ private fun DaysChart(days: List<ListenedOnDay>) {
             Spacer(Modifier.height(8.dp))
             Row {
                 Text(
-                    dayLabel(days.first().starts),
+                    dayLabel(days.first().starts, zone, locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    dayLabel(days.last().starts),
+                    dayLabel(days.last().starts, zone, locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant,
                 )
@@ -596,7 +676,7 @@ private fun RankedRow(ranked: Ranked, circle: Boolean, onClick: () -> Unit) {
                         entry.by.takeIf { !circle && it.isNotBlank() },
                         listenedLine(words, entry.plays, entry.listenedMs),
                     )
-                    .joinToString(" · "),
+                    .let(Bidi::joined),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

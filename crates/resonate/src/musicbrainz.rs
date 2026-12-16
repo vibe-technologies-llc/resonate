@@ -79,6 +79,7 @@ pub fn kept() -> Option<Arc<Kept>> {
         let path = folder().ok()?.join(KEPT_FILE);
         match Kept::open(&path) {
             Ok(kept) => Some(Arc::new(kept)),
+
             Err(error) => {
                 tracing::warn!(%error, "the kept lookup answers could not be opened");
                 None
@@ -96,6 +97,7 @@ fn held_mirror() -> Option<Arc<Mirror>> {
     }
     match Mirror::open(&path) {
         Ok(mirror) => Some(Arc::new(mirror)),
+
         Err(error) => {
             tracing::warn!(%error, "the copy of MusicBrainz could not be opened");
             None
@@ -137,9 +139,11 @@ pub fn follow(config: &Config, on: bool) {
         if mirrored.held().is_none() {
             mirrored.hold(held_mirror());
         }
+
         if let Ok(folder) = folder() {
             forget_stopped(&folder);
         }
+
         keep_fresh(config);
     } else {
         stop_building();
@@ -172,6 +176,7 @@ fn swept_in(folder: &Path, mirroring: bool) {
 
     let held = match held_for_building(folder) {
         Ok(held) => held,
+
         Err(error) => {
             tracing::debug!(%error, "a build of MusicBrainz is under way, so nothing is swept");
             return;
@@ -181,6 +186,7 @@ fn swept_in(folder: &Path, mirroring: bool) {
     if let Err(error) = swept_beside_the_mirror(folder, &held) {
         tracing::warn!(%error, "what a build of MusicBrainz left could not be swept");
     }
+
     if !mirroring {
         download::forget_downloads(folder);
     }
@@ -191,9 +197,11 @@ pub fn stop_building() {
     if let Some(building) = BUILDING.lock().as_ref() {
         building.cancel();
     }
+
     if let Some(following) = FOLLOWING.lock().as_ref() {
         following.cancel();
     }
+
     stop_this_update();
 }
 
@@ -231,6 +239,7 @@ fn stopped_in(folder: &Path) -> Option<String> {
 fn remember_stopped(folder: &Path, dump: &str) {
     let path = folder.join(STOPPED_FILE);
     let written = fs::create_dir_all(folder).and_then(|()| fs::write(&path, dump));
+
     if let Err(error) = written {
         tracing::warn!(%error, path = %path.display(), "the stopped build could not be remembered");
     }
@@ -322,6 +331,7 @@ fn build_naming(
 
     let archives = match from {
         Some(from) => given(from),
+
         None => {
             let agent = download::agent();
             let latest = download::latest(&agent).map_err(failed)?;
@@ -342,6 +352,7 @@ fn build_naming(
     if from.is_none() {
         download::forget_downloads(&folder);
     }
+
     forget_stopped(&folder);
     landed(config, &mirrored, held_mirror);
     Ok(path)
@@ -376,6 +387,7 @@ pub fn replicate(
 
     match download::newest_packet(&agent, &token) {
         Ok(newest) => replicating.newest_published(newest),
+
         Err(error) => {
             tracing::debug!(%error, "the newest replication packet could not be asked for");
         }
@@ -392,6 +404,7 @@ pub fn replicate(
     .map_err(failed)?;
 
     drop(held);
+
     if done.to != done.from {
         landed(config, &mirrored(config), held_mirror);
     }
@@ -440,6 +453,7 @@ fn still_following(following: &Arc<Building>, config: &Config) -> bool {
     if !following.is_cancelled() && follows_the_changes(config) {
         return true;
     }
+
     let_go_of(&mut current, following);
     false
 }
@@ -467,6 +481,7 @@ pub fn follow_the_changes(config: &Config) {
         .spawn(move || {
             let lookups = metered::for_lookups(&config);
             let mut last: Option<Instant> = None;
+
             while still_following(&following, &config) {
                 let due = last.is_none_or(|last| last.elapsed() >= FOLLOWED_EVERY);
                 let ready = BUILDING.lock().is_none()
@@ -480,22 +495,27 @@ pub fn follow_the_changes(config: &Config) {
                     && let Some(updating) = begun_updating()
                 {
                     last = Some(Instant::now());
+
                     if following.is_cancelled() {
                         *UPDATING.lock() = None;
                         continue;
                     }
                     match updated(&config, &updating) {
                         Ok(done) => told_updated(&done),
+
                         Err(error) if was_cancelled(&error) && following.is_cancelled() => {
                             let_go_of(&mut FOLLOWING.lock(), &following);
                             break;
                         }
+
                         Err(error) => told_unupdated(&error),
                     }
                 }
+
                 thread::sleep(FOLLOWING_LOOKED_AT_EVERY);
             }
         });
+
     if let Err(error) = spawned {
         tracing::debug!(%error, "MusicBrainz's changes could not begin to be followed");
         let_go_of(&mut FOLLOWING.lock(), &held);
@@ -565,9 +585,11 @@ fn unmade_by(error: &Error) -> resonate_ui::UpdateUnmade {
         Error::Musicbrainz(inner) => match **inner {
             Musicbrainz::AlreadyBuilding => UpdateUnmade::Busy,
             Musicbrainz::TokenRefused { .. } => UpdateUnmade::TokenRefused,
+
             Musicbrainz::NoTables { .. } | Musicbrainz::TablesOfAnotherExport { .. } => {
                 UpdateUnmade::NoTables
             }
+
             Musicbrainz::PacketSchema { .. } => UpdateUnmade::NewSchema,
             Musicbrainz::Fetch { .. } | Musicbrainz::Refused { .. } => UpdateUnmade::Unreachable,
             _ => UpdateUnmade::Unapplied,
@@ -581,6 +603,7 @@ fn update_refused(config: &Config) -> Option<resonate_ui::UpdateUnmade> {
     if BUILDING.lock().is_some() {
         return Some(resonate_ui::UpdateUnmade::Busy);
     }
+
     if !current(config).is_on(Switch::Online) {
         return Some(resonate_ui::UpdateUnmade::OnlineOff);
     }
@@ -640,6 +663,7 @@ pub fn build_in_the_background(config: &Config) -> bool {
 
             ended(built, dump.as_deref(), folder().ok().as_deref());
             *BUILDING.lock() = None;
+
             if let Ok(folder) = folder() {
                 swept_in(
                     &folder,
@@ -663,14 +687,17 @@ fn ended(built: Result<PathBuf>, dump: Option<&str>, folder: Option<&Path>) {
             STOP_ASKED.store(false, Ordering::Relaxed);
             tracing::info!(path = %path.display(), "the copy of MusicBrainz is built");
         }
+
         Err(error) if was_cancelled(&error) => {
             if STOP_ASKED.load(Ordering::Relaxed)
                 && let (Some(dump), Some(folder)) = (dump, folder)
             {
                 remember_stopped(folder, dump);
             }
+
             tracing::info!(dump, "building the copy of MusicBrainz was stopped");
         }
+
         Err(error) => {
             STOP_ASKED.store(false, Ordering::Relaxed);
             tracing::warn!(%error, "the copy of MusicBrainz could not be built");
@@ -733,9 +760,11 @@ fn due_for_a_look(
 #[cfg(feature = "ui")]
 pub fn keep_fresh(config: &Config) {
     follow_the_changes(config);
+
     if BUILDING.lock().is_some() {
         return;
     }
+
     sweep_in_the_background(config);
 
     let built = mirrored(config).held().map(|mirror| mirror.made().clone());
@@ -759,17 +788,21 @@ pub fn keep_fresh(config: &Config) {
                     Ok(latest) if !worth_building(&latest, built.as_ref(), stopped.as_deref()) => {
                         return;
                     }
+
                     Ok(_) => {}
+
                     Err(error) => {
                         tracing::debug!(%error, "the newest MusicBrainz export could not be asked for");
                         return;
                     }
                 }
             }
+
             if wanted(&config) {
                 build_in_the_background(&config);
             }
         });
+
     if let Err(error) = spawned {
         tracing::debug!(%error, "the copy of MusicBrainz could not be looked at");
     }
@@ -887,14 +920,17 @@ pub fn run(config: &Config, asked: Asked<'_>) -> Result<()> {
     if replicate {
         return replicated_now(config);
     }
+
     if removing {
         if remove(config)? {
             said!("{}", words::musicbrainz::removed());
         } else {
             said!("{}", words::musicbrainz::none_was_held());
         }
+
         return Ok(());
     }
+
     if build_now {
         let building = Arc::new(Building::default());
         let watched = Arc::clone(&building);
@@ -904,12 +940,14 @@ pub fn run(config: &Config, asked: Asked<'_>) -> Result<()> {
             let telling = scope.spawn(|| {
                 let mut last = Phase::Waiting;
                 let mut written = 0;
+
                 while watched.phase() != Phase::Done && !watched.is_cancelled() {
                     thread::sleep(TOLD_EVERY);
 
                     let phase = watched.phase();
                     let (read, of) = watched.bytes();
                     let documents = watched.documents();
+
                     if phase != last || of > 0 || documents != written {
                         written = documents;
                         tracing::info!(
@@ -944,9 +982,11 @@ pub fn run(config: &Config, asked: Asked<'_>) -> Result<()> {
             }
             .said()
         );
+
         if !config.is_on(Switch::MusicbrainzMirror) {
             said!("{}", words::musicbrainz::mirror_off());
         }
+
         return Ok(());
     }
 
@@ -985,6 +1025,7 @@ pub fn run(config: &Config, asked: Asked<'_>) -> Result<()> {
                 .said()
             );
         }
+
         return Ok(());
     }
 
@@ -1011,9 +1052,11 @@ pub fn run(config: &Config, asked: Asked<'_>) -> Result<()> {
             .said()
         }
     );
+
     if let Some(amended) = mirror.amended_to() {
         said!("{}", amended_said(amended, std::time::SystemTime::now()));
     }
+
     if let Some(kept) = kept() {
         said!(
             "{}",
@@ -1127,9 +1170,11 @@ fn told_of(
             held: holds,
         };
     }
+
     if let Some(standing) = updating {
         return resonate_ui::MirrorTold::Updating(update_standing_of(standing));
     }
+
     if let Some(why) = failed {
         return resonate_ui::MirrorTold::Failed { why, held: holds };
     }
@@ -1167,6 +1212,7 @@ impl resonate_ui::Mirroring for Mirroring {
         if let Ok(folder) = folder() {
             forget_stopped(&folder);
         }
+
         build_in_the_background(&self.config);
     }
 
@@ -1272,6 +1318,7 @@ impl resonate_sync::Consultable for ConsultedHere {
         let taken = self
             .consultation
             .take_kept(&device.to_string(), &answers, mark);
+
         if taken > 0 {
             tracing::debug!(taken, "lookup answers another device kept were taken");
         }
@@ -1330,9 +1377,11 @@ where
             Some(resonate_sync::Consulting::Answered { answer, at }) => {
                 resonate_musicbrainz::Asking::Answered { answer, at }
             }
+
             Some(resonate_sync::Consulting::Unconsulted) => {
                 resonate_musicbrainz::Asking::Unconsulted
             }
+
             Some(resonate_sync::Consulting::Unanswered) | None => {
                 resonate_musicbrainz::Asking::Unanswered
             }
@@ -1347,6 +1396,7 @@ fn device_named(hex: &str) -> Option<resonate_sync::DeviceId> {
     if hex.len() != id.0.len() * 2 {
         return None;
     }
+
     for (at, byte) in id.0.iter_mut().enumerate() {
         *byte = u8::from_str_radix(hex.get(at * 2..at * 2 + 2)?, 16).ok()?;
     }

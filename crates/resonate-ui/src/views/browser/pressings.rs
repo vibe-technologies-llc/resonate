@@ -10,7 +10,7 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{EndsInAnEllipsis, Tone},
+        kit::{EndsInAnEllipsis, Reading as _, Tone},
         root::RootView,
         spoken::Spoken,
     },
@@ -65,6 +65,7 @@ impl RootView {
                     cx,
                 ));
             }
+
             Some(Pressings::Asking) => return pressing_note(waiting),
             Some(Pressings::Unanswered) => return pressing_note(none),
             Some(Pressings::Listed(listed)) => listed,
@@ -88,7 +89,7 @@ impl RootView {
 
             let row = div()
                 .id(("pressing", at))
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_between()
                 .gap_2()
@@ -108,7 +109,7 @@ impl RootView {
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(theme::hover()))),
                     move |this, _, cx| {
-                        this.record = None;
+                        this.close_the_record(cx);
 
                         let taken = chosen.clone();
                         let took = this
@@ -118,12 +119,14 @@ impl RootView {
                         if took {
                             this.let_go_of_the_pressings(cx);
                         }
+
                         cx.notify();
                     },
                     cx,
                 ),
             });
         }
+
         if listed.len() > PRESSINGS_SHOWN {
             column = column.child(pressing_note(&words::browser::and_more(
                 listed.len() - PRESSINGS_SHOWN,
@@ -160,16 +163,20 @@ impl RootView {
             ),
             move |this, _, cx| {
                 if forgetting {
-                    this.record = None;
+                    this.close_the_record(cx);
                     this.library
                         .update(cx, |library, cx| library.forget_the_match(album, cx));
                 } else {
-                    this.record = Some(OpenedRecord::Album {
-                        album,
-                        at,
-                        forgetting: true,
-                    });
+                    this.open_the_record(
+                        OpenedRecord::Album {
+                            album,
+                            at,
+                            forgetting: true,
+                        },
+                        cx,
+                    );
                 }
+
                 cx.notify();
             },
             cx,
@@ -186,9 +193,11 @@ fn pressing_line(pressing: &GroupRelease) -> String {
             .clone()
             .unwrap_or_else(|| words::browser::undated().to_owned()),
     );
+
     if let Some(country) = &pressing.country {
         parts.push(country.clone());
     }
+
     if let Some(tracks) = pressing.track_count {
         parts.push(words::browser::pressing_tracks(tracks));
     }
@@ -199,7 +208,7 @@ fn pressing_note(said: &str) -> Div {
     div()
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::faint()))
-        .child(SharedString::from(said.to_owned()))
+        .child(kit::paragraph(SharedString::from(said.to_owned())))
 }
 
 pub(super) fn pressings(media: &[HeldMedium]) -> Option<String> {

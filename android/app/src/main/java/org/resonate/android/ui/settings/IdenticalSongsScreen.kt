@@ -139,14 +139,45 @@ class IdenticalSongsViewModel(private val resonate: Resonate) : ViewModel() {
     }
 }
 
+data class IdenticalSongsState(
+    val result: IdenticalState,
+    val chosen: Map<ULong, ULong>,
+    val deleting: Boolean,
+    val places: Map<ULong, String>,
+)
+
+interface IdenticalSongsPresses {
+    fun retryIdenticalSongs()
+    fun chooseIdenticalSong(set: IdenticalSongs, track: Track)
+    fun deleteIdenticalCopies()
+}
+
+private class ModelIdenticalSongsPresses(private val model: IdenticalSongsViewModel) : IdenticalSongsPresses {
+    override fun retryIdenticalSongs() = model.find()
+
+    override fun chooseIdenticalSong(set: IdenticalSongs, track: Track) = model.choose(set, track)
+
+    override fun deleteIdenticalCopies() = model.deleteCopies()
+}
+
 @Composable
 fun IdenticalSongsScreen() {
     val model = resonateViewModel { IdenticalSongsViewModel(it) }
-    val state by model.state.collectAsStateWithLifecycle()
+    val result by model.state.collectAsStateWithLifecycle()
     val chosen by model.chosen.collectAsStateWithLifecycle()
     val deleting by model.deleting.collectAsStateWithLifecycle()
+    val places =
+        (result as? IdenticalState.Found)?.sets.orEmpty()
+            .flatMap { listOf(it.kept) + it.copies }
+            .associate { it.id to model.place(it) }
+    IdenticalSongsPage(IdenticalSongsState(result, chosen, deleting, places), ModelIdenticalSongsPresses(model))
+}
+
+@Composable
+fun IdenticalSongsPage(state: IdenticalSongsState, presses: IdenticalSongsPresses) {
+    val (result, chosen, deleting, places) = state
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val found = (state as? IdenticalState.Found)?.sets.orEmpty()
+    val found = (result as? IdenticalState.Found)?.sets.orEmpty()
     val copies = keptAfterChoices(found, chosen).sumOf { it.copies.size }
     val keptWord = stringResource(R.string.identical_kept)
     val deletedWord = stringResource(R.string.identical_deleted)
@@ -167,7 +198,7 @@ fun IdenticalSongsScreen() {
             }
         },
     ) { padding ->
-        when (val shown = state) {
+        when (val shown = result) {
             IdenticalState.Comparing ->
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -179,7 +210,7 @@ fun IdenticalSongsScreen() {
                         stringResource(R.string.identical_failed),
                         detail = shown.text,
                         action = stringResource(R.string.identical_try_again),
-                        onAction = model::find,
+                        onAction = presses::retryIdenticalSongs,
                     )
                 }
             is IdenticalState.Found ->
@@ -203,8 +234,8 @@ fun IdenticalSongsScreen() {
                                 val kept = track.id == keeping
                                 TrackRow(
                                     track,
-                                    onClick = { model.choose(set, track) },
-                                    supporting = model.place(track),
+                                    onClick = { presses.chooseIdenticalSong(set, track) },
+                                    supporting = places.getValue(track.id),
                                     modifier =
                                         Modifier.semantics {
                                             stateDescription = if (kept) keptWord else deletedWord
@@ -240,7 +271,7 @@ fun IdenticalSongsScreen() {
             confirm = pluralStringResource(R.plurals.identical_delete_confirm, copies, copies),
             icon = Icons.Rounded.DeleteOutline,
             destructive = true,
-            onConfirm = model::deleteCopies,
+            onConfirm = presses::deleteIdenticalCopies,
             onDismiss = { confirming = false },
         )
     }

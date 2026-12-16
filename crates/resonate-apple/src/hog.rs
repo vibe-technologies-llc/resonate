@@ -44,11 +44,13 @@ impl<H: Holds> Held<H> {
         if let Some(by) = device.holder()? {
             return Err(Error::Hogged { by });
         }
+
         device.toggle()?;
         match device.holder() {
             Ok(Some(by)) if by == Pid::of_this_process() => Ok(Self { device }),
             Ok(Some(by)) => Err(Error::Hogged { by }),
             Ok(None) => Err(Error::HogUntaken),
+
             Err(error) => {
                 Self::let_go(&device);
                 Err(error)
@@ -68,6 +70,7 @@ impl<H: Holds> Drop for Held<H> {
         match self.device.holder() {
             Ok(Some(by)) if by == Pid::of_this_process() => Self::let_go(&self.device),
             Ok(_) => {}
+
             Err(error) => {
                 tracing::warn!(%error, "who holds the device could not be read, so it may stay held");
             }
@@ -137,6 +140,7 @@ mod tests {
             let mut state = self.0.lock();
 
             state.reads += 1;
+
             if state
                 .reads_refused_from
                 .is_some_and(|from| state.reads >= from)
@@ -150,12 +154,14 @@ mod tests {
             let mut state = self.0.lock();
 
             state.toggles += 1;
+
             if state
                 .toggles_refused_from
                 .is_some_and(|from| state.toggles >= from)
             {
                 return Err(refused(Op::TakeHog));
             }
+
             state.holder = match state.holder {
                 Some(_) => None,
                 None => Some(Pid::of_this_process()),

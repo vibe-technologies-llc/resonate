@@ -193,6 +193,7 @@ pub(crate) fn credit_the_unheld(transaction: &Transaction<'_>) -> Result<()> {
     if now_held.is_empty() {
         return Ok(());
     }
+
     for unheld in now_held {
         let listen = store::queried(transaction, CREDIT_AN_UNHELD, params![unheld], |row| {
             row.get::<_, i64>(0)

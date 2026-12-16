@@ -170,6 +170,7 @@ impl Source {
                 octets[IPV6_PREFIX_BYTES..].fill(0);
                 Self(IpAddr::V6(octets.into()))
             }
+
             canonical => Self(canonical),
         }
     }
@@ -245,6 +246,7 @@ fn kept_to(address: IpAddr, kept: usize) -> IpAddr {
             octets[kept..].fill(0);
             IpAddr::V4(octets.into())
         }
+
         IpAddr::V6(v6) => {
             let mut octets = v6.octets();
 
@@ -317,9 +319,11 @@ impl Guard {
         if ledger.open >= self.allowance.connections {
             return None;
         }
+
         if ledger.accounts.len() >= self.most_addresses && !ledger.accounts.contains_key(&source) {
             ledger.forget_quiet(now);
             ledger.evict_the_least_recently_seen(self.most_addresses);
+
             if ledger.accounts.len() >= self.most_addresses {
                 return None;
             }
@@ -331,6 +335,7 @@ impl Guard {
             .or_insert_with(|| Account::new(now));
 
         account.seen = now;
+
         if !account.flow.has_room(self.allowance.per_address(), now) {
             return None;
         }
@@ -358,6 +363,7 @@ impl Guard {
         if let Some(account) = ledger.accounts.get_mut(&source) {
             account.flow.take();
         }
+
         for (prefix, _) in &prefixes {
             let pooled = ledger
                 .prefixes
@@ -367,6 +373,7 @@ impl Guard {
             pooled.seen = now;
             pooled.flow.take();
         }
+
         ledger.open += 1;
         Some(Arc::new(Admitted {
             guard: Arc::clone(self),
@@ -383,9 +390,11 @@ impl Guard {
         let mut ledger = self.ledger.lock();
 
         ledger.open = ledger.open.saturating_sub(1);
+
         if let Some(account) = ledger.accounts.get_mut(&source) {
             account.flow.give_back();
         }
+
         for prefix in Prefix::around(address) {
             if let Some(pooled) = ledger.prefixes.get_mut(&prefix) {
                 pooled.flow.give_back();
@@ -418,7 +427,9 @@ impl Ledger {
         if evicted == 0 {
             return;
         }
+
         closed.select_nth_unstable_by_key(evicted - 1, |(seen, _)| *seen);
+
         for (_, source) in &closed[..evicted] {
             self.accounts.remove(source);
         }
@@ -444,7 +455,9 @@ impl Ledger {
         if fits(&self.prefixes) {
             return true;
         }
+
         self.forget_quiet_prefixes(now);
+
         if fits(&self.prefixes) {
             return true;
         }
@@ -463,6 +476,7 @@ impl Ledger {
 
         if evicted > 0 {
             closed.select_nth_unstable_by_key(evicted - 1, |(seen, _)| *seen);
+
             for (_, prefix) in &closed[..evicted] {
                 self.prefixes.remove(prefix);
             }
@@ -511,7 +525,9 @@ impl Admitted {
         if !(address_has_room && prefixes_have_room) {
             return false;
         }
+
         account.daily.of(making).spend();
+
         for (prefix, _) in prefixes {
             if let Some(pooled) = ledger.prefixes.get_mut(&prefix) {
                 pooled.seen = now;

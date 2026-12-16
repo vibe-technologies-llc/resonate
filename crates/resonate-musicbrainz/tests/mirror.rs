@@ -133,6 +133,7 @@ fn archived_then<W: Write>(
             .append_data(&mut header, name, body.as_bytes())
             .expect("a file in the archive");
     }
+
     then(&mut builder);
     builder
         .into_inner()
@@ -182,8 +183,10 @@ fn archive_then(
         if !body.is_empty() {
             body.push('\n');
         }
+
         files.push((format!("mbdump/{name}"), body));
     }
+
     archived_then(file, &files, then);
 }
 

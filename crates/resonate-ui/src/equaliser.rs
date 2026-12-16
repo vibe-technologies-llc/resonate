@@ -137,16 +137,21 @@ fn missed_the_room(error: &Missed) -> Notice {
         Missed::Heard(unmeasured) if unmeasured.is_stopped() => {
             Notice::Noted(words::equaliser::measurement_stopped().to_owned())
         }
+
         Missed::Heard(unmeasured) if unmeasured.is_silence() => {
             Notice::Trouble(words::equaliser::nothing_heard().to_owned())
         }
+
         Missed::Heard(unmeasured) if unmeasured.is_lost_in_noise() => {
             Notice::Trouble(words::equaliser::sweep_lost_in_noise().to_owned())
         }
+
         Missed::Heard(unmeasured) if unmeasured.is_a_missing_output() => {
             Notice::Trouble(words::equaliser::no_output_for_the_sweep().to_owned())
         }
+
         Missed::Heard(_) => Notice::Trouble(words::equaliser::sweep_unheard().to_owned()),
+
         Missed::Fitted(error) => {
             toast::eq_could_not(words::equaliser::fit_that_measurement(), error)
         }
@@ -159,9 +164,11 @@ fn caveats(kept: &resonate_eq::Kept) -> String {
     if kept.passed_over > 0 {
         said.push_str(&words::equaliser::lines_passed_over(kept.passed_over));
     }
+
     if kept.approximated > 0 {
         said.push_str(&words::equaliser::rolloffs_approximated(kept.approximated));
     }
+
     if kept.clamped > 0 {
         said.push_str(&words::equaliser::values_clamped(kept.clamped));
     }
@@ -386,6 +393,7 @@ impl EqualiserModel {
         let bound: Vec<Curve> = self.bindings.curves().collect();
 
         self.held.retain(|curve, _| bound.contains(curve));
+
         for curve in bound {
             if self.held.contains_key(&curve) {
                 continue;
@@ -394,9 +402,11 @@ impl EqualiserModel {
                 Ok(Some(profile)) => {
                     self.held.insert(curve, Arc::new(profile));
                 }
+
                 Ok(None) => {
                     tracing::warn!(curve = %curve.spoken(), "a bound curve is not kept, so it plays flat");
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, "a bound curve could not be read, so it plays flat");
                 }
@@ -503,12 +513,14 @@ impl EqualiserModel {
                 self.forget_the_rows();
                 self.step();
             }
+
             return;
         };
 
         if self.shown_curve() == Some(&curve) {
             return;
         }
+
         self.reread(curve);
     }
 
@@ -523,12 +535,14 @@ impl EqualiserModel {
 
         match held.unwrap_or_else(|| curve.read(&self.store)) {
             Ok(Some(profile)) => self.shown = Some((curve, profile)),
+
             Ok(None) => {
                 self.notice = Some(Notice::Trouble(words::equaliser::bound_but_not_kept(
                     curve.spoken(),
                 )));
                 self.shown = None;
             }
+
             Err(error) => {
                 self.shown = None;
                 self.notice = Some(toast::eq_could_not(
@@ -537,6 +551,7 @@ impl EqualiserModel {
                 ));
             }
         }
+
         self.step();
     }
 
@@ -566,8 +581,10 @@ impl EqualiserModel {
         if !self.unsaved {
             return;
         }
+
         self.unsaved = false;
         self._saved = Task::ready(());
+
         if let Some((curve, profile)) = self.shown.as_ref()
             && let Err(error) = curve.keep(&self.store, profile)
         {
@@ -787,6 +804,7 @@ impl EqualiserModel {
         if !self.put(editing.row, band, cx) {
             return false;
         }
+
         self.editing = None;
         true
     }
@@ -800,6 +818,7 @@ impl EqualiserModel {
         if !shape(&mut reshaped) {
             return false;
         }
+
         if !reshaped.lifts_within_the_bound(FITTED_AT) {
             tracing::debug!(
                 lift_db = reshaped.loudest_lift_db(FITTED_AT),
@@ -810,6 +829,7 @@ impl EqualiserModel {
             ))));
             return false;
         }
+
         *profile = reshaped;
         true
     }
@@ -820,6 +840,7 @@ impl EqualiserModel {
                 *slot = band.normalised();
                 true
             }
+
             None => false,
         });
 
@@ -832,6 +853,7 @@ impl EqualiserModel {
 
         let added = self.reshaped(|profile| match profile.push(a_band_at(placed)) {
             Ok(()) => true,
+
             Err(error) => {
                 tracing::debug!(%error, "a band was pressed onto a full curve");
                 full = true;
@@ -842,6 +864,7 @@ impl EqualiserModel {
         if full {
             self.notice = Some(Notice::Trouble(words::equaliser::bands_at_most(MAX_BANDS)));
         }
+
         if !added {
             return None;
         }
@@ -876,6 +899,7 @@ impl EqualiserModel {
         if next == band {
             return false;
         }
+
         self.chosen = Some(row);
         self.put(row, next, cx)
     }
@@ -889,6 +913,7 @@ impl EqualiserModel {
         if q == band.q {
             return false;
         }
+
         self.chosen = Some(row);
         self.put(row, Band { q, ..band }, cx)
     }
@@ -945,6 +970,7 @@ impl EqualiserModel {
         if self.reshaped(|profile| profile.remove(row)) {
             self.chosen = chosen_after_dropping(self.chosen, row);
         }
+
         self.editing = None;
         self.shaping = None;
         self.settle(cx);
@@ -995,6 +1021,7 @@ impl EqualiserModel {
         if self.held.contains_key(&curve) {
             self.held.insert(curve.clone(), Arc::new(profile.clone()));
         }
+
         self.unsaved = true;
 
         let folder = self.store.folder().to_path_buf();
@@ -1009,6 +1036,7 @@ impl EqualiserModel {
 
             let outcome = this.update(cx, |this, cx| {
                 this.unsaved = false;
+
                 if let Err(error) = written {
                     this.notice = Some(toast::eq_could_not(
                         words::equaliser::save_the_curve(),
@@ -1053,6 +1081,7 @@ impl EqualiserModel {
                     this.notice = Some(Notice::Done(format!("{said}{}", caveats(&kept))));
                     cx.notify();
                 }
+
                 Err(error) => {
                     this.notice = Some(toast::eq_could_not(
                         words::equaliser::import_that_profile(),
@@ -1089,6 +1118,7 @@ impl EqualiserModel {
 
             let outcome = this.update(cx, |this, cx| {
                 this.fitting_a_measurement = false;
+
                 match fitted {
                     Ok((name, measured)) => {
                         this.reload();
@@ -1096,6 +1126,7 @@ impl EqualiserModel {
                         this.reread(Curve::Kept(name.clone()));
                         this.notice = Some(Notice::Done(fitted_said(&name, &aimed_at, &measured)));
                     }
+
                     Err(error) => {
                         this.notice = Some(toast::eq_could_not(
                             words::equaliser::fit_that_measurement(),
@@ -1103,6 +1134,7 @@ impl EqualiserModel {
                         ));
                     }
                 }
+
                 cx.notify();
             });
             let _ = outcome;
@@ -1157,6 +1189,7 @@ impl EqualiserModel {
             let outcome = this.update(cx, |this, cx| {
                 this.measuring_the_room = false;
                 this.hearing = None;
+
                 match kept {
                     Ok((name, fitted)) => {
                         this.reload();
@@ -1164,11 +1197,13 @@ impl EqualiserModel {
                         this.reread(Curve::Kept(name.clone()));
                         this.notice = Some(Notice::Done(fit_said(&name, &aimed_at, &fitted)));
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, "the room could not be measured");
                         this.notice = Some(missed_the_room(&error));
                     }
                 }
+
                 cx.notify();
             });
             let _ = outcome;
@@ -1195,6 +1230,7 @@ impl EqualiserModel {
             let outcome = this.update(cx, |this, cx| {
                 this.notice = Some(match written {
                     Ok(()) => Notice::Done(words::equaliser::wrote_out(name.as_str())),
+
                     Err(error) => {
                         toast::eq_could_not(words::equaliser::export_the_profile(), &error)
                     }
@@ -1221,6 +1257,7 @@ impl EqualiserModel {
                     name.as_str(),
                 )));
             }
+
             Err(error) => {
                 self.notice = Some(toast::eq_could_not(
                     words::equaliser::keep_as_a_profile(),
@@ -1228,7 +1265,40 @@ impl EqualiserModel {
                 ));
             }
         }
+
         cx.notify();
+    }
+
+    pub fn kept_apart(
+        &mut self,
+        owner: &NodeName,
+        binding: Option<Binding>,
+        called: &str,
+    ) -> resonate_eq::Result<Option<Binding>> {
+        if binding != Some(Binding::Own) {
+            return Ok(binding);
+        }
+
+        self.save_now();
+
+        let curve = self.store.own(Some(owner.as_str()))?;
+        let name = unused_name(&self.kept, called);
+
+        self.store.keep(&name, &curve)?;
+        self.reload();
+        Ok(Some(Binding::Profile(name)))
+    }
+
+    pub fn worn(&mut self, bindings: Bindings) {
+        if self.bindings == bindings {
+            return;
+        }
+
+        self.save_now();
+        self.bindings = bindings;
+        self.shown = None;
+        self.forget_the_rows();
+        self.gather();
     }
 
     pub fn discard(&mut self, curve: &Curve, cx: &mut Context<Self>) {
@@ -1245,6 +1315,7 @@ impl EqualiserModel {
                     self.shown = None;
                     self.forget_the_rows();
                 }
+
                 self.held.remove(curve);
                 self.reload();
                 self.step();
@@ -1253,6 +1324,7 @@ impl EqualiserModel {
                     Curve::Own(_) => words::equaliser::discarded_the_own_curve().to_owned(),
                 }));
             }
+
             Err(error) => {
                 self.notice = Some(toast::eq_could_not(
                     words::equaliser::discard_that_curve(),
@@ -1260,6 +1332,7 @@ impl EqualiserModel {
                 ))
             }
         }
+
         cx.notify();
     }
 
@@ -1269,11 +1342,13 @@ impl EqualiserModel {
 
     pub fn look(&mut self, typed: &str, sink: Option<&NodeName>, cx: &mut Context<Self>) {
         self.looking_on = sink.cloned();
+
         if typed.trim().is_empty() {
             self.found.clear();
             cx.notify();
             return;
         }
+
         if let Some(catalogue) = self.catalogue.clone() {
             self.found = search_preferring(&catalogue, typed, self.measurers.for_sink(sink))
                 .into_iter()
@@ -1282,6 +1357,7 @@ impl EqualiserModel {
             cx.notify();
             return;
         }
+
         self.read_the_catalogue(Some(typed.to_owned()), cx);
     }
 
@@ -1289,6 +1365,7 @@ impl EqualiserModel {
         if self.reading_the_catalogue {
             return;
         }
+
         self.reading_the_catalogue = true;
 
         let corrections = Arc::clone(&self.corrections);
@@ -1301,15 +1378,18 @@ impl EqualiserModel {
 
             let outcome = this.update(cx, |this, cx| {
                 this.reading_the_catalogue = false;
+
                 match read {
                     Ok(catalogue) => {
                         this.catalogue = Some(catalogue);
+
                         if let Some(typed) = then {
                             let sink = this.looking_on.clone();
 
                             this.look(&typed, sink.as_ref(), cx);
                         }
                     }
+
                     Err(error) => {
                         this.notice = Some(toast::eq_could_not(
                             words::equaliser::read_the_catalogue(),
@@ -1317,6 +1397,7 @@ impl EqualiserModel {
                         ))
                     }
                 }
+
                 cx.notify();
             });
             let _ = outcome;
@@ -1360,6 +1441,7 @@ impl EqualiserModel {
                             Store::at(folder).keep(&name, &profile)?;
                             Ok(Some((name, profile)))
                         }
+
                         None => Ok(None),
                     }
                 })
@@ -1367,6 +1449,7 @@ impl EqualiserModel {
 
             let outcome = this.update(cx, |this, cx| {
                 this.fetching = false;
+
                 match fetched {
                     Ok(Some((name, profile))) => {
                         this.reload();
@@ -1380,15 +1463,18 @@ impl EqualiserModel {
                         this.replaced(&name);
                         this.step();
                     }
+
                     Ok(None) => {
                         this.notice = Some(Notice::Trouble(
                             words::equaliser::no_autoeq_measurement().to_owned(),
                         ));
                     }
+
                     Err(error) => {
                         this.notice = Some(Notice::Trouble(resonate_eq::Error::to_string(&error)));
                     }
                 }
+
                 cx.notify();
             });
             let _ = outcome;
@@ -1456,6 +1542,7 @@ pub fn read_typed(typed: &str, cell: Cell) -> Option<f64> {
                 resonate_eq::read_number(hertz)
             }
         }
+
         Cell::Gain => resonate_eq::read_number(without_unit(typed, "db").unwrap_or(typed)),
         Cell::Q => resonate_eq::read_number(typed),
     }
@@ -1501,6 +1588,7 @@ fn next_frequency(bands: &[Band]) -> Frequency {
     if held.is_empty() {
         return Frequency::from_hertz(FIRST).unwrap_or(Frequency::LOWEST);
     }
+
     held.sort_by(f64::total_cmp);
     held.insert(0, 20.0);
     held.push(20_000.0);

@@ -309,6 +309,7 @@ struct EnrichmentSection: View {
 
     var body: some View {
         @Bindable var enrichment = library.features.enrichment
+        @Bindable var newReleases = library.features.newReleases
         Section {
             Toggle(isOn: $enrichment.automatic) {
                 ToolRow(
@@ -323,6 +324,9 @@ struct EnrichmentSection: View {
             .disabled(!enrichment.automatic)
             Toggle(isOn: Binding(get: { library.features.enrichOnMetered }, set: { library.features.setEnrichOnMetered($0) })) {
                 ToolRow(title: said("enrichment.metered"), detail: said("enrichment.metered.detail"), symbol: "antenna.radiowaves.left.and.right")
+            }
+            Toggle(isOn: $newReleases.chosen) {
+                ToolRow(title: said("enrichment.new-releases"), detail: said("enrichment.new-releases.detail"), symbol: "bell.badge")
             }
             Button { enrichment.lookAgainForCovers() } label: {
                 ToolRow(

@@ -529,6 +529,7 @@ fn sweep_staged_in(folder: &Path) {
     let Ok(walked) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in walked.flatten() {
         let path = entry.path();
         let Some(stamp) = path
@@ -538,6 +539,7 @@ fn sweep_staged_in(folder: &Path) {
         else {
             continue;
         };
+
         if writer::writer_of(&path, stamp) == Writer::Gone {
             let _ = fs::remove_file(&path);
         }
@@ -582,6 +584,7 @@ fn the_least<T: Ord>(walked: impl Iterator<Item = T>, folder: &Path) -> Vec<T> {
 
     for item in walked {
         least.push(item);
+
         if least.len() > PROFILES_AT_MOST {
             least.pop();
             passed_over += 1;
@@ -602,6 +605,7 @@ fn stem_for_a_device(device: &str) -> Result<String> {
     let mut stem = String::with_capacity(A_DEVICE.len() + device.len());
 
     stem.push_str(A_DEVICE);
+
     for byte in device.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-') {
             stem.push(char::from(byte));
@@ -771,6 +775,7 @@ mod tests {
                 "{refused:?} no longer stands"
             );
         }
+
         for taken in [
             "COM10",
             "CONSOLE",
@@ -1160,6 +1165,7 @@ mod tests {
         for unit in apo::write(&profile()).encode_utf16() {
             wide.extend_from_slice(&unit.to_le_bytes());
         }
+
         fs::write(&from, wide).expect("a writable file");
 
         let (_, kept) = scratch.store.import(&from, None).expect("it imports");
@@ -1214,6 +1220,7 @@ mod tests {
         if let Some(band) = shaped.band_mut(0) {
             band.on = false;
         }
+
         scratch.store.keep(&name, &shaped).expect("it keeps");
 
         let reshaped = scratch
@@ -1356,6 +1363,7 @@ mod tests {
                 "{} left the folder",
                 path.display()
             );
+
             for other in paths.iter().skip(at + 1) {
                 assert_ne!(path, other, "two owners share {}", path.display());
             }
@@ -1391,6 +1399,7 @@ mod tests {
                 .keep_own(Some(device), &profile())
                 .expect("a writable folder");
         }
+
         scratch
             .store
             .keep_own(None, &profile())
@@ -1413,6 +1422,7 @@ mod tests {
         let own = scratch.store.folder().join(OWN_FOLDER);
 
         fs::create_dir_all(&own).expect("a writable folder");
+
         for stray in [
             "device-a%2fb.txt",
             "device-a%+1.txt",

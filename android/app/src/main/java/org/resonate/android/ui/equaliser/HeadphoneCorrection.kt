@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -162,21 +163,87 @@ class HeadphoneCorrectionViewModel(private val resonate: Resonate) : ViewModel()
     }
 }
 
+data class CorrectionState(
+    val query: String,
+    val results: List<AutoEqDevice>,
+    val busy: Boolean,
+    val online: Boolean,
+    val searched: Boolean,
+    val current: CurrentCurve?,
+    val profileName: String,
+    val profileText: String,
+)
+
+interface CorrectionPresses {
+    fun typeCorrectionSearch(text: String)
+
+    fun submitCorrectionSearch()
+
+    fun applyCorrection(device: AutoEqDevice)
+
+    fun nameProfile(name: String)
+
+    fun typeProfile(text: String)
+
+    fun importTypedProfile()
+}
+
+private class ModelCorrectionPresses(private val model: HeadphoneCorrectionViewModel) :
+    CorrectionPresses {
+    override fun typeCorrectionSearch(text: String) = model.type(text)
+
+    override fun submitCorrectionSearch() = model.submit()
+
+    override fun applyCorrection(device: AutoEqDevice) = model.apply(device)
+
+    override fun nameProfile(name: String) {
+        model.profileName = name
+    }
+
+    override fun typeProfile(text: String) {
+        model.profileText = text
+    }
+
+    override fun importTypedProfile() = model.importProfile()
+}
+
 @Composable
 fun HeadphoneCorrectionScreen() {
     val model = resonateViewModel { HeadphoneCorrectionViewModel(it) }
-    val query = model.query
     val results by model.results.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val online by model.online.collectAsStateWithLifecycle()
     val searched by model.searched.collectAsStateWithLifecycle()
     val current by model.current.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelCorrectionPresses(model) }
+    HeadphoneCorrectionPage(
+        CorrectionState(
+            query = model.query,
+            results = results,
+            busy = busy,
+            online = online,
+            searched = searched,
+            current = current,
+            profileName = model.profileName,
+            profileText = model.profileText,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun HeadphoneCorrectionPage(state: CorrectionState, presses: CorrectionPresses) {
     var confirming by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     val focus = LocalFocusManager.current
+    val query = state.query
+    val results = state.results
+    val busy = state.busy
+    val online = state.online
+    val searched = state.searched
     Page(stringResource(R.string.equaliser_headphone_correction)) { padding ->
         SettingsList(padding, Modifier.testTag("correction-list")) {
             item(key = "current") {
-                val curve = current
+                val curve = state.current
                 SettingRow(
                     title = curve?.name ?: stringResource(R.string.equaliser_reading_curve),
                     icon = Icons.Rounded.Equalizer,
@@ -195,7 +262,7 @@ fun HeadphoneCorrectionScreen() {
                 Column(Modifier.padding(horizontal = Sizes.gutter, vertical = 4.dp)) {
                     OutlinedTextField(
                         value = query,
-                        onValueChange = model::type,
+                        onValueChange = presses::typeCorrectionSearch,
                         label = { Text(stringResource(R.string.equaliser_autoeq_search)) },
                         placeholder = {
                             Text(stringResource(R.string.equaliser_autoeq_placeholder))
@@ -203,7 +270,7 @@ fun HeadphoneCorrectionScreen() {
                         leadingIcon = { Icon(Icons.Rounded.Search, null) },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                IconButton(onClick = { model.type("") }) {
+                                IconButton(onClick = { presses.typeCorrectionSearch("") }) {
                                     Icon(
                                         Icons.Rounded.Close,
                                         contentDescription =
@@ -220,7 +287,7 @@ fun HeadphoneCorrectionScreen() {
                             KeyboardActions(
                                 onSearch = {
                                     focus.clearFocus()
-                                    model.submit()
+                                    presses.submitCorrectionSearch()
                                 }
                             ),
                         modifier = Modifier.fillMaxWidth().testTag("correction-search"),
@@ -262,14 +329,14 @@ fun HeadphoneCorrectionScreen() {
                 SectionHeader(stringResource(R.string.equaliser_import))
                 Note(stringResource(R.string.equaliser_import_note))
                 Field(
-                    value = model.profileName,
-                    onValueChange = { model.profileName = it },
+                    value = state.profileName,
+                    onValueChange = presses::nameProfile,
                     label = stringResource(R.string.equaliser_import_name),
                     modifier = Modifier.testTag("import-name"),
                 )
                 OutlinedTextField(
-                    value = model.profileText,
-                    onValueChange = { model.profileText = it },
+                    value = state.profileText,
+                    onValueChange = presses::typeProfile,
                     label = { Text(stringResource(R.string.equaliser_import_text)) },
                     placeholder = { Text(stringResource(R.string.equaliser_import_example)) },
                     minLines = 4,
@@ -282,8 +349,8 @@ fun HeadphoneCorrectionScreen() {
                 )
                 ButtonRow {
                     Button(
-                        onClick = model::importProfile,
-                        enabled = model.profileText.isNotBlank(),
+                        onClick = presses::importTypedProfile,
+                        enabled = state.profileText.isNotBlank(),
                         modifier = Modifier.testTag("import-apply"),
                     ) {
                         Text(stringResource(R.string.equaliser_import_apply))
@@ -297,7 +364,7 @@ fun HeadphoneCorrectionScreen() {
             title = stringResource(R.string.equaliser_replace_title),
             text = stringResource(R.string.equaliser_replace_text, measured(name).headphone),
             confirm = stringResource(R.string.equaliser_apply),
-            onConfirm = { model.apply(AutoEqDevice(id, name)) },
+            onConfirm = { presses.applyCorrection(AutoEqDevice(id, name)) },
             onDismiss = { confirming = null },
             icon = Icons.Rounded.Headphones,
         )

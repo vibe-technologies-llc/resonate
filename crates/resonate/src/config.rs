@@ -7,9 +7,10 @@ use std::{
 
 use resonate_cast::Given;
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, Presence, RemoteTrust, ScrollbarMode,
-    Shown, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls, SpectrumFloor,
-    SpectrumTilt, SpotifyQuality, Switch, Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
+    Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
+    ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls,
+    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SpotifyQuality, Switch, Switches, SyncedSongs,
+    TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};
@@ -28,6 +29,7 @@ use resonate_words::{Language, LanguageChoice, RegionChoice};
 
 mod places;
 mod reading;
+pub mod setups;
 mod writing;
 
 #[cfg(feature = "ui")]
@@ -44,6 +46,7 @@ pub use reading::a_path;
 pub use reading::{load, spoken_before_the_grammar};
 #[cfg(feature = "online")]
 pub use reading::{spotify_in, submitting_in, tidal_refresh_token_in};
+pub use setups::SetupSaid;
 #[cfg(feature = "ui")]
 pub use writing::Editing;
 #[cfg(any(feature = "online", feature = "ui"))]
@@ -63,6 +66,7 @@ pub struct Config {
     pub true_peak: Option<bool>,
     pub restoration: Option<Restoration>,
     pub crossfeed: Option<Crossfeed>,
+    pub channel_fold: Option<ChannelFold>,
     pub dither: Option<DitherKind>,
     pub noise_shaping: Option<NoiseShaping>,
     pub replay_gain: Option<ReplayGainMode>,
@@ -77,6 +81,9 @@ pub struct Config {
     pub bluetooth_lead: Option<Duration>,
     pub bluetooth_awake: Option<Duration>,
     pub volume: Option<Volume>,
+    pub speed: Option<Speed>,
+    pub speed_pitch: Option<SpeedPitch>,
+    pub sing_along: Option<bool>,
     pub buffer: Option<Duration>,
     pub theme: Option<Theme>,
     pub accent: Option<Accent>,
@@ -105,6 +112,7 @@ pub struct Config {
     pub equaliser_for: Option<Bindings>,
     pub equaliser_measurer: Option<String>,
     pub equaliser_measurer_for: BTreeMap<NodeName, String>,
+    pub output_setups: BTreeMap<NodeName, resonate_core::Setups<SetupSaid>>,
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
     pub backends: Backends,
@@ -115,6 +123,8 @@ pub struct Config {
     pub organise_as: Option<Layout>,
     pub recompress_to: Option<Ceiling>,
     pub update_dismissed: Option<String>,
+    pub wrapped_reminded: Option<i64>,
+    pub welcomed: Option<bool>,
     pub minimise_button: Option<bool>,
     pub maximise_button: Option<bool>,
     pub reduced_motion: Option<bool>,
@@ -128,6 +138,7 @@ pub struct Config {
     pub tab_counts: Option<bool>,
     pub last_tab: Option<String>,
     pub artists_drawn: Option<ArtistsDrawn>,
+    pub other_devices_folded: Option<bool>,
     pub window_size: Option<(u32, u32)>,
     pub last_settings_category: Option<String>,
     pub inbox: Option<PathBuf>,
@@ -177,7 +188,15 @@ pub struct Config {
     pub sync_songs: Option<SyncedSongs>,
     pub sync_control: Option<RemoteTrust>,
     pub party_time_server: Option<String>,
+    pub keys: Keys,
 }
+
+#[cfg(feature = "ui")]
+pub type Keys = resonate_ui::Rebinding;
+
+#[cfg(not(feature = "ui"))]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Keys;
 
 struct Withheld;
 
@@ -202,6 +221,7 @@ impl fmt::Debug for Config {
             true_peak,
             restoration,
             crossfeed,
+            channel_fold,
             dither,
             noise_shaping,
             replay_gain,
@@ -216,6 +236,9 @@ impl fmt::Debug for Config {
             bluetooth_lead,
             bluetooth_awake,
             volume,
+            speed,
+            speed_pitch,
+            sing_along,
             buffer,
             theme,
             accent,
@@ -244,6 +267,7 @@ impl fmt::Debug for Config {
             equaliser_for,
             equaliser_measurer,
             equaliser_measurer_for,
+            output_setups,
             flac_above_96k_for,
             formats_learnt_for,
             backends,
@@ -254,6 +278,8 @@ impl fmt::Debug for Config {
             organise_as,
             recompress_to,
             update_dismissed,
+            wrapped_reminded,
+            welcomed,
             minimise_button,
             maximise_button,
             reduced_motion,
@@ -267,6 +293,7 @@ impl fmt::Debug for Config {
             tab_counts,
             last_tab,
             artists_drawn,
+            other_devices_folded,
             window_size,
             last_settings_category,
             inbox,
@@ -316,6 +343,7 @@ impl fmt::Debug for Config {
             sync_songs,
             sync_control,
             party_time_server,
+            keys,
         } = self;
 
         f.debug_struct("Config")
@@ -327,6 +355,7 @@ impl fmt::Debug for Config {
             .field("true_peak", true_peak)
             .field("restoration", restoration)
             .field("crossfeed", crossfeed)
+            .field("channel_fold", channel_fold)
             .field("dither", dither)
             .field("noise_shaping", noise_shaping)
             .field("replay_gain", replay_gain)
@@ -341,6 +370,9 @@ impl fmt::Debug for Config {
             .field("bluetooth_lead", bluetooth_lead)
             .field("bluetooth_awake", bluetooth_awake)
             .field("volume", volume)
+            .field("speed", speed)
+            .field("speed_pitch", speed_pitch)
+            .field("sing_along", sing_along)
             .field("buffer", buffer)
             .field("theme", theme)
             .field("accent", accent)
@@ -372,6 +404,7 @@ impl fmt::Debug for Config {
             .field("equaliser_for", equaliser_for)
             .field("equaliser_measurer", equaliser_measurer)
             .field("equaliser_measurer_for", equaliser_measurer_for)
+            .field("output_setups", output_setups)
             .field("flac_above_96k_for", flac_above_96k_for)
             .field("formats_learnt_for", formats_learnt_for)
             .field("backends", backends)
@@ -382,6 +415,8 @@ impl fmt::Debug for Config {
             .field("organise_as", organise_as)
             .field("recompress_to", recompress_to)
             .field("update_dismissed", update_dismissed)
+            .field("wrapped_reminded", wrapped_reminded)
+            .field("welcomed", welcomed)
             .field("minimise_button", minimise_button)
             .field("maximise_button", maximise_button)
             .field("reduced_motion", reduced_motion)
@@ -395,6 +430,7 @@ impl fmt::Debug for Config {
             .field("tab_counts", tab_counts)
             .field("last_tab", last_tab)
             .field("artists_drawn", artists_drawn)
+            .field("other_devices_folded", other_devices_folded)
             .field("window_size", window_size)
             .field("last_settings_category", last_settings_category)
             .field("inbox", inbox)
@@ -459,6 +495,7 @@ impl fmt::Debug for Config {
             .field("sync_songs", sync_songs)
             .field("sync_control", sync_control)
             .field("party_time_server", party_time_server)
+            .field("keys", keys)
             .finish()
     }
 }
@@ -706,6 +743,11 @@ impl Config {
     #[cfg(feature = "ui")]
     pub fn artists_drawn(&self) -> ArtistsDrawn {
         self.artists_drawn.unwrap_or_default()
+    }
+
+    #[cfg(feature = "ui")]
+    pub fn other_devices_folded(&self) -> bool {
+        self.other_devices_folded.unwrap_or(false)
     }
 
     #[cfg(feature = "ui")]

@@ -34,6 +34,7 @@ pub(crate) fn read(stem: &str) -> Option<Named> {
     if artist.is_some_and(only_digits) {
         return None;
     }
+
     if artist.is_none() && track_number.is_none() && title == trimmed {
         return None;
     }

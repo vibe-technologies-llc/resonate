@@ -141,6 +141,7 @@ const OTHER_PROGRAMS_AND_PROTOCOLS: &[&str] = &[
     "UIMenu",
     "UIPanGestureRecognizer",
     "UnsatisfiedLinkError",
+    "VK_ICD_FILENAMES",
     "WindowVisibility",
     "XF86Back",
     "accesskit_unix",
@@ -177,13 +178,15 @@ const CRATES_AND_THEIR_FEATURES: &[&str] = &[
     "accesskit_macos",
     "coinit_apartmentthreaded",
     "const_generics",
-    "gpui_apple",
-    "gpui_macos",
+    "gpui_platform_apple",
+    "gpui_platform_macos",
     "id3v2_compression_support",
+    "intl_pluralrules",
     "lock_api",
     "macos_kqueue",
     "miniz_oxide",
     "parking_lot_core",
+    "preserve_order",
     "rust_backend",
     "rwh_06",
     "safe_arch",
@@ -201,6 +204,7 @@ fn source_files(folder: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();
@@ -314,10 +318,12 @@ fn every_function_a_rule_names_is_written_somewhere_in_the_source() {
         }
 
         let text = fs::read_to_string(&path).expect("a readable rule");
+
         for name in names_in(&text) {
             if !written_by_others(&name) && !written.contains(&name) {
                 missing.push(format!("{} names {name}", entry.file_name().display()));
             }
+
             named.insert(name);
         }
     }

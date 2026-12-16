@@ -17,13 +17,13 @@ use crate::{
 impl RootView {
     pub(crate) fn ask_to_delete(&mut self, deleting: Deleting, cx: &mut Context<Self>) {
         self.close_the_menu(cx);
-        self.deleting = Some(deleting);
-        cx.notify();
+        self.sheets
+            .update(cx, |sheets, cx| sheets.ask_to_delete(deleting, cx));
     }
 
     pub(super) fn keep_the_track(&mut self, cx: &mut Context<Self>) {
-        self.deleting = None;
-        cx.notify();
+        self.sheets
+            .update(cx, |sheets, cx| sheets.take_the_deletion(cx));
     }
 
     pub(super) fn delete_the_track(&mut self, cx: &mut Context<Self>) {
@@ -32,7 +32,9 @@ impl RootView {
             title,
             everywhere,
             ..
-        }) = self.deleting.take()
+        }) = self
+            .sheets
+            .update(cx, |sheets, cx| sheets.take_the_deletion(cx))
         else {
             return;
         };
@@ -51,6 +53,7 @@ impl RootView {
     pub(super) fn deletion_sheet(&self, deleting: &Deleting, cx: &mut Context<Self>) -> Div {
         let card = kit::sheet()
             .id("delete-sheet")
+            .debug_selector(|| "delete-sheet".to_owned())
             .dialog(&deleting.asking())
             .track_focus(&self.sheet_panels.holding(sheets::DELETE_PANEL, cx))
             .w(px(theme::confirm_width()))
@@ -70,9 +73,9 @@ impl RootView {
                     .gap_2()
                     .text_size(px(theme::text_sm()))
                     .text_color(rgb(theme::muted()))
-                    .child(SharedString::from(deleting.saying()))
+                    .child(kit::paragraph(SharedString::from(deleting.saying())))
                     .when(deleting.a_cut, |body| {
-                        body.child(words::root::a_cut_goes_whole())
+                        body.child(kit::paragraph(words::root::a_cut_goes_whole()))
                     })
                     .when(deleting.everywhere, |body| {
                         body.child(told_on_every_device(syncs_with_other_devices(cx)))
@@ -81,7 +84,7 @@ impl RootView {
                         div()
                             .text_color(rgb(theme::text()))
                             .font_weight(gpui::FontWeight::MEDIUM)
-                            .child(words::root::moved_to_the_trash()),
+                            .child(kit::paragraph(words::root::moved_to_the_trash())),
                     ),
             )
             .child(
@@ -118,9 +121,9 @@ fn told_on_every_device(syncing: bool) -> Div {
     if syncing {
         return div()
             .debug_selector(|| "delete-sheet-told-now".to_owned())
-            .child(words::root::goes_from_every_device());
+            .child(kit::paragraph(words::root::goes_from_every_device()));
     }
     div()
         .debug_selector(|| "delete-sheet-told-when-sync-runs".to_owned())
-        .child(words::root::told_when_sync_next_runs())
+        .child(kit::paragraph(words::root::told_when_sync_next_runs()))
 }

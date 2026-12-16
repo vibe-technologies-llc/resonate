@@ -1,5 +1,7 @@
 package org.resonate.android.ui.server
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,10 +50,44 @@ import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.library.Loaded
 import org.resonate.android.ui.library.LoadedContent
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.words
+
+data class ServerPageState(
+    val services: List<ServedService>,
+    val chosen: ServedService?,
+    val firstPage: Loaded<ServedFound>,
+    val found: Loaded<ServedFound>?,
+    val field: TextFieldState,
+    val typed: Boolean,
+)
+
+interface ServerPresses {
+    fun chooseService(service: ServedService)
+
+    fun readFirstPageAgain()
+
+    fun searchServiceAgain()
+
+    fun clearServiceSearch()
+
+    fun submitServiceSearch()
+}
+
+private class ModelServerPresses(private val model: ServerViewModel) : ServerPresses {
+    override fun chooseService(service: ServedService) = model.choose(service)
+
+    override fun readFirstPageAgain() = model.firstPageRetry.again()
+
+    override fun searchServiceAgain() = model.searchRetry.again()
+
+    override fun clearServiceSearch() = model.clear()
+
+    override fun submitServiceSearch() = model.submit()
+}
 
 @Composable
 fun ServerScreen() {
@@ -61,6 +97,21 @@ fun ServerScreen() {
     val chosen by model.chosen.collectAsStateWithLifecycle()
     val firstPage by model.firstPage.collectAsStateWithLifecycle()
     val found by model.found.collectAsStateWithLifecycle()
+    val typed by model.typed.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelServerPresses(model) }
+    ServerPage(
+        ServerPageState(services, chosen, firstPage, found, model.field, typed),
+        presses,
+        actions,
+    )
+}
+
+@Composable
+fun ServerPage(state: ServerPageState, presses: ServerPresses, actions: ServedPresses) {
+    val services = state.services
+    val chosen = state.chosen
+    val firstPage = state.firstPage
+    val found = state.found
     val title = chosen?.title.orEmpty()
     val words = words()
     Page(stringResource(R.string.server_title)) { padding ->
@@ -72,13 +123,13 @@ fun ServerScreen() {
                 bottom = padding.calculateBottomPadding(),
             )
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            ServerSearchField(model, title)
+            ServerSearchField(state, presses, title)
             if (services.size > 1) {
-                ServiceChooser(services, chosen, model::choose)
+                ServiceChooser(services, chosen, presses::chooseService)
             }
             val asked = found
             if (asked == null) {
-                LoadedContent(firstPage, model.firstPageRetry::again) { shown ->
+                LoadedContent(firstPage, presses::readFirstPageAgain) { shown ->
                     FoundList(shown, below, actions, "served-first-page") {
                         EmptyState(
                             Icons.Rounded.Search,
@@ -88,7 +139,7 @@ fun ServerScreen() {
                     }
                 }
             } else {
-                LoadedContent(asked, model.searchRetry::again) { shown ->
+                LoadedContent(asked, presses::searchServiceAgain) { shown ->
                     FoundList(shown, below, actions, "served-found") {
                         EmptyState(
                             Icons.Rounded.Search,
@@ -131,7 +182,7 @@ private fun ServiceChooser(
 private fun FoundList(
     found: ServedFound,
     padding: PaddingValues,
-    actions: ServerActions,
+    actions: ServedPresses,
     tag: String,
     empty: @Composable () -> Unit,
 ) {
@@ -165,12 +216,11 @@ private fun FoundList(
 }
 
 @Composable
-private fun ServerSearchField(model: ServerViewModel, title: String) {
+private fun ServerSearchField(state: ServerPageState, presses: ServerPresses, title: String) {
     val keyboard = LocalSoftwareKeyboardController.current
     val scheme = MaterialTheme.colorScheme
-    val typed by model.typed.collectAsStateWithLifecycle()
     TextField(
-        state = model.field,
+        state = state.field,
         modifier =
             Modifier.fillMaxWidth()
                 .padding(horizontal = Sizes.gutter, vertical = 8.dp)
@@ -185,9 +235,9 @@ private fun ServerSearchField(model: ServerViewModel, title: String) {
         },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
         trailingIcon =
-            if (typed) {
+            if (state.typed) {
                 {
-                    IconButton(onClick = model::clear, modifier = Modifier.testTag("served-search-clear")) {
+                    IconButton(onClick = presses::clearServiceSearch, modifier = Modifier.testTag("served-search-clear")) {
                         Icon(
                             Icons.Rounded.Close,
                             contentDescription = stringResource(R.string.server_clear_search),
@@ -212,7 +262,7 @@ private fun ServerSearchField(model: ServerViewModel, title: String) {
                 imeAction = ImeAction.Search,
             ),
         onKeyboardAction = {
-            model.submit()
+            presses.submitServiceSearch()
             keyboard?.hide()
         },
     )

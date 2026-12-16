@@ -1,4 +1,5 @@
 mod albums;
+mod artist_overview;
 mod artists;
 mod grid;
 mod heading;
@@ -16,9 +17,13 @@ mod tracks;
 
 use self::rows::CONTROL_GAP;
 pub(crate) use self::{
+    artist_overview::DiscographyFilter,
     artists::portrait_frame,
     heading::{ArtistShows, year_of},
-    menus::syncs_with_other_devices,
+    menus::{
+        AlbumMenu, ArtistMenu, album_menu_of, artist_found_menu, artist_menu_of, found_menu,
+        syncs_with_other_devices, unheld_album_menu,
+    },
     missing_rows::{Unheld, fetching_colour},
     record::OpenedRecord,
     rows::{controls_place, cursor_ring, reached_ring},

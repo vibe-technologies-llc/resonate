@@ -1,6 +1,6 @@
 use crate::cli::{
-    DitherArg, FilterPhaseArg, ListeningServiceArg, NoiseShapingArg, PlaylistOrderArg, QualityArg,
-    RepeatArg, RestorationArg, RowOrderArg, SortArg, UpkeepArg, WindowArg,
+    DitherArg, FilterPhaseArg, ListeningServiceArg, NoiseShapingArg, PitchArg, PlaylistOrderArg,
+    QualityArg, RepeatArg, RestorationArg, RowOrderArg, SortArg, UpkeepArg, WindowArg,
 };
 
 pub trait Meaning<Meant> {
@@ -22,6 +22,15 @@ impl Meaning<resonate_engine::RepeatMode> for RepeatArg {
             Self::Off => resonate_engine::RepeatMode::Off,
             Self::Track => resonate_engine::RepeatMode::Track,
             Self::Queue => resonate_engine::RepeatMode::Queue,
+        }
+    }
+}
+
+impl Meaning<resonate_engine::SpeedPitch> for PitchArg {
+    fn meaning(self) -> resonate_engine::SpeedPitch {
+        match self {
+            Self::Kept => resonate_engine::SpeedPitch::Kept,
+            Self::Tape => resonate_engine::SpeedPitch::Tape,
         }
     }
 }
@@ -123,13 +132,17 @@ impl Meaning<resonate_library::SortOrder> for SortArg {
         match self {
             Self::Relevance => resonate_library::SortOrder::Relevance,
             Self::AlbumThenTrack => resonate_library::SortOrder::AlbumThenTrack,
+            Self::Album => resonate_library::SortOrder::Album,
             Self::Title => resonate_library::SortOrder::Title,
             Self::Artist => resonate_library::SortOrder::Artist,
             Self::DateAdded => resonate_library::SortOrder::DateAdded,
             Self::Duration => resonate_library::SortOrder::Duration,
             Self::Plays => resonate_library::SortOrder::Plays,
             Self::Played => resonate_library::SortOrder::Played,
+            Self::Favourited => resonate_library::SortOrder::Favourited,
             Self::PlaysThisMonth => resonate_library::SortOrder::PlaysThisMonth,
+            Self::Format => resonate_library::SortOrder::Format,
+            Self::InTune => resonate_library::SortOrder::InTune,
         }
     }
 }

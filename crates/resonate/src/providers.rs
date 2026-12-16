@@ -250,9 +250,11 @@ pub fn checks_youtube_music(settings: Option<PathBuf>) -> Option<resonate_ui::Ch
         let login = accounts.youtube_music()?;
         Some(match made.youtube_music(login).check() {
             Connection::Premium => resonate_ui::YoutubeMusicConnection::Premium,
+
             Connection::SignedInWithoutPremium => {
                 resonate_ui::YoutubeMusicConnection::SignedInWithoutPremium
             }
+
             Connection::NotSignedIn => resonate_ui::YoutubeMusicConnection::NotSignedIn,
             Connection::ToolMissing => resonate_ui::YoutubeMusicConnection::ToolMissing,
             Connection::CheckSongGone => resonate_ui::YoutubeMusicConnection::CheckSongGone,
@@ -304,6 +306,7 @@ impl resonate_ui::SignsInToJellyfin for QuickConnects {
         match asking.offered() {
             Ok(true) => {}
             Ok(false) => return JellyfinBegun::Off,
+
             Err(error) => {
                 tracing::warn!(%error, "the Jellyfin server could not be asked about Quick Connect");
                 return JellyfinBegun::Failed;
@@ -327,6 +330,7 @@ impl resonate_ui::SignsInToJellyfin for QuickConnects {
                 );
                 JellyfinBegun::Code(code)
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the Jellyfin server gave no Quick Connect code");
                 JellyfinBegun::Failed
@@ -360,6 +364,7 @@ impl resonate_ui::SignsInToJellyfin for QuickConnects {
             Ok(None) => JellyfinSignIn::Stopped,
             Err(Refused::AuthorizationLapsed { .. }) => JellyfinSignIn::Lapsed,
             Err(Refused::AuthorizationDenied { .. }) => JellyfinSignIn::Denied,
+
             Err(error) => {
                 tracing::warn!(%error, "the Jellyfin Quick Connect did not end signed in");
                 JellyfinSignIn::Failed
@@ -430,6 +435,7 @@ fn sourced_over(made: Arc<Made>) -> (resonate_ui::Registering, resonate_ui::Unke
                 (resonate_ui::Asking::TheInboxAlone, Some(folder)) => {
                     every.only(resonate_providers::Provider::source(&Inbox::at(folder)))
                 }
+
                 (resonate_ui::Asking::TheInboxAlone, None) => Providers::none(),
                 (resonate_ui::Asking::EveryProvider, _) => every,
             }
@@ -914,26 +920,31 @@ impl Made {
                     minting.keep_device(device);
                 })
             })),
+
             Reachable::Tidal(login) => {
                 Built::Tidal(self.tidal.made_for(login, |login| self.signed_in(login)))
             }
+
             Reachable::Resonate(key) => Built::HifiApi(self.resonate.made_for(key, |key| {
                 HifiApi::at(resonate_tidal::OWN_SERVER)
                     .with_secret(key.as_str())
                     .known_as_resonate()
             })),
+
             Reachable::HifiApi(hosting) => {
                 Built::HifiApi(self.hifi.made_for(hosting, |hosting| match hosting {
                     Hosting::Hosted => HifiApi::hosted(),
                     Hosting::Custom(server) => HifiApi::at(server),
                 }))
             }
+
             Reachable::Monochrome(hosting) => {
                 Built::Monochrome(self.monochrome.made_for(hosting, |hosting| match hosting {
                     Hosting::Hosted => Monochrome::hosted(),
                     Hosting::Custom(server) => Monochrome::at(server),
                 }))
             }
+
             Reachable::YoutubeMusic(login) => Built::YtMusic(self.youtube_music(login)),
             Reachable::Spotify(login) => Built::Spotify(self.spotify(login)),
         }
@@ -970,6 +981,7 @@ impl Renewed {
                 *read_at = moved;
                 token
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the TIDAL refresh token could not be read again");
                 None
@@ -1019,6 +1031,7 @@ impl Renewed {
         if let Some(failure) = &failure {
             tracing::error!(%failure, "the refresh token TIDAL rotated could not be kept");
         }
+
         *self.unkept.lock() = failure;
     }
 }

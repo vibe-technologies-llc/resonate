@@ -54,6 +54,7 @@ impl LibraryModel {
                 apply: pass.applies(),
                 undo: false,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
             pass,
             cx,
@@ -72,6 +73,18 @@ impl LibraryModel {
         );
     }
 
+    pub fn tag_the_tempo_and_key(&mut self, tracks: Vec<TrackId>, cx: &mut Context<Self>) {
+        self.tag(
+            RetagOptions {
+                apply: true,
+                tempo_and_key: tracks,
+                ..RetagOptions::default()
+            },
+            Pass::Apply,
+            cx,
+        );
+    }
+
     pub fn walk_the_tags_back(&mut self, cx: &mut Context<Self>) {
         self.tag(
             RetagOptions {
@@ -79,6 +92,7 @@ impl LibraryModel {
                 apply: true,
                 undo: true,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
             Pass::Apply,
             cx,
@@ -98,6 +112,7 @@ impl LibraryModel {
         let read_at = self.library.plans_stamp();
         let handle = match self.library.retag(Arc::new(FileTags::default()), options) {
             Ok(handle) => handle,
+
             Err(error) => {
                 tracing::error!(%error, "the catalog could not be written back into the files");
                 toast::tell(
@@ -117,6 +132,7 @@ impl LibraryModel {
         self.running._retag = cx.spawn(async move |this, cx| {
             while !handle.is_finished() {
                 cx.background_executor().timer(SCAN_POLL).await;
+
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     return;
                 }
@@ -126,15 +142,19 @@ impl LibraryModel {
                 this.running.work = Work::Nothing;
                 this.choices.tags_walk_back = this.library.retag_walks_back().unwrap_or_default();
                 this.take_up_what_waited(cx);
+
                 match handle.join() {
                     Ok(summary) => {
                         this.passes.previewed_tags =
                             Planned::after(pass, summary.cancelled, read_at);
+
                         if pass.applies() {
                             toast::tell(retagged(&summary), cx);
                         }
+
                         this.passes.tagged = Some((pass, summary));
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "the catalog was not written back into the files");
                         toast::tell(
@@ -146,6 +166,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 this.reload(cx);
             });
             let _ = finished;
@@ -189,6 +210,7 @@ impl LibraryModel {
         let read_at = self.library.plans_stamp();
         let handle = match self.library.organise(options) {
             Ok(handle) => handle,
+
             Err(error) => {
                 tracing::error!(%error, "the files could not be put in order");
                 toast::tell(
@@ -208,6 +230,7 @@ impl LibraryModel {
         self.running._organise = cx.spawn(async move |this, cx| {
             while !handle.is_finished() {
                 cx.background_executor().timer(SCAN_POLL).await;
+
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     return;
                 }
@@ -217,15 +240,19 @@ impl LibraryModel {
                 this.running.work = Work::Nothing;
                 this.choices.walks_back = this.library.walks_back().unwrap_or_default();
                 this.take_up_what_waited(cx);
+
                 match handle.join() {
                     Ok(summary) => {
                         this.passes.previewed = Planned::after(pass, summary.cancelled, read_at);
+
                         if pass.applies() {
                             toast::tell(filed(&summary), cx);
                             this.passes.relocated.extend(relocations(&summary));
                         }
+
                         this.passes.organised = Some((pass, summary));
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "the files were not put in order");
                         toast::tell(
@@ -234,6 +261,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 this.reload(cx);
             });
             let _ = finished;
@@ -266,6 +294,7 @@ impl LibraryModel {
             let outcome = this.update(cx, |this, cx| {
                 this.running.work = Work::Nothing;
                 this.take_up_what_waited(cx);
+
                 match found {
                     Ok(copies) => {
                         this.passes.identical =
@@ -273,6 +302,7 @@ impl LibraryModel {
                         this.passes.previewed_identical =
                             Planned::after(Pass::Preview, false, read_at);
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "the identical songs could not be found");
                         toast::tell(
@@ -281,6 +311,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 cx.notify();
             });
             let _ = outcome;
@@ -337,9 +368,11 @@ impl LibraryModel {
             if !self.running.roots_waiting.contains(&waiting) {
                 self.running.roots_waiting.push(waiting);
             }
+
             cx.notify();
             return;
         }
+
         self.running.work = Work::Forgetting;
         cx.notify();
 
@@ -354,6 +387,7 @@ impl LibraryModel {
             let outcome = this.update(cx, |this, cx| {
                 this.running.work = Work::Nothing;
                 this.take_up_what_waited(cx);
+
                 if let Err(error) = dropped {
                     tracing::error!(%error, "a library folder could not be dropped");
                     toast::tell(
@@ -361,6 +395,7 @@ impl LibraryModel {
                         cx,
                     );
                 }
+
                 this.reload(cx);
             });
             let _ = outcome;

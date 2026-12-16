@@ -92,6 +92,7 @@ impl Service {
 pub(crate) fn score_of(told: &LyricText) -> Option<Score> {
     match set_of(told) {
         Ok(lyrics) => lyrics.as_ref().map(Score::of),
+
         Err(error) => {
             tracing::debug!(%error, "told lyrics did not read");
             None
@@ -115,17 +116,21 @@ pub(crate) fn told(client: &Client, asked: &LyricsAsked) -> Result<Option<LyricT
                 let Some(score) = score_of(&told) else {
                     continue;
                 };
+
                 if best.as_ref().is_none_or(|(held, _)| score > *held) {
                     best = Some((score, told));
                 }
             }
+
             Ok(None) => {}
+
             Err(refused) => {
                 tracing::debug!(error = %refused.error, provider = %refused.provider, "a lyric service failed; the next is asked");
                 failed.get_or_insert(refused);
             }
         }
     }
+
     tracing::debug!(score = ?best.as_ref().map(|(score, _)| score), title = asked.title, "lyric services weighed");
 
     match (best, failed) {
@@ -149,6 +154,7 @@ pub(crate) fn set_of(told: &LyricText) -> resonate_lyrics::Result<Option<Lyrics>
         match read_document(source.clone(), document) {
             Ok(read) if read.lyrics.is_some() => return Ok(read.lyrics),
             Ok(_) => {}
+
             Err(unread) => {
                 tracing::debug!(
                     ?unread,
@@ -157,6 +163,7 @@ pub(crate) fn set_of(told: &LyricText) -> resonate_lyrics::Result<Option<Lyrics>
             }
         }
     }
+
     if told.synced {
         return read_lyrics(source, &told.text);
     }
@@ -228,6 +235,7 @@ impl OnlineLyrics {
         let library = self.library.as_ref()?;
         match library.kept_lyrics(&wanted.location, wanted.span) {
             Ok(kept) => kept,
+
             Err(error) => {
                 tracing::debug!(%error, location = %wanted.location, "the catalog could not say what it kept");
                 None
@@ -243,6 +251,7 @@ impl OnlineLyrics {
         let Some(library) = self.library.as_ref() else {
             return;
         };
+
         if let Err(error) = library.keep_lyrics(&wanted.location, wanted.span, told) {
             tracing::debug!(%error, location = %wanted.location, "the catalog could not keep what was told");
         }
@@ -283,6 +292,7 @@ impl LyricProvider for OnlineLyrics {
                     .as_ref()
                     .map_or(Ok(None), set_of)
             }
+
             Err(failed) => match kept.and_then(|kept| kept.sung) {
                 Some(held) => set_of(&held),
                 None => Err(failed.into_lyric_error()),

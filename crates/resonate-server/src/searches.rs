@@ -46,6 +46,7 @@ impl Searches {
         if remembered.at.elapsed() < self.kept_for {
             return Some(remembered.answer.clone());
         }
+
         kept.forget(target);
         None
     }
@@ -58,6 +59,7 @@ impl Searches {
         let mut kept = self.kept.lock();
 
         kept.forget(target);
+
         while kept.bytes + body.len() > self.bytes_at_most {
             let Some(oldest) = kept.order.front().cloned() else {
                 break;
@@ -65,6 +67,7 @@ impl Searches {
 
             kept.forget(&oldest);
         }
+
         kept.bytes += body.len();
         kept.order.push_back(target.to_owned());
         kept.answers.insert(

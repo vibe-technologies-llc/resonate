@@ -3,15 +3,15 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use resonate_audio::{NodeName, SinkInfo};
 use resonate_codec::{Codec, Delivery, DsdRate, MediaInfo, Packing, ReplayGain};
 use resonate_core::{
-    AppliedGain, BitDepth, ChannelLayout, Decibels, Gain, SampleFormat, SampleRate, Silence,
-    StreamSpec, Trim, Volume,
+    AppliedGain, BitDepth, ChannelFold, ChannelLayout, Decibels, Frames, Gain, PlaybackSpeed,
+    SampleFormat, SampleRate, Silence, Speed, SpeedPitch, StreamSpec, Trim, Volume,
     eq::{Frequency, Profile},
 };
 use resonate_dsp::{
     Back, Chain, ChainBuilder, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser,
     FilterPhase, Front, GainConfig, GainStage, Impulse, NoiseShaping, Overs, Quality, Remix,
     ReplayGainMode, Resampler, ResamplerConfig, Restoration, Restore, RestoreConfig, Result,
-    TruePeak, Tuning,
+    SingAlong, Stretch, TruePeak, Tuning,
 };
 
 use crate::{KinSource, PreviousRestarts, SkipUnderRepeat, SmartShuffle, seed};
@@ -76,10 +76,24 @@ pub struct EngineConfig {
     pub equaliser: Arc<Equalisation>,
     pub convolution: Option<Arc<Impulse>>,
     pub crossfeed: Crossfeed,
+    pub channel_fold: ChannelFold,
     pub skip_under_repeat: SkipUnderRepeat,
     pub previous_restarts: PreviousRestarts,
     pub smart_shuffle: SmartShuffle,
     pub kinship: KinSource,
+    pub speed: PlaybackSpeed,
+    pub speed_held: bool,
+    pub sing_along: bool,
+}
+
+impl EngineConfig {
+    pub const fn speed_in_force(&self) -> PlaybackSpeed {
+        if self.speed_held {
+            PlaybackSpeed::NORMAL
+        } else {
+            self.speed
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -164,10 +178,14 @@ impl Default for EngineConfig {
             equaliser: Arc::new(Equalisation::default()),
             convolution: None,
             crossfeed: Crossfeed::Off,
+            channel_fold: ChannelFold::Source,
             skip_under_repeat: SkipUnderRepeat::default(),
             previous_restarts: PreviousRestarts::default(),
             smart_shuffle: SmartShuffle::default(),
             kinship: KinSource::default(),
+            speed: PlaybackSpeed::NORMAL,
+            speed_held: false,
+            sing_along: false,
         }
     }
 }
@@ -186,6 +204,7 @@ pub struct Decoded {
     pub packing: Packing,
     pub tuning: Option<Tuning>,
     pub lowpass: Option<Frequency>,
+    pub declared_lowpass: Option<Frequency>,
 }
 
 impl Decoded {
@@ -195,6 +214,7 @@ impl Decoded {
             packing: Packing::Samples,
             tuning: None,
             lowpass: None,
+            declared_lowpass: None,
         }
     }
 
@@ -204,6 +224,7 @@ impl Decoded {
             packing: info.packing,
             tuning: tuning_of(Codec::from_id(info.codec)),
             lowpass,
+            declared_lowpass: info.declared_lowpass,
         }
     }
 }
@@ -226,13 +247,80 @@ pub const fn tuning_of(codec: Codec) -> Option<Tuning> {
     }
 }
 
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct Paced {
+    pub speed: Speed,
+    pub pitch: SpeedPitch,
+    pub from: SampleRate,
+    pub fed: SampleRate,
+}
+
+impl Paced {
+    fn of(speed: PlaybackSpeed, source: SampleRate) -> Option<Self> {
+        if speed.is_normal() {
+            return None;
+        }
+        speed.speed.applied_to(source).map(|fed| Self {
+            speed: speed.speed,
+            pitch: speed.pitch,
+            from: source,
+            fed,
+        })
+    }
+
+    const fn resampled_from(self) -> SampleRate {
+        match self.pitch {
+            SpeedPitch::Kept => self.from,
+            SpeedPitch::Tape => self.fed,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct Remixing {
+    pub from: ChannelLayout,
+    pub folded: Option<ChannelLayout>,
+    pub to: ChannelLayout,
+}
+
+impl Remixing {
+    pub const fn direct(from: ChannelLayout, to: ChannelLayout) -> Self {
+        Self {
+            from,
+            folded: None,
+            to,
+        }
+    }
+
+    fn planned(source: ChannelLayout, stream: ChannelLayout, fold: ChannelFold) -> Option<Self> {
+        match fold.folds(source) {
+            Some(folded) if folded != stream => Some(Self {
+                from: source,
+                folded: Some(folded),
+                to: stream,
+            }),
+            Some(_) => Some(Self::direct(source, stream)),
+            None => (stream.count() != source.count()).then_some(Self::direct(source, stream)),
+        }
+    }
+
+    pub fn stage(self) -> Remix {
+        match self.folded {
+            Some(folded) => Remix::through(self.from, folded, self.to),
+            None => Remix::new(self.from, self.to),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutputPlan {
     pub stream: StreamSpec,
+    pub speed: Option<Paced>,
     pub mode: OutputMode,
     pub packing: Packing,
-    pub remix: Option<(ChannelLayout, ChannelLayout)>,
+    pub remix: Option<Remixing>,
     pub restoration: Option<RestoreConfig>,
+    pub sing_along: bool,
     pub resample: Option<(SampleRate, SampleRate)>,
     pub equalisation: Option<Arc<Profile>>,
     pub convolution: Option<Arc<Impulse>>,
@@ -247,8 +335,10 @@ pub struct OutputPlan {
 
 impl OutputPlan {
     pub fn is_transparent(&self) -> bool {
-        self.remix.is_none()
+        self.speed.is_none()
+            && self.remix.is_none()
             && self.restoration.is_none()
+            && !self.sing_along
             && self.resample.is_none()
             && self.equalisation.is_none()
             && self.convolution.is_none()
@@ -281,12 +371,14 @@ impl OutputPlan {
     }
 
     pub fn becomes_on_the_same_stream(&self, wanted: &Self) -> bool {
-        self.resample == wanted.resample
+        self.speed == wanted.speed
+            && self.resample == wanted.resample
             && self.stream == wanted.stream
             && self.packing == wanted.packing
             && self.remix == wanted.remix
             && convolves_alike(self.convolution.as_ref(), wanted.convolution.as_ref())
-            && (!self.has_a_front() || self.restoration == wanted.restoration)
+            && (!self.has_a_front()
+                || (self.restoration == wanted.restoration && self.sing_along == wanted.sing_along))
     }
 
     pub fn carries_the_front_into(&self, wanted: &Self) -> bool {
@@ -298,11 +390,13 @@ impl OutputPlan {
     }
 
     pub fn same_shape_as(&self, other: &Self) -> bool {
-        self.stream == other.stream
+        self.speed == other.speed
+            && self.stream == other.stream
             && self.mode == other.mode
             && self.packing == other.packing
             && self.remix == other.remix
             && self.restoration == other.restoration
+            && self.sing_along == other.sing_along
             && self.resample == other.resample
             && self.equalisation.is_some() == other.equalisation.is_some()
             && convolves_alike(self.convolution.as_ref(), other.convolution.as_ref())
@@ -316,11 +410,13 @@ impl OutputPlan {
     }
 
     pub fn renders_alike(&self, other: &Self) -> bool {
-        self.stream == other.stream
+        self.speed == other.speed
+            && self.stream == other.stream
             && self.mode == other.mode
             && self.packing == other.packing
             && self.remix == other.remix
             && self.restoration == other.restoration
+            && self.sing_along == other.sing_along
             && self.resample == other.resample
             && self.equalisation == other.equalisation
             && convolves_alike(self.convolution.as_ref(), other.convolution.as_ref())
@@ -342,15 +438,48 @@ impl OutputPlan {
     }
 
     pub fn frames_a_block_becomes(&self, block: usize) -> usize {
-        let source_rate = self.resample.map_or(self.stream.rate, |(from, _)| from);
+        let (source_rate, paced) = match self.speed {
+            Some(paced) if paced.pitch == SpeedPitch::Kept => (
+                paced.from,
+                Stretch::frames_out_at_most(paced.fed, paced.from, block),
+            ),
+            Some(paced) => (paced.fed, block),
+            None => (
+                self.resample.map_or(self.stream.rate, |(from, _)| from),
+                block,
+            ),
+        };
+
         let restored = match self.restoration {
-            Some(_) => Restore::frames_out_at_most(source_rate, block),
-            None => block,
+            Some(_) => Restore::frames_out_at_most(source_rate, paced),
+            None => paced,
+        };
+        let sung = if self.sing_along {
+            SingAlong::frames_out_at_most(source_rate, restored)
+        } else {
+            restored
         };
         match self.resample {
-            Some((from, to)) => Resampler::frames_out_at_most(from, to, restored),
-            None => restored,
+            Some((from, to)) => Resampler::frames_out_at_most(from, to, sung),
+            None => sung,
         }
+    }
+
+    pub fn fed_rate(&self, source: SampleRate) -> SampleRate {
+        self.speed.map_or(source, |paced| paced.fed)
+    }
+
+    pub fn media_frames_of(&self, frames: u64, clock: SampleRate) -> Frames {
+        let on_the_clock = Frames(frames).rescaled(self.stream.rate, clock);
+
+        match self.speed {
+            Some(paced) => on_the_clock.rescaled(paced.from, paced.fed),
+            None => on_the_clock,
+        }
+    }
+
+    pub fn speed_heard(&self) -> Speed {
+        self.speed.map_or(Speed::NORMAL, |paced| paced.speed)
     }
 
     pub fn build_chain(
@@ -359,7 +488,11 @@ impl OutputPlan {
         config: &EngineConfig,
         block: usize,
     ) -> Result<Chain> {
-        let carrier = StreamSpec::new(source.rate, source.channels, SampleFormat::F32);
+        let carrier = StreamSpec::new(
+            self.fed_rate(source.rate),
+            source.channels,
+            SampleFormat::F32,
+        );
         let builder = self.fronted(Chain::builder(carrier).max_frames_in(block), config, block)?;
         self.backed(builder.then_the_back(), config).build()
     }
@@ -391,10 +524,12 @@ impl OutputPlan {
     }
 
     pub fn fronts_alike(&self, other: &Self) -> bool {
-        self.stream == other.stream
+        self.speed == other.speed
+            && self.stream == other.stream
             && self.packing == other.packing
             && self.remix == other.remix
             && self.restoration == other.restoration
+            && self.sing_along == other.sing_along
             && self.resample == other.resample
             && convolves_alike(self.convolution.as_ref(), other.convolution.as_ref())
     }
@@ -405,12 +540,22 @@ impl OutputPlan {
         config: &EngineConfig,
         block: usize,
     ) -> Result<ChainBuilder> {
-        if let Some((from, to)) = self.remix {
-            builder = builder.push(Box::new(Remix::new(from, to)));
+        if let Some(remixing) = self.remix {
+            builder = builder.push(Box::new(remixing.stage()));
         }
+
+        if let Some(paced) = self.speed.filter(|paced| paced.pitch == SpeedPitch::Kept) {
+            builder = builder.push(Box::new(Stretch::new(paced.from)));
+        }
+
         if let Some(restoring) = self.restoration {
             builder = builder.push(Box::new(Restore::new(restoring)));
         }
+
+        if self.sing_along {
+            builder = builder.push(Box::new(SingAlong::new()));
+        }
+
         if let Some((from, to)) = self.resample {
             builder = builder.push(Box::new(Resampler::new(ResamplerConfig {
                 input_rate: from,
@@ -421,6 +566,7 @@ impl OutputPlan {
                 max_frames_in: block,
             })?));
         }
+
         if let Some(impulse) = self.convolution.as_ref() {
             builder = builder.push(Box::new(Convolver::new(Arc::clone(impulse))));
         }
@@ -431,20 +577,24 @@ impl OutputPlan {
         if let Some(crossfeed) = self.crossfeed {
             builder = builder.push(Box::new(Crossfeeder::new(crossfeed)));
         }
+
         if let Some(profile) = self.equalisation.as_ref() {
             builder = builder.push(Box::new(Equaliser::new(
                 Arc::clone(profile),
                 self.stream.rate,
             )));
         }
+
         if let Some(gain) = self.gain {
             builder = builder.push(Box::new(GainStage::new(gain)));
         }
+
         if self.true_peak {
             builder = builder.push(Box::new(TruePeak::new()));
         } else if !self.is_transparent() {
             builder = builder.push(Box::new(Overs::new()));
         }
+
         if let Some(depth) = self.dither_to {
             builder = builder.push(Box::new(Dither::new(
                 depth,
@@ -478,15 +628,18 @@ pub fn plan_output(
     }
 
     let decoded = source;
-    let source = source.spec;
+    let asked = StreamSpec {
+        channels: config.channel_fold.asked_of(source.spec.channels),
+        ..source.spec
+    };
     let target = if config.prefer_bit_perfect {
-        sink.best_spec_for(source)
+        sink.best_spec_for(asked)
     } else {
         sink.current_rate
-            .and_then(|rate| sink.best_spec_on(source, rate))
-            .or_else(|| sink.best_spec_for(source))
+            .and_then(|rate| sink.best_spec_on(asked, rate))
+            .or_else(|| sink.best_spec_for(asked))
     }
-    .unwrap_or(source);
+    .unwrap_or(asked);
 
     let attenuator = Attenuator::of(config, sink);
     plan_for(decoded, sink, target, config, replay_gain, attenuator)
@@ -512,6 +665,7 @@ fn dop_survives(
     replay_gain: AppliedGain,
 ) -> bool {
     config.dop
+        && config.channel_fold.folds(source.channels).is_none()
         && sink.supports(source)
         && gain_config(config, Attenuator::of(config, sink), replay_gain).is_none()
         && eq_config(config, sink, source.rate).is_none()
@@ -521,10 +675,12 @@ fn dop_survives(
 fn untouched(stream: StreamSpec, rate: DsdRate) -> OutputPlan {
     OutputPlan {
         stream,
+        speed: None,
         mode: OutputMode::BitPerfect,
         packing: Packing::DopMarked(rate),
         remix: None,
         restoration: None,
+        sing_along: false,
         resample: None,
         equalisation: None,
         convolution: None,
@@ -555,18 +711,24 @@ pub fn plan_for(
             restoration: config.restoration,
             tuning,
             wall: source.lowpass,
+            declared: source.declared_lowpass,
         });
     let source = source.spec;
     let stream = target;
+    let speed = Paced::of(config.speed_in_force(), source.rate);
 
-    let resample = (stream.rate != source.rate).then_some((source.rate, stream.rate));
-    let remix = (stream.channel_count() != source.channel_count())
-        .then_some((source.channels, stream.channels));
+    let resampled_from = speed.map_or(source.rate, Paced::resampled_from);
+
+    let resample = (stream.rate != resampled_from).then_some((resampled_from, stream.rate));
+    let remix = Remixing::planned(source.channels, stream.channels, config.channel_fold);
     let equalisation = eq_config(config, sink, stream.rate);
     let convolution = config.convolution.clone();
     let crossfeed = crossfeed_config(config, stream);
+    let sing_along = config.sing_along && sing_along_refused(source, stream).is_none();
 
-    let converts = resample.is_some()
+    let converts = speed.is_some()
+        || sing_along
+        || resample.is_some()
         || remix.is_some()
         || equalisation.is_some()
         || convolution.is_some()
@@ -603,10 +765,12 @@ pub fn plan_for(
 
     OutputPlan {
         stream,
+        speed,
         mode,
         packing: Packing::Samples,
         remix,
         restoration,
+        sing_along,
         resample,
         equalisation,
         convolution,
@@ -680,6 +844,32 @@ fn eq_config(config: &EngineConfig, sink: &SinkInfo, rate: SampleRate) -> Option
         .for_sink(sink)
         .map(|profile| profile.at_rate(rate))
         .filter(|profile| !profile.is_transparent())
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum SingAlongRefused {
+    MonoSource,
+    SurroundSource,
+    OutputNotStereo,
+    ReachesTheDeviceUntouched,
+}
+
+const A_PAIR: u8 = 2;
+
+fn sing_along_refused(source: StreamSpec, stream: StreamSpec) -> Option<SingAlongRefused> {
+    match source.channel_count().get() {
+        ..A_PAIR => Some(SingAlongRefused::MonoSource),
+        A_PAIR if stream.channel_count().get() == A_PAIR => None,
+        A_PAIR => Some(SingAlongRefused::OutputNotStereo),
+        _ => Some(SingAlongRefused::SurroundSource),
+    }
+}
+
+pub fn sing_along_refused_for(source: StreamSpec, plan: &OutputPlan) -> Option<SingAlongRefused> {
+    match plan.packing {
+        Packing::DopMarked(_) => Some(SingAlongRefused::ReachesTheDeviceUntouched),
+        Packing::Samples => sing_along_refused(source, plan.stream),
+    }
 }
 
 fn crossfeed_config(config: &EngineConfig, stream: StreamSpec) -> Option<Crossfeed> {
@@ -1271,6 +1461,10 @@ mod tests {
             restoration: Restoration::Extend,
             ..EngineConfig::default()
         };
+        let singing_along_restored = EngineConfig {
+            sing_along: true,
+            ..extending.clone()
+        };
         let rates = [
             SampleRate::HZ_8000,
             SampleRate::HZ_22050,
@@ -1281,6 +1475,7 @@ mod tests {
 
         for to in [SampleRate::HZ_44100, SampleRate::HZ_96000] {
             let sink = sink(&[to], &[SampleFormat::S16]);
+
             for from in rates {
                 let source = spec(from, SampleFormat::F32);
                 let lossy = Decoded {
@@ -1288,9 +1483,11 @@ mod tests {
                     lowpass: Frequency::from_hertz(3_000.0).ok(),
                     ..Decoded::samples(source)
                 };
+
                 for (decoded, config) in [
                     (Decoded::samples(source), EngineConfig::default()),
                     (lossy, extending.clone()),
+                    (lossy, singing_along_restored.clone()),
                 ] {
                     let planned = plan_output(decoded, &sink, &config, AppliedGain::default());
                     let chain = planned
@@ -1300,8 +1497,9 @@ mod tests {
                     assert_eq!(
                         planned.frames_a_block_becomes(BLOCK),
                         chain.max_process_frames(),
-                        "{from} onto {to}, restored: {}",
-                        planned.restoration.is_some()
+                        "{from} onto {to}, restored: {}, sung along: {}",
+                        planned.restoration.is_some(),
+                        planned.sing_along
                     );
                 }
             }
@@ -1319,6 +1517,7 @@ mod tests {
         let lossy = Decoded {
             tuning: Some(Tuning::Mp3),
             lowpass: Frequency::from_hertz(16_000.0).ok(),
+            declared_lowpass: Frequency::from_hertz(17_000.0).ok(),
             ..Decoded::samples(source)
         };
 
@@ -1330,6 +1529,7 @@ mod tests {
                 restoration: Restoration::Extend,
                 tuning: Tuning::Mp3,
                 wall: Frequency::from_hertz(16_000.0).ok(),
+                declared: Frequency::from_hertz(17_000.0).ok(),
             })
         );
         assert_eq!(restored.mode, OutputMode::Converted);
@@ -1366,6 +1566,7 @@ mod tests {
         assert_eq!(tuning_of(Codec::Mp3), Some(Tuning::Mp3));
         assert_eq!(tuning_of(Codec::Aac), Some(Tuning::Aac));
         assert_eq!(tuning_of(Codec::Vorbis), Some(Tuning::Vorbis));
+
         for codec in [
             Codec::Flac,
             Codec::Alac,
@@ -1682,7 +1883,7 @@ mod tests {
         assert_eq!(plan.stream, target);
         assert_eq!(
             plan.remix,
-            Some((ChannelLayout::Stereo, ChannelLayout::Mono))
+            Some(Remixing::direct(ChannelLayout::Stereo, ChannelLayout::Mono))
         );
         assert_eq!(plan.mode, OutputMode::Converted);
     }
@@ -1735,7 +1936,10 @@ mod tests {
         assert_eq!(plan.stream.channels, ChannelLayout::Stereo);
         assert_eq!(
             plan.remix,
-            Some((ChannelLayout::Surround51, ChannelLayout::Stereo))
+            Some(Remixing::direct(
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
         );
         assert_eq!(plan.mode, OutputMode::Converted);
         assert!(!plan.is_transparent());
@@ -1804,7 +2008,10 @@ mod tests {
 
         assert_eq!(
             plan.remix,
-            Some((ChannelLayout::Surround51, ChannelLayout::Stereo))
+            Some(Remixing::direct(
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
         );
         assert_eq!(
             plan.resample,
@@ -1831,6 +2038,155 @@ mod tests {
         assert!(frames_out > 0);
     }
 
+    fn folding(fold: ChannelFold) -> EngineConfig {
+        EngineConfig {
+            channel_fold: fold,
+            ..EngineConfig::default()
+        }
+    }
+
+    fn surround() -> StreamSpec {
+        StreamSpec::new(
+            SampleRate::HZ_48000,
+            ChannelLayout::Surround51,
+            SampleFormat::S32,
+        )
+    }
+
+    #[test]
+    fn a_stereo_fold_asks_a_surround_sink_for_its_stereo_and_the_source_layout_does_not() {
+        let sink = taking(
+            &[SampleRate::HZ_48000],
+            &[SampleFormat::S32],
+            &[ChannelLayout::Stereo, ChannelLayout::Surround51],
+        );
+
+        let standard = plan(surround(), &sink, &EngineConfig::default());
+        let folded = plan(surround(), &sink, &folding(ChannelFold::Stereo));
+        let mono = plan(surround(), &sink, &folding(ChannelFold::Mono));
+
+        assert_eq!(
+            standard,
+            plan(surround(), &sink, &folding(ChannelFold::Source))
+        );
+        assert_eq!(standard.stream.channels, ChannelLayout::Surround51);
+        assert!(standard.remix.is_none());
+        assert_eq!(folded.stream.channels, ChannelLayout::Stereo);
+        assert_eq!(
+            folded.remix,
+            Some(Remixing::direct(
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
+        );
+        assert_eq!(folded.mode, OutputMode::Converted);
+        assert_eq!(mono.stream.channels, ChannelLayout::Stereo);
+        assert_eq!(
+            mono.remix,
+            Some(Remixing {
+                from: ChannelLayout::Surround51,
+                folded: Some(ChannelLayout::Mono),
+                to: ChannelLayout::Stereo,
+            })
+        );
+    }
+
+    #[test]
+    fn a_stereo_fold_on_a_sink_offering_only_surround_plays_the_pair_into_its_fronts() {
+        let sink = taking(
+            &[SampleRate::HZ_48000],
+            &[SampleFormat::S32],
+            &[ChannelLayout::Surround51],
+        );
+        let config = EngineConfig {
+            dither: DitherKind::None,
+            ..folding(ChannelFold::Stereo)
+        };
+
+        let plan = plan(surround(), &sink, &config);
+
+        assert!(sink.supports(plan.stream));
+        assert_eq!(plan.stream.channels, ChannelLayout::Surround51);
+        assert_eq!(
+            plan.remix,
+            Some(Remixing {
+                from: ChannelLayout::Surround51,
+                folded: Some(ChannelLayout::Stereo),
+                to: ChannelLayout::Surround51,
+            })
+        );
+
+        let mut chain = plan
+            .build_chain(surround(), &config, BLOCK)
+            .expect("a folding chain builds");
+        let fed: Vec<f64> = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].repeat(BLOCK);
+        let mut produced = vec![0.0; chain.max_output_frames() * 6];
+
+        let mut heard = 0;
+
+        for _ in 0..8 {
+            let count = chain.process(&fed, &mut produced);
+
+            for frame in produced.chunks(6).take(count.frames_out) {
+                assert!(
+                    frame.iter().skip(2).all(|rest| *rest == 0.0),
+                    "a channel past the pair was fed: {frame:?}"
+                );
+
+                heard += usize::from(frame.iter().take(2).all(|front| *front > 0.0));
+            }
+        }
+
+        assert!(heard > 0, "the pair never sounded");
+    }
+
+    #[test]
+    fn a_fold_leaves_a_source_no_wider_than_it_untouched() {
+        let sink = taking(
+            &[SampleRate::HZ_48000],
+            &[SampleFormat::S32],
+            &[ChannelLayout::Stereo, ChannelLayout::Surround51],
+        );
+        let stereo = spec(SampleRate::HZ_48000, SampleFormat::S32);
+
+        let folded = plan(stereo, &sink, &folding(ChannelFold::Stereo));
+
+        assert_eq!(folded.mode, OutputMode::BitPerfect);
+        assert!(folded.remix.is_none());
+    }
+
+    #[test]
+    fn a_folding_plan_names_only_a_spec_the_sink_advertised() {
+        let sinks = [
+            vec![ChannelLayout::Surround51],
+            vec![ChannelLayout::Surround71, ChannelLayout::Quad],
+            vec![ChannelLayout::Mono],
+            vec![ChannelLayout::Stereo, ChannelLayout::Surround51],
+        ];
+
+        for channels in sinks {
+            let sink = taking(
+                &[SampleRate::HZ_44100, SampleRate::HZ_48000],
+                &[SampleFormat::S16, SampleFormat::S32],
+                &channels,
+            );
+
+            for fold in ChannelFold::ALL {
+                for source in [ChannelLayout::Stereo, ChannelLayout::Surround71] {
+                    let source = StreamSpec::new(SampleRate::HZ_44100, source, SampleFormat::S24);
+
+                    let plan = plan(source, &sink, &folding(fold));
+
+                    assert!(
+                        sink.supports(plan.stream),
+                        "{fold:?} planned {source} onto {stream}, which the sink never advertised",
+                        stream = plan.stream
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_sink_that_takes_only_more_channels_than_the_source_is_fed_silence_in_the_rest() {
         let sink = taking(
@@ -1855,6 +2211,7 @@ mod tests {
 
         let frame = produced.get(..6).expect("one frame came out");
         let within_the_dither = 2.0 / f64::from(SampleFormat::S32.full_scale());
+
         for (made, wanted) in frame.iter().zip([0.5, 0.5, 0.0, 0.0, 0.0, 0.0]) {
             assert!(
                 (made - wanted).abs() <= within_the_dither,
@@ -1897,6 +2254,87 @@ mod tests {
                 .expect("a transparent chain always builds")
                 .is_transparent()
         );
+    }
+
+    fn at_one_and_a_half(pitch: SpeedPitch) -> EngineConfig {
+        EngineConfig {
+            speed: PlaybackSpeed {
+                speed: Speed::from_hundredths(150).expect("a speed in range"),
+                pitch,
+            },
+            ..EngineConfig::default()
+        }
+    }
+
+    #[test]
+    fn a_speed_stretches_before_any_resampler_or_moves_the_rate_it_resamples_from_and_the_normal_speed_does_neither()
+     {
+        let sink = sink(&[SampleRate::HZ_44100], &[SampleFormat::S16]);
+        let source = spec(SampleRate::HZ_44100, SampleFormat::S16);
+        let fed = SampleRate::new(66_150).expect("a rate");
+
+        let normal = plan(source, &sink, &EngineConfig::default());
+        let kept = plan(source, &sink, &at_one_and_a_half(SpeedPitch::Kept));
+        let tape = plan(source, &sink, &at_one_and_a_half(SpeedPitch::Tape));
+
+        assert_eq!(normal.mode, OutputMode::BitPerfect);
+        assert_eq!(normal.speed, None);
+        assert_eq!(normal.speed_heard(), Speed::NORMAL);
+        assert_eq!(kept.mode, OutputMode::Converted);
+        assert_eq!(kept.resample, None);
+        assert_eq!(kept.fed_rate(SampleRate::HZ_44100), fed);
+        assert_eq!(
+            kept.speed.map(|paced| paced.resampled_from()),
+            Some(SampleRate::HZ_44100)
+        );
+        assert_eq!(tape.mode, OutputMode::Converted);
+        assert_eq!(tape.resample, Some((fed, SampleRate::HZ_44100)));
+        assert_eq!(
+            tape.media_frames_of(1_000, SampleRate::HZ_44100),
+            Frames(1_500)
+        );
+
+        for (planned, config) in [
+            (kept, at_one_and_a_half(SpeedPitch::Kept)),
+            (tape, at_one_and_a_half(SpeedPitch::Tape)),
+        ] {
+            let chain = planned
+                .build_chain(source, &config, BLOCK)
+                .expect("the planned chain builds");
+
+            assert_eq!(
+                planned.frames_a_block_becomes(BLOCK),
+                chain.max_process_frames()
+            );
+        }
+    }
+
+    #[test]
+    fn a_held_speed_or_a_stream_that_must_reach_the_device_untouched_plays_at_its_own_speed() {
+        let held = EngineConfig {
+            speed_held: true,
+            ..at_one_and_a_half(SpeedPitch::Kept)
+        };
+        let marked = EngineConfig {
+            dop: true,
+            ..at_one_and_a_half(SpeedPitch::Tape)
+        };
+        let sink_44 = sink(&[SampleRate::HZ_44100], &[SampleFormat::S16]);
+        let sink_176 = sink(&[SampleRate::HZ_176400], &[SampleFormat::S24]);
+        let dop = spec(SampleRate::HZ_176400, SampleFormat::S24);
+
+        let held = plan(
+            spec(SampleRate::HZ_44100, SampleFormat::S16),
+            &sink_44,
+            &held,
+        );
+        let untouched = plan_output(packed(dop), &sink_176, &marked, AppliedGain::default());
+
+        assert_eq!(held.mode, OutputMode::BitPerfect);
+        assert_eq!(held.speed, None);
+        assert_eq!(untouched.mode, OutputMode::BitPerfect);
+        assert_eq!(untouched.speed, None);
+        assert_eq!(untouched.packing, Packing::DopMarked(dsd64()));
     }
 
     #[test]
@@ -2138,6 +2576,7 @@ mod tests {
                                     if plan.packing == Packing::Samples {
                                         continue;
                                     }
+
                                     marked += 1;
 
                                     assert!(
@@ -2286,6 +2725,141 @@ mod tests {
         assert_eq!(crossfed.mode, OutputMode::Converted);
         assert!(!crossfed.is_transparent());
         assert_eq!(alone.crossfeed, None);
+    }
+
+    fn singing_along() -> EngineConfig {
+        EngineConfig {
+            sing_along: true,
+            ..EngineConfig::default()
+        }
+    }
+
+    fn laid_out(layout: ChannelLayout) -> StreamSpec {
+        StreamSpec::new(SampleRate::HZ_48000, layout, SampleFormat::S24)
+    }
+
+    fn only(layout: ChannelLayout) -> SinkInfo {
+        named(
+            THIS_SINK,
+            &[SampleRate::HZ_48000],
+            &[SampleFormat::S24],
+            &[layout],
+        )
+    }
+
+    #[test]
+    fn sing_along_takes_a_stereo_plan_off_the_bit_perfect_path_and_refuses_mono_and_surround() {
+        let stereo = laid_out(ChannelLayout::Stereo);
+        let mono = laid_out(ChannelLayout::Mono);
+        let surround = laid_out(ChannelLayout::Surround51);
+        let stereo_sink = only(ChannelLayout::Stereo);
+
+        let sung = plan(stereo, &stereo_sink, &singing_along());
+        let plain = plan(stereo, &stereo_sink, &EngineConfig::default());
+        let mono_alone = plan(mono, &only(ChannelLayout::Mono), &singing_along());
+        let mono_widened = plan(mono, &stereo_sink, &singing_along());
+        let surround_folded = plan(surround, &stereo_sink, &singing_along());
+        let stereo_spread = plan(stereo, &only(ChannelLayout::Surround51), &singing_along());
+
+        assert!(sung.sing_along);
+        assert_eq!(sung.mode, OutputMode::Converted);
+        assert!(!sung.is_transparent());
+        assert!(!sung.renders_alike(&plain));
+        assert!(!sung.same_shape_as(&plain));
+        assert_eq!(sing_along_refused_for(stereo, &sung), None);
+        assert!(!plain.sing_along);
+        assert_eq!(plain.mode, OutputMode::BitPerfect);
+        assert_eq!(sing_along_refused_for(stereo, &plain), None);
+
+        for (refused, source, why) in [
+            (&mono_alone, mono, SingAlongRefused::MonoSource),
+            (&mono_widened, mono, SingAlongRefused::MonoSource),
+            (&surround_folded, surround, SingAlongRefused::SurroundSource),
+            (&stereo_spread, stereo, SingAlongRefused::OutputNotStereo),
+        ] {
+            assert!(!refused.sing_along, "{why:?}");
+            assert_eq!(sing_along_refused_for(source, refused), Some(why));
+        }
+
+        assert_eq!(mono_alone.mode, OutputMode::BitPerfect);
+    }
+
+    #[test]
+    fn a_stream_that_must_reach_the_device_untouched_holds_the_sing_along_off() {
+        let sink = sink(&[SampleRate::HZ_176400], &[SampleFormat::S24]);
+        let source = spec(SampleRate::HZ_176400, SampleFormat::S24);
+        let config = EngineConfig {
+            sing_along: true,
+            ..dop_config()
+        };
+
+        let untouched = plan_output(packed(source), &sink, &config, AppliedGain::default());
+
+        assert_eq!(untouched.mode, OutputMode::BitPerfect);
+        assert!(!untouched.sing_along);
+        assert_eq!(
+            sing_along_refused_for(source, &untouched),
+            Some(SingAlongRefused::ReachesTheDeviceUntouched)
+        );
+    }
+
+    fn through_the_chain(chain: &mut Chain, input: &[f64]) -> Vec<f64> {
+        let mut heard = Vec::new();
+        let mut scratch = vec![0.0; BLOCK * 8];
+
+        for block in input.chunks(BLOCK * 2) {
+            let counted = chain.process(block, &mut scratch);
+
+            heard.extend_from_slice(&scratch[..counted.frames_out * 2]);
+        }
+        heard
+    }
+
+    fn centred(hz: f64, rate: SampleRate, level: f64) -> Vec<f64> {
+        (0..rate.hz() as usize)
+            .flat_map(|at| {
+                let wave =
+                    level * (std::f64::consts::TAU * hz * at as f64 / f64::from(rate.hz())).sin();
+                [wave, wave]
+            })
+            .collect()
+    }
+
+    fn settled_level(heard: &[f64]) -> f64 {
+        let settled = &heard[heard.len() / 2..];
+        let power =
+            settled.iter().map(|sample| sample * sample).sum::<f64>() / settled.len() as f64;
+
+        (power * 2.0).sqrt()
+    }
+
+    #[test]
+    fn a_planned_sing_along_cancels_a_centred_voice_and_keeps_a_centred_bass_through_the_whole_chain()
+     {
+        let source = StreamSpec::new(
+            SampleRate::HZ_44100,
+            ChannelLayout::Stereo,
+            SampleFormat::F32,
+        );
+        let sink = sink(&[SampleRate::HZ_48000], &[SampleFormat::F32]);
+        let config = singing_along();
+
+        let planned = plan(source, &sink, &config);
+        let heard = |input: &[f64]| {
+            let mut chain = planned
+                .build_chain(source, &config, BLOCK)
+                .expect("a chain singing along");
+
+            settled_level(&through_the_chain(&mut chain, input))
+        };
+
+        let voice = heard(&centred(1_000.0, source.rate, 0.5));
+        let bass = heard(&centred(50.0, source.rate, 0.5));
+
+        assert!(planned.sing_along);
+        assert!(planned.resamples());
+        assert!(20.0 * (voice / 0.5).log10() < -40.0, "{voice}");
+        assert!((20.0 * (bass / 0.5).log10()).abs() < 0.5, "{bass}");
     }
 
     #[test]

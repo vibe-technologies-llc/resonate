@@ -130,6 +130,7 @@ fn the_hosted_sink(pipewire: &PipeWire) -> Option<SinkInfo> {
         {
             return Some(sink);
         }
+
         thread::sleep(POLL_EVERY);
     }
     None
@@ -149,6 +150,7 @@ fn told_it_is_disconnected_within(pipewire: &PipeWire, patience: Duration) -> bo
         ) {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false
@@ -301,6 +303,7 @@ fn hosted_as(tag: &str, under: fn(&Path)) {
         under(&folder);
         return;
     }
+
     if Command::new("pipewire")
         .arg("--version")
         .stdout(Stdio::null())
@@ -319,12 +322,11 @@ fn hosted_as(tag: &str, under: fn(&Path)) {
         .args([this_test.as_str(), "--exact", "--nocapture"])
         .env(HOSTED_AT, &folder)
         .env("PIPEWIRE_RUNTIME_DIR", &folder)
+        .env("RUST_BACKTRACE", "1")
         .output()
         .expect("the test binary runs again under the hosted daemon");
     let _ = fs::remove_dir_all(&folder);
-    let said = String::from_utf8_lossy(&ran.stdout);
-
-    print!("{said}");
+    let said = crate::told_by(&ran);
 
     assert!(
         ran.status.success(),

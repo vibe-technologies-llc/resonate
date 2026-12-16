@@ -187,6 +187,7 @@ impl Building {
 
     pub(crate) fn looked_at(&self) -> Result<()> {
         gaming::wait(&|| self.is_cancelled());
+
         if self.is_cancelled() {
             return Err(Error::Cancelled);
         }
@@ -223,6 +224,7 @@ pub fn swept_beside_the_mirror(folder: &Path, _held: &Held) -> Result<()> {
     for left in LEFT_BY_A_BUILD {
         removed(&folder.join(left))?;
     }
+
     swept_snapshots(folder);
     Ok(())
 }
@@ -265,6 +267,7 @@ pub fn built_from(
         if core != derived {
             return Err(Error::ArchivesApart { core, derived });
         }
+
         building.enter(Phase::Indexing);
         indexed(&staging, building)?;
         building.enter(Phase::Placing);
@@ -290,6 +293,7 @@ pub fn built_from(
             building,
         )?;
         drop(looked_up);
+
         if keeping == Keeping::TheMirrorAndItsTables {
             let Some(replication) = core else {
                 return Err(Error::Unsequenced);
@@ -319,6 +323,7 @@ pub fn built_from(
                 tables,
             })
         }
+
         Err(error) => {
             removed(&building_path)?;
             removed(&tables_path)?;
@@ -358,15 +363,19 @@ fn landed_stepping(
     let mut replacing = Replacing::within(folder, before);
 
     replacing.synced(&built.mirror)?;
+
     if let Some(kept) = &built.tables {
         replacing.synced(kept)?;
     }
+
     replacing.folder_synced()?;
     replacing.placed(&built.mirror, &settled)?;
+
     match &built.tables {
         Some(kept) => replacing.placed(kept, &tables)?,
         None => replacing.removed(&tables)?,
     }
+
     replacing.removed(&folder.join(AMENDED_FILE))?;
     Ok(settled)
 }
@@ -375,6 +384,7 @@ pub fn removed_beside_the_mirror(folder: &Path) -> Result<()> {
     for file in [AMENDED_FILE, TABLES_FILE] {
         removed(&folder.join(file))?;
     }
+
     swept_snapshots(folder);
     Ok(())
 }
@@ -446,7 +456,9 @@ fn drained(mut entry: impl Read, path: &Path, building: &Building) -> Result<()>
         if read == 0 {
             return Ok(());
         }
+
         since_look += read;
+
         if since_look >= BYTES_BETWEEN_LOOKS {
             since_look = 0;
             building.looked_at()?;
@@ -491,6 +503,7 @@ fn held_once<R: Read>(
     if !entry.header().entry_type().is_file() {
         return Err(Error::EntryNotAFile { entry: named });
     }
+
     if !seen.insert(named) {
         return Err(Error::EntryTwice { entry: named });
     }
@@ -562,11 +575,13 @@ fn imported(
                 drained(entry, path, building)?;
                 continue;
             }
+
             Wanted::Schema => {
                 schema_pinned(sequence_in(&mut entry, path)?, path)?;
                 drained(entry, path, building)?;
                 continue;
             }
+
             Wanted::Table(table) => table,
         };
 
@@ -583,12 +598,14 @@ fn imported(
 
         tally.insert(table.name, counted);
     }
+
     if !seen.contains(SCHEMA_SEQUENCE) {
         return Err(Error::DumpPart {
             path: path.to_path_buf(),
             part: SCHEMA_SEQUENCE,
         });
     }
+
     for table in TABLES.iter().filter(|table| table.from == from) {
         if !seen.contains(table.name) {
             return Err(Error::MissingTable { table: table.name });
@@ -613,6 +630,7 @@ fn loaded(
     staging
         .execute_batch("BEGIN")
         .map_err(Error::store(Store::Staging, StoreOp::Write))?;
+
     {
         let mut insert = staging
             .prepare(&format!(
@@ -627,15 +645,19 @@ fn loaded(
             match row_read(&mut rows, &mut line).map_err(Error::archive(path, ArchiveOp::Read))? {
                 Row::End => break,
                 Row::Cut => return Err(Error::CutRow { table: table.name }),
+
                 Row::TooLong => {
                     return Err(Error::RowTooLong {
                         table: table.name,
                         longest: ROW_LONGEST_BYTES,
                     });
                 }
+
                 Row::Whole => {}
             }
+
             since_look += line.len();
+
             if since_look >= BYTES_BETWEEN_LOOKS {
                 since_look = 0;
                 building.looked_at()?;
@@ -651,10 +673,12 @@ fn loaded(
                     wanted,
                 });
             }
+
             insert
                 .raw_execute()
                 .map_err(Error::store(Store::Staging, StoreOp::Write))?;
             counted += 1;
+
             if counted.is_multiple_of(ROWS_BETWEEN_LOOKS) {
                 building
                     .rows
@@ -663,10 +687,12 @@ fn loaded(
                 building.looked_at()?;
             }
         }
+
         building
             .rows
             .fetch_add(counted % ROWS_BETWEEN_LOOKS, Ordering::Relaxed);
     }
+
     staging
         .execute_batch("COMMIT")
         .map_err(Error::store(Store::Staging, StoreOp::Write))?;
@@ -767,6 +793,7 @@ fn placed_with_their_recordings(staging: &Connection, building: &Building) -> Re
 
     staging.execute_batch(TRACKS_PLACED).map_err(write())?;
     staging.execute_batch("BEGIN").map_err(write())?;
+
     {
         let mut insert = staging
             .prepare(
@@ -792,6 +819,7 @@ fn placed_with_their_recordings(staging: &Connection, building: &Building) -> Re
         let mut code: Option<(i64, Option<String>)> = None;
         let mut held_codes: (i64, String) = (i64::MIN, String::new());
         let mut counted = 0_u64;
+
         while let Some(row) = tracks.next().map_err(&failed)? {
             let track: TrackRow = (
                 row.get(0).map_err(&failed)?,
@@ -814,11 +842,13 @@ fn placed_with_their_recordings(staging: &Connection, building: &Building) -> Re
                             row.get(2).map_err(&failed)?,
                         ));
                     }
+
                     None => {
                         recording = Some((i64::MAX, None, None));
                     }
                 }
             }
+
             if held_codes.0 != wanted {
                 held_codes = (wanted, String::new());
                 loop {
@@ -827,6 +857,7 @@ fn placed_with_their_recordings(staging: &Connection, building: &Building) -> Re
                             Some(row) => {
                                 Some((row.get(0).map_err(&failed)?, row.get(1).map_err(&failed)?))
                             }
+
                             None => Some((i64::MAX, None)),
                         };
                     }
@@ -838,14 +869,17 @@ fn placed_with_their_recordings(staging: &Connection, building: &Building) -> Re
                     if *at > wanted {
                         break;
                     }
+
                     if *at == wanted
                         && let Some(isrc) = isrc
                     {
                         if !held_codes.1.is_empty() {
                             held_codes.1.push_str(CODES_JOINED_BY);
                         }
+
                         held_codes.1.push_str(isrc);
                     }
+
                     code = None;
                 }
             }
@@ -871,6 +905,7 @@ fn placed_with_their_recordings(staging: &Connection, building: &Building) -> Re
                 ])
                 .map_err(write())?;
             counted += 1;
+
             if counted.is_multiple_of(ROWS_BETWEEN_LOOKS) {
                 building
                     .rows
@@ -880,6 +915,7 @@ fn placed_with_their_recordings(staging: &Connection, building: &Building) -> Re
             }
         }
     }
+
     staging.execute_batch("COMMIT").map_err(write())?;
     building.looked_at()?;
     staging.execute_batch(TRACKS_SORTED).map_err(write())
@@ -934,6 +970,7 @@ impl<'a> Packer<'a> {
 
     fn add(&mut self, document: Vec<u8>) -> Result<i64> {
         self.ordinal += 1;
+
         if self.block_len == 0 {
             self.first = self.ordinal;
         }
@@ -947,13 +984,16 @@ impl<'a> Packer<'a> {
 
         self.block_len += entry.len();
         self.block.raw(&entry);
+
         if let Some(samples) = &mut self.samples {
             self.sampled += document.len();
             samples.push(document);
         }
+
         if self.block_len >= BLOCK_BYTES {
             self.cut()?;
         }
+
         if self.sampled >= SAMPLED_BYTES && self.samples.is_some() {
             self.trained()?;
         }
@@ -964,6 +1004,7 @@ impl<'a> Packer<'a> {
         let block = std::mem::take(&mut self.block).finish();
 
         self.block_len = 0;
+
         if self.samples.is_some() {
             self.waiting.push((self.first, block));
             return Ok(());
@@ -1001,11 +1042,13 @@ impl<'a> Packer<'a> {
                     BLOCKS_PACKED_AT,
                 )))
             }
+
             Err(error) => {
                 tracing::debug!(%error, kind = ?self.kind, "no dictionary was trained; blocks go without one");
                 None
             }
         };
+
         for (first, block) in std::mem::take(&mut self.waiting) {
             self.sent(first, block)?;
         }
@@ -1016,6 +1059,7 @@ impl<'a> Packer<'a> {
         if self.block_len > 0 {
             self.cut()?;
         }
+
         if self.samples.is_some() {
             self.trained()?;
         }
@@ -1028,6 +1072,7 @@ fn packed_by_a_worker(job: &Job) -> io::Result<Vec<u8>> {
         Some(dictionary) => {
             zstd::bulk::Compressor::with_prepared_dictionary(dictionary)?.compress(&job.bytes)
         }
+
         None => zstd::bulk::compress(&job.bytes, BLOCKS_PACKED_AT),
     }
 }
@@ -1053,6 +1098,7 @@ fn written(
     mirror
         .execute_batch(SCHEMA)
         .map_err(Error::store(Store::Mirror, StoreOp::LayOut))?;
+
     for kind in Entity::ALL {
         let table = words_of(kind);
 
@@ -1072,6 +1118,7 @@ fn written(
              CREATE TABLE placed_barcodes (barcode TEXT NOT NULL, ordinal INTEGER NOT NULL);",
         )
         .map_err(Error::store(Store::Staging, StoreOp::LayOut))?;
+
     for kind in Entity::ALL {
         placed
             .execute_batch(&format!(
@@ -1080,6 +1127,7 @@ fn written(
             ))
             .map_err(Error::store(Store::Staging, StoreOp::LayOut))?;
     }
+
     for connection in [&mirror, &placed] {
         connection
             .execute_batch("BEGIN")
@@ -1108,12 +1156,14 @@ fn written(
                         unpacked: job.bytes.len(),
                         packed,
                     });
+
                     if done.send(packed).is_err() {
                         return;
                     }
                 }
             });
         }
+
         drop(done);
 
         let writing = Writing {
@@ -1168,6 +1218,7 @@ fn written(
     mirror
         .execute("ATTACH DATABASE ?1 AS placed", [placed_text])
         .map_err(Error::store(Store::Mirror, StoreOp::Write))?;
+
     for settling in [
         "INSERT OR IGNORE INTO entities SELECT mbid, kind, ordinal FROM placed.placed ORDER BY mbid;",
         "INSERT OR IGNORE INTO isrcs SELECT isrc, ordinal FROM placed.placed_isrcs ORDER BY isrc, ordinal;",
@@ -1178,10 +1229,12 @@ fn written(
             .map_err(Error::store(Store::Mirror, StoreOp::Write))?;
         stepped()?;
     }
+
     mirror
         .execute_batch(BLOCKS_INDEXED)
         .map_err(Error::store(Store::Mirror, StoreOp::LayOut))?;
     stepped()?;
+
     for kind in Entity::ALL {
         let table = words_of(kind);
 
@@ -1194,6 +1247,7 @@ fn written(
             .map_err(Error::store(Store::Mirror, StoreOp::Write))?;
         stepped()?;
     }
+
     for kind in Entity::ALL {
         let table = words_of(kind);
 
@@ -1204,6 +1258,7 @@ fn written(
             .map_err(Error::store(Store::Mirror, StoreOp::Write))?;
         stepped()?;
     }
+
     mirror
         .execute(
             "INSERT INTO made (format, dump, built) VALUES (?1, ?2, ?3)",
@@ -1296,6 +1351,7 @@ impl Writing<'_> {
             Entity::Release => {
                 Some("INSERT INTO placed_barcodes (barcode, ordinal) VALUES (?1, ?2)")
             }
+
             Entity::Recording => Some("INSERT INTO placed_isrcs (isrc, ordinal) VALUES (?1, ?2)"),
             Entity::Group | Entity::Artist => None,
         };
@@ -1354,6 +1410,7 @@ impl Writing<'_> {
 
                 scope.spawn(move || built_by_a_builder(&reader, kind, &shared, asked, &told));
             }
+
             drop(told);
 
             let ahead = builders * CHUNKS_AHEAD_A_BUILDER;
@@ -1367,6 +1424,7 @@ impl Writing<'_> {
                     && let Some(after) = seen_up_to
                 {
                     seen_up_to = last_of_a_chunk(&mut walking, after)?;
+
                     if let Some(last) = seen_up_to {
                         ask.send(Chunk {
                             at: sent,
@@ -1377,6 +1435,7 @@ impl Writing<'_> {
                         sent += 1;
                     }
                 }
+
                 if next == sent {
                     return Ok(());
                 }
@@ -1394,6 +1453,7 @@ impl Writing<'_> {
                 for document in built? {
                     self.documented(packer, packed, document)?;
                 }
+
                 next += 1;
             }
         })
@@ -1485,10 +1545,12 @@ fn built_by_a_builder(
     });
     let (mut builders, mut rows_of) = match prepared {
         Ok(prepared) => prepared,
+
         Err(error) => {
             if let Ok(chunk) = asked.lock().recv() {
                 told.send((chunk.at, Err(error))).ok();
             }
+
             return;
         }
     };
@@ -1500,6 +1562,7 @@ fn built_by_a_builder(
             built_between(&mut builders, &mut rows_of, kind, &looked_up, &chunk)
         }))
         .unwrap_or(Err(Error::BuildersStopped));
+
         if told.send((chunk.at, built)).is_err() {
             return;
         }
@@ -1578,6 +1641,7 @@ mod tests {
         };
 
         a_copy_of(&built.mirror, NEW_EXPORT);
+
         if let Some(tables) = &built.tables {
             tables_of(tables, NEW_EXPORT);
         }
@@ -1754,6 +1818,7 @@ mod tests {
         staging
             .execute_batch("CREATE TABLE asked (id INTEGER, name TEXT);")
             .expect("a table read as text");
+
         for id in ids {
             staging
                 .execute("INSERT INTO asked VALUES (?1, 'name')", [id])

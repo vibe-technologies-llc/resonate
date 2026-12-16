@@ -115,7 +115,7 @@ fn a_song_is_read_with_its_artists_album_disc_track_length_cover_and_explicit_ma
     let song = &found.songs[0];
 
     assert_eq!(song.title, "Slow Water");
-    assert_eq!(song.artist.as_deref(), Some("Ada Lind, Bo Park"));
+    assert_eq!(song.artist_line().as_deref(), Some("Ada Lind, Bo Park"));
     assert_eq!(song.album.as_deref(), Some("Low Tide"));
     assert_eq!((song.disc, song.track), (Some(1), Some(3)));
     assert_eq!(song.length, Some(Duration::from_secs(215)));
@@ -129,7 +129,7 @@ fn a_song_is_read_with_its_artists_album_disc_track_length_cover_and_explicit_ma
 
     let episode = &found.songs[1];
 
-    assert_eq!(episode.artist.as_deref(), Some("Notes Radio"));
+    assert_eq!(episode.artist_line().as_deref(), Some("Notes Radio"));
     assert_eq!(episode.album.as_deref(), Some("Signal Notes"));
     assert_eq!(episode.length, Some(Duration::from_secs(1800)));
 
@@ -216,7 +216,7 @@ fn a_podcast_is_an_album_of_its_episodes_newest_first() {
             .iter()
             .all(|song| song.id.as_str().starts_with("episode:"))
     );
-    assert_eq!(show.songs[0].artist.as_deref(), Some("Notes Radio"));
+    assert_eq!(show.songs[0].artist_line().as_deref(), Some("Notes Radio"));
     assert_eq!(show.songs[2].rating, Rating::Explicit);
 }
 

@@ -66,6 +66,7 @@ impl Stage {
 
         let held = match Held::made(&folder.join(HELD)) {
             Ok(held) => held,
+
             Err(source) => {
                 let _ = fs::remove_dir(&folder);
 
@@ -127,6 +128,7 @@ impl Stage {
                 source,
             });
         }
+
         self.pending = true;
         Ok(())
     }
@@ -135,6 +137,7 @@ impl Stage {
         if let Err(error) = fs::remove_file(self.folder.join(PENDING)) {
             tracing::warn!(%error, folder = %self.folder.display(), "a settled rewrite's record could not be removed");
         }
+
         self.pending = false;
     }
 
@@ -155,6 +158,7 @@ impl Stage {
 
                 let _ = sync_directory(&under.join(STAGING));
             }
+
             Err(error) => {
                 tracing::warn!(%error, folder = %self.folder.display(), "an unrestored original stays where it was staged");
             }
@@ -170,6 +174,7 @@ impl Drop for Stage {
         } else {
             fs::remove_dir_all(&self.folder)
         };
+
         if let Err(error) = removed {
             tracing::debug!(%error, folder = %self.folder.display(), "a staged song could not be removed");
         }
@@ -199,6 +204,7 @@ impl Pending {
 
         match removed {
             Ok(()) => tracing::info!(uri = self.uri, "an interrupted tag rewrite was settled"),
+
             Err(error) => {
                 tracing::warn!(%error, folder = %self.folder.display(), "a settled rewrite could not be removed")
             }
@@ -221,6 +227,7 @@ fn claimed(folder: PathBuf) -> Option<Pending> {
     let held = match Held::taken_over(&folder.join(HELD)) {
         Ok(held) => held,
         Err(error) if error.kind() == io::ErrorKind::WouldBlock => return None,
+
         Err(error) => {
             tracing::warn!(%error, folder = %folder.display(), "an interrupted tag rewrite could not be claimed");
             return None;
@@ -268,6 +275,7 @@ fn sweep(staging: &Path) {
     let Ok(entries) = fs::read_dir(staging) else {
         return;
     };
+
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(stamped) = name
@@ -288,6 +296,7 @@ fn sweep(staging: &Path) {
             Ok(()) => {
                 tracing::info!(folder = %folder.display(), "swept a staged song a tag edit left behind")
             }
+
             Err(error) => {
                 tracing::debug!(%error, folder = %folder.display(), "a staged song a tag edit left behind could not be swept")
             }
@@ -311,6 +320,7 @@ pub(crate) fn put_back(rewriting: &dyn DocumentRewriting, uri: &str, from: &Path
     })?;
 
     io::copy(&mut source, &mut document).map_err(failed)?;
+
     if let Err(error) = document.sync_all() {
         tracing::debug!(%error, "a rewritten song could not be flushed to its provider");
     }
@@ -387,6 +397,7 @@ mod tests {
             fs::write(folder.join(HELD), b"").expect("its held file");
             fs::write(folder.join(ORIGINAL).join("song.flac"), b"bytes").expect("its copy");
         }
+
         fs::write(dead.join(PENDING), "1\n0000002a\ncontent://test/song.flac").expect("its record");
 
         let stage = Stage::made(&data, "song.flac").expect("a stage");

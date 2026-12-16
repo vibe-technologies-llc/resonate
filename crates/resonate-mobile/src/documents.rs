@@ -123,6 +123,7 @@ fn unescaped(piece: &str) -> Vec<u8> {
                 decoded.push(byte);
                 at += 3;
             }
+
             None => {
                 decoded.push(bytes[at]);
                 at += 1;

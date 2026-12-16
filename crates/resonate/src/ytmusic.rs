@@ -111,7 +111,7 @@ fn to_keep(source: &SourceId, song: Song) -> SongToKeep {
         source: source.clone(),
         video: song.id.to_string(),
         title: song.title,
-        artist: song.artist,
+        artists: song.artists,
         album: song.album,
         length: song.length,
         cover: song.cover.map(|cover| cover.as_str().to_owned()),
@@ -203,6 +203,7 @@ fn walked_until_told(library: &Library, music: Arc<YtMusic>) -> Result<()> {
         }
         .said()
     );
+
     if stopping.load(Ordering::Relaxed) {
         return Err(Error::KeepCancelled);
     }
@@ -210,6 +211,7 @@ fn walked_until_told(library: &Library, music: Arc<YtMusic>) -> Result<()> {
         (Some(provider), Some(stopped)) => {
             Err(stopped_for(provider, stopped, library.keeps_pending()?))
         }
+
         _ => Ok(()),
     }
 }
@@ -275,6 +277,7 @@ fn signed_in_with(
     if !config.is_on(Switch::Online) {
         return Err(Error::OnlineOff);
     }
+
     if !config.is_on(Switch::YoutubeMusic) {
         return Err(Error::YoutubeMusicOff);
     }
@@ -499,6 +502,7 @@ mod tests {
                 Err(error) if error.kind() == ErrorKind::ExecutableFileBusy => {
                     std::thread::yield_now();
                 }
+
                 ran => {
                     ran.expect("the program runs");
                     return program;
@@ -755,6 +759,7 @@ mod tests {
 
                         thread::yield_now();
                     }
+
                     answered => {
                         answered.expect("the fake tool runs");
                         return;
@@ -932,7 +937,7 @@ mod tests {
                     source: SourceId::new("ytmusic").expect("a source"),
                     video: "abc123".to_owned(),
                     title: "Lantern".to_owned(),
-                    artist: None,
+                    artists: None,
                     album: None,
                     length: None,
                     cover: None,
@@ -982,12 +987,13 @@ esac"#,
                 path: folder.path().join("music"),
                 layout: Layout::default(),
             }));
+
             for video in ["refused", "willing"] {
                 let song = SongToKeep {
                     source: SourceId::new("ytmusic").expect("a nameable source"),
                     video: video.to_owned(),
                     title: video.to_owned(),
-                    artist: Some("Someone".to_owned()),
+                    artists: resonate_providers::ArtistNames::one("Someone"),
                     album: None,
                     length: None,
                     cover: None,

@@ -287,6 +287,7 @@ impl Shared {
 impl Drop for Shared {
     fn drop(&mut self) {
         let _ = self.work.send(Work::Stop);
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -376,6 +377,7 @@ impl Running {
                 if !self.worked(work).await {
                     return;
                 }
+
                 changed = true;
             } else {
                 let wait = self.poll_due.saturating_duration_since(Instant::now());
@@ -397,15 +399,18 @@ impl Running {
             if !self.lists.is_empty() {
                 match self.look() {
                     Ok(moved) => changed |= moved,
+
                     Err(error) => {
                         tracing::warn!(%error, "the shared playlists could not be looked at");
                     }
                 }
+
                 if Instant::now() >= self.poll_due {
                     self.exchange().await;
                     changed = true;
                 }
             }
+
             if changed {
                 self.publish();
             }
@@ -423,6 +428,7 @@ impl Running {
 
                 self.poll_due = Instant::now();
             }
+
             Work::Join {
                 code,
                 server,
@@ -431,13 +437,16 @@ impl Running {
                 let joined = self.join(&code, server);
 
                 self.poll_due = Instant::now();
+
                 if joined.is_ok() {
                     self.exchange().await;
                 }
+
                 self.publish();
 
                 let _ = answer.send(joined);
             }
+
             Work::Leave { space, answer } => {
                 let left = self.leave(space);
 
@@ -447,6 +456,7 @@ impl Running {
 
                 self.poll_due = Instant::now();
             }
+
             Work::Reset {
                 space,
                 removing,
@@ -460,37 +470,45 @@ impl Running {
 
                 self.poll_due = Instant::now();
             }
+
             Work::Adopt(share) => {
                 if let Err(error) = self.adopted(&share) {
                     tracing::warn!(%error, "a shared playlist from another device could not be taken up");
                 }
+
                 self.poll_due = Instant::now();
             }
+
             Work::DropCode(code) => {
                 let held = self
                     .lists
                     .iter()
                     .find(|kept| kept.access.code() == code)
                     .map(|kept| kept.space);
+
                 if let Some(space) = held
                     && let Err(error) = self.leave(space)
                 {
                     tracing::warn!(%error, "a shared playlist left on another device stayed here");
                 }
             }
+
             Work::Watch(space) => {
                 self.watched = space;
                 self.poll_due = Instant::now();
             }
+
             Work::Named(name) => {
                 self.name = name;
                 self.say_who_i_am();
                 self.poll_due = Instant::now();
             }
+
             Work::Force => {
                 self.retry_after = FIRST_RETRY;
                 self.poll_due = Instant::now();
             }
+
             Work::Stop => return false,
         }
 
@@ -501,6 +519,7 @@ impl Running {
         if self.server.is_none() {
             return Err(Error::SharedNeedsAServer);
         }
+
         if let Some(kept) = self.lists.iter().find(|kept| kept.at == Some(at)) {
             return invites_of(
                 &kept.access,
@@ -596,6 +615,7 @@ impl Running {
             && self.lists[position].at.is_none()
         {
             let editable = self.lists[position].access.may_edit();
+
             if self
                 .catalog
                 .shared_flag(at, editable)
@@ -642,6 +662,7 @@ impl Running {
 
                 self.store.keep(&kept)?;
             }
+
             return Ok(keys.space);
         }
 
@@ -672,6 +693,7 @@ impl Running {
             kept.list.apply(&op);
             kept.owe(vec![op]);
         }
+
         self.store.keep(&kept)?;
         self.lists.push(kept);
         self.standings.insert(keys.space, SharedStanding::Waiting);
@@ -697,6 +719,7 @@ impl Running {
             kept.owe(vec![op]);
 
             let kept = kept.clone();
+
             if let Err(error) = self.store.keep(&kept) {
                 tracing::warn!(%error, "a name could not be kept");
             }
@@ -748,6 +771,7 @@ impl Running {
         if self.revision == Some(revision) {
             return Ok(false);
         }
+
         self.revision = Some(revision);
 
         let mut any_moved = false;
@@ -774,9 +798,11 @@ impl Running {
                 self.materialised(at)?;
             }
         }
+
         if any_moved {
             self.poll_due = Instant::now();
         }
+
         self.revision = Some(self.catalog.shared_revision());
 
         Ok(any_moved)
@@ -813,11 +839,14 @@ impl Running {
             });
             kept.alias = Some(listed.name.clone());
         }
+
         for op in &ops {
             kept.list.apply(op);
         }
+
         kept.written = written_order(&kept.list.rows(), &listed.entries, &mut doing)?;
         kept.seen = Some(digest);
+
         if !ops.is_empty() {
             kept.owe(ops);
         }
@@ -891,22 +920,27 @@ impl Running {
                     self.standings
                         .insert(self.lists[at].space, SharedStanding::NoServer);
                 }
+
                 continue;
             };
 
             let heads = self.heads(&address, &on_it).await;
             let heads = match heads {
                 Ok(heads) => heads,
+
                 Err(standing) => {
                     all_reached = false;
+
                     for at in on_it {
                         self.standings.insert(self.lists[at].space, standing);
                     }
+
                     continue;
                 }
             };
 
             let spaces: Vec<SpaceId> = on_it.iter().map(|at| self.lists[*at].space).collect();
+
             for space in spaces {
                 let Some(at) = self.lists.iter().position(|kept| kept.space == space) else {
                     continue;
@@ -928,10 +962,12 @@ impl Running {
                     Ok(()) => {
                         self.standings.insert(space, SharedStanding::Reached);
                     }
+
                     Err(Error::Refused(refusal)) => {
                         self.standings
                             .insert(space, SharedStanding::TurnedAway(refusal));
                     }
+
                     Err(error) => {
                         tracing::debug!(%error, "a shared playlist could not be read");
                         all_reached = false;
@@ -1104,6 +1140,7 @@ impl Running {
             Err(error) if self.falls_back(address, version, &error) => {
                 self.visited_at(at, address, closed, PROTOCOL_VERSION).await
             }
+
             visited => visited,
         }
     }
@@ -1160,10 +1197,12 @@ impl Running {
             };
             match self.heard_in_a_session(at, &keys, FromServer::decoded(&frame)?, &mut target)? {
                 Heard::Read { changed: read } => changed |= read,
+
                 Heard::Closed(sealed) => {
                     heard_closed = Some(sealed);
                     break;
                 }
+
                 Heard::MadeAnew => {
                     send.finish().await;
                     return Ok(Visit::MadeAnew);
@@ -1185,11 +1224,14 @@ impl Running {
                 .pushed(at, &keys, &mut send, &mut recv, &mut changed)
                 .await?;
         }
+
         if closed_now.is_none() && !viewing {
             self.compacted(at, &keys, &mut send, &mut recv).await?;
             send.send(&ToServer::Bye.encoded()).await?;
         }
+
         send.finish().await;
+
         if let Some(sealed) = closed_now {
             return self
                 .heard_it_closed(at, &keys, &sealed)
@@ -1199,6 +1241,7 @@ impl Running {
         if self.lists[at].leaving {
             return Ok(Visit::Done);
         }
+
         if changed || self.lists[at].at.is_none() {
             self.materialised(at)?;
         } else {
@@ -1228,9 +1271,11 @@ impl Running {
                     self.oversized.remove(&keys.space);
                     return Ok(Heard::MadeAnew);
                 }
+
                 *target = Some(head);
                 false
             }
+
             FromServer::Snapshot { through, parts } => {
                 let mut changed = false;
 
@@ -1245,6 +1290,7 @@ impl Running {
                 kept.bytes_since = 0;
                 changed
             }
+
             FromServer::Records { entries } => self.heard_records(at, keys, entries)?,
             FromServer::Closed { sealed } => return Ok(Heard::Closed(sealed)),
             FromServer::Refused(refusal) => return Err(Error::Refused(refusal)),
@@ -1346,9 +1392,11 @@ impl Running {
                     owed_sent(&mut self.lists[at].owed, frame.ops);
                     return Ok(None);
                 }
+
                 FromServer::Records { entries } => {
                     *changed |= self.heard_records(at, keys, entries)?;
                 }
+
                 FromServer::Closed { sealed } => return Ok(Some(sealed)),
                 FromServer::Refused(refusal) => return Err(Error::Refused(refusal)),
                 _ => {}
@@ -1400,6 +1448,7 @@ impl Running {
                         send.send(&frame.encoded()).await?;
                     }
                 }
+
                 CompactionAnswered::Compacted => {
                     let kept = &mut self.lists[at];
 
@@ -1407,6 +1456,7 @@ impl Running {
                     kept.bytes_since = 0;
                     return Ok(());
                 }
+
                 CompactionAnswered::TakesNoParts(oversized) => {
                     tracing::warn!(
                         records_since,
@@ -1415,6 +1465,7 @@ impl Running {
                     self.oversized.insert(keys.space, oversized);
                     return Ok(());
                 }
+
                 CompactionAnswered::SpaceFull(oversized) => {
                     tracing::warn!(
                         records_since,
@@ -1423,6 +1474,7 @@ impl Running {
                     self.oversized.insert(keys.space, oversized);
                     return Ok(());
                 }
+
                 CompactionAnswered::Refused(refusal) => return Err(Error::Refused(refusal)),
                 CompactionAnswered::Unrelated => {}
             }
@@ -1451,6 +1503,7 @@ impl Running {
         if let Some(local) = kept.at {
             self.catalog.shared_unflag(local).map_err(Error::Catalog)?;
         }
+
         self.store.forget(kept.space)?;
         self.standings.remove(&kept.space);
 
@@ -1485,6 +1538,7 @@ impl Running {
         for _ in 0..RESETS_OVERTAKEN_AT_MOST {
             match self.reset_once(space, removing).await? {
                 Reset::Again => {}
+
                 Reset::Made(moved) => {
                     let Some(kept) = self.lists.iter().find(|kept| kept.space == moved) else {
                         return Err(Error::Catalog(Refused::Unavailable));
@@ -1495,6 +1549,7 @@ impl Running {
                         self.named_in_a_link(kept.server.as_ref()).as_deref(),
                     );
                 }
+
                 Reset::Overtaken(followed) => space = followed,
             }
         }
@@ -1545,11 +1600,13 @@ impl Running {
 
         match caught_up {
             CaughtUp::Level => {}
+
             CaughtUp::Closed(earlier) => {
                 send.finish().await;
                 self.written_if(at, changed)?;
                 return self.followed(at, &old_keys, &earlier).map(Reset::Overtaken);
             }
+
             CaughtUp::MadeAnew => {
                 send.finish().await;
 
@@ -1596,9 +1653,11 @@ impl Running {
         send.finish().await;
 
         self.written_if(at, changed)?;
+
         if word != told {
             return self.followed(at, &old_keys, &word).map(Reset::Overtaken);
         }
+
         if let Some(removing) = removing {
             let kept = &mut self.lists[at];
             let stamp = kept.stamped();
@@ -1704,6 +1763,7 @@ impl Running {
             let named = self.named_in_a_link(kept.server.as_ref());
             let invites = match self.invites.get(&kept.space) {
                 Some((cached_server, cached)) if *cached_server == named => cached.clone(),
+
                 _ => {
                     let Ok(built) = invites_of(&kept.access, named.as_deref()) else {
                         continue;
@@ -1857,6 +1917,7 @@ fn heard_ops(list: &mut SharedList, clock: &mut Clock, ops: &[SharedOp], wall: i
             );
             continue;
         }
+
         clock.saw(stamp);
         changed |= list.apply(op);
     }

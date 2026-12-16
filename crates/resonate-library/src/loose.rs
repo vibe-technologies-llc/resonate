@@ -66,6 +66,7 @@ pub(crate) fn gather_the_loose(
             let Some((survivor, rest)) = run.split_first() else {
                 continue;
             };
+
             for other in rest {
                 enriched::gather(tx, survivor.id, other.id)?;
                 gathered += 1;
@@ -97,6 +98,7 @@ fn same_titled(tx: &Transaction<'_>, root: i64, weighed: Weighed) -> Result<Vec<
                         .collect::<rusqlite::Result<Vec<_>>>()
                 })
         }
+
         Weighed::TitlesWrittenAt(generation) => tx
             .prepare_cached(TITLED_AS_AN_ALBUM_WRITTEN_AT)
             .and_then(|mut statement| {
@@ -116,6 +118,7 @@ fn same_titled(tx: &Transaction<'_>, root: i64, weighed: Weighed) -> Result<Vec<
         if !by_title.contains_key(&title) {
             order.push(title.clone());
         }
+
         by_title.entry(title).or_default().push(album);
     }
 
@@ -129,6 +132,7 @@ fn same_titled(tx: &Transaction<'_>, root: i64, weighed: Weighed) -> Result<Vec<
         for album in &mut run {
             album.seats = seats_of(tx, album.id)?;
         }
+
         runs.push(run);
     }
 

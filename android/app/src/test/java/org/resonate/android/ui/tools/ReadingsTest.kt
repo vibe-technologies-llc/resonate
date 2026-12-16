@@ -1,14 +1,20 @@
 package org.resonate.android.ui.tools
 
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.log10
 import kotlin.math.sin
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.AnalysisReport
+import org.resonate.android.nativecore.HeardKey
 import org.resonate.android.nativecore.Inspector
+import org.resonate.android.nativecore.SongFeel
 import org.resonate.android.nativecore.Track
 
 class ReadingsTest {
@@ -32,6 +38,7 @@ class ReadingsTest {
             spectrum = emptyList(),
             spectrumStepHz = 0f,
             findings = emptyList(),
+            feel = SongFeel(beatsAMinute = null, key = null, energyOutOfTen = null),
         )
 
     private val track =
@@ -75,11 +82,11 @@ class ReadingsTest {
     fun levelsAreReadInDecibelsWithTheirSign() {
         val metrics = metricsOf(English, report()).associate { it.label to it.value }
 
-        assertEquals("-9.5 LUFS", metrics["Loudness"])
+        assertEquals(Bidi.leftToRight("-9.5 LUFS"), metrics["Loudness"])
         assertEquals("DR8", metrics["Dynamic range"])
-        assertEquals("0.00 dBFS", metrics["Peak"])
-        assertEquals("+0.98 dBTP", metrics["True peak"])
-        assertEquals("-20.00 dBFS", metrics["RMS"])
+        assertEquals(Bidi.leftToRight("0.00 dBFS"), metrics["Peak"])
+        assertEquals(Bidi.leftToRight("+0.98 dBTP"), metrics["True peak"])
+        assertEquals(Bidi.leftToRight("-20.00 dBFS"), metrics["RMS"])
         assertEquals("0", metrics["Clipped samples"])
         assertEquals("16 bit", metrics["Bits in use"])
     }
@@ -122,7 +129,7 @@ class ReadingsTest {
         val shown = technicalDetails(English, track, null).associate { it.label to it.value }
 
         assertEquals("FLAC", shown["Codec"])
-        assertEquals("96,000 Hz", shown["Sample rate"])
+        assertEquals(Bidi.leftToRight("96,000 Hz"), shown["Sample rate"])
         assertEquals("24 bit", shown["Bit depth"])
         assertEquals("Stereo", shown["Channels"])
         assertEquals("3:05", shown["Duration"])
@@ -132,7 +139,7 @@ class ReadingsTest {
 
     @Test
     fun theInspectorAddsTheContainerAndTheTagsItRead() {
-        val inspector = Inspector(track, "FLAC", "S24", true, "", "© Label", "", "GBAYE0601498")
+        val inspector = Inspector(track, "FLAC", "S24", true, "", "© Label", "", "GBAYE0601498", unfelt)
 
         val technical = technicalDetails(English, track, inspector).associate { it.label to it.value }
         val tagged = taggedDetails(English, track, inspector)
@@ -148,6 +155,44 @@ class ReadingsTest {
         assertFalse(tagged.first { it.label == "Copyright" }.copyable)
     }
 
+    private val unfelt = SongFeel(beatsAMinute = null, key = null, energyOutOfTen = null)
+
+    private val felt =
+        SongFeel(
+            beatsAMinute = 126u,
+            key = HeardKey(name = "A minor", camelot = "8A", surePercent = 70u),
+            energyOutOfTen = 6u,
+        )
+
+    @Test
+    fun aSongsFeelIsSaidAsItsTempoKeyAndEnergy() {
+        val shown = feelDetails(English, felt).associate { it.label to it.value }
+
+        assertEquals(mapOf("Tempo" to Bidi.leftToRight("126 BPM"), "Key" to "A minor · 8A, 70% sure", "Energy" to "6 out of 10"), shown)
+    }
+
+    @Test
+    fun theAnalysisSaysTheFeelItMeasuredWithWhatEachFigureMeans() {
+        val metrics = feelMetrics(English, felt)
+
+        assertEquals(listOf("Tempo", "Key", "Energy"), metrics.map { it.label })
+        assertEquals(listOf(Bidi.leftToRight("126 BPM"), "A minor", "6 out of 10"), metrics.map { it.value })
+        assertEquals("8A on the Camelot wheel, 70% sure", metrics[1].detail)
+        assertTrue(felt.isHeard)
+    }
+
+    @Test
+    fun aFeelNeverMeasuredOrNeverHeardSaysNothing() {
+        val energyAlone = unfelt.copy(energyOutOfTen = 1u)
+
+        assertTrue(feelDetails(English, null).isEmpty())
+        assertTrue(feelDetails(English, unfelt).isEmpty())
+        assertTrue(feelMetrics(English, unfelt).isEmpty())
+        assertFalse(unfelt.isHeard)
+        assertEquals(listOf("Energy"), feelDetails(English, energyAlone).map { it.label })
+        assertTrue(energyAlone.isHeard)
+    }
+
     @Test
     fun aToneSoundsInTheBandHoldingItsFrequency() {
         val bands = Bands(count = 32, window = 256)
@@ -161,6 +206,46 @@ class ReadingsTest {
         assertTrue(levels.first() < 0.5f)
         assertEquals(List(32) { 0f }, bands.levels(List(256) { 0f }))
         assertEquals(List(32) { 0f }, bands.levels(emptyList()))
+    }
+
+    @Test
+    fun theFastTransformMatchesDirectFrequenciesAcrossAMixedSignal() {
+        val window = 256
+        val count = 32
+        val bands = Bands(count = count, window = window)
+        val signal =
+            List(window) { index ->
+                (0.5 * sin(2 * PI * 7 * index / window) +
+                        0.3 * cos(2 * PI * 31 * index / window) +
+                        0.2 * sin(2 * PI * 95 * index / window))
+                    .toFloat()
+            }
+        val shaped =
+            FloatArray(window) { index ->
+                signal[index] * (0.5 - 0.5 * cos(2 * PI * index / (window - 1))).toFloat()
+            }
+        val actual = bands.levels(signal)
+        var next = 1
+        val highest = window / 2 - 1
+        repeat(count) { band ->
+            val edge = Math.round(Math.pow(highest.toDouble(), (band + 1).toDouble() / count)).toInt()
+            val end = maxOf(next, edge).coerceAtMost(highest)
+            var loudest = 0f
+            for (bin in next..end) {
+                var re = 0.0
+                var im = 0.0
+                for (index in shaped.indices) {
+                    val angle = 2 * PI * bin * index / window
+                    re += shaped[index] * cos(angle)
+                    im -= shaped[index] * sin(angle)
+                }
+                val level = (sqrt(re * re + im * im) * 4.0 / window).toFloat()
+                if (level > loudest) loudest = level
+            }
+            val expected = ((20 * log10(loudest.coerceAtLeast(1e-6f)) + 72f) / 72f).coerceIn(0f, 1f)
+            assertEquals(expected, actual[band], 1e-4f)
+            next = (end + 1).coerceAtMost(highest)
+        }
     }
 
     @Test

@@ -34,6 +34,7 @@ impl fmt::Display for OsStatus {
             Some([first, second, third, fourth]) => {
                 write!(formatter, "OSStatus '{first}{second}{third}{fourth}'")
             }
+
             None => write!(formatter, "OSStatus {}", self.0),
         }
     }

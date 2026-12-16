@@ -259,6 +259,7 @@ fn through(restoration: Restoration, tuning: Tuning, input: &[f64]) -> (Vec<f64>
         restoration,
         tuning,
         wall: None,
+        declared: None,
     });
 
     let most = stage
@@ -319,6 +320,7 @@ fn band_db(samples: &[f64], frames: Range<usize>, from_hz: f64, to_hz: f64) -> f
 #[test]
 fn every_lossy_codec_is_extended_from_its_first_half_second() {
     let source = tones(100.0, 21_000.0, 400);
+
     for encoding in &ENCODINGS {
         let Some(decoded) = encoded_and_decoded(encoding, &source) else {
             passed_over!("no ffmpeg to encode {}", encoding.name);
@@ -370,6 +372,7 @@ fn a_band_one_granule_missing_from_every_lossy_codec_is_filled() {
 
     let within = HOLE_FROM_HZ + 300.0;
     let without = HOLE_TO_HZ - 300.0;
+
     for encoding in &ENCODINGS {
         let Some(decoded) = encoded_and_decoded(encoding, &source) else {
             passed_over!("no ffmpeg to encode {}", encoding.name);
@@ -430,6 +433,7 @@ fn music(seconds: f64, seed: u64) -> Vec<f64> {
             let harmonics = ((HARMONICS_TO_HZ / fundamental) as usize).max(1);
             let phase = draw() * 2.0 * PI;
             let rings = (NOTE_SECONDS * 2.0 * RATE) as usize;
+
             for (offset, slot) in samples.iter_mut().skip(from).take(rings).enumerate() {
                 let t = offset as f64 / RATE;
                 let envelope = (1.0 - (-t / ATTACK_SECONDS).exp()) * (-t / DECAY_SECONDS).exp();
@@ -445,9 +449,11 @@ fn music(seconds: f64, seed: u64) -> Vec<f64> {
         }
 
         let strikes = (seconds / STRIKE_SECONDS) as usize;
+
         for strike in 0..strikes {
             let from = (strike as f64 * STRIKE_SECONDS * RATE) as usize;
             let rings = (STRIKE_RINGS_SECONDS * RATE) as usize;
+
             for (offset, slot) in samples.iter_mut().skip(from).take(rings).enumerate() {
                 let t = offset as f64 / RATE;
 
@@ -465,6 +471,7 @@ fn music(seconds: f64, seed: u64) -> Vec<f64> {
 #[test]
 fn every_bitrate_of_every_lossy_codec_is_extended_only_where_the_encoder_cut() {
     let source = music(MUSIC_SECONDS, MUSIC_SEED);
+
     for encoding in &BREADTH {
         let Some(decoded) = encoded_and_decoded(encoding, &source) else {
             passed_over!("no ffmpeg to encode {}", encoding.name);
@@ -514,6 +521,7 @@ fn every_bitrate_of_every_lossy_codec_is_extended_only_where_the_encoder_cut() {
             "{} was lowered from {before:.1} to {after:.1} dB above its wall",
             encoding.name
         );
+
         if encoding.cuts_a_deep_wall {
             assert!(
                 after - before >= DEEP_WALL_RAISED_AT_LEAST_DB,
@@ -540,6 +548,7 @@ fn a_hole_an_encoder_kept_deep_is_filled_at_every_bitrate() {
 
     let within = HOLE_FROM_HZ + 300.0;
     let without = HOLE_TO_HZ - 300.0;
+
     for encoding in &BREADTH {
         let Some(decoded) = encoded_and_decoded(encoding, &source) else {
             passed_over!("no ffmpeg to encode {}", encoding.name);
@@ -570,6 +579,7 @@ fn a_hole_an_encoder_kept_deep_is_filled_at_every_bitrate() {
             "the hole {} kept was lowered by {raised:.1} dB",
             encoding.name
         );
+
         if kept >= HOLE_KEPT_DEEPER_THAN_DB {
             assert!(
                 raised >= HOLE_RAISED_AT_LEAST_DB,
@@ -633,6 +643,7 @@ fn holes_an_aac_encoder_left_in_its_short_blocks_are_filled() {
         if is_a_hole && heard - taken > SHORT_HOLE_RAISED_AT_LEAST_DB {
             filled += 1;
         }
+
         at += SHORT_BLOCK_STRIDE_FRAMES;
     }
 

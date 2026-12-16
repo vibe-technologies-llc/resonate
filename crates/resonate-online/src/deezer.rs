@@ -71,6 +71,7 @@ pub(crate) fn streamed(client: &Client, asked: &StreamAsked) -> Result<Option<Li
             LookupOp::StreamLink,
             &by_code,
         ))?;
+
         if let Some(link) = held.and_then(TrackDoc::linked) {
             return Ok(Some(link));
         }
@@ -150,6 +151,7 @@ pub(crate) fn playlist_named(client: &Client, playlist: u64) -> Result<Option<Li
 
         tracks.extend(page.data);
     }
+
     tracks.truncate(PLAYLIST_SONGS_AT_MOST);
 
     Ok(Some(LinkedPlaylist {
@@ -184,10 +186,12 @@ pub(crate) fn profile_named(client: &Client, user: u64) -> Result<Option<LinkedP
         let last = page.next.is_none();
 
         listed.extend(page.data);
+
         if last || listed.len() >= PROFILE_PLAYLISTS_AT_MOST {
             break;
         }
     }
+
     listed.truncate(PROFILE_PLAYLISTS_AT_MOST);
 
     Ok(Some(LinkedProfile {
@@ -359,6 +363,7 @@ impl TrackDoc {
             (Some(seconds), Some(length)) if seconds > 0 => {
                 Duration::from_secs(seconds).abs_diff(length) <= LENGTHS_AGREE_WITHIN
             }
+
             _ => true,
         };
 

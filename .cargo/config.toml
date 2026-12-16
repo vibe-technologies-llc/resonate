@@ -1,5 +1,6 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+ui-lab = "run --quiet --package resonate-ui-lab --features window --"
 
 [build]
 rustflags = ["-C", "target-cpu=native"]

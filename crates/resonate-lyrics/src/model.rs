@@ -248,8 +248,10 @@ impl LyricLine {
                         }),
                     });
                 }
+
                 _ => sung = ends,
             }
+
             starts = ends;
         }
 
@@ -435,6 +437,7 @@ impl Lyrics {
             if seen[voice] {
                 continue;
             }
+
             seen[voice] = true;
 
             let (_, until) = self.span_of(index).expect("a synced line has a span");
@@ -442,6 +445,7 @@ impl Lyrics {
             if position < until && !line.is_blank() {
                 active[voice] = Some(index);
             }
+
             if seen.into_iter().all(|found| found) {
                 break;
             }
@@ -572,6 +576,7 @@ fn placed(lines: Vec<LyricLine>) -> (Vec<LyricLine>, Vec<Duration>) {
                 .push(line),
         }
     }
+
     groups.sort_by_key(|(at, _)| *at);
 
     let stands = groups

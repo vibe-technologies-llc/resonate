@@ -783,6 +783,7 @@ fn a_vault_opened_through_another_spelling_or_moved_keeps_every_object_and_cover
     let through = held.path().join("through");
 
     fs::create_dir_all(&first).expect("a vault folder");
+
     if !link_to_directory(&first, &through) {
         return Ok(());
     }
@@ -862,6 +863,7 @@ fn a_photographed_jpeg(width: u32, height: u32) -> CoverArt {
             let sky = 0.55 + 0.35 * (fy * 3.1).cos();
 
             let hill = 0.5 + 0.4 * ((fx * 5.0).sin() * (fy * 4.0).cos());
+
             for sample in [
                 sky * 0.9 + grain * 0.12,
                 hill * 0.8 + grain * 0.12,
@@ -1278,6 +1280,7 @@ fn a_vault_that_cannot_write_ends_the_import_rather_than_billing_every_row() -> 
 
     fs::set_permissions(&staging, fs::Permissions::from_mode(0o555))
         .expect("the staging folder takes a mode");
+
     if fs::write(staging.join("probe"), b"").is_ok() {
         fs::set_permissions(&staging, fs::Permissions::from_mode(0o755))
             .expect("the staging folder takes a mode");
@@ -1366,6 +1369,7 @@ fn the_rows_a_sheet_cuts_are_weighed_against_their_share_of_the_file_and_play_as
 
     for row in all(&library)? {
         assert_eq!(row.location.as_path(), Some(file.as_path()));
+
         if let Some(stood) = library.stand_in().stands_in(&row.location, row.span) {
             assert_eq!(stood.tags.title.as_deref(), Some(row.title.as_str()));
         }
@@ -1466,6 +1470,7 @@ fn an_object_a_prune_could_not_take_away_keeps_its_row_for_the_next() -> Result<
 
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o555))
         .expect("the vault folder takes a mode");
+
     if fs::write(folder.join("probe"), b"").is_ok() {
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o755))
             .expect("the vault folder takes a mode");
@@ -1753,6 +1758,7 @@ fn one_object_delivered_for_two_wants_is_searched_for_by_the_row_it_stayed() -> 
     rows.push(release_row(4, "Harbour Lights", Vec::new()));
     rows.push(release_row(5, "Marlow", Vec::new()));
     library.land_release(album.id, &orbits(rows, Vec::new()))?;
+
     for missing in library.release_tracks(album.id)? {
         if missing.title == "Harbour Lights" || missing.title == "Marlow" {
             library.want(missing.id)?;

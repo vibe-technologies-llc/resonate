@@ -272,6 +272,7 @@ fn check_counts(
             );
         }
     }
+
     if shape.ratio != 1.0
         && let Some(last) = fed.tallies.last()
         && frames_through(last.frames_in, shape.ratio) > stage.latency_frames() * 2.0
@@ -307,6 +308,7 @@ fn check_following(
         verdicts.expect(own >= FOLLOWS_AT_LEAST, || {
             format!("channel {of} follows its input by {own:.3} at lag {lag}")
         });
+
         if shape.to > 1 {
             verdicts.expect(
                 own >= other + BETTER_THAN_ANOTHER_CHANNEL_BY,
@@ -332,7 +334,8 @@ fn contract_of(stage: &Stage) -> Vec<String> {
     let fed = feed(processor.as_mut(), &input, from, to);
 
     let reach = processor.latency_frames().ceil() as usize + SEARCHED_BEYOND_LATENCY;
-    let reference = reference_for(output, &input, from, ratio, LONG_FRAMES);
+    let reference =
+        reference_for(output, &input, from, ratio, LONG_FRAMES).filter(|_| stage.follows);
     let lags: Vec<isize> = reference
         .iter()
         .flat_map(|reference| {
@@ -352,6 +355,7 @@ fn contract_of(stage: &Stage) -> Vec<String> {
         format!("its channels lag the input by different frames: {lags:?}")
     });
     check_counts(&mut verdicts, processor.as_ref(), &fed, &shape, lag);
+
     if let Some(reference) = &reference {
         check_following(&mut verdicts, &fed, reference, &shape, lag);
     }
@@ -362,6 +366,7 @@ fn contract_of(stage: &Stage) -> Vec<String> {
     let again = feed(processor.as_mut(), &input, from, to);
 
     check_counts(&mut verdicts, processor.as_ref(), &again, &shape, lag);
+
     if let Some(reference) = &reference {
         check_following(&mut verdicts, &again, reference, &shape, lag);
     }
@@ -373,7 +378,9 @@ fn contract_of(stage: &Stage) -> Vec<String> {
         let fed = feed(processor.as_mut(), &input, from, to);
 
         check_counts(&mut verdicts, processor.as_ref(), &fed, &shape, lag);
+
         if frames > lag.unsigned_abs() + LONG_ENOUGH_TO_FOLLOW
+            && stage.follows
             && let Some(reference) = reference_for(output, &input, from, ratio, frames)
         {
             check_following(&mut verdicts, &fed, &reference, &shape, lag);
@@ -436,6 +443,11 @@ fn the_crossfeed_holds_what_it_claims() {
 }
 
 #[test]
+fn the_sing_along_holds_what_it_claims() {
+    holds_for("sing-along");
+}
+
+#[test]
 fn remix_holds_what_it_claims() {
     holds_for("remix");
 }
@@ -463,4 +475,9 @@ fn the_low_latency_resampler_holds_what_it_claims() {
 #[test]
 fn the_balanced_resampler_holds_what_it_claims() {
     holds_for("resampler Balanced");
+}
+
+#[test]
+fn the_time_stretch_holds_what_it_claims() {
+    holds_for("stretch");
 }

@@ -212,6 +212,7 @@ pub(crate) fn read_a_copy_line(line: &[u8]) {
     let mut split = Vec::new();
 
     copy::fields(line, &mut split);
+
     for field in split {
         let _ = copy::unescaped(field);
     }
@@ -227,6 +228,7 @@ fn first_found(
 ) -> Result<Vec<i64>> {
     for query in queries {
         let found = matched(query)?;
+
         if !found.is_empty() {
             return Ok(found);
         }
@@ -355,10 +357,13 @@ impl Mirror {
             Asked::FindAlbums(words) => Answer::Albums(self.find_albums(words)?),
             Asked::Artist(id) => Answer::Artist(self.artist(id)?),
             Asked::FindArtist(name) => Answer::Artists(self.find_artist(name)?),
+
             Asked::GroupsOf { artist, from } => {
                 Answer::Discography(self.release_groups_of(artist, *from)?)
             }
+
             Asked::ReleasesOfGroup(id) => Answer::Pressings(self.releases_of_group(id)?),
+
             Asked::ReleasesOfArtist { artist, from } => {
                 Answer::ArtistPressings(self.releases_of_artist(artist, *from)?)
             }
@@ -413,7 +418,9 @@ impl Mirror {
                 if seen.contains(&id) {
                     continue;
                 }
+
                 seen.push(id);
+
                 if let Some(doc) = self.release_at(id)? {
                     let release = doc.release;
 
@@ -440,6 +447,7 @@ impl Mirror {
             if pressings.len() == PRESSINGS_READ {
                 break;
             }
+
             if let Some(pressing) = self.release_doc(&release.id)?
                 && pressing.status.as_deref() == Some(OFFICIAL)
             {
@@ -479,7 +487,9 @@ impl Mirror {
             if pressings.len() == ARTIST_PRESSINGS_PAGE {
                 break;
             }
+
             read_to += 1;
+
             if let Some(pressing) = self.release_doc(id)?
                 && pressing.status.as_deref() == Some(OFFICIAL)
             {
@@ -520,6 +530,7 @@ impl Mirror {
         if listed.len() == ARTISTS_KEPT_LISTED {
             listed.pop_front();
         }
+
         listed.push_back(Listed {
             artist: artist.clone(),
             credited: Arc::clone(&credited),
@@ -682,6 +693,7 @@ impl Mirror {
                 }
                 Ok(Some(found))
             }
+
             At::Amended(at) => {
                 let Some(amended) = &self.amended else {
                     return Ok(None);
@@ -720,6 +732,7 @@ impl Mirror {
         while !reader.is_done() {
             let id = reader.signed()?;
             let bytes = reader.bytes(MOST_UNPACKED_BLOCK)?;
+
             if id == at {
                 let mut within = Reader::new(bytes);
 
@@ -775,6 +788,7 @@ impl Mirror {
         if cache.len() == BLOCKS_KEPT_UNPACKED {
             cache.pop_front();
         }
+
         cache.push_back(Unpacked {
             kind,
             first,

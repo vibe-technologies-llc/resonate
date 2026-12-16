@@ -1,17 +1,22 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    io,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::{Duration, SystemTime},
 };
 
 use parking_lot::Mutex;
-use resonate_core::{Isrc, SourceId};
+use resonate_core::{CivilDate, Isrc, SourceId};
 use resonate_library::{
     AlbumLink, AlbumMatch, AlbumNames, ArtistLink, ArtistMatch, ArtistPressings, ArtistProfile,
-    Barcode, BarcodeMatch, CoverArt, Credit, Discography, GroupAsked, GroupMatch, Issued, Link,
-    LinkNames, LinkedPlaylist, LinkedProfile, ListedSong, LookupOp, LyricText, LyricsAsked, Mbid,
-    Medium, PlaylistLink, ProfileLink, Recording, RecordingAsked, RecordingMatch, RecordingRelease,
-    Reference, Release, ReleaseAsked, ReleaseGroup, ReleaseMatch, ReleaseTrack, Result, SongLink,
-    SongsAsked, StreamAsked,
+    ArtistRelease, Barcode, BarcodeMatch, CoverArt, Credit, Discography, GroupAsked, GroupMatch,
+    Issued, Link, LinkNames, LinkedPlaylist, LinkedProfile, ListedSong, LookupOp, LyricText,
+    LyricsAsked, Mbid, Medium, PlaylistLink, ProfileLink, Recording, RecordingAsked,
+    RecordingMatch, RecordingRelease, Reference, Release, ReleaseAsked, ReleaseGroup, ReleaseMatch,
+    ReleaseTrack, Result, SongLink, SongsAsked, StreamAsked,
 };
 use resonate_providers::{Identity, Obtained, Provider};
 
@@ -19,7 +24,7 @@ use super::enriching::LANTERN_MISSPELT;
 
 pub(super) const LANTERN_TONIGHT: &str = "1a7d3b23-842a-4e57-8a8b-0f8b96a25f20";
 
-const LANTERN_TONIGHT_RELEASE: &str = "d96b3b34-e52b-4f6a-bfa2-c52daddd64a1";
+pub(super) const LANTERN_TONIGHT_RELEASE: &str = "d96b3b34-e52b-4f6a-bfa2-c52daddd64a1";
 
 pub(super) const LANTERN_TONIGHT_ISRC: &str = "GB2LD0902006";
 
@@ -33,7 +38,21 @@ const SKYLINE: &str = "4a5b6c7d-8e9f-4a0b-8c1d-2e3f4a5b6c7d";
 
 const ANOTHER_BAND: &str = "0b3c6f5d-2e1a-4c8b-9d7e-6f5a4b3c2d1e";
 
+pub(super) const MARLOW_FENN: &str = "7d2e9c4a-5b1f-4a3e-8c6d-0f9e8d7c6b5a";
+
+pub(super) const QUIET_PIER_GROUP: &str = "3e5a7c9b-1d2f-4b4a-8e6c-5d7f9a1b3c2e";
+
+pub(super) const ODA_VALE: &str = "5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c";
+
+pub(super) const FIRST_LIGHT_GROUP: &str = "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d";
+
 pub(super) const NCS_PLAYLIST: u64 = 1_234;
+
+fn today() -> String {
+    let today = CivilDate::at(SystemTime::now());
+
+    format!("{:04}-{:02}-{:02}", today.year, today.month, today.day)
+}
 
 pub(super) fn mbid(id: &str) -> Mbid {
     Mbid::new(id).expect("an mbid")
@@ -68,6 +87,10 @@ pub(super) struct MusicBrainz {
     pub(super) albums_searched: Arc<Mutex<Vec<String>>>,
     pub(super) refusing: Arc<AtomicBool>,
     pub(super) refusing_albums: Arc<AtomicBool>,
+    pub(super) artists_searched: Arc<Mutex<Vec<String>>>,
+    pub(super) refusing_artists: Arc<AtomicBool>,
+    pub(super) artists: Arc<Mutex<Vec<ArtistMatch>>>,
+    pub(super) biography: Arc<Mutex<Option<String>>>,
 }
 
 impl MusicBrainz {
@@ -78,6 +101,10 @@ impl MusicBrainz {
             albums_searched: Arc::default(),
             refusing: Arc::default(),
             refusing_albums: Arc::default(),
+            artists_searched: Arc::default(),
+            refusing_artists: Arc::default(),
+            artists: Arc::default(),
+            biography: Arc::default(),
         }
     }
 
@@ -88,7 +115,21 @@ impl MusicBrainz {
             albums_searched: Arc::clone(&self.albums_searched),
             refusing: Arc::clone(&self.refusing),
             refusing_albums: Arc::clone(&self.refusing_albums),
+            artists_searched: Arc::clone(&self.artists_searched),
+            refusing_artists: Arc::clone(&self.refusing_artists),
+            artists: Arc::clone(&self.artists),
+            biography: Arc::clone(&self.biography),
         }
+    }
+
+    pub(super) fn knowing(self, artists: Vec<ArtistMatch>) -> Self {
+        *self.artists.lock() = artists;
+        self
+    }
+
+    pub(super) fn with_biography(self, summary: impl Into<String>) -> Self {
+        *self.biography.lock() = Some(summary.into());
+        self
     }
 }
 
@@ -147,6 +188,7 @@ impl Reference for MusicBrainz {
 
     fn find_songs(&self, asked: &SongsAsked) -> Result<Vec<RecordingMatch>> {
         self.searched.lock().push(asked.words.clone());
+
         if self.refusing.load(Ordering::Relaxed) {
             return Err(resonate_library::Error::Refused {
                 op: LookupOp::FindRecording,
@@ -177,6 +219,7 @@ impl Reference for MusicBrainz {
 
     fn find_albums(&self, words: &str) -> Result<Vec<AlbumMatch>> {
         self.albums_searched.lock().push(words.to_owned());
+
         if self.refusing_albums.load(Ordering::Relaxed) {
             return Err(resonate_library::Error::Refused {
                 op: LookupOp::FindReleaseGroup,
@@ -202,12 +245,44 @@ impl Reference for MusicBrainz {
         Ok(None)
     }
 
-    fn find_artist(&self, _: &str) -> Result<Vec<ArtistMatch>> {
-        Ok(Vec::new())
+    fn find_artist(&self, name: &str) -> Result<Vec<ArtistMatch>> {
+        self.artists_searched.lock().push(name.to_owned());
+
+        if self.refusing_artists.load(Ordering::Relaxed) {
+            return Err(resonate_library::Error::Refused {
+                op: LookupOp::FindArtist,
+                status: 503,
+            });
+        }
+        Ok(self.artists.lock().clone())
     }
 
-    fn release_groups_of(&self, _: &Mbid, _: u32) -> Result<Discography> {
-        Ok(Discography::default())
+    fn release_groups_of(&self, artist: &Mbid, _: u32) -> Result<Discography> {
+        Ok(match artist.as_str() {
+            MARLOW_FENN => Discography {
+                releases: vec![ArtistRelease {
+                    mbid: mbid(QUIET_PIER_GROUP),
+                    title: "Quiet Pier".to_owned(),
+                    kind: Some("Album".to_owned()),
+                    secondary: Vec::new(),
+                    first_released: Some("2019-04-05".to_owned()),
+                }],
+                unread: 0,
+                read_to: 1,
+            },
+            ODA_VALE => Discography {
+                releases: vec![ArtistRelease {
+                    mbid: mbid(FIRST_LIGHT_GROUP),
+                    title: "First Light".to_owned(),
+                    kind: Some("EP".to_owned()),
+                    secondary: Vec::new(),
+                    first_released: Some(today()),
+                }],
+                unread: 0,
+                read_to: 1,
+            },
+            _ => Discography::default(),
+        })
     }
 
     fn releases_of_group(&self, group: &Mbid) -> Result<Vec<Release>> {
@@ -273,6 +348,10 @@ impl Reference for MusicBrainz {
 
     fn artist_at(&self, _: &str) -> Result<Option<Mbid>> {
         Ok(None)
+    }
+
+    fn artist_biography(&self, _: &[Link]) -> Result<Option<String>> {
+        Ok(self.biography.lock().clone())
     }
 }
 
@@ -407,5 +486,113 @@ impl Provider for Delivers {
         Ok(Obtained::Found(resonate_providers::Delivery::File(
             self.file.clone(),
         )))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Then {
+    Arrives,
+    Fails,
+}
+
+#[derive(Clone)]
+pub(super) struct Streams {
+    pub(super) source: SourceId,
+    pub(super) bytes: Vec<u8>,
+    pub(super) then: Then,
+    pub(super) released: Arc<AtomicBool>,
+    pub(super) ended: Arc<AtomicBool>,
+}
+
+impl Streams {
+    const GIVEN_FREELY: usize = 128 << 10;
+    const A_READ: usize = 16 << 10;
+    const LOOKED_AGAIN_AFTER: Duration = Duration::from_millis(2);
+
+    pub(super) fn of(file: &std::path::Path, then: Then) -> Self {
+        Self {
+            source: SourceId::new("shop").expect("a source name"),
+            bytes: std::fs::read(file).expect("the song to deliver"),
+            then,
+            released: Arc::default(),
+            ended: Arc::default(),
+        }
+    }
+
+    pub(super) fn release(&self) {
+        self.released.store(true, Ordering::SeqCst);
+    }
+
+    pub(super) fn has_ended(&self) -> bool {
+        self.ended.load(Ordering::SeqCst)
+    }
+}
+
+struct Dripping {
+    from: Streams,
+    at: usize,
+}
+
+impl io::Read for Dripping {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        if self.at >= Streams::GIVEN_FREELY {
+            while !self.from.released.load(Ordering::SeqCst) {
+                thread::sleep(Streams::LOOKED_AGAIN_AFTER);
+            }
+
+            if self.from.then == Then::Fails {
+                self.from.ended.store(true, Ordering::SeqCst);
+                return Err(io::ErrorKind::ConnectionReset.into());
+            }
+        }
+
+        let taking = into
+            .len()
+            .min(Streams::A_READ)
+            .min(self.from.bytes.len() - self.at);
+
+        into[..taking].copy_from_slice(&self.from.bytes[self.at..self.at + taking]);
+        self.at += taking;
+
+        if taking == 0 {
+            self.from.ended.store(true, Ordering::SeqCst);
+        }
+        Ok(taking)
+    }
+}
+
+impl Provider for Streams {
+    fn source(&self) -> &SourceId {
+        &self.source
+    }
+
+    fn find(&self, _: &Identity) -> resonate_providers::Result<Obtained> {
+        Ok(Obtained::Found(resonate_providers::Delivery::Stream {
+            key: "track/lantern-tonight".into(),
+            extension: resonate_providers::Extension::new("wav")?,
+            opening: resonate_providers::Opening::ready(Dripping {
+                from: self.clone(),
+                at: 0,
+            }),
+        }))
+    }
+}
+
+pub(super) fn marlow_fenn() -> ArtistMatch {
+    ArtistMatch {
+        mbid: mbid(MARLOW_FENN),
+        name: "Marlow Fenn".to_owned(),
+        score: 100,
+        kind: Some("Group".to_owned()),
+        disambiguation: None,
+        aliases: Vec::new(),
+    }
+}
+
+pub(super) fn another_band_by_name() -> ArtistMatch {
+    ArtistMatch {
+        mbid: mbid(ANOTHER_BAND),
+        name: "Another Band".to_owned(),
+        ..marlow_fenn()
     }
 }

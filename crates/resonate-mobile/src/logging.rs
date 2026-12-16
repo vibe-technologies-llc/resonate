@@ -79,6 +79,7 @@ impl Drop for Line {
     fn drop(&mut self) {
         let text = String::from_utf8_lossy(&self.bytes);
         let line = text.trim_end();
+
         if !line.is_empty() {
             answered(Callback::Logbook, || {
                 self.logbook.write(self.level, line.to_owned());

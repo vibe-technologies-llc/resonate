@@ -1,2 +1,3 @@
-position = Fonction
+position = Position
 volume = Volume
+speed = Vitesse de lecture

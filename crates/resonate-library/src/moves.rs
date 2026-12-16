@@ -319,6 +319,7 @@ pub(crate) fn follow_the_moved(
     let mut paired = wholes_moved(tx, reconciled, heard)?;
 
     paired.extend(cuts_moved(tx, reconciled)?);
+
     if paired.is_empty() {
         return Ok(Followed::default());
     }
@@ -355,6 +356,7 @@ fn wholes_moved(
     );
 
     gone.extend(reconciled.gone_beside(tx, WHOLE_AND_ALONE)?);
+
     if gone.is_empty() {
         return Ok(Vec::new());
     }
@@ -384,6 +386,7 @@ fn cuts_moved(tx: &Connection, reconciled: &Reconciled<'_>) -> Result<Vec<Paired
     .collect();
 
     gone.extend(cuts(reconciled.gone_beside(tx, CUT_OR_SHARED)?));
+
     if gone.is_empty() {
         return Ok(Vec::new());
     }
@@ -579,6 +582,7 @@ fn told_apart(from: Vec<Row>, to: Vec<Row>) -> (Vec<Paired>, Vec<Row>, Vec<Row>)
         let Some(is) = the_one_best(scores.iter().copied()) else {
             continue;
         };
+
         if the_one_best(shared.iter().map(|scores| scores[is])) == Some(was) {
             taken.push((was, is));
         }
@@ -607,6 +611,7 @@ fn the_one_best(scores: impl Iterator<Item = usize>) -> Option<usize> {
         match best {
             Some((_, held)) if score < held => {}
             Some((_, held)) if score == held => tied = true,
+
             _ => {
                 best = Some((at, score));
                 tied = false;
@@ -643,7 +648,9 @@ fn follow(tx: &Transaction<'_>, paired: &[Paired], generation: i64) -> Result<Ve
             refresh_from_the_arrival(tx, was, is)?;
         }
     }
+
     organise::files_moved(tx, &moves)?;
+
     for moved in &moves {
         sheeted::notes_follow_a_sheet_moved_beside(tx, &moved.from, &moved.to)?;
     }
@@ -661,9 +668,11 @@ fn follow(tx: &Transaction<'_>, paired: &[Paired], generation: i64) -> Result<Ve
     for pair in paired {
         into_album.entry(pair.to.album).or_default().push(pair);
     }
+
     for (album, came) in into_album {
         settle_the_album(tx, album, &came)?;
     }
+
     for pair in paired {
         for &(was, _) in &pair.followed {
             store::reindex_the_track(tx, was)?;

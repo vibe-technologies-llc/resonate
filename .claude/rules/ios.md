@@ -23,19 +23,20 @@ orientations upright and both sides (not upside down, as no iPhone since the X t
 offers Split View, Slide Over and Stage Manager (`ios/test_orientation.py` holds the three). iOS 26 is the minimum, so the app draws with Liquid Glass and
 needs no older-platform branch. The host needs Swift 6.4, the xtool AppImage (1.22.2 or later; older builds miss Xcode 27's SDK),
 `zip` for `--ipa`, `rsvg-convert` (librsvg) for the accent icons, the `darwin` Swift SDK
-`xtool setup` (or `xtool sdk install <xip>`) builds from Xcode's `.xip`, **Xcode 27.1 or later**
-(`ReservedRegion` and the Duo's inner screen drawn edge to edge are 27.1's; a 27.0 SDK fails the build), the `aarch64-apple-ios` Rust target, clang and `llvm-ar`.
+`xtool setup` (or `xtool sdk install <xip>`) builds from Xcode's `.xip`, **Xcode 27.3 or later**
+(`ReservedRegion` and the Duo's inner screen drawn edge to edge are 27.1's and `ToolIntent` is 27.3's; an older SDK fails the build), the `aarch64-apple-ios` Rust target, clang and `llvm-ar`.
 None of this is in CI: the SDK cannot be fetched without the listener's Apple ID.
 
 ## Words
 
-The app and widget read their words from `Resonate/en.lproj` and `Resonate/fr.lproj` (`language.md`): `Localizable.strings`
+The app and widget read their words from `Resonate/en.lproj`, `Resonate/fr.lproj` and `Resonate/he.lproj` (`language.md`): `Localizable.strings`
 keyed by dotted names (`area.thing`), `Localizable.stringsdict` for a count (`NSStringPluralRuleType`,
-`one` and `other`; a sentence holding a count is one key, its count a variable of the format),
+`one` and `other`, and Hebrew's `two` for the dual; a Hebrew `one` or `two` may spell the figure in words and drop `%lld`;
+a sentence holding a count is one key, its count a variable of the format),
 `InfoPlist.strings` for the name and the permission prompts. They are plain text, so no
-string-catalog compiler is needed on Linux; `xtool.yml`'s `resources` copies both folders to each
+string-catalog compiler is needed on Linux; `xtool.yml`'s `resources` copies every folder to each
 bundle root, `Package.swift` sets `defaultLocalization: "en"` and `Info.plist` names `en` as
-`CFBundleDevelopmentRegion` and lists both languages in `CFBundleLocalizations`. A view names a key as the first argument
+`CFBundleDevelopmentRegion` and lists every language in `CFBundleLocalizations`. A view names a key as the first argument
 of a SwiftUI initialiser taking a `LocalizedStringKey` (`Text("queue.clear")`, `Button`, `Label`,
 `Section`, `.navigationTitle`, an alert's title); everywhere else, and wherever there are
 arguments or a choice between keys, the words are `said(key, arguments...)` (`ResonateLogic`'s
@@ -85,8 +86,8 @@ the source did not declare.
 
 ## The native library
 
-`ios/build-native.py [--profile debug|release]` builds `resonate-mobile` as a staticlib for
-`aarch64-apple-ios` into `ios/.cargo-target` (`CARGO_ENCODED_RUSTFLAGS` replaces the
+`ios/build-native.py [--profile debug|release] [--lab]` builds `resonate-mobile` as a staticlib for
+`aarch64-apple-ios` into `ios/.cargo-target` (with the lab's scenes under `--lab`, *Lab scenes*) (`CARGO_ENCODED_RUSTFLAGS` replaces the
 configured flags, so no `target-cpu=native`; `IPHONEOS_DEPLOYMENT_TARGET` 26.0; C dependencies
 compiled by clang against the SDK's `iPhoneOS.sdk`), with clang as the target's linker driving
 `ld64.lld` against the same SDK (`linked_by_lld_against`): a dependency whose library is also a
@@ -108,6 +109,43 @@ alternate icons (`python3 -m unittest discover -s ios` holds both on the host). 
 from `Generated/lib` with AudioToolbox, CoreAudio, Security and SystemConfiguration. Everything under
 `ios/Generated`, `ios/.cargo-target` and `ios/.build` is generated, never checked in or edited.
 
+## Lab scenes
+
+- **A debug build opens one of the lab's scenes from a launch argument** (`lab.md`'s *The
+  phones*): `-lab <scene>`, the scene spelled as `SceneName` spells it (`hebrew-rtl`). `ResonateApp`'s
+  init reads it once (`LabStage.launched`) into `ResonateLogic`'s `LabLaunch`: the first `-lab` after
+  the executable, the name after it, matched against `lab_scenes()`, which is asked only when the
+  argument is there (`LabLaunchTests`). `Library.open` then opens the player through
+  `MobilePlayer.staged(scene:folder:)` in place of `MobilePlayer(folder:documents:)`, over
+  `tmp/lab/<scene>` in the app's own temporary directory, emptied each launch
+  (`LabLaunch.freshFolder`), so two launches of a scene start alike. **An argument, not an
+  environment variable**: `xtool launch` passes arguments and no environment, and only after `--`,
+  since its own parser refuses `-lab` as an unknown option.
+- **A release never takes it.** The read is compiled only under `DEBUG` (a release's `LabStage.launched` is
+  `ordinary` whatever it is passed), and `build-native.py --lab` and `install.py --lab` refuse a
+  release (`LabInRelease`, `ios/test_building.py`), so the scenes never ship; the boundary is the same
+  either way.
+- **What it cannot stage opens the ordinary library and logs why** under `org.resonate.ios`'s `lab`
+  category (`idevicesyslog | grep -i lab`): `-lab` with no name after it (`unnamed`), a native library
+  built without the scenes (`noScenesBuilt`, the host's own, which the tests read), a name no scene has
+  (`unknown`, the scenes there are listed) or a scene the boundary failed to stage. Nothing is said
+  to the listener, since only whoever built the lab passes the argument.
+- **A staged library reaches nothing of the listener's** (`Library.staged`): no folder is scanned
+  or watched (`scan`, `rescanUnasked` and `forgetMissing` pass, and the documents watch is not
+  started), the renderers and the catalog's share on the network are not restored, and
+  `Features.initialize` shows the scene's online state (`LabScene.online`) and nothing more: the staged
+  player's online client stays off, no account is read and none of the background work (sync,
+  scrobbling, downloads, enrichment, the room correction) begins. The welcome tour is not owed on a
+  lab launch (`Welcoming(staging:)`). The app's own settings (the look, the stored playback
+  preferences) stay the phone's, so a picture of a scene carries them.
+- **Building and capturing** (the `run-ios` skill): `python3 ios/install.py --lab hebrew-rtl` builds a
+  debug app over a `--lab` library, installs it and launches the scene; another scene needs no
+  reinstall, only `xtool launch org.resonate.ios -- -lab offline`. `idevicescreenshot`
+  (libimobiledevice) writes the screen to a PNG, once the developer disk image is mounted.
+- **Not seen on a device**: the host tests, the clean build and the `--lab` library hold it; no
+  iPhone has opened a scene, been captured, or shown whether `xtool launch` ends a copy already
+  running.
+
 ## App Intents metadata
 
 iOS finds an app's intents and App Shortcuts through `Metadata.appintents` in the bundle, which Xcode
@@ -120,20 +158,25 @@ nothing), which leaves a `.swiftconstvalues` per source under
 one for the whole module in release (`Resonate-primary.swiftconstvalues`, read in place of the
 per-source files, since a whole-module build writes no other), and
 `ios/app-intents.py [-c debug|release] [--ipa]` writes `xtool/Resonate.app/Metadata.appintents`
-(`extract.actionsdata`, `version.json` naming tools version 27A266a) from them after
+(`extract.actionsdata`, `version.json` naming tools version 27C47, Xcode 27.3's build, as its processor's `--xcode-version` would) from them after
 `xtool dev build`, and with `--ipa` packs `xtool/Resonate.ipa`. `xtool dev run` and
 `xtool dev build --ipa` rebuild the bundle without it, so the app is installed with
-`xtool install xtool/Resonate.app`. `ios/install.py [-c debug|release] [--udid]` is that whole run
-in one: it fetches the latest xtool AppImage from the GitHub release (refused unless it matches the
+`xtool install xtool/Resonate.app`. `ios/install.py [-c debug|release] [--udid] [--lab SCENE]` is that whole run
+in one (with `--lab`, a debug build with the lab's scenes, launched on the scene: *Lab scenes*): it fetches the latest xtool AppImage from the GitHub release (refused unless it matches the
 release's sha256 digest; kept in `$XDG_CACHE_HOME/resonate` and fetched again only when the digest
 moves; asked as `resonate`), checks xtool's sign-in and the `darwin` SDK, then builds the
 native library, the app and the metadata in the configuration asked (release by default) and
 installs. The generator writes what Apple's processor writes for the
 same input, field for field, for what Resonate uses alone: `AppIntent`s with literal titles and
-descriptions and `String` parameters (`requestValueDialog` leaves no trace), a `perform()` returning
+descriptions and `String` parameters (a literal `description` written as the parameter's
+`parameterDescription`, the key Xcode's `LinkMetadataDT` encodes an action parameter's
+description under; `requestValueDialog` leaves no trace), a `perform()` returning
 a result with or without a dialog, `AudioPlaybackIntent` as the system protocol
-`com.apple.link.systemProtocol.AudioStarting` (the identifier Xcode's `LinkMetadataDT` pairs with
-it), and one `AppShortcutsProvider` whose phrases interpolate only `.applicationName`. Anything else
+`com.apple.link.systemProtocol.AudioStarting` and `ToolIntent` as
+`com.apple.link.systemProtocol.ToolIntent` (the identifiers `LinkMetadataDT` pairs with them; Xcode
+27.3's processor counts an app's tools by that identifier in each action's `systemProtocolMetadata`,
+and `ToolIntent` has no protocol metadata of its own, so it is written `{"empty": {}}` as
+`AudioStarting` is), and one `AppShortcutsProvider` whose phrases interpolate only `.applicationName`. Anything else
 (an entity, an enum, a query, a parameter summary, a phrase with a parameter) stops it, since iOS
 ignores metadata it cannot match to the binary; a new construct is added only against Apple's
 output for it. Without Xcode's second step (`nlu.appintents`) Siri matches the phrases as written,
@@ -146,7 +189,8 @@ it on the host against `ios/fixtures/Siri.swiftconstvalues.json`, the compiler's
 of it: the first changing without the second is a generator that moved, the reverse a fixture to
 renew (copy a debug build's `Siri-t` const values, strip the absolute path from every `file`, and
 write the second with `intents.metadata`). It proves the generator's shape and its refusals, not
-Apple's agreement: no output of Apple's processor for an `AudioPlaybackIntent` is held.
+Apple's agreement: no output of Apple's processor for an `AudioPlaybackIntent` or a `ToolIntent`
+is held.
 
 ## Hardening
 
@@ -197,7 +241,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   screen's info and commands never wait on a large library.
   The poll reads the snapshot every 250 ms while the scene is in the foreground and
   playing (or loading, or for 2 s after a command: `nudgePoll` wakes it at once),
-  100 ms in the last 1.5 s of a playing song in the foreground (so an automatic change is seen, and its rate asked, at once), 1 s paused in the foreground and, in the background, 2 s only while something needs watching (`Polling.needsWatching`: a zone sounds, the engine is waiting for a device, or `Features.pollHeld`: a transfer is moving; a command another device sends raises no engine event, so the boundary tells `moved()` once it is carried out (`mobile.md`) and that wake, not a held poll, is what activates the session for a sound begun from elsewhere). **A background with nothing to watch rests**: `Polling.interval` answers nil and the loop sleeps `Polling.untilWoken` until a wake cuts the nap. What wakes it: the engine's own events (`PlayerWake`, a `PlayerWatch` registered when the player opens, `wakePoll`; a wake that lands while a snapshot is in flight is owed, `wakeOwed`, so the next sleep is skipped), every command (`nudgePoll`: the lock screen's, Control Centre's and Siri's, an interruption's end resuming, a handoff), every action the lane serves while the scene is out of the foreground (`serveActions`, so a steer or edit answered after the busy 2 s is read, not left steered), the scene coming forward, `transferring` changing and `syncConfig` changing. A song that changes by itself is seen at once with the app asleep, and listening is counted in the boundary (`mobile.md`), not by the poll. An analysis followed (`Polling.analysisFollowedEvery`) and the sync poll are tasks of their own and neither needs this poll.
+  100 ms in the last 1.5 s of a playing song in the foreground (so an automatic change is seen, and its rate asked, at once), 1 s paused in the foreground and, in the background, 2 s only while something needs watching (`Polling.needsWatching`: a zone sounds, the engine is waiting for a device, or `Features.pollHeld`: a transfer is moving; a command another device sends raises no engine event, so the boundary tells `moved()` once it is carried out (`mobile.md`) and that wake, not a held poll, is what activates the session for a sound begun from elsewhere). **A background with nothing to watch rests**: `Polling.interval` answers nil and the loop sleeps `Polling.untilWoken` until a wake cuts the nap. What wakes it: the engine's own events (`PlayerWake`, a `PlayerWatch` registered when the player opens, `wakePoll`; a wake that lands while a snapshot is in flight is owed, `wakeOwed`, so the next sleep is skipped), every command (`nudgePoll`: the lock screen's, Control Centre's and Siri's, an interruption's end resuming, a handoff), every action the lane serves while the scene is out of the foreground (`serveActions`, so a steer or edit answered after the busy 2 s is read, not left steered), the scene coming forward, `transferring` changing and `syncConfig` changing. A song that changes by itself is seen at once with the app asleep, and listening is counted in the boundary (`mobile.md`), not by the poll. **A background where a zone plays keeps one clock, the boundary's**: the boundary's watch already wakes every 2 s while a zone plays to count listening, so `Features.foreground` tells it `tellWhilePlaying` (`tell_while_playing`, on leaving the foreground and off on coming back, and from `applicationState` at launch), and the watch then wakes the poll at that pace and once as the zone stops (`mobile.md`); the poll's own sleep there is `Polling.besideTheWatch` (10 s), a safety net only (`Polling.toldByTheWatch`: a zone shown or heard elsewhere is `.playing`, nothing holds the poll and no device is awaited; a zone only loading, a transfer or a wait for a device keeps the 2 s of its own). Two timers 2 s apart each woke the phone before; the lock screen, the session's release after a sleep timer or the queue's end and the save are read at the same 2 s, or sooner. **The background reads what the lock screen and the commands need, not what only the screen draws**: each background tick still publishes the snapshot (`snapshot`, the song, the transport, a failure or wait), the lock screen (`nowPlaying.update`) and `Features.tick`, but writes the clock's observed fields not at all (`PlayClock.follow(_:drawn:)` keeps the reading in `PlayClock.live`, unobserved, which `previous()`, `withLiveClock` and `NowPlaying.rewrite` read), reads no zones (`listZones`) and reads the queue only where its `zone` or `queue_revision` moved (a counted listen moves `catalog_revision`, which would otherwise read a whole queue after each song; `QueueListed.isDue(..., drawn:)`), since the lock screen's row count and a skip's neighbour read the queue. Coming forward draws the clock from its live reading and owes the zones a read (`Library.drawnAgain`) before nudging the poll, whose first tick reads the rest. An analysis followed (`Polling.analysisFollowedEvery`) and the sync poll are tasks of their own and neither needs this poll.
   The poll saves only when the snapshot moved since the last save (`SaveOwed`) — every 5 s in the
   foreground and every 30 s in the background — on a lane of its own (`Work.inSaving`), so a queue rewrite
   never sits between a tap and the transport (the save on leaving the foreground stays on the
@@ -270,18 +314,20 @@ sync seals its records and talks QUIC (TLS) of its own.
   offline, or paused and caught up in the background. `NowPlaying.configureSession` requests a
   power-friendly `AVAudioSession` IO buffer duration (`playbackBufferDuration`, ~46 ms) for playback
   and restores it after Listen returns from `.playAndRecord`.
-- **What moves every tick lives in `PlayClock`** (`library.clock`): position, duration, sleep time
+- **What moves every tick lives in `PlayClock`** (`library.clock`): position, duration, elapsed and
+  remaining whole seconds (`elapsedSeconds`, `remainingSeconds`), sleep time
   left, output rate, underruns and clamped samples. The sleep time left is published as whole
   seconds, rounded up (`sleepSecondsLeft`, `Polling.wholeSecondsLeft`), assigned only when the
-  second changes; the milliseconds are kept unobserved for a steer (`withLiveClock`), so the sleep
+  second changes; the reading itself, milliseconds included, is kept unobserved (`PlayClock.live`, a `ClockReading`) for a steer (`withLiveClock`), previous's restart and the lock screen's rewrite, and is the only part a background tick writes, so the sleep
   countdowns (`SleepCountdown`, `SleepTimerState`, `SleepTimerRow`), which read only the seconds,
   are redrawn once a second, not at every poll. `snapshot` is assigned only when something else changed, and
-  `currentId`/`currentQueueId` only when the song does, so a list that marks the playing row is not
-  redrawn four times a second; `transport`, `shuffled`, `repeatMode`, `sleepTimer`, `playingTrack` and `playingNext` are derived from each
+  `currentId`/`currentQueueId` only when the song does, and a song row observes only its own
+  `PlayingFlag` through `Library.isPlaying` (like `FavouriteFlag`), so a song change redraws only
+  the leaving and arriving rows rather than every visible row; `transport`, `shuffled`, `repeatMode`, `sleepTimer`, `playingTrack` and `playingNext` are derived from each
   snapshot assigned (`Library.derive`) and stored only when they move, so a view that needs the
   playing song or the transport is not rebuilt by a pause, a shuffle or a sleep timer, nor Now Playing's
   transport row, sleep countdown and More menu by a song change (each read `snapshot` and was rebuilt, glass and all, in the handover's first frame), and a list
-  never reads `snapshot` in the body that builds its rows (a row marks itself by `currentId`): the
+  never reads `snapshot` in the body that builds its rows (a row marks itself through `Library.isPlaying`): the
   Songs list doing so re-diffed the whole library on every play and pause, in the frame Now
   Playing's cover began its spring; only the views that show the position (Now Playing
   slider and times, sleep countdowns, the output page) read the clock, each in a view of its own (Settings' sleep row is `SleepTimerRow` inside `SleepTimerButton`, which alone reads whether a song is loaded, so the list and its search filter are rebuilt by neither a tick nor a song change).
@@ -465,6 +511,10 @@ sync seals its records and talks QUIC (TLS) of its own.
   aged by `Features.keepHistory` and at `initialize`; export writes `listens.jsonl` into the
   temporary folder through an `open(2)` descriptor and hands it to `fileExporter` as a `HistoryFile`;
   import opens the `fileImporter`'s URL inside its security scope for `importHistoryFile`.
+- **The feel is said where it is known**: `FeelSection` follows the Inspector's audio and the
+  analysis pane's levels, its rows from `FeelWords.rows` (*126 BPM*, *A minor · 8A, 70% sure*,
+  *6 out of 10*), one for each figure heard, and the section is left out where none was, never a
+  blank row (`FeelTests`).
 - **Analysis runs while its page is open**: `.task(id: track.id)` starts it unless a report for
   that song is already held, leaving the page cancels it (`cancelAnalysis`), and progress is
   indeterminate until the engine reports a fraction. The fraction is read by a task of its own
@@ -600,8 +650,13 @@ sync seals its records and talks QUIC (TLS) of its own.
   waiting for a device and failed it at the second refusal). `Library.report` tells a
   `SessionRefused` as a plain notice, never the raw error (`playback.session-held`), and owes that
   zone's resume (`InterruptionPolicy.refusedToSound`); the next activation that holds, a listener's
-  play included (`listenerSounded`), resumes what is owed. Now-playing info is written
-  only when the song, transport, artwork, favourite, queue place or count, shuffle or repeat change,
+  play included (`listenerSounded`), resumes what is owed. **The info runs at the speed heard**:
+  `MPNowPlayingInfoPropertyPlaybackRate` is the snapshot's `speed_heard` while playing and 0 otherwise
+  (`NowPlayingShown.playbackRate`, through `NowPlayingSpoken.speedHeard`, the zone heard elsewhere's
+  own while the info speaks for it), so the lock screen's bar moves at 1.5× as the engine plays, and
+  `changePlaybackRateCommand` offers `speed_steps()` as its `supportedPlaybackRates`, sending the rate
+  asked, held within them (`Pacing.asked`), to `set_speed` (`PacingTests`). Now-playing info is written
+  only when the song, transport, artwork, favourite, queue place or count, shuffle, repeat or speed heard change,
   or the position drifts more than 1.5 s from what the written rate predicts (a seek); between
   writes the system extrapolates elapsed time from the rate. Every command answers
   `.noSuchContent` with nothing loaded; next is enabled only before the last row or while the
@@ -649,6 +704,30 @@ sync seals its records and talks QUIC (TLS) of its own.
   keeps the old secret. Every write runs on `Work.inSecrets`, a serial lane, never the main actor: a sync setting and a provider account are shown at once and put back if the write is refused, while a scrobbling account, the AcoustID key and the AudD token show only once written. Plain choices in `UserDefaults` suites named as Android's
   `SharedPreferences` files, with the same keys.
 
+- **The playback speed is a submenu of Now Playing's More menu** (`SpeedMenu`, labelled with the
+  reading of the speed chosen, *1.5×*, written by `Pacing.reading` with the locale's decimal mark) and,
+  while the speed chosen is not 1×, a reading under the transport beside the sleep countdown
+  (`SpeedReading`) that opens the same choices (`SpeedChoices`): the nine `speed_steps()` as an inline
+  picker and *Pitch follows the speed*, a toggle, each sent to the zone shown through
+  `Library.setSpeed` and `setPitchFollowsSpeed`. `Library.pace` is the snapshot's `Pace` (chosen,
+  pitch, heard, held); where `Snapshot.speed_held` names a `SpeedHold` the choices open with the
+  sentence saying why (`Pace.heldBecause`: a listening party, a listening test, an output that plays
+  the song at its own speed) and the reading speaks it, a choice made then kept for after
+  (`mobile.md`'s *Zones*).
+- **The loop and the song's bookmarks are a sheet from Now Playing's More menu** (*Loop and
+  bookmarks*, `MarksSheet`, raised inside the player by `MarksPresentation` on `Navigation.marks`;
+  `mobile.md`'s *An A-B loop and the places kept in a song*) and, while a loop is held, a reading under
+  the transport beside the speed's (`LoopReading`, its span, *0:12–0:30*, `Looping.span`) that opens
+  it. Its loop section (`LoopSection`) reads the loop (`Looping.reading`), sends *Loop from here* and
+  *Loop to here* as `Library.loopFromHere` and `loopToHere` (no moment named, so the ends land where
+  the zone is heard, not where a poll a second old drew it), and while one is held offers each end a
+  little earlier or later (`LoopNudges`, B's only once set) and *Clear the loop*. *Bookmark this
+  moment* is `bookmark_here()` (off for a song played in place, which says it keeps none); each
+  bookmark is its time, or *1:23 · Chorus* once named (`Looping.named`), a press seeking to it
+  (`Library.jumpTo`), a context menu and a swipe offering *Name* (an alert whose blank name clears it
+  back to the time alone, `Looping.nameKept`) and *Forget*; the list is read again after each change.
+  **The scrubber draws the loop**: `LoopMarks` lays an accent band from A to B (`Looping.band`, shares
+  of the length) over the fill, half seen through, with an edge at each end set (`LoopingTests`).
 - **Zones are a sheet from Now Playing's More menu** (`ZonesSheet.swift`, `ZonesPresentation`, raised
   from the root and inside the cover as the sleep timer is; `mobile.md`'s *Zones*): each zone a row
   that shows it, saying what it plays (`ZonePlan.line`), with a context menu of *Hand the song over
@@ -719,6 +798,7 @@ while Now Playing zooms back into it, so the artist showed only once the zoom en
 hardware rate and latency from `Library.routeReading`, which `NowPlaying.reportRoute` reads again on
 every route change (a pair of headphones at the same rate included), not from the session in its body.
 
+- **Words a song's lyrics sing are offered as a chip of `SearchHints`** (*Sung in N songs*, `search.sung-in`, a lit `ShelfChip`) leading the row that also holds the search's readings (`SearchReadings`, monospaced capsules on the neutral ground, never glass, since they scroll with the rows), from `LibrarySearch.sung` (`mobile.md`'s *Lyrics*); pressed, it puts its `lyrics:"…"` query in the field.
 - **With shuffle on, a song pressed in the Search tab's results plays `Library.allTracks` shuffled from that song**, not the results alone (the results from that song, shuffle on, where it has left the catalog); with it off the results are the queue.
 - **Now Playing** is a full-screen cover zoomed out of the mini player's artwork
   (`matchedTransitionSource`, `.zoom`), dismissed by dragging down. **The cover's band closes it
@@ -747,10 +827,13 @@ every route change (a pair of headphones at the same rate included), not from th
   hold on a seek ends with the song** (`onChange` of the playing song's key): a seek sent just before
   a skip held its target for up to four seconds, so the new song showed the old song's place.
   The times stay on the reading. **The fill is a Core Animation layer, never a SwiftUI animation**
-  (`ScrubberFill`, `ScrubberFill.swift`): each reading is a `ScrubberCourse` (its target and a `ScrubberPace`: snap,
-  linear flow, or the flip's settle), and `ScrubberFillView` adds a `CABasicAnimation` on the fill's
-  `transform.scale.x` from its presentation value, so the render server moves it and the main thread does nothing
-  between polls. Only a new course animates; a fraction moved by a drag, a held seek or a new duration is set at once.
+  (`ScrubberFill`, `ScrubberFill.swift`): `ScrubberFillView` watches `PlayClock.positionMs` itself
+  through `withObservationTracking` while in a window, turns each reading into a `ScrubberCourse`
+  (its target and a `ScrubberPace`: snap, linear flow, or the flip's settle), and adds a
+  `CABasicAnimation` on the fill's `transform.scale.x` from its presentation value, so the render
+  server moves it, `PlayerScrubber`'s body never evaluates on a poll tick, and only the whole-second
+  time views (`ScrubberElapsed`, `ScrubberRemaining`) and `ScrubberAccessibility` update once a second.
+  Only a new course animates; a fraction moved by a drag, a held seek or a new duration is set at once.
   Animated by SwiftUI, the bar was interpolated on the main thread at every display frame while a song played
   (a whole update and commit at 120 Hz for a bar moving a few pixels a second), and any pause of the main thread
   (a poll landing, a song change) stalled it; a `withAnimation` around it, four times a second, also re-gathered
@@ -888,7 +971,19 @@ every route change (a pair of headphones at the same rate included), not from th
   the block's foot, against the scrubber, so the held room falls between the cover and the words;
   held at the top, a song shorter than the tallest left a gap above the bar and the heart floated
   in the middle of the block.
-  **The quality line holds the last output rate** (`QualityLine.lastOutput`) while the engine reads
+  **The quality line is the signal path once one is open** (`QualityLine`, `Library.signalPath`,
+  `mobile.md`'s *The signal path*): the source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz
+  · 16-bit · Bit-perfect*) beside the route's symbol (`SignalWords.symbol`), spoken with the route
+  (`SignalWords.described`), a button opening `SignalPathSheet` (*Source*, *Processing* in the
+  chain's order with what a resample, remix or dither went from and to, a remix through a fold
+  naming the fold between, *stereo to mono to stereo*, `signal.from-through-to`, *Output*: the route's name,
+  the negotiated format and the mode with a sentence of what it means), which reads the library so
+  it moves while open. The words are `ResonateLogic`'s `SignalWords` over the `signal.*` strings
+  (`SignalWordsTests`). The route is described to the boundary by `NowPlaying.report` with every
+  route reading (`RouteReading.described`: the first output, device 0, its `RouteKind` from the port
+  type, `RouteReading.kind`), so a pair of headphones, a USB DAC, AirPlay or Bluetooth taken up
+  names itself on the next snapshot.
+  **Before a path is open the quality line holds the last output rate** (`QualityLine.lastOutput`) while the engine reads
   none: between songs there is no stream until the next row binds, and the line lost its *Output*
   part, drew unshrunk and shrank back once the rate returned. The backdrop keeps its own 1.2 s palette crossfade. Under Reduce
   Motion the song swaps at once.
@@ -952,7 +1047,7 @@ every route change (a pair of headphones at the same rate included), not from th
   of the playlist through `Library.everyPage`, as its page reads them). Lists, search results, shelves and the artist page's albums all carry it.
 - **One row per kind**: a collection is a `CollectionRow` (lit title, optional chevron) and a song a
   `TrackRow` (lit by `query` in search results, `showsAlbum` on an artist page) wherever listed, so a
-  search result swipes, marks the playing song and is felt as a list row is; only its `PlayableTrack` (the title's weight and colour, the playing mark) reads `currentId`, so a song change redraws that part of each row and not its lit subtitle; every artwork edge is a
+  search result swipes, marks the playing song and is felt as a list row is; only its `PlayableTrack` (the title's weight and colour, the playing mark) reads `Library.isPlaying` (that song's own `PlayingFlag`), so a song change redraws only the leaving and arriving rows and not their lit subtitles or any other row; every artwork edge is a
   `@ScaledMetric`.
 - **Find another version** is in `SongPages` beside *Share link* (`Navigation.findVersions`,
   presented by the root as `VersionsSheet` and held until Now Playing closes, as the tag editor is):
@@ -1232,7 +1327,8 @@ every route change (a pair of headphones at the same rate included), not from th
   and no *Your devices* section in its options, which offer *Edit search* (`revise_search`, as
   `Features.reviseSearch`); the playlist picker lists lists alone. The Search tab's scope bar offers
   *Save as playlist* while it holds a library search, and both open `SavedSearchSheet`: a name, the
-  search text, an order picker of `SearchOrder.offered`, a *Descending* toggle and a *Limit* (blank for
+  search text, an order picker of `SearchOrder.offered` (a search holding a `keptOrder`, an order a later build added, selects none
+and says *Kept: an order this version does not offer* under it until one is chosen, `SavedSearchDraft.choose`), a *Descending* toggle and a *Limit* (blank for
   every row, else a whole number above zero), the draft's rules being `ResonateLogic`'s
   `SavedSearchDraft` (`SavedSearchDraftTests`). The playlist
   picker stays open until the edit has answered: it says "Added to X" and closes on success, and
@@ -1489,6 +1585,26 @@ adds *Keep as a playlist that fills itself* to its `CollectionMenu` (`keeping`, 
 over `keep_search_as_playlist`), a disabled *Kept as a playlist* once a playlist fills itself from the same search.
 A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 10 pt corner, no shadow under it), and no symbol is a sparkle or a wand: Suggestions is a stack (`square.stack`), *Never heard* `play.slash`.
 
+## New releases
+
+**The phone looks for what the held artists have newly released** (`NewReleasesState` in
+`NewReleases.swift`, `Features.newReleases`, over `mobile.md`'s *New releases*). It begins with the
+player and follows as the linked playlists do: while the look is chosen, online is on and the app is
+in front (`NewReleasesPace.mayLook`, `ResonateLogic`) a task waits `NewReleasesPace.firstLook` (two
+minutes), calls `look_for_new_releases` on `Work.aside` until it answers a `stopped`
+(`NewReleasesPace.goesOn`), and looks again `NewReleasesPace.lookEvery` (an hour) later; going to the
+background, offline or switching it off cancels it, and coming forward begins it again. After a look
+it reads `new_releases_untold` and tells them in one notice (`NewReleasesWords.told`: *New from* the
+artist and the title for one, a count for several), the app raising no system notification
+elsewhere, and marks them told. The switch is *Look for new releases* in `EnrichmentSection` (the
+`new-releases` key of the `library-features` suite, on by default). Home draws what stands as *New
+releases* after *Artists you play* (`HomeNewReleases`, `NewReleaseViews.swift`): each card the
+release's sleeve (`UnheldSleeve`, which takes a release group and whether a sleeve is held, as an
+artist page's releases not held use it) over the title and the artist, kind and day
+(`NewReleasesWords.line`), opening the artist's page, with *Save for later* (`want_new_release`, the
+wants read again and the download queue told) and *Dismiss* as buttons and in its context menu
+(`NewReleasesTests`).
+
 ## Search
 
 - **The library is searched in Rust, never filtered in Swift.** `SearchModel` (`SearchModel.swift`;
@@ -1513,7 +1629,10 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   since `search_library` answers all three at once, and Playlists folds the names (below) and keeps no search; the *Top*
   view of all three is the Search tab's. Nothing found is said for the shelf's own kind; the grammar's `reads` as chips;
   no completions are offered (the answer's `completions` go unread: a row of glass capsules heading
-  the results looked cluttered and was removed); a glass card under
+  the results looked cluttered and was removed). **The results reach their `List` as rows, never
+  under `.equatable()`**: its wrapper makes one view of what it wraps, so every result stood in
+  one cell and a swipe on one song slid them all; `SearchResults` and `LibraryFindings` stay
+  `Equatable`, which SwiftUI compares on its own. A glass card under
   the focused field offers only, on an empty field, the latest of the last ten searches (`UserDefaults` suite `library-features`,
   key `recent-searches`, shared with the Search tab: a search kept merges into what is stored, and
   each tab re-reads it on appearing), kept when a search is submitted or one of its results opened.
@@ -1554,11 +1673,23 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   no scope chooser or save-search bar above the results, so the list sits directly under the
   navigation bar. A query shows the *Library* section (full Top with up to five songs, six albums
   and six artists, each with *See all*) followed by the *Online* section (songs, albums and artists,
-  each with *See all* through `OnlineSeeAll`). `SearchHeading` and `SearchSubheader` live as rows
-  within each group's `Section` (tight `listRowInsets`, `defaultMinListRowHeight` 1, hidden
-  separators) rather than separate plain-list `Section` headers, so the gap between *Online* and
-  its first present subheading (*Songs*, or *Albums* when there are no track results) stays compact
-  and uniform. Search text from typing and Listen's *Find it* follows the same path.
+  each with *See all* through `OnlineSeeAll`). **The two halves are drawn alike**, so the page reads
+  as one: a source heading (`SearchHeading`, *Library* or *Online*, title 2 bold, 36 pt above the
+  second), then per kind a `SearchSubheader` (headline in the primary ink, *See all* in the tint),
+  songs as rows with a 48 pt cover, title, artist and album and the length or heart trailing, albums
+  as a `Shelf` of 140 pt covers (`AlbumShelf`, `OnlineAlbumShelf`) and artists as a `Shelf` of
+  96 pt circles (`ArtistShelf`, `OnlineArtistShelf`). A kind with nothing found draws no heading,
+  and the first heading drawn sits close under its source. The headings are rows within each
+  group's `Section` (tight `listRowInsets`, `defaultMinListRowHeight` 1, hidden separators) rather
+  than plain-list `Section` headers, which a plain list pins and draws under a blur.
+  **An online result wears its sleeve**: `OnlineCover` asks the boundary's `online_cover(release,
+  group)` (Cover Art Archive's 250 px front of the release, else of its group; `online.md`) through
+  `OnlineCovers`, which keeps the bytes (8 MiB) and the pictures decoded at the size drawn (16 MiB),
+  remembers for the process a release that has none, asks each release once however many rows show
+  it, and asks nothing while online is off; until it lands, and where none exists, the tile is the
+  placeholder an uncovered library cover wears. An online song row, an album card or row, a
+  release row and an online album page's header wear it; an online artist, which MusicBrainz gives
+  no picture, wears its initials on that neutral ground (`ArtistMonogram`). Search text from typing and Listen's *Find it* follows the same path.
   A shared link asks online only and omits the Library section. With online features off no request
   leaves and `OnlineOffRow` opens Settings.
   Downloads live on a toolbar button's page (`DownloadsButton`), also on the online Songs and
@@ -1621,9 +1752,9 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   the chain and its generation refuses whatever was still in flight. The Top view shows the best
   five songs (download, save, *In your library*), six albums and six artists, each with *See all*,
   and a progress row naming the section still awaited; the previous spelling's sections stay until
-  the new one's first lands. `OnlineSongRow` reserves the full height of its text with space at
-  the separators. `OnlineSongCaption` puts the status below the duration when both cannot fit on
-  one line, leaving room for the localized *In your library* label and its checkmark. Text starting
+  the new one's first lands. `OnlineSongRow` is a library song row's shape (48 pt cover, the title
+  in body, artist and album beneath, the length trailing), and `OnlineSongCaption` adds a third
+  line only while the song has a standing to say (the percentage, *In your library*, a failure). Text starting
   `http://`, `https://` or `spotify:` is one request,
   opened as a link. Nothing is asked while online features are off; turning them on asks again.
   The query and the last answer live on `Features`, so they outlive the page. An artist, an
@@ -1692,7 +1823,7 @@ in; it never opens on another colour first.
   back to the main actor once per entry into a window, to retire the placeholder.
   A view that enters a window (a tab switched to, a page popped back to) would show black, or the stale frame it last presented, until the link's first tick, so each time it enters a window with a size, while the application is active, it lays over the layer a picture of the field 96 pixels across (`BackdropRenderer.placeholder`) and removes it 0.15 s after its first live frame; the field is slow and blurred, so the two agree. **The placeholder never waits on the GPU on the main thread**: a view returning to a window wears the one rendered off the main thread as it left (`keepPlaceholder`, kept until the palette or tone moves), and a fresh view, as Now Playing's is on every opening (the cover builds its backdrop anew, so a renderer's own memory was always empty and each opening rendered and waited in the zoom's first frame, dropping frames every time), wears the field's opening frame from `OpeningPlaceholders`, a process-wide memory of the last six keyed by palette, tone, stillness and size (`OpeningLook`; a fresh renderer's frame depends on nothing else), which `BackdropView.prepare` fills off the main thread on every song change at the size Now Playing last opened at, or before it has opened in this launch at the key window's (`unopened`), so the first opening has its frame too; it renders nothing while the application is in the background, where a command buffer fails, and the scene becoming active prepares the playing song again. A miss renders off the main thread and is laid in only if no live frame came first. `nextDrawable` is never asked for: a layer with a `CAMetalDisplayLink` raises an exception there, which no `catch` reaches. The link is paused when dormant, paused again after a still frame, and invalidated when the view
   leaves its window, and dropped and made again whenever the application comes forward and becomes active
-  (`UIApplication.willEnterForegroundNotification` and `didBecomeActiveNotification`, `FieldDrawer.restart`; `AmbientField.cameForward` does the same at becoming active for its link and clears a draw that never completed, keeping the display link stopped whenever `motion == .frozen`), so a field never waits on a link the system stopped while the app was away.
+  (`UIApplication.didBecomeActiveNotification` alone, `FieldDrawer.restart`, once: observing `willEnterForegroundNotification` too restarted the link twice back to back on every return; `AmbientField.cameForward` does the same at becoming active for its link and clears a draw that never completed, keeping the display link stopped whenever `motion == .frozen`), so a field never waits on a link the system stopped while the app was away.
   **A dormant field draws the frame it owes**: a look (palette, tone, stillness) whose frame has not completed
   (`BackdropRenderer.owesFrame`, the look stamped by the frame's completion handler) is drawn once and the link paused again,
   when it changes while dormant out of the background (`redrawIfResting`, gated on `foreground`, the scene not in the
@@ -1722,12 +1853,13 @@ in; it never opens on another colour first.
 - **Energy** is the RMS of the visualizer tap (`Features.heardLevel`, worked out off the main thread
   with the read, `HeardSignal`), with a 120 ms attack and a 600 ms
   release, raising drift speed and blob size by at most a quarter. Paused, energy falls to zero and
-  the drift slows to 18 %. The tap has two reference counts, `hearLoudness` (a backdrop or a now-playing indicator) and
-  `visualize` (the visualizer page), so neither switches off the other's; the observed
+  the drift slows to 18 %. The tap has three reference counts, `hearLoudness` (a backdrop), `hearBands`
+  (a now-playing indicator) and `visualize` (the visualizer page), so none switches off another's; the observed
   `Features.samples` is assigned only while a visualizer page holds it, the scene is in the foreground and a song is playing (`visualizersWatching`; otherwise it is emptied and the page says to play a song), so thirty reads a second
   invalidate nothing behind Now Playing. The tap's loop runs off the main actor (`Features.tap`, a
-  detached task): it writes the loudness to `HeardLevel` where it reads it and hops to the main actor
-  only to hand a watching visualizer its samples (`TapWatch`, an atomic the main actor sets with the
+  detached task): it writes the loudness to `HeardLevel` where it reads it, skips computing bands whenever
+  no indicator is watching (`TapWatch.bands`), and hops to the main actor
+  only to hand a watching visualizer its samples (`TapWatch`, atomics the main actor sets with the
   holders), so the backdrop's twenty reads a second wake nothing on the main thread. A backdrop holds it only
   while visible, active, moving and playing, so a paused page leaves the tap off; a tap that fails
   is asked again after 2 s, not at once.
@@ -1735,10 +1867,10 @@ in; it never opens on another colour first.
   the palette changes.
 - **The now-playing indicator moves with the song** (`NowPlayingIndicator`, over the playing row's
   cover or in place of its number): four bottom-aligned capsules, low to high frequency, read from
-  the same tap. The tap's loop splits each read into four bands (`HeardBands`, `ResonateLogic`: a
-  Hann window and a Goertzel power per bin over bins 1–2, 3–6, 7–20 and 21–90 of a 256-sample read,
+  the same tap. While an indicator is watching (`hearBands`), the tap's loop splits each read into four bands (`HeardBands`, `ResonateLogic`: a
+  Hann window and a radix-2 FFT with cached tables for 256-sample reads, falling back to Goertzel for non-power-of-two lengths, over bins 1–2, 3–6, 7–20 and 21–90,
   scaled with the read's length) and keeps them beside the loudness (`HeardLevel.bands`). While the
-  scene is active, the song playing and Reduce Motion off, the indicator holds `hearLoudness` and
+  scene is active, the song playing and Reduce Motion off, the indicator holds `hearBands` and
   reads them every 50 ms into `PlayingBars`, which levels each band against a reference of its own
   (its loudest, falling 0.15 dB a read, never under -60 dB, over a 24 dB span) so the bars move as
   much at any volume and in any mix, and eases toward each read (70 % of the way up, 35 % down).
@@ -1746,8 +1878,8 @@ in; it never opens on another colour first.
   `PlayingBarsLayers.swift`, as the scrubber's fill is): `PlayingBarsView` holds four bottom-anchored
   layers and a `CADisplayLink` fixed at 20 Hz whose tick reads the bands and adds a linear
   `CABasicAnimation` on each bar's `bounds.size.height` from its presentation value, so the render
-  server moves the bars between reads; the link exists, and `hearLoudness` is held, only while the
-  view is in a window, so a row scrolled away or a list under the cover stops both. Animated by
+  server moves the bars between reads; the link exists, and `hearBands` is held, only while the
+  view is in a window and not hidden beneath Now Playing (`liftedField || !navigation.nowPlaying`), so a row scrolled away or a list under the cover stops both. Animated by
   SwiftUI, four heights were laid out on the main thread at every display frame for as long as a
   song played, in every list showing the playing row and in Up next over the field. The ink is a
   value the row passes (`Color.worn` or white), resolved in `updateUIView`; the geometry is
@@ -1789,6 +1921,13 @@ in; it never opens on another colour first.
   advances only while it flows: Now Playing's cover, an inactive scene and the background freeze it
   where it stands (`AmbientMotion.frozen`), so it neither jumps to another frame when Now Playing
   opens nor when it closes; *Moving background* off, or Reduce Motion, draws the still moment.
+  **A frame the field owes is drawn however it rests**: nothing is drawn in the background (iOS
+  turns the appearance over to snapshot the App Switcher there, and a command buffer fails), a
+  draw skipped or failed is owed, a draw that lands is followed by the one owed meanwhile
+  (`drawOwedAtRest`, frozen or not), and becoming active draws the field again (`cameForward`, the
+  flow unmoved, so it is the same frame where nothing changed). A tone recorded while its draw
+  failed, or one changed while another draw was in flight, used to leave the other appearance's
+  picture, near white, until something else drew.
   `ThemedPage` on each stack's root and every `DestinationView` hides the scroll content background
   and sets that background. It stays frozen too (no display link, no render) while a page that draws its own backdrop is the top of the tab's stack (`Navigation.coversAmbient`: an album, artist, playlist, lyrics or visualizer page, as well as Now Playing and the whole Search tab, so nothing changes, redraws or re-evaluates in the first frames of the search field's widening); `AppBackdrop` reads it itself, so Now Playing opening or closing re-evaluates the backgrounds alone, not every page's `ThemedPage` and its container background in the zoom's first frame; it reads the strength and *Moving background* itself too, so `ThemedPage` reads only whether the background is on and dragging the strength re-evaluates the backgrounds alone. The strength and the intensity are written to the defaults 400 ms after they last move, not at every value a slider passes. `AppearanceState` keeps four settings in the `appearance` defaults,
   edited in Settings › Appearance › Background (`BackgroundView`, `Destination.background`, a page of
@@ -1893,6 +2032,18 @@ and rests the field (`FieldRest.tucking`), as a mode change does. Laying the pan
 height every frame threw its layout away and redirected the glide each frame, so neither an
 animated height nor a resize is used.
 
+**The pane carries a *Sing along* pill for the song playing** (`SingAlongControl`, `SingAlongControl.swift`,
+an overlay at the pane's top trailing corner in both the compact pane of Now Playing and the Lyrics
+page, drawn only for a song that is the one playing and not served, so no layout of the transport area
+or the tuck moves for it). It is a glass capsule button (tinted worn when on, a checkmark added under
+*Differentiate Without Color*, `isToggle` with *On* or *Off* as its value) that reads the shown zone's
+`sing_along` from the snapshot (`Snapshot.singingAlong`, `SingingAlong`, in `ResonateLogic`) and presses
+`setSingAlong` through `Library.request`, so it shows what the engine published and keeps no state of
+its own. A refusal (`SingAlongRefusal`, worded by `SingAlongRefusal.words` from the `lyrics.sing-along.*`
+strings) is said beneath it and is the button's hint, and the pill stays pressable, so a choice made
+on a mono song can still be turned off (`SingingAlongTests`). The boundary keeps the choice per zone
+(`mobile.md`'s *Lyrics*).
+
 **A song is given lyrics by hand** (`LyricWriter`, `ToolViews.swift`): the Lyrics page's *No
 lyrics* state offers *Add lyrics…* and its toolbar menu (*Refresh* while online, then *Add
 lyrics…*) opens the same sheet: a monospaced editor with a
@@ -1906,9 +2057,7 @@ track change, pause or drift past 250 ms takes the position as is): the position
 per display frame from the 250 ms poll's reading, never held between polls, and never read from
 `Features.tick`. The pane's body never reads `PlayClock`: `LyricSetting` carries the clock and the
 playing song (`LyricHeard`), and `LyricLayerView` watches `positionMs` itself
-(`withObservationTracking`, renewed at each change) and draws at once only while its link is
-paused and the pane is awake (a ticking link's next frame reads the clock anyway, and drawing at every reading too
-rendered a playing word-synced sheet two or three times a poll; a pane left open behind a locked
+(`withObservationTracking`, registered only while in a window, awake and paused, and re-armed when `pace` pauses its link) and draws at once when the clock moves (a ticking link's next frame reads the clock anyway, and skipping registration while ticking or off-screen avoids four main-actor wakeups a second; a pane left open behind a locked
 screen drew a frame at every background poll), so a poll redraws a frame, not the
 pane's SwiftUI body; nor does it read the whole environment, the accent being resolved in
 values holding only the scheme and contrast. **The frame drawn is the frame of the tick drawing it**: `kept_lyric_frame` answers
@@ -2143,7 +2292,12 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   `cachedServedCover` where its own state holds none) and nothing from a load that was cancelled. A served row has no heart, no lyrics, no details, analysis,
   share, tags, playlist or album and artist links (`SongPages`, `SongDestinations`,
   `LyricsPane`, the queue row's menu and *Save queue as playlist* leave it out),
-  and removing one from the queue offers no Undo (`ServedTests`). **Its listens are counted by the
+  and removing one from the queue offers no Undo (`ServedTests`). **A party's streamed row is id 0 with a `party:<row>.<extension>` uri**, told by
+`Track.isStreamed` (`Track.isUncatalogued` is served or streamed): its picture is keyed by the uri and
+`Track.artRevision` (the party) and asked through `Features.servedCover`, which calls
+`streamed_cover` for it and remembers nothing where the head has not arrived, and its lyrics pane
+runs on `Track.lyricsKey` (the boundary's `StreamedKey`), which `LyricHeard`, `LyricsPane` and
+`LyricsView` use in place of the id (`ServedTrackTests`, `LyricHeardTests`). **Its listens are counted by the
   boundary and its star is the service's own mark** (`mobile.md`): a song row whose
   `ServedSong.favourite` is not nil, and `FavouriteButton` for a served row whose service
   `keepsFavourites(of:)`, draw `ServedStar`, toggled at once and put back with the notice if
@@ -2185,6 +2339,50 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   made, and awaited before a clip is asked), typed in the sheet's *Recognition* section;
   blank, only Shazam is asked (`online.md`).
 
+## The welcome tour
+
+**A new listener is welcomed once, over the tabs** (`WelcomeTour.swift`): a full-screen cover of six
+steps, *Welcome* (the five bars of `ResonateMark` with rings rippling out of them, and what the player
+promises), *Look*, *Library*, *Accounts*, *How it works* and the summary, with the progress as a row of
+capsules (one element for VoiceOver, *Step 3 of 6, Bring your music*), *Skip setup* at the top of every
+step but the last and *Back* and *Next* at the bottom (*Get started* on the first, *Start listening*
+on the last), in a `GlassEffectContainer`, stacked under accessibility sizes. Each step is a scroll
+view of glass cards, so large text scrolls rather than clips, and its title is a header VoiceOver is
+moved to as the step arrives. A step slides in from the side it lies on (mirrored in Hebrew, the edges
+being leading and trailing) while the one left recedes and fades: a removal transition is read from the
+view as last drawn, so one keyed to the direction would leave the wrong way after a turn back; Reduce
+Motion makes both a cross-fade and stills every drawing. Behind it is the app's own `AppBackdrop`, or
+the plain ground when the background is off, so the background chosen is seen at once.
+
+- **Nothing is set up twice.** *Look* is `AccentSwatch` over `AppearanceState.wear` and three tiles
+  (flowing, still, plain) writing the two switches the Background page writes; *Library* is the
+  document picker into `Library.chose`, the one way a folder is granted (the root's picker goes through
+  it too), with the folders chosen and the scan's count live from `Library`; *Accounts* is the Online
+  switch (`OnlineSwitch`) and a card for each of `WelcomeAccount` (Download sources, Scrobbling,
+  Spotify, Device sync), whose line is the status the Settings row shows (`SettingsPlace.status`) and
+  whose page opens in a sheet as Settings opens it (`AccountSheet`, `DestinationView` in a stack of its
+  own). A card counts as signed in by `WelcomeAccount.setUp`: a provider other than a hosted one, a
+  ListenBrainz token or Last.fm session, a Spotify sign-in, another device paired. *How it works* is a
+  page view of `GuideCard`s (Home and the library, playing and zones, the sound, lyrics and analysis,
+  together), each a drawing of shapes and symbols animated by a `TimelineView` only while its page
+  shows. The summary is `WelcomeSummary`. The order of steps and cards is `WelcomePlace` (`WelcomeTests`).
+- **When it shows is `ResonateLogic`'s `Welcome.owed`**, asked once in `ResonateApp`'s init before
+  anything else runs but the lab's launch argument, which owes no tour (*Lab scenes*), and kept as `welcome` (`owed` or `seen`) in the `library-features` suite
+  (`WelcomeStore`). With no marker the install is weighed by `InstallTraces`: a stored setting in any of
+  `Erasure.suites`, one of `keptByAnEarlierLaunch` in the support folder (the catalog, which every
+  earlier build opened at its first launch, and the folder bookmarks) or an account in the keychain
+  (`AccountStore.holdsAnAccount`, every secret but the sync code, which each launch mints) means an
+  install that predates the tour, marked `seen` and never shown it; nothing at all is a fresh install,
+  marked `owed` at once so what it then chooses does not make it look old. A keychain that cannot be
+  read (before the first unlock) decides nothing that launch. `owed` stays until *Skip setup* or *Start
+  listening* writes `seen`, so leaving midway shows the tour again next launch with whatever was set
+  still set, and a value a newer build wrote reads as `seen`. `Welcoming` presents it as the root
+  appears, without the cover's slide, and a link opened (a widget, a shared playlist, a party) closes
+  it unrecorded, since the listener came for that. *Erase all data* empties the suite, so the next
+  launch weighs the install again. Settings › App › *Welcome tour* opens it again (`SettingsPlace`'s
+  `welcome`).
+- **Not seen on a device**: the build and the host tests hold it; no iPhone has shown the tour yet.
+
 ## Settings
 
 - **The Settings tab is a stack of pages, one row each** (`SettingsView`, `SettingsViews.swift`),
@@ -2192,9 +2390,9 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   processing, Audio output, Sleep timer), *Library* (Music folders, Artwork and details, MusicBrainz copy, Manage storage), *Online &
   services* (Online features, a switch; Download sources; Server while serving; Scrobbling;
   Spotify), *Devices* (Device sync), *Appearance* (Accent colour, Background) and *App* (Search
-  history, Notices, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol in a
+  history, Notices, *Welcome tour*, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol in a
   scaled column, the title, a one-line status) opening a `Destination`, but for the Online switch,
-  the sleep timer's sheet, the version and Erase; each row reads its status in a view of its own
+  the sleep timer's sheet, the welcome tour, the version and Erase; each row reads its status in a view of its own
   (`SettingsStatusRow`, `SleepTimerRow`, `SearchHistoryStatus`), so a tick or a sync poll rebuilds
   that row alone. Settings stays a stack on every width (*Orientation and iPad*).
 - **What the rows are is `ResonateLogic`'s `SettingsCatalog.swift`** (`SettingsPlace`,
@@ -2349,10 +2547,20 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   port to its text and name, `equaliser-route-names` to its name, all in the `playback` suite. While
   the output in use is bound, every edit (the graph, the card, AutoEq, an import) is written to its curve,
   else to the shared `equaliser-curve`. `NowPlaying.reportRoute` hands each route to
-  `Library.outputRouteChanged`, which sends the bound or shared curve where it differs from the one
-  playing (`followRoute`); unbinding, or forgetting the output in use on *Curves for other
+  `Library.outputRouteChanged`, which has `worn_output_setup` lay the route's chosen setup over the
+  stored preferences (bound or shared curve) and sends them where they differ from what plays
+  (`followRoute`), handing the setup's room to `RoomCorrectionState.wear`; unbinding, or forgetting the output in use on *Curves for other
   outputs* (swiped or from its menu), falls back to the shared curve at once. The switch stays one for every output, as on the
   desktop. The engine still gets one curve as its `Equalisation` fallback.
+- **Setups of the output in use are chosen on *Output*** (`OutputSetupsSection`, `mobile.md`'s
+  *Setups of an output*): *Standard* and each named setup, checked where chosen, a name field, *Save
+  as a new setup*, and *Rename* and *Remove* (confirmed) for the chosen one. While a named setup is
+  chosen, `Library.updatePreferences` keeps the change in it and writes the store
+  `standard_beside_a_setup`, and room correction turned on or off is kept in it
+  (`Library.roomKeptInSetup`). *Channels* sits under *Match the song's sample rate* (`OutputView`, a picker of *The file's own
+  channels*, *Fold to stereo* and *Fold to mono*, its footer saying what the choice does), stored as
+  `channel-fold` in the `playback` suite and changed through `Library.updatePreferences`, so a setup
+  chosen keeps its own (`mobile.md`'s *Playback behaviour*).
 - **A measurement of the listener's own is fitted on its page** (`MicrophoneMeasurementView`,
   `MeasuredCorrection.swift`), in Android's sections: *Target* holds a *Fit toward* picker of the
   boundary's built-in targets (`measurementOffers()`, read once, the recommended one chosen first)
@@ -2412,16 +2620,41 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
 
 ## Siri
 
-- **Siri reaches the library through App Intents** (`Siri.swift`), all four `AudioPlaybackIntent`s,
+- **Siri reaches the library through App Intents** (`Siri.swift`). Six are `AudioPlaybackIntent`s,
   so they run in the background and may start audio from a locked phone, none opening the app: *Play*
   (`ResumePlaybackIntent`: resumes the restored queue, or shuffles the library where nothing is
   loaded), *Play from Your Library* (`PlayFromLibraryIntent`, a `String` Siri asks for: a playlist
   whose folded name is the answer, else `search_library`'s artist or album of that folded name,
-  else its songs from the best), *Shuffle Your Library* and *Play Favourites*, each answering with
-  a dialog that names what plays or why nothing does. `ResonateShortcuts` gives each its phrases
-  (*Play Resonate*, *Play a playlist in Resonate*, *Shuffle Resonate*, *Play my favourites in
-  Resonate*); a phrase holds no parameter, so the music is asked for, never spoken in the phrase.
-  Siri's own *pause*, *skip* and *go back* reach the remote commands, so there is no intent for them.
+  else its songs from the best), *Add to Queue* (`AddToQueueIntent`) and *Play Next*
+  (`PlayNextIntent`), which find the music the same way (`Wanted.matching`) and queue it at the end
+  or after the song playing (`Library.addToQueue`, `playNext`), playing it instead where nothing is
+  loaded (`MusicAsked.queue`), *Shuffle Your Library* and *Play Favourites*. Two only answer:
+  *What's Playing* (`NowPlayingIntent`: the snapshot's song, artist and album, playing or paused,
+  `SiriAnswer.nowPlaying`) and *Search Your Library* (`SearchLibraryIntent`: the playlists whose
+  folded name holds the words, exact names first, then `search_library`'s artists, albums and songs,
+  a few of each, `SiriAnswer.found`, playing nothing). Each answers with a dialog that names what
+  plays, what was found or why nothing was; the wording is `ResonateLogic`'s `SiriFound` and
+  `SiriAnswer`, held on the host (`SiriAnswersTests`). `ResonateShortcuts` gives each its phrases
+  (*Play Resonate*, *Play a playlist in Resonate*, *Add to the queue in Resonate*, *Play next in
+  Resonate*, *Shuffle Resonate*, *Play my favourites in Resonate*, *What's playing in Resonate*,
+  *Search Resonate*); a phrase holds no parameter, so the music is asked for, never spoken in the
+  phrase. Siri's own *pause*, *skip* and *go back* reach the remote commands, so there is no intent
+  for them.
+- **Every intent is a tool Siri's model may call** (iOS 27.3's `ToolIntent`, Apple Intelligence's
+  Siri): an `@available(iOS 27.3, *) extension … : ToolIntent {}` each, so the app still builds and
+  runs on iOS 26, where the conformance is absent and the metadata's extra system protocol is not
+  read. The conformance is written by hand rather than with `@AppIntent(.tool)`, whose macro is
+  itself 27.3-only. Siri calls a tool when the app is named, in the foreground or found by search,
+  and chooses and fills it from the intent's title and description and each parameter's title and
+  `description`, so those are written for a model that has never seen the app: what the intent does
+  to the queue, what a value means and in what words (`music`: a playlist, artist, album or song of
+  the person's own library, chosen in that order; `query`: words to look for). They stay English
+  literals, as every title, description and phrase does (`intents.py` reads only literals).
+  27.3's other additions are not taken: an `@AppEntity(.generable)` entity (a transient entity
+  whose values the model writes itself) is an entity `intents.py` refuses until Apple's output for
+  one is held, and a Siri skill (`Skills.skillsbundle`, a `SKILL.md` per skill with `name`,
+  `description` and `allowed-tools`) is compiled by Xcode's `appintentsskillsprocessor` into a
+  binary store nothing here writes (`docs/FEATURES.md`).
 - **An intent opens the player itself.** A background launch connects no scene, so no `onAppear`
   runs: `ResonateApp.init` makes the `Library` and registers it with `AppDependencyManager`, each
   intent takes it as a `@Dependency` and calls `start()` (which runs once) and `openAgain()` (where
@@ -2448,7 +2681,7 @@ other status is a failure, a blank write deletes, an update that finds nothing a
 under `AccountStore`; a suite name given to `PlaybackPreferencesStore`, `AccountStore` and
 `DownloadJournal` (a `UserDefaults` is not `Sendable`, so the structs keep the name); the places,
 suites and a count of keychain deletions handed to `Erasure.everything`. `NowPlaying`'s decisions (`InterruptionPolicy`, `SessionRelease`, `CommandAvailability`,
-`NowPlayingShown.rewrites`, `NowPlayingSpoken`, `ZonesHeard`), `BackgroundHold`'s hold, expire and launch machine (`HoldMachine`, which
+`NowPlayingShown.rewrites`, `NowPlayingSpoken`, `ZonesHeard`, `Pacing`, `Looping`), `BackgroundHold`'s hold, expire and launch machine (`HoldMachine`, which
 returns the `HoldEffect`s the class performs) and the sync landing's journal (`LandingJournal`) are
 the module's, the classes only performing what they say. A test lists the suite
 names the sources use and refuses one `Erasure.suites` lacks. A name the module exports can meet a C function of the same name in a file
@@ -2571,9 +2804,18 @@ A shared list's sheet reads it every second (`sharedWatch`) only while the scene
 and the party page its room only while it is active, so a sheet left open behind a locked screen reads nothing. `OpenedLink` sends `resonate://shared/`, `resonate://party/` and their page forms to `accept_invitation`
 before anything could queue them as a song. Free signing rules out associated domains, so an https link
 reaches the app through its web page's button. The QR is CoreImage's generator, since pairing draws none,
-and the typed name is `shared-name` beside the device name; its code is drawn on `Work.aside`. Wrapped's
+and the typed name is `shared-name` beside the device name; a guest hearing the host's copy of a song, or
+another guest's, is told whose under the song (`inStepStreamed`, `inStepStreamedFromAGuest` with
+`ListeningParty.streamedBy`, `PartyWords.following`; `party.md`); its code is drawn on `Work.aside`. Wrapped's
 card is rendered at 3× only when it is shared (`WrappedCardShare`, `Transferable`), its preview at scale 1
-after the deck has settled, never in the deck's presentation. A link opened at launch waits for the first
+after the deck has settled, never in the deck's presentation. December recalls the year once (`WrappedReminding`, begun by
+`RootView`'s task): past five seconds it asks `year_to_remind_of` with the year kept as `wrapped-reminded`
+in `library-features`, waits a second at a time for the app in the foreground, no status standing,
+nothing in front (`Navigation`'s `presenting`) and no deck showing (each `WrappedDeck` reports its year),
+then keeps the year and tells the status banner *Your 2026 in Resonate Wrapped is ready* with the offer
+`openWrapped`, whose *Open Wrapped* reads the year and opens the deck over the tabs; where a deck already
+shows that year the year is kept and nothing told. The key, the quiet moment and the step are
+`WrappedReminder` in `ResonateLogic` (`WrappedReminderTests`). A link opened at launch waits for the first
 `sync_start`, since a shared list needs sync running. While sync is off `shared_playlists` answers nothing,
 so a followed list shows edit controls and an edit answers `PlaylistFollowed` (`shared-playlists.md`,
 `party.md`).
@@ -2611,8 +2853,22 @@ up, so a slow first album is shown as started.
 
 ### Explore in Suggestions
 
-Suggestions places `ExplorePlaylistsSection` right below the first shelf, opening
-`ExplorePlaylistView` with Play, Shuffle, Download all and Refresh controls. `MixView` offers
+Suggestions places `ExplorePlaylistsSection` right below the first shelf. **An Explore playlist
+reads as a mix's page, and its card as a mix's card**: both draw `ExploreArtwork`, a
+`MosaicArtwork` (generic over its tile, `ArtworkView` for a song held and `ServedCoverView` here) of
+`ExplorePlaylist.covers`, the first four songs of distinct sleeves (a cover, else an album and its
+artist, else the song; `ResonateLogic`'s `Explore.swift`, held by `ExploreTests`), under the kind's
+symbol (`ExplorePlaylistKind.symbol`, never a sparkle). The card is a cover cell at a 10 pt corner
+with the name and detail below. `ExplorePlaylistView` is a `ServedHeader` (generic over its
+artwork as `CollectionHeader` is; a served album or artist is its `place` form) of the mosaic, the
+name, the detail and `ExplorePlaylist.summary` (the count and the playlist's `duration_ms`), Play
+and Shuffle alone beside it, then a `ServedSongRow` a song, numbered by place, with its cover
+(`pictured`), its length at the trailing edge (`timed`), the artist and the service as its second
+line (`ExploreSong.line`) and `ExploreDownloadAction` in its trailing slot (`downloads.holds` its
+held state); the row's swipe and menu are a served song's. The toolbar holds `DownloadsButton` and
+a More menu of Play next, Add to queue, *Download all* (the songs not yet held, disabled once all
+are) and Refresh. Wherever Explore loads, `ExploreLoading` is the spinner leading its words on one
+line (the section, the page, a mix's suggestions). `MixView` offers
 an Include suggestions toggle that weaves `ExploreWovenRow` entries inline via `weaveSwiftMix`
 and loads blended queues through `playMixed`. Now Playing and `QueueRow` show
 `ExploreDownloadButton` for remembered streamed suggestions, and the queue header offers

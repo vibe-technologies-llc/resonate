@@ -84,6 +84,7 @@ impl StampSlot {
             if before == 0 {
                 return None;
             }
+
             if before % 2 == 1 {
                 std::hint::spin_loop();
                 continue;
@@ -100,6 +101,7 @@ impl StampSlot {
             };
 
             fence(Ordering::Acquire);
+
             if self.sequence.load(Ordering::Relaxed) == before {
                 return Some((epoch, stamp));
             }
@@ -502,6 +504,7 @@ impl RingProducer {
         for (turned, heard) in entering {
             self.hear_after(*turned, *heard);
         }
+
         self.heard.store(leaving.to_bits(), Ordering::Release);
     }
 
@@ -539,6 +542,7 @@ impl RingProducer {
         if amplitude.to_bits() == self.rendering.to_bits() {
             return;
         }
+
         self.rendering = amplitude;
         self.owed = Some(Rendered {
             epoch: self.requested,
@@ -553,6 +557,7 @@ impl RingProducer {
         let Some(owed) = self.owed else {
             return;
         };
+
         if self.announcing.push(owed).is_ok() {
             self.owed = None;
         }
@@ -571,7 +576,12 @@ impl RingProducer {
     }
 
     pub fn write_from(&mut self, buffer: &AudioBuffer, start: usize) -> usize {
+        self.write_from_at_most(buffer, start, usize::MAX)
+    }
+
+    pub fn write_from_at_most(&mut self, buffer: &AudioBuffer, start: usize, most: usize) -> usize {
         self.hand_over_what_is_owed();
+
         if self.is_discarding() {
             return 0;
         }
@@ -581,7 +591,7 @@ impl RingProducer {
             return 0;
         };
 
-        let frames = (tail.len() / stride).min(self.free_frames());
+        let frames = (tail.len() / stride).min(self.free_frames()).min(most);
         self.push(tail, frames)
     }
 
@@ -597,6 +607,7 @@ impl RingProducer {
         if let Some(laid) = whole.get(..frames * stride) {
             self.remember(laid);
         }
+
         self.written = self.written.saturating_add(frames as u64);
         frames
     }
@@ -611,6 +622,7 @@ impl RingProducer {
         let stride = self.bytes_per_frame.get() as usize;
         let mut at = (self.written.saturating_mul(stride as u64) % room as u64) as usize;
         let mut from = laid;
+
         while !from.is_empty() {
             let run = from.len().min(room - at);
 
@@ -618,6 +630,7 @@ impl RingProducer {
             {
                 into.copy_from_slice(taken);
             }
+
             from = from.get(run..).unwrap_or_default();
             at = 0;
         }
@@ -712,6 +725,7 @@ impl RingProducer {
                     .copied()
                     .unwrap_or(0);
             }
+
             *slot = widened(self.format, word);
         }
         frames
@@ -792,6 +806,7 @@ impl RingConsumer {
         if asked == self.splices_seen {
             return;
         }
+
         self.splices_seen = asked;
         self.pending = Some(Spliced {
             at: self.splice.at.load(Ordering::Relaxed),
@@ -814,6 +829,7 @@ impl RingConsumer {
         if let Ok(passed) = self.inner.read_chunk(stale.saturating_mul(stride)) {
             passed.commit_all();
         }
+
         self.read = self.read.saturating_add(stale as u64);
         self.pending = None;
         self.splice
@@ -854,6 +870,7 @@ impl RingConsumer {
 
             self.shape(popped, target);
             filled = filled.saturating_add(taken);
+
             if taken < frames * stride {
                 return filled;
             }
@@ -874,15 +891,19 @@ impl RingConsumer {
         if requested == self.seen {
             return;
         }
+
         self.seen = requested;
+
         if self.fades {
             self.level = SILENT;
         }
+
         self.silent = true;
 
         if let Ok(stale) = self.inner.read_chunk(self.inner.slots()) {
             stale.commit_all();
         }
+
         self.read = 0;
         self.lockstep.drops_done.store(
             self.lockstep.drops_asked.load(Ordering::Acquire),
@@ -904,6 +925,7 @@ impl RingConsumer {
         if lead == 0 {
             return false;
         }
+
         self.hold
             .lead_in
             .store(lead.saturating_sub(frames as u64), Ordering::Release);
@@ -917,6 +939,7 @@ impl RingConsumer {
             if let Some(frames) = dst.get_mut(..whole) {
                 frames.fill(0);
             }
+
             return whole;
         }
         self.pad(dst)
@@ -926,9 +949,11 @@ impl RingConsumer {
         if !self.silent {
             return false;
         }
+
         if self.available_frames() < self.prime && !self.discard.finished.load(Ordering::Acquire) {
             return true;
         }
+
         self.silent = false;
         false
     }
@@ -948,7 +973,9 @@ impl RingConsumer {
         if !self.padded || self.available_frames() == 0 {
             return 0;
         }
+
         self.padded = false;
+
         if self.splices_cleanly() {
             return 0;
         }
@@ -1016,6 +1043,7 @@ impl RingConsumer {
         if let Some(stamp) = stamp {
             self.note_when_it_is_heard(stamp, held_back, frames);
         }
+
         self.fader
             .whole
             .store(self.level >= WHOLE, Ordering::Release);
@@ -1062,6 +1090,7 @@ impl RingConsumer {
         if ahead >= frames as f64 {
             return frames;
         }
+
         self.lockstep.holding.store(false, Ordering::Release);
         ahead.max(0.0) as usize
     }
@@ -1078,6 +1107,7 @@ impl RingConsumer {
 
         let stride = self.stride();
         let frames = owed.min(self.available_frames() as u64) as usize;
+
         if let Ok(dropped) = self.inner.read_chunk(frames.saturating_mul(stride)) {
             dropped.commit_all();
             self.read = self.read.saturating_add(frames as u64);
@@ -1095,13 +1125,17 @@ impl RingConsumer {
             .pulled
             .store((dst.len() / self.stride()) as u64, Ordering::Relaxed);
         self.look_for_a_splice();
+
         if self.discard_is_asked() && self.fades_before_the_discard() {
             return self.fade_into_the_discard(dst);
         }
+
         self.apply_discard();
+
         if self.held(dst.len() / self.stride()) {
             return self.hush(dst);
         }
+
         if self.refilling() {
             return self.pad(dst);
         }
@@ -1156,6 +1190,7 @@ impl RingConsumer {
                 None => filled,
             };
         }
+
         if taken == wanted {
             return filled;
         }
@@ -1164,6 +1199,7 @@ impl RingConsumer {
             self.faults.raise(RtFault::Underrun);
             return filled;
         }
+
         self.starved
             .fetch_add(wanted.saturating_sub(taken) as u64, Ordering::Release);
         self.faults.raise(RtFault::Underrun);
@@ -1219,6 +1255,7 @@ impl RingConsumer {
         if self.turns.load(Ordering::Acquire) == stepped.turn {
             self.stepped = Some(stepped);
         }
+
         self.heard_now = self.wanted();
     }
 
@@ -1244,7 +1281,9 @@ impl RingConsumer {
             if !reached {
                 return stepped;
             }
+
             self.rendered_at = f64::from(next.amplitude);
+
             if let Some(heard) = next.heard {
                 self.step_to(heard);
                 stepped = true;
@@ -1278,29 +1317,36 @@ impl RingConsumer {
         if !self.fades {
             self.read = self.read.saturating_add(count as u64);
             self.take_what_was_rendered();
+
             if wanted <= SILENT {
                 self.pad(frames);
             }
+
             return;
         }
+
         if self.is_steady(target, wanted, count) {
             self.read = self.read.saturating_add(count as u64);
             return;
         }
 
         let step = self.step();
+
         for frame in frames.chunks_exact_mut(stride) {
             if self.take_what_was_rendered() {
                 wanted = self.wanted();
             }
+
             self.read = self.read.saturating_add(1);
             self.heard_now = toward(self.heard_now, wanted, self.trim_step)
                 .min(self.loudest_heard_as_rendered());
+
             if self.level < WHOLE || target < WHOLE {
                 self.level = toward(self.level, target, step);
             }
 
             let factor = self.level * self.trim();
+
             if factor != WHOLE {
                 scale(frame, self.format, factor);
             }
@@ -1313,9 +1359,11 @@ fn widened(format: SampleFormat, word: [u8; SampleFormat::MAX_BYTES]) -> f64 {
     let full_scale = f64::from(format.full_scale());
     match format {
         SampleFormat::S16 => f64::from(i16::from_ne_bytes([first, second])) / full_scale,
+
         SampleFormat::S24 | SampleFormat::S32 => {
             f64::from(i32::from_ne_bytes([first, second, third, fourth])) / full_scale
         }
+
         SampleFormat::F32 => f64::from(f32::from_ne_bytes([first, second, third, fourth])),
     }
 }
@@ -1337,6 +1385,7 @@ fn scale(frame: &mut [u8], format: SampleFormat, level: f64) {
                 *sample = scaled.to_ne_bytes();
             }
         }
+
         SampleFormat::S24 => {
             for sample in frame.as_chunks_mut::<4>().0 {
                 let scaled = (f64::from(i32::from_ne_bytes(*sample)) * level)
@@ -1346,6 +1395,7 @@ fn scale(frame: &mut [u8], format: SampleFormat, level: f64) {
                 *sample = scaled.to_ne_bytes();
             }
         }
+
         SampleFormat::S32 => {
             for sample in frame.as_chunks_mut::<4>().0 {
                 let scaled = (f64::from(i32::from_ne_bytes(*sample)) * level).round() as i32;
@@ -1353,6 +1403,7 @@ fn scale(frame: &mut [u8], format: SampleFormat, level: f64) {
                 *sample = scaled.to_ne_bytes();
             }
         }
+
         SampleFormat::F32 => {
             for sample in frame.as_chunks_mut::<4>().0 {
                 let scaled = (f64::from(f32::from_ne_bytes(*sample)) * level) as f32;
@@ -1448,11 +1499,13 @@ mod tests {
                     *slot = index as i16;
                 }
             }
+
             SampleData::S24(store) | SampleData::S32(store) => {
                 for (index, slot) in store.iter_mut().enumerate() {
                     *slot = index as i32;
                 }
             }
+
             SampleData::F32(store) => {
                 for (index, slot) in store.iter_mut().enumerate() {
                     *slot = index as f32;

@@ -9,7 +9,7 @@ use crate::{
     keys, motion, theme,
     together::{SharedPerson, SharedReach, SharedSeen, Together},
     views::{
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         root::RootView,
         settings::sync::scanned,
         sheets,
@@ -78,6 +78,7 @@ fn person_said(person: &SharedPerson) -> SharedString {
     if person.me {
         return SharedString::new_static(words::sharing::you());
     }
+
     if person.name.is_empty() {
         return SharedString::new_static(words::sharing::a_nameless_person());
     }
@@ -88,16 +89,12 @@ fn person_said(person: &SharedPerson) -> SharedString {
 impl RootView {
     pub(crate) fn open_sharing(&mut self, playlist: PlaylistId, cx: &mut Context<Self>) {
         let together = together_of(cx);
+        let seen = match together {
+            Some(_) => Seen::Unread,
+            None => Seen::Unshared,
+        };
 
-        self.social.sharing = Some(Sharing {
-            playlist,
-            armed: Armed::Nothing,
-            seen: match together {
-                Some(_) => Seen::Unread,
-                None => Seen::Unshared,
-            },
-        });
-        self.social.reading_the_shares = together.map(|together| {
+        let reading = together.map(|together| {
             cx.spawn(async move |this, cx| {
                 let watching = Arc::clone(&together);
 
@@ -117,19 +114,31 @@ impl RootView {
                     {
                         return;
                     }
+
                     cx.background_executor().timer(SHEET_READ_EVERY).await;
                 }
             })
+        });
+
+        self.social.update(cx, |social, _| {
+            social.show_the_sharing(Sharing {
+                playlist,
+                armed: Armed::Nothing,
+                seen,
+            });
+            social.reading_the_shares = reading;
         });
         cx.notify();
     }
 
     pub(crate) fn close_sharing(&mut self, cx: &mut Context<Self>) {
-        self.social.sharing = None;
-        self.social.reading_the_shares = None;
+        self.social
+            .update(cx, |social, _| social.put_the_sharing_away());
+
         if let Some(together) = together_of(cx) {
             together.watch(None);
         }
+
         cx.notify();
     }
 
@@ -137,7 +146,12 @@ impl RootView {
         let Some(together) = together_of(cx) else {
             return;
         };
-        let sharing = self.social.sharing.as_ref().map(|sharing| sharing.playlist);
+        let sharing = self
+            .social
+            .read(cx)
+            .sharing
+            .as_ref()
+            .map(|sharing| sharing.playlist);
 
         cx.spawn(async move |this, cx| {
             let read = cx
@@ -149,39 +163,48 @@ impl RootView {
     }
 
     fn land_the_shares(&mut self, read: SharesRead, cx: &mut Context<Self>) {
-        let mut moved = self.social.shared_lists != read.lists;
+        let moved = self.social.update(cx, |social, _| {
+            let mut moved = social.shared_lists != read.lists;
 
-        self.social.shared_lists = read.lists;
-        if let (Some(sharing), Some((playlist, seen))) = (self.social.sharing.as_mut(), read.seen)
-            && sharing.playlist == playlist
-            && sharing.seen != seen
-        {
-            sharing.seen = seen;
-            moved = true;
-        }
+            social.shared_lists = read.lists;
+
+            if let (Some(sharing), Some((playlist, seen))) = (social.sharing.as_mut(), read.seen)
+                && sharing.playlist == playlist
+                && sharing.seen != seen
+            {
+                sharing.seen = seen;
+                moved = true;
+            }
+            moved
+        });
+
         if moved {
             cx.notify();
         }
     }
 
     pub(crate) fn sharing_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let Some(sharing) = self.social.sharing.as_ref() else {
+        let Some(sharing) = self.social.read(cx).sharing.clone() else {
             return div();
         };
         let can_share = together_of(cx).is_some();
 
+        let scroll = self.social.read(cx).sharing_scroll.clone();
+
         let mut card = kit::sheet()
             .id("sharing-sheet")
+            .debug_selector(|| "sharing-sheet".to_owned())
             .dialog(words::sharing::share_label())
             .track_focus(&self.sheet_panels.holding(sheets::SHARING_PANEL, cx))
             .w(px(theme::wrapped_width()))
             .max_h(relative(0.94))
             .overflow_y_scroll()
+            .track_scroll(&scroll)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_sharing(cx)));
 
         card = match &sharing.seen {
-            Seen::Shared(seen) => card.child(self.shared_body(sharing, seen, cx)),
-            Seen::Unshared => card.child(self.unshared_body(sharing, can_share, cx)),
+            Seen::Shared(seen) => card.child(self.shared_body(&sharing, seen, cx)),
+            Seen::Unshared => card.child(self.unshared_body(&sharing, can_share, cx)),
             Seen::Unread => card.child(heading(words::sharing::share_label())),
         };
 
@@ -203,8 +226,8 @@ impl RootView {
             }))
             .child(
                 div()
-                    .flex()
-                    .justify_end()
+                    .flex_in_reading_order()
+                    .justify_at_the_end()
                     .gap_2()
                     .child(self.in_the_pane_ring(
                         close_button(),
@@ -249,6 +272,7 @@ impl RootView {
                     cx,
                 ));
             }
+
             body = body.child(self.link_row(
                 "sharing-copy-follow",
                 words::sharing::follow_link(),
@@ -274,6 +298,7 @@ impl RootView {
             for (at, person) in seen.people.iter().enumerate() {
                 people = people.child(self.person_row(at, person, sharing, seen.may_edit, cx));
             }
+
             body = body.child(people);
         }
 
@@ -301,9 +326,9 @@ impl RootView {
 
         body.child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_wrap()
-                .justify_end()
+                .justify_at_the_end()
                 .gap_2()
                 .when(seen.may_edit, |row| {
                     row.child(self.in_the_pane_ring(
@@ -356,7 +381,7 @@ impl RootView {
         let copied = link.clone();
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(
@@ -392,7 +417,7 @@ impl RootView {
         let removable = may_edit && !person.me;
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(
@@ -490,19 +515,22 @@ impl RootView {
     }
 
     fn arming(&mut self, wanted: Armed, cx: &mut Context<Self>) -> bool {
-        let Some(sharing) = self.social.sharing.as_mut() else {
-            return false;
-        };
+        let disarmed = self.social.update(cx, |social, _| {
+            let sharing = social.sharing.as_mut()?;
 
-        if sharing.armed == wanted {
-            sharing.armed = Armed::Nothing;
-            return true;
+            if sharing.armed == wanted {
+                sharing.armed = Armed::Nothing;
+                return Some(true);
+            }
+
+            sharing.armed = wanted;
+            Some(false)
+        });
+
+        if disarmed == Some(false) {
+            cx.notify();
         }
-
-        sharing.armed = wanted;
-        cx.notify();
-
-        false
+        disarmed == Some(true)
     }
 
     pub(crate) fn accept_an_invitation(&mut self, link: &str, cx: &mut Context<Self>) {
@@ -544,6 +572,7 @@ fn run_it(
             } else if let Some(done) = done {
                 this.report(Notice::Done(done.to_owned()), cx);
             }
+
             this.read_the_shares(cx);
             cx.notify();
         });
@@ -569,7 +598,7 @@ fn said(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_xs()))
         .text_color(rgb(theme::muted()))
-        .child(text.into())
+        .child(kit::paragraph(text.into()))
 }
 
 #[cfg(test)]
@@ -592,6 +621,7 @@ mod tests {
     #[test]
     fn being_up_to_date_says_nothing_and_everything_else_says_why() {
         assert_eq!(reach_said(SharedReach::Reached), None);
+
         for reach in [
             SharedReach::Waiting,
             SharedReach::Unreached,

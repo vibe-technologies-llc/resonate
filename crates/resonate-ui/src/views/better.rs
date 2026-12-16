@@ -10,6 +10,7 @@ use resonate_library::{
     Chosen, Codec, KeptAs, Played, SongHeard, SongToKeep, TheSong, Track, VersionSought,
     better_held, codec_named, rated_held, rating_of,
 };
+use resonate_providers::ArtistNames;
 
 use crate::{
     ResonateApp, format,
@@ -51,7 +52,7 @@ pub(crate) fn offered_for(track: &Track) -> Vec<Sought> {
 fn heard_of(song: &ServedSong) -> SongHeard<'_> {
     SongHeard {
         title: &song.title,
-        artist: song.artist.as_deref(),
+        artist: song.artists.as_ref().map(ArtistNames::lead),
         length: song.length,
         lossless: served_codec(song).is_some_and(Codec::is_lossless),
         rating: song.rating,
@@ -90,6 +91,7 @@ impl ServedVersion {
                     .said(),
                 }
             }
+
             Sought::Rated(_) => match album {
                 Some(album) => words::better::DownloadItOnAlbum {
                     album,
@@ -148,11 +150,13 @@ fn asked_of(services: &[Arc<dyn Serves>], words: &str, song: &TheSong, sought: S
                         })
                     }),
             ),
+
             Err(error) => {
                 tracing::warn!(%error, service = %service, "a service could not be asked for another version");
                 asked.refused.push(service.clone());
             }
         }
+
         asked.services.push(service);
     }
     asked
@@ -174,9 +178,11 @@ pub(crate) fn nothing_said(
     let services = services.join(NAMES_APART);
     match (sought, why) {
         (Sought::Better, Nothing::AlreadyLossless) => words::better::already_lossless(title),
+
         (Sought::Better, Nothing::NowhereToAsk) => {
             words::better::none_held_and_nowhere_to_ask(title)
         }
+
         (Sought::Better, Nothing::NoneOn) => words::better::NoneFound {
             services: &services,
             title,
@@ -187,9 +193,11 @@ pub(crate) fn nothing_said(
             title,
         }
         .said(),
+
         (Sought::Rated(Rating::Explicit), _) => {
             words::better::no_explicit_and_nowhere_to_ask(title)
         }
+
         (Sought::Rated(_), Nothing::NoneOn) => words::better::NoCleanFound {
             services: &services,
             title,
@@ -221,6 +229,7 @@ fn versions_menu(
             this.choose_the_version(track, chosen, &title, cx);
         });
     }
+
     for version in served {
         let label = version.label(sought);
         let kept = version.kept;
@@ -281,6 +290,7 @@ impl RootView {
                     };
                     better_held(&asked, copies)
                 }
+
                 Sought::Rated(wanted) => {
                     let query = resonate_library::TrackQuery {
                         text: Some(words_of(&asked)),
@@ -302,6 +312,7 @@ impl RootView {
                 if this.window_has_moved_on_from(pressed, cx) {
                     return;
                 }
+
                 this.look_for_versions_beyond(sought, track, held, at, pressed, cx);
             });
         })
@@ -340,6 +351,7 @@ impl RootView {
         if let Some(why) = nothing_to_ask {
             match held.is_empty() {
                 true => self.report(Notice::Noted(nothing_said(sought, why, &title, &[])), cx),
+
                 false => {
                     self.report(
                         Notice::Done(
@@ -357,6 +369,7 @@ impl RootView {
                     );
                 }
             }
+
             return;
         }
 
@@ -381,6 +394,7 @@ impl RootView {
 
                     this.report(Notice::Trouble(words::better::could_not_ask(&refused)), cx);
                 }
+
                 if found == 0 {
                     let answered: Vec<String> = asked
                         .services
@@ -394,8 +408,10 @@ impl RootView {
 
                         this.report(Notice::Noted(said), cx);
                     }
+
                     return;
                 }
+
                 this.report(
                     Notice::Done(
                         words::better::Found {

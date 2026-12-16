@@ -264,6 +264,7 @@ impl Tally {
             Self::Counting { of, samples, .. } if counted(of.counts) && samples > 0 => {
                 Some(samples)
             }
+
             Self::Counting { .. } | Self::NotCounting | Self::Lost => None,
         }
     }
@@ -295,6 +296,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S, known: Option<&ClusterTally>) -
     if header.id != EBML_HEADER {
         return None;
     }
+
     skip(source, &header)?;
 
     let segment = find(source, SEGMENT, None)?;
@@ -329,6 +331,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S, known: Option<&ClusterTally>) -
     {
         found.wavpack = read_wavpack_coding(source, within, track).unwrap_or_default();
     }
+
     if source.seek(SeekFrom::Start(body)).is_ok()
         && let Some(chapters) = find(source, CHAPTERS, within)
     {
@@ -379,6 +382,7 @@ fn read_chapters<S: Read + Seek + ?Sized>(source: &mut S, limit: Option<u64>) ->
             && let Some(atom) = read_atom(source, element.end())
         {
             marked.push(atom);
+
             if marked.len() >= MOST_CHAPTERS {
                 break;
             }
@@ -387,6 +391,7 @@ fn read_chapters<S: Read + Seek + ?Sized>(source: &mut S, limit: Option<u64>) ->
         let Some(next) = skip(source, &element) else {
             break;
         };
+
         if within.is_none_or(|within| next >= within) {
             break;
         }
@@ -404,13 +409,16 @@ fn read_atom<S: Read + Seek + ?Sized>(source: &mut S, limit: Option<u64>) -> Opt
 
         match element.id {
             CHAPTER_TIME_START => start = uint(source, element.length),
+
             CHAPTER_DISPLAY if title.is_none() => {
                 title = find(source, CHAPTER_STRING, element.end())
                     .and_then(|string| text(source, string.length))
                     .and_then(|held| named(&held));
             }
+
             _ => {}
         }
+
         if skip(source, &element)? >= limit {
             break;
         }
@@ -474,6 +482,7 @@ fn count_clusters<S: Read + Seek + ?Sized>(
             let unsized_until = read_cluster(source, element.end(), &mut counted);
             match element.length {
                 Length::Known(_) => skip(source, &element),
+
                 Length::Unknown => {
                     unsized_until.and_then(|next| source.seek(SeekFrom::Start(next)).ok())
                 }
@@ -489,6 +498,7 @@ fn count_clusters<S: Read + Seek + ?Sized>(
             reached_the_end = within == Some(next);
             break;
         }
+
         if counted.is_over_budget() {
             break;
         }
@@ -515,6 +525,7 @@ fn read_cluster<S: Read + Seek + ?Sized>(
         if into.is_over_budget() {
             break;
         }
+
         into.walked = into.walked.saturating_add(1);
 
         let Ok(starts) = source.stream_position() else {
@@ -529,8 +540,10 @@ fn read_cluster<S: Read + Seek + ?Sized>(
             reached_the_end = true;
             break;
         }
+
         match element.id {
             CLUSTER_TIMESTAMP => at = uint(source, element.length),
+
             SIMPLE_BLOCK => {
                 let block = read_block(source, element, into.tally.reading());
 
@@ -538,6 +551,7 @@ fn read_cluster<S: Read + Seek + ?Sized>(
                 into.tally.add(block);
                 into.forget_the_padding_after(block);
             }
+
             BLOCK_GROUP => {
                 let group = read_group(source, element.end(), into.tally.reading());
 
@@ -545,12 +559,14 @@ fn read_cluster<S: Read + Seek + ?Sized>(
                 into.tally.add(group.block);
                 into.take_the_padding_of(&group);
             }
+
             _ => {}
         }
 
         let Some(next) = skip(source, &element) else {
             break;
         };
+
         if limit.is_some_and(|limit| next >= limit) {
             reached_the_end = limit == Some(next);
             break;
@@ -580,6 +596,7 @@ impl Counted {
     fn forget_the_padding_after(&mut self, block: Option<Block>) {
         match block {
             None => self.discarded.clear(),
+
             Some(block) => {
                 self.discarded.remove(&block.track);
             }
@@ -588,6 +605,7 @@ impl Counted {
 
     fn take_the_padding_of(&mut self, group: &Group) {
         self.forget_the_padding_after(group.block);
+
         if let Some(block) = group.block
             && let Some(padding) = group.discarded
             && self.discarding.contains(&block.track)
@@ -617,18 +635,21 @@ fn read_group<S: Read + Seek + ?Sized>(
 
         match element.id {
             BLOCK => group.block = read_block(source, element, reading),
+
             DISCARD_PADDING => {
                 group.discarded = signed(source, element.length)
                     .and_then(|nanos| u64::try_from(nanos).ok())
                     .filter(|nanos| *nanos > 0)
                     .map(Duration::from_nanos);
             }
+
             _ => {}
         }
 
         let Some(next) = skip(source, &element) else {
             break;
         };
+
         if limit.is_none_or(|limit| next >= limit) {
             break;
         }
@@ -735,6 +756,7 @@ fn samples_in<S: Read + Seek + ?Sized>(
                 tallied.last = Some(block);
                 between
             }
+
             Counts::Opus => opus::samples_in_a_packet(frame_head(source, *size, &mut held)?)?,
             Counts::Flac => flac::samples_in_a_frame(frame_head(source, *size, &mut held)?)?,
         };
@@ -753,6 +775,7 @@ fn lace_sizes<'a, S: Read + Seek + ?Sized>(
 ) -> Option<&'a [u64]> {
     let frames = match lacing {
         Lacing::Unlaced => 1,
+
         Lacing::Xiph | Lacing::Fixed | Lacing::Ebml => {
             let [more] = read_exact::<1, S>(source)?;
             usize::from(more) + 1
@@ -763,13 +786,16 @@ fn lace_sizes<'a, S: Read + Seek + ?Sized>(
 
     match lacing {
         Lacing::Unlaced | Lacing::Fixed => {}
+
         Lacing::Xiph => {
             for size in declared.iter_mut() {
                 *size = xiph_lace(source)?;
             }
         }
+
         Lacing::Ebml => {
             let mut previous = None;
+
             for size in declared.iter_mut() {
                 *size = ebml_lace(source, previous)?;
                 previous = Some(*size);
@@ -803,6 +829,7 @@ fn xiph_lace<S: Read + ?Sized>(source: &mut S) -> Option<u64> {
         let [byte] = read_exact::<1, S>(source)?;
 
         size = size.checked_add(u64::from(byte))?;
+
         if byte != XIPH_LACE_CONTINUES {
             return Some(size);
         }
@@ -910,6 +937,7 @@ fn walk_tracks<S: Read + Seek + ?Sized, T>(
         let Some(next) = skip(source, &entry) else {
             break;
         };
+
         if limit.is_some_and(|limit| next >= limit) {
             break;
         }
@@ -944,6 +972,7 @@ fn read_entry<S: Read + Seek + ?Sized>(source: &mut S, limit: Option<u64>) -> En
         let Some(next) = skip(source, &element) else {
             break;
         };
+
         if limit.is_none_or(|limit| next >= limit) {
             break;
         }
@@ -965,11 +994,13 @@ fn read_wavpack_coding<S: Read + Seek + ?Sized>(
         {
             return Some(coding);
         }
+
         if element.length == Length::Unknown {
             break;
         }
 
         let next = skip(source, &element)?;
+
         if within.is_some_and(|within| next >= within) {
             break;
         }
@@ -1002,6 +1033,7 @@ fn wavpack_coding_in_cluster<S: Read + Seek + ?Sized>(
         }
 
         let next = skip(source, &element)?;
+
         if limit.is_some_and(|limit| next >= limit) {
             break;
         }
@@ -1079,6 +1111,7 @@ fn read_audio_bit_depth<S: Read + Seek + ?Sized>(
         }
 
         let next = skip(source, &element)?;
+
         if limit.is_none_or(|limit| next >= limit) {
             break;
         }
@@ -1106,6 +1139,7 @@ fn read_info<S: Read + Seek + ?Sized>(source: &mut S, limit: Option<u64>) -> Seg
         let Some(next) = skip(source, &element) else {
             break;
         };
+
         if limit.is_some_and(|limit| next >= limit) {
             break;
         }
@@ -1205,6 +1239,7 @@ fn find<S: Read + Seek + ?Sized>(source: &mut S, id: u32, limit: Option<u64>) ->
         }
 
         let next = skip(source, &element)?;
+
         if limit.is_some_and(|limit| next >= limit) {
             return None;
         }
@@ -1316,6 +1351,7 @@ mod tests {
         while bytes.first() == Some(&0) {
             bytes.remove(0);
         }
+
         bytes.extend_from_slice(&vint(body.len() as u64, 8));
         bytes.extend_from_slice(body);
         bytes
@@ -1463,6 +1499,7 @@ mod tests {
         if !entries.is_empty() {
             segment.extend_from_slice(&element(TRACKS, &entries.concat()));
         }
+
         for cluster in clusters {
             segment.extend_from_slice(cluster);
         }
@@ -1664,6 +1701,7 @@ mod tests {
 
         cluster.push(UNBOUNDED);
         cluster.extend_from_slice(&element(CLUSTER_TIMESTAMP, &at.to_be_bytes()));
+
         for offset in offsets {
             cluster.extend_from_slice(&simple_block(*offset));
         }
@@ -1738,6 +1776,7 @@ mod tests {
         for block in blocks {
             cluster.extend_from_slice(block);
         }
+
         segment.extend_from_slice(&element(CLUSTER, &cluster));
 
         let mut bytes = element(EBML_HEADER, b"an ebml header");
@@ -1963,6 +2002,7 @@ mod tests {
         );
 
         segment.extend_from_slice(&element(TRACKS, &track_entry(1, OPUS_CODEC_ID)));
+
         for _ in 0..clusters {
             let mut body = element(CLUSTER_TIMESTAMP, &0_u64.to_be_bytes());
 

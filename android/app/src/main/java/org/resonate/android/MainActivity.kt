@@ -19,8 +19,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -87,12 +89,16 @@ class MainActivity : ComponentActivity(), Host {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         resonateApplication.current.attach(this)
+        val stagedAtLaunch = savedInstanceState == null && resonateApplication.stageFrom(intent)
         startService(Intent(this, PlaybackService::class.java))
         connect()
 
         val resonate = resonateApplication.resonate
-        setContent { ResonateApp(resonate) }
-        if (savedInstanceState == null) opening(intent)
+        setContent {
+            val staged by resonate.library.staged.collectAsStateWithLifecycle()
+            resonateApplication.staging.Present(staged) { ResonateApp(resonate) }
+        }
+        if (savedInstanceState == null && !stagedAtLaunch) opening(intent)
     }
 
     private fun connect() {
@@ -129,6 +135,8 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        if (resonateApplication.stageFrom(intent)) return
         opening(intent)
     }
 

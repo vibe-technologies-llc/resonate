@@ -47,6 +47,7 @@ mod missing;
 mod mpris;
 #[cfg(feature = "online")]
 mod musicbrainz;
+mod new_releases;
 mod offer;
 mod offering;
 mod online;
@@ -55,6 +56,8 @@ mod organising;
 mod party;
 #[cfg(all(feature = "sync", feature = "ui"))]
 mod party_room;
+#[cfg(feature = "sync")]
+mod party_streamed;
 mod passes;
 mod playing;
 mod playlist;
@@ -103,6 +106,8 @@ mod versions;
 mod vocabulary;
 mod wanting;
 #[cfg(feature = "ui")]
+mod welcoming;
+#[cfg(feature = "ui")]
 mod window;
 mod wrapped;
 #[cfg(feature = "online")]
@@ -133,7 +138,7 @@ use std::{
 };
 
 use resonate_cli as cli;
-use resonate_codec::Sources;
+use resonate_codec::{Hinting, Sources};
 use resonate_engine::NodeName;
 use resonate_library::{
     Aged, DeliveryFolder, EnrichOptions, HistoryKept, Library, StudyFilter, Upkeep, Vault,
@@ -166,7 +171,7 @@ use crate::{
     scanning::{enrich, scan},
     served::Served,
     sinks::{Learning, learn_what_it_plays, list_sinks},
-    tagging::{dedupe, lyrics_beside, lyrics_into_tags, tag},
+    tagging::{dedupe, lyrics_beside, lyrics_into_tags, tag, tempo_and_key_into_tags},
     vocabulary::Meaning,
 };
 
@@ -189,6 +194,7 @@ fn main() -> ExitCode {
     providers::stop_the_tools();
     match ran {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             report(&error);
             ExitCode::FAILURE
@@ -200,6 +206,7 @@ fn report(error: &(dyn std::error::Error + 'static)) {
     told!("resonate: {error}");
 
     let mut source = error.source();
+
     while let Some(cause) = source {
         told!("  caused by: {cause}");
         source = cause.source();
@@ -271,10 +278,12 @@ fn run() -> Result<()> {
     let cli = cli::parsed_from(arguments);
 
     one_way_on_bit_perfect(&cli)?;
+
     #[cfg(all(windows, feature = "ui"))]
     if cli.command.is_none() {
         leave_a_console_of_its_own();
     }
+
     init_logging()?;
     #[cfg(windows)]
     name_the_process();
@@ -318,6 +327,7 @@ fn run() -> Result<()> {
             seconds,
             microphones,
         }) => listen::run(&config, microphone.as_deref(), *seconds, *microphones),
+
         Some(Sub::Analyse {
             file,
             track,
@@ -337,12 +347,14 @@ fn run() -> Result<()> {
                 }),
             )
         }
+
         Some(Sub::Studies {
             take: Some(file), ..
         }) => {
             let (location, span) = cut_of_argument(file, &sources_over(None))?;
             studies::take(&open_library(&cli, &config)?, &location, span)
         }
+
         Some(Sub::Studies {
             fakes,
             suspects,
@@ -370,9 +382,11 @@ fn run() -> Result<()> {
             },
         ),
         Some(Sub::Wants(args)) => wanting::run(&open_library(&cli, &config)?, args),
+        Some(Sub::New(args)) => new_releases::run(&open_library(&cli, &config)?, &config, args),
         Some(Sub::Sync(args)) => synced(&cli, &config, args),
         Some(Sub::Shared(args)) => shared(&cli, &config, args),
         Some(Sub::Party(wanted)) => party_asked(&cli, &config, wanted),
+
         Some(Sub::Missing {
             artist,
             read_the_rest,
@@ -391,9 +405,11 @@ fn run() -> Result<()> {
 
                 return wanting::dismiss(&library, title, narrowing);
             }
+
             if let Some(title) = dismiss_release {
                 return wanting::dismiss_release(&library, title, artist.as_deref());
             }
+
             if *bring_back {
                 said!("{}", brought_back(library.bring_back_dismissed()?));
             }
@@ -408,6 +424,7 @@ fn run() -> Result<()> {
             }
             missing(&library, artist.as_deref())
         }
+
         Some(Sub::Poll { again }) => {
             let held = vault_already_kept(&cli, &config);
             let (registered, keeping) =
@@ -419,18 +436,22 @@ fn run() -> Result<()> {
                 *again,
             )
         }
+
         Some(Sub::Tidal) => {
             let settings = settings_path(&cli)?;
             reloading::delivering(&settings, Some(Reloadable::Tidal), || {
                 providers::sign_in_to_tidal(&config, &settings)
             })
         }
+
         #[cfg(feature = "online")]
         Some(Sub::Jellyfin { forget }) => {
             jellyfin::sign_in(&config, &settings_path(&cli)?, *forget)
         }
+
         #[cfg(not(feature = "online"))]
         Some(Sub::Jellyfin { .. }) => Err(Error::NoSignIn),
+
         Some(Sub::Spotify(args)) => {
             let settings = settings_path(&cli)?;
             reloading::delivering(&settings, Some(Reloadable::Spotify), || {
@@ -458,12 +479,14 @@ fn run() -> Result<()> {
                 }
             })
         }
+
         #[cfg(feature = "online")]
         Some(Sub::Ytmusic(wanted)) => {
             ytmusic::run(&config, settings_path(&cli).ok(), wanted, || {
                 open_library(&cli, &config)
             })
         }
+
         #[cfg(not(feature = "online"))]
         Some(Sub::Ytmusic(_)) => Err(Error::NoServed),
         #[cfg(feature = "online")]
@@ -485,6 +508,7 @@ fn run() -> Result<()> {
         ),
         #[cfg(not(feature = "online"))]
         Some(Sub::Musicbrainz { .. }) => Err(Error::NoMirror),
+
         Some(Sub::Lastfm { forget }) => {
             let settings = settings_path(&cli)?;
             reloading::delivering(&settings, Some(Reloadable::Submission), || {
@@ -495,13 +519,24 @@ fn run() -> Result<()> {
                 }
             })
         }
+
         Some(Sub::Forget { roots }) => forget(&open_library(&cli, &config)?, roots),
+
+        Some(Sub::Tag {
+            tempo_and_key,
+            apply,
+            ..
+        }) if !tempo_and_key.is_empty() => {
+            tempo_and_key_into_tags(&open_library(&cli, &config)?, tempo_and_key, *apply)
+        }
+
         Some(Sub::Tag {
             lyrics,
             apply,
             into_tags: true,
             ..
         }) if !lyrics.is_empty() => lyrics_into_tags(&open_library(&cli, &config)?, lyrics, *apply),
+
         Some(Sub::Tag {
             lyrics,
             apply,
@@ -510,6 +545,7 @@ fn run() -> Result<()> {
         }) if !lyrics.is_empty() => {
             lyrics_beside(&open_library(&cli, &config)?, lyrics, *apply, *replace)
         }
+
         Some(Sub::Tag {
             root, apply, undo, ..
         }) => tag(&open_library(&cli, &config)?, root, *apply, *undo),
@@ -529,10 +565,12 @@ fn run() -> Result<()> {
             },
         ),
         Some(Sub::Storage { limit }) => storage(&open_library(&cli, &config)?, limit.get()),
+
         Some(Sub::Vault(args)) => {
             let held = vault_asked_for(&cli, &config)?;
             vault::run(&open_library_with(&cli, &config, Some(&held))?, &held, args)
         }
+
         Some(Sub::Organise {
             layout,
             root,
@@ -561,12 +599,15 @@ fn run() -> Result<()> {
             wanted.service.as_deref(),
             &wanted.browsing,
         ),
+
         Some(Sub::Subsonic(wanted)) => {
             served::browse_subsonic(&config, settings_path(&cli).ok(), wanted)
         }
+
         Some(Sub::Playlists { refresh: true, .. }) => {
             followed::refresh_every_kept(&open_library(&cli, &config)?, &config)
         }
+
         Some(Sub::Playlists {
             order,
             reverse,
@@ -596,19 +637,24 @@ fn run() -> Result<()> {
             name.as_deref(),
             upkeep.meaning(),
         ),
+
         Some(Sub::Sleep { spec, player, zone }) => {
             sleep::set(spec, player.as_deref(), zone.as_deref())
         }
+
         Some(Sub::Stats { window, top }) => {
             stats::print(&open_library(&cli, &config)?, *window, top.get())
         }
+
         #[cfg(feature = "online")]
         Some(Sub::Update) => updates::run(&config),
         #[cfg(not(feature = "online"))]
         Some(Sub::Update) => Err(Error::NoUpdates),
+
         Some(Sub::History(asked)) => {
             history::history(&open_library(&cli, &config)?, &config, asked)
         }
+
         Some(Sub::Wrapped { year, summary }) => wrapped::print(
             &open_library(&cli, &config)?,
             *year,
@@ -616,9 +662,11 @@ fn run() -> Result<()> {
             config.history_kept(),
         ),
         Some(Sub::Favourites(wanted)) => favourites::run(&open_library(&cli, &config)?, wanted),
+
         Some(Sub::Suggest { save }) => {
             suggest::print(&open_library(&cli, &config)?, save.as_deref())
         }
+
         Some(Sub::Share { file }) => share::print(
             &open_library(&cli, &config)?,
             online::reference(&config, Asking::ForTheListener).as_deref(),
@@ -626,6 +674,7 @@ fn run() -> Result<()> {
         ),
         Some(Sub::Mcp { player }) => mcp::serve(&cli, &config, player.as_deref()),
         Some(Sub::Offer { name }) => offer::serve(&cli, &config, name.as_deref()),
+
         None => {
             let library = Arc::new(open_library(&cli, &config)?);
             launch(cli, config, library)
@@ -675,6 +724,7 @@ fn vault_already_kept(cli: &Cli, config: &Config) -> Option<Arc<Vault>> {
                  what it holds will not play until it is"
             );
         }
+
         return None;
     }
 
@@ -685,6 +735,7 @@ fn vault_already_kept(cli: &Cli, config: &Config) -> Option<Arc<Vault>> {
     };
     match opened {
         Ok(vault) => Some(Arc::new(vault)),
+
         Err(error) => {
             tracing::warn!(%error, "the vault could not be opened; nothing will be kept in one");
             None
@@ -706,10 +757,24 @@ fn held_over(vault: Option<&Arc<Vault>>) -> Sources {
 }
 
 fn playing_from(library: Option<&Library>, served: &Served) -> Arc<Sources> {
-    let Some(library) = library else {
-        return Arc::new(served.sources(Sources::local()));
-    };
-    Arc::new(served.sources(library.sources().hinted_by(library.hinting())))
+    let sources = served.sources(library.map_or_else(Sources::local, Library::sources));
+
+    Arc::new(streamed_at_a_party(sources, library.map(Library::hinting)))
+}
+
+#[cfg(feature = "sync")]
+fn streamed_at_a_party(sources: Sources, hinting: Option<Arc<dyn Hinting>>) -> Sources {
+    sources
+        .and(Arc::new(party_streamed::PartyStreamedFiles::new()))
+        .hinted_by(Arc::new(party_streamed::PartyHinted::over(hinting)))
+}
+
+#[cfg(not(feature = "sync"))]
+fn streamed_at_a_party(sources: Sources, hinting: Option<Arc<dyn Hinting>>) -> Sources {
+    match hinting {
+        Some(hinting) => sources.hinted_by(hinting),
+        None => sources,
+    }
 }
 
 fn open_library(cli: &Cli, config: &Config) -> Result<Library> {
@@ -753,6 +818,7 @@ fn age_the_history(library: &Library, kept: HistoryKept) {
 fn catalog(cli: &Cli, config: &Config) -> Option<Arc<Library>> {
     match open_library(cli, config) {
         Ok(library) => Some(Arc::new(library)),
+
         Err(error) => {
             tracing::warn!(%error, "playlists are unavailable without a library");
             None

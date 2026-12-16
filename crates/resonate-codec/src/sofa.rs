@@ -276,6 +276,7 @@ pub fn read_hrir(
         Err(source) if source.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
         Err(source) => return Err(unread(source)),
     }
+
     if !is_container(&bytes) {
         return Ok(None);
     }
@@ -362,6 +363,7 @@ impl Container {
                 at_most: SOFA_STREAMED_BYTES_AT_MOST,
             });
         }
+
         if head.starts_with(&SIGNATURE) {
             return Self::hdf5_streamed(stream, length);
         }
@@ -371,6 +373,7 @@ impl Container {
                     .map(Self::Classic)
                     .map_err(|source| Fault::ClassicOpen { source })
             }
+
             Some(version) => Err(Fault::ClassicVersion { version }),
             None => Err(Fault::ClassicOpen {
                 source: ClassicFault::Truncated { at: 0, wanted: 4 },
@@ -429,6 +432,7 @@ impl Container {
                     .map(Self::Classic)
                     .map_err(|source| Fault::ClassicOpen { source })
             }
+
             Some(version) => Err(Fault::ClassicVersion { version }),
             None => Err(Fault::ClassicOpen {
                 source: ClassicFault::Truncated { at: 0, wanted: 4 },
@@ -498,6 +502,7 @@ impl Variable<'_> {
                 };
                 attribute.read_string().map(Some).map_err(unread)
             }
+
             Self::Classic(variable) => {
                 Ok(variable.text(member.attribute_name()).map(str::to_owned))
             }
@@ -683,6 +688,7 @@ impl<'a> Set<'a> {
         let (measurements, samples, emitters) = match *shape.as_slice() {
             [measurements, EARS, samples] => (measurements, samples, None),
             [measurements, EARS, emitters, samples] => (measurements, samples, Some(emitters)),
+
             _ => {
                 return Err(Fault::ShapeNotUsable {
                     member: Member::Impulses,
@@ -694,9 +700,11 @@ impl<'a> Set<'a> {
         if measurements == 0 || emitters == Some(0) {
             return Err(Fault::NoMeasurements);
         }
+
         if samples == 0 {
             return Err(Fault::NoSamples);
         }
+
         if measurements > MEASUREMENTS_AT_MOST {
             return Err(Fault::TooManyMeasurements {
                 measurements,
@@ -708,12 +716,14 @@ impl<'a> Set<'a> {
             None => Placing::Measured {
                 directions: directions_of(container, Positions::SOURCE, measurements)?,
             },
+
             Some(emitters) if emitters > EMITTERS_AT_MOST => {
                 return Err(Fault::TooManyEmitters {
                     emitters,
                     at_most: EMITTERS_AT_MOST,
                 });
             }
+
             Some(emitters) => Placing::Speakers(Room {
                 views: views_of(container, measurements)?,
                 emitters: directions_of(container, Positions::EMITTER, emitters)?,
@@ -781,6 +791,7 @@ impl<'a> Set<'a> {
                 let contributions = self.contributions(&neighbours, None, frames, most)?;
                 Ok(blended(contributions, most, Blend::MagnitudeAndDelay))
             }
+
             Placing::Speakers(room) => {
                 let (view, wanted) = room.seen(yaw, azimuth, elevation);
                 let emitters = room.emitters_seen_from(view);
@@ -865,6 +876,7 @@ impl<'a> Set<'a> {
             if !delay.is_finite() {
                 return Err(Fault::DelayNotUsable { samples: *delay });
             }
+
             *slot = delay.round().max(0.0) as usize;
         }
         Ok(samples)
@@ -913,9 +925,11 @@ fn neighbours_of(
     if distance <= EXACT_WITHIN_DEGREES {
         return Ok(vec![(nearest, 1.0)]);
     }
+
     if let Some(surrounding) = surrounding(directions, wanted) {
         return Ok(surrounding);
     }
+
     if let Some(along) = along_the_ring(directions, wanted, nearest) {
         return Ok(along);
     }
@@ -985,6 +999,7 @@ fn along_the_ring(
         } else {
             (&mut after, turn)
         };
+
         if held.is_none_or(|(_, nearest)| apart < nearest) {
             *held = Some((index as u64, apart));
         }
@@ -1120,6 +1135,7 @@ fn surrounding(directions: &[Option<Direction>], wanted: Direction) -> Option<Ve
                 if crowded {
                     continue;
                 }
+
                 if best.is_none_or(|(held, ..)| cosine > held) {
                     best = Some((cosine, [i, j, k], weights));
                 }
@@ -1218,6 +1234,7 @@ fn aligned_sum(parts: &[(f64, &[f64])], most: usize) -> Vec<f64> {
     for ((weight, response), shift) in parts.iter().zip(&shifts) {
         for (index, tap) in response.iter().enumerate() {
             let at = index as isize + shift;
+
             if (0..length as isize).contains(&at) {
                 sum[at as usize] += weight * tap;
             }
@@ -1263,6 +1280,7 @@ fn magnitude_and_delay(parts: &[(f64, &[f64])], most: usize) -> Vec<f64> {
 
     for (index, tap) in rebuilt.iter().enumerate() {
         let at = index as isize + shift;
+
         if (0..length as isize).contains(&at) {
             sum[at as usize] = *tap;
         }
@@ -1283,6 +1301,7 @@ fn blended_magnitude(parts: &[(f64, &[f64])], size: usize) -> Vec<f64> {
             .collect();
 
         forward.process(&mut spectrum);
+
         for (held, bin) in magnitude.iter_mut().zip(&spectrum) {
             *held += weight * bin.norm();
         }
@@ -1317,9 +1336,11 @@ fn minimum_phase(magnitude: &[f64]) -> Option<Vec<f64>> {
     let mut folded = vec![Complex::new(0.0, 0.0); size];
 
     folded[0] = cepstrum[0] * scale;
+
     for place in 1..half {
         folded[place] = cepstrum[place] * (2.0 * scale);
     }
+
     folded[half] = cepstrum[half] * scale;
     forward.process(&mut folded);
 
@@ -1416,6 +1437,7 @@ fn views_of(
     };
     let rows = match *variable.shape().as_slice() {
         [rows, COORDINATES] | [rows, COORDINATES, 1] if rows == 1 || rows == measurements => rows,
+
         _ => {
             return Err(Fault::ShapeNotUsable {
                 member: Member::ListenerView,
@@ -1447,6 +1469,7 @@ fn ups_of(
     };
     let rows = match *variable.shape().as_slice() {
         [rows, COORDINATES] | [rows, COORDINATES, 1] if rows == 1 || rows == measurements => rows,
+
         _ => {
             return Err(Fault::ShapeNotUsable {
                 member: Member::ListenerUp,
@@ -1481,6 +1504,7 @@ fn listener_of(
     };
     let rows = match *variable.shape().as_slice() {
         [rows, COORDINATES] if rows == 1 || rows == measurements => rows,
+
         _ => {
             return Err(Fault::ShapeNotUsable {
                 member: Member::ListenerPosition,
@@ -1504,6 +1528,7 @@ fn delays_of(
     let rows = match *shape.as_slice() {
         [EARS] => 1,
         [rows, EARS] if rows == 1 || rows == measurements => rows,
+
         _ => {
             return Err(Fault::ShapeNotUsable {
                 member: Member::Delay,
@@ -1558,6 +1583,7 @@ impl Coordinates {
                 };
                 Ok(Self::Spherical { radians, metres })
             }
+
             Self::Cartesian { .. } => {
                 let mut scales = components
                     .iter()
@@ -1595,6 +1621,7 @@ impl Coordinates {
                     up: heard.up * third,
                 })
             }
+
             Self::Cartesian { metres } => Some(Direction {
                 front: first * metres,
                 left: second * metres,
@@ -1760,6 +1787,7 @@ fn hdf5_numbers(
             .map_err(unread)?;
             Ok(array.iter().map(|value| f64::from(*value)).collect())
         }
+
         DOUBLE_PRECISION_BYTES => {
             let array = match &selection {
                 Some(selection) => dataset.read_slice::<f64>(selection),
@@ -1768,6 +1796,7 @@ fn hdf5_numbers(
             .map_err(unread)?;
             Ok(array.iter().copied().collect())
         }
+
         _ => Err(Fault::NotFloating { member }),
     }
 }
@@ -1926,9 +1955,11 @@ mod tests {
             for (azimuth, elevation) in &self.directions {
                 match self.positions {
                     Positions::Spherical => values.extend([*azimuth, *elevation, 1.0]),
+
                     Positions::Radians => {
                         values.extend([azimuth.to_radians(), elevation.to_radians(), 1.0])
                     }
+
                     Positions::Cartesian => {
                         let heard = Direction::heard_from(*azimuth, *elevation);
 
@@ -2083,6 +2114,7 @@ mod tests {
 
         assert_eq!(inflated, wanted);
         assert_eq!(narrowed.rate, wanted.rate);
+
         for (heard, plain) in narrowed.responses.iter().zip(&wanted.responses) {
             for (heard, plain) in heard.iter().zip(plain) {
                 assert!((heard - plain).abs() < 1e-7);
@@ -2107,6 +2139,7 @@ mod tests {
             .collect();
 
         assert_eq!(rounded.rate, SampleRate::HZ_44100);
+
         for refused in refusals {
             assert!(matches!(refused, Err(Fault::RateNotUsable { .. })));
         }
@@ -2123,6 +2156,7 @@ mod tests {
         let plain = fixture.expected(1, 3);
 
         assert!(hrir.responses.iter().all(|ear| ear.len() == FRAMES + 3));
+
         for (index, ear) in hrir.responses.iter().enumerate() {
             let padding = if index % 2 == 1 { 3 } else { 0 };
 
@@ -2196,6 +2230,7 @@ mod tests {
                 assert_eq!(member, Member::Impulses);
                 assert_eq!(dims, vec![6, 1, FRAMES as u64]);
             }
+
             other => panic!("expected a shape refusal, got {other:?}"),
         }
     }
@@ -2244,6 +2279,7 @@ mod tests {
         for length in 0..whole.len() {
             let _ = read_hrir_bytes(whole[..length].to_vec(), LONG_ENOUGH, STANDARD);
         }
+
         for index in 0..whole.len() {
             for pattern in [0x00, 0xff, 0x80] {
                 let mut marked = whole.clone();
@@ -2302,6 +2338,7 @@ mod tests {
             .collect();
 
         assert!(!seeds.is_empty());
+
         for seed in seeds {
             let read = read_hrir_bytes(fs::read(&seed).expect("a seed"), LONG_ENOUGH, STANDARD);
 
@@ -2495,6 +2532,7 @@ mod tests {
         for length in 0..whole.len() {
             let _ = read_hrir_bytes(whole[..length].to_vec(), LONG_ENOUGH, STANDARD);
         }
+
         for index in 0..whole.len() {
             for pattern in [0x00, 0xff, 0x80] {
                 let mut marked = whole.clone();
@@ -2592,8 +2630,10 @@ mod tests {
                 if let Some(units) = self.listener_units {
                     listener = listener.attribute(AttributeBuilder::fixed_string("Units", units));
                 }
+
                 plan = plan.dataset(listener);
             }
+
             if let Some(ups) = &self.ups {
                 let tilted: Vec<f64> = ups
                     .iter()
@@ -2936,6 +2976,7 @@ mod tests {
 
         let first = set.expected(0, 0, 2);
         let second = set.expected(0, 1, 3);
+
         for (response, (one, other)) in hrir.responses.iter().zip(first.iter().zip(&second)) {
             for (tap, (one, other)) in response.iter().zip(one.iter().zip(other)) {
                 assert!((tap - (one + other) / 2.0).abs() < 1e-9);
@@ -3355,6 +3396,7 @@ mod tests {
         for length in 4..whole.len() {
             assert!(read(whole[..length].to_vec()).is_err());
         }
+
         for index in 0..whole.len() {
             for pattern in [0x00, 0xff, 0x80] {
                 let mut marked = whole.clone();

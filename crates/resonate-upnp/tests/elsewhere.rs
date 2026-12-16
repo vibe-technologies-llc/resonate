@@ -100,6 +100,7 @@ fn head_and_body(stream: &mut TcpStream) -> Option<String> {
         if read == 0 {
             return None;
         }
+
         held.extend_from_slice(&buffer[..read]);
     };
     let head = String::from_utf8_lossy(&held[..ends]).into_owned();
@@ -118,6 +119,7 @@ fn head_and_body(stream: &mut TcpStream) -> Option<String> {
         if read == 0 {
             break;
         }
+
         held.extend_from_slice(&buffer[..read]);
     }
     Some(head)
@@ -136,6 +138,7 @@ fn song_answered(stream: &mut TcpStream, framed: Framed) {
     let song = song();
     match framed {
         Framed::Declared => answered(stream, "audio/flac", &song),
+
         Framed::Chunked => {
             let mut written = b"HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".to_vec();
 
@@ -144,6 +147,7 @@ fn song_answered(stream: &mut TcpStream, framed: Framed) {
                 written.extend_from_slice(chunk);
                 written.extend_from_slice(b"\r\n");
             }
+
             written.extend_from_slice(b"0\r\n\r\n");
 
             let _ = stream.write_all(&written);
@@ -168,6 +172,7 @@ fn serve(listener: TcpListener, udn: &'static str, song_at: SocketAddr, framed: 
             "/desc.xml" => answered(&mut stream, "text/xml", description(udn).as_bytes()),
             "/ctl" => answered(&mut stream, "text/xml", browsed(song_at).as_bytes()),
             "/song.flac" => song_answered(&mut stream, framed),
+
             _ => {
                 let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
             }
@@ -177,6 +182,7 @@ fn serve(listener: TcpListener, udn: &'static str, song_at: SocketAddr, framed: 
 
 fn answer_searches(socket: UdpSocket, location: SocketAddr, usn: Option<&'static str>) {
     let mut asked = [0; 2048];
+
     while let Ok((_, searcher)) = socket.recv_from(&mut asked) {
         let usn = usn
             .map(|udn| format!("USN: {udn}::{SERVER_TYPE}\r\n"))
@@ -202,6 +208,7 @@ impl Fake {
 
             listeners.push((also, udn));
         }
+
         for (listener, udn) in listeners {
             let framed = shape.framed;
 

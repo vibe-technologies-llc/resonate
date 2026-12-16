@@ -89,9 +89,11 @@ impl Notices {
         content.setTitle(&NSString::from_str(notice.title));
         content.setBody(&NSString::from_str(notice.body));
         content.setThreadIdentifier(&NSString::from_str(THREAD));
+
         if notice.offers_buttons {
             content.setCategoryIdentifier(&NSString::from_str(TRANSPORT_CATEGORY));
         }
+
         if let Some(attachment) = notice.picture.and_then(attachment_of) {
             content.setAttachments(&NSArray::from_retained_slice(&[attachment]));
         }
@@ -134,6 +136,7 @@ fn asker_of(identifier: &str) -> Option<u64> {
 
 fn answered(identifier: &str, key: &str) {
     let answer = asker_of(identifier).and_then(|asker| ANSWERING.lock().get(&asker).cloned());
+
     if let Some(answer) = answer {
         guarded(|| answer(key), || ());
     }
@@ -172,6 +175,7 @@ fn attachment_of(picture: &Path) -> Option<Retained<UNNotificationAttachment>> {
     };
     match made {
         Ok(attachment) => Some(attachment),
+
         Err(_) => {
             let _ = fs::remove_file(&handed);
             None

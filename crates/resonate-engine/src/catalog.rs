@@ -227,6 +227,7 @@ impl Entry {
                 cut.tags = look;
                 0
             }
+
             None => {
                 self.cuts.push(Cut { span, tags: look });
                 1
@@ -276,6 +277,7 @@ impl Held {
         }
         match look {
             Look::Found(info) => Claim::Answered(Some(info)),
+
             Look::Unasked | Look::Pending | Look::Nothing | Look::Failed(_) => {
                 Claim::Answered(None)
             }
@@ -291,6 +293,7 @@ impl Held {
         }
         match look {
             Look::Found(art) => Claim::Answered(Some(art)),
+
             Look::Unasked | Look::Pending | Look::Nothing | Look::Failed(_) => {
                 Claim::Answered(None)
             }
@@ -324,6 +327,7 @@ impl Held {
         if let Some(entry) = self.entries.get_mut(location) {
             entry.art = look;
         }
+
         if draws_a_picture {
             self.pictures.insert(at, named);
         } else {
@@ -338,6 +342,7 @@ impl Held {
         if self.is_due_a_look(location) && self.to_look.len() < LOOKS_ASKED {
             self.to_look.push(location.clone());
         }
+
         if !self.made_current(location) {
             return None;
         }
@@ -352,6 +357,7 @@ impl Held {
         if entry.is_pending() || entry.stamped_at.elapsed() < LOOKED_AT_THE_FILE_EVERY {
             return false;
         }
+
         entry.stamped_at = Instant::now();
         true
     }
@@ -373,6 +379,7 @@ impl Held {
         let Some(entry) = self.entries.get_mut(location) else {
             return;
         };
+
         if over || entry.stamp.is_none() {
             entry.stamp = before.or(entry.stamp);
         }
@@ -389,9 +396,11 @@ impl Held {
 
         self.order.remove(&was);
         self.order.insert(now, Arc::clone(&named));
+
         if self.pictures.remove(&was).is_some() {
             self.pictures.insert(now, named);
         }
+
         if let Some(entry) = self.entries.get_mut(location) {
             entry.used = now;
         }
@@ -402,6 +411,7 @@ impl Held {
         let held = self.made_current(location);
 
         self.evict_until_one_fits();
+
         if held {
             return;
         }
@@ -489,9 +499,11 @@ impl Spares {
         if art.bytes.len() > SPARE_ART_BYTES {
             return;
         }
+
         self.take(location);
         self.bytes += art.bytes.len();
         self.held.push_back((location.clone(), art));
+
         while self.bytes > SPARE_ART_BYTES {
             let Some((_, stale)) = self.held.pop_front() else {
                 return;
@@ -583,6 +595,7 @@ impl Shelf {
 
     fn looked(&self, location: &MediaLocation, now: Option<Stamp>) {
         let moved = self.held.lock().looked(location, now);
+
         if moved {
             self.landing();
         }
@@ -598,11 +611,13 @@ impl Shelf {
         let look = match (pictured, held.art(location)) {
             (_, Look::Found(_)) | (Pictured::StoodIn | Pictured::Carried, _) => return,
             (Pictured::Copied(art), Look::Pending) => Look::Found(Arc::new(art)),
+
             (Pictured::Copied(art), Look::Unasked | Look::Nothing | Look::Failed(_)) => {
                 drop(held);
                 self.spares.lock().keep(location, art);
                 return;
             }
+
             (Pictured::Bare, _) => Look::Nothing,
         };
 
@@ -674,6 +689,7 @@ impl Pool {
 impl Drop for Pool {
     fn drop(&mut self) {
         drop(self.wanted.take());
+
         for reader in self.readers.drain(..) {
             let _ = reader.join();
         }
@@ -706,6 +722,7 @@ impl Catalog {
         self.ask_for_the_looks();
         match claimed {
             Claim::Answered(answer) => answer,
+
             Claim::Ours => {
                 self.ask_for_tags(row);
                 None
@@ -726,6 +743,7 @@ impl Catalog {
         self.ask_for_the_looks();
         match claimed {
             Claim::Answered(answer) => answer,
+
             Claim::Ours => {
                 self.ask_for_art(location);
                 None
@@ -760,6 +778,7 @@ impl Catalog {
                 Look::Pending => {}
                 Look::Nothing | Look::Unasked | Look::Failed(_) => return None,
             }
+
             if self.shelf.landed.wait_until(&mut held, until).timed_out() {
                 return None;
             }
@@ -811,6 +830,7 @@ fn read_each(shelf: &Shelf, sources: &Sources, asked: &Asked) {
     while let Some(wanted) = asked.next() {
         match wanted {
             Wanted::Look(location) => shelf.looked(&location, Stamp::of(&location)),
+
             Wanted::Tags(row) => {
                 let before = Stamp::of(&row.location);
                 let read = match row.span {
@@ -819,6 +839,7 @@ fn read_each(shelf: &Shelf, sources: &Sources, asked: &Asked) {
                 };
                 let look = match read {
                     Ok(info) => Look::Found(Arc::new(info)),
+
                     Err(error) => {
                         let location = &row.location;
 
@@ -829,10 +850,12 @@ fn read_each(shelf: &Shelf, sources: &Sources, asked: &Asked) {
 
                 shelf.keep_tags_stamped(&row, look, before);
             }
+
             Wanted::Art(location) => {
                 if !shelf.art_is_pending(&location) {
                     continue;
                 }
+
                 if let Some(spare) = shelf.spares.lock().take(&location) {
                     shelf.keep_art(&location, Look::Found(Arc::new(spare)));
                     continue;
@@ -842,6 +865,7 @@ fn read_each(shelf: &Shelf, sources: &Sources, asked: &Asked) {
                 let look = match probe_cover_art(sources, &location) {
                     Ok(Some(art)) => Look::Found(Arc::new(art)),
                     Ok(None) => Look::Nothing,
+
                     Err(error) => {
                         tracing::debug!(%error, %location, "a queued item would not be opened");
                         Look::Failed(Instant::now())
@@ -987,6 +1011,7 @@ mod tests {
         into.extend_from_slice(id);
         into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }
@@ -1092,6 +1117,7 @@ mod tests {
                 Look::Found(art) => return Some(art),
                 Look::Nothing | Look::Unasked | Look::Failed(_) => return None,
             }
+
             if catalog
                 .shelf
                 .landed
@@ -1213,6 +1239,7 @@ mod tests {
             wav("Slow Water (Live at Harbour)", "Example Band"),
         )
         .expect("a rewritable file");
+
         if let Some(entry) = catalog.shelf.held.lock().entries.get_mut(&file.location()) {
             entry.stamped_at = a_while_ago(LOOKED_AT_THE_FILE_EVERY * 2);
         }
@@ -1227,6 +1254,7 @@ mod tests {
             if retagged || Instant::now() >= deadline {
                 break asked;
             }
+
             thread::sleep(Duration::from_millis(5));
         };
 
@@ -1593,6 +1621,7 @@ mod tests {
 
         let again = asked.last().expect("a row to ask for again");
         let settled = Instant::now() + PATIENCE;
+
         while !matches!(
             catalog.shelf.held.lock().tags(&Row::new(again, None)),
             Look::Failed(_)
@@ -1614,6 +1643,7 @@ mod tests {
         let first = MediaLocation::local("/music/first.flac");
 
         held.keep_tags(&Row::new(&first, None), Look::Nothing);
+
         for row in 0..ROWS_HELD - 1 {
             held.keep_tags(
                 &Row::new(&MediaLocation::local(format!("/music/{row}.flac")), None),
@@ -1671,6 +1701,7 @@ mod tests {
         let wanted = MediaLocation::local("/music/wanted.flac");
 
         held.keep_tags(&Row::new(&wanted, None), Look::Pending);
+
         for row in 0..ROWS_HELD + 64 {
             held.keep_tags(
                 &Row::new(&MediaLocation::local(format!("/music/{row}.flac")), None),

@@ -42,8 +42,8 @@ struct SearchResults: View, Equatable {
         let found = search.found
         let query = search.answered
 
-        if !found.reads.isEmpty {
-            SearchReadings(reads: found.reads)
+        if !found.reads.isEmpty || found.sung != nil {
+            SearchHints(reads: found.reads, sung: found.sung) { search.text = $0 }
         }
         if search.matchedNothing {
             NothingFound(search: search, kind: scope == .albums ? "albums" : scope == .artists ? "artists" : "songs")
@@ -59,20 +59,27 @@ struct SearchResults: View, Equatable {
 
     @ViewBuilder
     private func top(_ found: LibrarySearch, _ query: String) -> some View {
-        SearchSubheader(title: SearchScope.songs.label, more: found.trackCount > Self.topSongs, first: true) {
-            scope = .songs
-        }
-        ForEach(found.tracks.prefix(Self.topSongs), id: \.id) { track in
-            songRow(track, among: found.tracks, query)
+        let hasSongs = !found.tracks.isEmpty
+        if hasSongs {
+            SearchSubheader(title: SearchScope.songs.label, more: found.trackCount > Self.topSongs, first: true) {
+                scope = .songs
+            }
+            ForEach(found.tracks.prefix(Self.topSongs), id: \.id) { track in
+                songRow(track, among: found.tracks, query)
+            }
         }
         if !found.albums.isEmpty {
-            SearchSubheader(title: SearchScope.albums.label, more: found.albums.count > Self.topCollections) {
+            SearchSubheader(title: SearchScope.albums.label, more: found.albums.count > Self.topCollections, first: !hasSongs) {
                 scope = .albums
             }
             AlbumShelf(albums: Array(found.albums.prefix(Self.topCollections)), query: query, picked: picked)
         }
         if !found.artists.isEmpty {
-            SearchSubheader(title: SearchScope.artists.label, more: found.artists.count > Self.topCollections) {
+            SearchSubheader(
+                title: SearchScope.artists.label,
+                more: found.artists.count > Self.topCollections,
+                first: !hasSongs && found.albums.isEmpty
+            ) {
                 scope = .artists
             }
             ArtistShelf(artists: Array(found.artists.prefix(Self.topCollections)), query: query, picked: picked)
@@ -178,25 +185,26 @@ struct SearchSubheader: View {
     let seeAll: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Spacer()
+            Spacer(minLength: 8)
             if more {
-                Button("search.see-all", action: seeAll)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tint)
-                    .accessibilityLabel(said("search.see-all.spoken", title.lowercased()))
-                    .font(.subheadline)
-                    .frame(minWidth: 44)
-                    .padding(.vertical, Self.reachBeyondTheLine)
-                    .contentShape(.rect)
-                    .padding(.vertical, -Self.reachBeyondTheLine)
+                Button(action: seeAll) {
+                    Text("search.see-all")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.tint)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(said("search.see-all.spoken", title.lowercased()))
+                .frame(minWidth: 44, alignment: .trailing)
+                .padding(.vertical, Self.reachBeyondTheLine)
+                .contentShape(.rect)
+                .padding(.vertical, -Self.reachBeyondTheLine)
             }
         }
-        .listRowInsets(EdgeInsets(top: first ? 6 : 16, leading: 16, bottom: 4, trailing: 16))
+        .listRowInsets(EdgeInsets(top: first ? 4 : 22, leading: 16, bottom: 6, trailing: 16))
         .listRowSeparator(.hidden)
         .environment(\.defaultMinListRowHeight, 1)
     }
@@ -261,28 +269,48 @@ struct NothingFound: View {
     }
 }
 
-struct SearchReadings: View {
+struct SearchHints: View {
     let reads: [String]
+    let sung: SungOffer?
+    let search: (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                ForEach(reads.indices, id: \.self) { index in
-                    Text(reads[index])
-                        .font(.footnote.monospaced())
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .glassEffect(.regular, in: .capsule)
+                if let sung {
+                    Button { search(sung.query) } label: {
+                        ShelfChip(title: said("search.sung-in", Int(sung.songs)), symbol: "quote.bubble", lit: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if !reads.isEmpty {
+                    SearchReadings(reads: reads)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 2)
         }
-        .listRowInsets(EdgeInsets())
+        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
         .listRowSeparator(.hidden)
+    }
+}
+
+struct SearchReadings: View {
+    let reads: [String]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            ForEach(reads.indices, id: \.self) { index in
+                Text(reads[index])
+                    .font(.footnote.monospaced())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.quaternary, in: .capsule)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(said("search.reads.spoken", reads.joined(separator: ", ")))
     }

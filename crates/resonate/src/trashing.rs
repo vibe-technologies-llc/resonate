@@ -23,6 +23,7 @@ impl Trashes for Portal {
         match trash_through_the_portal(file) {
             Ok(()) => Removal::Removed,
             Err(trashing) if trashing.is_for_a_file_that_is_gone() => Removal::AlreadyGone,
+
             Err(trashing) => {
                 tracing::warn!(path = %file.display(), error = ?trashing, "a file asked to be deleted could not be moved to the desktop's trash");
                 Removal::Kept
@@ -45,6 +46,7 @@ impl Trashes for FindersTrash {
         match taken_by_the_file_manager(file) {
             Ok(()) => Removal::Removed,
             Err(_) if !file.exists() => Removal::AlreadyGone,
+
             Err(error) => {
                 tracing::warn!(path = %file.display(), %error, "a file asked to be deleted could not be moved to the Trash");
                 Removal::Kept
@@ -77,6 +79,7 @@ impl Trashes for RecycleBin {
         match recycled(file) {
             Ok(()) => Removal::Removed,
             Err(_) if !file.exists() => Removal::AlreadyGone,
+
             Err(error) => {
                 tracing::warn!(path = %file.display(), %error, "a file asked to be deleted could not be moved to the recycle bin");
                 Removal::Kept

@@ -204,10 +204,12 @@ mod holding {
     pub(super) fn claimed(path: &Path, options: &OpenOptions, _: Lockless) -> io::Result<File> {
         match looked_at(path) {
             Looked::Held => Err(io::ErrorKind::WouldBlock.into()),
+
             Looked::Unheld(probe) => {
                 drop(probe);
                 options.open(path)
             }
+
             Looked::Unknowable => options.open(path),
         }
     }

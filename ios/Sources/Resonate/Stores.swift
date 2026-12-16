@@ -9,6 +9,7 @@ struct RouteReading: Equatable, Sendable {
         let id: String
         let name: String
         let channels: Int
+        let kind: RouteKind
     }
 
     let outputs: [Output]
@@ -20,10 +21,29 @@ struct RouteReading: Equatable, Sendable {
     nonisolated static var current: RouteReading {
         let session = AVAudioSession.sharedInstance()
         return RouteReading(
-            outputs: session.currentRoute.outputs.map { Output(id: $0.uid, name: $0.portName, channels: $0.channels?.count ?? 2) },
+            outputs: session.currentRoute.outputs.map {
+                Output(id: $0.uid, name: $0.portName, channels: $0.channels?.count ?? 2, kind: Self.kind(of: $0.portType))
+            },
             sampleRate: session.sampleRate,
             latencyMs: (session.outputLatency + session.ioBufferDuration) * 1000
         )
+    }
+
+    var described: [OutputDevice] {
+        outputs.prefix(1).map { OutputDevice(device: 0, kind: $0.kind, name: $0.name, chosenByTheSystem: true) }
+    }
+
+    nonisolated static func kind(of port: AVAudioSession.Port) -> RouteKind {
+        switch port {
+        case .builtInSpeaker, .builtInReceiver: .builtIn
+        case .headphones, .lineOut: .wired
+        case .usbAudio: .usb
+        case .bluetoothA2DP, .bluetoothLE, .bluetoothHFP: .bluetooth
+        case .HDMI, .displayPort: .hdmi
+        case .airPlay: .airPlay
+        case .carAudio: .car
+        default: .other
+        }
     }
 }
 

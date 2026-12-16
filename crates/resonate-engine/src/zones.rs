@@ -9,7 +9,7 @@ use std::{
 
 use parking_lot::{Mutex, MutexGuard, RwLock};
 use resonate_audio::{Moment, NodeName, SinkId};
-use resonate_core::{Frames, Resumption, Span, Volume, ZoneId, ZoneName};
+use resonate_core::{Frames, PlaybackSpeed, Resumption, Span, Volume, ZoneId, ZoneName};
 
 use crate::{
     Command, Error, FADED_OVER, Outcome, OutputMode, OutputSettings, OutputStatus, PlaybackState,
@@ -38,6 +38,8 @@ pub struct Opening {
     pub name: ZoneName,
     pub sink: Option<NodeName>,
     pub volume: Volume,
+    pub speed: PlaybackSpeed,
+    pub sing_along: bool,
 }
 
 impl Opening {
@@ -47,6 +49,8 @@ impl Opening {
             name: ZoneName::first_given_to(id),
             sink: None,
             volume: Volume::MAX,
+            speed: PlaybackSpeed::NORMAL,
+            sing_along: false,
         }
     }
 }
@@ -203,6 +207,7 @@ impl Zones {
             held.push(zone.clone());
             held.sort_by_key(|zone| zone.id);
         }
+
         drop(alone);
         self.moved();
         self.opens.opened(self, &zone);
@@ -229,6 +234,7 @@ impl Zones {
         if let Err(error) = zone.player.send(Command::Stop) {
             tracing::debug!(%error, zone = %id, "a zone taken away had already stopped");
         }
+
         self.opens.closed(&zone);
         Ok(zone)
     }
@@ -244,6 +250,7 @@ impl Zones {
 
             zone.name = name;
         }
+
         self.moved();
         Ok(())
     }
@@ -313,6 +320,7 @@ impl Zones {
             .and_then(|()| incoming.player.request(Command::Resume(resumption)));
         let resumed = match installed {
             Ok(resumed) => resumed,
+
             Err(error) => {
                 self.put_back(to, before, None);
                 return Err(error);
@@ -330,6 +338,7 @@ impl Zones {
                 self.put_back(to, before, None);
                 return Err(error);
             }
+
             Some(Ok(played)) => Some(played),
             None => None,
         };
@@ -401,6 +410,7 @@ impl Zones {
 
     fn started(&self, to: ZoneId, played: Outcome) -> Result<()> {
         played.wait_for(HANDED_OVER_WITHIN)?;
+
         if !self.heard_from(to)? {
             return Err(Error::HandoverUnheard { zone: to });
         }
@@ -415,12 +425,14 @@ impl Zones {
             match zone.player.stepping() {
                 Stepping::Waiting => thread::sleep(LOOKED_AT_EVERY),
                 Stepping::Alone => return Ok(()),
+
                 Stepping::Joined(at) => {
                     let faded_in = at.after(FADED_OVER);
 
                     while Moment::now() < faded_in && Instant::now() < deadline {
                         thread::sleep(LOOKED_AT_EVERY);
                     }
+
                     return Ok(());
                 }
             }
@@ -439,6 +451,7 @@ impl Zones {
                 Some(revision) => self.send_if_the_queue_is_still(to, revision, resume),
                 None => self.send(to, resume),
             });
+
         if let Err(error) = put {
             tracing::warn!(%error, zone = %to, "the queue a handover replaced was not put back");
         }
@@ -453,6 +466,7 @@ impl Zones {
             if sounds(&zone.player.state()) {
                 return Ok(true);
             }
+
             thread::sleep(LOOKED_AT_EVERY);
         }
         Ok(false)

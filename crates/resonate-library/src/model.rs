@@ -74,6 +74,7 @@ pub struct Album {
     pub mbid: Option<Mbid>,
     pub missing: u32,
     pub favourite: Option<SystemTime>,
+    pub kind: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,6 +167,14 @@ pub struct ArtistTotals {
     pub length: Option<Duration>,
     pub plays: u32,
     pub played: Option<SystemTime>,
+    pub listened: Duration,
+    pub favourites: u32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArtistTopTrack {
+    pub track: Track,
+    pub album_title: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

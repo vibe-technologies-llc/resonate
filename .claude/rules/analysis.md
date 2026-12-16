@@ -39,7 +39,8 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   `a_stream_noted_in_pieces_has_the_figures_it_has_noted_whole` or
   `a_stream_noted_in_pieces_has_the_peaks_it_has_noted_whole` test and the meter) take it whole. Memory is held by
   `BYTES_QUEUED_AT_MOST` (8 MiB of samples no stage has finished with); past it the decoder waits for
-  the slowest stage. **A grid's search and confirmation run across the crew too**
+  the slowest stage. A bank's own store is bounded apart, by `PLANES_KEPT_AT_MOST` (*each band's own
+  peak*, below). **A grid's search and confirmation run across the crew too**
   (`Readers::read_each`), each run on a clone of the grid, cleared and dropped after, since a run is
   a pure function of the samples and every grid's own state is a memo by position or a chain
   `forget` ends; a grid whose residues share polyphase vectors keeps a class of them on one thread
@@ -88,7 +89,9 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   as a library pass runs them, from 33 s to 17 s on eight cores' worth of threads. The decode alone is 2 to
   7% of a pass's CPU; most of what is left is the bank's biquads (below), left unfused so the figures
   stay what they were. A process running one pass peaks at about 150 to 280 MB (45 to 130 MB on one
-  thread), a bank holding about a second more of its forward pass.
+  thread); a minute of 16/44.1 stereo at about 170 to 190 MB (75 to 86 MB on one thread), and 6 s of
+  24/192 5.1 with 9 s of 24/96 stereo, studied, analysed and measured in one process, at 325 MB, the
+  bank holding no more than `PLANES_KEPT_AT_MOST` planes a channel (below).
   `cargo bench -p resonate-analysis --bench study` times a synthetic minute,
   `RESONATE_BENCH_SONGS=<folder>` each song by itself (`decode alone`, `study`, `analyse`, `band
   figures`), `RESONATE_BENCH_STUDIES=<folder>` keeps each answer's `Debug` to compare with `cmp`,
@@ -101,24 +104,23 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   starts); `Reading` turns a bank's rows into columns a run at most a tile long, so a node's peak is
   a vertical `max`, and a `max` of no NaN does not care for order; `Tiles` are per stage and merged,
   a tile's place depending only on its frame and the final width. A chunk's backward pass starts
-  from silence, so chunks settle apart, the margin read before any chunk is written
-  (`settle_chunks`) and alongside the next forward pass (`together`). **On a crew of more than one
-  thread the reading of what was settled is parted as well** (`read_settled_across`,
-  `read_in_ranges`): ranges of `TILES_A_READING_RANGE` (4) tiles (`reading_ranges`, tile-aligned
-  where it can be, the first at least `HISTORY` frames), the first read as before and each of the
-  rest by a `Reading` primed from the three settled frames before it (`Reading::primed`) into a
-  `Ranged` of its own, merged into the stage's `Tiles` by `max` by absolute frame, so a tile that
-  has doubled meanwhile still takes the tiles of the old width whole; the stage's `Reading` is then
-  primed from the last three frames for the next call. A range's reads depend on the three frames
-  before it and nothing else, and a `max` of no NaN does not care for order, so the answers are
-  the single thread's (`a_reading_parted_across_ranges_is_the_reading_made_whole`,
+  from silence, so chunks settle apart: every chunk's margin is settled first (`margin_before`), then
+  each chunk's body, the chunks of a call across the crew (`each`), all beside the next forward pass
+  (`together`). **A chunk settles a segment at a time, last first** (`settle_body`): while one
+  segment is settled backward, the segment before it is brought in (its kept planes, or its forward
+  pass again) and the one after it is read (`all_three`), each read by a `Reading` primed from the
+  three settled frames before it (`History`, `Reading::after`) into the chunk's `Ranged`, and a
+  chunk's first segment once the chunk before it has given its last three frames; the `Ranged` are
+  merged into the stage's `Tiles` by `max` by absolute frame, so a tile that has doubled meanwhile
+  still takes the tiles of the old width whole. A segment's reads depend on the three frames before
+  it and nothing else, and a `max` of no NaN does not care for order, so the answers are the single
+  thread's (`a_reading_parted_into_primed_pieces_is_the_reading_made_whole`,
   `tiles_that_doubled_while_a_reading_was_parted_are_the_tiles_that_doubled_whole`,
-  `a_stream_noted_on_a_wide_pool_has_the_peaks_it_has_noted_alone`). It moves a bank's stage, which
-  was the longest of a `band_figures` pass, from about 330 ms to 220 ms of 60 s of stereo at
-  44.1 kHz (the lane of each bank, `Crew::fanned`'s busy time; `band_figures` 0.31 to 0.24 s, best of
-  12 on a machine at a load of 20, CPU 1.6 to 1.7 s). A bank's forward pass and `Metered` stay
-  serial, and a study of a lossless file waits for its grids, so only a pass whose stages are
-  mostly the bank and the meter (`band_figures`, a lossy file) is shorter. `Mp2::a_step_holds` weighs
+  `a_stream_noted_on_a_wide_pool_has_the_peaks_it_has_noted_alone`). The reading runs beside the
+  settling, so `band_figures` takes about 0.26 s of 60 s of stereo at 44.1 kHz on the whole machine
+  (CPU 1.6 to 1.8 s) and about 1 s on one core. A bank's forward pass and `Metered` stay
+  serial, and a study of a lossless file waits for its grids, so the settling paces only a pass
+  whose stages are mostly the bank and the meter (`band_figures`, a lossy file). `Mp2::a_step_holds` weighs
   the peak first, which every step must hold anyway, and `round_ties_even` for the distance to a
   step, which only a tie could tell from `round` and a tie is too far to pass. `Hearing` adds its
   table by column (`loudest_sum`), where `f32::max` frame by frame was most of its cost.
@@ -187,7 +189,27 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   it settles (the lowest edge's slowest pole has fallen to under a thousandth by then), and the
   first and last fifths are the stream mirrored (a zero extension would put a step in the lowest
   bands; an odd mirror a bias in them); a stream noted in pieces gives the peaks it gives whole
-  (`a_stream_noted_in_pieces_has_the_peaks_it_has_noted_whole`). **The band tree**
+  (`a_stream_noted_in_pieces_has_the_peaks_it_has_noted_whole`). **What a bank holds does not grow
+  with the rate.** The forward pass writes 224 bytes a frame (28 edges), and the settling needs a
+  chunk and its margin of them, which is a time, so holding them all held 42 MB a channel at
+  44.1 kHz and 180 MB at 192 kHz. Instead each chunk is cut into segments of about
+  `FRAMES_A_SEGMENT` (2 048) frames (`Grid`, every segment of a chunk within a frame of the others),
+  and the forward pass keeps, for each, the state it starts from (`Segment::before`) beside the
+  samples heard since the oldest unsettled chunk. A segment's planes are kept only in one of the
+  bank's own buffers, at most `PLANES_KEPT_AT_MOST` (65 536) frames of them (14.7 MB), made once a
+  segment long and used again once read (`Keeping`); any other segment is passed forward again from
+  its state when the settling reaches it (`passed_again`), the same steps over the same samples from
+  the same state, so the planes and every figure are the ones kept planes give, bit for bit
+  (`a_bank_keeping_no_planes_settles_the_bits_one_keeping_every_plane_does`). A bank holds about
+  16 MB at 44.1 kHz and 22 MB at 192 kHz in slabs of a second, 10 and 16 MB in a quarter
+  (`a_bank_holds_under_its_bound_at_any_rate`, `BYTES_A_BANK_HOLDS_AT_MOST` being 24 MiB), and the
+  settling has up to four segments of each chunk in flight beside it. At 44.1 and 48 kHz in the
+  background crew's quarter-second slabs every segment is kept and nothing is passed twice; in the
+  whole machine's second about half the frames are passed again at 44.1 kHz and all of them at
+  192 kHz, across the crew, which still left 5.1 at 192 kHz faster than holding every plane (its
+  `band_figures` 0.43 to 0.36 s, CPU 3.5 to 2.6 s). The buffers are the bank's because buffers made
+  and freed a segment at a time across the crew's threads left the allocator's arenas holding more
+  than the bank did (a minute of 44.1 kHz stereo peaked about 40 MB higher). **The band tree**
   (`peaks::TREE`): 57 nodes, the whole signal first, then each node's bands halved down to each
   band alone, every node a contiguous run of bands, so its signal is the difference of two edge
   filters. **Tiles**: every twentieth of a second (doubling, pairs merged, past 16 384 tiles) keeps
@@ -216,7 +238,7 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   `track_studies.band_peaks`. A row of any other length reads as unmeasured, except the 472 bytes of
   a build before that figure (`BAND_PEAKS_BYTES_BEFORE_TOGETHER`), which `BandPeaks::from_kept` reads
   and a fit still weighs while the pass measures it again; `from_bytes`, which a landed answer goes
-  through, takes only the whole shape. `Study::band_peaks` and the kept analysis (`WRITTEN_AS` 7) carry it, so a
+  through, takes only the whole shape. `Study::band_peaks` and the kept analysis (`WRITTEN_AS` 8) carry it, so a
   study from a recalled analysis keeps its peaks. `BandPeaks::at_once` makes the peaks of bands
   heard as one moment (each node the sum of its bands), for a caller that has only band peaks. The
   bank, the tree and the moments, with what came together (below), the meter, the spectrum and the
@@ -298,6 +320,62 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   at most `SIGNED_SECONDS_AT_MOST` from the middle, as a `data:audio/vnd.shazam.sig;base64,` URI.
   `Signature::is_worth_asking` holds it to `FEWEST_PEAKS_A_SECOND`: `Shazam::signed` asks nothing
   about a steady tone or lone click, for Listen and `ByEar` alike.
+
+## Tempo, key and energy
+
+**The study's one decode also measures a tempo, a key and an energy, kept as `Study::feel`.** The
+figures are core's (`Feel`: `Tempo`, a `Tonality` of a `MusicalKey` and a confidence, `Energy`),
+since the library, the codec's tag writer, the binary and the window all read them and none may
+see the others. Pure Rust, no model file; read by the search grammar, smart playlists and
+suggestions (`library.md`'s *What a study measured is searched*) through its codes and neighbours
+(`MusicalKey::code`, 0 to 23, majors first; `camelot`, `open_key`, `neighbours`, `parse`) and the
+figures a whole number shown stands for (`Tempo::read_as`, `Tempo::beside`, `Energy::read_as`).
+
+- **Tempo: `pulse::Pulsing`, one more stage of the crew, whole slabs in order.** A mono mix of the
+  heard channels (the LFE left out) is cut into Hann frames of `points_for` (1 024 points to 48 kHz,
+  doubling per doubling of the rate, so a frame is about 21 ms at any rate) hopping by half. Each
+  frame's magnitudes are summed into quarter-octave bands from 30 Hz to 16 kHz (`flux_bands`), each
+  band held at least 60 dB under the frame's loudest (`HEARD_BELOW_THE_LOUDEST`, so a pure tone's
+  window leakage is no rhythm), log-compressed (`ln(1 + 1000·m)`) and its rise over the last frame,
+  less `RISE_HEARD_FROM`, summed: the onset strength. The novelty is that strength less its mean over
+  half a second, rectified and smoothed. Its autocorrelation, centred, is read as a *pulse* at each
+  candidate tempo: the mean of the correlation at one to four beats (`MULTIPLES_WEIGHED`), so a
+  tempo whose every beat lands wins over its half, whose odd beats find nothing. The candidates run
+  60 to 200 BPM, coarse at 0.05 BPM weighed by a log-normal liking centred on 120 BPM an octave
+  wide (`likeliness`), so the octave a listener taps wins a near tie; then refined unweighed to
+  0.005 BPM within 3%, and doubled while twice the tempo pulses at least 90% as strongly. Fewer than
+  8 s heard, a novelty that never rises, or a pulse under 0.1 answer no tempo (silence, a held tone,
+  steady noise). Clicks at 60 to 199 BPM read within ±1 at 44.1 to 192 kHz with no half or double
+  (`a_click_track_is_heard_at_its_own_tempo_and_never_half_or_double_it`), and a stage fed in pieces
+  hears what it hears whole.
+- **Key: the study's own `Spectrum`, no further transform** (`tonality::key_of`). Each bin from 200 Hz
+  to 5 kHz adds its amplitude to its nearest pitch class, weighed by `cos²` of how far off the
+  semitone it lies; the twelve classes are correlated (Pearson) against Temperley's major and minor
+  profiles rotated to each tonic, and the best of the 24 is the key, its correlation (at least 0)
+  the confidence. Temperley's profiles, not Krumhansl–Kessler's: on a mean spectrum the dominant's
+  harmonics lift the fifth and its leading tone, and Krumhansl–Kessler's flatter profile reads an A
+  minor progression over a kick and a hat as E major, where Temperley's reads it A minor.
+  A mean spectrum holds no time, so a song that modulates reads as the key it spends longest in.
+- **Energy: one figure from the same mono mix** (`Pulse::energy`): half its loudness (RMS from
+  −35 dBFS, 0, to −9 dBFS, 1), a quarter its onset density (peaks of the novelty more than a
+  standard deviation over its mean, at least 0.1 s apart, eight a second reading 1) and a quarter its mean onset strength, each
+  clamped to 0 to 1; silence answers none. Shown as `Energy::on_a_scale_of_ten`, kept as the fraction.
+- **`feel` measures them alone** (the spectrum's transform and the pulse, no bank, meter or verdict)
+  for a study kept before they were (the desktop's `felt_now`, a phone's `feel_the_unfelt`,
+  `mobile.md`), and reads the same figures the whole study reads
+  (`the_feel_measured_alone_is_the_feel_a_whole_study_keeps`). `FELT_UNDER` names the method beside
+  `JUDGED_UNDER`, starting at 1; a change that moves the figures raises it, and every study kept
+  under another is measured alone again.
+- **Cost: lost in the noise of a whole study.** `cargo bench -p resonate-analysis --bench study` on
+  its synthetic minute of 44.1 kHz stereo read 0.97 s wall and 6.1 s CPU for a study (1.01 s and
+  6.1 s to analyse) before, and 0.99 s and 5.9 s (1.05 s and 5.7 s) after on a run as quiet, runs on a
+  busy machine spreading 5.7 to 7.6 s CPU with nothing changed; the pulse stage fed that minute by
+  itself takes 19 ms and its tempo and energy 1 ms, and the key reads a spectrum already made.
+- **Tested on synthetic and encoded songs**: a 30 s A minor progression at 126 BPM, a kick and a
+  hat on every beat, is heard at 126 ± 1 BPM in A minor (`a_song_studied_is_heard_at_its_tempo_in_its_key_and_with_an_energy`),
+  and so is its AAC encoding and a 96 kHz FLAC of it resampled by ffmpeg
+  (`a_song_encoded_or_resampled_by_ffmpeg_keeps_its_tempo_and_its_key`, under
+  `RESONATE_ANALYSIS_REFERENCES_TESTS`).
 
 ## What the window drew is kept
 
@@ -606,7 +684,7 @@ could change (stored studies and kept analyses are weighed against it).
   offset, which the control refuses, and a lattice among few coefficients is chance, which the
   significance refuses (a genuine track read 0.019 on 21 000 effective coefficients, a significance
   of 2.8; a real MP3 rip reads 0.023 on 300 000, 12.6). Every grid's `Steps` is kept in the study
-  and the kept analysis (`WRITTEN_AS` 7, each `Steps`' `Tell` named after its coding; 6: the peaks without what came together; 5: the peaks over moments after the print; 4: one moment; 3: a count, then coding name,
+  and the kept analysis (`WRITTEN_AS` 8, the feel after the peaks; 7: each `Steps`' `Tell` named after its coding; 6: the peaks without what came together; 5: the peaks over moments after the print; 4: one moment; 3: a count, then coding name,
   rate, lattice, control and coefficients each, the last now the effective count); `track_studies`
   stores only the verdict (no basis column), so the change moved `JUDGED_UNDER` to 4 and every
   study is weighed again; MP2, Opus and the low rates brought back moved it to 5, the post-filter undone and the band norms to 6, the intensity-stereo coupling to 7, its clipped samples taken out, its spreads and its 1 000 frames to 8, and a lone wall answered `Suspect` and padding judged only where enough was heard to 9 (`a_lone_wall_kept_as_fake_under_the_last_heuristic_is_studied_again_and_reads_as_suspect`). Cost: about 3 s of one core a 44.1 kHz FLAC (a study less `band_figures`, pinned to one core), fixed
@@ -683,7 +761,7 @@ could change (stored studies and kept analyses are weighed against it).
 ## Studies in the catalog
 
 - **`track_studies`: one row per track, trigger-forgotten on a changed file.** Holds verdict +
-  basis, levels, loudness, `band_levels` and `band_peaks` (above), print, recognition (`recognised`, `heard_as`, score, title, artist,
+  basis, levels, loudness, `band_levels` and `band_peaks` (above), the feel (*Tempo, key and energy*), print, recognition (`recognised`, `heard_as`, score, title, artist,
   `Agreement`). `track_studies_forget_a_changed_file` deletes the row when an update moves size,
   mtime or span (a trigger, not an upsert clause: covers every writer). Tag runs are the one writer
   known not to touch audio: `files_retagged` holds a written file's `track_studies` and `unstudied`
@@ -698,7 +776,15 @@ could change (stored studies and kept analyses are weighed against it).
   sharing `Crew::Background` for the rest of a study. `to_study` = no study, older
   `JUDGED_UNDER`, or unrecognised print (only where something can recognise; `refresh` re-asks from
   the kept print, no second decode), or a current study with no `band_levels` or no `band_peaks`,
-  which is measured alone (`ToStudy::unmeasured`) and never studied again for it. The list says only *whether* a print is kept
+  which is measured alone (`ToStudy::unmeasured`) and never studied again for it, or one whose
+  tempo, key and energy were measured under no `FELT_UNDER` or another, which `felt_now` measures
+  alone through `feel` (`ToStudy::unfelt`, `a_study_keeps_its_feel_over_a_reopen_and_one_kept_without_it_is_felt_alone`;
+  either measured alone stamps `measured_alone`, so it is told to a device told the study before;
+  a study landed by sync is followed by its peaks and its feel as answers of their own, `sync.md`,
+  so it takes neither decode; one from a build that sends neither takes both decodes once:
+  `a_study_landed_with_its_feel_is_not_felt_again_and_one_landed_without_it_is_felt_alone`).
+  `felt_under`, `tempo`, `musical_key`, `key_confidence` and `energy` hold them, a NULL `felt_under`
+  meaning never measured and a NULL figure measured and not heard (no steady pulse, no key, silence). The list says only *whether* a print is kept
   (`ToStudy::print_held`); the worker reads it on taking the row (`Library::print_held`), so prints
   are never all in memory. `EnrichOptions::studies` (`study` key) leaves the pool unstarted; the
   fingerprint route still studies the one track it recognises.
@@ -755,6 +841,11 @@ could change (stored studies and kept analyses are weighed against it).
   `Player::analyse` on the background executor; `ANALYSES_KEPT` rows held per run. Condensed once on
   landing (`WAVEFORM_COLUMNS`, `SPECTRUM_COLUMNS`); spectrogram painted once per row and ramp in the
   background (a frame computes nothing).
+- **The feel is shown where a study is.** `resonate analyse` prints a *FEEL* section (tempo, the key
+  said with its Camelot and Open Key codes and its confidence, energy out of ten), `resonate
+  studies` a BPM, KEY and ENERGY column from the catalog, the pane a *Feel* card from its own
+  analysis, and the inspector a *Feel* card for the playing row from the catalog
+  (`LibraryModel::feel_of`, read in the background and held per track until the catalog reloads).
 - **What the pane learns goes to the catalog.** `settled` writes the study where the catalog holds
   the row and none is kept, never over one (it would drop a landed recognition), recognising via
   `Library::recognise`. A row no scan has seen is recognised through the registry directly, no

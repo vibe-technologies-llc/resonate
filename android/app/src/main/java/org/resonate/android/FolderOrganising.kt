@@ -32,8 +32,9 @@ object OrganiseSentences {
 
     fun shown(words: Words, uri: String, rootId: String): String {
         val id = OpenedNames.unescaped(uri.substringAfterLast("/document/"))
-        val relative = Ids.relative(id, rootId) ?: listOf(id)
-        return words.string(R.string.organise_from, relative.joinToString(" / "))
+        val relative = Ids.relative(id, rootId)
+        val path = relative?.let { Bidi.path(it) } ?: Bidi.path(id.split('/'), separator = "/")
+        return words.string(R.string.organise_from, path)
     }
 }
 

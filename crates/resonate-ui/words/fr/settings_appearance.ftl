@@ -1,78 +1,80 @@
-keeps-its-own = Chaque palette dessine chaque accent dans ses propres tons, et la montre sonnée est celle qui a été construite autour de la palette.
-its-own = Quel que soit l’accent mis sur cette palette
-follow-scheme-note = Une palette avec une contrepartie claire ou sombre est portée comme celle que le bureau demande; le choix d’une palette ci-dessous porte cette palette seule.
-follow-text-size-note = La plus proche des tailles ci-dessous à l’échelle de texte propre du bureau; le choix d’une taille ci-dessous porte cette taille seule, et c’est celle portée lorsque le bureau ne dit pas.
-window-buttons-note = Un bouton que le compositeur n’offre pas est laissé en dehors de ce qui est dit, et une fenêtre que le compositeur dessine une barre de titre pour porte les boutons de la barre de titre plutôt que ceux-ci.
+keeps-its-own = Chaque palette décline chaque accent dans ses propres tons, et la pastille cerclée est celle autour de laquelle la palette a été conçue.
+its-own = L’accent autour duquel cette palette a été conçue
+follow-scheme-note = Une palette qui a une variante claire ou sombre prend celle que demande le bureau ; choisir une palette ci-dessous impose cette palette seule.
+follow-text-size-note = La taille ci-dessous la plus proche de l’échelle de texte du bureau ; choisir une taille ci-dessous impose cette taille seule, et c’est elle qui sert quand le bureau n’indique rien.
+window-buttons-note = Un bouton que le compositeur ne propose pas est omis quel que soit ce réglage, et une fenêtre dont le compositeur dessine la barre de titre porte les boutons de cette barre plutôt que ceux-ci.
 follow-the-system = Suivre le système
 the-first-language-the-system-lists = La première langue de la liste du système que Resonate prend en charge. L’anglais sert de langue de repli.
-spoken-whatever-language-the-system-lists = S’exprimer quel que soit le langage que le système énumère.
-write-figures-as = Écrire les chiffres comme
+spoken-whatever-language-the-system-lists = Utilisée quelle que soit la langue indiquée par le système.
+write-figures-as = Écrire les nombres comme
 another-region = Une autre région
-figures-as-the-system-writes-them = Comme la région le nom du système les écrit: { $count ->
-    [one] { $count } chanson
-   *[other] { $count } chansons
-}, { $date }.
-figures-whatever-region-the-system-names = Écrit ainsi quelle que soit la région que le système nomme : { $count ->
-    [one] { $count } chanson
-   *[other] { $count } chansons
-}, { $date }.
+figures-as-the-system-writes-them =
+    Comme les écrit la région indiquée par le système : { $count ->
+        [one] { $count } morceau
+       *[other] { $count } morceaux
+    }, { $date }.
+figures-whatever-region-the-system-names =
+    Écrits ainsi quelle que soit la région indiquée par le système : { $count ->
+        [one] { $count } morceau
+       *[other] { $count } morceaux
+    }, { $date }.
 always = Toujours
 while-scrolling = En défilant
 never = Jamais
-every-list-and-pane-that-scrolls = Chaque liste et chaque panneau qui défile dessine une barre vers le bas de son bord qui montre où se trouve la vue et peut être traîné.
-a-bar-is-drawn-while-its = Une barre est tracée pendant que sa liste défile et pendant un moment après, et chaque fois que le pointeur est au-dessus du bord sur lequel il est assis, ainsi il peut encore être pris en main.
-no-bar-is-drawn-a-list = Aucune barre n’est tracée; une liste défile toujours avec la roue et les touches.
+every-list-and-pane-that-scrolls = Chaque liste et volet qui défile affiche le long de son bord une barre qui montre où en est la vue et qu’on peut faire glisser.
+a-bar-is-drawn-while-its = Une barre s’affiche pendant le défilement de sa liste et un instant après, et chaque fois que le pointeur survole son bord, pour qu’on puisse toujours la saisir.
+no-bar-is-drawn-a-list = Aucune barre n’est affichée ; une liste défile toujours avec la molette et les touches.
 flat = Plat
-n-3-db-an-octave = 3 dB une octave
-n-4-5-db-an-octave = 4,5 dB une octave
-each-band-is-drawn-at-the = Chaque groupe est dessiné au niveau qu’il lit : le bruit blanc se tient au niveau, et la musique descend dans le tréble.
-the-treble-is-lifted-3-db = Le tréble est soulevé 3 dB une octave environ 1 kHz, donc le bruit rose se tient à niveau et un record maîtrisé ne s’éloigne pas.
-the-treble-is-lifted-4-5 = Le tréble est levé 4,5 dB une octave environ 1 kHz, la pente d’un record maîtrisé tend à tomber, donc il est plus près niveau.
+n-3-db-an-octave = 3 dB par octave
+n-4-5-db-an-octave = 4,5 dB par octave
+each-band-is-drawn-at-the = Chaque bande est affichée au niveau qu’elle mesure : un bruit blanc est plat, et la musique descend vers les aigus.
+the-treble-is-lifted-3-db = Les aigus sont relevés de 3 dB par octave autour de 1 kHz : un bruit rose est plat et un disque masterisé ne s’effondre pas.
+the-treble-is-lifted-4-5 = Les aigus sont relevés de 4,5 dB par octave autour de 1 kHz, la pente que suit souvent un disque masterisé, qui paraît ainsi plus plat.
 n-60-db = −60 dB
 n-78-db = −78 dB
 n-96-db = −96 dB
-thirds = Troisièmes
+thirds = Tiers
 sixths = Sixièmes
 twelfths = Douzièmes
 slowly = Lentement
-middling = S’il vous plaît.
+middling = Moyennement
 quickly = Rapidement
-follow-the-desktops-light-or-dark = Suivre le réglage lumineux ou sombre du bureau
-wear-the-light-or-dark-counterpart = Portez l’équivalent clair ou sombre de la palette comme le demande le bureau
+follow-the-desktops-light-or-dark = Suivre le mode clair ou sombre du bureau
+wear-the-light-or-dark-counterpart = Utiliser la variante claire ou sombre de la palette selon ce que demande le bureau
 theme = Thème
 accent = Accent
-follow-the-desktops-text-size = Suivez la taille de texte du bureau
-draw-the-text-at-the-size = Dessinez le texte à la taille la plus proche de l’échelle de texte du bureau
+follow-the-desktops-text-size = Suivre la taille de texte du bureau
+draw-the-text-at-the-size = Afficher le texte à la taille la plus proche de l’échelle de texte du bureau
 text-size = Taille du texte
-reduce-motion = Réduire le mouvement
-things-appear-at-once-instead-of = Les choses apparaissent à la fois au lieu de glisser, de s’effacer ou de glisser en place
-show-the-minimise-button = Afficher le bouton minimiser
-off-the-window-is-put-away = La fenêtre n’est mise à l’écart que par le geste du compositeur.
-show-the-maximise-button = Afficher le bouton Maximum
-off-a-double-press-on-the = Off, une double pression sur la barre de titre remplit encore l’écran
-turn-the-volume-with-the-wheel = Tourner le volume avec la roue
-over-the-volume-slider-each-notch = Sur le curseur de volume, chaque encoche le déplace 5 pour cent
-draw-scrollbars = Dessiner les barres de défilement
-speak = Parle
-use-the-mouse-back-and-forward = Utilisez les boutons arrière et avant de la souris
-move-through-the-album-and-artist = Déplacez-vous à travers l’album et les pages d’artiste ouvertes dans cette fenêtre
+reduce-motion = Réduire les animations
+things-appear-at-once-instead-of = Les éléments apparaissent d’un coup au lieu de glisser, de s’estomper ou de se mettre en place
+show-the-minimise-button = Afficher le bouton Réduire
+off-the-window-is-put-away = Désactivé : la fenêtre ne se réduit que par le geste propre au compositeur
+show-the-maximise-button = Afficher le bouton Agrandir
+off-a-double-press-on-the = Désactivé : un double appui sur la barre de titre remplit toujours l’écran
+turn-the-volume-with-the-wheel = Régler le volume avec la molette
+over-the-volume-slider-each-notch = Sur le curseur de volume, chaque cran le déplace de 5 %
+draw-scrollbars = Afficher les barres de défilement
+speak = Langue
+use-the-mouse-back-and-forward = Utiliser les boutons Précédent et Suivant de la souris
+move-through-the-album-and-artist = Naviguer entre les pages d’album et d’artiste ouvertes dans cette fenêtre
 show-suggestions = Afficher les suggestions
-the-lists-the-catalog-offers-to = Les listes des offres de catalogue à faire de ce qu’il détient
-show-missing = Afficher les manques
-what-the-releases-are-short-of = Ce que les sorties sont à court de, et ce que les artistes sortent ailleurs
-show-the-counts = Afficher les chiffres
-the-figure-beside-each-tab-how = La figure à côté de chaque onglet : combien d’albums, de morceaux, de pièces et le reste
-treble-lifted = Tremblement levé
+the-lists-the-catalog-offers-to = Les listes que le catalogue propose à partir de ce qu’il contient
+show-missing = Afficher Manquants
+what-the-releases-are-short-of = Ce qui manque aux parutions, et ce que les artistes ont sorti ailleurs
+show-the-counts = Afficher les compteurs
+the-figure-beside-each-tab-how = Le nombre à côté de chaque onglet : combien d’albums, de pistes, d’écoutes, etc.
+treble-lifted = Aigus relevés
 floor = Plancher
-bands-an-octave = Bandes d’octave
-bars-fall = Les barres tombent
-remember-the-last-tab = Souvenez-vous du dernier onglet
-off-the-window-opens-on-tracks = Off, la fenêtre s’ouvre sur les pistes
-remember-the-window-size = Souvenez-vous de la taille de la fenêtre
-off-the-window-opens-at-its = Off, la fenêtre s’ouvre à sa taille intégrée
-remember-the-settings-category = Souvenez-vous de la catégorie Paramètres
-off-settings-opens-on-output = Désactive, les paramètres s’ouvrent sur la sortie
-text-size-meaning = Tout ce qui contient du texte — le type, les lignes, la barre latérale et tous les contrôles — est dessiné à { $percent } % de la taille moyenne.
-floor-meaning = Une bande plus silencieuse que { $floor } dB repose sur le plancher; la parcelle s’étend de là à pleine échelle.
-bands-meaning = Chaque octave est coupée en { $bands } bandes, chaque bande son plus fort bac.
-falls-meaning = Une barre tombe { $falls } dB une seconde une fois que sa bande se calme; son sommet retenu laisse aller à la moitié de cela.
+bands-an-octave = Bandes par octave
+bars-fall = Retombée des barres
+remember-the-last-tab = Retenir le dernier onglet
+off-the-window-opens-on-tracks = Désactivé : la fenêtre s’ouvre sur Pistes
+remember-the-window-size = Retenir la taille de la fenêtre
+off-the-window-opens-at-its = Désactivé : la fenêtre s’ouvre à sa taille par défaut
+remember-the-settings-category = Retenir la catégorie des Paramètres
+off-settings-opens-on-output = Désactivé : les Paramètres s’ouvrent sur Sortie
+text-size-meaning = Tout ce qui contient du texte — les caractères, les lignes, la barre latérale et chaque commande — est affiché à { $percent } % de la taille moyenne.
+floor-meaning = Une bande plus faible que { $floor } dB reste au plancher ; le graphe va de là jusqu’à la pleine échelle.
+bands-meaning = Chaque octave est découpée en { $bands } bandes, chacune prenant sa case la plus forte.
+falls-meaning = Une barre retombe de { $falls } dB par seconde dès que sa bande faiblit ; sa crête maintenue redescend à la moitié de cette vitesse.

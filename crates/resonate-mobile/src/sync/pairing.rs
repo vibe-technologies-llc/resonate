@@ -47,6 +47,7 @@ impl MobilePlayer {
         let mut running = self.syncing.running.lock();
 
         *self.syncing.failed.lock() = None;
+
         if let Some(previous) = running.take() {
             previous.sync.leave();
         }
@@ -57,8 +58,10 @@ impl MobilePlayer {
             if !config.nearby_only {
                 self.require_online()?;
             }
+
             *running = Some(self.started_or_failed(config, key)?);
         }
+
         drop(running);
         self.syncing.copied.keep(keeps_a_copy, self.copy_reaching());
         Ok(self.sync_status())
@@ -74,6 +77,7 @@ impl MobilePlayer {
             if !config.nearby_only {
                 self.require_online()?;
             }
+
             *self.syncing.reaching.lock() = Reaching::of(&config, &self.syncing.folder);
             *running = Some(self.started_or_failed(config, key)?);
             *self.syncing.failed.lock() = None;

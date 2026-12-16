@@ -24,6 +24,8 @@ impl RootView {
             Switch::EnrichAfterScan => library.enriches_after_scan(),
             Switch::Study => library.studies(),
             Switch::FetchLyrics => library.fetches_lyrics(),
+            Switch::NewReleases => app.online.new_releases,
+            Switch::NewReleasesFavouritesOnly => app.online.new_releases_favourites_only,
             Switch::Resume => library.resumes(),
             Switch::EnrichOnMetered => app.online.enrich_on_metered,
             Switch::MusicbrainzMirror => app.online.musicbrainz_mirror,
@@ -69,6 +71,8 @@ impl RootView {
             Switch::EnrichAfterScan => self.set_after_scan(on, cx),
             Switch::Study => self.set_studies(on, cx),
             Switch::FetchLyrics => self.set_lyrics(on, cx),
+            Switch::NewReleases => self.look_for_new_releases(on, cx),
+            Switch::NewReleasesFavouritesOnly => self.look_only_among_favourites(on, cx),
             Switch::Resume => self.set_resume(on, cx),
             Switch::EnrichOnMetered => self.set_enrich_on_metered(on, cx),
             Switch::MusicbrainzMirror => self.set_musicbrainz_mirror(on, cx),
@@ -93,16 +97,23 @@ impl RootView {
             Switch::MouseNavigation => self.navigate_with_mouse_buttons(on, cx),
             Switch::FileDropped => self.file_what_is_dropped(on, cx),
             Switch::OrganiseNewSongs => self.organise_what_arrives(on, cx),
+
             Switch::RememberTab => {
-                self.remembered.tab = on;
+                self.remembered
+                    .update(cx, |remembered, _| remembered.remember_tab(on));
                 cx.update_global::<ResonateApp, _>(|global, _| global.remember_tab = on);
             }
+
             Switch::RememberWindowSize => {
-                self.remembered.window_size = on;
+                self.remembered
+                    .update(cx, |remembered, _| remembered.remember_window_size(on));
                 cx.update_global::<ResonateApp, _>(|global, _| global.remember_window_size = on);
             }
+
             Switch::RememberSettingsCategory => {
-                self.remembered.settings_category = on;
+                self.remembered.update(cx, |remembered, _| {
+                    remembered.remember_settings_category(on)
+                });
                 cx.update_global::<ResonateApp, _>(|global, _| {
                     global.remember_settings_category = on;
                 });

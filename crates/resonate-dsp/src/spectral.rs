@@ -248,6 +248,7 @@ impl Response {
                     at.re = tap;
                     mirror.re = tap;
                 }
+
                 planner.plan_fft_forward(points).process(&mut spectrum);
 
                 let scale = unity / spectrum.first().map_or(1.0, |bin| bin.re);
@@ -265,6 +266,7 @@ impl Response {
                     )
                 }
             }
+
             Design::Turned(at_seconds) => {
                 let points = TURNED_POINTS_OVER_THE_BAND * 2 * bins;
                 let step = block_seconds / points as f64;
@@ -331,14 +333,17 @@ impl Response {
                 for ((slot, heard), gain) in rising_bins.zip(gains) {
                     *slot = Complex::new(heard.re * gain, heard.im * gain);
                 }
+
                 for ((slot, heard), gain) in falling_bins.zip(gains.get(1..).unwrap_or_default()) {
                     *slot = Complex::new(heard.re * gain, heard.im * gain);
                 }
             }
+
             Self::Turned(turns) => {
                 for ((slot, heard), turn) in rising.iter_mut().zip(heard_rising).zip(turns) {
                     *slot = heard * turn;
                 }
+
                 for ((slot, heard), turn) in falling_bins.zip(turns.get(1..).unwrap_or_default()) {
                     *slot = heard * turn.conj();
                 }
@@ -445,6 +450,7 @@ impl Spectral {
         for lane in &mut self.lanes {
             lane.window.fill(SILENCE);
         }
+
         self.filled = self.primed;
         self.released = 0;
         self.answering = false;
@@ -470,6 +476,7 @@ impl Spectral {
 
         if let ([lane], 2) = (self.lanes.as_mut_slice(), channels) {
             let (pairs, _) = input.as_chunks::<2>();
+
             if let Some(run) = lane.window.get_mut(filled..filled + frames) {
                 for (slot, [left, right]) in run.iter_mut().zip(pairs) {
                     *slot = Complex::new(*left, *right);
@@ -480,6 +487,7 @@ impl Spectral {
                 let Some(run) = lane.window.get_mut(filled..filled + frames) else {
                     continue;
                 };
+
                 for (slot, frame) in run.iter_mut().zip(input.chunks_exact(channels)) {
                     *slot = Complex::new(
                         frame.get(2 * pair).copied().unwrap_or_default(),
@@ -488,6 +496,7 @@ impl Spectral {
                 }
             }
         }
+
         self.filled += frames;
     }
 
@@ -499,6 +508,7 @@ impl Spectral {
                 run.fill(SILENCE);
             }
         }
+
         self.filled += frames;
     }
 
@@ -526,14 +536,18 @@ impl Spectral {
             for (frame, sample) in frames.iter_mut().zip(heard) {
                 *frame = [sample.re, sample.im];
             }
+
             return;
         }
+
         for (pair, lane) in self.lanes.iter().enumerate() {
             let heard = lane.ready.get(span.clone()).unwrap_or_default();
+
             for (frame, sample) in output.chunks_exact_mut(channels).zip(heard) {
                 if let Some(slot) = frame.get_mut(2 * pair) {
                     *slot = sample.re;
                 }
+
                 if let Some(slot) = frame.get_mut(2 * pair + 1) {
                     *slot = sample.im;
                 }
@@ -582,6 +596,7 @@ impl Spectral {
             if let Some(start) = lane.spare.get_mut(..kept.len()) {
                 start.copy_from_slice(kept);
             }
+
             plan.forward.process_outofplace_with_scratch(
                 &mut lane.window,
                 spectrum,
@@ -592,6 +607,7 @@ impl Spectral {
                 .process_outofplace_with_scratch(product, &mut lane.ready, inverse_scratch);
             mem::swap(&mut lane.window, &mut lane.spare);
         }
+
         self.filled = blocks.kept_in();
         self.released = 0;
         self.answering = true;
@@ -828,6 +844,7 @@ mod tests {
         }
 
         assert!(made > 30_000);
+
         for (index, frame) in output[..made * 2]
             .as_chunks::<2>()
             .0

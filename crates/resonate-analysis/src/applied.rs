@@ -222,6 +222,7 @@ mod tests {
         let composed = applied.impulse_responses(200, RATE).expect("an impulse");
 
         assert_eq!(composed.len(), ring.len());
+
         for at in 0..200 {
             let expected = ring[0][at] + if at >= 2 { 0.5 * ring[0][at - 2] } else { 0.0 };
 

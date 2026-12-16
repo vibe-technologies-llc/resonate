@@ -1,5 +1,7 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.ui.navigation.Navigator
+import org.resonate.android.nativecore.ExplorePlaylistsFeed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +79,33 @@ class SuggestionsViewModel(resonate: Resonate) : ViewModel() {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Loaded.Loading)
 }
 
+data class SuggestionsState(
+    val loaded: Loaded<List<SuggestedList>>,
+    val explore: Boolean,
+    val online: Boolean,
+    val exploreFeed: Loaded<ExplorePlaylistsFeed>?,
+)
+
+interface SuggestionsPresses {
+    fun open(screen: Screen)
+
+    fun readListsAgain()
+
+    fun exploreAgain()
+}
+
+private class ModelSuggestionsPresses(
+    private val model: SuggestionsViewModel,
+    private val navigator: Navigator,
+    private val retryExplore: () -> Unit,
+) : SuggestionsPresses {
+    override fun open(screen: Screen) = navigator.open(screen)
+
+    override fun readListsAgain() = model.retry.again()
+
+    override fun exploreAgain() = retryExplore()
+}
+
 @Composable
 fun SuggestionsScreen() {
     val model = resonateViewModel { SuggestionsViewModel(it) }
@@ -86,6 +115,19 @@ fun SuggestionsScreen() {
     var exploreRetry by remember { mutableIntStateOf(0) }
     val exploreFeed = if (explore) rememberExplorePlaylists(exploreRetry) else null
     val navigator = LocalNavigator.current
+    val presses =
+        remember(model, navigator) {
+            ModelSuggestionsPresses(model, navigator) { exploreRetry++ }
+        }
+    SuggestionsPage(SuggestionsState(loaded, explore, online, exploreFeed), presses)
+}
+
+@Composable
+fun SuggestionsPage(state: SuggestionsState, presses: SuggestionsPresses) {
+    val loaded = state.loaded
+    val explore = state.explore
+    val online = state.online
+    val exploreFeed = state.exploreFeed
     val scheme = MaterialTheme.colorScheme
     val palettes =
         listOf(
@@ -132,12 +174,12 @@ fun SuggestionsScreen() {
                         container = palettes[0].first,
                         content = palettes[0].second,
                     ) {
-                        navigator.open(Screen.Favourites)
+                        presses.open(Screen.Favourites)
                     }
                 }
                 if (loaded is Loaded.Failed) {
                     item(key = "unread", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton(onClick = model.retry::again) {
+                        TextButton(onClick = presses::readListsAgain) {
                             Text(stringResource(R.string.suggestions_unread))
                         }
                     }
@@ -164,7 +206,7 @@ fun SuggestionsScreen() {
                             container = container,
                             content = content,
                         ) {
-                            navigator.open(Screen.ExplorePlaylist(playlist.id, playlist.name))
+                            presses.open(Screen.ExplorePlaylist(playlist.id, playlist.name))
                         }
                     }
                     val message =
@@ -185,7 +227,7 @@ fun SuggestionsScreen() {
                                     color = scheme.onSurfaceVariant,
                                 )
                                 if (exploreFeed is Loaded.Failed || (exploreFeed?.valueOrNull()?.failed ?: 0u) > 0u) {
-                                    TextButton(onClick = { exploreRetry++ }) {
+                                    TextButton(onClick = presses::exploreAgain) {
                                         Text(stringResource(R.string.explore_retry))
                                     }
                                 }
@@ -212,7 +254,7 @@ fun SuggestionsScreen() {
                             container = container,
                             content = content,
                         ) {
-                            navigator.open(list.screen)
+                            presses.open(list.screen)
                         }
                     }
                     if (explore && shelfIndex == placeExploreAfter) {
@@ -235,7 +277,7 @@ fun SuggestionsScreen() {
                                 container = container,
                                 content = content,
                             ) {
-                                navigator.open(Screen.ExplorePlaylist(playlist.id, playlist.name))
+                                presses.open(Screen.ExplorePlaylist(playlist.id, playlist.name))
                             }
                         }
                         val message =
@@ -256,7 +298,7 @@ fun SuggestionsScreen() {
                                         color = scheme.onSurfaceVariant,
                                     )
                                     if (exploreFeed is Loaded.Failed || (exploreFeed?.valueOrNull()?.failed ?: 0u) > 0u) {
-                                        TextButton(onClick = { exploreRetry++ }) {
+                                        TextButton(onClick = presses::exploreAgain) {
                                             Text(stringResource(R.string.explore_retry))
                                         }
                                     }

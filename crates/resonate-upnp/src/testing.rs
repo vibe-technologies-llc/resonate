@@ -44,10 +44,12 @@ fn bound_elsewhere(kind: Type, protocol: Protocol) -> Option<Socket> {
 
     match socket.bind(&SocketAddr::new(ANOTHER_LOOPBACK.into(), 0).into()) {
         Ok(()) => Some(socket),
+
         Err(error) if error.kind() == io::ErrorKind::AddrNotAvailable => {
             eprintln!("skipped: {ANOTHER_LOOPBACK} is not an address of this machine");
             None
         }
+
         Err(error) => panic!("{ANOTHER_LOOPBACK} could not be bound: {error}"),
     }
 }

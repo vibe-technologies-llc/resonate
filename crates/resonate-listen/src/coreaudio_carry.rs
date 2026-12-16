@@ -77,6 +77,7 @@ impl Carrying {
         let heard = self.raw.heard_since(self.carried);
 
         self.carried += heard.len();
+
         if !heard.is_empty() {
             self.recorder.admit(&self.conforming.conformed(&heard));
         }
@@ -101,6 +102,7 @@ fn carried<O: Opened>(
     let raw = Recording::holding(heard.raw_samples_for(recorder.room()));
     let conforming = match Conforming::of(heard.rate, heard.channels()) {
         Ok(conforming) => conforming,
+
         Err(_) => {
             let _ = ready.send(Err(AudioError::FormatRefused));
 
@@ -109,6 +111,7 @@ fn carried<O: Opened>(
     };
     let opened = match open(Recorder::admitting(Arc::clone(&raw))) {
         Ok(opened) => opened,
+
         Err(error) => {
             let _ = ready.send(Err(error));
 
@@ -127,6 +130,7 @@ fn carried<O: Opened>(
 
     while stopped.recv_timeout(CONFORMED_EVERY) == Err(RecvTimeoutError::Timeout) {
         carrying.carry();
+
         if !opened.is_alive() {
             lost.store(true, Ordering::Release);
         }
@@ -163,10 +167,12 @@ impl Capture {
                 lost,
                 thread: Some(thread),
             }),
+
             Ok(Err(error)) => {
                 let _ = thread.join();
                 Err(error)
             }
+
             Err(mpsc::RecvTimeoutError::Timeout) => Err(AudioError::OpenUnanswered),
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(AudioError::LoopStopped),
         }
@@ -190,6 +196,7 @@ impl Held for Capture {
 impl Drop for Capture {
     fn drop(&mut self) {
         let _ = self.stopping.send(());
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

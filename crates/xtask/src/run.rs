@@ -102,8 +102,10 @@ pub fn all(root: &Path, steps: &[Step], output: Output, keep_going: bool) -> Res
             Output::Kept => kept(root, &logs, index, step)?,
             Output::Streamed => streamed(root, step)?,
         };
+
         if !passed {
             failed += 1;
+
             if !keep_going {
                 break;
             }
@@ -178,6 +180,7 @@ fn kept(root: &Path, logs: &Path, index: usize, step: &Step) -> Result<bool, Err
 
     if status.success() {
         println!("ok ({took:.1}s)");
+
         if step.summary == Summary::Nextest
             && let Some(summary) = written.lines().rfind(|line| line.contains(NEXTEST_SUMMARY))
         {
@@ -191,6 +194,7 @@ fn kept(root: &Path, logs: &Path, index: usize, step: &Step) -> Result<bool, Err
         for line in &lines[lines.len().saturating_sub(LINES_SHOWN_OF_A_FAILURE)..] {
             println!("    {line}");
         }
+
         println!("    the whole output: {}", path.display());
     }
     Ok(status.success())

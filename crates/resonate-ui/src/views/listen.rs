@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, ObjectFit, Role, SharedString, Stateful,
-    Window, div, img, prelude::*, px, relative, rgb,
+    Window, div, img, point, prelude::*, px, relative, rgb,
 };
 use resonate_core::SourceId;
 use resonate_engine::NodeName;
@@ -18,7 +18,7 @@ use crate::{
     theme,
     views::{
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _, Press, Tone},
+        kit::{self, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         root::RootView,
         scrollbar::Scrollbars,
         sheets,
@@ -114,9 +114,11 @@ impl Said {
             Self::Ready => words::listen::ready(),
             Self::NoMatch => words::listen::no_match(),
             Self::NothingHeard => words::listen::nothing_heard(),
+
             Self::DesktopUnrecorded | Self::MicrophoneUnrecorded => {
                 words::listen::could_not_record()
             }
+
             Self::Unreached => words::listen::unreached(),
             Self::Refused => words::listen::refused(),
             Self::Offline => words::listen::offline(),
@@ -292,21 +294,21 @@ fn headline(said: impl Into<SharedString>) -> Div {
         .line_height(px(theme::text_base() * HEADLINE_LEADING))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::text()))
-        .child(said.into())
+        .child(kit::paragraph(said.into()))
 }
 
 fn sentence(said: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::muted()))
-        .child(said.into())
+        .child(kit::paragraph(said.into()))
 }
 
 fn under(said: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_xs()))
         .text_color(rgb(theme::faint()))
-        .child(said.into())
+        .child(kit::paragraph(said.into()))
 }
 
 fn rail(share: f32) -> Div {
@@ -327,7 +329,7 @@ fn rail(share: f32) -> Div {
 
 fn stage_tile(drawn: impl IntoElement) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -344,7 +346,7 @@ fn tile_mark(mark: Icon, shade: u32) -> gpui::Svg {
 
 fn staged(tile: Div, words: Div) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_4()
         .child(tile)
@@ -360,7 +362,7 @@ fn recording(hearing: &Hearing, said: String, length: Duration, nth: u8) -> Div 
             .gap_2()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_between()
                     .gap_3()
@@ -422,7 +424,9 @@ fn found_card(found: &Found) -> Div {
                     .text_size(px(theme::text_xs()))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(theme::faint()))
-                    .child(words::listen::named_by(service_named(&heard.by))),
+                    .child(kit::paragraph(words::listen::named_by(service_named(
+                        &heard.by,
+                    )))),
             )
             .child(
                 div()
@@ -469,7 +473,7 @@ fn setting_named(name: &'static str, said_under: Option<String>) -> Div {
                 .text_size(px(theme::text_sm()))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(rgb(theme::text()))
-                .child(name),
+                .child(kit::paragraph(name)),
         )
         .when_some(said_under, |named, said| named.child(under(said)))
 }
@@ -481,7 +485,7 @@ fn earlier_row(at: usize, heard: &Heard) -> Stateful<Div> {
         .id(("listen-earlier", at))
         .named_as(Role::Button, &said, words::listen::earlier_hint())
         .group(EARLIER_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2()
@@ -519,9 +523,10 @@ fn earlier_row(at: usize, heard: &Heard) -> Stateful<Div> {
 
 impl RootView {
     pub(crate) fn open_the_listener(&mut self, cx: &mut Context<Self>) {
-        self.listening_open = true;
-        self.listen
-            .update(cx, |listen, cx| listen.look_for_microphones(cx));
+        self.listen.update(cx, |listen, cx| {
+            listen.open();
+            listen.look_for_microphones(cx);
+        });
         self.listen_now(cx);
         cx.notify();
     }
@@ -534,8 +539,13 @@ impl RootView {
     }
 
     pub(crate) fn close_the_listener(&mut self, cx: &mut Context<Self>) {
-        self.listen.update(cx, |listen, cx| listen.stop(cx));
-        self.listening_open = false;
+        self.listen.update(cx, |listen, cx| {
+            listen.stop(cx);
+            listen.close();
+        });
+        self.window_scrolls
+            .heard_earlier
+            .set_offset(point(px(0.0), px(0.0)));
         cx.notify();
     }
 
@@ -543,6 +553,7 @@ impl RootView {
         if self.listen.read(cx).is_listening() {
             return;
         }
+
         self.store(&Setting::ListenFrom(from.clone()), cx);
         self.listen.update(cx, |listen, cx| listen.choose(from, cx));
     }
@@ -659,6 +670,7 @@ impl RootView {
                 cx,
             ))),
             Stage::Found(found) => Some(self.found_actions(actions, found, cx)),
+
             _ => {
                 let ending = ending_of(stage, from)?;
                 self.what_comes_next(ending.next, unheard, cx)
@@ -675,6 +687,7 @@ impl RootView {
     ) -> Option<Stateful<Div>> {
         let (label, saying) = match next {
             Next::Nothing => return None,
+
             Next::OpenTheSettings => {
                 return Some(self.in_the_pane_ring(
                     kit::button(
@@ -688,6 +701,7 @@ impl RootView {
                     cx,
                 ));
             }
+
             Next::Listen => (words::listen::listen(), words::listen::listen_hint()),
             Next::ListenAgain => (
                 words::listen::listen_again(),
@@ -839,7 +853,7 @@ impl RootView {
             .when(listening, |sources| sources.opacity(kit::GREYED))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_between()
                     .gap_3()
@@ -861,7 +875,7 @@ impl RootView {
     ) -> AnyElement {
         if unheard {
             return div()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .gap_2()
                 .child(icons::icon(
@@ -879,6 +893,7 @@ impl RootView {
                 .into_any_element();
         }
 
+        let scroll = self.listen.read(cx).microphones_scroll().clone();
         let held = match from {
             Listening::Microphone(Some(node)) => Some(node.as_str()),
             Listening::Microphone(None) | Listening::Desktop => None,
@@ -892,11 +907,13 @@ impl RootView {
                 .fold(
                     div()
                         .id("listen-microphones")
+                        .debug_selector(|| "listen-microphones".to_owned())
                         .flex()
                         .flex_col()
                         .gap_0p5()
                         .max_h(px(MICROPHONES_DRAWN_AT_MOST))
                         .overflow_y_scroll()
+                        .track_scroll(&scroll)
                         .child(self.microphone_row(
                             kit::radio_row(
                                 "listen-microphone-default",
@@ -955,7 +972,7 @@ impl RootView {
                 words::listen::keep_listening_hint(),
             )
             .thrown(keeps)
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .justify_between()
             .gap_3()
@@ -982,6 +999,7 @@ impl RootView {
         let rows = earlier.iter().enumerate().fold(
             div()
                 .id("listen-earlier-rows")
+                .debug_selector(|| "listen-earlier-rows".to_owned())
                 .flex()
                 .flex_col()
                 .gap_0p5()
@@ -1035,12 +1053,14 @@ fn listen_stage(
                 Urgency::Told,
             )
         }
+
         Stage::Asking => (asking(), words::listen::asking().to_owned(), Urgency::Told),
         Stage::Found(found) => (
             found_card(found),
             spoken::song(&found.heard.title, found.heard.artist.as_deref()).to_string(),
             Urgency::Told,
         ),
+
         _ => {
             let ending = ending_of(stage, from).unwrap_or(READY);
             (
@@ -1071,10 +1091,11 @@ fn listen_stage(
 mod tests {
     use std::{sync::Arc, time::Duration};
 
-    use gpui::TestAppContext;
+    use gpui::{TestAppContext, px};
+    use resonate_core::SourceId;
     use resonate_engine::NodeName;
     use resonate_library::Library;
-    use resonate_listen::Listening;
+    use resonate_listen::{Heard, Listening};
 
     use super::{
         DESKTOP_UNRECORDED, MICROPHONE_UNRECORDED, Next, OFFLINE, Weight, ending_of, seconds_left,
@@ -1238,7 +1259,7 @@ mod tests {
 
         driven.click("listen-settings");
 
-        assert!(!driven.read(|root, _| root.listening_open));
+        assert!(!driven.read(|root, cx| root.listen.read(cx).is_open()));
         assert_eq!(driven.read(|root, _| root.pane), Pane::Settings);
         assert_eq!(
             driven.read(|root, cx| root.settings_pane.read(cx).shown.category),
@@ -1266,5 +1287,152 @@ mod tests {
         driven.settle();
 
         assert!(matches!(stage(&mut driven), Stage::NoService));
+    }
+
+    fn hearing_many(driven: &mut Driven) {
+        let listen = driven.read(|root, _| root.listen.clone());
+        let microphones = (0..12)
+            .map(|at| (format!("alsa_input.{at}"), format!("Microphone {at}")))
+            .collect();
+
+        driven.cx.update(|_, cx| {
+            listen.update(cx, |listen, cx| {
+                listen.hearing_of(microphones);
+                cx.notify();
+            });
+        });
+        driven.settle();
+    }
+
+    fn among_many_microphones(cx: &mut TestAppContext) -> Driven {
+        let mut driven = Driven::open(cx, catalog());
+
+        driven.click("listen");
+        driven.click("listen-microphone");
+        hearing_many(&mut driven);
+        driven
+    }
+
+    #[gpui::test]
+    fn a_press_on_a_microphone_the_list_scrolled_out_of_view_is_refused(cx: &mut TestAppContext) {
+        let mut driven = among_many_microphones(cx);
+
+        let said = driven.refusal_of_a_press_on("listen-microphone-choice-11");
+
+        assert!(said.contains("listen-microphone-choice-11"), "{said}");
+        assert!(said.contains("scroll it into reach first"), "{said}");
+
+        driven.scroll("listen-microphones", 100_000.0);
+
+        let said = driven.refusal_of_a_press_on("listen-microphone-default");
+
+        assert!(said.contains("listen-microphone-default"), "{said}");
+    }
+
+    #[gpui::test]
+    fn the_microphones_are_back_at_their_top_once_the_sheet_closes_or_the_desktop_is_chosen(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = among_many_microphones(cx);
+
+        let handle = driven.scroll_handle_of("listen-microphones");
+        let root = driven.root.clone();
+
+        driven.scroll("listen-microphones", 100_000.0);
+
+        assert!(handle.offset().y < px(0.0));
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.close_the_listener(cx)));
+        driven.settle();
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.open_the_listener(cx)));
+        driven.settle();
+        hearing_many(&mut driven);
+        driven.scroll("listen-microphones", 100_000.0);
+
+        assert!(handle.offset().y < px(0.0));
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| root.listen_from(Listening::Desktop, cx));
+        });
+        driven.settle();
+
+        assert_eq!(handle.offset().y, px(0.0));
+    }
+
+    #[gpui::test]
+    fn the_earlier_hearings_are_back_at_their_top_once_the_sheet_closes(cx: &mut TestAppContext) {
+        let mut driven = Driven::open(cx, catalog());
+
+        let listen = driven.read(|root, _| root.listen.clone());
+        let service = SourceId::new("shazam").expect("a source name");
+
+        driven.click("listen");
+        driven.cx.update(|_, cx| {
+            listen.update(cx, |listen, cx| {
+                for at in 0..8 {
+                    listen.heard_in_run(
+                        Heard {
+                            title: format!("Heard song {at}"),
+                            artist: Some(format!("Artist {at}")),
+                            album: None,
+                            year: None,
+                            isrc: None,
+                            recording: None,
+                            picture: None,
+                            link: None,
+                            by: service.clone(),
+                        },
+                        cx,
+                    );
+                }
+            });
+        });
+        driven.settle();
+
+        let titles = |driven: &mut Driven| {
+            driven.read(|root, cx| {
+                root.listen
+                    .read(cx)
+                    .heard()
+                    .iter()
+                    .map(|found| found.heard.title.clone())
+                    .collect::<Vec<_>>()
+            })
+        };
+        let expected = titles(&mut driven);
+
+        assert_eq!(expected.len(), 8);
+
+        let handle = driven.scroll_handle_of("listen-earlier-rows");
+        let root = driven.root.clone();
+
+        driven.scroll("listen-earlier-rows", 100_000.0);
+
+        assert!(handle.offset().y < px(0.0));
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.close_the_listener(cx)));
+        driven.settle();
+
+        assert_eq!(handle.offset().y, px(0.0));
+        assert_eq!(titles(&mut driven), expected);
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.open_the_listener(cx)));
+        driven.settle();
+        driven.bounds_of("listen-earlier-rows");
+
+        assert!(handle.max_offset().y > px(0.0));
+        assert_eq!(handle.offset().y, px(0.0));
+        assert_eq!(titles(&mut driven), expected);
     }
 }

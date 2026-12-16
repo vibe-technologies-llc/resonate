@@ -80,8 +80,13 @@ impl Played {
         let plan = &self.plan;
         let mut stages = Vec::new();
 
-        if let Some((from, to)) = plan.remix {
-            stages.push(format!("remix {from:?} to {to:?}"));
+        if let Some(remixing) = plan.remix {
+            let (from, to) = (remixing.from, remixing.to);
+
+            stages.push(match remixing.folded {
+                Some(folded) => format!("remix {from:?} through {folded:?} to {to:?}"),
+                None => format!("remix {from:?} to {to:?}"),
+            });
         }
         if let Some(restoring) = plan.restoration {
             stages.push(format!("restore {}", restoring.restoration.as_str()));

@@ -67,7 +67,9 @@ impl Drawings {
         if held.forgotten != drawn_after {
             return;
         }
+
         held.taken(key);
+
         while held.bytes + weight > DRAWN_BYTES_AT_MOST {
             let Some((_, gone)) = held.newest_last.pop_front() else {
                 break;
@@ -75,6 +77,7 @@ impl Drawings {
 
             held.bytes -= gone.bytes.len();
         }
+
         held.bytes += weight;
         held.newest_last.push_back((key, art.clone()));
     }
@@ -178,6 +181,7 @@ mod tests {
             for _ in 0..THREADS {
                 scope.spawn(|| {
                     starting.wait();
+
                     for _ in 0..ROUNDS {
                         drawings.note(key(1), &art(10), drawings.forgetting());
                     }

@@ -60,6 +60,7 @@ import org.resonate.android.nativecore.DownloadAccount
 import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.HistoryBroughtIn
 import org.resonate.android.nativecore.KeptHistory
+import org.resonate.android.nativecore.LabScene
 import org.resonate.android.nativecore.LibraryStatistics
 import org.resonate.android.nativecore.LyricFrame
 import org.resonate.android.nativecore.LyricNudge
@@ -129,6 +130,8 @@ data class MusicFolder(val uri: Uri, val name: String, val readable: Boolean, va
 
 data class PlaylistSync(val playlist: ULong, val missing: UInt, val kept: Boolean)
 
+private data class LyricClock(val track: ULong?, val moving: Boolean, val stillPositionMs: Long)
+
 private const val LYRIC_FRAME_EVERY_MS = 33L
 private const val MISSING_CHECKED_EVERY_MS = 15000L
 private const val DEVICE_NAME_SETTING = "device_name"
@@ -185,11 +188,15 @@ class LibraryFeatures(private val context: Context, private val library: Library
         OutputWatch(
             context,
             offered = { device, formats -> library.outputOffersChanged(device, formats) },
-            changed = {
-                library.outputRouteChanged(it)
-                library.request { native -> zones.bindRoutes(native, outputsNow()) }
+            changed = { route, listed ->
+                library.outputRouteChanged(route)
+                library.request { native -> zones.bindRoutes(native, listed) }
             },
+            dispatch = { task -> scope.launch(Dispatchers.IO) { task() } },
+            described = { devices -> library.describeOutputDevices(devices) },
         )
+    private var lastDeviceZone: UInt? = null
+    private var lastDeviceRate: UInt = 0u
     val zones = PlayerZones(library)
     val renderers = NetworkRenderers(context, library, settings, scope)
     val catalogOffering = CatalogOffering(context, library, settings)
@@ -224,6 +231,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
     val downloads = DownloadQueue(context, library, scope, settings, downloadSeams)
     val listening = Listening(library, scope, { online.value }, { auddToken.value })
     val releases = ReleaseWatch(library, settings, scope, derivedScope, shown)
+    val wrappedReminder = WrappedReminder(library, settings)
     val tags = TagEditing(context, library, scope) { songDeletable(it) }
     val recompressing =
         Recompressing(context, library, scope, settings, { songDeletable(it) }) { rereadSongs(it) }
@@ -245,6 +253,11 @@ class LibraryFeatures(private val context: Context, private val library: Library
     val enrichOnMetered = MutableStateFlow(settings.getBoolean("enrich-on-metered", false))
     val downloadOnMetered = MutableStateFlow(StoredChoices.downloadOnMetered(settings::storedFlag))
     val downloadsWaitOnTheMeter = MutableStateFlow(false)
+    val newReleases =
+        NewReleasesLook(context, library, settings, scope, online, shown) { native ->
+            refreshWanted(native)
+            downloads.wantsChanged()
+        }
     val served =
         Served(library, scope, online, providerAccounts, hostedServices) { minted ->
             changeAccounts { it.deviceMinted(minted) }
@@ -395,6 +408,29 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     fun routeInUse(): OutputRoute? = routes.routeNow()
 
+    fun initializeStaged(native: MobilePlayer, scene: LabScene) {
+        boundaryOpen = true
+        tellHowClosely()
+        online.value = scene.online
+        together.readParty(native)
+    }
+
+    fun resetForStage() {
+        trimMemory()
+        home.clear()
+        playlists.value = emptyList()
+        playlistRows.value = emptyList()
+        openPlaylist.value = null
+        lyrics.value = null
+        lyricFrame.value = null
+        statistics.value = null
+        wanted.value = emptyList()
+        folders.value = emptyList()
+        syncStatus.value = null
+        providerAccounts.value = null
+        refreshArtwork()
+    }
+
     fun initialize(native: MobilePlayer) {
         boundaryOpen = true
         tellHowClosely()
@@ -509,6 +545,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         work { historyForgotten(aged(it, kept)) }
         served.begin(native)
         releases.begin(native)
+        newReleases.begin()
         enrichment.initialize(online.value)
         downloads.recover(native)
         settings.getString("unfinished-sync-landing", null)?.let { value ->
@@ -541,22 +578,35 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     private suspend fun keepLinkedPlaylistsInStep() {
-        delay(LINKED_PLAYLISTS_FIRST_LOOK_MS)
-        while (currentCoroutineContext().isActive) {
-            if (foreground && online.value) {
-                inStepQuietly { native ->
-                    native.profilesDueARefresh().forEach { link ->
-                        inStepQuietly { follow(it, link, keptInStep = true, asked = false) }
+        var lookedAtMs: Long? = null
+        combine(shown, online) { visible, isOnline -> visible && isOnline }
+            .distinctUntilChanged()
+            .collectLatest { allowed ->
+                if (!allowed) return@collectLatest
+                while (currentCoroutineContext().isActive) {
+                    val wait =
+                        when (val last = lookedAtMs) {
+                            null -> LINKED_PLAYLISTS_FIRST_LOOK_MS
+                            else ->
+                                (LINKED_PLAYLISTS_LOOKED_AT_EVERY_MS -
+                                        (SystemClock.elapsedRealtime() - last))
+                                    .coerceAtLeast(0L)
+                        }
+                    if (wait > 0L) delay(wait)
+                    if (!foreground || !online.value) break
+                    inStepQuietly { native ->
+                        native.profilesDueARefresh().forEach { link ->
+                            inStepQuietly { follow(it, link, keptInStep = true, asked = false) }
+                        }
                     }
-                }
-                inStepQuietly { native ->
-                    native.playlistsDueARefresh().forEach { id ->
-                        inStepQuietly { refreshLinked(it, id, asked = false) }
+                    inStepQuietly { native ->
+                        native.playlistsDueARefresh().forEach { id ->
+                            inStepQuietly { refreshLinked(it, id, asked = false) }
+                        }
                     }
+                    lookedAtMs = SystemClock.elapsedRealtime()
                 }
             }
-            delay(LINKED_PLAYLISTS_LOOKED_AT_EVERY_MS)
-        }
     }
 
     private suspend fun inStepQuietly(action: suspend (MobilePlayer) -> Unit) {
@@ -927,6 +977,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun carryOnInBackground() {
+        if (library.staged.value != null) return
         val config = syncConfig.value ?: return
         val status = syncStatus.value ?: return
         if (!wakesInBackground(config)) return
@@ -973,6 +1024,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         shown.value = visible
         tellHowClosely()
         library.wakePoll()
+        if (library.staged.value != null) return
         enrichment.foreground(visible)
         renderers.foreground(visible)
         updateSyncMulticast()
@@ -990,6 +1042,10 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     private fun updateSyncMulticast() {
+        val wanted =
+            syncStatus.value?.standing?.runs == true &&
+                (foreground || backgroundSyncs.get() > 0 || transferring.value)
+        if (!beaconsHeard.needsChange(wanted)) return
         work { native ->
             val heard =
                 syncStatus.value?.standing?.runs == true &&
@@ -1419,6 +1475,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
 
     fun useDownloadsAndScan() {
+        if (library.staged.value != null) return
         scope.launch {
             useDownloads()
             library.scan(MusicDocuments.downloads)
@@ -1430,6 +1487,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
             settings.getStringSet("folders", emptySet()).orEmpty()
 
     fun refreshFolders() {
+        if (library.staged.value != null) return
         foldersReadAt = SystemClock.elapsedRealtime()
         scope.launch {
             val granted =
@@ -1533,6 +1591,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
 
     fun forgetMissing(afterScan: Boolean) {
+        if (library.staged.value != null) return
         val now = SystemClock.elapsedRealtime()
         if (!afterScan && now - missingChecked < MISSING_CHECKED_EVERY_MS) return
         if (
@@ -1611,15 +1670,18 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun refreshArtwork() {
+        seenPictures.clear()
         artworkGeneration.value++
     }
 
     fun artworkChangedFor(songs: List<ULong>) {
+        songs.forEach(seenPictures::remove)
         mutableArtChanges.tryEmit(songs)
     }
 
     suspend fun artworkBitmap(track: Track, edge: Int): Bitmap? =
-        if (track.served) served.bitmap(track.uri, null, edge) else artworkBitmap(track.id, edge)
+        if (track.served || track.streamed) served.bitmap(track.uri, null, edge, track.artRevision)
+        else artworkBitmap(track.id, edge, track.artRevision, artworkGeneration.value)
 
     private class SeenPicture(
         val picture: ULong,
@@ -1651,10 +1713,23 @@ class LibraryFeatures(private val context: Context, private val library: Library
         stamp: Int = 0,
     ): Bitmap? =
         withContext(Dispatchers.IO) {
+            val known =
+                seenPictures[song]?.takeIf {
+                    it.revision == revision && it.generation == generation && it.stamp == stamp
+                }
+            if (known != null) {
+                pictures.get("${known.picture}:$edge")?.let {
+                    return@withContext it
+                }
+            }
             try {
                 library.holding { native ->
-                    val picture = native.artworkPicture(song) ?: return@withContext null
-                    seenPictures[song] = SeenPicture(picture, revision, generation, stamp)
+                    val picture =
+                        known?.picture
+                            ?: native.artworkPicture(song)?.also {
+                                seenPictures[song] = SeenPicture(it, revision, generation, stamp)
+                            }
+                            ?: return@withContext null
                     bitmapOf(native, picture, edge)
                 }
             } catch (cancelled: CancellationException) {
@@ -1702,32 +1777,94 @@ class LibraryFeatures(private val context: Context, private val library: Library
         return decoded(bytes, edge)?.also { pictures.put(key, it) }
     }
 
+    private fun servedMediaKey(track: Track): String =
+        "media-served:${track.uri}#${track.artRevision}@${artworkGeneration.value}"
+
+    fun cachedMediaArtwork(track: Track): ByteArray? =
+        if (track.served || track.streamed) {
+            encoded.get(servedMediaKey(track))
+        } else {
+            val seen = seenPictures[track.id]
+            if (
+                seen != null &&
+                    seen.revision == track.artRevision &&
+                    seen.generation == artworkGeneration.value
+            ) {
+                encoded.get("media:${seen.picture}")
+            } else {
+                null
+            }
+        }
+
     suspend fun mediaArtwork(track: Track): ByteArray? =
         withContext(Dispatchers.IO) {
-            val source = artworkBitmap(track, ArtworkSizes.MEDIA_EDGE) ?: return@withContext null
-            for (edge in listOf(384, 192)) {
-                val scale = minOf(1f, edge.toFloat() / maxOf(source.width, source.height))
-                val thumbnail =
-                    Bitmap.createScaledBitmap(
-                        source,
-                        (source.width * scale).toInt().coerceAtLeast(1),
-                        (source.height * scale).toInt().coerceAtLeast(1),
-                        true,
-                    )
-                val encoded =
-                    try {
-                        java.io.ByteArrayOutputStream().use { output ->
-                            if (thumbnail.compress(Bitmap.CompressFormat.JPEG, 85, output))
-                                output.toByteArray()
-                            else null
-                        }
-                    } finally {
-                        if (thumbnail !== source) thumbnail.recycle()
-                    }
-                if (encoded != null && encoded.size <= 128 * 1024) return@withContext encoded
+            cachedMediaArtwork(track)?.let {
+                return@withContext it
             }
-            null
+            if (track.served || track.streamed) {
+                val source =
+                    served.bitmap(track.uri, null, ArtworkSizes.MEDIA_EDGE, track.artRevision)
+                        ?: return@withContext null
+                return@withContext encodeMediaThumbnail(source)?.also {
+                    encoded.put(servedMediaKey(track), it)
+                }
+            }
+            val generation = artworkGeneration.value
+            val (picture, source) =
+                try {
+                    library.holding { native ->
+                        val picture =
+                            seenPictures[track.id]
+                                ?.takeIf {
+                                    it.revision == track.artRevision && it.generation == generation
+                                }
+                                ?.picture
+                                ?: native.artworkPicture(track.id)?.also {
+                                    seenPictures[track.id] =
+                                        SeenPicture(it, track.artRevision, generation, 0)
+                                }
+                                ?: return@withContext null
+                        encoded.get("media:$picture")?.let {
+                            return@withContext it
+                        }
+                        val decoded =
+                            bitmapOf(native, picture, ArtworkSizes.MEDIA_EDGE)
+                                ?: return@withContext null
+                        picture to decoded
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    android.util.Log.w("Resonate", "A cover could not be drawn", failure)
+                    return@withContext null
+                }
+            encodeMediaThumbnail(source)?.also { encoded.put("media:$picture", it) }
         }
+
+    private fun encodeMediaThumbnail(source: Bitmap): ByteArray? {
+        for (edge in listOf(384, 192)) {
+            val scale = minOf(1f, edge.toFloat() / maxOf(source.width, source.height))
+            val thumbnail =
+                Bitmap.createScaledBitmap(
+                    source,
+                    (source.width * scale).toInt().coerceAtLeast(1),
+                    (source.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            val jpeg =
+                try {
+                    java.io.ByteArrayOutputStream().use { output ->
+                        if (thumbnail.compress(Bitmap.CompressFormat.JPEG, 85, output))
+                            output.toByteArray()
+                        else null
+                    }
+                } finally {
+                    if (thumbnail !== source) thumbnail.recycle()
+                }
+            if (jpeg != null && jpeg.size <= 128 * 1024) return jpeg
+        }
+        return null
+    }
 
     fun songDeletable(track: Track): Boolean =
         track.uri.startsWith(OpenedNames.LOCAL_PREFIX) ||
@@ -1946,17 +2083,29 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     suspend fun followLyrics(native: MobilePlayer, place: StateFlow<Place?>) {
         var failing: String? = null
-        combine(lyricsWatched, lyrics, place) { watched, sheet, at -> Triple(watched, sheet, at) }
-            .collectLatest { (watched, sheet, at) ->
-                if (!watched || sheet == null || at == null || at.track != sheet.trackId)
+        combine(
+                lyricsWatched,
+                lyrics,
+                place
+                    .map { at ->
+                        at?.let { LyricClock(it.track, it.moving, if (it.moving) 0L else it.positionMs) }
+                    }
+                    .distinctUntilChanged(),
+            ) { watched, sheet, clock ->
+                Triple(watched, sheet, clock)
+            }
+            .collectLatest { (watched, sheet, clock) ->
+                if (!watched || sheet == null || clock == null || clock.track != sheet.trackId)
                     return@collectLatest
                 if (sheet.detail == org.resonate.android.nativecore.LyricDetail.UNSYNCED) {
                     lyricFrame.value = null
                     return@collectLatest
                 }
                 while (currentCoroutineContext().isActive) {
+                    val current = place.value ?: return@collectLatest
+                    if (current.track != sheet.trackId) return@collectLatest
                     try {
-                        val position = at.now().toULong()
+                        val position = current.now().toULong()
                         lyricFrame.value =
                             library.openEngine.holding(native) {
                                 it.keptLyricFrame(sheet.trackId, position)
@@ -1969,20 +2118,27 @@ class LibraryFeatures(private val context: Context, private val library: Library
                         if (failure.message != failing) library.report(failure)
                         failing = failure.message
                     }
-                    if (!at.moving) return@collectLatest
+                    if (!current.moving) return@collectLatest
                     delay(LYRIC_FRAME_EVERY_MS)
                 }
             }
     }
 
     fun tick(native: MobilePlayer, snapshot: Snapshot) {
-        enrichment.playing(snapshot.current?.id)
-        val device = native.outputDevice()
-        actualOutput.value = device
+        val staged = library.staged.value != null
+        if (!staged) enrichment.playing(snapshot.current?.id)
+        if (snapshot.outputRate != 0u || lastDeviceRate != 0u || lastDeviceZone != snapshot.zone) {
+            lastDeviceRate = snapshot.outputRate
+            lastDeviceZone = snapshot.zone
+            val device = native.outputDevice()
+            actualOutput.value = device
+            if (!staged) routes.streamOn(device)
+        }
         zones.tick(native, snapshot)
         zones.listed.value.firstOrNull { it.shown }?.let { selectedOutput.value = it.device }
-        outputStream.value = native.outputStream()
-        routes.streamOn(device)
+        if (outputStream.subscriptionCount.value > 0) {
+            outputStream.value = native.outputStream()
+        }
         if (downloading.value) downloads.follow(native)
         downloadsWaitOnTheMeter.value = downloading.value && native.downloadsWaitOnTheMeter()
         if (analysisBusy.value) analysisProgress.value = native.analysisProgress()
@@ -2258,7 +2414,12 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun refreshOutputs() {
-        scope.launch { outputs.value = outputsNow() }
+        scope.launch {
+            outputs.value = outputsNow()
+            try {
+                library.holding { native -> outputStream.value = native.outputStream() }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun outputsNow(): List<AudioOutput> =
@@ -2566,6 +2727,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     fun stop() {
         routes.stop()
+        lastDeviceZone = null
+        lastDeviceRate = 0u
         enrichment.close()
         scope.coroutineContext.cancelChildren()
         home.forget()

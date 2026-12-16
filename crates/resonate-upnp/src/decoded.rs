@@ -79,6 +79,7 @@ impl<P: Pcm> AsWave<P> {
         if landed > frame {
             return Err(io::ErrorKind::InvalidData.into());
         }
+
         self.next = landed;
         self.exhausted = false;
         Ok(())
@@ -89,6 +90,7 @@ impl<P: Pcm> AsWave<P> {
             self.silence_from(frame);
             return Ok(());
         }
+
         if frame != self.next || self.exhausted {
             self.sought(frame)?;
         }
@@ -110,9 +112,11 @@ impl<P: Pcm> AsWave<P> {
             let first = self.next;
 
             self.next = first.saturating_add(decoded.frames() as u64);
+
             if self.next <= frame {
                 continue;
             }
+
             wave::carried(
                 decoded.as_bytes(),
                 self.spec.format,
@@ -247,6 +251,7 @@ mod tests {
             if to.get() > self.lasts {
                 return Err(Unseekable);
             }
+
             self.seeks.push(to.get());
             self.next = to.get();
             Ok(to)
@@ -261,6 +266,7 @@ mod tests {
             if frames == 0 {
                 return Ok(None);
             }
+
             self.block.set_frames(frames as usize);
 
             let SampleData::S24(samples) = self.block.data_mut() else {
@@ -272,6 +278,7 @@ mod tests {
 
                 *sample_at = sample(self.next + at / 2, at % 2);
             }
+
             self.next += frames;
             Ok(Some(&self.block))
         }

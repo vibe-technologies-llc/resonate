@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use resonate_core::{
-    AppliedGain, Frames, MediaLocation, SampleFormat, SampleRate, StreamSpec, elapsed,
+    AppliedGain, Frames, MediaLocation, SampleFormat, SampleRate, Speed, StreamSpec, elapsed,
 };
 use resonate_engine::OutputMode;
 use smallvec::SmallVec;
@@ -121,6 +121,7 @@ pub fn bytes(count: u64) -> String {
         if scaled < 1024.0 {
             break;
         }
+
         scaled /= 1024.0;
         chosen = Some(unit);
     }
@@ -129,6 +130,19 @@ pub fn bytes(count: u64) -> String {
         Some(unit) => unit(resonate_words::decimal(scaled, 1)),
         None => words::format::bytes(count),
     }
+}
+
+pub fn speed(speed: Speed) -> String {
+    const WHOLE: u16 = 100;
+    const TENTHS: u16 = 10;
+
+    let digits = match speed.hundredths() {
+        hundredths if hundredths % WHOLE == 0 => 0,
+        hundredths if hundredths % TENTHS == 0 => 1,
+        _ => 2,
+    };
+
+    words::format::speed(resonate_words::decimal(speed.rate(), digits))
 }
 
 pub fn count<N: TryInto<u64>>(count: N) -> String {
@@ -160,6 +174,21 @@ mod tests {
         resonate_words::settle(&resonate_words::Conventions::from_tags(&["en-IN"]));
 
         assert_eq!(count(1_234_567_u64), "12,34,567");
+    }
+
+    #[test]
+    fn a_speed_is_drawn_to_the_digits_it_needs_with_the_regions_decimal_mark() {
+        let speed = |hundredths| Speed::from_hundredths(hundredths).expect("a speed in range");
+
+        resonate_words::settle(&resonate_words::Conventions::from_tags(&["en-US"]));
+
+        assert_eq!(super::speed(Speed::FASTEST), "2×");
+        assert_eq!(super::speed(speed(150)), "1.5×");
+        assert_eq!(super::speed(speed(75)), "0.75×");
+
+        resonate_words::settle(&resonate_words::Conventions::from_tags(&["fr-FR"]));
+
+        assert_eq!(super::speed(speed(125)), "1,25×");
     }
 
     #[test]

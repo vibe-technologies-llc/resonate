@@ -113,6 +113,7 @@ enum class Setting(
             R.string.settings_inner_headphones,
             R.string.settings_inner_usb_dac,
             R.string.settings_inner_route,
+            R.string.output_channels,
             R.string.output_share_catalog,
             R.string.output_catalog_name,
             R.string.settings_inner_media_server,
@@ -150,6 +151,7 @@ enum class Setting(
             R.string.settings_inner_only_on_wi_fi,
             R.string.settings_inner_refresh_artwork_and_details,
             R.string.settings_inner_look_again_for_missing_covers,
+            R.string.settings_inner_new_releases,
             R.string.settings_inner_lyrics,
             R.string.settings_inner_acoustid_key,
             R.string.settings_inner_recent_searches,
@@ -331,6 +333,12 @@ enum class Setting(
         R.string.settings_updates_title,
         R.string.settings_updates_detail,
         listOf(R.string.settings_inner_newer_release),
+    ),
+    WELCOME_TOUR(
+        SettingsGroup.APP,
+        R.string.settings_welcome_tour_title,
+        R.string.settings_welcome_tour_detail,
+        listOf(R.string.welcome_hello_title, R.string.welcome_guide_title),
     ),
     VERSION(
         SettingsGroup.APP,

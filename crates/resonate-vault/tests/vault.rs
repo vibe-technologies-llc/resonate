@@ -242,6 +242,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -262,9 +263,11 @@ fn wave(bits: u16, float: bool, data: &[u8], extra: Option<&[u8]>) -> Vec<u8> {
 
     body.extend_from_slice(b"WAVE");
     chunk(&mut body, b"fmt ", &format);
+
     if let Some(extra) = extra {
         chunk(&mut body, b"LIST", extra);
     }
+
     chunk(&mut body, b"data", data);
 
     let mut whole = Vec::new();
@@ -394,6 +397,7 @@ fn decoded_through(sources: &Sources, path: &Path, format: SampleFormat) -> Vec<
         match block.data() {
             SampleData::S16(samples) => held.extend(samples.iter().map(|s| i32::from(*s))),
             SampleData::S24(samples) | SampleData::S32(samples) => held.extend_from_slice(samples),
+
             SampleData::F32(samples) => {
                 held.extend(samples.iter().map(|s| s.to_bits().cast_signed()));
             }
@@ -873,6 +877,7 @@ fn a_kept_object_damaged_to_the_same_length_gives_way_to_the_verified_copy_of_a_
     for byte in &mut damaged[middle..middle + 64] {
         *byte ^= 0x5a;
     }
+
     fs::write(&first.path, &damaged).expect("a damaged object");
 
     assert_eq!(first.form, Form::Kept);
@@ -927,6 +932,7 @@ fn damaged_behind_its_head(path: &Path) -> Vec<u8> {
     for byte in &mut damaged[at..at + 16] {
         *byte ^= 0x5a;
     }
+
     fs::write(path, &damaged).expect("a damaged object");
     whole
 }
@@ -1094,6 +1100,7 @@ fn a_wave_whose_source_changes_between_being_weighed_and_being_packed_is_refused
         matches!(keeping, Ok(Keeping::Refused(Refusal::NotValidated))),
         "{keeping:?}"
     );
+
     for folder in ["staging", "audio"] {
         assert_eq!(
             fs::read_dir(vault.root().join(folder))
@@ -1213,6 +1220,7 @@ fn landscape(width: u32, height: u32, quality: u8) -> CoverArt {
             let sky = 0.55 + 0.35 * (fy * 3.1).cos();
 
             let hill = 0.5 + 0.4 * ((fx * 5.0).sin() * (fy * 4.0).cos());
+
             for sample in [
                 sky * 0.9 + grain * 0.12,
                 hill * 0.8 + grain * 0.12,
@@ -1482,6 +1490,7 @@ fn an_animated_cover_is_kept_as_it_came_with_every_frame() {
 
     {
         let mut encoder = image::codecs::gif::GifEncoder::new(&mut animated);
+
         for shade in [10_u8, 120, 240] {
             let frame = image::RgbaImage::from_fn(40, 30, |x, y| {
                 image::Rgba([shade, (x * 6) as u8, (y * 8) as u8, 255])
@@ -2569,6 +2578,7 @@ fn ogg_checksum(page: &[u8]) -> u32 {
         let byte = if (22..26).contains(&at) { 0 } else { *byte };
 
         held ^= u32::from(byte) << 24;
+
         for _ in 0..8 {
             held = if held & 0x8000_0000 == 0 {
                 held << 1
@@ -2605,6 +2615,7 @@ fn ogg_sequences_and_checksums_hold(bytes: &[u8]) -> bool {
         if sequence != next || ogg_checksum(&bytes[at..at + length]) != stamped {
             return false;
         }
+
         next += 1;
         at += length;
     }
@@ -2884,6 +2895,7 @@ fn dedup_hits_and_renewals_racing_a_sweep_never_lose_the_object_or_trip_the_swee
     let kept: Vec<Kept> = std::thread::scope(|scope| {
         let sweeper = scope.spawn(|| {
             barrier.wait();
+
             for _ in 0..SWEEPS_WHILE_KEEPING {
                 vault.sweep_the_staging().expect("a sweep");
 
@@ -2942,6 +2954,7 @@ fn turning_ogg(tree: &Tree, name: &str, codec: &[&str]) -> Option<PathBuf> {
             passed_over!("no ffmpeg to write a link of {name}");
             return None;
         }
+
         whole.extend_from_slice(&fs::read(&part).expect("a written link"));
     }
     Some(tree.write(name, &whole))
@@ -2967,9 +2980,11 @@ fn heard_across_turns(path: &Path) -> Vec<(u32, u8, Vec<i32>)> {
     loop {
         match decoder.next_block(&mut block).expect("a decoded block") {
             DecodeStatus::EndOfStream => return runs,
+
             DecodeStatus::Reformatted(spec) => {
                 runs.push((spec.rate.hz(), spec.channel_count().get(), Vec::new()));
             }
+
             DecodeStatus::Decoded => {
                 if let (SampleData::S16(samples), Some((_, _, held))) =
                     (block.data(), runs.last_mut())
@@ -3064,6 +3079,7 @@ fn the_jpeg_covers_an_older_build_kept_are_swapped_for_smaller_forms_that_hand_b
 
                 foretold += was - now;
             }
+
             other => panic!("a photographic JPEG was not foretold a smaller form: {other:?}"),
         }
 

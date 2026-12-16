@@ -250,6 +250,28 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   Monkey's Audio are read by seeking, so one too long for memory is spooled whole on disc with the
   open waiting (`spooled_whole_on_disc`); only where that cannot be done is it
   `Error::ReadBySeeking`.
+- **A spool may be fed from outside the open, and then it is the stream.** `Arriving` (codec) is a
+  spool with no copy thread: its owner `take`s bytes as they come, ends it `ended` (whole) or
+  `stopped` (an `io::ErrorKind` every reader meets once it has read what arrived, never an end of
+  stream; letting go of it unended stops it as a broken pipe), and hands out any number of readers
+  from the first byte: `media` for a decoder, `followed` for whoever keeps the bytes
+  (`read_by` waits no longer than a deadline). `MediaStream::spool` names the spool behind such a
+  stream, so `Sources::open` hands it on with no read deadline over it (a wait for bytes that have
+  not arrived is not a stalled read) and `open_spooling_within` reads its head where it lies
+  (`ARRIVING_HEAD_AT_LEAST`, 64 KiB, or what came within the wait) in place of copying it into a
+  spool of its own: all arrived, it opens seekable at once; still arriving, the decoder streams it
+  and `settle_the_spool` makes it seekable once whole, as for any spool
+  (`a_song_still_arriving_is_heard_from_what_has_arrived_and_seeks_once_it_has_all_arrived`,
+  `a_song_that_had_all_arrived_before_it_was_opened_seeks_at_once`,
+  `a_song_whose_arrival_stops_part_way_plays_what_arrived_and_then_fails`). It is admitted by the
+  room on its volume like any spool (`ROOM_AN_ARRIVAL_NEEDS`, 512 MiB, its length being unknown)
+  and refuses bytes past its ceiling. The library feeds one from a delivery being downloaded
+  (`providers.md`). **Its row follows where the song is kept and the decoder never notices**:
+  `Command::Relocate` renames the row while the open decoder reads on from the spool it has, so a
+  song landing mid-play is heard byte for byte with one open and no gap, and one whose arrival
+  stops fails as `Cause::Unreadable` with the queue playing on
+  (`a_song_still_arriving_plays_on_byte_for_byte_as_it_lands_and_its_row_follows_where_it_is_kept`,
+  `a_song_whose_arrival_stops_as_it_plays_fails_as_unreadable_and_the_queue_plays_on`).
 - **Until it can seek, a track keeps its stream.** A rebuild discards ring and carry and seeks the
   decoder back, impossible for such a track. `Engine::seek` refuses with `codec::Error::NotSeekable`
   (`Cause::CannotSeek`) except a seek to its start; a stream-rebuilding setting goes through
@@ -344,7 +366,9 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   hole that error: the vault calls it on what it keeps, so a damaged source is refused
   `NotValidated`.
 - **A DSD file's tags are read whole** (ID3 to its declared length up to `MAX_METADATA_BYTES`: a flat
-  cut made symphonia refuse a tag with a large cover; DSDIFF `DIIN` fills only what ID3 left empty).
+  cut made symphonia refuse a tag with a large cover; DSDIFF `DIIN` fills only what ID3 left empty;
+  a DSDIFF's last `ID3 ` chunk is the one read). The tag writer writes both containers' ID3 tag and
+  leaves `DIIN` but for a field taken away (`library.md`).
   **Channels are placed where the file says, never by count** (DSF `fmt ` channel type, DSDIFF
   `CHNL` ids; `dsd::placed`; disagreement gives an unnamed layout by count). **DSF bit-reverses, DFF
   does not** (DSF `fmt ` `1` = LSB-first, `8` = MSB-first; wrong order is distorted music, not an
@@ -571,6 +595,11 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   streams at differing rates; the client itself holds any number, below). **Seek in place** fades old audio out, new in. A stream opened mid-track opens
   `Entering::FadedIn`; at a track's start it opens whole, so a bit-perfect first frame is untouched.
   Only a stream the graph is pulling fades (`Output::is_sounding`).
+- **Engine shutdown publishes the last position, then retires any sounding output.** It waits
+  for the same fade as Stop, with the same limit for a graph that stops pulling, before closing
+  the stream and shutting down the backend. `Player::stop_engine` closes the command channel
+  and joins the engine even while another reader still holds the player
+  (`shutting_down_a_playing_engine_fades_before_the_stream_closes`).
 - **A volume or ReplayGain change is heard at once, on what the ring holds.** The consumer trims each
   frame by level-to-be-heard over level-rendered-at. `RingProducer::hear_at` stores the amplitude to be
   heard; `render_at(amplitude, ahead)` announces the frame from which the chain renders at a new
@@ -650,6 +679,34 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   that waits 300 ms for a further change (`downstream_restart_due`, `retune_heard_past_the_buffer`,
   `restart_what_a_renderer_holds`), since the splice reaches the ear only after the seconds the
   device holds; a volume change is the device's and owes none (`upnp.md`).
+- **An A-B loop is the zone's, held on the playing row in media frames, and wraps inside the fill
+  without touching the ring or the chain.** `Command::Loop(LoopEdit)` (`Within::TheZone`) sets A
+  (`StartAt`), B (`EndAt`, from the song's head where no A is held), nudges either end by
+  `LOOP_NUDGED_BY` (20 ms) or clears it; `Loop::edited` is the whole arithmetic, held to the song's
+  length and never shorter than `SHORTEST_LOOP` (100 ms; `Error::LoopTooShort`, `Cause::LoopTooShort`),
+  a start set past B dropping B, a nudge with nothing to nudge refused (`Error::NoLoop`,
+  `Cause::NoLoop`), a closed loop on a row that cannot seek refused as `NotSeekable`. A and B are frames
+  of the source's clock, so the loop holds at any speed: the time-stretch and the tape's resampler
+  see one unbroken stream. **The seam is the gapless handover's arithmetic applied to one row**:
+  the fill writes no frame past B (`frames_before_the_seam`, the ring's `write_from_at_most`), and once
+  the read point reaches B (`passes_the_seam`) `wrap_the_loop` seeks the same decoder back to A
+  (sample-accurate, the codec's `discard_to`), keeps the ring, chain, plan and stream, and notes a
+  `Seam` at the ring frame the next sample lands on and the media frame it left at; the published
+  position counts back from that frame while it is unheard, as from a `Boundary`, and
+  `reach_the_seams` steps `PlayerState::seeks` once it is heard, so a pass is a seek to `Listening`
+  (no new play, no visit ended), and `heard_at_least` is let go. A splice moves the seams after it
+  (`follow_the_seams_past_a_splice`), an in-place seek drops them. **The seam is crossfaded over
+  `LOOP_SEAM_BLENDED_OVER` (5 ms) because the jump is a step in the waveform**: B's next samples
+  (`tail_past_the_seam`, decoded before the seek) fade linearly into A's first (`blend_the_seam`), so
+  no click; every frame outside those 5 ms is bit for bit the file's, and the passage loses or
+  doubles none (`a_loop_plays_its_passage_again_and_again_with_not_a_frame_lost_or_doubled_at_the_seam`,
+  `a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam`). DoP is
+  never blended (a mixed marker byte is noise): the marker parity is carried over the seam
+  (`marker_due`, `mark_next_with`) and the cut lands on a DSD byte. **A loop ends with its row**: it is
+  held on the row's `Track`, so the next row opens with none; a seek at or past B clears it
+  (`leave_a_loop_sought_past`); a B at the song's end wraps on the decoder's end; a closed loop opens no row ahead (`open_ahead`), and a B set behind the read point jumps at once (to
+  where the listener is if that is before B, else to A); `TrackState::looped` publishes it
+  (`a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes`).
 - **A rebind on the same device reshapes the stream it holds instead of reopening it, where the
   backend can.** `rebind` retires the output `Retire::HandingOnItsStream`: the old ring fades out
   as ever, but once quiet its stream (active, not deaf; drained or asked to drain included, which
@@ -729,7 +786,7 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `retune` builds the wanted plan against the open stream. `OutputPlan::same_shape_as`: retune the
   chain. Else `OutputPlan::becomes_on_the_same_stream` (same `stream`, `packing`, `remix`,
   `resample`, convolution by `Arc<Impulse>` pointer, and under a resampler or convolver the same
-  `restoration`): `build_chain` on the engine thread, swapped in under ring, stream and consumer, so
+  `restoration` and sing-along): `build_chain` on the engine thread, swapped in under ring, stream and consumer, so
   nothing reaches the realtime thread. The new chain renders at its own gain from its first frame
   and announces it; dropping the equaliser first eases it out (`finish_reshaping`; `eq.md`).
   **Resampler and convolver are carried across, not rebuilt** (a fresh resampler steps a steady
@@ -792,8 +849,11 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   (a panicking surveyor) clears the asked flag and stops being a worker (`Surveying::is_running`), so a
   row waiting on a survey is bound in line instead of staying `Loading`. No thread:
   enumerate in line only while no stream is open, under `SINK_TIMEOUT`. **`Player::new` answers
-  before the first survey:** the engine thread publishes the settings and answers, then surveys in
-  line before it takes a command, so a window opens without waiting on the graph while the first
+  before the first survey:** the engine thread publishes the settings and the state its config opens
+  it in (`PlayerState::opened_under`: the volume, speed and sing-along chosen), answers, then surveys
+  in line before it takes a command, so a reader before the first pass, which may park
+  `AT_REST_TICK`, never reads full volume or normal speed for a player opened otherwise
+  (`a_new_player_answers_with_the_state_it_was_opened_under_before_its_first_pass`). A window so opens without waiting on the graph, while the first
   `Load` still binds from a surveyed list (commands wait in the channel). A reader taking the list
   once waits on `Published::first_survey` through `Player::sinks_once_surveyed` (the binary's
   `confirm_sink`; the window runs it on a thread of its own, `confirm_sink_once_the_window_is_open`, so it opens without the wait); the window polls the list and needs no wait.
@@ -827,7 +887,14 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   answers `OpenUnanswered` (`Disconnected` once the client knows the daemon gone), which
   `parked_for_a_device` reads as the graph lost; read as `LoopStopped` it failed every queued row
   five seconds apiece. The ask and the loop settle one `Awaiting` by compare-and-swap, so a stream
-  built after its asker gave up is closed on the loop rather than left playing as an orphan. A
+  built after its asker gave up is closed on the loop rather than left playing as an orphan.
+  **An ask carries its deadline, taken before it is sent** (`Awaiting::within`): the loop gives up
+  on an ask whose deadline has passed before it builds anything for it, and keeps a stream only before
+  that deadline (`given_up_for_want_of_time`). The asker waits until that same instant and reads a reply
+  the loop dropped after giving up as `OpenUnanswered`, never `LoopStopped`. Where the asker alone
+  noticed the deadline, a zero wait under load lost the race: crossbeam's `recv_timeout` yields before
+  it times out, and on a busy core the woken loop thread built and kept the capture first, all
+  twenty times (`an_ask_whose_time_has_run_out_is_given_up_before_anything_is_built_for_it`). A
   capture is asked the same way (`PipeWire::capture_within`, `capture` waiting
   `STREAM_OPENED_WITHIN`): one given up on is never built, or dropped once built
   (`a_capture_answered_after_its_asker_gave_up_is_dropped_and_never_stands_in_the_graph`). A start
@@ -933,11 +1000,21 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
 - **Ids.** A file no scan has seen takes its `TrackId` from `unclaimed_id` (down from `u64::MAX`).
   **A catalog file is queued under the catalog's id wherever a catalog exists** (`Host::held_as`;
   `AddTrack`, `OpenUri`, `mpris::claimed_by` and a resumed row ask before minting). **A row's id names
-  that row alone:** `one_id_each` replaces an already-claimed id with a minted one in all
-  `Queue::load` / `Queue::insert` input; the queue mints, not callers (a duplicate id made `Tracks`
-  publish one object path twice). The ids held are the queue's own `Unclaimed` (`Queue::ids`), kept
-  edit by edit (a removed or heard-next row releases its id; load and restore build it afresh), so an
-  insert weighs only what arrives. `stamp_of` hashes location and span, not ids, so a renamed row
+  that row alone:** an already-claimed id is replaced with a minted one in all `Queue::load`,
+  `Queue::restore` and `Queue::insert` input (`one_id_each`, `Replaced::id_for`); the queue mints,
+  not callers (a duplicate id made `Tracks` publish one object path twice). **A replaced queue lends
+  none of its ids to the queue replacing it**: callers mint a fresh queue from `u64::MAX` down
+  (`Unclaimed::beside(&[])`), so a load or restore weighs what arrives against the rows it replaces
+  (`Replaced`): an incoming id is kept where the replaced row holding it is the same row (location
+  and span, so a catalog id or a queue loaded again as it stood keeps its ids), else minted afresh,
+  and every mint walks past the replaced rows' ids; the ids nothing took are released once it lands.
+  A follower keyed on the playing row's `TrackId` (the lyrics pane and card, a `StreamDigest`
+  matched to its row, MPRIS's object paths) therefore sees a new id whenever another song comes in,
+  even one as long as the last
+  (`a_queue_loaded_over_another_gives_none_of_its_rows_an_id_a_replaced_row_held`,
+  `a_queue_resumed_over_another_as_long_names_its_song_by_an_id_the_old_one_never_held`). The ids
+  held are the queue's own `Unclaimed` (`Queue::ids`), kept edit by edit (a removed or heard-next
+  row releases its id; load and restore build it afresh), so an insert weighs only what arrives. `stamp_of` hashes location and span, not ids, so a renamed row
   still stamps as its playlist.
 - **A queue edit costs what it moves.** A row is a `Held`: its `Arc<QueueItem>`, its *place*
   (the load-order count it arrived at: a load or restore numbers its rows from 0, every arrival takes
@@ -1026,11 +1103,11 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   each was loaded, row, frame, shuffled or not); sole caller of `Engine::start(at)` with other than
   `Frames::ZERO`. A frame past the row's end opens it at its start. It opens the row and stops
   (`unbound`): one open, one decoder seek, bind on first `Play`; not a seek (`Seeks` not stepped).
-  Queue ids are not kept: `Queue::restore` claims a row's catalog id (`Resumable::held`), mints the
-  rest. `Resumption::rows` = load order, `Resumption::order` = play order over it
-  (`resonate-core::plays_in`: an order naming each row once stands, else load order); `restore`
-  writes the shuffle flag, not `set_shuffle` (would reshuffle). Volume and repeat are deliberately
-  not kept (a zone's volume is, beside its device: `library.md`). Only bare `resonate` resumes, every
+  Queue ids are not kept: `Queue::restore` claims a row's catalog id (`Resumable::held`) unless a
+  replaced row held it for another song, and mints the rest. `Resumption::rows` = load order,
+  `Resumption::order` = play order over it (`resonate-core::plays_in`: an order naming each row
+  once stands, else load order); `restore` writes the shuffle flag, not `set_shuffle` (would
+  reshuffle). Volume and repeat are deliberately not kept (a zone's volume is, beside its device: `library.md`). Only bare `resonate` resumes, every
   zone the window held coming back with its own queue (the binary's `zoning::restore`); `resume` off
   discards what was kept, zones included. `Keeping` samples the
   `PlayerState` and published queue like a play and answers `Keep::Queue` (`Queued::stamp` moved),
@@ -1049,10 +1126,10 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `a_window_gone_before_play_leaves_has_the_whole_queue_kept_again_not_just_its_place`). With no
   window `play` keeps as before.
 - **A zone is a `Player` of its own; `Zones` (`zones.rs`) holds them and is the one way a command
-  reaches one.** Each zone has its own queue, place, transport, sleep timer, device and volume, and
+  reaches one.** Each zone has its own queue, place, transport, sleep timer, device, volume and speed, and
   its own PipeWire client and stream (the sink section). `Zones::start` takes the first player (never
   removed: `Error::FirstZoneStays`); `add` takes the next free number (`add` and `open` run one at a time under `Zones::opening`, so two adds at once never take one number: `zones_added_at_once_from_several_threads_each_take_a_number_of_their_own`) (`Opening::anew`: *Zone N*, the
-  default device, full volume), `open` a kept one, both through the `Opens` seam the binary fills
+  default device, full volume, normal speed: `Opening::speed`), `open` a kept one, both through the `Opens` seam the binary fills
   (`open` builds the player from the first zone's `OutputSettings::applied_to` the start config, so
   a zone opened late wears the settings in force; `opened`/`closed` start and end its bus service).
   `Zones::send` routes by `CommandKind::within`: `Within::TheZone` (queue, transport, volume, sink,
@@ -1246,6 +1323,52 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   run loop publishes and tells once more as it stops, so what the commands taken beside the last
   one raised is not stranded
   (`an_event_raised_by_the_last_command_before_the_player_stops_is_still_told`).
+- **The output published is the stream the graph holds, never one still opening.**
+  `PlayerState::output` is the bound output's `OutputStatus` once `land_the_stream` has given it its
+  stream. While a rebind's new output primes its ring or its stream opens on the
+  `resonate-stream-open` worker, it stays the status of the stream the graph still has
+  (`what_the_graph_holds`: the output `retiring` as it fades, then the one `kept` for a reshape,
+  then the one handed to the worker, whose `Carried` the `Handed` keeps), and is none where that stream
+  was closed (a track change, a lost device). So the playback bar, MPRIS, the phones' signal path,
+  `Zones::holding` and an audition read the format being played, never the one about to be: a
+  status published at the bind named a layout the graph had not been asked for until the ring
+  primed. A command that moves the stream (`SetChannelFold`, a speed, sing-along, a device) is
+  answered once its settings are published, and the status follows as the stream lands.
+  **`SpeedState::heard` and `SingAlongState::heard` follow the same stream**: `Carried` is what a
+  stream carries (its status, `speed_heard` and whether it sings along), read from the one the graph
+  holds, so MPRIS's `Rate`, the phones' `speed_heard` (what a position is carried forward at) and the
+  lyrics pane's switch name the speed and the cancelled voice the listener hears, while `chosen` and
+  `refused` (and the speed's `held`) say at once what was asked and what the plan makes of it. Where
+  the graph holds no stream (nothing bound yet, or the gap after a closed one) nothing is heard and
+  they read the plan the next stream will carry, the speed in force with no output at all
+  (`a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_back`,
+  `sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is`, each failing if a
+  change reads as heard before the graph was asked for its stream).
+  `Event::OutputChanged` is told as the stream lands, and at once for a chain rebuilt on an open
+  stream (`tell_the_output_changed`); one rebuilt while the stream opens is told by the landing
+  (`a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back`,
+  `an_output_is_told_changed_once_the_graph_has_opened_its_stream`). A test reading the mode or the
+  layout after such a command pulls until the status moves.
+- **The stages a plan runs are published with it.** `OutputStatus::stages` is a `Stages` (a
+  `Copy` set of `Stage`, told in the chain's order by `Stages::in_order`, `Stage::IN_ORDER`), made by
+  `Stages::of` from the plan in force: remix, speed, restoration, sing-along, resample, convolution,
+  crossfeed, equaliser, a replay gain that adjusts, a volume below full (a gain stage at unity is
+  neither), the true-peak guard, dither and rounding (only into an integer word: the plan's
+  `rounds` marks any narrowing, but a float stream takes the samples as they are). A remix through a
+  fold carries the layout it folded through (`Stages::folded_through`, the plan's `Remixing::folded`;
+  `None` for a direct remix), so a reader says *stereo to mono to stereo* as `explain` does, the two
+  ends being the source's layout and the negotiated one
+  (`a_remix_through_a_fold_names_the_layout_it_folded_through_and_a_direct_one_names_none`,
+  `a_mono_fold_of_a_stereo_song_publishes_its_remix_through_mono_and_the_source_choice_none`). `Output::plans` is the one way a plan is put in
+  force (`take_chain`, the same-shape retune, a boundary's retune; a listening test's arm swap
+  recounts it), so the stages never fall behind the plan, and a change that adds or drops one is
+  told by `OutputChanged` wherever the chain is rebuilt. The phones' signal path reads it
+  (`mobile.md`); the desktop's inspector names a remix on its Processing stage from the stages and
+  the source and stream layouts, a fold through its middle layout (`remix_said`,
+  `a_remix_is_said_from_the_source_layout_to_the_stream_and_a_fold_names_the_layout_between`)
+  (`a_resample_beside_the_equaliser_names_every_stage_in_the_order_the_chain_runs_them`,
+  `a_volume_below_full_and_a_replay_gain_are_each_a_stage_and_a_unity_gain_is_neither`,
+  `a_narrowing_is_rounded_only_into_an_integer_word`).
 - **The inspector never rereads the playing file.** The engine samples `Decoder::last_packet`
   through a `ProfileBuilder` and publishes a `StreamDigest`; `resonate-ui` renders it without
   `resonate-codec`. The box layout is read by the open's own prescan (`Prescan::buffered`, whole
@@ -1281,10 +1404,139 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
 
 ## DSP
 
-- **Chain: remix, lossy restoration, resample, convolver, crossfeed, equaliser, gain, true-peak guard, dither**
+- **Chain: remix, time-stretch, lossy restoration, sing-along, resample, convolver, crossfeed, equaliser, gain, true-peak guard, dither**
   (crossfeed and the two-by-two convolver: `eq.md`; equaliser: `eq.md`). The equaliser is after the resampler (a biquad's shape warps with its design
   rate) and before gain (volume is the last word, should attenuate a boost); the convolver is before
   it (both linear). An equaliser in force makes the plan `Converted`; a DoP-packed stream refuses it.
+  The time-stretch is first after the remix so it works on the fewest channels at the source's own
+  rate, and before restoration and the resampler, which then see audio at its own pitch. The
+  sing-along follows restoration, which repairs the codec's own signal before anything mixes its
+  channels, and comes before the resampler (fewer frames at the source's rate) and before the
+  convolver and crossfeed, which would put one channel into the other or correct each ear apart, so
+  it cancels the centre of the pair the song was mixed as.
+- **A zone sings along: what both channels hold alike is taken out of each, above a crossover, so
+  the bass, the sides and the stereo image are kept.** `SingAlong` (`resonate-dsp`) works on a
+  short-time spectrum (a sine window both ways, four hops a frame, 4 096 frames at 48 kHz and the
+  next power of two over that length at any rate). Per bin it keeps each channel's power and the
+  cross-spectrum, eased over `HEARD_OVER_SECONDS` (0.1 s) and summed over the `NEIGHBOURS_WEIGHED`
+  bins around it, and `Heard::taken` reads the bin two ways, blended by its coherence (`|Φ_LR|²`
+  over the two powers) raised to `COHERENCE_STEEPNESS`. **As one coherent source** (a voice
+  ruling its bin): it is taken whole from both channels where the two powers lie within
+  `TAKEN_WHOLE_WITHIN_DB` (3 dB) of each other, fading to nothing at `KEPT_FROM_DB` (6 dB), so an
+  instrument panned further keeps its place (`share_taken_off_the_centre`), whatever the phase
+  between the channels. **As a centre beside parts in each channel alone, uncorrelated with it**:
+  `Heard::shared_centre` is the least-squares estimate of `C` from both channels
+  (`C·(P_R·L + P_L·R) / (C·(P_L + P_R) + P_L·P_R)`), the centre's power being the cross-spectrum's
+  in-step part, turned towards its whole magnitude and phase as far as the bin is coherent, held
+  under the quieter channel's power, and the estimate taken out of each channel turned by that
+  phase; where the cross-spectrum outgrows the quieter power by more than 3 dB the bin holds a source
+  panned away and the same fade keeps it. **A centre is a centre a little off balance or a little
+  late in one channel**: real mixes rarely hold the voice dead level and in step at every
+  frequency, and an estimate reading only the in-step real part with a steep guard against
+  imbalance missed a voice 1 dB off balance (6 dB taken) or 0.2 ms late in one channel; the second
+  hurts a high voice most, since a fixed delay turns its higher harmonics further out of phase
+  (`a_high_voice_off_balance_or_late_in_one_channel_is_cancelled_as_well_as_a_low_one`,
+  `a_centred_tone_off_balance_or_a_little_late_in_one_channel_is_cancelled`). Turning only as far
+  as the bin is coherent keeps two unrelated channels from reading as a centre at a chance phase.
+  Taking the side signal instead (`L − R` into the left, inverted into the right) cancels the centre as
+  exactly but puts every instrument of one channel into the other inverted, so the mix sounds
+  hollow and out of phase and a wide mix rises by up to 6 dB. Under `CROSSOVER_HZ` (150 Hz, a
+  raised-cosine ramp in log frequency across 1.35 times either side of it) nothing is taken.
+  A centred tone cancels exactly (about 159 dB in the lab), a centred bass passes untouched, a
+  hard-panned source passes bit for bit with the other channel left silent, a source 6 dB off the
+  centre keeps its level within 0.5 dB, and a centred noise beside a hard-panned one is cancelled
+  by about 14 dB with the panned one kept in place
+  (`a_centred_voice_above_the_crossover_is_cancelled_by_more_than_forty_decibels`,
+  `a_hard_panned_tone_keeps_its_level_and_its_place_and_leaves_the_other_channel_silent`,
+  `a_centred_bass_tone_under_the_crossover_keeps_its_level_within_half_a_decibel`,
+  `a_source_panned_six_decibels_off_the_centre_keeps_its_level_within_half_a_decibel`,
+  `a_centred_voice_is_cancelled_and_a_hard_panned_one_beside_it_is_kept_in_its_place`,
+  `a_wide_pair_of_unrelated_sources_is_left_much_as_it_was`,
+  `a_source_within_three_decibels_of_the_centre_is_taken_whole_and_one_past_six_is_kept`). It holds its latency as `Restore`
+  does, all held and handed on aligned a hop at a time (frame less hop, 64 ms at 48 kHz), so
+  `frames_held` is what was taken and not handed on and `SingAlong::frames_out_at_most` is a hop
+  past the block, which `frames_a_block_becomes` counts
+  (`what_it_hands_on_lines_up_with_what_it_took`). `prepare` refuses any layout but two channels
+  (`ChannelMismatch`). `EngineConfig::sing_along` is what the zone asked; `Command::SetSingAlong` is
+  `Within::TheZone` and rebinds through `rebind_where_the_plan_moves(ReadBy::PlanAlone)` as crossfeed
+  does. `plan_for` pushes it only where the source and the stream are both a pair, so it never
+  remixes and never lands on a DoP stream (`untouched` plans none), and `OutputPlan::sing_along` makes
+  the plan `Converted` and is weighed by `is_transparent`, `same_shape_as`, `renders_alike` and, beside
+  restoration, `becomes_on_the_same_stream`. **The `bit-perfect` key is not a hold**: it is on for
+  every zone by default and only says not to convert what needs no converting, so a sing-along asked
+  takes a stereo song off the bit-perfect path, as an equaliser does; a stream that must reach the
+  device untouched holds it off. `sing_along_refused_for` says why it is not heard
+  (`SingAlongRefused::{MonoSource, SurroundSource, OutputNotStereo, ReachesTheDeviceUntouched}`), and
+  `PlayerState::sing_along` publishes `SingAlongState { chosen, heard, refused }`, read by the lyrics
+  pane (`ui.md`). Unlike speed it is not held in an audition or a party: it moves no clock
+  (`sing_along_takes_a_stereo_plan_off_the_bit_perfect_path_and_refuses_mono_and_surround`,
+  `a_stream_that_must_reach_the_device_untouched_holds_the_sing_along_off`,
+  `a_planned_sing_along_cancels_a_centred_voice_and_keeps_a_centred_bass_through_the_whole_chain`,
+  `sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is`). A zone's choice is
+  kept as its speed is (`library.md`'s *Transport state*, `binary.md`'s `sing-along` key).
+- **A zone plays at a speed, 0.5× to 2×, its pitch kept or moved as a tape's.** `Speed` (core) is
+  hundredths held to `SLOWEST`..=`FASTEST` with the window's `STEPS` and `faster`/`slower` walking
+  them; `SpeedPitch` is `Kept` (the default) or `Tape`; `PlaybackSpeed` is the pair, `EngineConfig::speed`.
+  `Command::SetSpeed` and `Command::SetSpeedPitch` are `Within::TheZone`, like volume, and rebind
+  through `rebind_where_the_plan_moves(ReadBy::PlanAlone)` as crossfeed does (a rebind on the same
+  device reshapes rather than reopens). **The model is a fed rate**: `plan_for` reads
+  `Paced::of(config.speed_in_force(), source.rate)`, the source's frames standing for `fed` =
+  `Speed::applied_to(source)` Hz (rounded to the hertz), so 44.1 kHz at 1.5× is fed at 66 150 Hz.
+  `Tape` resamples from the fed rate (`Paced::resampled_from`), so the resampler alone moves time
+  and pitch together, its ratio the only change. `Kept` pushes `Stretch` (`resonate-dsp`), which
+  takes frames at the fed rate and hands them on at the source's own (`Stretch::new(paced.from)`):
+  as many frames out as in over the speed, each cycle a sample the same, so the pitch holds and the
+  resampler after it plans from the source rate as at 1×. At 1× `Paced::of` is `None` and the plan,
+  chain and mode are what they were; any other speed makes the plan `Converted` (the samples change)
+  and `is_transparent`, `renders_alike` and `becomes_on_the_same_stream` weigh it.
+  `frames_a_block_becomes` counts the stretch's `frames_out_at_most` and the tape's ratio.
+  (`a_speed_stretches_before_any_resampler_or_moves_the_rate_it_resamples_from_and_the_normal_speed_does_neither`,
+  `a_zone_at_twice_or_half_the_speed_plays_a_song_in_half_or_twice_its_time_in_either_pitch`).
+- **The stretch is a phase vocoder with identity phase locking, chosen over WSOLA for music.** WSOLA
+  splices waveform segments at the best correlation and is the cheaper, cleaner choice for one voice,
+  but on polyphonic music no lag fits every voice at once, so chords warble and drums double where a
+  splice lands; a phase vocoder treats each bin on its own, and locking every bin to the phase advance
+  of the spectral peak it belongs to (`find_the_peaks`, within `PEAK_REACH_BINS`) keeps the partials
+  of one note coherent, which removes the plain vocoder's phasiness. Its weakness, smeared onsets, is
+  met by a phase reset: a frame where more than `A_TRANSIENT_RAISES_A_SHARE_OF_THE_BINS` of the bins
+  rise past `A_RISE_IS_PAST` and the whole by `A_TRANSIENT_RAISES_THE_WHOLE_BY` takes its phases as
+  analysed (`is_a_transient`), so a drum hit lands where it was. The window is `WINDOW_SECONDS` long
+  (2048 at 44.1 and 48 kHz, the next power of two over that length at any rate: `window_frames_at`), `HOPS_A_WINDOW` synthesis
+  hops a window under a periodic Hann at both ends; the analysis hop is the synthesis hop times the
+  speed. **One rotation turns every channel** (`read_the_reference`: the first channel plus each
+  other turned to its sign), so the stereo image and a pair in opposite phase survive
+  (`a_pair_in_opposite_phase_keeps_its_image`). Pure Rust over `realfft`, every buffer allocated in
+  `prepare` (`the_time_stretch_allocates_nothing`), the work a block bounded by the frames it fits;
+  outside 0.25× to 4× `prepare` refuses with `StretchOutOfRange`. Its latency is a quarter window
+  plus half a window over the speed; `frames_short_of_its_latency` and `frames_past_its_latency`
+  count what it took over the speed against what it handed on, and `flush` hands on exactly the
+  input's length over the speed (`a_track_lasts_its_length_divided_by_the_speed`,
+  `a_tone_keeps_its_pitch_and_its_level_at_half_and_twice_the_speed`,
+  `a_note_beginning_in_the_track_is_heard_where_the_speed_puts_it`).
+- **The position is media time.** Every frame downstream of the decoder (ring, chain, graph) is
+  output frames, and `OutputPlan::media_frames_of` turns them back into the song's own frames (times
+  the speed, then the usual rate ratio) wherever the engine takes them off the decoded count
+  (`Engine::position`, `frame_of_the_ring`), so the seek bar, MPRIS's `Position`, the lyrics' lit line
+  and a kept place all read where in the song it is (`a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch`).
+  `HeardAt::speed` carries `speed_heard` so `frame_at` advances at rate times speed; a zone handed a
+  song at another speed than the zone giving it steps in at once rather than nudging, and
+  `keep_in_step` reads how far behind it is at its own speed. **Wall time stays wall time**: the sleep
+  timer's `After` counts the clock, not the song; `Listening` counts the media frames the position
+  advanced, so a song heard whole at 2× is credited its whole length and `COUNTS_AS_HEARD` and
+  `A_SEEK` are song time.
+- **A speed is held at 1× where it cannot be heard as chosen, and the hold is published.**
+  `EngineConfig::speed_held` makes `speed_in_force` normal: set while an audition runs (a blind
+  test compares like with like) and while a `Seat` exists (`Command::HoldTheSpeed`, sent by
+  `Seat::on` and its `Drop`, kept as the engine's `held_by_a_party`; `hold_the_speed` joins the
+  two), since a party's clock is the host's song time at 1×. A DoP stream reaches the device
+  untouched (`untouched` plans no speed). A fed rate past what a `SampleRate` holds plans none.
+  `PlayerState::speed` is a `SpeedState`: `chosen` (kept and restored), `heard` (what the stream the graph holds plays), `held`
+  (a speed would not be heard now: held by the config or a DoP stream, or a chosen one the plan
+  refused), which the window draws as an unavailable control and the palette offers no step under
+  (`a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_back`,
+  `a_held_speed_or_a_stream_that_must_reach_the_device_untouched_plays_at_its_own_speed`).
+  The `bit-perfect` key is not a hold: it prefers the file's rate, every zone has it on by default,
+  and a speed the listener chose is a conversion they asked for, as an equaliser is.
 - **Resampler levels: Low latency, Balanced, High (the default), Very high; the last three a block at a time, below.** `Quality::params` is the
   whole difference of the filter (printed on hover in the settings pane, hence `SincParams` re-exported by
   `resonate-engine`); `QualityArg` still reads a settings file's `fast` as `low-latency`, and each phone's store its own old spelling. **Phase is its own setting** (`FilterPhase` `Linear`/`Intermediate`/`Minimum`,
@@ -1482,6 +1734,20 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   positions are unknown (`ChannelLayout::Discrete` either side): channel *i* to output *i* mod the output count at the one gain
   `1 / ceil(inputs / outputs)` (`in_turn`). Each row sums to at most one gain: no downmix clips a
   full-scale source.
+  **The listener may fold before the device is asked** (`channels`: `ChannelFold`'s `Source`,
+  `Stereo` or `Mono`, `EngineConfig::channel_fold`, a setup's to keep per output, `eq.md`). `Source`, the
+  default, is the behaviour above. A fold narrows only a source wider than it (`ChannelFold::folds`):
+  `plan_output` asks `best_spec_for` with the folded layout in place of the source's, so the plan
+  still names only what the sink advertised, and `plan_for` remixes through it
+  (a `Remixing` naming the layout `folded` through, `Remix::through`, the product of the two matrices, so it never
+  clips either). A sink taking the folded layout gets the plain matrix; one offering only wider
+  layouts gets the fold placed by position (a pair in its fronts; mono in its centre, or at -3 dB
+  into a pair where it has none), every other channel silent (`a_stereo_fold_on_a_sink_offering_only_surround_plays_the_pair_into_its_fronts`,
+  `a_folding_plan_names_only_a_spec_the_sink_advertised`). A fold that narrows holds DoP off
+  (`dop_survives`). `Command::SetChannelFold` is `Within::EveryZone` and rebinds through
+  `rebind_where_the_plan_moves(ReadBy::PlanAlone)`, which reopens where the stream's layout moves
+  (`a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back`); `explain` names the
+  layout folded through (`5.1 -> stereo -> 5.1`).
   **No decoded stream carries downmix coefficients a reader could take**, so the matrix never
   reads one: FLAC, ALAC, WAVE, AIFF, CAF, DSF and DSDIFF, WavPack, Monkey's Audio and Matroska name
   a layout and nothing more; Vorbis and Opus family 0 and 1 (Vorbis order, a mapping table, no
@@ -1498,8 +1764,8 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `Off`/`Repair`/`Extend`, `restore-lossy`; `LossySources` settings group has the `EXPERIMENTAL`
   badge). `Restore` is pushed after remix, before the resampler, at the source rate where the encoder
   cut. `Decoded` carries the source's `Tuning` (engine `tuning_of` names the lossy codecs, not
-  `is_lossless`, which calls `Unknown` lossy too) and the lowpass wall, off `TrackHints`, else found
-  as the music plays. Lossless sources never get it; one that does makes the plan `Converted`.
+  `is_lossless`, which calls `Unknown` lossy too), the lowpass wall, off `TrackHints`, else found
+  as the music plays, and the encoder's declared lowpass (`declared_lowpass`, below). Lossless sources never get it; one that does makes the plan `Converted`.
   **Repair** lifts the droop under the wall, fills holes with noise; **Extend** also rebuilds the
   wall to 97 % of Nyquist, never louder than 3 dB under its source. The reshaping runs on a
   1 024-frame window (at 48 kHz) a quarter hop apart. **Holes are found a hop at a time, not a
@@ -1507,9 +1773,21 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   last `HOLE_MEMORY_SLICES` slices per bin; a run of `HOLE_RUN_HZ` or wider, `deeper_than_db` under
   that median bin by bin and `A_RUN_DEEPER_THAN_ITS_BINS_DB` more summed, within
   `HOLES_WITHIN_DB_OF_THE_LOUDEST` of the loudest bin, while the slice as a whole holds, is
-  hollow. The fill is noise at the steady level less `filled_below_db`, synthesised per hollow
+  hollow. **A hollow slice is filled only once its band is heard again:** it stays a
+  `Hole::Candidate`, its marked bins kept with the steady level they were marked against
+  (`hollow_levels`), until the newest slice holds those bins back within `HOLE_RETURNS_WITHIN_DB`
+  (10 dB) of that level (`confirm_holes`); it is then `Fresh`, laid into this window and into the
+  earlier windows' share of the overlap-add buffer (`fill_a_slice`'s `window`), and `Confirmed`.
+  The level is the one marked, never the median read later, since a median sinking after a band
+  ends would read the absence as its return. A candidate that reaches the oldest slice the window
+  holds unheard goes out unfilled, so a note ending, a decay or silence is not filled
+  (`a_band_that_ends_and_never_comes_back_is_not_filled`), and a hole longer than the window
+  (four slices) is filled only in the slices still held when its band returns
+  (`a_band_zeroed_for_longer_than_the_window_is_filled_where_it_comes_back`): filling those alone
+  brought LAME's encodes nearer their originals than leaving the whole hole. The fill is noise at
+  the marked level less `filled_below_db`, synthesised per hollow
   slice and laid only over that slice (the window's own output is untouched), reaching half a
-  slice into a neighbour that is not hollow and crossfading into one that is, so a hole as short as
+  slice into a neighbour that is not filled and crossfading into one that is, so a hole as short as
   two slices (an MP3 granule) is filled where it falls, not smeared across the window. A dropout an
   encoder smeared shallower than the tuning's depth (ffmpeg's AAC around a granule-long gap) is
   left alone. **A hole shorter than two slices (down to an AAC short block, half a slice) is found
@@ -1522,11 +1800,11 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   as a whole holds to `SHORT_HOLES_ONLY_WHILE_THE_WINDOW_HOLDS_DB`. **A candidate is filled only
   once the band is heard again:** the window starting where the candidate's ends, read a hop
   later, must have the marked bins back within `SHORT_HOLE_RETURNS_WITHIN_DB` of the steady level
-  (`Short::Candidate` becomes `Fresh`, else `Clear`), which rules out a note ending, a decay or
+  (`Hole::Candidate` becomes `Fresh`, else `Clear`), which rules out a note ending, a decay or
   silence, none of which returns. The fill is a sine-windowed noise cell of the window's length laid into the output as
   the slice fill is; a freshly confirmed cell is also laid into the three earlier windows' share
-  of the overlap-add buffer, so it is not a hop short, and a cell in a slice that already holds
-  a slice-level hole is skipped. Neither reader fills steady material, white noise or a strike
+  of the overlap-add buffer, so it is not a hop short, and a cell in a slice the slice reader has
+  marked (a candidate or a fill) is skipped. Neither reader fills steady material, white noise or a strike
   (`steady_material_is_left_exactly_as_it_came`,
   `silence_and_a_strike_one_short_block_long_are_not_taken_for_holes`).
   **An unstudied track is extended from its first quarter second:** the long-term
@@ -1573,6 +1851,118 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   Vorbis encodes through it at several bitrates each, built from synthetic music (notes,
   strikes), and a transient-rich AAC encode at 32 kbit/s whose short-block holes it must fill;
   it skips without ffmpeg.
+  **Real music holds the thresholds:** `corpus::real_music_is_restored_where_its_encoder_cut_and_nowhere_else`
+  reads the folder `RESONATE_DSP_RESTORATION_CORPUS` names (written by `dsp-lab`'s
+  `restoration_corpus.py`, `build.md`; unset, it skips, and no corpus audio is committed). Each
+  encode is decoded by ffmpeg at its own rate (LAME takes 96 kbit/s to 32 kHz), aligned to its
+  original by cross-correlation and run through `Extend`. The encoder's cut is where the encode
+  falls 20 dB under the original up to the original's last audible band; a hole is a 128-frame,
+  1 kHz cell 20 dB under the encode's own median over about 0.2 s where the original held to its
+  own. It prints a table per encoder and setting and holds what the corpus showed: every row
+  kept whole, every setting brought nearer its originals in log-spectral distance, a wall found in
+  three quarters of the encodes where the setting cut under most of the corpus's music, within
+  300 Hz of the cut in the median and its extension under the original, no more than a tenth of
+  a setting's fills within 10 dB of a band it kept, and a lossless original read as lossy rarely
+  given a wall or a fill (the median original no more than 800 cells a minute); both tables are
+  printed before anything is asserted. Measured on 26 excerpts across genres, each at 19
+  settings (LAME CBR 96 to 320 and V0, V2, V5; ffmpeg's AAC 64 to 256 kbit/s; FAAC at 64, 128 and
+  its default; libvorbis q0, q3, q6, q9): where the encoder cut below the music's top, the wall
+  is found in 86 to 96 % of the encodes, within 130 Hz in the median, and the extension sits 7
+  to 17 dB under what the original held there. **Two thresholds moved for it.** The cliff a wall
+  needs (`WALL_DB`) is 27 dB: ffmpeg's AAC at 64 and 96 kbit/s codes the kilohertz under its cut
+  only in part and leaves a floor some 50 dB under the original past it, so at 30 dB its wall
+  took a median 4.8 s to be found, and three of 26 never were
+  (`a_wall_less_than_thirty_decibels_over_the_encoder_floor_is_found_within_a_second`); a
+  lossless original then shows a wall of its own in 3 of 26 rather than 2. AAC's lowest
+  plausible wall is 11 kHz, as MP3's: FAAC at 64 kbit/s cuts at 11.8 kHz, so it was found in 2 of
+  22 encodes (`a_wall_an_aac_encoder_set_under_thirteen_kilohertz_is_found`). **The rest were
+  confirmed.** The follower (eight looks, half a second of memory, 300 Hz) moved 41 times in 494
+  encodes whose lowpass never moves, 31 of them toward the cut; four or twelve looks, a second of
+  memory or 500 Hz left the time a wall is held off the cut as it was, adding moves away or
+  removing moves toward. The short-hole reader's thresholds, each moved alone (a run of 600 or
+  1 500 Hz, 30 or 50 dB of the loudest, the window holding to 6 or 18 dB, a return within 6 or
+  14 dB, a hole 6 dB deeper or 4 shallower), traded the holes it fills against what it fills in a
+  lossless original in proportion or lost both: alone it fills 28 to 37 % of the AAC encoders'
+  holes and a tenth of LAME's (granule-long, the slice reader's), and 20 to 190 cells a minute
+  of a lossless original. **The slice reader's return was measured on 25 excerpts** (the twelve
+  above and thirteen more): it took the fills of a lossless original from 6 606, 6 290 and 10 523
+  a minute (read as MP3, AAC, Vorbis) to 3 181, 2 374 and 4 894, the median original's from 906,
+  279 and 1 491 to 384, 36 and 687, and fills within 10 dB of a band the encoder kept from 1.5 to
+  27 % of a setting's fills to 1.4 to 19 %; the holes filled rose for ffmpeg's AAC (31 to 42 %
+  before, 33 to 44 % after) and fell 1 to 3 points for FAAC, 2 to 6 for libvorbis and 6 to 12 for
+  LAME (its holes outlast the window most). The table's *fills where kept* hardly moves and is not the
+  measure of a false fill: a fill reaches half a slice past its hole and a hole narrower than the
+  1 kHz cell is not counted as one, so a fill around a true hole reads as kept; a lossless
+  original's fills and the loud ones over a kept band are what the test holds
+  (`LOSSLESS_FILLS_A_MINUTE_IN_MOST_AT_MOST`, `FILLED_LOUDLY_WHERE_KEPT_AT_MOST`, both failed
+  before the return). **One excerpt of gated noise bursts holds most of what is left:** its noise
+  dips 20 to 28 dB in a 1 kHz band for one to three slices and comes back, as a codec's hole
+  does; on its own it takes every setting's encode further from its original, enough to take
+  libvorbis q9's sum below nothing on the 25 (FAAC's default and q9 before the return). **A
+  wall well under the encoder's declared lowpass is the master's own and left alone.** Four
+  excerpts are mastered with a lowpass of their own (at 17.1, 17.6 and 20.1 kHz, each a wall in
+  the lossless original too, and one at 16.7 kHz into a noise floor 30 dB down that an encoder's
+  partial coding deepens past `WALL_DB`); an encoder whose own lowpass lies above shows the same
+  cliff, and in the stage's running spectrum the two are one cliff to a flat floor, so nothing
+  the stage hears tells them apart. The encoder says where it cut: the codec reads it as
+  `MediaInfo::declared_lowpass` (`declared.rs`'s `encoders_lowpass`, through core's `Encoder`,
+  since the DSP corpus test may not reach the codec), `Decoded` carries it and `RestoreConfig`'s
+  `declared` hands it to the stage beside the studied wall; nothing stores it. It is read only
+  where the encoder is named, never guessed: **LAME** writes its lowpass in its tag (the byte after
+  the revision, in hundreds of hertz, `mpa.rs`'s `lame_tag`; ffmpeg's `libmp3lame` writes 0, which
+  names none). **ffmpeg's AAC** is named by the muxer's `Lavf` in the MP4's tool tag and its
+  average bitrate in the `esds` descriptor (`boxes.rs`' `average_bitrate`): releases 57.25 to
+  63.1 (ffmpeg 3.0 to 9.0, `TWO_LOOP_RELEASES`) cut at AAC_CUTOFF_FROM_BITRATE of the bits a
+  channel (the coder's own is 15 % wider, the psychoacoustic model's is taken as the lower), and
+  63.16 to 63.21 (9.1 on, up to master's current minor, `NOISE_TO_MASK_LADDER`) at the NMR coder's
+  bandwidth ladder (14 to 22 kHz from 24 to 192 kbit/s a channel, the formula 15 % wider under it,
+  never under 8 kHz); the development snapshots between, and anything later, use other ladders and
+  are left unnamed. **FAAC** is named by `FAAC` and its version in the MP4's tool tag and its
+  `esds` average bitrate (`FaacLadder`): 1.29.9 to 1.40 (`Ratio`: 0.42 of rate times bits a channel
+  over 50 kbit/s, capped at 18 kHz), 1.50 to 2.1 (`Piecewise`: 4 to 20 kHz across 0 to 128 kbit/s a
+  channel) and 2.2 (`Ceiling`: 9.25 to 18.75 kHz across 8 to 48 kbit/s a channel), clamped to 100 Hz
+  and Nyquist; VBR runs at or above each ladder's ABR cut and FAAC snaps upward to scalefactor band
+  edges, so the ABR formula never overstates the encoder's wall, while releases before 1.29.9 or
+  past 2.2 name none. **libvorbis** is named by its vendor string (`Xiph.Org libVorbis I ` dated
+  from 1.1's 20040629, when setup_44.h's rate mapping and psych_44.h's
+  lowpass table took the values used since) or ffmpeg's ENCODER tag naming it
+  (`ogg.rs`' `vorbis_vendor`); the nominal bitrate a channel is interpolated along those rates to
+  the lowpass, stereo at 40 to 50 kHz only, the one template measured, a q6 or higher reading
+  past 20 kHz to Nyquist. **libopus** is named by its `OpusTags` vendor string (`libopus 1.x`,
+  `ogg.rs`' `opus_comment`, whose `audio_from` skips continued header pages so cover art never
+  inflates the rate) or ffmpeg's ENCODER tag naming `libopus`, with the average bitrate of the Ogg
+  audio pages (`opus_average_bitrate`), for mono and stereo only (`LibopusLadder`): 1.0 (`OneZero`),
+  1.1 (`OneOne`), 1.2 (`OneTwo`) and 1.3 to 1.6 (`OneThree`, and ffmpeg's `libopus`), stepping
+  between Opus's fixed 48 kHz bands (NB 4 kHz, MB 6, WB 8, SWB 12, FB 20 kHz); releases outside
+  1.0 to 1.6, multichannel streams and ffmpeg's own `opus` encoder name none. Apple's AAC or
+  anything else names none. **A wall found
+  `AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ` (1 kHz) or more under the declared lowpass is
+  the master's** (`is_the_masters_own_lowpass`): it is kept as `masters_top`, which bounds the
+  hole readers as a wall would (`top_of_the_music`), so nothing over the master's top is read as
+  a hole or rebuilt, and it still locks the look so the follower reads on; the follower never
+  moves to one, and a studied wall that is one is not taken. LAME's real walls sit up to 893 Hz
+  under its declared lowpass (128 kbit/s), the masters 1 156 Hz or more. **MPEG-1 Layer III's
+  last band carries no scale factor** and LAME drops it frame by frame, so a wall within
+  `AN_UNSCALED_BANDS_WALL_WITHIN_HZ` of where it begins (`MPEG_ONE_UNSCALED_BAND_FROM_LINE`:
+  line 418 of 576 at 44.1 kHz, about 16 kHz) is the encoder's under any declared lowpass
+  (`a_wall_well_under_the_encoders_declared_lowpass_is_the_masters_and_left_alone`,
+  `a_wall_at_the_encoders_declared_lowpass_is_still_found`,
+  `an_mp3_wall_where_the_unscaled_band_begins_is_the_encoders_under_any_lowpass`,
+  `a_studied_wall_well_under_the_declared_lowpass_is_not_taken`). On the 26 excerpts and 475
+  encodes (LAME 4.0, ffmpeg 9.1, FAAC 2.1.0) the walls and extensions where
+  the encoder kept the top went: LAME V0 from 1 found where cut and 3 where kept, its extension
+  12.8 dB over the original, to none; libvorbis q6 from 3 and 6 to none, q9 from 3 and 2 to none
+  (its sum over the corpus from 965 dB a minute further from the originals to 152 nearer);
+  ffmpeg's AAC at 256 kbit/s from an extension 25.7 dB over to 12.0, one wall where kept rather
+  than two. The cut settings kept their walls within 65 Hz in the median; LAME's 192 kbit/s
+  finds 19 of 24 rather than 22, 320 kbit/s 19 of 23 rather than 21, V2 20 of 23 rather than 22
+  and V5 22 of 24 rather than 23, and each lost wall at 192 kbit/s is a master's (at 17.2 to
+  17.4 kHz under a declared 18.6, its extension up to 24 dB over the original), so the table's
+  *nearer* and *loud where kept* for those settings, measured under the lower of the wall found
+  and the cut, now take in bands the stage used to cut away. Still left: libvorbis and LAME's
+  VBR cut far under their declared lowpass on some songs (V5 at 13.8 kHz under 17, q6 at 18.9 and
+  19.1 kHz under 22), walls now taken for a master's and left unrestored, and a master within
+  1 kHz of the encoder's lowpass (one at 20.06 kHz under LAME's 320 kbit/s 20.5) is still found.
 - **A `Chain` carries a channel width per stage** (`Remix` changes frame width mid-chain). **One
   flush drains a chain; a flush with less room is refused:** `Chain::max_flush_frames` sums what
   every stage can still hand on and `Chain::flush` answers `Error::OutputTooSmall` for a shorter
@@ -1596,7 +1986,8 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   would matter** (`true-peak` on, non-DoP sample-packed source, gain in force has no peak and asks
   for a boost or source is float, and the row is a file that seeks and that its provider keeps on this device (`MediaProvider::kept_on_this_device`, asked through `Sources::kept_on_this_device`: local files, the vault and the phones' granted documents, `a_document_kept_on_this_device_is_measured_though_it_names_no_path`): a song played in place from
   a service is never opened a second time for it, a live stream never at all, so the guard alone holds
-  its peak, `a_track_played_in_place_from_a_service_is_opened_once_and_its_peak_left_to_the_guard`): `measure::Measuring` decodes the row whole on a `resonate-peak`
+  its peak, `a_track_played_in_place_from_a_service_is_opened_once_and_its_peak_left_to_the_guard`;
+  a song streamed at a listening party is studied by its seat once whole instead, `party.md`): `measure::Measuring` decodes the row whole on a `resonate-peak`
   thread through a `TruePeakMeter`. `Track::peak` is a `Peak` (`Unasked`, `Measuring`,
   `Unmeasurable`) so a row that will not decode to its end is not decoded again per settings change.
   **A peak measured is kept**: the `resonate-peak` thread hands it to `Sources::measured`, which tells
@@ -1956,6 +2347,24 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `equaliser_changes_asked_for_faster_than_the_graph_reaches_them_end_on_the_last`), or a row's
   announcement (`a_run_of_rows_each_shorter_than_the_ring_plays_on_without_a_gap_each_announced_as_the_graph_reaches_it`
   stops pulling at each boundary it has passed until that row is announced).
+- **A test comparing the published position with what the graph played reads a state published
+  after its pull** (`published_after_asking`: a setting the engine already holds, asked for and
+  answered, which the engine answers only after the turn that took it has published). The position
+  is as fresh as the engine's last turn, and a parked engine thread on a loaded machine has woken
+  60 to 200 ms past its 16 ms budget, so a line read lit off a state from before that sleep lit
+  3000 to 6000 device frames late though the position was right when published
+  (`a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch` and its
+  normal-speed sibling pull, ask, then look). A window or a phone carries a position forward from
+  its stamp between publishes, so the delay is the test's alone.
+- **A seam found on a ramp is a fall the dither cannot make.** `seams_crossed` reads a downward
+  crossing of the loop's middle as a seam only where it falls by more than
+  `DITHER_STEPS_THE_RAMP_BACK_BY_AT_MOST` (8 frames of the ramp in one frame): at half the speed a
+  frame of the 24-bit ramp rises 8 steps, and the noise-shaped dither moves a sample by up to about
+  40, so about one frame in twenty steps back, and where one did so astride the middle as the
+  passage rose through it the pass read split in two
+  (`a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam`,
+  about one run in a hundred, always at the ramp's own crossing, never a frame lost). The seam's
+  blend falls about 45 frames of the ramp a frame.
 - **A listening test's switches are anchored on frames fixed in the music, not on a count of
   pulls or a pause.** The audition's own rebind fades the old stream out and opens another after a
   gap the engine's scheduling sets, so the restoration, resampler and dither tests

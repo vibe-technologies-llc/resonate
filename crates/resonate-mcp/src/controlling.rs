@@ -106,6 +106,7 @@ impl OnTheBus {
                 Err(Error::Mpris(_)) => {
                     self.session.take();
                 }
+
                 reached => return reached,
             }
         }

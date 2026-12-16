@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import org.resonate.android.Bidi
 import org.resonate.android.DownloadPlan
 import org.resonate.android.MusicDocuments
 import org.resonate.android.MusicFolder
@@ -173,9 +174,11 @@ fun downloadFolders(folders: List<MusicFolder>): List<MusicFolder> =
     folders.filter { it.readable && it.writable && it.uri != MusicDocuments.downloads }
 
 fun megabytes(words: Words, bytes: ULong): String =
-    words.string(
-        R.string.search_megabytes,
-        String.format(Locale.ROOT, "%.1f", bytes.toDouble() / 1_048_576),
+    Bidi.leftToRight(
+        words.string(
+            R.string.unit_megabytes,
+            String.format(Locale.ROOT, "%.1f", bytes.toDouble() / 1_048_576),
+        )
     )
 
 @Composable

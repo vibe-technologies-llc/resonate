@@ -46,6 +46,7 @@ impl Online {
                 }
                 account.pages()
             }
+
             None => Host::Spotify.base(),
         };
 
@@ -54,6 +55,14 @@ impl Online {
 
     pub fn client(&self) -> &Arc<Client> {
         &self.client
+    }
+
+    pub fn thumbnail(
+        &self,
+        release: Option<&Mbid>,
+        group: Option<&Mbid>,
+    ) -> resonate_library::Result<Option<CoverArt>> {
+        Ok(coverart::thumbnail(&self.client, release, group)?)
     }
 }
 
@@ -177,17 +186,21 @@ impl Reference for Online {
     ) -> resonate_library::Result<Option<LinkedPlaylist>> {
         match link {
             PlaylistLink::Deezer(playlist) => Ok(deezer::playlist_named(&self.client, *playlist)?),
+
             PlaylistLink::ListenBrainz(playlist) => {
                 Ok(listenbrainz::playlist_named(&self.client, playlist)?)
             }
+
             PlaylistLink::Spotify(playlist) => self.spotify_playlist(playlist),
             PlaylistLink::SpotifyLiked => match &self.spotify {
                 Some(account) => Ok(account.liked(&self.client)?),
                 None => Ok(None),
             },
+
             PlaylistLink::AppleMusic { storefront, id } => {
                 Ok(apple::playlist_named(&self.client, storefront, id)?)
             }
+
             PlaylistLink::Youtube(list) => Ok(youtube::playlist_named(&self.client, list)?),
             PlaylistLink::Tidal(playlist) => Ok(tidal::playlist_named(&self.client, playlist)?),
         }
@@ -223,6 +236,7 @@ impl Reference for Online {
             let Some(scaled) = walk.tried(wikidata::pictured(&self.client, url))? else {
                 continue;
             };
+
             if let Some(held) = walk.tried(commons::fetch(&self.client, &scaled))? {
                 return Ok(Some(held));
             }
@@ -232,6 +246,7 @@ impl Reference for Online {
             let Some(scaled) = walk.tried(wikipedia::pictured(&self.client, url))? else {
                 continue;
             };
+
             if let Some(held) = walk.tried(commons::fetch(&self.client, &scaled))? {
                 return Ok(Some(held));
             }
@@ -263,6 +278,18 @@ impl Reference for Online {
 
         Ok(walk.ended()?)
     }
+
+    fn artist_biography(&self, links: &[Link]) -> resonate_library::Result<Option<String>> {
+        let mut walk = Walk::default();
+
+        for url in resonate_library::wikipedia_urls(links) {
+            if let Some(held) = walk.tried(wikipedia::summary(&self.client, url))? {
+                return Ok(Some(held));
+            }
+        }
+
+        Ok(walk.ended()?)
+    }
 }
 
 #[derive(Default)]
@@ -275,6 +302,7 @@ impl Walk {
         match passed_over_when_refused(answered) {
             Ok(held) => Ok(held),
             Err(unreachable @ Error::Unreachable { .. }) => Err(unreachable),
+
             Err(failed) => {
                 tracing::debug!(%failed, "a portrait source failed; the next is tried");
                 self.first_failure.get_or_insert(failed);

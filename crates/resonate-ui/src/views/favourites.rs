@@ -180,6 +180,7 @@ impl RootView {
                 cx,
             ));
         }
+
         if held.albums > 0 {
             stacked = stacked.child(self.album_shelf(
                 "favourite-albums",

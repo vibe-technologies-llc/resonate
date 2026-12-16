@@ -53,6 +53,44 @@ Intents metadata, so Siri and Shortcuts would not see the app's intents. A free 
 lasts seven days; the device must trust the developer in Settings › General › VPN & Device
 Management the first time. Logs: `idevicesyslog | grep -i resonate` (libimobiledevice).
 
+## A lab scene
+
+A debug build opens one of the lab's scenes (`empty`, `huge-library`, `long-titles`, `hebrew-rtl`,
+`playing-with-lyrics`, `offline`, `errors`, `party-guest`; `lab.md`) in place of the phone's own
+library, from a launch argument (`ios.md`'s *Lab scenes*):
+
+```bash
+python3 ios/install.py --lab hebrew-rtl
+```
+
+builds the native library with the scenes (`build-native.py --lab`), the app in debug, installs it and
+launches it on the scene. Another scene needs no rebuild and no reinstall:
+
+```bash
+xtool launch org.resonate.ios -- -lab offline
+```
+
+The `--` matters: without it xtool's own parser refuses `-lab`. Swipe the app away first if it is
+already open (whether `xtool launch` ends a running copy is not yet seen). By hand the build is
+`python3 ios/build-native.py --lab`, then the usual `xtool dev build`, `app-intents.py` and `xtool
+install`. A release refuses `--lab`, and a release app ignores the argument. A scene that cannot be
+staged opens the ordinary library and says why in the log: `idevicesyslog | grep -i lab`. A staged
+library scans none of the phone's folders and starts no sync, so the phone's own songs stay out of
+the scene, but the app's look and stored playback preferences are the phone's.
+
+Capture it with `idevicescreenshot` (libimobiledevice; installed here, 1.4.0):
+
+```bash
+idevicescreenshot hebrew-rtl.png
+```
+
+It needs the developer disk image mounted (the screenshot service lives on it) and Developer Mode on
+(Settings › Privacy & Security). On iOS 17 and later the image is the personalised one:
+`ideviceimagemounter list` shows whether it is mounted, and `ideviceimagemounter mount DIR` mounts it
+from a directory holding `Image.dmg`, `BuildManifest.plist` and `Firmware/` (Xcode's
+`CoreDeviceDDIs` carries it). A mounted image lasts until the phone restarts. Not tried on a device
+yet: say what worked when it first is.
+
 ## Putting music on it
 
 Drop files into Files › On My iPhone › Resonate, or choose a folder from the app (Songs or Library,

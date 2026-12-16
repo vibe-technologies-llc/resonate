@@ -108,7 +108,11 @@ demand and never announced. Ids:
   queue is forgotten.
 - **A method does what the spec says, including nothing.** `SetPosition` before start, past end or
   for another track: ignored. `Seek`/`SetPosition` where `CanSeek` is false: ignored. `Seek` past
-  end = `Next`. Offsets via `unsigned_abs`. `SetRate(0.0)` pauses. `Next`/`Previous` do nothing
+  end = `Next`. Offsets via `unsigned_abs`. Setting `Rate` to 0 pauses; any other rate is the zone's
+  speed (`Speed::from_rate`, to the hundredth, `Command::SetSpeed`), refused as `InvalidArgs` outside
+  `MinimumRate` 0.5 and `MaximumRate` 2.0. `Rate` reads `SpeedState::heard`, 1 while a party or a DoP
+  stream holds the speed, and is announced when it moves, so a client extrapolating the media-time
+  `Position` at `Rate` stays right (`the_rate_is_the_zones_speed_read_and_set_between_half_and_twice`). `Next`/`Previous` do nothing
   where `CanGoNext`/`CanGoPrevious` say false (`service::can_go_next`, `can_go_previous`: one
   arithmetic for property and method) (`next_and_previous_do_nothing_where_the_bus_was_told_they_could_not`).
 - **`Seeked` is the engine's seek count, not a jump read from the position.** `PlayerState::seeks`
@@ -163,9 +167,13 @@ subscribes to `NameLost` *before* claiming; a thread of its own reads it. On los
 claims `org.mpris.MediaPlayer2.resonate.instance<pid>` (then `instance<pid>-<n>`, up to `INSTANCES`
 = 16, else `Error::NameTaken`), as `claim` does for a name taken before start. `Claimed` is the cell
 the poll, the name watch and `Mpris` share: the name held (`Mpris::name`) and the connection holding
-it (`Mpris::unique_name`, `None` while the player is off the bus). `Mpris::shutdown`: stop flag, join poll thread,
-`ReleaseName`, close connection (so the release's `NameLost` reads as teardown), remove the cover
-folder; idempotent (`Drop` reruns it). `crates/resonate-mpris/tests/name.rs` is its own test binary:
+it (`Mpris::unique_name`, `None` while the player is off the bus). `Mpris::shutdown` sets the stop
+flag and rings the poll's `Nudge` before joining it. The poll checks the flag again after waking,
+so closing an idle player skips the rest of the one-second wait and any new publish. Shutdown
+then sends `ReleaseName`, closes the connection (so the release's `NameLost` reads as teardown),
+and removes the cover folder. `Drop` can run the same teardown again.
+`shutting_down_an_idle_bus_player_wakes_its_poll_and_releases_its_name` checks the resting poll
+and bus release. `crates/resonate-mpris/tests/name.rs` is its own test binary:
 instance names are keyed by pid and each process has its own `INSTANCES` pool.
 
 **Every zone is a player of its own on the bus, under a name its number keeps.** The window's first
@@ -296,7 +304,10 @@ and its zone's id and sends every command through `Zones::send` (`audio.md`).
   `Mpris::teller` hands out a `Teller`, a bounded (4) channel of `Told` the poll drains to the
   desktop thread as `Errand::Tell`, weighed by the same `Telling::of`, raised under its own
   `replaces_id` with no transport buttons. The window never sees the bus: `listen::in_the_window`
-  (binary) builds `resonate_ui::Listens` with a `tell` closure over the `Teller`.
+  (binary) builds `resonate_ui::Listens` with a `tell` closure over the `Teller`. New releases
+  found by the window's look go the same way (`new_releases::told_in_the_window` builds the
+  `Consulted`'s `TellsOfNew`): one notice per look, naming the artist where one artist's releases
+  are all it found, else the count, with the first few titles as its body.
 
 ## Headsets
 

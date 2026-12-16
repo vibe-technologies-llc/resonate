@@ -281,6 +281,7 @@ impl BandPeaks {
             loudest: u16::from_le_bytes(*loudest),
             steps: steps.try_into().ok()?,
         };
+
         if peaks.together.loudest == SILENT_PEAK {
             peaks.together = Together::NOTHING;
         }
@@ -310,6 +311,7 @@ impl BandPeaks {
                 loudest: u16::from_le_bytes(*loudest),
                 steps: steps.try_into().ok()?,
             };
+
             if slot.is_silent() {
                 *slot = Moment::SILENT;
             }
@@ -325,6 +327,7 @@ impl BandPeaks {
 
         loudest.copy_from_slice(&self.together.loudest.to_le_bytes());
         steps.copy_from_slice(&self.together.steps);
+
         for (slot, moment) in moments
             .as_chunks_mut::<MOMENT_BYTES>()
             .0
@@ -388,6 +391,7 @@ pub(crate) fn grouped(tiles: &[Heights]) -> BandPeaks {
                 widest = tolerance;
                 best = moments;
             }
+
             None => narrowest = tolerance,
         }
     }
@@ -432,6 +436,7 @@ fn gathered(
             Some((index, raised)) if raised <= tolerance => {
                 moments[index] = louder_of_each(moments[index], *heights);
             }
+
             _ if moments.len() < MOMENTS_KEPT => moments.push(*heights),
             _ => return None,
         }
@@ -489,6 +494,7 @@ mod tests {
         leaves.sort_unstable();
 
         assert_eq!(leaves, (0..BANDS).collect::<Vec<_>>());
+
         for (index, node) in TREE.iter().enumerate() {
             if let Some((lower, upper)) = node.halves {
                 assert!(lower > index && upper > lower);
@@ -589,6 +595,7 @@ mod tests {
             .any(|moment| moment[leaf_of(2)] > 0.5 && moment[leaf_of(25)] > 0.3);
 
         assert!(!both_loud, "{moments:?}");
+
         for tile in &tiles {
             assert!(
                 moments.iter().any(|moment| moment

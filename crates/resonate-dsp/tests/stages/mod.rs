@@ -7,7 +7,7 @@ use resonate_core::{
 use resonate_dsp::{
     Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser, FilterPhase, GainConfig,
     GainStage, Impulse, NoiseShaping, Overs, Processor, Quality, Remix, Resampler, ResamplerConfig,
-    Restoration, Restore, RestoreConfig, TruePeak, Tuning,
+    Restoration, Restore, RestoreConfig, SingAlong, Stretch, TruePeak, Tuning,
 };
 use rustfft::{FftPlanner, num_complex::Complex};
 
@@ -37,6 +37,7 @@ const RESAMPLED_TO: [SampleRate; 4] = [
     SampleRate::HZ_192000,
 ];
 const RESAMPLER_QUALITIES: [Quality; 2] = [Quality::LowLatency, Quality::Balanced];
+const STRETCHED_BY: [(u32, u32); 3] = [(1, 2), (5, 4), (2, 1)];
 const NOISE_LEVEL: f64 = 0.25;
 const CONVOLVED_WITH: [f64; 3] = [1.0, 0.0, 0.1];
 const DITHERED_TO: BitDepth = BitDepth::Bits16;
@@ -46,6 +47,7 @@ pub struct Stage {
     pub name: String,
     pub input: StreamSpec,
     pub rings: bool,
+    pub follows: bool,
     pub build: Box<dyn Fn() -> Box<dyn Processor>>,
 }
 
@@ -75,6 +77,7 @@ where
         name: format!("{name} {} Hz {layout:?}", rate.hz()),
         input: StreamSpec::new(rate, layout, SampleFormat::F32),
         rings: false,
+        follows: true,
         build: Box::new(build),
     }
 }
@@ -155,8 +158,10 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             restoration: Restoration::Off,
             tuning: Tuning::Mp3,
             wall: None,
+            declared: None,
         }))
     }));
+
     for restoration in [Restoration::Repair, Restoration::Extend] {
         for tuning in [Tuning::Mp3, Tuning::Aac, Tuning::Vorbis] {
             stages.push(stage(
@@ -168,11 +173,13 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
                         restoration,
                         tuning,
                         wall: None,
+                        declared: None,
                     }))
                 },
             ));
         }
     }
+
     for quality in RESAMPLER_QUALITIES {
         for to in RESAMPLED_TO.into_iter().filter(|to| *to != rate) {
             stages.push(stage(
@@ -183,6 +190,21 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             ));
         }
     }
+
+    for (times, over) in STRETCHED_BY {
+        let Ok(fed) = SampleRate::new(rate.hz() * times / over) else {
+            continue;
+        };
+
+        stages.push(Stage {
+            name: format!("stretch {times}/{over} {} Hz {layout:?}", rate.hz()),
+            input: StreamSpec::new(fed, layout, SampleFormat::F32),
+            rings: false,
+            follows: false,
+            build: Box::new(move || boxed(Stretch::new(rate))),
+        });
+    }
+
     if layout == ChannelLayout::Stereo {
         for crossfeed in [Crossfeed::Light, Crossfeed::Strong] {
             stages.push(stage(
@@ -192,10 +214,16 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
                 move || boxed(Crossfeeder::new(crossfeed)),
             ));
         }
+
+        stages.push(Stage {
+            follows: false,
+            ..stage("sing-along", rate, layout, || boxed(SingAlong::new()))
+        });
         stages.push(stage("remix to mono", rate, layout, || {
             boxed(Remix::new(ChannelLayout::Stereo, ChannelLayout::Mono))
         }));
     }
+
     if layout != ChannelLayout::Stereo {
         stages.push(stage("remix to stereo", rate, layout, move || {
             boxed(Remix::new(layout, ChannelLayout::Stereo))
@@ -261,6 +289,7 @@ pub fn walled_noise(rate: SampleRate, channels: usize, frames: usize, seed: u64)
                 .collect();
 
             forward.process(&mut bins);
+
             for (index, bin) in bins.iter_mut().enumerate() {
                 let folded = index.min(frames - index);
 
@@ -268,6 +297,7 @@ pub fn walled_noise(rate: SampleRate, channels: usize, frames: usize, seed: u64)
                     *bin = Complex::new(0.0, 0.0);
                 }
             }
+
             inverse.process(&mut bins);
             bins.iter().map(|bin| bin.re / frames as f64).collect()
         })

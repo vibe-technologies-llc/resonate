@@ -22,39 +22,53 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(entry) = TopRun::of(self.library.read(cx)).at(row) {
+            self.press_top_entry(entry, window, cx);
+        }
+    }
+
+    pub(super) fn press_top_entry(
+        &mut self,
+        entry: TopEntry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let library = self.library.read(cx);
-        let Some(entry) = TopRun::of(library).at(row) else {
-            return;
-        };
+
         match entry {
             TopEntry::Artist(at) => {
                 if let Some(artist) = library.artists().get(at).map(|held| held.id) {
                     self.opened(Selection::Artist(artist), cx);
                 }
             }
+
             TopEntry::ArtistFound(at) => {
                 if let Some(found) = library.artists_found().get(at).cloned() {
                     self.open_artist_found(found, cx);
                 }
             }
+
             TopEntry::Song(at) => {
                 if let Some((played, start)) = library.played_from(at) {
                     self.play_the_listing_from(&played, start, window, cx);
                 }
             }
+
             TopEntry::Found(at) => {
                 if let Some(found) = library.found().get(at).cloned() {
-                    let zone = self.zone_acted_on();
+                    let zone = self.zone_acted_on(cx);
 
                     self.library
                         .update(cx, |library, cx| library.fetch_and_play(found, zone, cx));
                 }
             }
+
             TopEntry::Album(at) => {
                 if let Some(album) = library.albums().get(at).map(|held| held.id) {
                     self.opened(Selection::Album(album), cx);
                 }
             }
+
             TopEntry::AlbumFound(at) => {
                 if let Some(group) = library
                     .albums_found()
@@ -85,7 +99,7 @@ impl RootView {
     ) {
         let library = self.library.read(cx).catalog();
         let scopes = albums.into_iter().map(Selection::Album).collect();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         cx.spawn(async move |this, cx| {
             let read = cx
@@ -94,8 +108,9 @@ impl RootView {
                 .await;
             let _ = this.update(cx, |this, cx| match read {
                 Ok(tracks) => {
-                    this.act_on_the_zone(zone, |this| this.landed(&tracks, into, drawn, cx))
+                    this.act_on_the_zone(zone, cx, |this, cx| this.landed(&tracks, into, drawn, cx))
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "a dragged album could not be read");
                     toast::tell(toast::could_not(words::root::read_that_album(), &error), cx);
@@ -117,9 +132,11 @@ impl RootView {
         }
         match into {
             LiftedTo::Queue(at) => self.queue(&listed(tracks), at, cx),
+
             LiftedTo::QueueRow { row, drawn_at } => {
                 self.queue_where_drawn(&listed(tracks), row, drawn_at, cx);
             }
+
             LiftedTo::Playlist(playlist) => {
                 let cuts = tracks.iter().map(Cut::of).collect();
 
@@ -127,6 +144,7 @@ impl RootView {
                     library.add_to_playlist(playlist, cuts, cx)
                 });
             }
+
             LiftedTo::PlaylistAt(playlist, at) => {
                 let cuts = tracks.iter().map(Cut::of).collect();
 
@@ -168,6 +186,7 @@ impl RootView {
 
                 return (rows > 0).then_some((Shift::Listing(Listed::Top), rows));
             }
+
             Some(SearchShows::Songs | SearchShows::Albums | SearchShows::Artists) | None => {}
         }
 
@@ -176,6 +195,7 @@ impl RootView {
                 let rows = self.player.read(cx).queue().len();
                 (rows > 0).then_some((Shift::Queue, rows))
             }
+
             Pane::Playlists => {
                 let library = self.library.read(cx);
                 let Some(opened) = library.opened() else {
@@ -188,21 +208,25 @@ impl RootView {
                 (self.opened_rows(cx).are_reached() && rows > 0)
                     .then_some((Shift::Playlist(opened), rows))
             }
+
             Pane::Tracks => {
                 let rows = self.library.read(cx).listed_rows();
 
                 (rows > 0).then_some((Shift::Listing(Listed::Tracks), rows))
             }
+
             Pane::Artists => {
                 let rows = self.library.read(cx).artists_listed();
 
                 (rows > 0).then_some((Shift::Listing(Listed::Artists), rows))
             }
+
             Pane::Albums => {
                 let rows = self.library.read(cx).albums_listed();
 
                 (rows > 0).then_some((Shift::Listing(Listed::Albums), rows))
             }
+
             Pane::Favourites => {
                 let shelved = Shelved::of(self.library.read(cx));
                 let reached = self.reach(cx).and_then(|reach| match reach.shift {
@@ -214,11 +238,13 @@ impl RootView {
 
                 Some((Shift::Listing(listed), shelved.rows_of(listed)))
             }
+
             Pane::Missing => {
                 let rows = self.missing_rows_shown(cx).len();
 
                 (rows > 0).then_some((Shift::Listing(Listed::Missing), rows))
             }
+
             Pane::Suggestions => {
                 let pane = self.suggestions.read(cx);
                 let offered = pane.offered();
@@ -235,11 +261,13 @@ impl RootView {
 
                 (rows > 0).then_some((Shift::Listing(Listed::Suggested), rows))
             }
+
             Pane::Statistics => {
                 let rows = self.heard_rows(cx);
 
                 (rows > 0).then_some((Shift::Listing(Listed::Heard), rows))
             }
+
             Pane::Party
             | Pane::Server
             | Pane::Lyrics
@@ -278,16 +306,19 @@ impl RootView {
                 .scrolls(cx)
                 .playlist_rows
                 .scroll_to_item(row, ScrollStrategy::Center),
+
             Shift::Listing(Listed::Tracks) => {
                 self.scrolls(cx)
                     .track_rows
                     .scroll_to_item(row, ScrollStrategy::Center);
             }
+
             Shift::Listing(Listed::Albums) => {
                 self.scrolls(cx)
                     .album_rows
                     .scroll_to_item(row / self.grid_columns(), ScrollStrategy::Center);
             }
+
             Shift::Listing(Listed::Artists) => {
                 let at = match self.shows.artists {
                     ArtistsDrawn::List => row,
@@ -298,6 +329,7 @@ impl RootView {
                     .artist_rows
                     .scroll_to_item(at, ScrollStrategy::Center);
             }
+
             Shift::Listing(Listed::Playlists) => {
                 let at = match self.shows.playlists {
                     PlaylistsDrawn::List => row,
@@ -308,26 +340,31 @@ impl RootView {
                     .all_playlist_rows
                     .scroll_to_item(at, ScrollStrategy::Center);
             }
+
             Shift::Listing(Listed::Favourites) => {
                 self.scrolls(cx)
                     .favourite_rows
                     .scroll_to_item(row, ScrollStrategy::Center);
             }
+
             Shift::Listing(Listed::FavouriteArtists | Listed::FavouriteAlbums) => {
                 self.rooms.reached_unseen.set(true);
             }
+
             Shift::Listing(Listed::Missing) => {
                 self.missing
                     .read(cx)
                     .rows()
                     .scroll_to_item(row, ScrollStrategy::Center);
             }
+
             Shift::Listing(Listed::Suggested) => {
                 self.suggestions
                     .read(cx)
                     .rows()
                     .scroll_to_item(row, ScrollStrategy::Center);
             }
+
             Shift::Listing(Listed::Top | Listed::Offered | Listed::Heard) => {
                 self.rooms.reached_unseen.set(true);
             }

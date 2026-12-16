@@ -70,9 +70,11 @@ impl Layout {
             Self::Riff => {
                 rewritten[4..8].copy_from_slice(&u32::try_from(end - 8).ok()?.to_le_bytes());
             }
+
             Self::Aiff => {
                 rewritten[4..8].copy_from_slice(&u32::try_from(end - 8).ok()?.to_be_bytes());
             }
+
             Self::Caf => {}
             Self::Dsdiff => rewritten[4..12].copy_from_slice(&(end - 12).to_be_bytes()),
         }
@@ -102,6 +104,7 @@ impl Layout {
             Self::Aiff => Some(Declared::Bytes(u64::from(u32::from_be_bytes(
                 header[4..8].try_into().ok()?,
             )))),
+
             Self::Caf => {
                 let size = i64::from_be_bytes(header[4..12].try_into().ok()?);
                 match u64::try_from(size) {
@@ -110,6 +113,7 @@ impl Layout {
                     Err(_) => None,
                 }
             }
+
             Self::Dsdiff => Some(Declared::Bytes(u64::from_be_bytes(
                 header[4..12].try_into().ok()?,
             ))),
@@ -139,6 +143,7 @@ pub(crate) fn shed(
 
     stream.seek(SeekFrom::Start(at)).ok()?;
     stream.read_exact(&mut head).ok()?;
+
     if &head[..4] != layout.opening() || !layout.kinds_it_holds(&head) {
         return None;
     }
@@ -181,6 +186,7 @@ pub(crate) fn shed(
                 };
                 header_end.checked_add(padded)?.min(end)
             }
+
             Declared::ToTheEnd => end,
         };
 
@@ -188,8 +194,10 @@ pub(crate) fn shed(
             left_out.push(walked..past);
             shed_within += past - walked;
         }
+
         walked = past;
     }
+
     if walked < end {
         return None;
     }
@@ -197,6 +205,7 @@ pub(crate) fn shed(
     if end < length {
         left_out.push(end..ANYTHING_PAST);
     }
+
     if left_out.is_empty() && at == 0 {
         return None;
     }
@@ -233,9 +242,11 @@ impl<R: Read + Seek> Read for Passing<R> {
             if self.at < range.start {
                 break;
             }
+
             if range.end == ANYTHING_PAST {
                 return Ok(0);
             }
+
             self.at = self.at.max(range.end);
             self.inner.seek(SeekFrom::Start(self.at))?;
             self.next += 1;
@@ -269,6 +280,7 @@ mod tests {
 
         held.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         held.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             held.push(0);
         }
@@ -280,6 +292,7 @@ mod tests {
 
         held.extend_from_slice(&(payload.len() as u32).to_be_bytes());
         held.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             held.push(0);
         }
@@ -299,6 +312,7 @@ mod tests {
 
         held.extend_from_slice(&(payload.len() as u64).to_be_bytes());
         held.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             held.push(0);
         }

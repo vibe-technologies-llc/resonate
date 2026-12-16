@@ -129,9 +129,9 @@ impl Service {
 
     fn song_of(&self, song: Song) -> ServedSong {
         ServedSong {
+            artist: song.artist_line(),
             uri: self.uri_of(Named::Song(song.id)),
             title: song.title,
-            artist: song.artist,
             album: song.album,
             track: song.track,
             duration_ms: song
@@ -297,21 +297,26 @@ impl Served {
         self.named(location.source().as_str())
     }
 
+    fn same_services(held: &[Service], planned: &[(DownloadAccount, Reachable)]) -> bool {
+        held.len() == planned.len()
+            && held
+                .iter()
+                .zip(planned)
+                .all(|(service, (_, reachable))| service.reachable == *reachable)
+    }
+
     fn given(
         &self,
         planned: Vec<(DownloadAccount, Reachable)>,
         made: impl Fn(&Reachable) -> Option<Arc<dyn PlaysInPlace>>,
     ) {
+        if Self::same_services(&self.slot.read(), &planned) {
+            return;
+        }
+
         let mut held = self.slot.write();
 
-        let standing: Vec<&Reachable> = held.iter().map(|service| &service.reachable).collect();
-
-        if standing
-            == planned
-                .iter()
-                .map(|(_, reachable)| reachable)
-                .collect::<Vec<_>>()
-        {
+        if Self::same_services(&held, &planned) {
             return;
         }
 
@@ -332,6 +337,7 @@ impl Served {
                 plays,
             });
         }
+
         *held = services;
         mem::take(&mut *self.leaving.lock()).raise();
         self.known.lock().clear();
@@ -341,6 +347,7 @@ impl Served {
 
     pub(crate) fn remember_explore_songs(&self, songs: &[crate::explore::ExploreSong]) {
         let mut held = self.explored_songs.lock();
+
         for song in songs {
             if let Some(location) = MediaLocation::from_uri(&song.song.uri) {
                 held.insert(location, song.clone());
@@ -356,6 +363,7 @@ impl Served {
     fn remember(&self, songs: &mut [ServedSong]) {
         let marked = self.marked.lock();
         let mut known = self.known.lock();
+
         for song in songs {
             let Some(location) = MediaLocation::from_uri(&song.uri) else {
                 continue;
@@ -364,6 +372,7 @@ impl Served {
             if let (Some(favourite), Some(mark)) = (&mut song.favourite, marked.get(&location)) {
                 *favourite = *mark;
             }
+
             known.insert(location, song.clone());
         }
     }
@@ -372,6 +381,7 @@ impl Served {
         if let Some(song) = self.known.lock().get_mut(&location) {
             song.favourite = Some(favoured);
         }
+
         self.marked.lock().insert(location, favoured);
     }
 
@@ -709,6 +719,7 @@ impl MobilePlayer {
             if items.is_empty() {
                 return Ok(None);
             }
+
             if queued.rows.is_empty() {
                 return Ok(Some(Command::Resume(paused(items, 0))));
             }
@@ -751,6 +762,7 @@ impl MobilePlayer {
             if items.is_empty() {
                 return Ok(None);
             }
+
             if queued.rows.is_empty() {
                 return Ok(Some(Command::Resume(paused(items, 0))));
             }
@@ -833,6 +845,7 @@ mod tests {
             match reader.read_line(&mut header) {
                 Ok(0) | Err(_) => return,
                 Ok(_) if header == "\r\n" => break,
+
                 Ok(_) => {
                     if let Some((name, value)) = header.split_once(':')
                         && name.eq_ignore_ascii_case("content-length")
@@ -846,9 +859,11 @@ mod tests {
                 }
             }
         }
+
         if io::copy(&mut (&mut reader).take(body_bytes), &mut io::sink()).is_err() {
             return;
         }
+
         asked_log
             .lock()
             .push(format!("{} {authorization}", asked.trim_end()));
@@ -921,9 +936,11 @@ mod tests {
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 arrived.store(true, Ordering::Release);
+
                 while held.load(Ordering::Acquire) {
                     thread::sleep(LOOKED_AGAIN_AFTER);
                 }
+
                 answered(stream, &log);
             }
         });
@@ -1149,6 +1166,7 @@ mod tests {
             while !arrived.load(Ordering::Acquire) {
                 thread::sleep(LOOKED_AGAIN_AFTER);
             }
+
             harness.player.serve_from(Vec::new());
             held.store(false, Ordering::Release);
             expanding.join().expect("the expansion ran")
@@ -1670,6 +1688,7 @@ mod tests {
                     source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
                     position: frames(position),
                     duration: Some(frames(seconds)),
+                    looped: None,
                 }),
                 queue_position: Some(0),
                 ..PlayerState::default()

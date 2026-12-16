@@ -11,29 +11,44 @@ import org.resonate.android.nativecore.ServedSong
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
 
-class ServerActions(private val resonate: Resonate, private val scope: CoroutineScope) {
-    fun play(uri: String) =
+interface ServedPresses {
+    fun play(uri: String)
+
+    fun shuffle(uri: String)
+
+    fun playNext(uri: String)
+
+    fun addToQueue(uri: String)
+
+    fun playFrom(songs: List<ServedSong>, index: Int)
+
+    fun favour(uri: String, enabled: Boolean, undo: () -> Unit)
+}
+
+class ServerActions(private val resonate: Resonate, private val scope: CoroutineScope) :
+    ServedPresses {
+    override fun play(uri: String) =
         expanded(uri) { uris ->
             resonate.playback.shuffle(false)
             resonate.playback.playServed(uris)
         }
 
-    fun shuffle(uri: String) =
+    override fun shuffle(uri: String) =
         expanded(uri) { uris ->
             resonate.playback.playServed(uris, Random.nextInt(uris.size))
             resonate.playback.shuffle(true)
         }
 
-    fun playNext(uri: String) =
+    override fun playNext(uri: String) =
         expanded(uri) { uris -> resonate.library.request { it.playServedNext(uris) } }
 
-    fun addToQueue(uri: String) =
+    override fun addToQueue(uri: String) =
         expanded(uri) { uris -> resonate.library.request { it.addServedToQueue(uris) } }
 
-    fun playFrom(songs: List<ServedSong>, index: Int) =
+    override fun playFrom(songs: List<ServedSong>, index: Int) =
         resonate.playback.playServed(songs.map { it.uri }, index)
 
-    fun favour(uri: String, enabled: Boolean, undo: () -> Unit) {
+    override fun favour(uri: String, enabled: Boolean, undo: () -> Unit) {
         resonate.attempt(scope) { native ->
             resonate.features.served.bind(native)
             try {

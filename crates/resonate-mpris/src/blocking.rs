@@ -38,6 +38,7 @@ pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
         if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
             return output;
         }
+
         while !unparker.woken.swap(false, Ordering::Acquire) {
             thread::park();
         }

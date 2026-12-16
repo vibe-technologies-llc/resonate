@@ -109,6 +109,7 @@ pub(crate) fn spa_position(layout: ChannelLayout) -> [u32; PLACES_AT_MOST] {
         position[0] = sys::SPA_AUDIO_CHANNEL_MONO;
         return position;
     }
+
     for (slot, place) in position.iter_mut().zip(layout.positions()) {
         *slot = spa_channel(*place);
     }
@@ -190,6 +191,7 @@ impl Offered {
     fn read_as(self, named: impl Iterator<Item = i32>) -> Offering<i32> {
         match self {
             Self::Listed(values) => values,
+
             Self::Spanned(span) => {
                 let mut values: Offering<i32> = iter::once(span.default)
                     .chain(named.filter(|value| span.holds(*value)))
@@ -404,9 +406,11 @@ pub(crate) fn parse_enum_format(value: &Value) -> Option<AdvertisedFormat> {
         match property.key {
             sys::SPA_FORMAT_mediaType => media_type = first_id(&property.value),
             sys::SPA_FORMAT_mediaSubtype => media_subtype = first_id(&property.value),
+
             sys::SPA_FORMAT_AUDIO_format => {
                 advertised.formats = one_of_each(ids(&property.value).into_iter());
             }
+
             sys::SPA_FORMAT_AUDIO_rate => {
                 advertised.rates = offered(&property.value)
                     .map(|choice| choice.read_as(RATES_A_CONTINUUM_IS_READ_AS.into_iter()))
@@ -416,6 +420,7 @@ pub(crate) fn parse_enum_format(value: &Value) -> Option<AdvertisedFormat> {
                     .filter_map(|hz| SampleRate::new(hz).ok())
                     .collect();
             }
+
             sys::SPA_FORMAT_AUDIO_channels => counts = offered(&property.value),
             sys::SPA_FORMAT_AUDIO_position => position = positions(&property.value),
             _ => {}
@@ -444,6 +449,7 @@ fn positions(value: &Value) -> Vec<u32> {
         Value::ValueArray(ValueArray::Id(channels)) => {
             channels.iter().map(|Id(raw)| *raw).collect()
         }
+
         _ => Vec::new(),
     }
 }
@@ -538,6 +544,7 @@ impl Levels {
                         .filter_map(|volume| Gain::new(volume).ok())
                         .reduce(|loudest, volume| if volume > loudest { volume } else { loudest });
                 }
+
                 (sys::SPA_PROP_mute, Value::Bool(muted)) => levels.muted = *muted,
                 _ => {}
             }
@@ -570,19 +577,25 @@ pub(crate) fn parse_route(value: &Value) -> Option<AdvertisedRoute> {
             (sys::SPA_PARAM_ROUTE_direction, value) => direction = first_id(value),
             (sys::SPA_PARAM_ROUTE_index, Value::Int(held)) => index = Some(*held),
             (sys::SPA_PARAM_ROUTE_device, Value::Int(index)) => seat = Some(*index),
+
             (sys::SPA_PARAM_ROUTE_devices, Value::ValueArray(ValueArray::Int(indexes))) => {
                 seats = indexes.clone();
             }
+
             (sys::SPA_PARAM_ROUTE_name, Value::String(named)) => name = Some(named.clone()),
+
             (sys::SPA_PARAM_ROUTE_description, Value::String(drawn)) => {
                 description = Some(drawn.clone());
             }
+
             (sys::SPA_PARAM_ROUTE_available, value) => {
                 plugged = first_id(value).map_or(Plugged::Unsaid, plugged_as);
             }
+
             (sys::SPA_PARAM_ROUTE_info, Value::Struct(items)) => {
                 hardware_volume = hardware_volume_of(items);
             }
+
             (sys::SPA_PARAM_ROUTE_props, value) => levels = Levels::of(value),
             _ => {}
         }
@@ -591,7 +604,9 @@ pub(crate) fn parse_route(value: &Value) -> Option<AdvertisedRoute> {
     if direction != Some(Direction::Output.as_raw()) {
         return None;
     }
+
     seats.extend(seat.filter(|held| !seats.contains(held)));
+
     if seats.is_empty() {
         return None;
     }
@@ -642,6 +657,7 @@ fn hardware_volume_of(items: &[Value]) -> HardwareVolume {
         let Some(value) = said.next() else {
             return HardwareVolume::Unsaid;
         };
+
         if key == ROUTE_HARDWARE_VOLUME {
             return match value {
                 "true" => HardwareVolume::Yes,
@@ -671,9 +687,11 @@ pub(crate) fn parse_profile(value: &Value) -> Option<CardProfile> {
             (sys::SPA_PARAM_PROFILE_index, Value::Int(held)) => {
                 index = u32::try_from(*held).ok().map(ProfileIndex::new);
             }
+
             (sys::SPA_PARAM_PROFILE_description, Value::String(drawn)) => {
                 description = Some(drawn.clone());
             }
+
             (sys::SPA_PARAM_PROFILE_name, Value::String(named)) => name = Some(named.clone()),
             _ => {}
         }
@@ -964,6 +982,7 @@ mod tests {
                 (sys::SPA_PROP_channelVolumes, Value::ValueArray(ValueArray::Float(volumes))) => {
                     Some(volumes.clone())
                 }
+
                 _ => None,
             })
     }
@@ -1663,6 +1682,7 @@ mod tests {
     #[test]
     fn only_the_twenty_four_bit_word_is_narrower_on_the_wire_than_it_is_in_memory() {
         assert!(packs_narrower(SampleFormat::S24));
+
         for format in [SampleFormat::S16, SampleFormat::S32, SampleFormat::F32] {
             assert!(!packs_narrower(format));
             assert_eq!(

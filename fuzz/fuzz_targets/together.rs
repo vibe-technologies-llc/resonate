@@ -3,10 +3,12 @@
 use libfuzzer_sys::fuzz_target;
 use resonate_sync::{
     party::PartySaid,
+    read_a_partys_range,
     shared::{SharedList, decoded_ops, decoded_seats, encoded_ops, encoded_seats, invitation_in},
 };
 
 fuzz_target!(|bytes: &[u8]| {
+    read_a_partys_range(bytes);
     if let Ok(said) = PartySaid::decoded(bytes) {
         assert_eq!(PartySaid::decoded(&said.encoded()).ok(), Some(said));
     }

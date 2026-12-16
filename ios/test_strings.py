@@ -1,3 +1,4 @@
+from collections import Counter
 import plistlib
 import re
 import unittest
@@ -102,6 +103,7 @@ class Strings(unittest.TestCase):
             with (folder / "Localizable.stringsdict").open("rb") as plist:
                 translated = plistlib.load(plist)
             self.assertEqual(plural_formats(translated), plural_formats(words.plurals()), tag)
+            self.assertEqual(figures_the_forms_may_spell(translated, words.plurals()), [], tag)
 
 
 def formats(text):
@@ -115,13 +117,27 @@ def plural_formats(plurals):
     return {
         key: {
             field: {
-                name: formats(text) if name in ("one", "other") else text
+                name: formats(text) if name == "other" else text
                 for name, text in variable.items()
+                if name not in ("one", "two")
             } if isinstance(variable, dict) else formats(variable)
             for field, variable in entry.items()
         }
         for key, entry in plurals.items()
     }
+
+
+def figures_the_forms_may_spell(translated, english):
+    spelled = []
+    for key, entry in translated.items():
+        for variable, forms in entry.items():
+            if not isinstance(forms, dict):
+                continue
+            ceiling = Counter(formats(english[key][variable]["other"]))
+            for name in ("one", "two"):
+                if name in forms and Counter(formats(forms[name])) - ceiling:
+                    spelled.append((key, variable, name))
+    return spelled
 
 
 class Prose(unittest.TestCase):

@@ -1,9 +1,9 @@
-title = Dirigé par vos autres appareils
+title = Contrôle par vos autres appareils
 asked = Ce que vos autres appareils peuvent faire ici
-told = Vos autres appareils conduisent celui-ci à partir de leur liste d’appareils.
+told = Vos autres appareils contrôlent celui-ci depuis leur liste d’appareils.
 everything = Tout
-everything-means = Jouer, faire une pause, sauter, rechercher, définir le volume et changer la file d’attente
-transport = Lecture seulement
-transport-means = Jouer, faire une pause, sauter, chercher et définir le volume, mais ne pas déplacer ou supprimer des chansons
-nothing = Rien.
-nothing-means = Ils ne peuvent ni voir ni changer ce qui joue ici.
+everything-means = Lire, mettre en pause, passer, se déplacer dans le morceau, régler le volume et modifier la file d’attente
+transport = Lecture uniquement
+transport-means = Lire, mettre en pause, passer, se déplacer dans le morceau et régler le volume, sans déplacer ni retirer de morceaux
+nothing = Rien
+nothing-means = Ils ne peuvent ni voir ni modifier ce qui est lu ici

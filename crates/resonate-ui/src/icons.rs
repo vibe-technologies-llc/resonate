@@ -1,8 +1,9 @@
-use std::{borrow::Cow, sync::LazyLock};
+use std::{borrow::Cow, cmp::Ordering, sync::LazyLock};
 
 use gpui::{AssetSource, Result, SharedString, Svg, prelude::*, rgb, svg};
+use resonate_core::Speed;
 
-use crate::theme;
+use crate::{theme, views::kit};
 
 macro_rules! icons {
     ($mark:ident => packaged $named:literal, $($variant:ident => $drawn:literal),+ $(,)?) => {
@@ -19,6 +20,13 @@ macro_rules! icons {
                 match self {
                     Self::$mark => concat!("icons/", $named, ".svg"),
                     $(Self::$variant => concat!("icons/", $drawn, ".svg"),)+
+                }
+            }
+
+            const fn turned_path(self) -> &'static str {
+                match self {
+                    Self::$mark => concat!("icons/turned/", $named, ".svg"),
+                    $(Self::$variant => concat!("icons/turned/", $drawn, ".svg"),)+
                 }
             }
 
@@ -39,7 +47,36 @@ const DRAWN_ON: &str = "0 0 24 24";
 const WORN_BY_THE_LAUNCHER: &str = "url(#wave)";
 const WORN_AS_A_MASK: &str = "#000";
 
+const TURNED_ABOUT_THE_MIDDLE: &str = "<g transform=\"matrix(-1 0 0 1 24 0)\">";
+
 static THE_MARK: LazyLock<String> = LazyLock::new(|| masked(PACKAGED));
+
+static TURNED: LazyLock<Vec<(Icon, String)>> = LazyLock::new(|| {
+    Icon::ALL
+        .iter()
+        .copied()
+        .filter(|icon| icon.points_along_the_line())
+        .map(|icon| (icon, turned(icon.drawing())))
+        .collect()
+});
+
+fn turned(drawing: &[u8]) -> String {
+    let drawing = String::from_utf8_lossy(drawing);
+    let opened = drawing
+        .find("<svg")
+        .and_then(|at| Some(at + drawing[at..].find('>')? + 1));
+    let closed = drawing.rfind("</svg>");
+
+    match (opened, closed) {
+        (Some(opened), Some(closed)) if opened <= closed => format!(
+            "{}{TURNED_ABOUT_THE_MIDDLE}{}</g>{}",
+            &drawing[..opened],
+            &drawing[opened..closed],
+            &drawing[closed..]
+        ),
+        _ => drawing.into_owned(),
+    }
+}
 
 fn masked(packaged: &str) -> String {
     let Some(group) = packaged.find("<g ").and_then(|from| {
@@ -72,6 +109,9 @@ icons! {
     Repeat => "repeat",
     RepeatTrack => "repeat-track",
     Sleep => "sleep",
+    Speed => "speed",
+    SpeedSlower => "speed-slower",
+    SpeedFaster => "speed-faster",
     Equaliser => "equaliser",
     Albums => "albums",
     Artists => "artists",
@@ -136,6 +176,8 @@ icons! {
     Share => "share",
     Party => "party",
     Window => "window",
+    Keyboard => "keyboard",
+    Palette => "palette",
     WindowClose => "window-close",
     WindowMinimise => "window-minimise",
     WindowMaximise => "window-maximise",
@@ -149,12 +191,53 @@ icons! {
     Reveal => "reveal",
     Conceal => "conceal",
     Spinner => "spinner",
+    Expand => "expand",
+    Shrink => "shrink",
+}
+
+impl Icon {
+    pub(crate) fn for_speed(speed: Speed) -> Self {
+        match speed.cmp(&Speed::NORMAL) {
+            Ordering::Less => Self::SpeedSlower,
+            Ordering::Equal => Self::Speed,
+            Ordering::Greater => Self::SpeedFaster,
+        }
+    }
+
+    const fn points_along_the_line(self) -> bool {
+        matches!(
+            self,
+            Self::Back
+                | Self::ChevronRight
+                | Self::Queue
+                | Self::QueueNext
+                | Self::QueueLast
+                | Self::Playlists
+                | Self::Lyrics
+                | Self::Sort
+                | Self::Volume
+                | Self::Muted
+                | Self::Undo
+                | Self::Redo
+        )
+    }
+
+    pub(crate) fn drawn_path(self) -> &'static str {
+        if self.points_along_the_line() && kit::right_to_left() {
+            self.turned_path()
+        } else {
+            self.path()
+        }
+    }
 }
 
 pub(crate) struct Embedded;
 
 impl AssetSource for Embedded {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some((_, drawing)) = TURNED.iter().find(|(icon, _)| icon.turned_path() == path) {
+            return Ok(Some(Cow::Borrowed(drawing.as_bytes())));
+        }
         Ok(Icon::ALL
             .iter()
             .copied()
@@ -167,6 +250,11 @@ impl AssetSource for Embedded {
             .iter()
             .copied()
             .map(|icon| SharedString::new_static(icon.path()))
+            .chain(
+                TURNED
+                    .iter()
+                    .map(|(icon, _)| SharedString::new_static(icon.turned_path())),
+            )
             .collect())
     }
 }
@@ -176,7 +264,7 @@ pub(crate) fn icon(icon: Icon, size: f32, colour: u32) -> Svg {
         .flex_none()
         .size(theme::width(size))
         .text_color(rgb(colour))
-        .path(icon.path())
+        .path(icon.drawn_path())
 }
 
 pub(crate) fn lit_on_hover(icon: Svg, group: &'static str) -> Svg {
@@ -186,6 +274,15 @@ pub(crate) fn lit_on_hover(icon: Svg, group: &'static str) -> Svg {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_speed_gauge_leans_left_when_slower_and_right_when_faster() {
+        assert_eq!(Icon::for_speed(Speed::SLOWEST), Icon::SpeedSlower);
+        assert_eq!(Icon::for_speed(Speed::NORMAL.slower()), Icon::SpeedSlower);
+        assert_eq!(Icon::for_speed(Speed::NORMAL), Icon::Speed);
+        assert_eq!(Icon::for_speed(Speed::NORMAL.faster()), Icon::SpeedFaster);
+        assert_eq!(Icon::for_speed(Speed::FASTEST), Icon::SpeedFaster);
+    }
 
     #[test]
     fn every_icon_is_embedded_under_the_path_it_is_drawn_from() {
@@ -233,6 +330,31 @@ mod tests {
             .skip(1)
             .filter_map(|rest| rest.split('"').next().map(str::to_owned))
             .collect()
+    }
+
+    #[test]
+    fn an_icon_that_points_is_drawn_turned_about_its_middle_in_a_right_to_left_language() {
+        resonate_words::speak(resonate_words::Language::English);
+
+        let english = Icon::Back.drawn_path();
+        let still = Icon::Next.drawn_path();
+
+        resonate_words::speak(resonate_words::Language::Hebrew);
+
+        let hebrew = Icon::Back.drawn_path();
+        let media = Icon::Next.drawn_path();
+        let loaded = Embedded
+            .load(hebrew)
+            .expect("the embedded source cannot fail")
+            .expect("the turned drawing is embedded");
+        let drawn = String::from_utf8_lossy(&loaded);
+
+        assert_eq!(english, Icon::Back.path());
+        assert_eq!(hebrew, Icon::Back.turned_path());
+        assert_eq!(still, media);
+        assert!(drawn.starts_with("<svg"));
+        assert!(drawn.contains(TURNED_ABOUT_THE_MIDDLE));
+        assert_eq!(marks(&loaded), marks(Icon::Back.drawing()));
     }
 
     #[test]

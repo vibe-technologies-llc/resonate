@@ -11,7 +11,7 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{RecordingKey, Span, ZoneId, titles::Rating};
 use resonate_library::{ExploreStore, NamedByTheFile};
-use resonate_providers::{Id, Song};
+use resonate_providers::{ArtistNames, Id, Song};
 use rusqlite::{
     CachedStatement, Connection, OpenFlags, OptionalExtension, TransactionBehavior,
     functions::FunctionFlags, hooks::Action, params,
@@ -424,7 +424,98 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     A_RECEIVED_FILE_IS_FORGOTTEN_ONLY_ONCE_REMOVED,
     RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES,
     PEAKS_MEASURED_IN_PLAYING_ARE_KEPT,
+    STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC,
+    ZONES_KEEP_WHETHER_THEY_SING_ALONG,
+    ZONES_KEEP_THEIR_SPEED,
+    STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE,
+    PLACES_IN_A_SONG_ARE_KEPT,
+    HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED,
+    EXPLORED_SONGS_NAME_EACH_ARTIST_APART,
+    OUTPUTS_KEEP_NAMED_SETUPS,
+    OUTPUT_SETUPS_KEEP_THEIR_CHANNELS,
 ];
+
+pub(crate) const OUTPUT_SETUPS_KEEP_THEIR_CHANNELS: &str = "
+ALTER TABLE output_setups ADD COLUMN channels TEXT NOT NULL DEFAULT 'source';
+";
+
+pub(crate) const OUTPUTS_KEEP_NAMED_SETUPS: &str = "
+CREATE TABLE output_setups (
+    route             TEXT NOT NULL CHECK (route <> ''),
+    name              TEXT NOT NULL CHECK (trim(name) <> ''),
+    curve             TEXT NOT NULL,
+    curve_name        TEXT NOT NULL,
+    replay_gain       TEXT NOT NULL,
+    quality           TEXT NOT NULL,
+    phase             TEXT NOT NULL,
+    restoration       TEXT NOT NULL,
+    crossfeed         TEXT NOT NULL,
+    room_correction   INTEGER NOT NULL CHECK (room_correction IN (0, 1)),
+    PRIMARY KEY (route, name)
+) STRICT;
+CREATE TABLE output_setups_chosen (
+    route TEXT PRIMARY KEY,
+    name  TEXT NOT NULL,
+    FOREIGN KEY (route, name) REFERENCES output_setups(route, name)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) STRICT;
+";
+
+pub(crate) const EXPLORED_SONGS_NAME_EACH_ARTIST_APART: &str = "
+ALTER TABLE explore_songs RENAME COLUMN artist TO artists;
+";
+
+pub(crate) const STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE: &str = "
+ALTER TABLE studies ADD COLUMN measured_alone INTEGER;
+";
+
+pub(crate) const PLACES_IN_A_SONG_ARE_KEPT: &str = "
+CREATE TABLE bookmarks (
+    id    INTEGER PRIMARY KEY,
+    track INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    at_ms INTEGER NOT NULL CHECK (at_ms >= 0),
+    name  TEXT CHECK (name IS NULL OR trim(name) <> ''),
+    made  INTEGER NOT NULL DEFAULT (unixepoch())
+) STRICT;
+CREATE INDEX bookmarks_by_track ON bookmarks(track, at_ms);
+";
+
+pub(crate) const HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED: &str = "
+CREATE TABLE new_releases_asked (
+    artist TEXT PRIMARY KEY,
+    asked  INTEGER NOT NULL
+) STRICT;
+CREATE TABLE new_releases (
+    release_group  TEXT PRIMARY KEY,
+    artist         TEXT NOT NULL,
+    artist_name    TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    kind           TEXT NOT NULL,
+    first_released TEXT NOT NULL,
+    found          INTEGER NOT NULL,
+    told           INTEGER,
+    offered        INTEGER,
+    dismissed      INTEGER
+) STRICT;
+";
+
+pub(crate) const ZONES_KEEP_WHETHER_THEY_SING_ALONG: &str = "
+ALTER TABLE zones ADD COLUMN sing_along INTEGER NOT NULL DEFAULT 0 CHECK (sing_along IN (0, 1));
+";
+
+pub(crate) const ZONES_KEEP_THEIR_SPEED: &str = "
+ALTER TABLE zones ADD COLUMN speed INTEGER NOT NULL DEFAULT 100 CHECK (speed BETWEEN 50 AND 200);
+ALTER TABLE zones ADD COLUMN pitch INTEGER NOT NULL DEFAULT 0 CHECK (pitch IN (0, 1));
+";
+
+pub(crate) const STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC: &str = "
+ALTER TABLE studies ADD COLUMN felt_under INTEGER;
+ALTER TABLE studies ADD COLUMN tempo REAL;
+ALTER TABLE studies ADD COLUMN musical_key INTEGER CHECK (musical_key BETWEEN 0 AND 23);
+ALTER TABLE studies ADD COLUMN key_confidence REAL;
+ALTER TABLE studies ADD COLUMN energy REAL CHECK (energy BETWEEN 0 AND 1);
+CREATE TRIGGER documents_forget_how_they_felt AFTER UPDATE OF size, modified ON documents WHEN old.size IS NOT new.size OR old.modified IS NOT new.modified BEGIN UPDATE studies SET felt_under = NULL, tempo = NULL, musical_key = NULL, key_confidence = NULL, energy = NULL WHERE track = new.id; END;
+";
 
 pub(crate) const PEAKS_MEASURED_IN_PLAYING_ARE_KEPT: &str = "
 CREATE TABLE measured_peaks (
@@ -437,7 +528,7 @@ CREATE TRIGGER documents_forget_the_peak_measured AFTER UPDATE OF size, modified
 
 const REFOLDED_KEY: &str = "refolded_key";
 
-fn refolding_on(connection: &Connection) -> rusqlite::Result<()> {
+pub(crate) fn refolding_on(connection: &Connection) -> rusqlite::Result<()> {
     connection.create_scalar_function(
         REFOLDED_KEY,
         1,
@@ -789,6 +880,7 @@ CREATE TRIGGER documents_art_changed AFTER UPDATE OF art_revision ON documents B
 ";
 
 const TABLES_SYNC_READS: &[&str] = &[
+    "bookmarks",
     "documents",
     "playlists",
     "playlist_rows",
@@ -856,11 +948,13 @@ impl Catalog {
         if laid > MIGRATIONS.len() {
             return Err(Error::CatalogVersion { found: version });
         }
+
         for step in &MIGRATIONS[laid..] {
             transaction
                 .execute_batch(step)
                 .map_err(|source| Error::store(StoreOp::LayOut, source))?;
         }
+
         transaction
             .pragma_update(
                 None,
@@ -898,10 +992,12 @@ impl Catalog {
                     if table == "playlists" || table == "playlist_tracks" {
                         playlists_written.fetch_add(1, Ordering::AcqRel);
                     }
+
                     if TABLES_SYNC_READS.contains(&table)
                         || (table == "listens" && action != Action::SQLITE_UPDATE)
                     {
                         written.fetch_add(1, Ordering::AcqRel);
+
                         if let Some(notifier) = notified.lock().as_ref() {
                             notifier.notify();
                         }
@@ -978,6 +1074,15 @@ impl Catalog {
             .map_err(|source| Error::store(StoreOp::Write, source))
     }
 
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn stamp_added_at(&self, seconds: i64) -> Result<()> {
+        self.0
+            .lock()
+            .execute("UPDATE documents SET added = ?1", [seconds])
+            .map(drop)
+            .map_err(|source| Error::store(StoreOp::Write, source))
+    }
+
     #[cfg(test)]
     pub(crate) fn upsert(&self, track: Track) -> Result<Track> {
         let by_the_file = NamedByTheFile {
@@ -1050,18 +1155,26 @@ impl Catalog {
     }
 
     pub(crate) fn track(&self, id: u64) -> Result<Track> {
-        self.0
-            .lock()
-            .query_row("SELECT * FROM documents WHERE id = ?1", [id as i64], read)
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT * FROM documents WHERE id = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([id as i64], read)
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))?
             .ok_or(Error::UnknownTrack)
     }
 
     pub(crate) fn track_uri(&self, uri: &str) -> Result<Track> {
-        self.0
-            .lock()
-            .query_row("SELECT * FROM documents WHERE uri = ?1", [uri], read)
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT * FROM documents WHERE uri = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([uri], read)
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))?
             .ok_or(Error::UnknownTrack)
@@ -1143,6 +1256,7 @@ impl Catalog {
             let mut query = connection
                 .prepare_cached(sql)
                 .map_err(|source| Error::store(StoreOp::Read, source))?;
+
             for key in held {
                 rows.push(
                     asked(&mut query, key)
@@ -1266,6 +1380,7 @@ impl Catalog {
             }
             .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         drop(insert_document);
         drop(insert_served);
         transaction
@@ -1694,7 +1809,7 @@ impl ExploreStore for Catalog {
                 return Ok(None);
             };
             let mut query = connection.prepare_cached(
-                "SELECT song_id, title, artist, album, disc, track, length_ms,
+                "SELECT song_id, title, artists, album, disc, track, length_ms,
                         suffix, cover, favourite, rating
                  FROM explore_songs
                  WHERE artist_id = ?1
@@ -1722,7 +1837,7 @@ impl ExploreStore for Catalog {
                 let (
                     song_id,
                     title,
-                    artist,
+                    artists,
                     album,
                     disc,
                     track,
@@ -1739,7 +1854,7 @@ impl ExploreStore for Catalog {
                 songs.push(Song {
                     id,
                     title,
-                    artist,
+                    artists: artists.as_deref().and_then(ArtistNames::read_kept),
                     album,
                     disc: disc.and_then(|value| u32::try_from(value).ok()),
                     track: track.and_then(|value| u32::try_from(value).ok()),
@@ -1756,6 +1871,7 @@ impl ExploreStore for Catalog {
         })();
         match read {
             Ok(cached) => cached,
+
             Err(error) => {
                 tracing::debug!(%error, "an explore cache entry could not be read");
                 None
@@ -1786,10 +1902,11 @@ impl ExploreStore for Catalog {
             {
                 let mut insert = transaction.prepare_cached(
                     "INSERT INTO explore_songs
-                        (artist_id, position, song_id, title, artist, album, disc,
+                        (artist_id, position, song_id, title, artists, album, disc,
                          track, length_ms, suffix, cover, favourite, rating)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 )?;
+
                 for (position, song) in songs.iter().enumerate() {
                     let length_ms = song
                         .length
@@ -1800,7 +1917,7 @@ impl ExploreStore for Catalog {
                         position as i64,
                         song.id.as_str(),
                         song.title,
-                        song.artist,
+                        song.artists.as_ref().map(ArtistNames::kept),
                         song.album,
                         song.disc.map(i64::from),
                         song.track.map(i64::from),
@@ -1814,6 +1931,7 @@ impl ExploreStore for Catalog {
             }
             transaction.commit()
         })();
+
         if let Err(error) = written {
             tracing::debug!(%error, "an explore cache entry could not be kept");
         }
@@ -1832,6 +1950,7 @@ impl ExploreStore for Catalog {
             )?;
             transaction.commit()
         })();
+
         if let Err(error) = pruned {
             tracing::debug!(%error, "stale explore cache entries could not be pruned");
         }
@@ -2049,9 +2168,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in [V1, LISTENS_NAME_THEIR_ORIGIN, LISTENS_NEVER_REUSE_AN_ID] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2154,6 +2275,7 @@ mod tests {
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2196,6 +2318,165 @@ mod tests {
     }
 
     #[test]
+    fn a_catalog_of_before_the_feel_keeps_its_studies_unfelt_and_takes_only_a_key_the_wheel_holds()
+    {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-felt-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refold");
+
+        let before = laid_before(STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC);
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
+                 VALUES ('content://music/one.flac', 'one.flac', 'One', 'A', 'B', 1000, 44100, 'flac', 10, 1700000000123);
+                 INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, studied, studied_under)
+                 SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 1, 1 FROM documents",
+            )
+            .expect("a study of before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(before).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let held = opened.0.lock();
+
+        let kept: (
+            String,
+            f64,
+            Option<i64>,
+            Option<f64>,
+            Option<i64>,
+            Option<f64>,
+        ) = held
+            .query_row(
+                "SELECT verdict, peak, felt_under, tempo, musical_key, energy FROM studies",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                },
+            )
+            .expect("the study of before");
+        let no_such_key = held.execute("UPDATE studies SET musical_key = 24", []);
+        let felt = held.execute(
+            "UPDATE studies SET felt_under = 1, tempo = 126.0, musical_key = 21, key_confidence = 0.7, energy = 0.5",
+            [],
+        );
+
+        assert_eq!(kept, ("genuine".to_owned(), 0.5, None, None, None, None));
+        assert!(no_such_key.is_err());
+        assert_eq!(felt.ok(), Some(1));
+
+        drop(held);
+        drop(opened);
+
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_catalog_of_before_studies_kept_when_they_were_measured_alone_stamps_a_feel_measured_later()
+    {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-alone-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refold");
+
+        let before = laid_before(STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE);
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
+                 VALUES ('content://music/one.flac', 'one.flac', 'One', 'A', 'B', 1000, 44100, 'flac', 10, 1700000000123);
+                 INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, studied, studied_under)
+                 SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 7, 1 FROM documents",
+            )
+            .expect("a study of before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(before).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let learnt =
+            || -> (u64, i64, Option<i64>) {
+                opened
+                .0
+                .lock()
+                .query_row(
+                    "SELECT track, coalesce(measured_alone, studied), measured_alone FROM studies",
+                    [],
+                    |row| Ok((row.get::<_, i64>(0)?.cast_unsigned(), row.get(1)?, row.get(2)?)),
+                )
+                .expect("the study of before")
+            };
+
+        let (track, carried, alone) = learnt();
+
+        opened
+            .keep_feel(track, &resonate_core::Feel::default())
+            .expect("a feel measured alone");
+
+        let (_, felt_at, felt_alone) = learnt();
+
+        drop(opened);
+
+        let _ = fs::remove_file(path);
+
+        assert_eq!((carried, alone), (7, None));
+        assert!(felt_at > 7);
+        assert_eq!(felt_alone, Some(felt_at));
+    }
+
+    #[test]
     fn a_catalog_of_before_the_marks_gains_them_and_forgets_a_mark_with_the_file() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -2212,9 +2493,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(DOCUMENTS_THAT_WILL_NOT_DECODE_ARE_REMEMBERED)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2280,9 +2563,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ANSWERS_TRAVEL)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2357,9 +2642,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ZONES_KEEP_THEIR_VOLUME)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO zones (id, name, route) VALUES (2, 'Kitchen', 'v1:usb:dac')",
@@ -2388,6 +2675,56 @@ mod tests {
     }
 
     #[test]
+    fn a_catalog_of_before_zones_kept_a_zone_sing_nothing_along() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-singing-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refold");
+
+        for step in &MIGRATIONS[..laid_before(ZONES_KEEP_WHETHER_THEY_SING_ALONG)] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+
+        connection
+            .execute_batch("INSERT INTO zones (id, name, route) VALUES (2, 'Kitchen', '')")
+            .expect("a zone of before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(laid_before(ZONES_KEEP_WHETHER_THEY_SING_ALONG)).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let refused = opened
+            .0
+            .lock()
+            .execute("UPDATE zones SET sing_along = 2", []);
+
+        assert_eq!(opened.kept_zones().expect("the zones").len(), 1);
+        assert_eq!(opened.zones_singing_along().expect("none"), Vec::new());
+        assert!(refused.is_err());
+
+        drop(opened);
+
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
     fn a_catalog_of_before_shared_playlists_keeps_its_playlists_and_learns_the_flag() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -2404,9 +2741,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(A_PLAYLIST_MAY_BE_SHARED_WITH_OTHER_PEOPLE)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO playlists (name, folded, created) VALUES ('Old', 'old', 5)",
@@ -2456,9 +2795,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ARTISTS_KEEP_THEIR_DISCOGRAPHY)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec)
@@ -2514,9 +2855,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(UNHELD_RELEASES_KEEP_THEIR_SLEEVE)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO artist_releases (artist, release_group, title, kind, released)
@@ -2568,9 +2911,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(A_YEAR_OVER_IS_KEPT_AS_IT_WAS_HEARD)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO listens (began, heard_ms) VALUES (1000, 2000)",
@@ -2621,9 +2966,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(A_SONG_PLAYS_THE_VERSION_CHOSEN_FOR_IT)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         for (id, uri) in [(1, "content://song/1"), (2, "content://song/2")] {
             connection
                 .execute(
@@ -2633,6 +2980,7 @@ mod tests {
                 )
                 .expect("a song of before");
         }
+
         connection
             .pragma_update(
                 None,
@@ -2698,9 +3046,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(LYRICS_KEEP_HOW_FAR_AHEAD_THEY_RUN)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         for (id, uri) in [(1, "content://song/1"), (2, "content://song/2")] {
             connection
                 .execute(
@@ -2716,6 +3066,7 @@ mod tests {
                 )
                 .expect("its words");
         }
+
         connection
             .pragma_update(
                 None,
@@ -2761,6 +3112,75 @@ mod tests {
     }
 
     #[test]
+    fn a_song_explored_before_each_artist_was_named_apart_reads_as_its_one_artist() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-explored-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+        let before = laid_before(EXPLORED_SONGS_NAME_EACH_ARTIST_APART);
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refolding function");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO explore_artists (id, catalog, scheme, artist_key, day)
+                      VALUES (1, 'subsonic', 'subsonic', 'example band', 20000);
+                 INSERT INTO explore_songs (artist_id, position, song_id, title, artist)
+                      VALUES (1, 0, 's1', 'Slow Water', 'Example Band, Guest');",
+            )
+            .expect("a song explored before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(before).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let (_, songs) = opened
+            .read_cached("subsonic", "subsonic", "example band", 20000, 20000)
+            .expect("the song kept");
+        let two = ArtistNames::of(["Ada", "Grace"]);
+
+        opened.keep_cached(
+            "subsonic",
+            "subsonic",
+            "ada",
+            20000,
+            &[Song {
+                artists: two.clone(),
+                ..Song::only(Id::new("s2").expect("an id"))
+            }],
+        );
+
+        let (_, kept) = opened
+            .read_cached("subsonic", "subsonic", "ada", 20000, 20000)
+            .expect("the song kept");
+
+        assert_eq!(songs[0].artists, ArtistNames::one("Example Band, Guest"));
+        assert_eq!(kept[0].artists, two);
+
+        drop(opened);
+        fs::remove_file(path).ok();
+    }
+
+    #[test]
     fn a_catalog_of_before_renderers_were_tried_keeps_its_songs_and_gains_the_table() {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -2777,9 +3197,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(RENDERERS_KEEP_WHAT_THEY_PLAYED)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec)
@@ -2831,9 +3253,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(LISTENS_ARE_READ_BY_WHEN_THEY_BEGAN)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO listens (began, heard_ms) VALUES (1000, 2000)",
@@ -2888,9 +3312,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(DOCUMENTS_ARE_FOUND_BY_THEIR_ISRC)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, isrc)
@@ -2943,9 +3369,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ALBUMS_KEEP_THE_SONGS_OF_THEIR_RELEASE)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec)
@@ -3065,6 +3493,7 @@ mod tests {
                 name: "Kitchen".into(),
                 route: String::new(),
                 volume: Volume::MAX,
+                speed: resonate_core::PlaybackSpeed::NORMAL,
                 renderer: None,
             })
             .expect("a kept zone");
@@ -3139,9 +3568,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for laid in &MIGRATIONS[..step] {
             connection.execute_batch(laid).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec)

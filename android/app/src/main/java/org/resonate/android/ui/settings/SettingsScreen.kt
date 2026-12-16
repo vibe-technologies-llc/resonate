@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tour
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +64,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.resonate.android.Appearance
+import org.resonate.android.OutputRoute
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.NewerRelease
@@ -76,6 +79,7 @@ import org.resonate.android.ui.components.TitleSize
 import org.resonate.android.ui.equaliser.keptForOthers
 import org.resonate.android.ui.equaliser.shownName
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.words
@@ -103,6 +107,8 @@ class SettingsViewModel(private val resonate: Resonate) : ViewModel() {
     fun openRelease(page: String) = resonate.host.open(Uri.parse(page))
 
     fun dismissRelease(version: String) = resonate.features.releases.dismiss(version)
+
+    fun openTour() = resonate.welcoming.again()
 }
 
 private val Setting.icon: ImageVector
@@ -134,6 +140,7 @@ private val Setting.icon: ImageVector
             Setting.APPEARANCE -> Icons.Rounded.Palette
             Setting.NOTIFICATIONS -> Icons.Rounded.Notifications
             Setting.UPDATES -> Icons.Rounded.SystemUpdate
+            Setting.WELCOME_TOUR -> Icons.Rounded.Tour
             Setting.VERSION -> Icons.Rounded.Info
         }
 
@@ -166,6 +173,7 @@ private val Setting.destination: Screen?
             Setting.EXPLORE,
             Setting.NOTIFICATIONS,
             Setting.UPDATES,
+            Setting.WELCOME_TOUR,
             Setting.VERSION -> null
         }
 
@@ -188,12 +196,65 @@ private fun versionOf(context: Context): String =
         context.getString(R.string.settings_version_unknown)
     }
 
+data class SettingsState(
+    val online: Boolean,
+    val explore: Boolean,
+    val appearance: Appearance,
+    val serving: Boolean,
+    val preferences: PlaybackPreferences?,
+    val route: OutputRoute?,
+    val bound: List<OutputRoute>,
+    val checksForUpdates: Boolean,
+    val asksForUpdates: Boolean,
+    val newerRelease: NewerRelease?,
+    val notifications: Boolean,
+    val version: String,
+)
+
+interface SettingsPresses {
+    fun openSetting(screen: Screen)
+
+    fun setOnline(enabled: Boolean)
+
+    fun setExplore(enabled: Boolean)
+
+    fun allowNotifications()
+
+    fun checkForUpdates(on: Boolean)
+
+    fun openRelease(page: String)
+
+    fun dismissRelease(version: String)
+
+    fun openTour()
+}
+
+private class ModelSettingsPresses(
+    private val model: SettingsViewModel,
+    private val navigator: Navigator,
+) : SettingsPresses {
+    override fun openSetting(screen: Screen) = navigator.open(screen)
+
+    override fun setOnline(enabled: Boolean) = model.setOnline(enabled)
+
+    override fun setExplore(enabled: Boolean) = model.setExplore(enabled)
+
+    override fun allowNotifications() = model.allowNotifications()
+
+    override fun checkForUpdates(on: Boolean) = model.checkForUpdates(on)
+
+    override fun openRelease(page: String) = model.openRelease(page)
+
+    override fun dismissRelease(version: String) = model.dismissRelease(version)
+
+    override fun openTour() = model.openTour()
+}
+
 @Composable
 fun SettingsScreen() {
     val model = resonateViewModel { SettingsViewModel(it) }
     val navigator = LocalNavigator.current
     val context = LocalContext.current
-    val words = words()
     val online by model.online.collectAsStateWithLifecycle()
     val explore by model.explore.collectAsStateWithLifecycle()
     val appearance by model.appearance.collectAsStateWithLifecycle()
@@ -204,19 +265,42 @@ fun SettingsScreen() {
     val checksForUpdates by model.checksForUpdates.collectAsStateWithLifecycle()
     val asksForUpdates by model.asksForUpdates.collectAsStateWithLifecycle()
     val newerRelease by model.newerRelease.collectAsStateWithLifecycle()
-    val othersKept = keptForOthers(route, bound).isNotEmpty()
-    var query by rememberSaveable { mutableStateOf("") }
     var notifications by remember { mutableStateOf(notificationsAllowed(context)) }
     val version = remember { versionOf(context) }
     LifecycleResumeEffect(Unit) {
         notifications = notificationsAllowed(context)
         onPauseOrDispose {}
     }
+    val presses = remember(model, navigator) { ModelSettingsPresses(model, navigator) }
+    SettingsPage(
+        SettingsState(
+            online = online,
+            explore = explore,
+            appearance = appearance,
+            serving = serving,
+            preferences = preferences,
+            route = route,
+            bound = bound,
+            checksForUpdates = checksForUpdates,
+            asksForUpdates = asksForUpdates,
+            newerRelease = newerRelease,
+            notifications = notifications,
+            version = version,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun SettingsPage(state: SettingsState, presses: SettingsPresses) {
+    val words = words()
+    val othersKept = keptForOthers(state.route, state.bound).isNotEmpty()
+    var query by rememberSaveable { mutableStateOf("") }
     val matches =
-        remember(query, serving, othersKept, words) {
+        remember(query, state.serving, othersKept, words) {
             matchingSettings(words, query).filter { match ->
                 when (match.setting) {
-                    Setting.SERVER -> serving
+                    Setting.SERVER -> state.serving
                     Setting.OUTPUT_CURVES -> othersKept
                     else -> true
                 }
@@ -252,10 +336,10 @@ fun SettingsScreen() {
                                 icon = setting.icon,
                                 supporting =
                                     detail
-                                        ?: if (online) stringResource(R.string.settings_online_on)
+                                        ?: if (state.online) stringResource(R.string.settings_online_on)
                                         else stringResource(R.string.settings_online_off),
-                                checked = online,
-                                onCheckedChange = model::setOnline,
+                                checked = state.online,
+                                onCheckedChange = presses::setOnline,
                                 modifier = Modifier.testTag("setting-online"),
                             )
                         Setting.EXPLORE ->
@@ -263,8 +347,8 @@ fun SettingsScreen() {
                                 title = title,
                                 icon = setting.icon,
                                 supporting = detail ?: ownDetail,
-                                checked = explore,
-                                onCheckedChange = model::setExplore,
+                                checked = state.explore,
+                                onCheckedChange = presses::setExplore,
                                 modifier = Modifier.testTag("setting-explore"),
                             )
                         Setting.APPEARANCE ->
@@ -274,29 +358,29 @@ fun SettingsScreen() {
                                 supporting =
                                     detail
                                         ?: listOf(
-                                                stringResource(appearance.mode.label),
-                                                stringResource(appearance.accentLabel),
+                                                stringResource(state.appearance.mode.label),
+                                                stringResource(state.appearance.accentLabel),
                                             )
                                             .joinToString(" · "),
                                 modifier = Modifier.testTag("setting-appearance"),
-                                onClick = { setting.destination?.let(navigator::open) },
+                                onClick = { setting.destination?.let(presses::openSetting) },
                             )
                         Setting.NOTIFICATIONS ->
                             SettingRow(
                                 title = title,
                                 icon = setting.icon,
                                 supporting =
-                                    if (notifications) {
+                                    if (state.notifications) {
                                         stringResource(R.string.settings_notifications_allowed)
                                     } else {
                                         stringResource(R.string.settings_notifications_not_allowed)
                                     },
                                 trailing =
-                                    if (notifications) null
+                                    if (state.notifications) null
                                     else {
                                         {
                                             FilledTonalButton(
-                                                onClick = model::allowNotifications,
+                                                onClick = presses::allowNotifications,
                                                 modifier = Modifier.testTag("allow-notifications"),
                                             ) {
                                                 Text(
@@ -315,28 +399,36 @@ fun SettingsScreen() {
                                 supporting =
                                     detail
                                         ?: when {
-                                            !asksForUpdates ->
+                                            !state.asksForUpdates ->
                                                 stringResource(R.string.settings_updates_nowhere)
-                                            checksForUpdates -> ownDetail
+                                            state.checksForUpdates -> ownDetail
                                             else -> stringResource(R.string.settings_updates_off)
                                         },
-                                checked = checksForUpdates,
-                                onCheckedChange = model::checkForUpdates,
+                                checked = state.checksForUpdates,
+                                onCheckedChange = presses::checkForUpdates,
                                 modifier = Modifier.testTag("setting-updates"),
+                            )
+                        Setting.WELCOME_TOUR ->
+                            SettingRow(
+                                title = title,
+                                icon = setting.icon,
+                                supporting = detail ?: ownDetail,
+                                modifier = Modifier.testTag("setting-welcome-tour"),
+                                onClick = presses::openTour,
                             )
                         Setting.VERSION ->
                             Column {
                                 SettingRow(
                                     title = stringResource(R.string.app_name),
                                     icon = setting.icon,
-                                    supporting = stringResource(R.string.settings_version, version),
+                                    supporting = stringResource(R.string.settings_version, state.version),
                                 )
-                                newerRelease?.let { newer ->
+                                state.newerRelease?.let { newer ->
                                     NewerReleaseRow(
                                         newer,
-                                        version,
-                                        onOpen = { model.openRelease(newer.page) },
-                                        onDismiss = { model.dismissRelease(newer.version) },
+                                        state.version,
+                                        onOpen = { presses.openRelease(newer.page) },
+                                        onDismiss = { presses.dismissRelease(newer.version) },
                                     )
                                 }
                             }
@@ -344,17 +436,17 @@ fun SettingsScreen() {
                             SettingRow(
                                 title = title,
                                 icon = setting.icon,
-                                supporting = detail ?: equaliserStatus(words, preferences),
+                                supporting = detail ?: equaliserStatus(words, state.preferences),
                                 modifier = Modifier.testTag("setting-equaliser"),
-                                onClick = { setting.destination?.let(navigator::open) },
+                                onClick = { setting.destination?.let(presses::openSetting) },
                             )
                         Setting.OUTPUT ->
                             SettingRow(
                                 title = title,
                                 icon = setting.icon,
-                                supporting = detail ?: route?.name ?: ownDetail,
+                                supporting = detail ?: state.route?.name ?: ownDetail,
                                 modifier = Modifier.testTag("setting-output"),
-                                onClick = { setting.destination?.let(navigator::open) },
+                                onClick = { setting.destination?.let(presses::openSetting) },
                             )
                         else ->
                             SettingRow(
@@ -365,7 +457,7 @@ fun SettingsScreen() {
                                         if (setting.onRoot) it else "$equaliser · $it"
                                     },
                                 modifier = Modifier.testTag("setting-${setting.name.lowercase()}"),
-                                onClick = { setting.destination?.let(navigator::open) },
+                                onClick = { setting.destination?.let(presses::openSetting) },
                             )
                     }
                 }

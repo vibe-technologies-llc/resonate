@@ -70,6 +70,7 @@ pub(crate) fn confirm_sink(player: &Player, wanted: Option<&NodeName>) {
     {
         return;
     }
+
     tracing::warn!(
         %wanted,
         "the chosen sink is not in the graph; the default device plays until it appears"
@@ -89,6 +90,7 @@ pub(crate) fn confirm_sink_once_the_window_is_open(player: &Arc<Player>, wanted:
                 confirm_sink(&player, Some(&wanted));
             }
         });
+
     if let Err(error) = spawned {
         tracing::debug!(%error, "the chosen sink was not looked for in the graph");
     }
@@ -123,6 +125,7 @@ fn with_receiver_addresses(
 
         config.renderers_at.insert(located);
     }
+
     for address in cast_at {
         let receiver = Given::parse(address).ok_or_else(|| Error::CastAddress {
             address: address.clone(),

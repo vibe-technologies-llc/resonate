@@ -266,6 +266,15 @@ pub enum Error {
         most: u64,
     },
 
+    #[error(
+        "a tag written into {location} would land at byte {at}, inside what its header declares up to byte {held_to}, so it was not written"
+    )]
+    TagWouldLandInside {
+        location: MediaLocation,
+        at: u64,
+        held_to: u64,
+    },
+
     #[error("the tags in {location} could not be read to be written")]
     TagsUnread {
         location: MediaLocation,
@@ -346,6 +355,7 @@ impl Error {
             | Self::NotARegularFile { location }
             | Self::Unwritable { location }
             | Self::Id3ChunkTooLarge { location, .. }
+            | Self::TagWouldLandInside { location, .. }
             | Self::TagsUnread { location, .. }
             | Self::ChangedWhileWritten { location }
             | Self::HeldOpenElsewhere { location }
@@ -376,12 +386,15 @@ impl Error {
         match source {
             errors::Error::IoError(source) => Self::Io { location, source },
             errors::Error::SeekError(SeekErrorKind::Unseekable) => Self::NotSeekable { location },
+
             errors::Error::SeekError(SeekErrorKind::ForwardOnly) => {
                 Self::SeekBackwardUnsupported { location }
             }
+
             errors::Error::SeekError(SeekErrorKind::InvalidTrack) => {
                 Self::SeekInvalidTrack { location }
             }
+
             errors::Error::ResetRequired => Self::ResetRequired { location },
             source => Self::Symphonia {
                 op,
@@ -439,6 +452,7 @@ mod tests {
                 assert_eq!(named, location);
                 assert_eq!(source.kind(), io::ErrorKind::NotFound);
             }
+
             other => panic!("expected Io, got {other:?}"),
         }
     }

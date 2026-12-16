@@ -5,10 +5,10 @@ use std::{
 
 use resonate_analysis::{
     BAND_PEAKS_BYTES, BAND_PEAKS_BYTES_BEFORE_TOGETHER, BANDS, BandFigures, BandGains, BandPeaks,
-    Cut, JUDGED_UNDER, LossyGuess, Loudest, Study,
+    Cut, FELT_UNDER, JUDGED_UNDER, LossyGuess, Loudest, Study,
 };
 use resonate_codec::{MediaInfo, Scanned};
-use resonate_core::{Calendar, Chromaprint};
+use resonate_core::{Calendar, Chromaprint, Energy, Feel, MusicalKey, Tempo, Tonality};
 use resonate_library::{Agreement, HeardAs, LyricsAhead};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
@@ -37,6 +37,7 @@ struct Figures<'a> {
     band_peaks: [u8; BAND_PEAKS_BYTES],
     print: Option<&'a Chromaprint>,
     measured: Measured,
+    feel: &'a Feel,
 }
 
 struct Measured {
@@ -47,6 +48,45 @@ struct Measured {
     declared_bits: Option<u8>,
     loudness_range: Option<f32>,
     mono_as_stereo: bool,
+}
+
+struct FeltColumns {
+    tempo: Option<f64>,
+    musical_key: Option<i64>,
+    key_confidence: Option<f64>,
+    energy: Option<f64>,
+}
+
+impl FeltColumns {
+    fn of(feel: &Feel) -> Self {
+        Self {
+            tempo: feel.tempo.map(|tempo| f64::from(tempo.bpm())),
+            musical_key: feel.key.map(|heard| i64::from(heard.key.code())),
+            key_confidence: feel.key.map(|heard| f64::from(heard.confidence)),
+            energy: feel.energy.map(|energy| f64::from(energy.fraction())),
+        }
+    }
+
+    fn feel(self) -> Feel {
+        let key = match (self.musical_key, self.key_confidence) {
+            (Some(code), Some(confidence)) => u8::try_from(code)
+                .ok()
+                .and_then(MusicalKey::from_code)
+                .map(|key| Tonality {
+                    key,
+                    confidence: confidence as f32,
+                }),
+            _ => None,
+        };
+
+        Feel {
+            tempo: self.tempo.and_then(|bpm| Tempo::from_bpm(bpm as f32)),
+            key,
+            energy: self
+                .energy
+                .and_then(|fraction| Energy::from_fraction(fraction as f32)),
+        }
+    }
 }
 
 pub(crate) struct LandedStudy<'a> {
@@ -68,13 +108,13 @@ pub(crate) struct LandedStudy<'a> {
     pub(crate) mono_as_stereo: bool,
 }
 
-const STUDY_UPSERT: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo, print, print_length, band_peaks)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
-     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, print = coalesce(studies.print, excluded.print), print_length = coalesce(studies.print_length, excluded.print_length), band_peaks = excluded.band_peaks";
+const STUDY_UPSERT: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo, print, print_length, band_peaks, felt_under, tempo, musical_key, key_confidence, energy)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)
+     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, print = coalesce(studies.print, excluded.print), print_length = coalesce(studies.print_length, excluded.print_length), band_peaks = excluded.band_peaks, felt_under = excluded.felt_under, tempo = excluded.tempo, musical_key = excluded.musical_key, key_confidence = excluded.key_confidence, energy = excluded.energy, measured_alone = NULL";
 
 const LANDED_STUDY: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
-     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, agreement = NULL, print = NULL, print_length = NULL, recognised = NULL, heard_as = NULL, heard_score = NULL, heard_title = NULL, heard_artist = NULL
+     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, agreement = NULL, print = NULL, print_length = NULL, recognised = NULL, heard_as = NULL, heard_score = NULL, heard_title = NULL, heard_artist = NULL, felt_under = NULL, tempo = NULL, musical_key = NULL, key_confidence = NULL, energy = NULL, measured_alone = NULL
      WHERE studies.studied_under IS NOT NULL AND studies.studied_under <> excluded.studied_under";
 
 type StoredLyrics = (Option<String>, Option<String>, String);
@@ -269,6 +309,7 @@ impl Catalog {
                 .optional()
                 .map_err(write_error)?;
             let changed = transaction.execute("INSERT INTO artwork(track, picture, origin) VALUES (?1, ?2, ?3) ON CONFLICT(track) DO UPDATE SET picture = excluded.picture, origin = excluded.origin WHERE (?4 OR artwork.origin = excluded.origin) AND artwork.picture != excluded.picture", params![*id as i64, picture, origin, replace]).map_err(write_error)?;
+
             if changed > 0 {
                 transaction
                     .execute(
@@ -279,7 +320,9 @@ impl Catalog {
                 replaced.extend(before);
             }
         }
+
         replaced.push(picture);
+
         for picture in replaced {
             unreferenced_picture_dropped(&transaction, picture).map_err(write_error)?;
         }
@@ -287,25 +330,27 @@ impl Catalog {
     }
 
     pub(crate) fn picture(&self, picture: u64) -> Result<Option<Vec<u8>>> {
-        self.0
-            .lock()
-            .query_row(
-                "SELECT bytes FROM pictures WHERE id = ?1",
-                [picture as i64],
-                |row| row.get(0),
-            )
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT bytes FROM pictures WHERE id = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([picture as i64], |row| row.get(0))
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))
     }
 
     pub(crate) fn lyric_text(&self, id: u64) -> Result<Option<StoredLyrics>> {
-        self.0
-            .lock()
-            .query_row(
-                "SELECT text, document, origin FROM lyrics WHERE track = ?1",
-                [id as i64],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-            )
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT text, document, origin FROM lyrics WHERE track = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([id as i64], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))
     }
@@ -498,12 +543,14 @@ impl Catalog {
                     loudness_range: study.loudness.range,
                     mono_as_stereo: study.levels.stereo.is_some_and(|stereo| stereo.identical),
                 },
+                feel: &study.feel,
             },
         )
     }
 
     fn keep_figures(&self, id: u64, figures: Figures<'_>) -> Result<()> {
         let measured = &figures.measured;
+        let felt = FeltColumns::of(figures.feel);
         let connection = self.0.lock();
 
         connection
@@ -532,6 +579,11 @@ impl Catalog {
                     figures.print.map(Chromaprint::encoded),
                     figures.print.map(print_seconds),
                     figures.band_peaks.as_slice(),
+                    i64::from(FELT_UNDER),
+                    felt.tempo,
+                    felt.musical_key,
+                    felt.key_confidence,
+                    felt.energy,
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -623,7 +675,7 @@ impl Catalog {
 
         connection
             .execute(
-                "UPDATE studies SET band_levels = ?2, band_peaks = ?3
+                "UPDATE studies SET band_levels = ?2, band_peaks = ?3, measured_alone = ?6
                  WHERE track = ?1 AND (coalesce(length(band_levels), 0) != ?4
                                        OR coalesce(length(band_peaks), 0) != ?5)",
                 params![
@@ -631,7 +683,8 @@ impl Catalog {
                     figures.levels.as_bytes(),
                     figures.peaks.to_bytes().as_slice(),
                     BANDS as i64,
-                    BAND_PEAKS_BYTES as i64
+                    BAND_PEAKS_BYTES as i64,
+                    nanos_now()
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -658,6 +711,105 @@ impl Catalog {
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
         Ok(landed > 0)
+    }
+
+    pub(crate) fn land_feel(&self, id: u64, feel: &Feel) -> Result<bool> {
+        let felt = FeltColumns::of(feel);
+
+        let landed = self
+            .0
+            .lock()
+            .execute(
+                "UPDATE studies
+                    SET felt_under = ?2, tempo = ?3, musical_key = ?4, key_confidence = ?5,
+                        energy = ?6
+                  WHERE track = ?1 AND studied_under = ?7 AND coalesce(felt_under, -1) != ?2",
+                params![
+                    id as i64,
+                    i64::from(FELT_UNDER),
+                    felt.tempo,
+                    felt.musical_key,
+                    felt.key_confidence,
+                    felt.energy,
+                    i64::from(JUDGED_UNDER)
+                ],
+            )
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        Ok(landed > 0)
+    }
+
+    pub(crate) fn feel_to_measure(&self, refresh: bool) -> Result<Vec<(u64, String)>> {
+        let connection = self.0.lock();
+        let read_error = |source| Error::store(StoreOp::Read, source);
+
+        let mut statement = connection
+            .prepare_cached(
+                "SELECT d.id, d.uri FROM documents d JOIN studies s ON s.track = d.id
+                 WHERE d.missing = 0 AND coalesce(s.felt_under, -1) != ?1
+                 AND (?2 OR NOT EXISTS (SELECT 1 FROM unstudied u
+                     WHERE u.track = d.id AND u.under = ?3))
+                 ORDER BY d.id",
+            )
+            .map_err(read_error)?;
+        statement
+            .query_map(
+                params![i64::from(FELT_UNDER), refresh, JUDGED_UNDER],
+                |row| Ok((row.get::<_, i64>(0)? as u64, row.get::<_, String>(1)?)),
+            )
+            .map_err(read_error)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(read_error)
+    }
+
+    pub(crate) fn keep_feel(&self, id: u64, feel: &Feel) -> Result<()> {
+        let felt = FeltColumns::of(feel);
+        let connection = self.0.lock();
+
+        connection
+            .execute(
+                "UPDATE studies
+                    SET felt_under = ?2, tempo = ?3, musical_key = ?4, key_confidence = ?5,
+                        energy = ?6, measured_alone = ?7
+                  WHERE track = ?1 AND coalesce(felt_under, -1) != ?2",
+                params![
+                    id as i64,
+                    i64::from(FELT_UNDER),
+                    felt.tempo,
+                    felt.musical_key,
+                    felt.key_confidence,
+                    felt.energy,
+                    nanos_now()
+                ],
+            )
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        connection
+            .execute("DELETE FROM unstudied WHERE track = ?1", [id as i64])
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        Ok(())
+    }
+
+    pub(crate) fn feel_kept(&self, id: u64) -> Result<Feel> {
+        let read_error = |source| Error::store(StoreOp::Read, source);
+
+        let kept = self
+            .0
+            .lock()
+            .query_row(
+                "SELECT tempo, musical_key, key_confidence, energy FROM studies
+                  WHERE track = ?1 AND felt_under IS NOT NULL",
+                [id as i64],
+                |row| {
+                    Ok(FeltColumns {
+                        tempo: row.get(0)?,
+                        musical_key: row.get(1)?,
+                        key_confidence: row.get(2)?,
+                        energy: row.get(3)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(read_error)?;
+        Ok(kept.map(FeltColumns::feel).unwrap_or_default())
     }
 
     pub(crate) fn note_unstudied(&self, id: u64) -> Result<()> {
@@ -698,6 +850,7 @@ impl Catalog {
 
         for row in rows {
             let kept = row.map_err(read_error)?;
+
             if let Some(peaks) = BandPeaks::from_kept(&kept) {
                 loudest.weigh(gains, &peaks);
             }
@@ -738,6 +891,7 @@ impl Catalog {
                     .map_err(read_error)?,
                 None => false,
             };
+
             if !held {
                 owed.push(cut.clone());
             }
@@ -837,6 +991,7 @@ pub(crate) fn kept_picture(transaction: &Transaction<'_>, bytes: &[u8]) -> rusql
     if let Some(held) = held {
         return Ok(held);
     }
+
     transaction.execute(
         "INSERT INTO pictures(crc, bytes) VALUES (?1, ?2)",
         params![crc, bytes],
@@ -1104,6 +1259,7 @@ mod tests {
                 )
                 .expect("a listen");
         }
+
         catalog
             .0
             .lock()
@@ -1179,6 +1335,7 @@ mod tests {
             })
             .expect("a song")
             .id as i64;
+
         for began in moments {
             catalog
                 .0

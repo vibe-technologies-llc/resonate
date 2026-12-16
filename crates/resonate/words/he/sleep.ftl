@@ -1,0 +1,9 @@
+reads-as = { $player }: { $reading }
+no-timer = אין טיימר שינה
+sleeping = טיימר שינה: { $when }
+in = בעוד { $left }
+soon = בקרוב
+end-of-the-track = בסוף הרצועה המתנגנת
+end-of-the-queue = בסוף התור
+minutes-and-seconds = { $minutes } דק׳ { $seconds } שנ׳
+hours-and-minutes = { $hours } שע׳ { $minutes } דק׳

@@ -37,6 +37,7 @@ use crate::{
     carried::Carrier,
     chapters,
     cue::{self, CueFile, CueSheet},
+    declared,
     dsd::{self, Packing},
     matroska::Voided,
     mpa, ogg, opus,
@@ -67,6 +68,8 @@ const DOUBLE_PRECISION_BITS: u32 = 64;
 const SPOOLED_AT_MOST: u64 = 256 << 20;
 const SPOOLED_WITHIN: Duration = Duration::from_millis(750);
 const SPOOLED_A_READ_AT_A_TIME: usize = 64 << 10;
+const ARRIVING_HEAD_AT_LEAST: u64 = 64 << 10;
+const ARRIVING_HEAD_AT_MOST: u64 = 1 << 20;
 const NAMEABLE_WAVE_CHANNELS: u32 = Position::all().bits().count_ones();
 
 const STREAMINFO_BYTES: usize = 34;
@@ -149,6 +152,7 @@ impl Opened {
                 let (track, params) = audio_track(coded.reader.as_ref(), location)?;
                 coded_info(coded, track, params, location)
             }
+
             Self::Dsd(held) => Ok(dsd::info(&held.layout, held.seekable, held.tags.clone())),
         }
     }
@@ -178,6 +182,7 @@ impl Probed {
         let from = self.at.max(voided.at);
 
         let to = read_end.min(void_end);
+
         for position in from..to {
             let (Ok(into), Ok(held)) = (
                 usize::try_from(position - self.at),
@@ -185,6 +190,7 @@ impl Probed {
             ) else {
                 continue;
             };
+
             if let (Some(into), Some(held)) = (read.get_mut(into), voided.header.get(held)) {
                 *into = *held;
             }
@@ -301,8 +307,35 @@ fn open_spooling_within(
     let mut seekable = bytes.is_seekable();
     let mut spool = None;
 
+    let arriving = bytes.spool().filter(|_| !seekable);
+
     let mut prescan = if seekable {
         Prescan::buffered(bytes.as_mut(), at_most.walked.as_ref())
+    } else if let Some(held) = arriving {
+        let head = held.head(
+            ARRIVING_HEAD_AT_LEAST,
+            ARRIVING_HEAD_AT_MOST,
+            Instant::now() + at_most.within,
+        );
+        let whole = match read_by_seeking(&head) {
+            Some(container) => Some(held.ended_whole().ok_or_else(|| Error::ReadBySeeking {
+                location: location.clone(),
+                container,
+            })?),
+            None => held.whole(),
+        };
+        match whole {
+            Some(whole) => {
+                bytes = whole.stream;
+                seekable = true;
+                Prescan::buffered(bytes.as_mut(), at_most.walked.as_ref())
+            }
+
+            None => {
+                spool = Some(held);
+                Prescan::read(&mut Cursor::new(head.as_slice()))
+            }
+        }
     } else {
         match spooled(bytes, at_most.in_memory, at_most.within) {
             Spooled::Whole(held) => {
@@ -310,6 +343,7 @@ fn open_spooling_within(
                 seekable = true;
                 Prescan::buffered(bytes.as_mut(), at_most.walked.as_ref())
             }
+
             Spooled::Head { head, rest } if let Some(container) = read_by_seeking(&head) => {
                 bytes = match spooled_whole_on_disc(
                     &head,
@@ -319,6 +353,7 @@ fn open_spooling_within(
                     at_most.folder.as_deref(),
                 ) {
                     Ok(Some(whole)) => whole,
+
                     Err(Refusal::NoRoom { needed, room }) => {
                         return Err(Error::NoRoomToSpool {
                             location: location.clone(),
@@ -326,6 +361,7 @@ fn open_spooling_within(
                             room,
                         });
                     }
+
                     Ok(None) | Err(Refusal::Unwritable(_)) => {
                         return Err(Error::ReadBySeeking {
                             location: location.clone(),
@@ -336,6 +372,7 @@ fn open_spooling_within(
                 seekable = true;
                 Prescan::buffered(bytes.as_mut(), at_most.walked.as_ref())
             }
+
             Spooled::Head { head, rest } => {
                 let found = Prescan::read(&mut Cursor::new(head.as_slice()));
 
@@ -352,6 +389,7 @@ fn open_spooling_within(
                         spool = Some(held);
                         streamed
                     }
+
                     Err((refusal, rest)) => {
                         tracing::debug!(%refusal, "a source that cannot seek could not be spooled on disc; it plays from its head");
                         Box::new(Replaying::over(rest, head))
@@ -385,9 +423,11 @@ fn open_spooling_within(
         Some(FormatHint::Extension(extension)) => {
             hint.with_extension(&extension);
         }
+
         Some(FormatHint::MediaType(media_type)) => {
             hint.mime_type(&media_type);
         }
+
         None => {}
     }
 
@@ -468,6 +508,7 @@ fn refuse_what_the_wave_reader_would_overflow_on(
                 mask,
             })
         }
+
         Some(_) | None => Ok(()),
     }
 }
@@ -491,9 +532,11 @@ fn refuse_what_the_caf_reader_would_overflow_on(
             packets,
             frames_per_packet,
         }),
+
         Some(caf::Overflow::PacketOffset { packets }) => {
             Err(Error::PacketOffsetNotRepresentable { location, packets })
         }
+
         Some(caf::Overflow::PacketFrames { frames_per_packet }) => Err(Error::PacketTooLong {
             location,
             frames_per_packet,
@@ -534,10 +577,12 @@ fn spooled(bytes: Box<dyn MediaStream>, at_most: u64, within: Duration) -> Spool
             Some(Ok(0)) => return Spooled::Whole(held),
             Some(Ok(read)) => held.extend_from_slice(&reading[..read]),
             Some(Err(source)) if source.kind() == io::ErrorKind::Interrupted => {}
+
             Some(Err(source)) => {
                 tracing::debug!(%source, "a source that cannot seek stopped before it was spooled");
                 break;
             }
+
             None => break,
         }
     }
@@ -613,6 +658,7 @@ pub(crate) fn coded_info(
             Some(length) => {
                 FrameSpan::between(window.start(), window.start().saturating_add(length))
             }
+
             None => window,
         });
     let tags = tags::read(
@@ -624,27 +670,29 @@ pub(crate) fn coded_info(
             .map(|clock| clock.heard_from(primed.as_ref().map_or(0, |held| held.delay))),
     );
 
+    let duration = playable
+        .and_then(FrameSpan::frames)
+        .or(chained)
+        .or_else(|| {
+            prescan
+                .segment
+                .counted_frames_of(track.id)
+                .or(prescan.mpeg_frames)
+                .or_else(|| duration(track, spec.rate))
+                .filter(|declared| *declared != Frames::ZERO)
+                .or_else(|| prescan.boxes.fragmented_length(spec.rate))
+                .or_else(|| prescan.segment_duration(spec.rate))
+                .map(|declared| {
+                    declared.saturating_sub(carrying.declared_before_the_music(primed.as_ref()))
+                })
+        });
+
     Ok(MediaInfo {
         container: opened.reader.format_info().format,
         codec: prescan.wavpack.codec(params.codec),
         spec,
         speakers: Speakers::of(opus::channels_of(params).as_ref()),
-        duration: playable
-            .and_then(FrameSpan::frames)
-            .or(chained)
-            .or_else(|| {
-                prescan
-                    .segment
-                    .counted_frames_of(track.id)
-                    .or(prescan.mpeg_frames)
-                    .or_else(|| duration(track, spec.rate))
-                    .filter(|declared| *declared != Frames::ZERO)
-                    .or_else(|| prescan.boxes.fragmented_length(spec.rate))
-                    .or_else(|| prescan.segment_duration(spec.rate))
-                    .map(|declared| {
-                        declared.saturating_sub(carrying.declared_before_the_music(primed.as_ref()))
-                    })
-            }),
+        duration,
         whole_file: None,
         encoder_delay: track
             .delay
@@ -662,6 +710,7 @@ pub(crate) fn coded_info(
         packing: Packing::Samples,
         cue: embedded_cue(opened, track, &tags).or_else(|| chaptered(opened, spec.rate, &tags)),
         walked: prescan.walked.clone(),
+        declared_lowpass: declared::encoders_lowpass(params, spec, duration, prescan, &tags),
         tags,
     })
 }
@@ -690,6 +739,7 @@ fn chaptered(opened: &Coded, rate: SampleRate, tags: &TagSet) -> Option<CueFile>
     if marked.is_empty() {
         marked = opened.prescan.chapters();
     }
+
     if marked.is_empty() {
         marked = chapters::of_comments(&opened.prescan.flac.chapters);
     }
@@ -733,6 +783,7 @@ fn priming(
 ) -> Option<Priming> {
     match carrying {
         Carrying::OpusInOgg => priming_counted_inside_the_granules(track),
+
         Carrying::OpusInMatroska => {
             params
                 .extra_data
@@ -748,6 +799,7 @@ fn priming(
                     )
                 })
         }
+
         Carrying::Anything => None,
     }
     .or_else(|| priming_the_reader_read(track))
@@ -988,6 +1040,7 @@ fn alac_bit_depth(params: &AudioCodecParameters) -> Option<u32> {
             cookie = cookie.get(ALAC_ATOM_BYTES..)?;
         }
     }
+
     if !ALAC_COOKIE_BYTES.contains(&cookie.len()) {
         return None;
     }
@@ -1193,6 +1246,7 @@ mod tests {
     #[test]
     fn a_dsd_or_monkeys_audio_pipe_too_long_even_for_the_disc_is_named_as_wanting_a_seek() {
         let location = MediaLocation::local("long.dsf");
+
         for (magic, container) in READ_BY_SEEKING {
             let mut bytes = magic.to_vec();
 
@@ -1470,6 +1524,7 @@ mod tests {
         file.extend_from_slice(&32_i64.to_be_bytes());
         file.extend_from_slice(&8_000.0_f64.to_be_bytes());
         file.extend_from_slice(b"lpcm");
+
         for word in [2_u32, 0xd400_0000, 0, 6, 16] {
             file.extend_from_slice(&word.to_be_bytes());
         }

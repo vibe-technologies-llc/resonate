@@ -21,7 +21,7 @@ use crate::{
     views::{
         browser::ROW_CONTROLS,
         hint,
-        kit::{self, EndsInAnEllipsis, Press, Tone},
+        kit::{self, EndsInAnEllipsis, Press, Reading as _, Tone},
         listing::{self, Pictured},
         menu::{self, Called, Menu},
         playlists::{Held, ROW_GROUP},
@@ -141,6 +141,7 @@ impl QueuePane {
         }) {
             return held.map(|(_, names)| names);
         }
+
         self.name(revision, over, cx);
         held.filter(|(named, _)| named.queue == revision.queue)
             .map(|(_, names)| names)
@@ -150,6 +151,7 @@ impl QueuePane {
         if self.names.asked == Some(revision) {
             return;
         }
+
         self.names.asked = Some(revision);
 
         let Over {
@@ -214,6 +216,7 @@ impl QueuePane {
         {
             return;
         }
+
         self.length.asked = Some(measured);
 
         let Over {
@@ -335,6 +338,7 @@ impl RootView {
         if !self.player.read(cx).is_queued_at(ordered.revision) {
             return;
         }
+
         self.send_by_position_at(ordered.revision, Command::Order(ordered.rows.clone()), cx);
         cx.notify();
     }
@@ -497,12 +501,14 @@ impl QueueParts {
                 Some(run) if run.part == part => {
                     run.rows = Span::between(run.rows.first(), end - 1)
                 }
+
                 _ => runs.push(Run {
                     part,
                     rows: Span::between(first, end - 1),
                 }),
             }
         }
+
         if runs.len() < 2 {
             runs.clear();
         }
@@ -530,7 +536,9 @@ impl QueueParts {
             if item == run.rows.first() + headed {
                 return Some(Line::Heading(*run));
             }
+
             headed += 1;
+
             if item <= run.rows.last() + headed {
                 return Some(Line::Row(item - headed));
             }
@@ -642,6 +650,7 @@ impl TakenBack {
         let kept = taken.iter().map(|taken| taken.rows.len()).sum();
 
         self.put_back.clear();
+
         for taken in taken {
             self.stack(taken);
         }
@@ -652,6 +661,7 @@ impl TakenBack {
         if self.steps.len() == KEPT_GESTURES {
             self.steps.remove(0);
         }
+
         self.steps.push(taken);
     }
 
@@ -752,8 +762,8 @@ impl RootView {
     }
 
     pub(crate) fn queue_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        if self.switcher.spotify_chosen() {
-            return self.spotify_queue();
+        if self.spotify_shown(cx) {
+            return self.spotify_queue(cx);
         }
         let _ = self.names_in_the_queue(cx);
         let queue = self.player.read(cx).queue();
@@ -817,7 +827,7 @@ impl RootView {
                         div()
                             .id("queue-rows")
                             .relative()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_1()
                             .min_h(px(0.0)),
                         LiftedTo::Queue(Placement::Queued),
@@ -839,10 +849,12 @@ impl RootView {
                                 for drawn in range {
                                     let index = match parts.line(drawn) {
                                         Some(Line::Row(index)) => index,
+
                                         Some(Line::Heading(run)) => {
                                             rows.push(part_heading(drawn, run, from.clone()));
                                             continue;
                                         }
+
                                         None => {
                                             rows.push(
                                                 div().h(px(theme::row_height())).into_any_element(),
@@ -864,8 +876,10 @@ impl RootView {
                                         Some(track) => {
                                             let favourite =
                                                 this.library.read(cx).favours_track(&track);
-                                            listing::scanned(track, favourite)
+                                            let album = this.album_titled(track.album_id, cx);
+                                            listing::scanned(track, favourite, album)
                                         }
+
                                         None => this
                                             .player
                                             .read(cx)
@@ -896,9 +910,15 @@ impl RootView {
 
                                     if let Some(offer) = &explored_offer {
                                         drawn.title = SharedString::from(offer.song.title.clone());
-                                        if let Some(artist) = &offer.song.artist {
-                                            drawn.artist = SharedString::from(artist.clone());
+
+                                        if let Some(artist) = offer.song.artist_line() {
+                                            drawn.artist = SharedString::from(artist);
                                         }
+
+                                        if let Some(album) = &offer.song.album {
+                                            drawn.album_title = SharedString::from(album.clone());
+                                        }
+
                                         if drawn.length.is_empty()
                                             && let Some(length) = offer.song.length
                                         {
@@ -938,6 +958,16 @@ impl RootView {
                                     let menued = Arc::clone(&holding);
                                     let queued_as = item.id.get();
                                     let fitted = this.rooms.columns_fit.shown();
+                                    let album_cell = fitted.album.then(|| {
+                                        this.album_link(
+                                            "queue-album",
+                                            index,
+                                            drawn.album,
+                                            drawn.album_title.clone(),
+                                            Lit::new(),
+                                            cx,
+                                        )
+                                    });
 
                                     let listed = row(current)
                                         .id(("queued", queued_as))
@@ -983,6 +1013,7 @@ impl RootView {
                                             .flex_shrink(1.0)
                                             .ends_in_an_ellipsis(),
                                         ))
+                                        .when_some(album_cell, |row, cell| row.child(cell))
                                         .when(fitted.format, |row| {
                                             row.child(match explored_badge {
                                                 Some(badge) => div()
@@ -996,13 +1027,6 @@ impl RootView {
                                                     ),
                                                 None => listing::format_cell(drawn.shape),
                                             })
-                                        })
-                                        .when(fitted.heard, |row| {
-                                            row.child(listing::heard(
-                                                drawn.plays,
-                                                drawn.played,
-                                                this.drawn_at(),
-                                            ))
                                         })
                                         .child(listing::length_cell(drawn.length))
                                         .child(
@@ -1074,6 +1098,7 @@ impl RootView {
                                                     ),
                                                     move |this, _, cx| {
                                                         cx.stop_propagation();
+
                                                         if this
                                                             .player
                                                             .read(cx)
@@ -1094,6 +1119,7 @@ impl RootView {
                                                 let extending = event.modifiers().shift;
 
                                                 this.reach_at(Shift::Queue, index, extending, cx);
+
                                                 if !extending {
                                                     this.send_by_position_at(
                                                         drawn_at,
@@ -1130,6 +1156,11 @@ impl RootView {
                                                         );
                                                     },
                                                 )
+                                                .apart()
+                                                .holds(move || Held::of(Arc::clone(&put)))
+                                                .when_some(scanned, |menu, track| {
+                                                    menu.favours(Favoured::Track(track), favourite)
+                                                })
                                                 .when_some(
                                                     explored_offer.clone(),
                                                     |menu, offer| {
@@ -1142,11 +1173,6 @@ impl RootView {
                                                         )
                                                     },
                                                 )
-                                                .apart()
-                                                .holds(move || Held::of(Arc::clone(&put)))
-                                                .when_some(scanned, |menu, track| {
-                                                    menu.favours(Favoured::Track(track), favourite)
-                                                })
                                                 .reaches(scanned, album, artist_id)
                                                 .apart()
                                                 .when_some(scanned, Menu::shares)
@@ -1209,6 +1235,7 @@ impl RootView {
                 format::spanned(total)
             });
         }
+
         if let Some(position) = position {
             under.push(words::queue::on_row(position + 1));
         }
@@ -1414,6 +1441,7 @@ impl RootView {
     ) {
         let rows = self.rows_of_in_the_queue(location, span, cx);
         let runs = runs_of(&rows);
+
         if !runs.is_empty() {
             self.drop_queue_runs(runs, cx);
         }
@@ -1495,6 +1523,7 @@ fn ordered_rows(
         .collect();
     let titles: AHashMap<AlbumId, String> = match library.album_titles(&albums) {
         Ok(titles) => titles.into_iter().collect(),
+
         Err(error) => {
             tracing::warn!(%error, "the queued albums could not be read");
             AHashMap::new()
@@ -1545,6 +1574,7 @@ impl Keyed {
                     .map(|frames| frames.to_duration(track.spec.rate)),
                 file: format::stem(&item.location),
             },
+
             None => {
                 let info = player.media(&item.location, item.span);
                 let tags = info.as_ref().map(|info| &info.tags);
@@ -1616,7 +1646,7 @@ fn part_heading(drawn: usize, run: Run, from: Option<SharedString>) -> AnyElemen
         .pb_1()
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_1()
                 .min_w(px(0.0))
                 .items_center()
@@ -2175,6 +2205,7 @@ mod tests {
         for id in driven.queue() {
             driven.until_drawn(row_of(id));
         }
+
         driven.until(|root, cx| held_length(root, cx).is_some());
 
         assert_eq!(measured(&mut driven), Some((Duration::from_secs(6), 0)));
@@ -2303,10 +2334,9 @@ mod tests {
     fn revision_of(driven: &mut Driven, zone: ZoneId) -> u64 {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
+                .read(cx)
+                .player_of(zone)
                 .expect("the zone is shown in the switcher")
-                .player
                 .read(cx)
                 .queued()
                 .revision
@@ -2318,10 +2348,9 @@ mod tests {
 
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
+                .read(cx)
+                .player_of(zone)
                 .expect("the zone is shown in the switcher")
-                .player
                 .read(cx)
                 .engine()
                 .send(command)
@@ -2329,19 +2358,18 @@ mod tests {
         });
         driven.until(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
-                .is_some_and(|shown| shown.player.read(cx).queued().revision != before)
+                .read(cx)
+                .player_of(zone)
+                .is_some_and(|player| player.read(cx).queued().revision != before)
         });
     }
 
     fn named_in_the_zone(driven: &mut Driven, zone: ZoneId) -> Vec<String> {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
+                .read(cx)
+                .player_of(zone)
                 .expect("the zone is shown in the switcher")
-                .player
                 .read(cx)
                 .queue()
                 .iter()
@@ -2369,9 +2397,9 @@ mod tests {
         driven
             .root
             .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-        let second = driven.read(|root, _| root.switcher.selected());
+        let second = driven.read(|root, cx| root.zone_shown(cx));
 
         told_behind_the_window(
             &mut driven,
@@ -2382,9 +2410,11 @@ mod tests {
                 autoplay: false,
             },
         );
+
         while revision_of(&mut driven, second) < revision_of(&mut driven, ZoneId::FIRST) {
             told_behind_the_window(&mut driven, second, Command::Order(unmoved.clone()));
         }
+
         while revision_of(&mut driven, ZoneId::FIRST) < revision_of(&mut driven, second) {
             told_behind_the_window(&mut driven, ZoneId::FIRST, Command::Order(unmoved.clone()));
         }
@@ -2648,16 +2678,13 @@ mod tests {
         driven
             .root
             .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
         driven.root.update(&mut driven.cx, |root, cx| {
             root.show_zone(ZoneId::FIRST, cx);
         });
         driven.settle();
 
-        assert_eq!(
-            driven.read(|root, _| root.switcher.selected()),
-            ZoneId::FIRST
-        );
+        assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), ZoneId::FIRST);
         assert!(driven.cx.debug_bounds("put-the-queue-back").is_none());
     }
 

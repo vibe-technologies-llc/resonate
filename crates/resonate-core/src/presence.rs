@@ -237,6 +237,7 @@ mod tests {
         for shown in Shown::ALL {
             assert_eq!(Shown::parse(shown.as_str()), Some(shown));
         }
+
         for pictured in Pictured::ALL {
             assert_eq!(Pictured::parse(pictured.as_str()), Some(pictured));
         }

@@ -573,12 +573,15 @@ mod tests {
         for tilt in SpectrumTilt::ALL {
             assert_eq!(SpectrumTilt::parse(tilt.as_str()), Some(tilt));
         }
+
         for floor in SpectrumFloor::ALL {
             assert_eq!(SpectrumFloor::parse(floor.as_str()), Some(floor));
         }
+
         for bands in SpectrumBands::ALL {
             assert_eq!(SpectrumBands::parse(bands.as_str()), Some(bands));
         }
+
         for falls in SpectrumFalls::ALL {
             assert_eq!(SpectrumFalls::parse(falls.as_str()), Some(falls));
         }
@@ -610,6 +613,7 @@ mod tests {
 
             assert_eq!(sharing, 1, "{theme} is written under a name another claims");
         }
+
         for accent in Accent::ALL {
             let sharing = Accent::ALL
                 .into_iter()
@@ -621,6 +625,7 @@ mod tests {
                 "{accent} is written under a name another claims"
             );
         }
+
         for size in TextSize::ALL {
             let sharing = TextSize::ALL
                 .into_iter()
@@ -732,6 +737,7 @@ mod tests {
         assert_eq!(TextSize::nearest(1.25), TextSize::Large);
         assert_eq!(TextSize::nearest(1.5), TextSize::Larger);
         assert_eq!(TextSize::nearest(3.0), TextSize::Largest);
+
         for size in TextSize::ALL {
             assert_eq!(TextSize::nearest(size.scale()), size);
         }

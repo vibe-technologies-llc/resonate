@@ -399,6 +399,7 @@ impl MobilePlayer {
                 lowered,
             })))?
             .wait_for(SETTING_TEST_BEGUN_WITHIN)?;
+        self.auditioned(true);
         Ok(Arc::new(test))
     }
 
@@ -414,6 +415,7 @@ impl MobilePlayer {
         let equalisation = preferences.equalisation(preferences.equaliser.profile()?);
 
         self.command(Command::Audition(None))?;
+        self.auditioned(false);
         self.command(Command::SetEqualisation(Arc::new(equalisation)))
     }
 }
@@ -461,6 +463,7 @@ mod tests {
 
     fn engine_holds(harness: &Harness, wanted: &Equalisation) {
         let began = Instant::now();
+
         while *engine_equalisation(harness) != *wanted {
             assert!(
                 began.elapsed() < SETTLED_WITHIN,

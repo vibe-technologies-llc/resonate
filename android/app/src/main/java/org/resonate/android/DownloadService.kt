@@ -17,6 +17,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.resonate.android.ui.kibibytes
 
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -108,7 +109,7 @@ class DownloadService : Service() {
                 getString(
                     R.string.transfer_notification_progress,
                     library.features.downloadStatus.value.orEmpty(),
-                    (library.features.downloadedBytes.value / 1024uL).toLong(),
+                    kibibytes(library.words, library.features.downloadedBytes.value),
                 ),
             cancellable = true,
         )

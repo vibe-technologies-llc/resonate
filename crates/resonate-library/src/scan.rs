@@ -138,6 +138,7 @@ impl Failure {
             | Codec::ResetRequired { .. }
             | Codec::Unwritable { .. }
             | Codec::Id3ChunkTooLarge { .. }
+            | Codec::TagWouldLandInside { .. }
             | Codec::TagsUnread { .. }
             | Codec::TagsUnwritten { .. }
             | Codec::ChangedWhileWritten { .. }
@@ -353,6 +354,7 @@ pub(crate) fn read_the_landed(
     let read = read_the_landed_while_walking(inner, &walking, root, landed)?;
 
     drop(walking);
+
     if read == LandedRead::Read {
         after();
     }
@@ -406,6 +408,7 @@ pub(crate) fn read_the_landed_while_walking(
                 .into_iter()
                 .map(|record| Outcome::Store(Box::new(record)))
                 .collect(),
+
             Err(error) => {
                 tracing::debug!(%error, path = %candidate.path.display(), "a landed file would not probe, so the next walk reads it");
                 Vec::new()
@@ -420,6 +423,7 @@ pub(crate) fn read_the_landed_while_walking(
             progress: &progress,
             generation,
             mounting: reading.mounting,
+            covers_through: &sources,
         },
         &mut Cache::default(),
         &mut batch,
@@ -445,6 +449,87 @@ pub(crate) fn read_the_landed_while_walking(
     Ok(LandedRead::Read)
 }
 
+pub(crate) fn read_unwalked(
+    inner: &Arc<Inner>,
+    root: &Path,
+    files: &[PathBuf],
+    sources: &Sources,
+) -> Result<u64> {
+    let walking = inner.walk_the_tree()?;
+
+    Library::settle_removals_before_a_scan(inner, &walking)?;
+
+    let root = naming::composed(root.to_path_buf());
+    let root_id = inner.write(|transaction| store::register_root(transaction, &root))?;
+    let files: Vec<PathBuf> = files
+        .iter()
+        .map(|path| naming::composed(path.clone()))
+        .collect();
+    let known = Known::at(inner, &files)?;
+    let generation = store::to_nanos(SystemTime::now());
+    let progress = ScanProgress::default();
+    let mut batch = Vec::with_capacity(files.len());
+
+    for path in &files {
+        let file_size = sources
+            .open(&MediaLocation::local(path))
+            .ok()
+            .and_then(|media| media.stream.byte_len())
+            .unwrap_or(0);
+        let candidate = Candidate {
+            root_id,
+            path: path.clone(),
+            sleeve: None,
+            existing: known
+                .rows(&store::path_text(path))
+                .iter()
+                .map(|held| Some(held.id))
+                .collect(),
+            file_size,
+            modified: UNIX_EPOCH,
+        };
+
+        batch.extend(
+            read_candidate(sources, &candidate)?
+                .into_iter()
+                .map(|record| Outcome::Store(Box::new(record))),
+        );
+    }
+
+    commit(
+        inner,
+        &Writing {
+            extract_cover_art: true,
+            progress: &progress,
+            generation,
+            mounting: &volumes::Mounting::default(),
+            covers_through: sources,
+        },
+        &mut Cache::default(),
+        &mut batch,
+        &mut Vec::new(),
+        &mut Vec::new(),
+    )?;
+    drop(walking);
+
+    let stats = progress.snapshot();
+
+    if stats.added + stats.updated > 0 {
+        inner.write(store::sweep_orphans_if_owed)?;
+        inner.write(history::credit_the_unheld)?;
+        inner.write(|transaction| {
+            loose::gather_the_loose(
+                transaction,
+                &[root_id],
+                loose::Weighed::TitlesWrittenAt(generation),
+            )
+        })?;
+        inner.write(alternatives::settle_if_owed)?;
+        inner.restate_the_statistics();
+    }
+    Ok(stats.added + stats.updated)
+}
+
 struct LandedIn<'a> {
     known: &'a Known,
     root: &'a Root,
@@ -467,6 +552,7 @@ impl LandedIn<'_> {
         if below.components().count() > usize::from(MAX_DEPTH.get()) {
             return Landing::OwesAWalk;
         }
+
         if !is_audio(path)
             || is_passed_over(path)
             || folders
@@ -484,6 +570,7 @@ impl LandedIn<'_> {
         if !metadata.is_file() || !folders.iter().all(|folder| is_a_folder_itself(folder)) {
             return Landing::OwesAWalk;
         }
+
         if !self.mounted_where_it_was(&folders) || sheets_beside_or_above(&folders) {
             return Landing::OwesAWalk;
         }
@@ -778,6 +865,7 @@ fn forget_at_or_under(
     for path in named {
         let text = store::path_text(path);
         let (from, past) = walked_from(&text);
+
         for (root, held) in store::rooted_paths_at(transaction, &text, &from, &past)? {
             if is_gone(&held) && !volumes::is_on_an_absent_one(&held, &absent) {
                 gone.entry(root).or_default().push(held);
@@ -886,6 +974,7 @@ fn run(
                 .map_err(|source| Error::ThreadSpawn { source })?,
         );
     }
+
     drop(work_rx);
     drop(done_tx);
 
@@ -926,6 +1015,7 @@ fn run(
             progress,
             generation,
             mounting: &mounting,
+            covers_through: &Sources::local(),
         },
         &done_rx,
     );
@@ -1009,6 +1099,7 @@ fn run(
         let tidied = tidy_the_roots_beside(inner, gone_beside, progress)?;
 
         progress.removed.store(removed + tidied, Ordering::Relaxed);
+
         if changed > 0 {
             let weighed = match removed + tidied {
                 0 => loose::Weighed::TitlesWrittenAt(generation),
@@ -1016,6 +1107,7 @@ fn run(
             };
             let gathered =
                 inner.write(|transaction| loose::gather_the_loose(transaction, &ids, weighed))?;
+
             if gathered > 0 {
                 tracing::debug!(
                     gathered,
@@ -1023,9 +1115,12 @@ fn run(
                 );
             }
         }
+
         changed += removed + tidied;
     }
+
     inner.write(alternatives::settle_if_owed)?;
+
     if changed > 0 {
         inner.restate_the_statistics();
     }
@@ -1068,6 +1163,7 @@ fn heard_as(path: &Path) -> Option<String> {
         &Watch::default(),
     ) {
         Ok(print) => print.map(|print| print.encoded().to_owned()),
+
         Err(error) => {
             tracing::debug!(%error, path = %path.display(), "a moved file could not be heard");
             None
@@ -1119,6 +1215,7 @@ fn roots(inner: &Inner, wanted: &[PathBuf]) -> Result<Vec<Root>> {
             let id = store::register_root(transaction, &path)?;
 
             resolved.retain(|held| !held.path.starts_with(&path));
+
             if !resolved.iter().any(|held| held.id == id) {
                 resolved.push(Root { id, path });
             }
@@ -1131,6 +1228,7 @@ fn is_there(root: &Root) -> bool {
     if root.path.is_dir() {
         return true;
     }
+
     tracing::warn!(
         path = %root.path.display(),
         "leaving a root that is not there alone rather than emptying it"
@@ -1163,6 +1261,7 @@ fn gone_from_the_roots_beside(
         if progress.is_cancelled() {
             break;
         }
+
         if !is_there(&root) {
             continue;
         }
@@ -1245,11 +1344,13 @@ fn sizes_of_files_not_catalogued(
     while let Some((folder, depth)) = folders.pop() {
         let entries = match fs::read_dir(&folder) {
             Ok(entries) => entries,
+
             Err(error) => {
                 tracing::debug!(%error, path = %folder.display(), "a folder a tidy could not list");
                 return None;
             }
         };
+
         for entry in entries {
             let entry = entry.ok()?;
             let kind = entry.file_type().ok()?;
@@ -1296,6 +1397,7 @@ fn walk_all(known: &Known, roots: &Rooted<'_>, walked: &Walked<'_>) -> Result<()
             vault: walked.vault,
             observer: walked.observer,
         };
+
         if !walk(&walking, &mut visited, walked.mounting)? || !kept_the_vanished_volumes(&walking) {
             break;
         }
@@ -1321,6 +1423,7 @@ fn mend_what_dead_writers_left(entries: &[fs::DirEntry]) {
         if !names_a_cut_short_write(&path) {
             continue;
         }
+
         if let Err(error) = mend_a_cut_short_write(&path) {
             tracing::warn!(%error, path = %path.display(), "a tag write cut short could not be mended");
         }
@@ -1359,9 +1462,11 @@ fn walk(
         if progress.is_cancelled() {
             return Ok(false);
         }
+
         if walking.is_the_vault(&directory) {
             continue;
         }
+
         if options.follow_symlinks && !visited.first_time_through(&directory) {
             tracing::debug!(
                 path = %directory.display(),
@@ -1376,20 +1481,25 @@ fn walk(
             mounting.seen_at(&directory);
         } else if walking.known.is_a_volume(&directory) {
             tracing::warn!(path = %directory.display(), "keeping what the catalog holds on a volume that is not mounted");
+
             if !kept_unread(walking, &directory) {
                 return Ok(false);
             }
+
             continue;
         }
+
         if depth > MAX_DEPTH.get() {
             tracing::warn!(
                 path = %directory.display(),
                 limit = MAX_DEPTH.get(),
                 "keeping what the catalog holds under a directory deeper than the walk reads"
             );
+
             if !kept_unread(walking, &directory) {
                 return Ok(false);
             }
+
             continue;
         }
 
@@ -1401,11 +1511,14 @@ fn walk(
             .and_then(Iterator::collect::<io::Result<Vec<_>>>)
         {
             Ok(entries) => entries,
+
             Err(error) => {
                 tracing::warn!(%error, path = %directory.display(), "keeping what the catalog holds under a directory it could not list whole");
+
                 if !kept_unread(walking, &directory) {
                     return Ok(false);
                 }
+
                 continue;
             }
         };
@@ -1425,11 +1538,14 @@ fn walk(
 
             let kind = match entry.file_type() {
                 Ok(kind) => kind,
+
                 Err(error) => {
                     tracing::debug!(%error, path = %path.display(), "keeping what the catalog holds at an entry whose kind could not be read");
+
                     if !kept_unread(walking, &path) {
                         return Ok(false);
                     }
+
                     continue;
                 }
             };
@@ -1437,21 +1553,26 @@ fn walk(
             if kind.is_symlink() && !options.follow_symlinks {
                 continue;
             }
+
             if kind.is_dir() {
                 subfolders.push(path);
                 continue;
             }
+
             if kind.is_file() && !is_a_sheet(&path) && !is_audio(&path) {
                 continue;
             }
 
             let metadata = match fs::metadata(&path) {
                 Ok(metadata) => metadata,
+
                 Err(error) => {
                     tracing::debug!(%error, path = %path.display(), "keeping what the catalog holds at an unreadable entry");
+
                     if !kept_unread(walking, &path) {
                         return Ok(false);
                     }
+
                     continue;
                 }
             };
@@ -1459,13 +1580,16 @@ fn walk(
             if kind.is_symlink() && !metadata.is_dir() {
                 continue;
             }
+
             if kind.is_symlink() && !followed(&path, visited, walking) {
                 continue;
             }
+
             if metadata.is_dir() {
                 subfolders.push(path);
                 continue;
             }
+
             if !metadata.is_file() {
                 continue;
             }
@@ -1510,6 +1634,7 @@ fn followed(path: &Path, visited: &mut Visited, walking: &Walking<'_>) -> bool {
     if walking.is_the_vault(&target) {
         return false;
     }
+
     if walking.reaches_a_root(&target) {
         tracing::debug!(
             path = %path.display(),
@@ -1518,6 +1643,7 @@ fn followed(path: &Path, visited: &mut Visited, walking: &Walking<'_>) -> bool {
         );
         return false;
     }
+
     if visited
         .targets
         .iter()
@@ -1529,6 +1655,7 @@ fn followed(path: &Path, visited: &mut Visited, walking: &Walking<'_>) -> bool {
         );
         return false;
     }
+
     visited.targets.insert(target);
     true
 }
@@ -1590,10 +1717,12 @@ fn directory_of(
         let sheet = match heard_sheet(path) {
             Heard::Sheet(sheet) => sheet,
             Heard::Blank => continue,
+
             Heard::Unreadable => {
                 if !keep_the_cuts_in(walking, folder, &mut claimed, claimed_from_above) {
                     return Ok(false);
                 }
+
                 continue;
             }
         };
@@ -1631,6 +1760,7 @@ fn directory_of(
                 );
                 continue;
             }
+
             if claimed.contains(&held.0) {
                 tracing::debug!(
                     sheet = %path.display(),
@@ -1645,6 +1775,7 @@ fn directory_of(
             } else {
                 claimed_from_above.insert(held.0.clone());
             }
+
             if !sheet_job(walking, cut, path, held, touched)? {
                 return Ok(false);
             }
@@ -1655,9 +1786,11 @@ fn directory_of(
         if walking.progress.is_cancelled() {
             return Ok(false);
         }
+
         if claimed.contains(path) || claimed_from_above.remove(path) {
             continue;
         }
+
         if !whole_file_job(walking, path, metadata)? {
             return Ok(false);
         }
@@ -1727,6 +1860,7 @@ fn sheet_job(
                 return Ok(false);
             }
         }
+
         return Ok(true);
     }
 
@@ -1775,11 +1909,13 @@ fn whole_file_job(walking: &Walking<'_>, path: &Path, metadata: &Metadata) -> Re
 
     if options.incremental && unchanged {
         rows_past_the_first(progress, rows.len());
+
         for held in rows {
             if work.send(Job::Known(held.id)).is_err() {
                 return Ok(false);
             }
         }
+
         return Ok(true);
     }
 
@@ -1876,9 +2012,11 @@ fn numbered_after_the_word(folded: &str) -> Option<NonZeroU32> {
     if numbered.is_empty() {
         return None;
     }
+
     if numbered.bytes().all(|digit| digit.is_ascii_digit()) {
         return numbered.parse().ok();
     }
+
     if numbered.len() == beyond.len() {
         return None;
     }
@@ -2054,6 +2192,7 @@ fn unheard(path: &Path, error: &io::Error) -> Heard {
     if error.kind() == io::ErrorKind::NotFound {
         return Heard::Blank;
     }
+
     tracing::warn!(%error, path = %path.display(), "keeping what a cue sheet cut, which could not be read");
     Heard::Unreadable
 }
@@ -2069,6 +2208,7 @@ fn keep_the_cuts_in(
             Placed::Beside => claimed.insert(file),
             Placed::Below => claimed_from_above.insert(file),
         };
+
         if !rows
             .into_iter()
             .all(|id| walking.work.send(Job::Unread(id)).is_ok())
@@ -2118,6 +2258,7 @@ pub(crate) fn is_audio(path: &Path) -> bool {
 
 fn probe_all(work: &Receiver<Job>, done: &Sender<Outcome>, progress: &ScanProgress) {
     let sources = Sources::local();
+
     for job in work {
         if progress.is_cancelled() {
             return;
@@ -2134,6 +2275,7 @@ fn probe_all(work: &Receiver<Job>, done: &Sender<Outcome>, progress: &ScanProgre
                         .map(|record| Outcome::Store(Box::new(record)))
                         .collect()
                 }
+
                 Err(error) => {
                     let failure = Failure::of(&error);
 
@@ -2148,6 +2290,7 @@ fn probe_all(work: &Receiver<Job>, done: &Sender<Outcome>, progress: &ScanProgre
                     .into_iter()
                     .map(|record| Outcome::Store(Box::new(record)))
                     .collect(),
+
                 Err(error) => {
                     let tracks = candidate.cut.audio_tracks().count() as u64;
                     let failure = Failure::of(&error);
@@ -2275,6 +2418,7 @@ pub fn named_by_the_file(file_name: &str, tags: &mut TagSet) -> NamedByTheFile {
     let tagged_artist = tags.artist.is_some();
 
     name_from_stem(path, tags);
+
     if tags.title.is_none() {
         tags.title = path
             .file_stem()
@@ -2311,10 +2455,12 @@ fn name_from_stem(path: &Path, tags: &mut TagSet) -> Stemmed {
         stemmed.named |= named.artist.is_some();
         tags.artist = named.artist;
     }
+
     if tags.track_number.is_none() {
         stemmed.numbered = named.track_number.is_some();
         tags.track_number = named.track_number;
     }
+
     if tags.title.is_none() {
         tags.title = Some(named.title);
         stemmed.named = true;
@@ -2378,6 +2524,7 @@ struct Writing<'a> {
     progress: &'a ScanProgress,
     generation: i64,
     mounting: &'a volumes::Mounting,
+    covers_through: &'a Sources,
 }
 
 struct Written {
@@ -2398,6 +2545,7 @@ fn write_all(inner: &Inner, writing: &Writing<'_>, done: &Receiver<Outcome>) -> 
 
     for outcome in done {
         batch.push(outcome);
+
         if batch.len() >= BATCH {
             commit(
                 inner,
@@ -2409,6 +2557,7 @@ fn write_all(inner: &Inner, writing: &Writing<'_>, done: &Receiver<Outcome>) -> 
             )?;
         }
     }
+
     commit(
         inner,
         writing,
@@ -2436,6 +2585,7 @@ fn commit(
         progress,
         generation,
         mounting,
+        covers_through,
     } = *writing;
 
     if batch.is_empty() {
@@ -2460,9 +2610,11 @@ fn commit(
 
         inner.write(|transaction| {
             volumes::note(transaction, &unnoted)?;
+
             for outcome in batch.iter_mut() {
                 match outcome {
                     Outcome::Seen(_) | Outcome::Kept(_) => {}
+
                     Outcome::Store(record) => {
                         crate::synced::recover_received(transaction, record)?;
 
@@ -2500,7 +2652,8 @@ fn commit(
             Ok(())
         })?;
 
-        let covers = cache.take_owed_covers().read();
+        let covers = cache.take_owed_covers().read_through(covers_through);
+
         if !covers.is_empty() {
             inner.write(|transaction| store::land_covers(transaction, cache, covers))?;
         }

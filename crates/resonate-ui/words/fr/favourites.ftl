@@ -1,7 +1,7 @@
 nothing-favourite = Pas encore de favoris
 nothing-matches = Aucun favori ne correspond
-nothing-favoured-matches = Rien de ce que tu préfères ne correspond à cette recherche.
-how-to-favour = Appuyez sur la star sur un morceau, un album ou un artiste pour le garder ici.
+nothing-favoured-matches = Aucun de vos favoris ne correspond à cette recherche.
+how-to-favour = Appuyez sur l’étoile d’une piste, d’un album ou d’un artiste pour le retrouver ici.
 artists = { $count ->
     [one] { $count } artiste
    *[other] { $count } artistes

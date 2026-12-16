@@ -25,6 +25,7 @@ impl LibraryModel {
                     if this.upgrade().is_none() {
                         return;
                     }
+
                     continue;
                 };
 
@@ -105,6 +106,7 @@ impl LibraryModel {
                     let brought = from.added + from.removed + wanted > 0;
 
                     moved |= brought;
+
                     if asked || brought {
                         toast::tell(
                             Notice::Done(link_told(&from.name, from.added, from.removed, wanted)),
@@ -112,8 +114,10 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 Ok(None) => {
                     tracing::info!(%playlist, "a playlist's link names no playlist now");
+
                     if asked {
                         toast::tell(
                             Notice::Trouble(
@@ -123,8 +127,10 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, %playlist, "a playlist was not read again from its link");
+
                     if asked {
                         toast::tell(
                             toast::could_not(
@@ -137,6 +143,7 @@ impl LibraryModel {
                 }
             }
         }
+
         if moved || asked {
             self.reload_playlists(cx);
         }

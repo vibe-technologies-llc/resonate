@@ -164,6 +164,7 @@ fn weighted_autocorrelation(rate: SampleRate) -> [f64; THRESHOLD_LAGS] {
 
 fn accumulate_lags(lags: &mut [Points; THRESHOLD_LAGS], weights: Points, cosines: Points) {
     let (mut previous, mut current) = (cosines, [1.0; POINTS_TOGETHER]);
+
     for lag in lags {
         for ((sum, weight), cosine) in lag.iter_mut().zip(weights).zip(current) {
             *sum += weight * cosine;
@@ -176,6 +177,7 @@ fn accumulate_lags(lags: &mut [Points; THRESHOLD_LAGS], weights: Points, cosines
         {
             *slot = 2.0 * first * now - before;
         }
+
         previous = current;
         current = next;
     }
@@ -205,6 +207,7 @@ fn prediction_error_filter(autocorrelation: &[f64; THRESHOLD_LAGS]) -> [f64; THR
         {
             *tap = own + reflection * mirrored;
         }
+
         error *= 1.0 - reflection * reflection;
     }
     filter
@@ -342,6 +345,7 @@ impl Dither {
             if next != heard {
                 break;
             }
+
             self.silent_for = silent_for;
             alike += 1;
         }
@@ -351,9 +355,11 @@ impl Dither {
     fn requantise_run(&mut self, input: &[f64], output: &mut [f64], frames: usize) {
         match self.applied {
             NoiseShaping::None => self.requantise(input, output, frames * self.channels.get()),
+
             NoiseShaping::Lipshitz => {
                 self.requantise_shaped::<LIPSHITZ_1992_TAPS>(input, output, frames);
             }
+
             NoiseShaping::Threshold => {
                 self.requantise_shaped::<THRESHOLD_ORDER>(input, output, frames);
             }
@@ -422,10 +428,13 @@ impl Dither {
                         *held = fed_back;
                     }
                 }
+
                 *slot = grid.sample(quantised);
             }
+
             newest_at = written_at;
         }
+
         self.newest_at = newest_at;
     }
 }
@@ -479,11 +488,13 @@ impl Processor for Dither {
 
             match heard {
                 Heard::Sound => self.requantise_run(taken, made, run),
+
                 Heard::DigitalSilence => {
                     made.fill(0.0);
                     self.history.fill(0.0);
                 }
             }
+
             done += run;
         }
 
@@ -658,6 +669,7 @@ mod tests {
             let gain = noise_power_gain(coefficients, frequency / hz);
 
             peak = peak.max(gain);
+
             if audible.contains(&frequency) {
                 let threshold = threshold_in_quiet(frequency / HERTZ_PER_KILOHERTZ);
                 let weight = 10.0_f64.powf(-threshold / DECIBELS_PER_BEL);
@@ -745,6 +757,7 @@ mod tests {
         stage.process(&input, &mut output);
 
         let step = stage.step();
+
         for sample in output {
             let steps = sample / step;
 
@@ -827,6 +840,7 @@ mod tests {
         stage.process(&input, &mut output);
 
         let step = stage.step();
+
         for (sample, quantised) in input.iter().zip(&output) {
             let error = (*sample - *quantised).abs() / step;
 
@@ -840,6 +854,7 @@ mod tests {
             assert!(NoiseShaping::Lipshitz.applies_at(rate), "{rate}");
             assert_eq!(NoiseShaping::Lipshitz.at(rate), NoiseShaping::Lipshitz);
         }
+
         for rate in [
             SampleRate::HZ_88200,
             SampleRate::HZ_96000,
@@ -848,6 +863,7 @@ mod tests {
             assert!(!NoiseShaping::Lipshitz.applies_at(rate), "{rate}");
             assert_eq!(NoiseShaping::Lipshitz.at(rate), NoiseShaping::None);
         }
+
         for rate in every_rate() {
             assert!(NoiseShaping::Threshold.applies_at(rate), "{rate}");
             assert_eq!(NoiseShaping::Threshold.at(rate), NoiseShaping::Threshold);
@@ -986,6 +1002,7 @@ mod tests {
             let designed = threshold_coefficients(rate);
 
             assert_eq!(designed.len(), THRESHOLD_ORDER);
+
             for (tap, (ours, theirs)) in designed.iter().zip(prototype).enumerate() {
                 assert!(
                     (ours - theirs).abs() < PROTOTYPE_AGREES_WITHIN,
@@ -1107,6 +1124,7 @@ mod tests {
                 .zip(output.chunks_mut(THRESHOLD_ORDER))
             {
                 stage.process(block, landed);
+
                 for error in &stage.history {
                     assert!(
                         error.abs() <= DitherKind::Triangular.largest_error_steps(),
@@ -1150,6 +1168,7 @@ mod tests {
                 let quantised = on_the_grid(shaped + noise.draw(kind));
 
                 errors.rotate_right(1);
+
                 if let Some(newest) = errors.first_mut() {
                     *newest = shaped - quantised;
                 }
@@ -1214,6 +1233,7 @@ mod tests {
                     .zip(output.chunks_mut(THRESHOLD_ORDER))
                 {
                     stage.process(block, landed);
+
                     for error in &stage.history {
                         assert!(
                             error.abs() <= reach,
@@ -1400,6 +1420,7 @@ mod tests {
         let SampleData::S32(words) = word else {
             panic!("the word changed its format");
         };
+
         for (word, sample) in words.iter().zip(&output) {
             assert_eq!(
                 f64::from(*word) * step,

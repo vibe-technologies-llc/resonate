@@ -65,6 +65,7 @@ fn profile_followed(
             beyond_the_library(wanted, read.found.len(), read.unnamed)
         );
     }
+
     said!(
         "{}{}{}{}",
         match upkeep {
@@ -156,11 +157,13 @@ fn refreshed_every_kept(
             said!("{}", words::followed::spotify_not_signed_in());
             continue;
         }
+
         if let Err(error) = profile_followed(library, reference, &profile, Upkeep::InStep) {
             told!("{}", profile_unread(&profile, &error));
             failed += 1;
         }
     }
+
     for (playlist, source) in library.playlists_kept_in_step()? {
         if let Err(error) =
             refreshed(library, reference, playlist, &source).map_err(said_to_sign_in_again)
@@ -324,6 +327,7 @@ fn want_the_rest(library: &Library, reference: &dyn Reference, found: &[Found]) 
         .iter()
         .filter(|song| match library.want_found(reference, song) {
             Ok(_) => true,
+
             Err(error) => {
                 tracing::warn!(%error, recording = %song.recording, title = %song.title, "a song of a linked playlist was not wanted");
                 false
@@ -357,12 +361,14 @@ fn beyond_the_library(wanted: usize, found: usize, unnamed: usize) -> String {
     if wanted > 0 {
         said.push_str(&format!(" · {}", words::followed::wanted(wanted)));
     }
+
     if found > wanted {
         said.push_str(&format!(
             " · {}",
             words::followed::not_wanted(found - wanted)
         ));
     }
+
     if unnamed > 0 {
         said.push_str(&format!(" · {}", words::followed::unnamed(unnamed)));
     }
@@ -531,6 +537,7 @@ mod tests {
             if *link == DELETED && self.deleted.load(Ordering::Relaxed) {
                 return Ok(None);
             }
+
             if *link == STILL_THERE {
                 self.still_there_read.fetch_add(1, Ordering::Relaxed);
             }
@@ -579,6 +586,7 @@ mod tests {
                 .expect("followed")
                 .expect("a profile the service showed");
         }
+
         profiles.deleted.store(true, Ordering::Relaxed);
 
         let read_before = profiles.still_there_read.load(Ordering::Relaxed);

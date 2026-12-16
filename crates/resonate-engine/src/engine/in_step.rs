@@ -33,9 +33,11 @@ impl Engine {
 
         if moved_on || nudging.since.elapsed() >= IN_STEP_WITHIN {
             self.nudging = None;
+
             if let Some(output) = self.output.as_ref() {
                 output.producer.fade_in(output.fade());
             }
+
             self.stepping = Stepping::Alone;
             return;
         }
@@ -60,7 +62,9 @@ impl Engine {
         if !self.faded_for_a_nudge {
             return;
         }
+
         self.faded_for_a_nudge = false;
+
         if let Some(output) = self.output.as_ref() {
             output.producer.fade_in(output.fade());
         }
@@ -84,6 +88,7 @@ impl Engine {
             self.step_in_now();
             return;
         }
+
         if output.stream.is_none() || output.producer.drops_pending() {
             return;
         }
@@ -96,8 +101,9 @@ impl Engine {
             return;
         };
         let clock = track.clock();
+        let pace = output.plan.speed_heard();
 
-        if track.heard_as != aim.row || aim.rate != clock {
+        if track.heard_as != aim.row || aim.rate != clock || aim.speed != pace {
             self.step_in_now();
             return;
         }
@@ -113,7 +119,7 @@ impl Engine {
             ))
             .after(RELEASED_AHEAD_BY)
             .after_frames(kept as f64, sink);
-        let behind = aim.frame_at(soonest) - next.get() as f64;
+        let behind = (aim.frame_at(soonest) - next.get() as f64) / pace.rate();
 
         let (release, behind) = if behind < 0.0 {
             (soonest.after_frames(-behind, clock), 0.0)
@@ -129,8 +135,10 @@ impl Engine {
             if partly > 0 {
                 output.producer.drop_ahead(partly);
             }
+
             return;
         }
+
         output.producer.drop_ahead(dropped);
         output.producer.release_at(release);
         self.lockstep = None;
@@ -144,6 +152,7 @@ impl Engine {
         if let Some(output) = self.output.as_ref() {
             output.producer.release_at(now);
         }
+
         self.lockstep = None;
         self.stepping = Stepping::Joined(now);
         self.sound_again_after_a_nudge();
@@ -165,6 +174,7 @@ impl Engine {
             frame,
             at: stamp.heard,
             rate: track.clock(),
+            speed: output.plan.speed_heard(),
         })
     }
 
@@ -173,13 +183,11 @@ impl Engine {
         output: &Output,
         ring_frame: u64,
     ) -> Option<(&'a Track, Frames)> {
-        let rate = output.plan.stream.rate;
-
         if let Some(boundary) = self.boundaries.front() {
             let leaving = &boundary.leaving;
             let behind = boundary.at.checked_sub(ring_frame)?;
 
-            let on_the_clock = Frames(behind).rescaled(rate, leaving.clock());
+            let on_the_clock = output.plan.media_frames_of(behind, leaving.clock());
 
             return Some((
                 leaving,
@@ -188,6 +196,15 @@ impl Engine {
         }
 
         let track = self.track.as_ref()?;
+
+        if let Some(seam) = output.seam_past(ring_frame) {
+            let on_the_clock = output
+                .plan
+                .media_frames_of(seam.at - ring_frame, track.clock());
+
+            return Some((track, seam.ended_at.saturating_sub(on_the_clock)));
+        }
+
         let decoded = track
             .decoding
             .position()
@@ -200,7 +217,7 @@ impl Engine {
             .saturating_sub(ring_frame)
             .saturating_add(output.chain.frames_it_holds() as u64);
 
-        let on_the_clock = Frames(behind).rescaled(rate, track.clock());
+        let on_the_clock = output.plan.media_frames_of(behind, track.clock());
         Some((track, decoded.saturating_sub(on_the_clock)))
     }
 }

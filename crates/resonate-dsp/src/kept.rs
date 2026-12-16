@@ -24,6 +24,7 @@ impl<Key: PartialEq, Value> Kept<Key, Value> {
 
     pub(crate) fn keep(&mut self, wanted: Key, value: &Arc<Value>) {
         self.entries.retain(|(held, _)| *held != wanted);
+
         if self.entries.len() >= KEPT_DESIGNS_AT_MOST {
             self.entries.remove(0);
         }

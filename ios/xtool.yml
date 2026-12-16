@@ -10,10 +10,12 @@ extensions:
     resources:
       - Resonate/en.lproj
       - Resonate/fr.lproj
+      - Resonate/he.lproj
 resources:
   - Resonate/PrivacyInfo.xcprivacy
   - Resonate/en.lproj
   - Resonate/fr.lproj
+  - Resonate/he.lproj
   - Generated/icons/IconMauve.png
   - Generated/icons/IconMauve@2x.png
   - Generated/icons/IconMauve@3x.png

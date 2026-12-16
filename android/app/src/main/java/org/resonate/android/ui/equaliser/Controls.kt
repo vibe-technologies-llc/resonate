@@ -15,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import org.resonate.android.R
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.leftToRight
 
 val SLIDER_TRACK = 4.dp
 
@@ -168,6 +170,7 @@ fun ExactEntry(
                 supportingText = { Text(measure.reach) },
                 isError = accepted == null,
                 singleLine = true,
+                textStyle = LocalTextStyle.current.leftToRight(),
                 keyboardOptions =
                     KeyboardOptions(
                         keyboardType = KeyboardType.Decimal,

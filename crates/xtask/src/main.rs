@@ -3,6 +3,8 @@ mod error;
 mod grammar;
 mod plan;
 mod run;
+mod sweep;
+mod unified;
 
 use std::{collections::BTreeSet, env, path::Path, process::ExitCode};
 
@@ -18,6 +20,7 @@ const ANDROID_SDK: &str = "ANDROID_HOME";
 fn main() -> ExitCode {
     match done() {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             eprintln!("xtask: {error}");
             ExitCode::FAILURE
@@ -34,6 +37,11 @@ fn done() -> Result<(), Error> {
     }
 
     let root = run::workspace_root()?;
+
+    if asked.task == Task::Sweep {
+        return sweep::run(&root, &asked.sweeping);
+    }
+
     let steps = steps_for(&asked, &root)?;
 
     run::all(&root, &steps, asked.output, asked.keep_going)
@@ -43,7 +51,7 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
     let host = Host::here();
 
     Ok(match asked.task {
-        Task::Help => Vec::new(),
+        Task::Help | Task::Sweep => Vec::new(),
         Task::Format => plan::format(asked.check),
         Task::Lint => plan::lint(
             &selection(asked, root)?,
@@ -56,7 +64,22 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
             &asked.passed_on,
             host,
         ),
+
+        Task::Unified => {
+            let unified = unified::resolved(root, asked.locked, host)?;
+
+            tell_unified(&unified);
+            plan::unified(
+                &unified.packages,
+                &unified.features,
+                asked.locked,
+                &asked.passed_on,
+                host,
+            )
+        }
+
         Task::Audit => audited()?,
+
         Task::Check => {
             let selection = selection(asked, root)?;
 
@@ -67,6 +90,7 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
             steps.extend(plan::test(&selection, asked.locked, &[], host));
             steps
         }
+
         Task::Android => plan::android(&android_sdk()?),
         Task::Ios => plan::ios(asked.build),
     })
@@ -102,11 +126,29 @@ fn tell(selection: &Selection, since: &str, files: usize) {
                 "{files} files changed since {since}, one of them workspace-wide: every package"
             )
         }
+
         Selection::These(packages) => println!(
             "{files} files changed since {since}: {} packages changed or depending on one{}",
             packages.len(),
             listed(packages)
         ),
+    }
+}
+
+fn tell_unified(unified: &unified::Unified) {
+    let features = unified.feature_count();
+    let dependencies = unified.features.len();
+    let transitive = unified.transitive_only.len();
+
+    if features == 0 {
+        println!(
+            "no direct dependency gains features under the workspace resolve ({transitive} transitive-only skipped)"
+        );
+    } else {
+        println!(
+            "{features} unified features across {dependencies} direct dependencies ({transitive} transitive-only skipped); testing {} packages",
+            unified.packages.len()
+        );
     }
 }
 

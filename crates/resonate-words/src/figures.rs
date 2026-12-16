@@ -45,6 +45,7 @@ impl Figures {
         if let Some(most) = number.options.maximum_fraction_digits {
             decimal.round(-i16::try_from(most).ok()?);
         }
+
         if let Some(least) = number.options.minimum_fraction_digits {
             decimal.pad_end(-i16::try_from(least).ok()?);
         }

@@ -159,12 +159,14 @@ impl<T: Toolbox> Sequenced<T> {
         if let Some(device) = shape.device {
             checked(Op::SetDevice, opened.toolbox.set_device(unit, device))?;
         }
+
         checked(
             Op::SetFormat,
             opened
                 .toolbox
                 .set_format(unit, Bus::Output, &shape.format.described()),
         )?;
+
         if shape.component == Component::RemoteIo {
             checked(
                 Op::SetBufferFrames,
@@ -173,6 +175,7 @@ impl<T: Toolbox> Sequenced<T> {
                     .set_max_frames_per_slice(unit, REMOTE_IO_MAX_FRAMES_PER_SLICE),
             )?;
         }
+
         checked(Op::SetCallback, opened.toolbox.set_render(unit, handed))?;
         checked(Op::Initialize, opened.toolbox.initialize(unit))?;
         Ok(opened)
@@ -212,9 +215,11 @@ impl<T: Toolbox> Sequenced<T> {
             Op::EnableIo,
             opened.toolbox.enable_io(unit, Bus::Output, false),
         )?;
+
         if let Some(device) = shape.device {
             checked(Op::SetDevice, opened.toolbox.set_device(unit, device))?;
         }
+
         checked(
             Op::SetFormat,
             opened

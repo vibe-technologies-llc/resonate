@@ -22,6 +22,7 @@ import org.resonate.android.LibraryFeatures
 import org.resonate.android.LibraryRepository
 import org.resonate.android.R
 import org.resonate.android.Seeking
+import org.resonate.android.Welcoming
 import org.resonate.android.mediaItem
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.QueueSong
@@ -159,7 +160,12 @@ class Playback(
 private fun servedItem(uri: String): MediaItem =
     MediaItem.Builder().setMediaId(uri).setUri(uri).build()
 
-class Resonate(val library: LibraryRepository, val playback: Playback, val host: Host) {
+class Resonate(
+    val library: LibraryRepository,
+    val playback: Playback,
+    val host: Host,
+    val welcoming: Welcoming,
+) {
     val features: LibraryFeatures
         get() = library.features
 

@@ -1,10 +1,12 @@
-signed-in = signé à Spotify; le jeton de rafraîchissement est conservé dans { $settings }
-follow-or-move = `resonate spotify --follow` garde les listes de lecture du compte à l’étape, `resonate spotify --move` les copie une fois
-signed-out = signé de Spotify; rien de plus n’est demandé du compte, et { $playlists ->
-    [one] { $playlists } Liste de lecture
-   *[other] { $playlists } Listes de lecture
-} garder les rangées et ne plus les suivre
-open-to-sign-in = ouvrir cette adresse pour se connecter à Spotify, avec { $redirect } listé parmi les URI redirection de l’application:
+signed-in = connecté à Spotify ; le jeton de renouvellement est conservé dans { $settings }
+follow-or-move = `resonate spotify --follow` synchronise les playlists du compte, `resonate spotify --move` les copie une fois
+signed-out =
+    déconnecté de Spotify ; plus rien n’est demandé au compte, et { $playlists ->
+        [one] { $playlists } playlist garde ses lignes sans plus le suivre
+       *[other] { $playlists } playlists gardent leurs lignes sans plus le suivre
+    }
+open-to-sign-in = ouvrez cette adresse pour vous connecter à Spotify, avec { $redirect } parmi les URI de redirection de l’application :
+
 soloist-fetched = Soloist { $build } récupéré ; il expire le { $expires }
 pair-in-spotify = ouvrez Spotify sur n’importe quel appareil et choisissez « { $device } » dans sa liste d’appareils
 soloist-paired = appairé ; Soloist est prêt

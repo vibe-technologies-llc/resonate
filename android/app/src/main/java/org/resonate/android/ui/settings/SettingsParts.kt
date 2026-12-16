@@ -40,6 +40,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -63,6 +64,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -76,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.resonate.android.R
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 
 val PageWidth = 840.dp
 
@@ -222,6 +225,7 @@ fun RadioRow(
     icon: ImageVector? = null,
     supporting: String? = null,
     enabled: Boolean = true,
+    titleSupplied: Boolean = false,
 ) {
     ListItem(
         selected = selected,
@@ -233,7 +237,7 @@ fun RadioRow(
         trailingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
         colors = rowColors(),
     ) {
-        Text(title)
+        if (titleSupplied) SuppliedText(title, Modifier.fillMaxWidth()) else Text(title)
     }
 }
 
@@ -416,10 +420,12 @@ fun Field(
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
     error: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
 ) {
     var revealed by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
+        textStyle = textStyle,
         onValueChange = onValueChange,
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingText = supporting?.let { { Text(it) } },

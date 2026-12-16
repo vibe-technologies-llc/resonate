@@ -1,0 +1,10 @@
+expand = הרחבת המכשירים האחרים
+collapse = כיווץ המכשירים האחרים
+other-devices = מכשירים אחרים
+playing = מתנגן
+paused = מושהה
+previous-song = השיר הקודם
+pause = השהיה
+play = ניגון
+next-song = השיר הבא
+control-on = { $label } במכשיר { $device } · { $zone }

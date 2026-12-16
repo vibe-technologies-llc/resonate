@@ -179,6 +179,7 @@ pub fn hog_formats(offered: &[Physical]) -> Vec<SinkFormats> {
 
             rates.sort_unstable();
             rates.dedup();
+
             if !rates.is_empty() {
                 formats.push(SinkFormats {
                     format,
@@ -250,6 +251,7 @@ mod tests {
         assert_eq!(rates_of(&float, SampleFormat::S24), [48_000]);
         assert_eq!(rates_of(&thirty_two, SampleFormat::S32), [192_000]);
         assert_eq!(rates_of(&thirty_two, SampleFormat::S24), [192_000]);
+
         for formats in [&sixteen, &twenty_four, &float] {
             assert!(rates_of(formats, SampleFormat::S32).is_empty());
         }

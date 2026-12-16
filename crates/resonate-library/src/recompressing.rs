@@ -85,6 +85,7 @@ impl RecompressProgress {
                 self.before.fetch_add(shrunk.before, Ordering::Relaxed);
                 self.after.fetch_add(shrunk.after, Ordering::Relaxed);
             }
+
             Recompressed::Kept(_) => {
                 self.kept.fetch_add(1, Ordering::Relaxed);
             }
@@ -148,26 +149,31 @@ pub(crate) fn start(
                 match outcome {
                     Ok(outcome) => {
                         progress.heard(&outcome);
+
                         if matches!(outcome, Recompressed::Smaller(_)) {
                             landed.push(candidate.clone());
                         }
+
                         files.push(RecompressedFile {
                             track: candidate.track,
                             path: candidate.path,
                             outcome,
                         });
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, "a file could not be re-compressed");
                         progress.weighed.fetch_add(1, Ordering::Relaxed);
                         progress.failed.fetch_add(1, Ordering::Relaxed);
                     }
                 }
+
                 if landed.len() >= LANDED_READ_AT_ONCE {
                     library.landed_after_recompressing(&walking, &landed);
                     landed.clear();
                 }
             }
+
             library.landed_after_recompressing(&walking, &landed);
             drop(walking);
             Ok(RecompressSummary {

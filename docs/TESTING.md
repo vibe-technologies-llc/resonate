@@ -4,32 +4,31 @@ Proof and plumbing: what no test, fuzz target, hardware or CI step yet covers, a
 packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback and output
+- [S · 0.22.1] The restoration corpus test's cut detector reads an original whose top falls off as
+  kept, and its 1 kHz cells cannot see a hole narrower than that, though AAC's scale-factor bands
+  are 344 to 689 Hz wide (`crates/resonate-dsp/tests/corpus.rs`)
 - [L · blocked: hardware] No forced graph rate change proved against hardware (the only card here
   offers 48 kHz alone), nor DoP against a DAC that decodes it
-
 - [S · blocked: hardware] A zone handover's alignment is proved against a fake graph whose
   callbacks run late by varying amounts while their device timestamps stay true (within two
   frames); no two devices here are heard side by side, so how closely two real sound cards meet
   (how true their own timestamps and latency readings are, and clock drift over the overlap) has
   not been measured
-
 - [S · blocked: hardware] A phone driven from another device is proved on the host over a real engine
   and the peer wire alone: audio focus asked for a play pressed elsewhere (`soundBegan`) and the
   iPhone's session activated for one (`SessionAsked`) have not been heard on a device
-
 - [S · blocked: hardware] Android zones on two outputs are proved on the host alone: no USB DAC or
   Bluetooth device is attached here, so whether Android plays two Oboe streams asking two device ids
   (`setDeviceId`) on those two devices at once, rather than routing media to one, has not been heard
-
 - [S · blocked: hardware] Android's *Curves for other outputs* page (`OutputCurvesScreen`) has not
   been seen: the emulator offers one output, so no other output keeps a curve and the equaliser
   never shows the row; its arithmetic is held by `OutputCurvesTest` alone
-
+- [S · blocked: hardware] The phones' signal path on Now Playing (`signal_path.rs`, `SignalPathSheet`) was
+  seen on the emulator's speaker alone: a route change to a USB DAC or Bluetooth redrawing it is proved
+  by host tests, and the iPhone's sheet has been built and its words tested but never seen on a device
 - [S · blocked: hardware] An iPhone following the song's rate (`follow-song-rate`) is not proved on
   a USB DAC: no device is attached here, so neither the route taking `preferredSampleRate` nor the
   gap of the RemoteIO reopen it causes has been heard
-
-
 - [S · blocked: hardware] Learning what a device plays is proved against loopback fakes alone
   (`resonate-upnp/tests/renderer.rs`, `resonate-cast/tests/receiver.rs`): no streamer or receiver
   has been tried, so whether a real one that cannot decode a rate says `ERROR_OCCURRED` or
@@ -39,7 +38,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   speaker or speaker group is on the network here, so whether the Default Media Receiver takes an
   endless `LIVE` FLAC from the player's address, how `currentTime` runs on it, and the TLS 1.2
   handshake of an older receiver have not been heard
-
 - [S · blocked: hardware] Cast on a phone has never been heard against a real receiver: the
   phones' receivers are proved on the host by what `resonate-mobile` holds of them (an address
   parsed, held, refused when it is neither an address nor a name, listed with the renderers and
@@ -47,7 +45,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   `MulticastLock` held), a receiver given by name from a phone, a Default Media Receiver fetching
   the phone's stream across the network and an iPhone's browse being refused without the multicast
   entitlement have not been seen
-
 - [S · blocked: hardware] A phone's zone on a network renderer is proved on the host alone, over a
   fake renderer on loopback: no renderer is on this network and neither phone ran it, so the
   search over Wi-Fi (Android's `MulticastLock` held), a renderer fetching the phone's stream across
@@ -62,8 +59,16 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [S · blocked: Xcode's processor] `ios/app-intents.py` is held by a fixture of `Siri.swift`'s const
   values and its own output, never by Apple's: it was compared with `appintentsmetadataprocessor`
   by hand, on another xtool app's fixtures (a plain intent, a `String` parameter, App Shortcuts),
-  and `AudioPlaybackIntent` as `AudioStarting` was never set beside Apple's output for it. The
-  processor is an arm64 Mach-O
+  and `AudioPlaybackIntent` as `AudioStarting`, `ToolIntent` as
+  `com.apple.link.systemProtocol.ToolIntent` and a parameter's `description` as
+  `parameterDescription` were never set beside Apple's output for them (read from the identifiers
+  and coding keys of Xcode 27.3's `LinkMetadataDT` and its tool count validator). The processor is
+  an arm64 Mach-O
+- [S · blocked: hardware] Siri's model calling Resonate's intents as tools is unseen: no iPhone on
+  iOS 27.3 with Apple Intelligence has asked Siri to queue, play next, search the library or say
+  what is playing, so neither that iOS reads the tools from `app-intents.py`'s metadata nor how the
+  model fills `music` and `query` from the descriptions has been watched, nor that iOS 26 ignores
+  the extra system protocol
 
 ## Identification
 - [S · blocked: registered key] AcoustID never reached with a real key; its fixture is written from
@@ -107,6 +112,15 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   API. Quality level 5 (*Lossless*) is the only one confirmed to move the client's prefs; levels 2 to
   4 (*Normal*, *High*, *Very high*) are inferred from Spotifast's documentation and unmeasured, and
   the format Soloist delivers cannot be read from it
+
+## Tooling
+- [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
+  installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
+  changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);
+  `idevicescreenshot` captures it once the iOS 17+ personalised developer disk image is mounted with
+  `ideviceimagemounter` and Developer Mode is on (whether `screenshotr` answers on iOS 26 through
+  libimobiledevice 1.4.0 is unseen); a staged library showing no failure banner from the Swift
+  side's own work, with online shown on and the native client off, is unseen
 
 ## Testing
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
@@ -171,33 +185,18 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   been held by the contrast tests but not looked at in a window
 
 ## Release
-- [S · 0.18.1] The signed legs have not run. The `release-signing` environment holds the Android
-  keystore and admits `v*` tags alone, and every leg run from a branch passed (`android-apk.yml`,
-  `macos-dmg.yml`, `release.yml`: the build and sign jobs apart, an empty environment name read as
-  none), but no `v*` tag has yet reached a signing job: `apksigner sign` with the release keystore,
-  `build.ps1 -Stage` and the macOS `image` stage under a certificate. A throwaway tag would burn a
-  release name (releases are immutable), so the next release's tag is the run. The repository's own
-  copies of the four Android secrets stay while `release/0.15` to `release/0.17` sign from them.
-  Done when a release's signed APK installs over the one before.
 
 ## Dependencies
 - [S · blocked: flacenc] `heapless` 0.8.0, which `flacenc` 0.5.1 (the latest, and upstream's
   `main`) brings, carries nine unsound advisories fixed in 0.9.4 (RUSTSEC-2026-0574 to 0582), ignored
   by id in `.cargo/audit.toml` until a `flacenc` on `heapless` 0.9 is published
 - [S · blocked: gpui] `cargo audit`'s other warnings are other crates' trees, each ignored by id in
-  `.cargo/audit.toml`: zbus 5 under gpui's accesskit and ashpd, beside `resonate-mpris`'s zbus 6 (two
+  `.cargo/audit.toml`: zbus 5 under gpui's accesskit, beside `resonate-mpris`'s zbus 6 (two
   built), with `zvariant`, `zvariant_derive` and `zbus_names` unmaintained since they were merged into
-  zbus 6; `ttf-parser` under gpui's `usvg`; `chrono` 0.4.45 unmaintained under gpui's `scheduler`;
-  and the build-time `paste` (lofty) and `basic-toml` (uniffi's askama)
+  zbus 6; `ttf-parser` under gpui's `usvg`; and the
+  build-time `paste` (lofty) and `basic-toml` (uniffi's askama)
 
 ## Later: Structure
-- [L] The party, inspector, services, queue, lyrics, analysis, missing, statistics, suggestions
-  and settings panes (the settings' fields and its own state) and the browse panes' scrolls,
-  orders, reach and what they draw around their rows and on the record card (`BrowsePanes`) are
-  entities owning their state and subscriptions (`ui.md`), but `RootView` still has 73 fields (58
-  more in its groups), with `RootView::new` some 400 lines making 27 subscriptions. Each wants a
-  driven test pinning it before it moves, as the panes moved so far got, and a pane's drawing stays
-  on the root while its controls live in the root's focus ring
 - [M · blocked: jxl-oxide reading jxl-encoder's ANS-coded output] The vault builds two JPEG XL
   encoders, `zune-jpegxl` for a cover's pixels and `jxl-encoder` for a JPEG's transcode. Measured on
   600 to 1400 px covers, `jxl-encoder` 0.3.4's lossless effort 7 is about half zune's size (0.6 to
@@ -212,5 +211,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 
 ## Later: Together on the phones
 
+- [S] A song streamed to a desktop guest is proved over loopback and the relay in
+  `together.rs`, never at a real party: whether a song's start stalls on a slow link, and the window
+  showing its tags, cover and lyrics
+- [S] A song streamed to a phone guest is proved between two phones in one process over loopback
+  (`resonate-mobile`'s `together.rs`), never on a real Android phone or iPhone on a mobile link
 - [S] Trying Wrapped, shared playlists and parties on a real iPhone: they build clean and their logic is tested, but the views have never run.
 - [S] A party between two real devices in different places, measuring the offset by ear or by loopback.

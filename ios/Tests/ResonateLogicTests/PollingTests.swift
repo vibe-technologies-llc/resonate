@@ -36,6 +36,16 @@ import Testing
         #expect(moved.isDue(after: read, since: .now - QueueListed.catalogRereadAfter - .milliseconds(1)))
     }
 
+    @Test func aMovedCatalogWaitsUntilTheQueueIsDrawnAgainButAMovedQueueDoesNot() {
+        let read = QueueListed(snapshot(queueRevision: 1, catalogRevision: 1))
+        let long = ContinuousClock.now - .seconds(60)
+
+        #expect(!QueueListed(snapshot(queueRevision: 1, catalogRevision: 2)).isDue(after: read, since: long, drawn: false))
+        #expect(QueueListed(snapshot(queueRevision: 1, catalogRevision: 2)).isDue(after: read, since: long, drawn: true))
+        #expect(QueueListed(snapshot(queueRevision: 2, catalogRevision: 1)).isDue(after: read, since: .now, drawn: false))
+        #expect(QueueListed(snapshot(zone: 2)).isDue(after: read, since: .now, drawn: false))
+    }
+
     @Test func aSettlingStandsSettledOnlyWhileEveryAskIsAnswered() {
         var settling = Settling()
         #expect(settling.settled)
@@ -115,7 +125,7 @@ import Testing
         (true, .loading, 199_000, Polling.busy),
         (true, .paused, 0, Polling.idle),
         (true, .stopped, 0, Polling.idle),
-        (false, .playing, 100_000, Polling.background),
+        (false, .playing, 100_000, Polling.besideTheWatch),
         (false, .loading, 0, Polling.background),
     ])
     func theWaitBetweenPollsFollowsTheSceneAndWhatMoves(
@@ -149,10 +159,31 @@ import Testing
         #expect(Polling.interval(foreground: false, state: state, asked: false, held: true) == Polling.background)
     }
 
-    @Test func aBackgroundWhereAnotherZoneSoundsKeepsItsPaceThoughTheShownOneIsStopped() {
+    @Test func aBackgroundWhereAnotherZonePlaysIsToldByTheWatchThoughTheShownOneIsStopped() {
         let state = snapshot(.stopped, heardElsewhere: soundingElsewhere())
 
+        #expect(Polling.interval(foreground: false, state: state, asked: false) == Polling.besideTheWatch)
+    }
+
+    @Test func aBackgroundWhereAnotherZoneLoadsKeepsItsPace() {
+        let state = snapshot(.stopped, heardElsewhere: soundingElsewhere(.loading))
+
         #expect(Polling.interval(foreground: false, state: state, asked: false) == Polling.background)
+    }
+
+    @Test func aBackgroundPlayingButHeldOrWaitingKeepsItsOwnPace() {
+        var waiting = snapshot(.playing)
+        waiting.waiting = "Waiting for a device"
+
+        #expect(Polling.interval(foreground: false, state: snapshot(.playing), asked: false, held: true) == Polling.background)
+        #expect(Polling.interval(foreground: false, state: waiting, asked: false) == Polling.background)
+    }
+
+    @Test func theWatchTellsMoreOftenThanThePollsOwnClockRunsBesideIt() {
+        #expect(Polling.besideTheWatch > Polling.background)
+        #expect(Polling.toldByTheWatch(snapshot(.playing), held: false))
+        #expect(!Polling.toldByTheWatch(snapshot(.loading), held: false))
+        #expect(!Polling.toldByTheWatch(snapshot(.paused), held: false))
     }
 
     @Test func aBackgroundWaitingForADeviceKeepsItsPace() {

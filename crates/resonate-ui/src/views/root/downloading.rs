@@ -1,7 +1,8 @@
 use std::{slice, time::Instant};
 
 use gpui::{
-    AnimationElement, Context, Div, Role, SharedString, Stateful, div, prelude::*, px, rgb,
+    AnimationElement, Context, Div, Role, ScrollHandle, SharedString, Stateful, div, prelude::*,
+    px, rems, rgb,
 };
 use resonate_core::{TrackId, ZoneId};
 
@@ -15,7 +16,7 @@ use crate::{
     views::{
         browser::{self},
         hint::Names,
-        kit::{self, Casts as _, EndsInAnEllipsis},
+        kit::{self, Casts as _, EndsInAnEllipsis, Reading as _},
         listing::{self},
         scrollbar::Scrollbars,
         spoken::{self, Spoken},
@@ -23,9 +24,51 @@ use crate::{
     words,
 };
 
+#[derive(Default)]
+pub(crate) struct DownloadsPanel {
+    open: bool,
+    pressed_off: Option<Instant>,
+    scroll: ScrollHandle,
+}
+
+impl DownloadsPanel {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("download-list", self.scroll.clone())]
+    }
+
+    pub(crate) const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    fn opened(&mut self) {
+        self.open = true;
+    }
+
+    fn closed(&mut self) {
+        self.open = false;
+    }
+
+    fn pressed_off(&mut self) {
+        self.pressed_off = Some(Instant::now());
+        self.open = false;
+    }
+
+    fn its_row_pressed(&mut self) {
+        let closed_by_this_press = self
+            .pressed_off
+            .take()
+            .is_some_and(|pressed| pressed.elapsed() < DOWNLOADS_TOGGLE_PRESS);
+
+        if !closed_by_this_press {
+            self.open = !self.open;
+        }
+    }
+}
+
 impl RootView {
     pub(crate) fn open_the_downloads(&mut self, cx: &mut Context<Self>) {
-        self.downloads_open = true;
+        self.downloads_panel.update(cx, |panel, _| panel.opened());
         cx.notify();
     }
 
@@ -48,7 +91,7 @@ impl RootView {
             || downloads::summed_up(&fetching, arriving),
             downloads::keeping_said,
         );
-        let open = self.downloads_open;
+        let open = self.downloads_panel.read(cx).is_open();
         let hint = if open {
             words::root::hide_downloads_hint()
         } else {
@@ -65,7 +108,7 @@ impl RootView {
             .debug_selector(|| "downloads".to_owned())
             .named_as(Role::Button, &said, hint)
             .thrown(open)
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))
@@ -99,15 +142,8 @@ impl RootView {
             "downloads",
             row,
             |this, _, cx| {
-                let closed_by_this_press = this
-                    .downloads_pressed_off
-                    .take()
-                    .is_some_and(|pressed| pressed.elapsed() < DOWNLOADS_TOGGLE_PRESS);
-
-                if closed_by_this_press {
-                    return;
-                }
-                this.downloads_open = !this.downloads_open;
+                this.downloads_panel
+                    .update(cx, |panel, _| panel.its_row_pressed());
                 cx.notify();
             },
             cx,
@@ -118,10 +154,17 @@ impl RootView {
         &self,
         cx: &mut Context<Self>,
     ) -> Option<AnimationElement<Stateful<Div>>> {
+        let panel = self.downloads_panel.read(cx);
+        let scroll = panel.scroll.clone();
+
+        if !panel.is_open() {
+            return None;
+        }
+
         let library = self.library.read(cx);
         let keeping = library.keeps_left();
 
-        if !self.downloads_open || (library.downloads().is_empty() && keeping.is_none()) {
+        if library.downloads().is_empty() && keeping.is_none() {
             return None;
         }
 
@@ -134,16 +177,25 @@ impl RootView {
 
         let mut list = div()
             .id("download-list")
+            .debug_selector(|| "download-list".to_owned())
             .flex()
             .flex_col()
             .gap_0p5()
             .max_h(px(theme::downloads_height()))
             .overflow_y_scroll()
-            .track_scroll(&self.window_scrolls.downloads)
+            .track_scroll(&scroll)
             .when_some(keeping, |list, left| list.child(self.keep_row(left, cx)));
 
         for (at, (download, fetching)) in rows.into_iter().enumerate() {
-            list = list.child(self.download_row(at, &download, fetching, cx));
+            let row = self.download_row(at, &download, fetching, cx);
+
+            list = if download.is_leaving() {
+                let leaves = listing::keyed_by("download-leaves", &download.found.recording);
+
+                list.child(motion::faded_out(row, leaves))
+            } else {
+                list.child(row)
+            };
         }
 
         let resting = px(theme::transport_height() + DOWNLOADS_PANEL_GAP);
@@ -153,7 +205,7 @@ impl RootView {
                 .id("downloads-panel")
                 .named_as(Role::Dialog, words::root::downloads_panel_label(), "")
                 .absolute()
-                .left(px(theme::sidebar_width() + DOWNLOADS_PANEL_GAP))
+                .inset_at_the_start(px(theme::sidebar_width() + DOWNLOADS_PANEL_GAP))
                 .bottom(resting)
                 .w(px(theme::downloads_width()))
                 .flex()
@@ -167,20 +219,21 @@ impl RootView {
                 .casting(kit::Cast::Short)
                 .occlude()
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                    this.downloads_pressed_off = Some(Instant::now());
-                    this.close_the_downloads(cx);
+                    this.downloads_panel
+                        .update(cx, |panel, _| panel.pressed_off());
+                    cx.notify();
                 }))
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .pl_2()
+                        .start_padding(rems(0.5))
                         .child(kit::eyebrow(words::root::downloads()))
                         .child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .items_center()
                                 .gap_1()
                                 .when(finished, |actions| {
@@ -214,10 +267,10 @@ impl RootView {
                         ),
                 )
                 .child(
-                    div().relative().child(list).child(
-                        Scrollbars::of(cx)
-                            .vertical("downloads-scrollbar", self.window_scrolls.downloads.clone()),
-                    ),
+                    div()
+                        .relative()
+                        .child(list)
+                        .child(Scrollbars::of(cx).vertical("downloads-scrollbar", scroll)),
                 ),
             "downloads-arrives",
             resting,
@@ -225,14 +278,14 @@ impl RootView {
     }
 
     pub(super) fn close_the_downloads(&mut self, cx: &mut Context<Self>) {
-        self.downloads_open = false;
+        self.downloads_panel.update(cx, |panel, _| panel.closed());
         cx.notify();
     }
 
     pub(super) fn keep_row(&self, left: u64, cx: &mut Context<Self>) -> Div {
         let said = downloads::keeping_said(left);
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .px_2()
@@ -360,7 +413,7 @@ impl RootView {
         };
 
         let actions = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_0p5()
@@ -372,7 +425,7 @@ impl RootView {
                         words::root::play_download_hint(),
                     ),
                     move |this, _, cx| {
-                        let zone = this.zone_acted_on();
+                        let zone = this.zone_acted_on(cx);
 
                         this.play_what_was_downloaded(track, zone, cx);
                     },
@@ -435,11 +488,11 @@ impl RootView {
             .id(listing::keyed_by("download", &recording))
             .debug_selector(move || format!("download-{at}"))
             .listed_as(spoken_row)
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
-            .pl_3()
-            .pr_1()
+            .start_padding(rems(0.75))
+            .end_padding(rems(0.25))
             .py_1p5()
             .rounded_md()
             .child(text)
@@ -461,9 +514,13 @@ impl RootView {
                 .await;
             let played = this.update(cx, |this, cx| match read {
                 Ok(Some(track)) => {
-                    this.act_on_the_zone(zone, |this| this.play(slice::from_ref(&track), 0, cx));
+                    this.act_on_the_zone(zone, cx, |this, cx| {
+                        this.play(slice::from_ref(&track), 0, cx)
+                    });
                 }
+
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::warn!(%error, "a downloaded song could not be read to play");
                     toast::tell(toast::could_not(words::root::play_that_song(), &error), cx);

@@ -55,6 +55,8 @@ final class Features {
     @ObservationIgnored lazy var measured = MeasuredCorrectionState(library: library) { [unowned self] in adopt($0) }
     @ObservationIgnored lazy var listeningTest = ListeningTestState(library: library)
     @ObservationIgnored lazy var together = TogetherState(library: library)
+    @ObservationIgnored lazy var newReleases = NewReleasesState(library: library)
+    @ObservationIgnored lazy var wrappedReminding = WrappedReminding(library: library)
     @ObservationIgnored private lazy var transfers = BackgroundHold(
         name: said("sync.background.fetching"),
         continued: BackgroundHold.transfers,
@@ -234,12 +236,19 @@ final class Features {
     @ObservationIgnored var foreground = UIApplication.shared.applicationState != .background {
         didSet {
             guard foreground != oldValue else { return }
-            if foreground { library.nudgePoll() } else { library.wakePoll() }
+            tellWhilePlaying(told: !foreground)
+            if foreground {
+                library.drawnAgain()
+                library.nudgePoll()
+            } else {
+                library.wakePoll()
+            }
             wakeSyncPoll()
             wakeScrobbling()
             enrichment.foregroundChanged(foreground)
             downloads.foregroundChanged(foreground)
             followLinkedPlaylists()
+            newReleases.follow()
             tapHoldersChanged()
         }
     }
@@ -258,6 +267,7 @@ final class Features {
         historyKept = ListeningHistory.kept(in: settings)
         syncFolder = settings.string(forKey: "sync-folder")
         watchClosely(closely: false)
+        tellWhilePlaying(told: !foreground)
     }
 
     var correctionBusy: Bool { searchingCorrections || applyingCorrection }
@@ -419,6 +429,10 @@ final class Features {
     }
 
     func initialize(_ native: MobilePlayer) {
+        if let scene = library.staged {
+            online = scene.online
+            return
+        }
         room.restore(native)
         native.configureOnline(enabled: online)
         native.configureHostedServices(enabled: hostedServices)
@@ -456,6 +470,7 @@ final class Features {
         syncPolling = Task { [weak self] in await self?.pollSync(native) }
         work({ [weak self] native in try await self?.applySync(native) }, finally: { [weak self] in self?.together.syncSettled() })
         followLinkedPlaylists()
+        newReleases.begin()
         Task { [weak self] in
             await self?.library.forgetMissing()
             await self?.refreshChangedArt(native)
@@ -583,6 +598,7 @@ final class Features {
                 self?.wakeScrobbling()
                 self?.downloads.wantsChanged()
                 self?.followLinkedPlaylists()
+                self?.newReleases.follow()
                 if enabled {
                     self?.enrichment.begin()
                     self?.askOnline()
@@ -1247,7 +1263,7 @@ final class Features {
     }
 
     func cachedArtwork(_ track: Track, bucket: ArtworkBucket) -> UIImage? {
-        if track.isServed { return cachedServedCover(track.uri, bucket: bucket) }
+        if track.isUncatalogued { return cachedServedCover(track.uri, revision: track.artRevision, bucket: bucket) }
         return artworks.cached(artworkRequest(track, bucket: bucket))
     }
 
@@ -1275,7 +1291,7 @@ final class Features {
     }
 
     func artwork(_ track: Track, bucket: ArtworkBucket) async -> UIImage? {
-        if track.isServed { return await servedCover(track.uri, known: nil, bucket: bucket) }
+        if track.isUncatalogued { return await servedCover(track.uri, known: nil, revision: track.artRevision, bucket: bucket) }
         let id = track.id
         let request = artworkRequest(track, bucket: bucket)
         guard let native = try? await library.player() else { return nil }
@@ -1283,27 +1299,29 @@ final class Features {
     }
 
     func unkeptArtwork(_ track: Track, bucket: ArtworkBucket) async -> UIImage? {
-        if track.isServed { return await servedCover(track.uri, known: nil, bucket: bucket) }
+        if track.isUncatalogued { return await servedCover(track.uri, known: nil, revision: track.artRevision, bucket: bucket) }
         let id = track.id
         let request = artworkRequest(track, bucket: bucket)
         guard let native = try? await library.player() else { return nil }
         return await artworks.unkept(request, identifying: { try native.artworkPicture(id: id) }, reading: { try native.picture(picture: $0) })
     }
 
-    private func servedRequest(_ uri: String, bucket: ArtworkBucket) -> ArtworkRequest {
-        ArtworkRequest(subject: .served(uri), revision: 0, generation: servedGeneration, bucket: bucket)
+    private func servedRequest(_ uri: String, revision: UInt64, bucket: ArtworkBucket) -> ArtworkRequest {
+        ArtworkRequest(subject: .served(uri), revision: revision, generation: servedGeneration, bucket: bucket)
     }
 
-    func cachedServedCover(_ uri: String, bucket: ArtworkBucket) -> UIImage? {
-        artworks.cached(servedRequest(uri, bucket: bucket))
+    func cachedServedCover(_ uri: String, revision: UInt64 = 0, bucket: ArtworkBucket) -> UIImage? {
+        artworks.cached(servedRequest(uri, revision: revision, bucket: bucket))
     }
 
-    func servedCover(_ uri: String, known: String?, bucket: ArtworkBucket) async -> UIImage? {
-        let request = servedRequest(uri, bucket: bucket)
+    func servedCover(_ uri: String, known: String?, revision: UInt64 = 0, bucket: ArtworkBucket) async -> UIImage? {
+        let request = servedRequest(uri, revision: revision, bucket: bucket)
         let side = UInt32(bucket.rawValue)
         guard let native = try? await library.player() else { return nil }
         let accounts = servedAccounts
+        let streamed = PlayedInPlace.streamedRow(of: uri) != nil
         return await artworks.fetched(request, fetching: {
+            if streamed { return try native.streamedCover(uri: uri) }
             native.serveFrom(accounts: accounts)
             return try native.servedCover(uri: uri, known: known, side: side)
         })
@@ -2660,6 +2678,7 @@ final class Features {
 
     @ObservationIgnored private var visualizers = 0
     @ObservationIgnored private var loudnessListeners = 0
+    @ObservationIgnored private var bandListeners = 0
     @ObservationIgnored let heardLevel = HeardLevel()
     @ObservationIgnored private let tapWatch = TapWatch()
 
@@ -2673,19 +2692,29 @@ final class Features {
         tapHoldersChanged()
     }
 
+    func hearBands(_ enabled: Bool) {
+        bandListeners = max(bandListeners + (enabled ? 1 : -1), 0)
+        tapHoldersChanged()
+    }
+
     private var visualizersWatching: Bool {
         visualizers > 0 && foreground && library.transport == .playing
     }
 
+    private var bandsWatching: Bool {
+        bandListeners > 0 && foreground && library.transport == .playing
+    }
+
     private var loudnessWatching: Bool {
-        loudnessListeners > 0 && foreground && library.transport == .playing
+        (loudnessListeners > 0 || bandListeners > 0) && foreground && library.transport == .playing
     }
 
     func tapHoldersChanged() {
         let watching = visualizersWatching || loudnessWatching
         watchClosely(closely: watching)
-        tapWatch.watch(visualizersWatching)
+        tapWatch.watch(visualizing: visualizersWatching, bands: bandsWatching)
         if !visualizersWatching, !samples.isEmpty { samples = [] }
+        if !bandsWatching { heardLevel.clearBands() }
         guard watching else {
             visualization?.cancel()
             visualization = nil
@@ -2713,9 +2742,10 @@ final class Features {
     ) async {
         while !Task.isCancelled {
             let visualizing = watch.visualizing
+            let needBands = watch.bands
             var wait = visualizing ? paces.visualizing : paces.hearing
             do {
-                let heard = try await Work.aside { HeardSignal(try native.visualizer(enabled: true)) }
+                let heard = try await Work.aside { HeardSignal(try native.visualizer(enabled: true), bands: needBands) }
                 level.hear(heard.rms, bands: heard.bands)
                 if visualizing { await showing(heard.samples) }
             } catch {
@@ -2739,26 +2769,32 @@ struct TapPaces: Sendable {
 
 final class TapWatch: Sendable {
     private let visualizes = Atomic<Bool>(false)
+    private let hearsBands = Atomic<Bool>(false)
 
     var visualizing: Bool {
         visualizes.load(ordering: .relaxed)
     }
 
-    func watch(_ visualizing: Bool) {
+    var bands: Bool {
+        hearsBands.load(ordering: .relaxed)
+    }
+
+    func watch(visualizing: Bool, bands: Bool) {
         visualizes.store(visualizing, ordering: .relaxed)
+        hearsBands.store(bands, ordering: .relaxed)
     }
 }
 
 struct HeardSignal: Sendable {
     let samples: [Float]
     let rms: Float
-    let bands: HeardBands
+    let bands: HeardBands?
 
-    init(_ samples: [Float]) {
+    init(_ samples: [Float], bands wantBands: Bool) {
         self.samples = samples
         let power = samples.isEmpty ? 0 : samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count)
         rms = power.squareRoot()
-        bands = HeardBands(heard: samples)
+        bands = wantBands ? HeardBands(heard: samples) : nil
     }
 }
 

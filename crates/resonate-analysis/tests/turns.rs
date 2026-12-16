@@ -85,6 +85,7 @@ fn chained(tree: &Tree, name: &str, links: &[Link]) -> Option<PathBuf> {
             passed_over!("no ffmpeg with libvorbis to write a link of {name}");
             return None;
         }
+
         whole.extend_from_slice(&fs::read(&part).ok()?);
     }
 

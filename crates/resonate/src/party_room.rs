@@ -23,6 +23,7 @@ use resonate_ui::{Followed, ListOffered, PartyRequestId};
 use crate::{
     error::{Error, Result},
     party::{Finder, LOOK_AT_THE_PARTY_EVERY, ZoneSeat, settings_for},
+    party_streamed::StreamedHere,
 };
 
 const THE_WINDOW_COMES_WITHIN: Duration = Duration::from_secs(30);
@@ -32,6 +33,7 @@ struct Room {
     zone: ZoneId,
     player: Arc<Player>,
     finder: Arc<Finder>,
+    _streamed: StreamedHere,
 }
 
 #[derive(Clone)]
@@ -39,10 +41,12 @@ pub(crate) struct Seats {
     pub(crate) zones: Arc<Zones>,
     pub(crate) library: Arc<Library>,
     pub(crate) served: crate::Served,
+    pub(crate) sources: Arc<resonate_codec::Sources>,
     pub(crate) server: Server,
     pub(crate) trusted: Option<std::path::PathBuf>,
     pub(crate) name: String,
     pub(crate) time_server: Option<String>,
+    pub(crate) stun: Option<String>,
     pub(crate) told: Sender<Followed>,
 }
 
@@ -61,6 +65,7 @@ impl Offering {
 
     fn opened_to(&mut self, told: Sender<Followed>) {
         let waiting = mem::replace(self, Self::Told(told.clone()));
+
         if let Self::Waiting(links) = waiting {
             for link in links {
                 tell_of(link, &told);
@@ -95,8 +100,10 @@ fn tell_of(link: String, told: &Sender<Followed>) {
                 own_server,
             })
         }
+
         _ => Followed::PartyOffered(link),
     };
+
     if told.send(followed).is_err() {
         tracing::warn!("a link came while no window was left to ask about it");
     }
@@ -152,13 +159,16 @@ fn opened(party: Party, player: Arc<Player>, zone: ZoneId, seats: &Seats) -> Res
     let seat = ZoneSeat {
         seat: Seat::on(Arc::clone(&player)),
         library: Some(Arc::clone(&seats.library)),
+        sources: Arc::clone(&seats.sources),
     };
+    let streamed = StreamedHere::begun();
 
     Ok(Room {
         going: Going::begin(party, seat, Arc::clone(&finder)).map_err(Error::Party)?,
         zone,
         player,
         finder,
+        _streamed: streamed,
     })
 }
 
@@ -208,6 +218,7 @@ pub(crate) fn begin(zone: ZoneId) -> Result<()> {
             )?;
             let party = Party::host(settings).map_err(Error::Party)?;
 
+            party.learn_the_public_address_from(seats.stun.clone());
             Ok((party, player, seats))
         },
         |(party, player, seats)| opened(party, player, zone, &seats),
@@ -228,6 +239,7 @@ pub(crate) fn join(code: &str, server: Option<String>, zone: ZoneId) -> Result<(
             )?;
             let party = Party::join(settings, code).map_err(Error::Party)?;
 
+            party.learn_the_public_address_from(seats.stun.clone());
             Ok((party, player, seats))
         },
         |(party, player, seats)| opened(party, player, zone, &seats),
@@ -251,12 +263,15 @@ pub(crate) fn accept(text: &str) -> bool {
                 if let Err(error) = join(&invitation.code, invitation.server.clone(), zone) {
                     tracing::warn!(%error, "a party could not be joined");
                 }
+
                 return;
             }
+
             if Instant::now() >= deadline {
                 tracing::warn!("a party's link came while no window was open to join it from");
                 return;
             }
+
             thread::sleep(LOOK_AT_THE_PARTY_EVERY);
         }
     });
@@ -268,6 +283,7 @@ pub(crate) fn named(name: &str) {
     if let Some(seats) = SEATS.lock().as_mut() {
         name.clone_into(&mut seats.name);
     }
+
     if let Some(room) = ROOM.lock().as_ref() {
         room.going.party().named(name.to_owned());
     }

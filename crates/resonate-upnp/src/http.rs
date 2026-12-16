@@ -77,9 +77,11 @@ pub(crate) fn exchange_before(
         if let Some(at) = head_end(&held) {
             break at;
         }
+
         if held.len() > HEAD_BYTES_AT_MOST {
             return Err(Error::NotHttp { asked });
         }
+
         if read_before(&mut stream, &mut held, deadline).map_err(reached)? == 0 {
             return Err(Error::NotHttp { asked });
         }
@@ -114,6 +116,7 @@ pub(crate) fn exchange_before(
             Length::Chunked => body.ends_with(LAST_CHUNK),
             Length::UntilClosed => false,
         };
+
         if whole || read_before(&mut stream, &mut body, deadline).map_err(reached)? == 0 {
             break;
         }
@@ -124,6 +127,7 @@ pub(crate) fn exchange_before(
             body.truncate(length);
             body
         }
+
         Length::Chunked => unchunked(&body).ok_or(Error::NotHttp { asked })?,
         Length::UntilClosed => body,
     };
@@ -162,9 +166,11 @@ fn request(asking: &Asking<'_>) -> Vec<u8> {
         head.push_str(value);
         head.push_str("\r\n");
     }
+
     if !asking.body.is_empty() {
         head.push_str(&format!("Content-Length: {}\r\n", asking.body.len()));
     }
+
     head.push_str("\r\n");
 
     let mut request = head.into_bytes();
@@ -214,9 +220,11 @@ pub(crate) fn unchunked(mut chunked: &[u8]) -> Option<Vec<u8>> {
         let size = usize::from_str_radix(size, 16).ok()?;
 
         chunked = chunked.get(line_ends + 2..)?;
+
         if size == 0 {
             return Some(body);
         }
+
         body.extend_from_slice(chunked.get(..size)?);
         chunked = chunked.get(size..)?.strip_prefix(b"\r\n")?;
     }
@@ -246,8 +254,10 @@ mod tests {
 
             let _ = stream.read(&mut asked);
             let head = b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n";
+
             for byte in head.iter().chain(&[b'x'; 1000]) {
                 thread::sleep(Duration::from_millis(60));
+
                 if stream.write_all(&[*byte]).is_err() {
                     return;
                 }

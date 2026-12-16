@@ -3,6 +3,7 @@ package org.resonate.android.ui.search
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,22 +43,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.IconTile
 import org.resonate.android.ui.components.SheetRow
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 
 class SongAction(val icon: ImageVector, @StringRes val label: Int, val run: () -> Unit)
 
-fun songLine(song: SearchSong, withAlbum: Boolean = true): String =
+fun songLine(song: SearchSong, withAlbum: Boolean = true, withDuration: Boolean = true): String =
     listOfNotNull(
             song.artist.takeIf { it.isNotBlank() },
             song.album.takeIf { withAlbum && it.isNotBlank() },
-            song.durationMs?.let { clock(it) },
+            song.durationMs?.takeIf { withDuration }?.let { clock(it) },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun onlineSongActions(
     save: () -> Unit,
@@ -136,21 +139,40 @@ fun OnlineSongRow(
         },
         supportingContent = {
             Column {
-                Text(songLine(song, withAlbum = number == null), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SuppliedText(
+                    songLine(song, withAlbum = number == null, withDuration = !saved),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (held) HeldLabel()
             }
         },
         trailingContent = {
-            IconButton(onClick = onClick) {
-                Icon(
-                    Icons.Rounded.MoreVert,
-                    contentDescription =
-                        stringResource(R.string.search_more_options_for, song.title),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (saved) {
+                    song.durationMs?.let {
+                        Text(
+                            clock(it),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            softWrap = false,
+                        )
+                    }
+                }
+                IconButton(onClick = onClick) {
+                    Icon(
+                        Icons.Rounded.MoreVert,
+                        contentDescription =
+                            stringResource(R.string.search_more_options_for, song.title),
+                    )
+                }
             }
         },
     ) {
-            Text(
+            SuppliedText(
                 song.title.ifBlank { stringResource(R.string.unknown_song) },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -185,9 +207,9 @@ fun OnlineCollectionRow(
             }
         },
         supportingContent =
-            detail.takeIf { it.isNotBlank() }?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            detail.takeIf { it.isNotBlank() }?.let { { SuppliedText(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     ) {
-        Text(
+        SuppliedText(
             title.ifBlank { stringResource(R.string.search_untitled) },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -208,12 +230,12 @@ fun OnlineSongSheet(song: SearchSong, held: Boolean, dismiss: () -> Unit, action
                 leadingContent = { SongTile(held) },
                 supportingContent = {
                     Column {
-                        Text(songLine(song), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        SuppliedText(songLine(song), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (held) HeldLabel()
                     }
                 },
             ) {
-                    Text(
+                    SuppliedText(
                         song.title.ifBlank { stringResource(R.string.unknown_song) },
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,

@@ -46,6 +46,7 @@ impl Ledger {
         if welcomed == Welcomed::MadeAnew {
             Self::made_anew(&transaction)?;
         }
+
         if let Some(learnt) = learnt {
             transaction
                 .execute(
@@ -54,6 +55,7 @@ impl Ledger {
                 )
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         transaction
             .commit()
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -85,6 +87,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device, space, cursor) VALUES (1, ?1, ?2, ?3)",

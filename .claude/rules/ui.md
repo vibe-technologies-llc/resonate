@@ -32,11 +32,29 @@ group its subject belongs to.
 `views/root/` one `impl RootView` a subject (`made` for `new`, `told`, `started`, `playlist_actions`,
 `keys`, `panes`, `reaching`, `acting`, `landing`, `pointer`, `wayback`, `typing_ahead`, `searching`,
 `loudness`, `heading`, `downloading`, `deletion`, `regions`) beside `tests.rs`. Its fields are grouped
-alike: `WindowScrolls` (the window's own scroll handles: the sidebar's, the downloads panel's and
-the sheets'), `Rooms` (the widths and heights measured a frame behind), `Rails` (seek, volume and a
-held band), `Remembered`, `Dropped` (files dragged in), `Typed` (the search, the zone and playlist names and the
-Match sheet's fields), `Social` (Wrapped, sharing and party offers), `Shows` (which tab or shape a
-pane is drawn in) and `TypedAhead`.
+alike: `WindowScrolls` (the window's own scroll handles: the sidebar's and those of the sheets
+with no entity of their own), `Rooms` (the widths and heights measured a frame behind),
+`Typed` (the search and the playlist and bookmark names) and `Shows` (which tab or shape a pane is
+drawn in).
+
+**A feature's state goes into an entity of its own, never onto `RootView`.** The root keeps the
+drawing and the focus ring; what a feature remembers between frames is an entity the root holds
+and asks (below). Two tests in `views/root/tests.rs` hold the root to it:
+`the_root_holds_no_more_fields_than_the_last_move_out_of_it_left` counts `RootView`'s fields and
+those of every struct beside it (`views/root.rs` or `views/root/`) a field holds whole, its groups,
+against `ROOT_FIELDS_AT_MOST`, and
+`the_root_is_made_in_no_more_lines_than_the_last_move_out_of_it_left` counts `RootView::new`'s
+lines against `ROOT_MADE_IN_LINES_AT_MOST`. Each fails on more, saying to give the new state an
+entity of its own, and on fewer, saying to lower its number, so a move out of the root lowers both
+in the same commit and the root cannot grow back into the room it left.
+
+**What stays on the root is what it is**: the handles to the models and entities it holds; the
+navigation (`pane`, `behind_queue`, `adding_songs_to`, `attention`); the focus ring (`focus`,
+`controls`, `standing_controls`, `sheet_panels`, `typed`); the window and its drawing (`titled`,
+`parts`, `rooms`, `window_scrolls`, `scale`, `drawn_at`, `shows`, `landing_on`, `pointer_inside`,
+`under_the_pointer`); and the settings writer (`settings_written`). Every feature's memory has moved
+out into the entities below, so a field outside those five kinds is a feature's and goes into an
+entity, never onto the root.
 
 **A pane with state of its own holds it in an entity of its own**, made in `RootView::new`, which
 observes it and redraws when it notifies (or, for one telling the root what was done, subscribes to
@@ -107,17 +125,20 @@ the root's list:
   writing the settings, the toasts and the window's focus are the root's.
 - `SettingsPane` (`views/settings/pane.rs`): the settings pane's own state in three groups,
   `SettingsShown` (the category and page shown, the body's and the category rail's scrolls, the armed press, the music folder's and the room's
-  standing, the listening test, the vault's tending, the release heard of, the device tried, and the
-  tasks reading them), `Accounts` (each service's sign-in under way) and `Remotely` (the other
+  standing, the listening test, the vault's tending, the release heard of, the device tried, the
+  earlier plays asked to be sent (`earlier_plays_asked`), whether the settings filter holds the caret
+  (`finding_holds_the_caret`), and the tasks reading them), `Accounts` (each service's sign-in under way) and `Remotely` (the other
   devices' songs and their card's fold and scroll, its own `Controls`, the device driven with its rails and
   rows, and the `Pulse`s redrawing the driven zones and a mirror's build or update). What feeds it is its own:
-  `SettingsPane::new` starts the watch of what other devices play (`watch_remote_playback`) and the
+  `SettingsPane::new` starts the watch of what other devices play (`watch_remote_playback`, which
+  skips background reads while no remote songs are listed and backs off to `IDLE_READ_EVERY` when
+  sync is off) and the
   look for a newer release (`SettingsPane::look_for_a_newer_release`), each landing on the pane,
   which the root observes. The armed press's gestures are the pane's (`SettingsPane::arm`,
   `is_armed`, `lower`, `disarm`), and the root's `arm`, `is_armed`, `lower` and `disarm` reach them;
   a handler that stores a setting, toasts or sends a command stays the root's and updates the pane
   for its part (`this.settings_pane.update(…)`), a task it spawns stored on the pane once spawned.
-- `BrowsePanes` (`views/browsing.rs`): what the browse panes hold between frames, in five parts:
+- `BrowsePanes` (`views/browsing.rs`): what the browse panes hold between frames, in seven parts:
   `Scrolls` (the listings' and opened playlist's rows, an artist's records, the search page, the
   Sort pop-up's list, the shelves and strips by id, `BrowsePanes::shelf`, and each playlist's rows
   where it was left, `left_at`), `Orders` (an opened playlist's row order and whether it is kept, a
@@ -133,15 +154,27 @@ the root's list:
   `a_queue_row_reached_before_a_sort_landed_from_elsewhere_names_the_same_song_delete_takes`,
   `queue_rows_reached_before_a_row_landed_above_them_still_name_their_songs`,
   `a_queue_row_raised_twice_by_its_keys_stays_reached_as_it_climbs`),
+  the arrangement the reach was taken under (`Arrangement`: the library's selection, sorting,
+  playlist order and favourite shelves beside the opened rows' and the search's orders), which
+  `BrowsePanes::let_go_of_a_reach_the_rows_left` compares as the library notifies or an order moves,
+  letting go of any reach but the queue's once it changed
+  (`an_order_or_reading_change_lets_go_of_the_row_reached_so_it_names_no_other_song`,
+  `a_queue_row_reached_is_kept_across_a_change_of_the_tracks_order`), the record card open
+  (`OpenedRecord`, an album's with its press place and whether *Not this record* is armed, or an
+  artist's genre card),
   what a read draws around the rows (`AroundTheRows`: the opened artist's `ArtistDetail`, the
   records on its shelf and its totals, the sung offer and the spelling offered `instead`, taken from
   `Landed`, below) and an album's other pressings (`Pressed`: the album, the `Pressings` and the
   task asking). The root does not observe it: it reads it while drawing, so a notify from what lands
   redraws the window, and every other change is the root's own, after which it redraws. The root
   reads it through `RootView::scrolls`, `RootView::orders`, `RootView::reach`,
-  `RootView::around_the_rows` and `RootView::pressings_of` and writes through
-  `RootView::change_the_orders`, `RootView::set_reach`, `RootView::ask_for_pressings` and
-  `let_go_of_the_pressings`. Asking stays the library's, since the reference and the Online
+  `RootView::around_the_rows`, `RootView::pressings_of` and `RootView::record` and writes through
+  `RootView::change_the_orders`, `RootView::set_reach`, `RootView::ask_for_pressings`,
+  `let_go_of_the_pressings`, `RootView::open_the_record`, `RootView::close_the_record` and
+  `RootView::let_go_of_a_reach_the_rows_left`. Opening and closing the record card stay the root's
+  gestures (`show_the_record`, `show_the_artist`, the card's own scrim, Escape, a menu, a tab, the
+  command palette, a pressing taken), each writing the pane and redrawing
+  (`the_record_card_opens_on_its_press_and_closes_on_a_press_beside_it_escape_or_a_tab`). Asking stays the library's, since the reference and the Online
   switch are: `LibraryModel::pressings_asked` and `releases_asked` hand the pane a task answering
   the `Pressings` (a release group's failure toasted there), and `take_pressing` is an edit that
   says whether it was made, the root letting go of the pressings when it was. The reach's questions
@@ -151,6 +184,182 @@ the root's list:
   `let_go_of_the_reach_where`); writing a kept order to the catalog stays the root's
   (`put_in_order`, `keep_in_order`). Since the Sort pop-up stands over the pane,
   `RootView::something_stands_over_the_pane` and `sheet_in_front` take a `cx` to ask it.
+- `MatchSheet` (`views/matching.rs`): the song the Match sheet is open on and what was found like
+  it (`Likely`), the `Serial` its asks are told apart by, the words and ISRC fields with the
+  subscriptions their enter acts through, and the found rows' scroll. Like `ServicesPane` it holds
+  the library and a clone of the window's focus, so a code that is no ISRC is toasted and a
+  recording or code taken goes to the library from the sheet itself, which then hands the caret
+  back; `RootView::ask_to_match` (closing the menu first) and `RootView::leave_the_matching` reach
+  it, and `sheet_in_front` and `close_what_stands_over_the_pane` ask `MatchSheet::is_open`.
+- `DownloadsPanel` (`views/root/downloading.rs`): whether the panel is open, the press beside it
+  that closed it (so that press, landing on the panel's own row, does not open it again within
+  `DOWNLOADS_TOGGLE_PRESS`) and the rows' scroll. Every change is the root's answer to a press or a
+  key (`open_the_downloads`, `close_the_downloads`, the row's press), after which the root redraws,
+  so the root does not observe it.
+- `ZoneSwitcher` (`views/zones.rs`, `RootView::zones`): the zones the window shows, each a
+  `ZoneShown` (its `PlayerModel`, `Listening`, `Keeping`, last `KeptZone` and the observation of
+  the model), the `Switcher` (which one is shown, `RootView::zone_shown`), the zone a command is
+  aimed at while a read lands (`acted_on`, set around `act_on_the_zone`), the zone being named and
+  the name's `Field` with the subscription its enter speaks through. Two answers are the root's to
+  act on, so the switcher says them and the root subscribes: `ZoneMoved` (a zone's player moved:
+  `RootView::zone_moved` counts the play, keeps the queue and the zone, and follows the zone shown)
+  and `ZoneNameGiven` (`zone_named` renames it in the engine and keeps it). The root does not observe
+  it otherwise: it reads it while drawing, so its notify (only when what it shows changes, never on a
+  zone's clock, which reaches the root as `ZoneMoved` and redraws only the parts that follow it)
+  redraws the window. Showing, adding, removing, naming and moving playback stay the root's
+  (`show_zone`, `add_a_zone`, `remove_the_zone`, `name_the_zone`, `move_playback_to`), since each
+  moves the player shown, the rails, the queue's reach, the library or a toast, and update the
+  switcher for its part; `RootView::player` stays the root's, the shown zone's model every pane draws.
+- `ContextMenu` (`views/menu/context.rs`, `RootView::menu`): the `Menu` open, the focus the reader is
+  handed while a menu is reached by key, the task closing a panel beneath once the pointer rests
+  elsewhere, what a held-back opening read and the menus keep between openings (the playlist's
+  `PlaylistSynced`, `ContextMenu::synced_of`, and what plays' bookmarks, `ContextMenu::marks_of`;
+  the other copies and versions stay `LibraryModel`'s), and the reads themselves
+  (`ContextMenu::read_before_opening`). A held-back opening hands it a `HeldBack` (the builder, the
+  place, the row it was opened on, the steps, the serial taken at the press), and once the read is
+  kept it says `ReadForAMenu`, which the root subscribes to: `RootView::open_what_was_read` builds the
+  menu unless the window moved on, since building runs the root's own builder. The root observes it.
+  Opening, closing and pressing stay the root's (`open_a_menu`, `close_the_menu`, `press_the_menu`,
+  `step_the_menu`), since an entry's press and a builder act on the root, and reach the entity for its
+  part; whether one stands is `RootView::menu_is_open`. The pointer last seen still (`under_the_pointer`)
+  stays the root's: it answers whether the window moved under a still pointer, for the hints.
+- `Sheets` (`views/sheets/asked.rs`, `RootView::sheets`): what the sheets asking the listener
+  something hold, and which sheet stands. The deletion asked about (`Deleting`), the lossy songs'
+  sheet (`ReplacingSheet`) with its rows' scroll and the pass asking the services
+  (`Sheets::look_for_lossless_copies`, which holds the library as `ContextMenu` does), the playlist
+  being named (`Naming`) and the rows the picker holds (`Held`) with the picker's scroll, one at a
+  time since both are named in `Typed::name`, and the bookmark being named; whether the list of keys
+  stands (`Sheets::shortcuts_open`, `show_the_shortcuts`, `turn_the_shortcuts_over`, each notifying),
+  a sheet holding nothing else and so no entity of its own; the welcome tour standing
+  (`Sheets::welcome`, a `WelcomeTour` entity, `welcome_with`, `let_the_welcome_go`, below under
+  *Panes*); and the `Standing` of the
+  sheet in front (the one standing last frame, its opener, whether the focus was welcomed in), which
+  `RootView::keep_the_focus_with_the_sheets` updates each frame without a notify. The root observes
+  it. Asking and answering stay the root's (`ask_to_delete`, `delete_the_track`, `open_replacing`,
+  `replace_the_ticked_songs`, `hold_for_a_playlist`, `name_a_playlist`, `name_given`, `stop_naming`,
+  `name_a_bookmark`, `bookmark_named`), since each closes the menu, reaches the orders, the library or
+  the focus, and they update the entity for its part; the lossy songs' read is still spawned by the
+  root, since it is dropped where `RootView::attention` moved (`Sheets::awaits_the_lossy_songs_of`).
+  Which sheet stands in front is still `RootView::sheet_in_front`, which asks every entity. Two
+  things stay the root's: `adding_songs_to`, the tracks pane's mode of adding songs to a playlist,
+  which `set_pane` ends and the search and the track rows read, is the navigation's and asks
+  nothing; and the name fields stay in `Typed` with the subscriptions their enter speaks through,
+  since `RootView::text_fields` lists them and `name_given` and `bookmark_named` act on the root.
+- `NowPlaying` (`views/now_playing.rs`, `RootView::now_playing`): what the now-playing panel keeps
+  between frames. The song last resolved under its `Resolving` key (`NowPlaying::kept`, answering a
+  `Kept`, then `restamped` or `resolved`), held while the next row opens and let go once the panel
+  reads idle (`held_between_songs`, `held_or_let_go`); the cover held through a change
+  (`held_through_a_change`); the song's and the cover's `Handover`s (`hand_over_the_song`,
+  `hand_over_the_cover`, each answering a `Handing` of the serial and the leaving copy); and the
+  signal path held between songs (`held_signal`). Every change is made as the root reads what plays,
+  while it draws or a gesture asks `RootView::playing_now`, and none is a task's, so nothing notifies
+  and the root does not observe it; the state needs no `RefCell`, since the root reaches it through
+  `Entity::update`. Resolving stays the root's (`RootView::playing`, `resolve`, `named_stamp`), since
+  it reads the player, the library and the server, and so does the idle test
+  (`RootView::shows_nothing`), which asks the entity. The window's title stays the root's (`titled`,
+  `name_the_window`): it is the window's, set through the `Window`, and reads the panel's song only.
+  The panel is the window's, not a zone's: `show_zone` leaves it as it is and the next frame hands it
+  over from the zone left to the zone shown, as a skip does
+  (`a_zone_switch_hands_the_panel_over_and_titles_the_window_by_the_zone_shown`).
+- `Footsteps` (`views/root/footsteps.rs`, `RootView::footsteps`): the window's way back and
+  forward, the `Wayback` stacks `came_from` and `goes_forward` (*A scope remembers where it was
+  opened from*, under *Chrome and input*). What the stacks do is the entity's: a step taken from a
+  page (`Footsteps::stepped_from`, which lets go of the way forward), going back, back to a step or
+  forward (`Footsteps::back`, `back_to`, `forward`, each keeping the page left on the other stack),
+  forgetting both (`Footsteps::forget`, from `show_everything`; a category leaving a scope lets go of
+  the way forward alone, `forget_the_way_forward`) and which step the page's way back takes
+  (`way_back_within`). Reading where the window stands (`here_now`) and landing on a step
+  (`restore_wayback`) stay the root's, since they read and move the pane, the library's selection
+  and the scroll. Every change is the root's answer to a gesture, after which it redraws, so the root
+  does not observe it. `landing_on`, the row the next list drawn lands on, stays the root's too: the
+  search hands it the scroll it began over as the way back does, `set_pane` clears it and drawing a
+  list spends it (`land_where_it_was_left`), so it is the scroll's, not the history's.
+- `Rails` (`views/slider.rs`, `RootView::rails`): the transport's sliders. The seek, volume and
+  speed `Rail`s (each the bounds its canvas painted, `Rails::rail`), the `Grab` a press started
+  (`RootView::grabbed_fraction` asks it), the share of the seek rail under the pointer
+  (`Rails::seek_pointed`), and the volume between the press and the file: the level aimed at
+  (`volume_aimed`), the level heard before a mute (`muted_from`), the change not yet kept with the
+  zone it was made in (`volume_unkept`, `Rails::volume_to_keep`) and the task keeping it once it
+  settles. Pressing, dragging and letting go, setting, stepping and muting the volume, and keeping it
+  stay the root's (`grab`, `drag`, `release`, `set_volume`, `volume_by`, `toggle_mute`,
+  `keep_the_volume`), since they read the player, send to the engine and store a setting; each
+  updates the entity for its part, the settling task being spawned by the root and stored on it.
+  Showing a zone stops the settling and lets go of the grab, the aim, the mute and the time pointed
+  at (`Rails::stop_settling`, `another_zone_shown`). The drawing and the rails' place in the focus
+  ring stay the root's (`RootView::rail`), and so does `drag_surface`, a child of the app element
+  (*A slider is grabbed on the press*). Every change is the root's answer to a gesture, after which
+  it redraws, so the root does not observe it.
+- `CurveGrip` (`views/settings/grip.rs`, `RootView::curve_grip`): the pointer's hold on the
+  equaliser's curve (`eq.md`), kept apart from `Rails` since it is the equaliser page's and shares
+  only the drag surface with the transport: the `HeldBand` a press took or added, the `Plotted`
+  bounds the curve's canvas writes each frame, and the pace telling the engine of a drag
+  (`CurveGrip::held_back_while_paced`, `paced_by`, `pace_ended_with_a_move_untold`, the task
+  waiting `DRAG_TOLD_EVERY`, spawned by the root and stored on it). Pressing, dragging, letting go
+  and taking a band out stay the root's (`press_the_curve`, `drag_a_band`, `let_the_band_go`,
+  `take_a_band_out_at`), since they reach `EqualiserModel` and the engine; binding a curve, reading
+  the bindings again and dropping a band let go of the hold. The root does not observe it.
+- `TypedAhead` (`views/root/typed_ahead.rs`, `RootView::typed_ahead`): the letters a jump through
+  the queue was typed with (`TypeAhead`) and the task lapsing them `HELD_FOR` after the last
+  (`TypedAhead::took`, `dropped_a_letter`), when a letter was last typed anywhere (`is_typing`, so a
+  `space` straight after one is typed), and the reach a jump landed on (`landed_by_a_jump`,
+  `forget_the_jump`). The lapse is the entity's own task, so it notifies and the root observes it
+  (made with the observation in one line, `TypedAhead::made_for`) to take the pill down. Routing a key
+  (`RootView::typed`), jumping (`jumped_to`, over the queue's names) and drawing the pill
+  (`type_ahead_pill`) stay the root's, since they reach the reach, the search field and the queue
+  pane; `stop_typing` asks the entity and redraws.
+- `Searched` (`views/root/searched.rs`, `RootView::searched`): what the search keeps of the window
+  around it, apart from `TypedAhead` since it is the search's and not the keys typed at a list: the
+  pane and row it began over (`begun_over`, handed to `landing_on` through `where_it_began` as it
+  clears) and how to leave the search when a read is still settling (`wait_for_the_results`, spent by
+  `take_the_results_waited_for` as the library lands, `stop_waiting` when the query changes). Nothing
+  on it notifies; each change is the root's answer to a gesture.
+- `Remembered` (`views/root/remembered.rs`, `RootView::remembered`): the three memory switches as the
+  window reads them (`tab`, `window_size`, `settings_category`), the size last seen, the size not yet
+  kept and the task settling it. `Remembered::resized` waits `WINDOW_SIZE_SETTLE` and then says
+  `WindowSizeSettled`, which the root subscribes to (`Remembered::made_for`, one line in `new`) and
+  answers with `keep_the_window_size`, since storing a setting is the root's (`store`); the size
+  waiting as the window leaves is taken through it too (`keep_what_the_window_leaves`).
+- `Announcer` (`views/announcing.rs`, `RootView::announcer`): the line last said to a reader, its
+  serial and when, and the wake that redraws the window once a held line may be said
+  (`ANNOUNCED_AT_MOST_EVERY`); the root observes it for that wake alone (`Announcer::made_for`).
+  Which line is due stays the root's (`keep_the_announcements`, reading the library and the search),
+  as does its node (`announcement`).
+- `Gathering` (`views/root/gathering.rs`, `RootView::gathering`): the read a gesture over more rows
+  than are drawn waits on (`with_everything_listed`, `with_the_whole_library`, `with_the_rows_of`,
+  `plays_everything_in_each`, `shuffle_everything_in_each`, `hold_scopes_for_a_playlist`), one at a
+  time, so a second gesture before the first read lands drops it
+  (`a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last`). The task is
+  spawned by the root, since what it does with the rows (play, queue, hold for the picker) is the
+  root's, and stored on the entity (`RootView::gathers`), which nothing notifies.
+- `Dropping` (`views/dropping.rs`, `RootView::dropping`): files dragged in from outside (*Files
+  dragged in from outside are weighed while over the window and copied when dropped*, under
+  *Panes*). The drag over the window (`Incoming`: its paths and their weighing) with the two tasks on
+  it, the weighing on the background executor and the 100 ms watch letting go once the drag has
+  left, and the copy under way (`TakingIn`: its progress and the folder) with the task polling it.
+  Each task is the entity's and notifies it, so the root observes it; the copy's end is told as
+  `TookIn` (the folder and what `TakeInHandle::join` answered), which the root subscribes to
+  (`RootView::took_in`), since toasting and adding the root to the library are the root's. A drag
+  over the window (`RootView::dragged_over`, which looks at the music folder too), the drop
+  (`RootView::dropped`, taking the weighing already read through `Dropping::weighed_of`), starting a
+  copy (`copy_into_the_music_folder`, which hands the entity the `TakeInHandle`) and *Stop* stay the
+  root's, as do the drop card and the copying pill it draws from the entity
+  (`a_drag_over_the_window_draws_the_drop_card_until_it_leaves`).
+- `Creep` (`views/reorder.rs`, `RootView::creep`): the list scrolled under a row carried to its
+  edge (*A drag scrolls the list; a held pointer keeps it scrolling*, under *Chrome and input*): the
+  `Creeping` under way and the task stepping it. `reorder::follows_a_drag` hands it each drag move;
+  its task notifies it after each step, so the root observes it and redraws
+  (`a_row_held_at_the_top_of_a_scrolled_queue_creeps_it_up_until_it_leaves_the_band`).
+- `Magnifier` (`views/root/magnifying.rs`, `RootView::magnifier`): the cover magnified
+  (`Magnified`), set by `RootView::magnify` and cleared by `shrink_cover`, read through
+  `RootView::magnified`; the picture itself stays the models' (`whole_cover`, `whole_art`). Every
+  change is the root's answer to a press or a key, after which it redraws, so the root does not
+  observe it; the scrim and its focus in the ring stay the root's drawing
+  (`a_cover_magnified_stands_in_front_until_a_press_on_it_or_escape_shrinks_it`).
+- `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
+  task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
+  from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
+  send to `Together` and move the focus; each updates the entity and then redraws the root, and a
+  task the root spawns is stored on it, so the root does not observe it either.
 
 **A pane whose state the catalog reads takes it from `LibraryModel`'s `Landed`**: the read still
 lands in the library's one pass (`take_the_shelves`, `take_the_listing`), which leaves each pane's
@@ -175,7 +384,11 @@ is drawn alone, around the rows and on the record card, is `BrowsePanes`'.
 The root still draws them (`RootView::party_pane`, `RootView::inspector`, `RootView::server_pane`,
 `RootView::queue_pane`, `RootView::lyrics_pane`, `RootView::analysis_pane`,
 `RootView::missing_pane`, `RootView::statistics_pane`, `RootView::suggestions_pane`,
-`RootView::settings`):
+`RootView::settings`, `RootView::matching_sheet`, `RootView::downloads_over_the_app`,
+`RootView::wrapped_sheet`, `RootView::sharing_sheet`, `RootView::party_offer_sheet`,
+`RootView::list_offer_sheet`, `RootView::zone_switcher`, `RootView::menu_over_the_app`,
+`RootView::deletion_sheet`, `RootView::replacing_sheet`, `RootView::playlist_picker`,
+`RootView::bookmark_naming_field`):
 every control of a pane goes into the root's focus ring (`Controls`, `in_the_pane_ring`) and a press
 may reach the root's navigation, so a press that changes only the pane's own state updates its entity
 (`this.party.update(…)`). A `Field` such an entity holds is still listed by `RootView::text_fields`,
@@ -254,16 +467,17 @@ so `editing` sees it.
   never run there (`what_is_done_on_leaving_is_done_once_whichever_way_the_window_leaves`).
 - **What the system opens is handed to the window as a second launch hands it.**
   `Application::on_open_urls` (a file opened from Finder, a `resonate://` link) sends each batch
-  down `Bus::opened`; the binary's `resonate-opened` thread waits for the window to answer
+  down `Bus::opened`; on macOS the binary's `resonate-opened` thread waits for the window to answer
   (`WHAT_IS_OPENED_WAITS_FOR_THE_WINDOW`, 15 s, for a cold start) and queues it through
   `queued_in`, the half of `handed_to` after the tuning, so an invitation link is taken as an
   argument is. Only macOS sends any.
 - **The menu bar is data, laid out on every system and kept by macOS alone.** `app_menu::lay_out`
   calls `cx.set_menus` after the keys are bound (gpui reads each item's key off the keymap, the
-  earliest binding of its action): *Resonate* (About, Settings…, Services, Hide, Hide others, Show
+  earliest binding of its action, so a key of the listener's for an item's action is the one shown:
+  `a_key_rebound_is_the_one_the_menu_shows_beside_its_item`): *Resonate* (About, Settings…, Services, Hide, Hide others, Show
   all, Quit), *Edit* (Undo, Redo, Cut, Copy, Paste, Select all, as `OsAction`s over the field's
   actions, so the system's own panels take ⌘V), *Playback* (Play or pause, Stop, Next, Previous, Shuffle,
-  Repeat, Louder, Quieter, Mute), *View* (Queue, Search, Listen, Full screen) and *Window*
+  Repeat, Louder, Quieter, Mute), *View* (Command palette, Queue, Search, Listen, Listening view, Full screen, Keyboard shortcuts) and *Window*
   (Minimise, Zoom, Close), its words `words/en/app_menu.ftl`. `Hide`, `HideOthers` and `ShowAll`
   are answered by the app (`cx.on_action`), `About` (the About category), `Minimise`, `Zoom`,
   `CloseTheWindow` and `ToggleFullScreen` by `RootView` beside `Quit`. **A menu item fires
@@ -276,7 +490,11 @@ so `editing` sees it.
   never `PlayPauseUnlessTyping`'s `space`; every item of *Edit* and *Playback* shows a key on a Mac
   (`every_item_of_the_playback_and_edit_menus_shows_a_key_on_a_mac`); and no action in the menu is
   bound to a key without Command or Control
-  (`a_key_the_menu_shows_beside_an_item_is_never_one_a_listener_types`). The *Window* menu is
+  (`a_key_the_menu_shows_beside_an_item_is_never_one_a_listener_types`). *Keyboard shortcuts* is
+  `ShowShortcuts`, whose default `?` is bare, so the default entry fires `Pressed(KeyAction::Shortcuts)`,
+  the twin the menu never shows, and `ShowShortcuts` itself is bound only where the listener gave
+  `shortcuts` a key held with Command or Control, which a Mac then shows beside the item
+  (`the_view_menu_lists_the_keys_and_shows_one_only_where_the_listener_gave_it_a_steering_key`). The *Window* menu is
   found by gpui under the literal name `Window`
   (`the_menu_a_mac_lists_its_windows_under_is_named_as_gpui_looks_for_it`), so a language that
   renames it loses the system's window list. A language chosen in the pane lays the menus out
@@ -299,20 +517,27 @@ so `editing` sees it.
 - **A long menu nests what a row rarely needs, one level deep.** `Menu::nests(icon, label, fill)`
   hangs a panel off a row with a chevron (`Takes::Opens`, nothing when `fill` offers nothing): every
   menu is the same groups in the same order, a line between each: what plays (*Play*, *Play
-  next*, *Add to queue*), what keeps (*Add to playlist…*, the favourite), where to go (*Go to* with
+  next*, *Add to queue*; a row of an opened playlist offers all three as a library row does), what
+  keeps (*Add to playlist…*, the favourite, a queue row's *Download to library*, an album's
+  *Download missing*), where to go (*Go to* with
   artist and album, *Other copies*, *Find another version*; an album's or artist's own page, then
   *Show the artist*), what leaves the window (*Share*, *Copy* with title, artist, album and file
-  path, *Show in the file manager*, *Save the lyrics* nesting *Beside the file* and *Over a sheet
+  path, *Show in the file manager*), what writes the file or its catalog row (*Save the lyrics* nesting *Beside the file* and *Over a sheet
   already there* for every whole local file among the rows, `Menu::saves_the_lyrics` and
   `LibraryModel::save_the_lyrics` on the background executor, one toast counting what was saved,
   already there, left alone and why: `lyrics.md`, and *Into the file's tags*,
   `LibraryModel::tag_the_lyrics`, an applied tag pass over those songs alone that *Put the last run
   back* walks back, and for a whole local FLAC file *Re-compress the file*, `Icon::Compress`, at the
-  ceiling *Manage storage* holds), *Identify* (nesting *Enrich this song*, *Clear and fetch again*, the ISRC and
+  ceiling *Manage storage* holds, and *Identify*, nesting *Enrich this song*, *Clear and fetch again*, the ISRC and
   *Place on a release…*, wherever the reference is reachable), and last what takes something away (*Take out
-  of the queue*, *Remove* with hide, forget a delivery and delete; a playlist's *Discard*). The
+  of the queue*, *Remove* with hide, forget a delivery and delete; a playlist's *Discard*). A
+  playlist's menu reads the same way: what plays, then *Pin*, *Rename* and *Duplicate*, then
+  what sync keeps of it (*Fetch … from* a device, *Keep its songs here*), then *Find higher
+  quality versions…*, then *Share with people* and *Export*, then *Discard*. A song or album a service holds
+  offers its download first, then where to go, then *Copy*; a zone's menu puts *Remove this
+  zone* apart below *Add a zone* and *Rename*. The
   shared pieces (`Menu::holds`, `favours`, `reaches`, `shares`, `offers_the_file`,
-  `offers_the_files`) draw no line of their own; the caller puts `apart()` before each group. **Another version of a song is looked up from *Find another version***, which nests *Find a higher quality version* and the ratings the track is not already (*Look for a Clean version* for an explicit track, *Look for an Explicit version* for a clean one, both for an unmarked one: `better::offered_for`, over the library's `VersionSought::offered_for`): `views/better.rs`, its matching `resonate-library`'s `versions.rs` (`library.md`). Held copies are offered best first: for quality `alternatives_of` where `Quality` (lossless, significant bits, rate) is above (a lossless copy above any lossy one, else no lower on any count and higher on one), for a rating the catalog's tracks named alike (`LibraryModel::tracks_named`, `HELD_WEIGHED_AT_MOST`) that `TheSong::held_as` the rating. Every service that plays in place (`Serving::opened`, so nothing is asked with Online off) is searched on the background executor for the bare title and artist, a song kept only where it is the same song (folded bare title, artist, length within `LENGTHS_AGREE_WITHIN`, 3 s) and, for quality, its suffix reads as a lossless codec (`resonate_library::codec_named`), for a rating it carries it: Explicit must be marked, and Clean may be unmarked only beside an explicit track (`a_clean_version_of_an_explicit_song_may_be_unmarked_and_an_explicit_one_must_be_marked`). **Every lookup says what it is doing and what came of it**: *Looking for … of {title}* as it asks, *Found N versions of {title}* with the menu at the press, a `Trouble` naming every service that could not be asked, and where nothing was found the reason (`better::nothing_said`: already lossless, no service set up to ask, or none on the services named; `nothing_found_says_why_and_where_it_was_looked_for`). **Nothing found is ever streamed in the song's place, and nothing is deleted for it**: a held copy is played at once and chosen as the song's version (`Library::choose_version`, `library.md`'s *A song keeps its versions beside it*), written through `LibraryModel::edited` like every other edit and told as *{title} plays this version from now on*; a service's version is downloaded beside the song (`LibraryModel::keep_as_a_version`, `Library::keep_as_a_version`, `KeptAs::Lossless` for a higher quality, `KeptAs::AsServed` for a rating), told as *Downloading another version of {title}…*, and chosen once it lands; only a service the keep pass can fetch from is offered (`song_to_keep`). **The versions a song keeps are a nest of their own**: wherever `LibraryModel::has_variants` (the `tracks_with_variants` set read at each reload, so a song with none asks nothing) says a track row's song has any, its menu nests *Versions* (`Menu::offers_the_variants`): the song's own copy and each version held, by codec and quality (and folder where two read alike), a check on the one that plays (`Variants::plays`); a press makes it the one that plays, the song's own copy forgetting the choice, and plays nothing. The menu is held back while `variants_of` is read (`Menu::awaiting_the_variants_of`, `Awaited::Versions`, kept in `LibraryModel::keep_the_variants` and read back by `variants_held`). `RootView::send` passes every `Command::Load` and `Insert` through `with_the_versions_chosen`, which asks `Library::chosen_among` for the rows being sent alone and only for those `LibraryModel` holds among `versions_chosen` (a set read on the background executor at each reload and after each choosing, so a catalog with no version chosen asks nothing on the window's thread), so a row of that song wherever it is played (the tracks pane, a playlist, a queue gesture) is queued as the version instead, a catalog row of its own whose artist and album link as any other (`better::played_as_chosen`, `a_song_with_a_version_chosen_is_queued_as_that_version_wherever_it_is_played`, `a_playlist_row_plays_the_version_chosen_for_its_song_until_its_own_copy_is_chosen_again`). A track's menu opens at once and never reads the catalog on the window's thread: a menu that nests the other copies (`Menu::awaiting_the_copies_of`) is held back while `open_once_read` reads `alternatives_of` on the background executor, keeps the answer in `LibraryModel::keep_the_copies` and builds the menu when it lands, unless the window moved on (`window_has_moved_on_from`); a playlist's menu where sync runs is held back the same way (`Menu::awaiting_what_is_synced_of`, `Awaited::Synced`) while `PlaylistSynced::read` asks the `Syncing` seam for the songs missing, whether its songs are kept and the devices online to fetch from (the ledger's lock, and `missing_from` asking the ledger by `local_id`), kept in `RootView::synced_read` until the next menu opens (`forget_what_menus_read`), and its *Fetch* and *Keep its songs here* run on the background executor too (`a_playlists_menu_reads_the_ledger_off_the_windows_thread_and_opens_once_it_is_read`); every opening goes through `RootView::open_what_is_offered`; *Find another version* reads its held copies, or its full-text `tracks_named` match for a rating, on the background executor too (`look_for_a_version`), and an opened playlist's row menu offers *Find another version* from the same held set (`LibraryModel::has_a_version_chosen`). A queue row's *Play*, *Take out of the queue* and its raise and lower buttons, and the playlist row's remove, act on the queue's revision or the entries the row was drawn at and do nothing if the list has moved since (`PlayerModel::send_by_position_at`, `is_queued_at`, `entries_are`); a mover carries what its row was drawn over as a drag does (`RootView::shift_drawn`, `a_raise_pressed_on_a_frame_drawn_before_another_reorder_landed_moves_nothing`). **Every playlist edit by position carries what was drawn down the edit chain**: key Delete, the movers and the move keys, a drag's move or gather and a drop into the opened playlist hand `LibraryModel::playlist_as_drawn` (taken at the press, or for a dropped album before its tracks are read) to the library's `_as_drawn` edits, which refuse inside their transaction once the rows have moved (`library.md`), told as a `Trouble` (`playlist-moved-since-drawn`); a drag's `Carried::over` holds the entries it was lifted from, so a drop after the pane read the playlist again does nothing (`carried_over_what_is_drawn`; `a_playlist_row_taken_out_after_another_edit_landed_first_is_refused_and_said`, `a_playlist_row_moved_after_another_edit_landed_first_is_refused_and_said`, `rows_dropped_into_a_playlist_after_another_edit_landed_first_are_refused_and_said`, `rows_carried_over_a_playlist_that_has_since_moved_are_not_dropped`). A pointer opens the panel
+  `offers_the_files`) draw no line of their own; the caller puts `apart()` before each group. **Another version of a song is looked up from *Find another version***, which nests *Find a higher quality version* and the ratings the track is not already (*Look for a Clean version* for an explicit track, *Look for an Explicit version* for a clean one, both for an unmarked one: `better::offered_for`, over the library's `VersionSought::offered_for`): `views/better.rs`, its matching `resonate-library`'s `versions.rs` (`library.md`). Held copies are offered best first: for quality `alternatives_of` where `Quality` (lossless, significant bits, rate) is above (a lossless copy above any lossy one, else no lower on any count and higher on one), for a rating the catalog's tracks named alike (`LibraryModel::tracks_named`, `HELD_WEIGHED_AT_MOST`) that `TheSong::held_as` the rating. Every service that plays in place (`Serving::opened`, so nothing is asked with Online off) is searched on the background executor for the bare title and artist, a song kept only where it is the same song (folded bare title, artist, length within `LENGTHS_AGREE_WITHIN`, 3 s) and, for quality, its suffix reads as a lossless codec (`resonate_library::codec_named`), for a rating it carries it: Explicit must be marked, and Clean may be unmarked only beside an explicit track (`a_clean_version_of_an_explicit_song_may_be_unmarked_and_an_explicit_one_must_be_marked`). **Every lookup says what it is doing and what came of it**: *Looking for … of {title}* as it asks, *Found N versions of {title}* with the menu at the press, a `Trouble` naming every service that could not be asked, and where nothing was found the reason (`better::nothing_said`: already lossless, no service set up to ask, or none on the services named; `nothing_found_says_why_and_where_it_was_looked_for`). **Nothing found is ever streamed in the song's place, and nothing is deleted for it**: a held copy is played at once and chosen as the song's version (`Library::choose_version`, `library.md`'s *A song keeps its versions beside it*), written through `LibraryModel::edited` like every other edit and told as *{title} plays this version from now on*; a service's version is downloaded beside the song (`LibraryModel::keep_as_a_version`, `Library::keep_as_a_version`, `KeptAs::Lossless` for a higher quality, `KeptAs::AsServed` for a rating), told as *Downloading another version of {title}…*, and chosen once it lands; only a service the keep pass can fetch from is offered (`song_to_keep`). **The versions a song keeps are a nest of their own**: wherever `LibraryModel::has_variants` (the `tracks_with_variants` set read at each reload, so a song with none asks nothing) says a track row's song has any, its menu nests *Versions* (`Menu::offers_the_variants`): the song's own copy and each version held, by codec and quality (and folder where two read alike), a check on the one that plays (`Variants::plays`); a press makes it the one that plays, the song's own copy forgetting the choice, and plays nothing. The menu is held back while `variants_of` is read (`Menu::awaiting_the_variants_of`, `Awaited::Versions`, kept in `LibraryModel::keep_the_variants` and read back by `variants_held`). `RootView::send` passes every `Command::Load` and `Insert` through `with_the_versions_chosen`, which asks `Library::chosen_among` for the rows being sent alone and only for those `LibraryModel` holds among `versions_chosen` (a set read on the background executor at each reload and after each choosing, so a catalog with no version chosen asks nothing on the window's thread), so a row of that song wherever it is played (the tracks pane, a playlist, a queue gesture) is queued as the version instead, a catalog row of its own whose artist and album link as any other (`better::played_as_chosen`, `a_song_with_a_version_chosen_is_queued_as_that_version_wherever_it_is_played`, `a_playlist_row_plays_the_version_chosen_for_its_song_until_its_own_copy_is_chosen_again`). A track's menu opens at once and never reads the catalog on the window's thread: a menu that nests the other copies (`Menu::awaiting_the_copies_of`) is held back while `open_once_read` has the `ContextMenu` read `alternatives_of` on the background executor and keep the answer in `LibraryModel::keep_the_copies`, and the root builds the menu when it lands (`ReadForAMenu`), unless the window moved on (`window_has_moved_on_from`); a playlist's menu where sync runs is held back the same way (`Menu::awaiting_what_is_synced_of`, `Awaited::Synced`) while `PlaylistSynced::read` asks the `Syncing` seam for the songs missing, whether its songs are kept and the devices online to fetch from (the ledger's lock, and `missing_from` asking the ledger by `local_id`), kept in the `ContextMenu` until the next menu opens (`forget_what_menus_read`), and its *Fetch* and *Keep its songs here* run on the background executor too (`a_playlists_menu_reads_the_ledger_off_the_windows_thread_and_opens_once_it_is_read`); every opening goes through `RootView::open_what_is_offered`; *Find another version* reads its held copies, or its full-text `tracks_named` match for a rating, on the background executor too (`look_for_a_version`), and an opened playlist's row menu offers *Find another version* from the same held set (`LibraryModel::has_a_version_chosen`). A queue row's *Play*, *Take out of the queue* and its raise and lower buttons, and the playlist row's remove, act on the queue's revision or the entries the row was drawn at and do nothing if the list has moved since (`PlayerModel::send_by_position_at`, `is_queued_at`, `entries_are`); a mover carries what its row was drawn over as a drag does (`RootView::shift_drawn`, `a_raise_pressed_on_a_frame_drawn_before_another_reorder_landed_moves_nothing`). **Every playlist edit by position carries what was drawn down the edit chain**: key Delete, the movers and the move keys, a drag's move or gather and a drop into the opened playlist hand `LibraryModel::playlist_as_drawn` (taken at the press, or for a dropped album before its tracks are read) to the library's `_as_drawn` edits, which refuse inside their transaction once the rows have moved (`library.md`), told as a `Trouble` (`playlist-moved-since-drawn`); a drag's `Carried::over` holds the entries it was lifted from, so a drop after the pane read the playlist again does nothing (`carried_over_what_is_drawn`; `a_playlist_row_taken_out_after_another_edit_landed_first_is_refused_and_said`, `a_playlist_row_moved_after_another_edit_landed_first_is_refused_and_said`, `rows_dropped_into_a_playlist_after_another_edit_landed_first_are_refused_and_said`, `rows_carried_over_a_playlist_that_has_since_moved_are_not_dropped`). A pointer opens the panel
   by resting on its row and a press too; it stands beside the row on whichever side has room
   (`beside_its_row`, read from the row drawn a frame behind), and resting on another row closes it only
   after `STAYS_OPEN_FOR_THE_POINTER_CROSSING` (250 ms), which reaching the panel calls off, so a
@@ -474,13 +699,14 @@ so `editing` sees it.
   `ctrl-shift-left`/`right` step the queue wherever the caret is not in a field (in one,
   `SelectWordLeft`/`Right` outrank them).
 - **A search remembers the scroll it began over.** `set_query` records the browse pane's top row
-  when the query leaves empty (`left_for_the_search`) and, when it returns to empty on the same pane,
+  when the query leaves empty (`Searched`'s `left_for_the_search`) and, when it returns to empty on the same pane,
   hands it to `landing_on`, so clearing a search lands the list where it was.
-- **A search is left for its results from the keyboard.** In the search box `down`, `tab`, `enter` all
-  land on `RootView::go_to_the_results`: caret returns to the window, the first listed row is
-  reached. A read the typing is still settling is hurried (`read_the_search_now`) and the reach waits
-  for it (`waiting_for_the_results`, cleared by the next keystroke), so `enter` straight after the
-  last letter lands on the new results, not on none or the old ones. `tab` binds under
+- **A search is left for its results from the keyboard.** In the search box `down` and `tab` return
+  focus to the window and reach the first listed row (`go_to_the_results`). Enter opens the reached
+  result or the first result in the current listing (`submit_search`), skipping section headings.
+  Opening uses the same action as pressing a reached row. With no matches, Enter still returns focus
+  to the window. A pending local read is hurried (`read_the_search_now`) so Enter after the last letter
+  acts on the new results. `tab` binds under
   `SEARCH_CONTEXT` to outrank the window's; from any other field `tab_onward` is `focus_next`. A moved query drops a reach left in a listing
   (`down_and_tab_in_a_field_are_the_fields_own_before_they_are_the_windows`).
   - `Listed::Albums` steps in reading order (a page = whole grid rows); the reached cell wears
@@ -524,7 +750,7 @@ so `editing` sees it.
     (`a_queue_edit_names_only_the_rows_it_brought`). A keystroke before they land still counts
     (`jump_where_typed`).
 - **Backspace drops a typed letter before a reach, and never the row a jump landed on.** `jumped_to`
-  notes the reach in `landed_by_a_jump`; while it stands (`stands_where_a_jump_landed`) backspace does
+  notes the reach in `TypedAhead`'s `landed_by_a_jump`; while it stands (`stands_where_a_jump_landed`) backspace does
   nothing, even after the pill lapsed. Any hand-made reach (`reach_by_hand`, `reach_at`, a move, a
   drop) forgets it; `delete` takes a jumped-to row.
 - **Typing anywhere searches; the letter that starts a search puts the caret in the field.**
@@ -538,14 +764,108 @@ so `editing` sees it.
     `toggle_mute`, `ctrl-u` = `toggle_queue`, volume `ctrl-up`/`ctrl-down`; plain arrows move lists.
   - An action fires before any `on_key_down` and stops propagation; a key bound with no predicate
     never reaches the query.
-  - **Which predicate a key carries is structural**: `answering_anywhere` (none),
-    `answering_away_from_a_field` (`!Search && !Control`), `answering_where_the_caret_is` (control
-    context), `answering_on_a_band` (`BAND_CONTEXT`) are four lists; `bindings(system)` concatenates
-    them with `field::bindings(system)`, behind the keys a keyboard carries or, on macOS,
-    `answering_as_a_mac_expects` (below). A new key goes in one;
-    `every_key_not_named_to_answer_anywhere_is_dead_while_a_caret_is_held` walks the second on
-    every system, and no chord stands twice under one predicate
+  - **Which predicate a key carries is structural**: each list of `app.rs` is a `Where`
+    (`keymap.rs`): `answering_anywhere` (`Where::Anywhere`, no predicate),
+    `answering_away_from_a_field` (`AwayFromAField`, `!Search && !Control`),
+    `answering_where_the_caret_is` (`InAField`, `InTheSearchBox`, `OnAControl`),
+    `answering_on_a_band`, `answering_on_a_rail`, `answering_in_the_order` and
+    `answering_in_the_palette`; `app::entries(system)` concatenates them with
+    `field::bindings(system)` (`InAField`), behind the keys a keyboard carries or, on macOS,
+    `answering_as_a_mac_expects` (below). Each is a list of `Entry`: `Entry::fixed` for a key the
+    listener cannot move, `Entry::of(KeyAction, …)` for one an action of the listener's own owns. A
+    new key goes in one; `every_key_not_named_to_answer_anywhere_is_dead_while_a_caret_is_held`
+    walks the second on every system, and no chord stands twice under one predicate
     (`no_chord_answers_twice_where_the_same_things_hold_the_caret_on_any_system`).
+- **The keymap is the defaults merged with the listener's `[keys]`, and everything that names a key
+  reads it** (`keymap.rs`). `key_actions!` is the table of what a key can be bound to, one line
+  each: the `KeyAction`, its stored spelling (`play-pause`, `next`, `search`, `shortcuts`, …: a
+  stored key, never a word, so the file survives a change of language), the gpui action it fires,
+  the `Where` a key held with Control or Command answers in, and the `chord!` its hints name as
+  built. A new bound action is that one line, plus its default as an `Entry::of` in a list.
+  `Rebinding` is what the file says (`bind(action, chords)`: `KeyActionUnknown` for a name no
+  action has, kept as the `KeySpelling` written, `ChordUnread` for a chord that is not one key and
+  its modifiers, kept as a `ChordSpelling` as `KeysCollide`'s chord is, read with gpui's own
+  `Keystroke::parse_with_os` so `secondary` is Command on a Mac and Control elsewhere; `none`, an
+  empty string or an empty array takes the keys away). `Keymap::merged` drops every default an
+  action of the file owns and puts the file's chords first: a chord the action already had keeps
+  its entry (so `space` stays `PlayPauseUnlessTyping`); a new one held with Control or Command
+  fires the action itself in its home `Where`, so the menus show it; any other answers only away
+  from a field and fires `Pressed(KeyAction)`, a twin the menu never shows, so a Mac's menu never
+  takes a typed letter from a field (`a_key_rebound_bare_is_never_one_the_menu_takes_from_a_field`).
+  **A chord two actions would answer to in one place is refused naming both** (`KeysCollide`, the
+  other a `KeyHolder`: an action or a fixed key's gpui name): a key with no predicate collides
+  with every other binding of its chord, since gpui ranks it above every context; one away from a
+  field with what answers there and anywhere; a fixed key's place deeper in a pop-up or a control
+  is its own (`two_actions_on_one_chord_are_refused_naming_both`,
+  `a_key_that_answers_anywhere_collides_with_a_fields_own`). `keymap::bind` is the one way keys
+  reach gpui (`clear_key_bindings`, then `bind_keys`), at launch from `Stored::keys`, and settles
+  what the hints read: `keymap::shown(KeyAction)` (the palette's keycaps) and `keymap::hinted`
+  (the transport's tooltips, *no key* where none is bound) answer the listener's first chord, else
+  the `chord!` named as built (`the_hints_follow_the_keys_bound`). A chord interned for gpui's
+  `&'static str` is kept once (`interned`). `keymap::bind` answers the `Rebinding` in force
+  (`ResonateApp::keys`; the defaults where what was asked would not merge), at launch and on every
+  change the pane makes (`keys_rebound_while_the_window_runs_reach_gpui_and_the_hints_at_once`).
+- **Every palette command is a key action of its own, bound to nothing as built.** Seeking a step
+  (`SeekAStep`, `SeekAStepBack`, `seek-forward`, `seek-back`: apart from `SeekForward` and
+  `SeekBackward`, which the bare arrows fire and which also step a menu or a strip, so they stay
+  fixed keys), either end of the A-B loop, its four nudges and clearing it (`loop-start`,
+  `loop-end`, `loop-start-earlier`, …, `clear-loop`), a bookmark of the moment (`bookmark`), clearing
+  the queue (`ClearTheQueue`, `clear-queue`), switching the equaliser (`equaliser`), the theme and
+  sleep timer modes of the palette (`ChooseATheme`, `SetTheSleepTimer`, opening the palette there
+  through `open_the_palette_at`), scan (`scan`) and every pane (`ShowThePane(Pane)`, one
+  `show-<pane>` line each; `KeyAction::showing` maps a pane to its action, the queue's and the
+  settings' being `queue` and `settings`). They answer in `views/root/bound.rs`
+  (`answering_what_the_palette_offers`), the same calls the palette makes, a pane's only where
+  `Pane::is_there`; the palette's keycap for each reads `keymap::shown` of its action, so a key
+  given in the pane is shown there at once
+  (`a_command_lent_from_the_palette_has_no_key_until_the_listener_gives_it_one`,
+  `seeking_by_a_key_of_the_listeners_never_steps_a_menu_or_a_strip`). `KeyAction::said` names an
+  action by what `?` says it does (`every_action_a_key_can_be_bound_to_is_named_in_words`).
+- **The settings pane's *Keys* page rebinds a running window** (`Page::Keys` under *Window*,
+  `Group::KeyBindings`, `views/settings/keys.rs`). It lists every `KeyAction` with its chords as
+  written (`keymap::chords_of`, the listener's or as built, each a button named as `?` names it
+  through `keymap::named`), a button taking each away, one adding a key and, where the file rebinds
+  the action, one putting its keys back as built. **A chord is taken by intercepting the next
+  keystroke**: pressing a chord's button or the add button holds a `Capturing` in `SettingsShown`
+  (the action, the chord it replaces, the button's `FocusHandle` and a `cx.intercept_keystrokes`
+  subscription). gpui runs interceptors before any action is dispatched, so stopping propagation
+  there keeps every binding from firing (a key context the bindings excluded would still lose to
+  bindings with no predicate). A lone modifier is passed over; escape alone stops listening and
+  binds nothing; a keystroke heard after the button lost focus (the page left, a press elsewhere)
+  ends the capture and goes through as it would. A chord is written by `keymap::written`, the
+  system's own Command or Control spelt `secondary` so the file reads the same on any system.
+  `Rebinding::rebound` makes the change and merges it before anything is kept: **a collision is
+  said by name as a notice** (`KeysCollide`, the chord, the action and the other, a fixed key named
+  as `?` names it, `KeyHolder::said`) and nothing is written or bound; else
+  `Setting::KeysFor { action, chords }` is written (`None` when the keys are as built, which takes
+  the entry out of `[keys]`; `Some([])` when every key was taken away), `keymap::bind` binds it,
+  `app_menu::say_the_menus` lays the menus out again and every window is refreshed, so the menus,
+  `?`, the palette's keycaps and the hints follow at once
+  (`a_key_pressed_into_the_capture_is_bound_at_once_written_and_followed_by_the_menu_and_the_list`,
+  `a_key_another_action_answers_to_is_refused_by_name_and_nothing_is_bound`,
+  `escape_stops_listening_and_binds_nothing`,
+  `a_key_taken_away_writes_what_is_left_and_putting_it_back_clears_the_entry`). The group's revert
+  mark stands while any action is rebound, and putting it back binds the defaults and forgets
+  `[keys]`.
+- **`?` lists every key in force** (`views/shortcuts.rs`, `Sheet::Shortcuts`, `KeyAction::Shortcuts`
+  bound away from a field, so a `?` typed into a field is typed). `shortcuts::in_force` reads the
+  keymap gpui holds, the one the menus read, never a list of its own, groups each binding under its
+  `Where` (`Where::of` its predicate) and names it by what it does (`what_it_does`, one catalog
+  word per gpui action, `Pressed` named as the action it fires), keys drawn by `keys::named_on`
+  (Apple's marks on a Mac, a media key in words). A binding the list cannot name is a defect
+  (`every_key_bound_is_drawn_under_where_it_answers_and_what_it_does_on_every_system`,
+  `the_list_and_the_menus_read_one_keymap_so_a_rebinding_reaches_both`). Escape, a press outside,
+  its close button or `?` again put it away; while it stands it is `something_stands_over_the_pane`.
+  **`?` is never the only way in**: the palette's *Keyboard shortcuts* (`PaletteAction::OpenShortcuts`,
+  its keycap `keymap::shown(KeyAction::Shortcuts)`), the *View* menu's item, a keyboard button beside
+  the sidebar's *Settings* row (`keyboard_shortcuts_button`, `Icon::Keyboard`, hinted with the key
+  in force, the only control a Linux or Windows window draws for it, since the menu bar is a Mac's)
+  and the *Show every key* button heading the settings pane's *Keys* page (`every_key_shown`). The
+  button and the palette `open_the_shortcuts`, which only opens, where `?` and the menu toggle
+  (`show_the_shortcuts`)
+  (`the_palette_offers_the_keys_and_leaves_them_standing_and_focused_for_escape`,
+  `the_sidebars_button_opens_the_keys_and_escape_puts_them_away`,
+  `the_keys_page_opens_the_list_of_every_key_and_escape_puts_it_away`).
   - Escape blurs and clears, closing the naming row before clearing a search; a press outside blurs
     via `on_mouse_down_out`. `ctrl-f` takes focus deliberately (no predicate) and selects what is
     there.
@@ -555,7 +875,7 @@ so `editing` sees it.
   (`close_what_stands_over_the_pane`) first and lets the control go only where nothing stands there:
   a sheet's focus lands on its safe control, and escape there still closes the sheet. Order, over-the-pane before
   beside-it: delete sheet (`keep_the_track`), the lossy songs' sheet (`keep_the_lossy_songs`), Listen sheet, magnified cover, playlist picker
-  (`stop_naming`), shown record, Wrapped, sharing, Sort pop-up, open menu, downloads panel, standing toast (`toast::dismiss`), live
+  (`stop_naming`), shown record, Wrapped, sharing, the list of keys (`close_the_shortcuts`), Sort pop-up, open menu, the listening view (`close_the_listening_view`), downloads panel, standing toast (`toast::dismiss`), live
   type-ahead (`stop_typing`), then `dismiss_search`: close the naming row, clear the query, or (query
   empty) `RootView::step_back`. A scoped search takes two presses, words then scope: typing is not a
   gesture on the scope (`LibraryModel::set_query` leaves `selection` alone); callers meaning the whole
@@ -581,13 +901,19 @@ so `editing` sees it.
     needs its own `dismiss_search` arm (the AutoEq search's `leave_looking`;
     `escape_in_the_autoeq_search_clears_it_and_leaves_the_pane_where_it_was`).
 - **What stands over the pane holds the pane's keys back.** A menu, playlist picker, magnified cover,
-  record card, Listen sheet, Sort pop-up, command palette or delete sheet is `something_stands_over_the_pane`; meanwhile reach,
+  record card, Listen sheet, list of keys, Sort pop-up, command palette or delete sheet is `something_stands_in_front`, and
+  that or the listening view is `something_stands_over_the_pane`; meanwhile reach,
   page, widen, move, `enter`, `delete`, undo, redo and typed letters answer nothing. The check sits in
   each gesture, not the bindings; `reach_row` and `play_reached_rows` step and press the menu first.
-  Escape is the one key still heard (`views/root.rs`'s driven tests hold each sheet).
+  Escape is the one key still heard (`views/root.rs`'s driven tests hold each sheet). The arrows'
+  seek and the hover hints ask `something_stands_in_front` alone, so they still answer in the
+  listening view, which hides the pane rather than standing over it.
 - **The command palette (`views/command_palette/`, `CommandPalette`) opens anywhere on `chord!(command_palette)`**
   (`ctrl-k` on Linux and Windows, `⌘K` on macOS, bound in `answering_anywhere` as `OpenCommandPalette`,
-  and listed in the *View* menu) and toggles closed on a second press. Its entity owns its `Field`,
+  and listed in the *View* menu) and toggles closed on a second press. A button beside the sidebar's
+  *Settings* row, before the keyboard one (`command_palette_button`, `Icon::Palette`, hinted with the
+  key in force), opens it too, the only control a Linux or Windows window draws for it
+  (`the_sidebars_palette_button_opens_the_palette_and_escape_puts_it_away`). Its entity owns its `Field`,
   scroll handle, session MRU (`RECENT_AT_MOST` 4), active `Mode` (`Root`, `Themes`, `Accents`,
   `Outputs`, `Zones`, `Equaliser`, `Sleep`) and debounced (`LIBRARY_SEARCH_SETTLE`) `Serial`-guarded
   background library search (`Library::artists`, `albums`, `tracks`). Its card carries
@@ -597,11 +923,165 @@ so `editing` sees it.
   highlighted entry, `DeleteBackward` on an empty sub-mode query pops back to `Mode::Root`, and
   `escape_command_palette` pops a sub-mode or closes and restores the opener's focus. Queries fold
   through `folded_letters` (`fuzzy_match`), support prefix scopes (`>` commands, `?` settings, `@`
-  music, `#` playlists), highlight matched runs via `StyledText` and reuse
+  music, `#` playlists), highlight matched runs via `kit::highlighted` and reuse
   `settings::find::{Category, Page, Group}` and `open_the_place` for settings deep-jumps
   (`arrows_and_paging_in_the_command_palette_outrank_the_field_and_window`,
   `command_palette_opens_on_ctrl_k_navigates_to_pane_and_closes`,
-  `command_palette_drills_into_theme_mode_and_switches_theme`).
+  `command_palette_drills_into_theme_mode_and_switches_theme`). *Play faster*, *Play slower* and
+  *Play at normal speed* (`PaletteAction::Pace`, `Pace`, `speed_candidates`) carry no shortcut and
+  are offered only where they move the speed and the zone does not hold it.
+- **The listening view gives the whole window to what plays** (`views/listening_view.rs`,
+  `ListeningView`, an entity of the root's). It opens and closes on `ToggleListeningView`:
+  `chord!(listening_view)` (`ctrl-shift-l`, `⌘⇧L`; `KeyAction::ListeningView`, stored as
+  `listening-view`, so `[keys]` moves it and `?` and the *View* menu list it), the palette's
+  *Listening view* (`PaletteAction::ToggleListeningView`, an on/off badge) and the expand button
+  ending the now-playing panel's title line (`listening_view_button`, drawn while something plays,
+  the title cut to leave it room). Escape closes it last of what stands over the pane, and choosing
+  a pane (`set_pane`), entering the search or quitting closes it too.
+  - **It replaces the chrome, not covers it**: while open the root draws `listening_view_drawn` in
+    place of the header, the sidebar with the pane, and the bar, keeping the drag surface, the
+    pointer and composition watches and every overlay (toasts, menus, sheets) over it. Nothing
+    playing draws `kit::empty`.
+  - **A close button stands on the view itself, playing or idle.** `listening_close` is a ghost X
+    (`Icon::Close`, worn in the stage's `Inks::quiet` like the transport marks, so it reads over any
+    backdrop) at `CLOSE_INSET` from the top and the end corner (`inset_at_the_end`: top right, top
+    left in Hebrew), named and hinted `close_hint` with the view's key. It is drawn in the stage's part
+    over `kit::empty` as over the song, so it lifts in with the stage and is redrawn when the inks
+    move, and a standing control (`in_the_standing_ring` as `listening-close`), so `tab` reaches it and
+    `enter` or a press runs `close_the_listening_view`
+    (`a_close_button_stands_on_the_listening_view_while_a_song_plays_and_closes_it`,
+    `a_close_button_stands_on_the_idle_listening_view_and_closes_it`,
+    `the_close_button_stands_at_the_end_corner_right_in_english_and_left_in_hebrew`,
+    `tab_reaches_the_close_button_and_enter_closes_the_listening_view`).
+  - **The stage is the song's column and the lyrics' card over a backdrop drawn from the cover.**
+    `Stage::of` lays it out from the viewport and whether the card stands. Wide, the column (at
+    least `theme::listening_column` across, so the controls fit) runs from the card's top to its
+    foot: the cover, the words, the controls, with the card filling the rest of the row; where the
+    window is narrower than 1.15 times its height (`STACKED_BELOW`) the column stands centred over
+    the card, the cover at most `LISTENING_COVER_STACKED` of the height; right to left the card
+    stands on the left. With no card the column stands alone, centred, its cover grown into the
+    room. The cover is the whole picture (`magnified_art`), the song's own disc where it has none,
+    handed over between songs as the panel's (`motion.md`). Its corners are rounded by
+    `COVER_ROUNDED_BY` of its side (`listening_rounding`), the frame, each face and the picture
+    itself, since gpui clips a child to its parent's rectangle and not its rounding.
+  - **The cover is as tall as the column lets it be.** `tallest_cover_over` gives the side that,
+    with the words under it at the size that side grows them to and the controls
+    (`theme::listening_controls`, their drawn height, held to it by
+    `the_room_kept_for_the_controls_holds_the_controls_drawn`) under those, fills the stage's
+    height, so on a 16:9 or 16:10 screen nothing is left over between them; `LISTENING_COVER_WIDE`
+    of the width (the card keeps the wider part) and `LISTENING_COVER_MAX` hold it
+    (`the_tallest_cover_fills_the_room_its_grown_words_leave`,
+    `the_cover_leaves_room_under_it_for_the_words_and_the_controls`). Before, the room under the
+    cover was one constant, so the cover stopped at a share of the width on a large screen and a
+    hole opened between it and words that had not grown.
+  - **The words grow with the cover; the controls keep the bar's sizes.** `grown_under` is the
+    side over `WORDS_GROW_FROM` (500), held between one and `WORDS_GROW_AT_MOST`, and multiplies
+    the title (`text_title`, bold), the artist (`text_lg`, medium) and the album (`text_base`),
+    both `muted`, and the gaps between them (`TITLE_ABOVE_THE_BY_LINE`, `BY_LINE_GAP`), as the
+    lyrics beside them grow with their pane: what the song says is read from where the cover is
+    seen, and what the hand reaches for stays the size it is in the bar
+    (`the_words_grow_with_the_cover_from_their_resting_size_to_their_largest`). The title takes up
+    to `TITLE_LINES_AT_MOST` lines before it is cut, the artist and the album one each. The words
+    stand in a block as tall as a two-line title makes them (`Stage::words`), set midway in it
+    (`midway`), so a long title moves neither the cover nor the controls and a short one leaves
+    half a line above and below
+    (`the_words_keep_one_height_whether_the_title_takes_one_line_or_two`). Beside the card they
+    read from the start, at the cover's edge; alone or over the card they are centred, and over the
+    card they run the card's width (`Stage::caption`), not the cover's, so a title is cut where the
+    card ends (`over_the_card_the_words_run_the_cards_width`).
+  - **Room left over opens the two gaps alike, and only so far.** Beside the card the column is
+    `Stage::tall` and justified, so what the cover's largest size or the width's share leaves is
+    split between the gap over the words (`WORDS_ABOVE`) and the one over the controls
+    (`CONTROLS_ABOVE`); each opens by at most `GAPS_OPEN_BY`, and a column still shorter than the
+    card (a very large screen, the cover at its largest) stands centred beside it
+    (`beside_the_card_the_column_runs_from_the_cards_top_to_its_foot`,
+    `a_column_with_more_room_than_its_gaps_open_to_stands_shorter_than_the_card`).
+  - **The controls are the bar's own pieces, always shown**: `listening_controls` (`transport.rs`,
+    the *Playback* group `listening-controls`) is the seek bar, then shuffle, previous, play, next
+    and repeat as one centred cluster (set apart at the column's edges they stood half a screen
+    from the play key on a wide column), then the volume, its rail on the column's axis under the play key
+    and the speaker (the mute toggle) centred under the rail (`VolumeBar::Centred`: a column, so
+    nothing beside the rail pulls it off the axis; a speaker beside it, balanced by an empty slot or
+    by a louder speaker at the other end, read as lopsided; the bar's `VolumeBar::Beside` keeps its
+    speaker, rail and reading as one cluster,
+    `the_listening_views_volume_rail_stands_on_the_axis_of_its_controls`,
+    `the_listening_views_speaker_stands_centred_under_its_volume_rail`), no percentage, each the same
+    function the bar draws (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`,
+    `volume_bar`), so grabbing a rail, `refuses_to_shuffle` and what a reader hears are the bar's.
+    The seek rail's track is the cover's width exactly: `Clocks::Under` (the bar sets its times
+    beside the rail, `Clocks::Beside`) lets the rail's box hang past the column by the half thumb
+    it keeps at either end, and sets the times under the track's two ends, the elapsed one read
+    from the left whatever the language, since what plays runs left to right (*Right to left*).
+    The visualiser band is gone from the view.
+  - **The card is the lyrics pane's sheet on a rounded, see-through surface**: `lyrics_card`
+    (`rounded_3xl`, `surface` at `CARD_FILL`, a hairline of `text`) draws `lyric_sheet` with
+    `Presented::OnACard`, the same `lyric_lines` the pane draws after the same
+    `follow_the_words` (the glide, rising lines, swept words, the lit line's turn, the second voice
+    in the accent), without the pane's dissolving edges, which fade to the ground colour a card
+    over a backdrop does not have. An unsynced sheet is shown unlit and scrolls. `Card::of` weighs
+    what the lyrics model holds (`Sought`): a sheet found stands on the card; while the next is
+    looked for (or between songs) a card that stood keeps its place, empty for the quiet first
+    moment and then saying *Looking for lyrics…*, and a column standing alone stays alone, so the
+    layout moves only when a song with lyrics follows one without or the other way; lyrics missing
+    or refused leave the card out (`lyrics_found_stand_on_the_card_whatever_stood_before`,
+    `a_song_with_no_card_does_not_raise_one_while_the_next_is_looked_for`).
+  - **The backdrop is colour sampled from the cover, glowing and drifting under a scrim.**
+    `Backdrop::sampled` (`backdrop.rs`) reads the small `Drawn::OnThePage` picture's BGRA once
+    per cover on the background executor (at most `SAMPLED_AT_MOST` pixels, a 3-bit-a-channel
+    histogram): the ground is the commonest colour, the four glows the bins weighted by count and
+    chroma, kept a distance apart, shades of the found ones filling a short list
+    (`a_vivid_patch_outranks_a_wider_grey_for_the_first_glow`). Kept per `Magnified` in a `Recent`
+    of `BACKDROPS_KEPT`; a cover still being read keeps the backdrop shown; a song with no picture
+    (`is_pictureless`) takes `Backdrop::of_the_accent`. Each glow is a disc cast through
+    `Casts::glowing` (a coloured `BoxShadow` blurred by `GLOW_BLURRED_BY` of its radius) on a path
+    `backdrop::glow` gives. **The scrim is folded into the backdrop's colours (`scrimmed`) and
+    topped with 1:1 device-pixel blue-noise grain (`backdrop_grain`, `backdrop::grain_bgra`)**: GPUI
+    renders `BoxShadow` straight into an 8-bit UNORM surface with no dithering, and a separate
+    full-viewport scrim quad compressed the already-quantized dark ramp a second time; folding the
+    scrim into the ground and glows recovers that precision while dropping a full-screen overdraw
+    pass, and tiling a seamless toroidal high-pass `GRAIN_SIDE` (256) `RenderImage` at exact device
+    pixels dissolves residual banding on both 8-bit and 10-bit panels. **What is written over it
+    takes inks chosen against it**: `under_the_scrim` lists the scrimmed ground and four glows of
+    the backdrop shown (and of the one leaving), a glow at its brightest, and `Inks::legible_over`
+    walks each of the
+    palette's `text`, `muted` and `faint` toward whichever of `pitch` and `paper` reads better
+    over all of them, in twentieths, until it reaches 4.5:1 over every one (`LEGIBLE_AT_LEAST`),
+    stopping at the extreme where none does. The title, the by-line, the clocks under the seek
+    rail and the step, toggle, speaker and play marks wear them, so a pale cover under a dark
+    palette lifts the times from `faint` rather than leaving them grey on grey; the bar passes
+    `Inks::of_the_theme`, the palette as it is, and over the plain ground the walk takes no step
+    (`inks_over_a_backdrop_are_walked_until_they_read_and_left_alone_where_they_already_do`).
+  - **The window goes full screen with it and leaves only what it entered**: the render reconciles
+    (`settle_the_screen`), so open and close need no window; a window already full screen when the
+    view opened stays so when it closes.
+  - **The view is two cached parts, so neither the clock nor the drift rebuilds it whole.** The root
+    draws only the frame (`listening_view_drawn`); `Region::Backdrop` draws the backdrop
+    (`listening_backdrop`, which also hands the backdrop over and keeps the inks it chose in
+    `ListeningView::inked`, notifying the stage when they change) and `Region::Stage` the cover,
+    words, controls and lyric card (`listening_stage_drawn`, reading those inks), the backdrop
+    first so a song change reaches both in one frame. A moving clock (`Moved::Clock`) notifies the
+    stage alone (`Parts::the_stage_moved`), the drift the backdrop alone
+    (`Parts::the_backdrop_drifted`), and anything else the root, which every part observes. The
+    clock's grain is the seek rail's step, as in the bar, but every poll while the song has synced
+    lyrics, so the card lights each line on time. Measured at 1600×1000 on a Ryzen with a 96 kHz
+    song and no lyrics: 3.8 % of a core playing when the root drew the stage every poll, 2.4 %
+    now (`motion.md`'s *The listening view*).
+  - **An album plays through as one piece while the view is open.** The queue of the zone shown is
+    an album when it holds two to 200 rows (`ROWS_OF_AN_ALBUM_AT_LEAST`, `ROWS_OF_AN_ALBUM_AT_MOST`)
+    and every row is in the catalog with one `album_id` (`one_album`, read again only when the
+    rows' revision or the zone changes). While it is, `OnePiece::weigh` turns that zone's shuffle
+    off if it is on, which unshuffles the engine's play order: the rest of the album plays in its
+    listed order from the playing row, so each turn is the album's own consecutive pair and its
+    gapless handover is the engine's as for any album played in order. The window's own *Shuffle*
+    (key, bar, palette, menu, all through `send_to`) is refused with a notice
+    (`refuses_to_shuffle`), and a shuffle turned on from elsewhere (MPRIS, a device driving the
+    zone) is turned off again at the next `Moved::More` (`hold_the_album_whole`). The shuffle taken
+    is given back (`SetShuffle(true)`) when the view closes, when the queue stops being one album,
+    or when another zone is shown, which is then weighed itself; a queue that is no album is left
+    as it is. Repeat, the queue's rows and their order are never touched
+    (`opening_over_a_shuffled_album_takes_the_shuffle_and_closing_gives_it_back`,
+    `the_listening_view_plays_an_album_through_in_its_order_and_gives_the_shuffle_back_on_leaving`,
+    `the_listening_view_takes_no_shuffle_from_a_queue_that_is_no_album`).
 - **A slider is grabbed on the press and followed from a window-wide surface, not the rail.**
   `views/slider.rs`: the press starts a `Grab`; `drag_surface` (an absolutely positioned *child* of the
   app, occluding while held) carries move/release listeners. It must be a child: `chrome::frame` adds
@@ -629,10 +1109,10 @@ so `editing` sees it.
     device has the slider (`OutputStatus::device_turned`) the press is `Command::SetDeviceMute`
     (`audio.md`).
   - Release is taken from three places (inside the window, `on_mouse_up_out`, a move reporting no
-    button held). The equaliser's handles ride the same surface: a `HeldBand` beside the `Grab`
-    (`eq.md`).
+    button held). The equaliser's handles ride the same surface: `CurveGrip`'s `HeldBand` beside
+    `Rails`' `Grab` (`eq.md`).
 - **The window shows one zone at a time; the switcher in the header chooses it.** `ResonateApp::zones`
-  is the engine's `Zones`; `RootView::zones` holds a `ZoneShown` (`PlayerModel` entity, `Listening`,
+  is the engine's `Zones`; the `ZoneSwitcher` entity (`RootView::zones`) holds a `ZoneShown` (`PlayerModel` entity, `Listening`,
   `Keeping`, last `KeptZone`, observer) per zone and `RootView::player` is the selected one's, so the
   queue, transport, now-playing, output picker and visualiser shown are that zone's and nothing else
   changes. `views/zones.rs`'s `Switcher` is the windowless model (selection, add, remove falling back to
@@ -649,9 +1129,9 @@ so `editing` sees it.
   touches playback (`show_zone` keeps a volume change waiting, moves `listen_in` to the shown zone and clears the volume aim, mute
   memory, seek grab, queue selection (`reach`, `landed_by_a_jump`), queue names and take-out offer, which belong to one queue). Adding and removing
   run on the background executor (a player opens its own PipeWire client). Renaming swaps the control
-  for a `Field` (`zone_name`, in `text_fields`): `enter` names it, escape or a press outside leaves it.
+  for a `Field` (`ZoneSwitcher`'s `name`, in `text_fields`): `enter` names it, escape or a press outside leaves it.
 - **Spotify is a zone-like entry in the switcher, never a zone.** While `Connecting::shown` says
-  `SoloistShown::Pairing`, `Ready` or `Expired` (`spotifying::offers`) the `Switcher` lists *Spotify*
+  `SoloistShown::Pairing`, `Ready` or `Expired` (`spotifying::offers`) the `Switcher` (held by `ZoneSwitcher`, which notifies on a change) lists *Spotify*
   after the zones (`offering_spotify`, `choose_spotify`, `spotify_chosen`; choosing a zone, adding
   one or Soloist stopping leaves it, and `can_remove` and `elsewhere` stand down while it is shown).
   `RootView::watch_spotify` reads `Connecting::shown` off the UI thread every `READ_EVERY` (1 s) into
@@ -681,6 +1161,101 @@ so `editing` sees it.
   picker routes through `route_to` and marks a device another zone holds *Held bit-perfect by …*.
 - **`PlayerModel::state` returns a borrow of the model, not a copy.** Clone it before anything taking
   `&mut Context`: `let model = self.player.read(cx); let state = model.state().clone();`.
+
+## Right to left
+
+gpui gives a layout no direction (it builds taffy's style with taffy's default, left to right), so
+the window mirrors itself where it is drawn, through `views/kit/reading.rs`, whose answers follow
+`resonate_words::spoken` and so change with the same refresh as the words.
+
+- **A row runs in reading order.** `kit::Reading` is implemented for every `Styled`: a row is
+  `flex_in_reading_order` (a `RowReverse` while the language spoken `is_right_to_left`, a column
+  left alone), and a side is said logically: `start_padding`, `end_padding`, `start_margin`,
+  `start_border`, `end_border`, `inset_at_the_start`, `inset_at_the_end`, `justify_at_the_end`,
+  `items_at_the_start`, `self_at_the_start`, `text_at_the_start`, `text_at_the_end`, each through
+  `Side::start` or `Side::end`. A reversed row's `justify_start` is its left, so a cluster pushed
+  to the far end says `justify_at_the_end`, never `justify_end`. Rows, column heads and cells,
+  sheets' and headings' actions (`sheet_actions`, `actions`), the sidebar and its border, the
+  header, the settings fields and switches, the inspector, the queue and every pane follow
+  (`a_row_runs_from_the_right_when_the_language_spoken_reads_right_to_left`,
+  `the_start_is_the_left_in_english_and_the_right_in_hebrew`).
+- **What plays runs left to right, as Material and Android keep it.** The seek bar, its times
+  either side and the previous, play and next keys (`controls`, the listening view's own row) stay
+  a plain `flex`; the bar around them mirrors, what plays at the right and the status cluster at
+  the left. The volume and speed rails run from the start (`Handle::runs_from`), the seek rail
+  from the left. A plot, a chart's bars and axis and the equaliser's graph keep their left to
+  right, and so does a strip that scrolls across (a shelf, the artist page's discography, Top
+  results' strips), since gpui's scroll reaches only what overflows to the right
+  (`the_playback_bar_runs_from_the_right_in_hebrew_while_its_media_keys_and_seek_rail_do_not`,
+  `a_song_row_runs_from_the_right_in_hebrew_its_controls_at_the_left_end`,
+  `a_sheet_lays_its_buttons_from_the_right_in_hebrew_the_first_on_the_right`). A grid's line is
+  the list's whole width, so its first cell stands at the right.
+- **Arrows follow the reading.** `left` and `right` bind `RailLeft` and `RailRight` on a rail, so
+  the side the rail grows toward raises it; elsewhere `RootView::arrowed` asks `Arrow::onward`
+  before stepping into a panel or out of it, or turning a Wrapped slide. Seeking stays physical
+  (`right` later), and a strip's cells, drawn left to right, are stepped as drawn.
+- **A pop-up opens from the start.** A menu anchors at `opening_corner` and a submenu opens on the
+  side its row ends (`beside_its_row`, the other side where that one has no room); the sort and
+  record menus anchor the same way, the settings search's corner mark at `foot_at_the_start`, the
+  scrollbar at the end and a hint's caption from the start.
+- **A line of text reads from its own first strong letter.** `Side::reading_from` asks
+  `unicode-bidi` for a text's base direction, the spoken direction where it has none: a field
+  draws its text against that side, its caret and hit-testing counted from where the text was
+  drawn (`Painted::drawn_from`), an empty field against the start; a two-voice lyric line stands
+  on its own reading side, the second voice across from it, a lone voice centred
+  (`a_line_reads_from_the_side_its_first_strong_letter_reads_from`). Within a line, cosmic-text on
+  Linux (DirectWrite on Windows, Core Text on macOS) orders the runs.
+- **Words that wrap and hold a right-to-left letter are broken into lines here, never by gpui.**
+  gpui's wrapper walks a shaped line's glyphs taking each x to lie right of the last, but
+  cosmic-text hands a right-to-left run's glyphs over in the text's order with x falling, so gpui
+  broke a Hebrew sentence after its first letter and drew the rest as one line past its box.
+  `kit::paragraph` gives a text with no right-to-left letter to gpui as it always did, and draws
+  any other as a `Paragraph` of its own: the whole text is shaped once to weigh each letter's
+  share of the width, broken in the order it is written at ICU's line-break opportunities
+  (`icu_segmenter`, the segmenter gpui itself uses; a word wider than the line is cut between
+  graphemes) with the spaces at a break hung, and each line shaped alone and drawn on the side
+  `text_align` names (`text_at_the_start` at the root, so the right in Hebrew). Shaped alone, a
+  line reads in the direction of its own first strong letter, so one that would read the other way
+  than its paragraph opens on the paragraph's mark (`RIGHT_TO_LEFT_MARK` or `LEFT_TO_RIGHT_MARK`)
+  and one opening inside an isolate (Fluent isolates every placeable) opens it again in the
+  direction it resolved to; each is a glyph of no width. It measures for whatever width the layout
+  offers and breaks again for the width it is laid out at, so a new box width, text size or face is
+  followed; where the style cuts its text short (`truncate`, `line_clamp`) it hands the text to gpui
+  whole. Every text child that may wrap goes through it: the kit's helpers that hold sentences
+  (`note`, `row_name`, `row_under`, `group_title`, `card_title`, `section_name`, an empty pane's
+  words), the welcome tour's words, every sheet's body (deleting, replacing, matching, sharing, a
+  list or party offer, the shortcuts' note, Wrapped's headline and detail), toasts, the hint
+  plate, analysis's verdict, findings and recognition, the listening panel's sentences, a
+  settings reading's value, the party's lines and chat, the command palette's empty words, an
+  artist's biography and cards, a record's title, notes and labels, a missing album's caption, a
+  lyric line, and the panes' headings that stand in a column. **A text lit by runs goes through
+  `kit::highlighted`**, which takes the `(range, HighlightStyle)` pairs `StyledText::with_highlights`
+  takes and hands a text with no right-to-left letter to a `StyledText` as before. Any other is a
+  `Paragraph` carrying the runs: they are laid over the whole text as gpui lays them (the base style,
+  each highlight over its range), the paragraph is weighed with them (a weight changes a width),
+  and each line takes the part of them its bytes cover, the run opening it widened over the mark or
+  isolates it opens on, so a colour lands on the letters it names on whichever line and side they
+  are drawn. A swept lyric line, a search's lit letters in a row (`listing::matched`) and the
+  palette's matched title go through it, so a swept line breaks where the line unswept does. gpui
+  keeps what cannot wrap or must stay its own: a truncated or clamped text (a row's title and
+  by-line, the inspector's values, a sheet heading, where a `Paragraph` hands its runs to a
+  `StyledText` whole) and a label on one line by design (a button, a tab, a chip, a column head, a
+  footer hint). Nothing selects or hit-tests across such text
+  (`a_highlight_is_split_at_a_break_and_carries_the_mark_opening_its_line`,
+  `a_hebrew_line_being_swept_breaks_as_unswept_with_its_sung_letters_lit_on_the_right`,
+  `a_hebrew_title_a_search_lit_breaks_within_its_row_its_lit_letters_struck`,
+  `a_hebrew_sentence_wider_than_its_box_is_drawn_line_by_line_each_from_the_right`,
+  `an_english_sentence_is_left_to_gpui_and_wraps_as_it_always_did`,
+  `a_hebrew_note_under_a_group_breaks_within_its_box_and_reads_from_the_right`,
+  `a_hebrew_welcome_breaks_its_lead_and_its_guide_cards_within_their_boxes`,
+  `a_hebrew_sheet_breaks_its_body_within_the_sheet_each_line_from_the_right`).
+- **An icon that points along the line is drawn turned.** `Icon::points_along_the_line` names the
+  back arrow, the right chevron, the queue, playlist, lyrics, sort, volume and undo glyphs, as
+  Compose's `AutoMirrored` set does; `drawn_path` serves `turned_path`, the drawing turned about
+  its middle, while the language reads right to left. The media glyphs are never turned
+  (`an_icon_that_points_is_drawn_turned_about_its_middle_in_a_right_to_left_language`).
+- **What gpui keeps.** A tooltip is placed at the pointer by gpui itself; a field's `left` and
+  `right` move the caret through the text's logical order.
 
 ## The design system
 
@@ -778,7 +1353,8 @@ so `editing` sees it.
   album, playlist and artist cells alike) or `Slight` (a hint, a toast, the type-ahead and copying
   pills, the play mark on a playlist's art), all at one strength through `theme::shadow`
   (`a_shadow_is_cast_by_the_kit_and_no_view_builds_its_own` walks the views; `chrome.rs`'s rim and
-  `focus.rs`'s inset ring are the two that are not casts). **A wash, a veil and a cover's edge have
+  `focus.rs`'s inset ring are the two that are not casts). A glow is no shadow: `Casts::glowing` is
+  the kit's one coloured light, the listening view's backdrop alone casting it. **A wash, a veil and a cover's edge have
   one name each**: `kit::chosen_wash()` under a chosen row (a selected track row, a radio row, a
   device, a band), `kit::mark_wash(shade)` under a mark standing on its colour (an avatar, the zone
   switcher while several zones stand, the remote's play mark; never a tinted tile behind an icon
@@ -923,10 +1499,16 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     whole listing, else `with_everything_listed`;
     `a_row_played_from_a_listing_read_in_part_queues_the_whole_listing_from_that_row`).
     **With shuffle on, a row pressed in a search of the whole library (nothing scoped) plays the whole library from that song** (`with_the_whole_library`), shuffle left on, so a search picks where the shuffle starts and does not narrow it; a row on an album or artist page the box still narrows plays that page's listing, and a pressed song the library read does not hold (`is:hidden`) falls to the listing drawn (`play_from_the_listing_read_whole`). `RootView::play` clears the playing-playlist mark that only `play_playlist` sets.
-  - An album adds the info mark (and the download mark, *Get the rest* on its hint, where tracks are missing); an artist adds one where
-    it has genres, and the Albums/Tracks choice at the row's right. Play next, Add to queue, Add to
-    playlist are not on the page. The row does not wrap (taffy sizes a wrapping flex item at
-    min-content width).
+  - An album hero shows its release kind eyebrow (`Release::kind`, falling back to *ALBUM*),
+    optional disambiguation note, a release facts line (date, country, label, catalog number),
+    compact service links, a primary *Download album* action when no tracks are held yet (or
+    *Download missing* with count when partial), and the info mark; right-pressing the cover opens
+    `album_menu_of`. An artist hero shows its artist kind eyebrow, inline top genres, total time
+    listened in its subtitle (or *Not in your library* with Play/Shuffle hidden when 0 tracks are
+    held), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*
+    choice at the row's right; right-pressing the portrait opens `artist_menu_of`. Play next, Add
+    to queue, Add to playlist are not on the page. The row does not wrap (taffy sizes a wrapping
+    flex item at min-content width).
   - The opened playlist uses the same hero, cover = `views/mosaic.rs` art, beside it a faint line of
     when it was made and last played; Play and Shuffle; *Add songs*, *Sort*, *Tidy* for a list; the
     pin; `Icon::More` opening the index card's right-press menu. The title opens the shared rename
@@ -938,11 +1520,19 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     the room `InspectorPane` measures; `by_line` cuts the artist at its room, the album taking the rest. The artist
     under a title is `kit::linked_subtitle` (`kit::subtitle` over an `opens` stretched the link across
     the column).
-- **A track row is the same eight cells wherever drawn.** `listing::columns` = the header the tracks
-  pane, queue and opened playlist put over their rows; `number_cell`, `title_cell`, `artist_cell`,
-  `format_cell`, `heard`, `length_cell` the cells under it, so no two disagree about a width. Title and
-  artist give way together (`title_room` and `artist_room` start from `theme::row_artist()` and both
-  shrink, only the title growing). A title carries no badge, neither an explicit mark nor a count of
+- **A track row is the same cells wherever drawn: number, cover, title, artist, album, format, length.**
+  `listing::columns` = the header the tracks pane, queue and opened playlist put over their rows;
+  `number_cell`, `title_cell`, `artist_cell`, `album_cell`, `format_cell`, `length_cell` the cells under
+  it, so no two disagree about a width. There is no heard cell: how often a song was heard is the
+  Sort pop-up's plays and last-played orders and the inspector's card. Title, artist and album give way
+  together (`title_room` and `artist_room` start from `theme::row_artist()`, `album_room` is the
+  artist's, all shrink, only the title growing). The album cell is a link like the artist's
+  (`RootView::album_link`: `listing::matched` lights a search match in `Column::Album`,
+  `RootView::opens` gives the pointer lighting, the link role and `Selection::Album`); a row's album
+  title is read through `RootView::album_titled` (the library's cached `album_title`) for a held
+  track, from the file's tags for a song not in the catalog and from the offer for a suggested
+  song, and only a held track's cell links, a row with no album drawing an empty cell. A screen
+  reader still names a row by `spoken::song` (title, artist). A title carries no badge, neither an explicit mark nor a count of
   other copies (those are reached from the row's menu); text cells end in an ellipsis. The playing row draws `listing::playing_mark`
   in the number cell and its title in the accent. Row controls sit in `browser::row_controls`,
   **always drawn, quiet until their row is under the pointer**: `row_controls` draws them at
@@ -953,14 +1543,16 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   (the search box, the playlist picker's name field), which read as a bug (found on a hosted KWin,
   the `drive-a-drag` skill's compositor). Every row that holds them carries `ROW_GROUP` (a served
   row too). The star (`favour_mark_under`) alone still waits for the hover.
-  - **FORMAT is a sort column** on the tracks pane and Favourites (`Sortable::Format` →
-    `SortOrder::Format`); the queue and an opened playlist keep it a plain header, `RowOrder` having
-    no format order.
-  - **A listing narrower than its columns gives up HEARD, then FORMAT, before the names.**
+  - **FORMAT and ALBUM are sort columns** on the tracks pane and Favourites (`Sortable::Format` →
+    `SortOrder::Format`, `Sortable::Album` → `SortOrder::Album`, the albums' names A to Z, which is not
+    `#`'s `SortOrder::AlbumThenTrack`, the order by album id, so the two headers never light together);
+    the queue and an opened playlist keep them plain headers, `RowOrder` having no format or album
+    order. The Sort pop-up offers both, *Album order* and *Album name*.
+  - **A listing narrower than its columns gives up FORMAT, then ALBUM, before the names.**
     `listing::Shown::within` weighs the width the header measured into `Rooms::columns_fit` (a
-    `listing::Fitting`) against the fixed cells, `NAMES_AT_LEAST` and the controls; `columns`
+    `listing::Fitting`) against the fixed cells, `NAMES_AT_LEAST`, `ALBUM_AT_LEAST` and the controls; `columns`
     publishes the choice and every row reads it back; an unmeasured header draws every column
-    (`a_narrowing_listing_gives_up_what_was_heard_then_the_format_before_the_names`).
+    (`a_narrowing_listing_gives_up_the_format_then_the_album_before_the_names`).
 - **Whatever a gesture takes out of the queue is kept; a toast says so.** `TakenOut` = what the last
   gesture took (rows, the row they started at, the id of the row before them); `drop_rows` writes it,
   so a row's ✕, a reach of thirty rows and backspace all keep what they take; *Clear* is the same
@@ -1000,11 +1592,19 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   other card is the `StreamDigest` or `OutputStatus`; play count and last play come off the `Track`
   `Playing` already resolves through `LibraryModel::track_of` (no query). A row no scan has seen
   answers *no library row*, not zero. `resonate_core::elapsed::since` (`format::since` re-exports it) reads dates as the largest span that fits.
-- **What a search matched is lit where drawn, by one element.** `listing::matched` answers the text
-  itself where nothing is lit, else a `StyledText` with `HighlightStyle` runs (a lit cell still
-  truncates, wraps, measures as one string). Runs are `Search::lit` for that cell's `Column`
+- **What a search matched is lit where drawn, by one element.** `listing::matched` answers
+  `kit::paragraph` of the text where nothing is lit, else `kit::highlighted` with `HighlightStyle`
+  runs (a lit cell still truncates, wraps, measures as one string, a right-to-left one broken by
+  the kit). Runs are `Search::lit` for that cell's `Column`
   (`library.md`), so a fold-reached name lights the spelling drawn. Only browse panes call it. A run
   is the accent at `FontWeight::MEDIUM`.
+- **A strip that scrolls sideways takes only a sideways gesture, and the page holding it only an
+  upright one.** gpui turns an upright wheel over an `overflow_x_scroll` element into a sideways
+  scroll and still hands it on, so the strip and the page moved together; every strip (an artist's
+  discography and similar artists, a search's strip, `shelf.rs`'s shelves) and every page holding
+  one (the artist overview, the top results, the suggestion shelves) is `restrict_scroll_to_axis`,
+  so a wheel moves the page and shift with the wheel, or a sideways swipe, moves the strip
+  (`a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_strip`).
 - **The albums pane is a grid whose column count follows the window in the frame it moves, and
   whose cells fill its width.** A `uniform_list` row is `columns` cells of `RootView::grid_side()`:
   as many `theme::grid_cover()` cells as fit (`browser::columns_across`), each then grown to share
@@ -1041,8 +1641,13 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
 
 ## Drawing
 
-- **A plot is quads, never a path.** gpui 0.2.2 rasterises each vector-path batch through a
-  window-sized 4× MSAA texture every frame, costlier on an integrated GPU than the plots. `views/plot.rs`
+- **A plot is quads, never a path.** gpui 0.2.2 rasterised each vector-path batch through a
+  window-sized 4× MSAA texture every frame; 0.3.0 draws paths as tiles in the main pass, and the
+  quads still win: four 960-point traces, stroked and washed, animated at 1600×900, cost 1.2 ms of
+  CPU a frame as quads and 1.9 ms as `PathBuilder` fill and stroke on radv (RX 9070), and 24 ms
+  against 50 ms on lavapipe, the stand-in for a weak GPU (gpui skips a software adapter while
+  another answers, so it takes `VK_ICD_FILENAMES` naming lavapipe and `LIBGL_ALWAYS_SOFTWARE=1`
+  together). `views/plot.rs`
   uses batched `paint_quad`: `stroke` = quad over each segment's bounding box; `wash` = quad from each
   segment's middle height to a level; `between` = quad per column from the higher of two traces to the
   lower. `PathBuilder` has no caller.
@@ -1111,28 +1716,41 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     processor hands `RootView::covers_ahead` the albums of the `COVERS_AHEAD` (48) rows past each end of
     the range, nearest first, to `LibraryModel::cover_ahead`, which leaves `DECODES_KEPT_FOR_WHAT_IS_SHOWN`
     (1) of the `DECODES_AT_ONCE` slots free for rows on screen and says when none is spare.
-  - `LibraryModel::warm_the_covers` fills the album cache ahead of the grid once a run: `COVERS_WARMED`
-    (256) albums, one decode at a time, bounded under `COVERS_HELD` (warming more evicts its own work).
-    `DECODES_AT_ONCE` (4) bounds in-flight decodes in the album and per-file caches: a cell asking while
-    full is refused *without* being marked decoding, so it asks again next frame.
-  - **What a cache lets go of, gpui lets go of**: `Recent::insert` returns what it pushed out as a
-    `Leaving`; `Forget` turns it into `App::drop_image`, removing its tiles from every window's sprite
-    atlas, so GPU memory is bounded by the caches (the Listen sheet's picture:
-    `Image::remove_asset`). 256 per-file pictures (`PlayerModel`, `PICTURES_HELD`) beside 512 album
-    covers (`LibraryModel`, `COVERS_HELD`), a `BTreeMap` from use clock to key beside the entries so
-    eviction is `pop_first`, never emptying itself. `LibraryModel::named` is emptied by `reload`, by no
-    plain `read`.
+  - `LibraryModel::warm_the_covers` fills the album cache ahead of the grid once a run, only while
+    the albums pane is shown (`LibraryModel::panes_shown`, `albums_shown`): `COVERS_WARMED` (36)
+    albums, one decode at a time, bounded under `COVERS_HELD` and `COVERS_BUDGET` (leaving the grid
+    cancels an unfinished pass; `warmed` is marked on completion). `DECODES_AT_ONCE` (4) bounds
+    in-flight decodes in the album and per-file caches: a cell asking while full is refused
+    *without* being marked decoding, so it asks again next frame.
+  - **What a cache lets go of, gpui lets go of**: `Recent::insert` and `Recent::insert_sized` return
+    what they pushed out as a `Leaving`; `Forget` turns it into `App::drop_image`, removing its
+    tiles from every window's sprite atlas, so GPU and decoded-pixel memory are bounded by entry
+    count and byte budget (`Recent::with_budget`: `PICTURES_HELD` / `PICTURES_BUDGET` 16 MiB on
+    `PlayerModel`, `COVERS_HELD` / `COVERS_BUDGET` 32 MiB, `RELEASED_COVERS_HELD` /
+    `RELEASED_COVERS_BUDGET` 24 MiB, `PORTRAITS_HELD` / `PORTRAITS_BUDGET` 16 MiB on
+    `LibraryModel`, and `COVERS_BUDGET` 16 MiB in `serving.rs`; the Listen sheet's picture:
+    `Image::remove_asset`). **A byte budget never takes a picture still drawn**: an entry looked at
+    within `IN_USE_FOR` (2 s) is spared, so the budget evicts only what has gone idle and the entry
+    count alone is a hard bound. The Suggestions pane draws every card's four covers each frame,
+    more than 32 MiB holds; under a hard budget each decode landing pushed out a cover still on
+    screen, which the next frame asked for again, and the mosaics flickered forever
+    (`a_page_drawing_more_than_the_budget_keeps_every_picture_it_draws_until_it_is_left`).
+    `Recent` grows its map lazily rather than preallocating to `limit`,
+    with a `BTreeMap` from use clock to key beside the entries so eviction is `pop_first`, never
+    emptying itself. `LibraryModel::named` is emptied by `reload`, by no plain `read`.
 - **A cover is drawn at twice the device pixels it is shown at, at that side alone.** gpui's atlas
   sampler is bilinear without mipmaps, reading four texels however far it reduces. `Drawn` names the
   cell (`InARow`, `NowPlaying`, `InAGrid`, `OnThePage`); `Drawn::side` asks the window's `Scale`
   (`Scale::texels_for`): twice the cell's device pixels below scale factor two, device pixels from two
   on. `RootView` hands the scale to both models whenever it moves; keyed by drawn side, a window dragged
   to another display redraws at the new size. Scaling is `CatmullRom` in linear light; a cover smaller
-  than the cell is handed over as it came. `artwork::drawn_smaller` walks `image::imageops::resize`'s
-  weights in memory order (the crate's vertical pass strides columns with a linear-light conversion per
-  tap: two thirds of a cover's decode), bit-identical to it
+  than the cell is handed over as it came. `artwork::drawn_smaller` and `artwork::drawn_smaller_bgra`
+  walk `image::imageops::resize`'s weights in memory order (the crate's vertical pass strides columns
+  with a linear-light conversion per tap: two thirds of a cover's decode), bit-identical to it
   (`a_cover_is_drawn_exactly_as_the_image_crate_would_draw_it`): whole source rows added into a column of
-  sums, each converted to linear light once into `Held`, the transfer function a 256-entry table.
+  sums, each converted to linear light once into flat `Held` storage, the sRGB-to-linear transfer a
+  256-entry table and the linear-to-sRGB transfer a lookup table (`EIGHT_BIT_FROM_LINEAR`) with no
+  per-pixel `powf`, writing BGRA directly for gpui.
 - **The magnifier reads its picture when it opens, not kept beside every thumbnail.**
   `LibraryModel::whole_cover` and `PlayerModel::whole_art` read on a `Drawer` thread, no larger than
   `MAGNIFIED_AT_MOST` (4 096), keeping one `Magnifying` (the key being read, then the key with what it
@@ -1208,7 +1826,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   window draws on one thread, and a test's flag is its own)
   written once a frame by `RootView::render` (`hints_are_wanted`); where it says no, no builder is
   attached, which gpui reads as an instruction to drop a live tooltip. No while a slider is grabbed, an
-  equaliser band held, the picker (`adding`), a magnified cover, a record or a deletion prompt is up, a
+  equaliser band held, the picker (`Sheets::adding`), a magnified cover, a record or a deletion prompt is up, a
   row is dragged, the pointer is outside the window, and for the one frame in which what lies under an
   unmoved pointer did move: `RootView::laid_out` stamps pane, settings category, queue revision, the
   listings, playlist count and landing scroll offset, and `UnderThePointer::moved_since` weighs it
@@ -1228,7 +1846,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   centred toast. A control built without a name (a field, a row with no hint) shows nothing
   (`tabbing_onto_an_icon_only_control_names_it_where_a_pointer_would_have_shown_a_hint`).
 - **A screen reader hears the window through gpui's AccessKit tree, built only while one listens.**
-  gpui 0.2.2 (the pinned zed rev) publishes a node for every element with an `id` *and* a `role`
+  gpui publishes a node for every element with an `id` *and* a `role`
   over `accesskit_unix` (AT-SPI) on Wayland; text children make no node, so every node carries its
   own label. `views/spoken.rs` is the one vocabulary: `spoken::listened_to` is a thread-local written
   once a frame by `RootView::render` from `Window::is_a11y_active`, and every `Spoken` builder
@@ -1259,7 +1877,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     only where the focused node is an ancestor on the a11y stack, and a `deferred` menu is built
     after the root's stack has unwound, so the window's focus never qualifies. While a reader
     listens and a menu has a reached entry, `RootView::hand_the_reader_the_menu` (first thing in
-    `render`, after `listened_to`) moves keyboard focus to `menu_focus`, tracked by the menu panel;
+    `render`, after `listened_to`) moves keyboard focus to `ContextMenu::focus`, tracked by the menu panel;
     the reached entry claims `focused_while(reached)`, so the reader's focus follows every step of
     the arrows; once the menu is gone it hands focus back to `RootView::focus`. `Handing::of` is
     the whole decision; a menu opened by pointer has no reached entry and moves nothing, and with
@@ -1325,7 +1943,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   the element's children, so an opaque ground child (the `shown_while` wash of the settings rail,
   `kit::segment`) is laid by `focus::beneath_the_ring`, inside the ring's
   width. A field holding the caret still lights its border, since a click into it is where typing
-  goes, read from `Field::is_focused` (`RootView::finding_holds_the_caret`, set as the pane is
+  goes, read from `Field::is_focused` (`SettingsShown::finding_holds_the_caret`, set as the pane is
   drawn), never gpui's `in_focus`, which lights what stands *inside* the focused element: the
   window's root holds the focus at rest, so the settings filter stood lit in the accent whenever no
   control held it.
@@ -1354,7 +1972,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **Static text and landmarks.** `Spoken::headed(level, label)` (a heading), `read_plainly` (text a
     reader can land on) and `dialog` (`Role::Dialog`) join the builders, no-ops while nobody listens.
   - **A sheet is a dialog with its own focus** (`views/sheets.rs`): the delete sheet, Listen sheet,
-    playlist picker, magnifier, record card and the party offer (*Join this listening party?*, landing on *Cancel*, `party.md`) and the list offer (*Join a playlist on another server?*, the same, `shared-playlists.md`) name a `Sheet`; opening one remembers the opener and
+    playlist picker, magnifier, record card and the party offer (*Join this listening party?*, landing on *Cancel*, `party.md`) and the list offer (*Join a playlist on another server?*, the same, `shared-playlists.md`) name a `Sheet`; opening one remembers the opener (in the `Standing` the `Sheets` entity holds) and
     lands focus on the safe control (Cancel for a deletion, no key confirms), Tab steps inside it
     (`step_the_focus`), and closing returns focus to the opener.
   - **A click has a name and a tab stop.** `views/audit.rs` scans `views/` for `.on_click(` sites that
@@ -1416,7 +2034,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   twice; an unscanned row has no `TrackId`). The queue draws `PlayerState::queue_position`; a playlist
   `PlayerState::loaded_position`, marked only while `Library::playing_playlist` names it, i.e. while
   the queue holds the rows it was loaded with.
-- **An answer that lands late acts only on the window it was asked from.** `RootView::attention` is a `Serial` moved by every pane change (`set_pane`), search change, `open_a_menu` and each lookup pressed (`press_a_lookup`); a lookup that answers later (*Find another version*, *Place on a release…*, an album or artist not held) holds the serial taken at its press and is dropped when `window_has_moved_on_from` says the serial moved or a sheet other than a menu stands in front (`an_album_not_held_does_not_open_over_a_pane_the_window_moved_to_while_it_was_asked`). Of two lookups pressed, the later wins whichever answers last. The Match sheet asks by `RootView::likely_asked`, a `Serial` that survives reopening, so an answer asked by an earlier opening never lands in a later one (`an_answer_asked_by_an_earlier_opening_of_the_sheet_is_not_taken_by_a_later_one`). The served covers' fetches hold the `Asked` of an `Underway` that `forget_the_covers` resets, so a fetch from before the reset neither lands nor frees a key a newer fetch holds (`an_answer_from_before_a_reset_neither_lands_nor_frees_the_key_a_newer_ask_holds`).
+- **An answer that lands late acts only on the window it was asked from.** `RootView::attention` is a `Serial` moved by every pane change (`set_pane`), search change, `open_a_menu` and each lookup pressed (`press_a_lookup`); a lookup that answers later (*Find another version*, *Place on a release…*, an album or artist not held) holds the serial taken at its press and is dropped when `window_has_moved_on_from` says the serial moved or a sheet other than a menu stands in front (`an_album_not_held_does_not_open_over_a_pane_the_window_moved_to_while_it_was_asked`). Of two lookups pressed, the later wins whichever answers last. The Match sheet asks by a `Serial` its `MatchSheet` holds, which survives reopening, so an answer asked by an earlier opening never lands in a later one (`an_answer_asked_by_an_earlier_opening_of_the_sheet_is_not_taken_by_a_later_one`). The served covers' fetches hold the `Asked` of an `Underway` that `forget_the_covers` resets, so a fetch from before the reset neither lands nor frees a key a newer fetch holds (`an_answer_from_before_a_reset_neither_lands_nor_frees_the_key_a_newer_ask_holds`).
 - **An edit never cancels the one before it.** `LibraryModel::edited_then` holds one task in `_edit`;
   each new edit takes the previous out of the slot and awaits it first
   (`two_edits_asked_for_at_once_both_land`); `track_passed` and the two `listened` writes on `_settled`
@@ -1461,7 +2079,13 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `default_global` queues a notice to the global's observers on every call and `RootView` observes the
   `Toaster`, so a write each frame redrew the window forever while a toast stood. A `Notice` is `Trouble`,
   `Done` or `Noted`; the tone is the pill's icon (alert in the failure colour, tick in green, info mark
-  in the accent). `EqualiserModel` sets its notice where it holds no `cx`: an outbox `RootView` drains
+  in the accent). **A toast may carry one `Offer`, a press beside its words** (`toast::offer`; the only one is
+  `Offer::Wrapped`): a primary `kit::button` (`toast-offer`) with its own focus handle, in the tab order
+  after the pill, whose press or `PressControl` calls `RootView::take_the_offer` and stops there, so the
+  pill's own click (dismiss) is not also taken; its focus holds the toast as the pill's does. An
+  offering toast lingers `AN_OFFER_LINGERS_AT_LEAST` (12 s) whether or not others wait, since it is
+  there to be acted on, and still goes
+  (`an_offer_stands_long_enough_to_be_taken_even_where_others_wait`). `EqualiserModel` sets its notice where it holds no `cx`: an outbox `RootView` drains
   (`take_notice`). One line stays in place, belonging to its control: the Library card's refusal of a
   typed layout field. **A finished pass is a toast too, never a line left standing**: a scan, organise,
   retag, vault import and inbox poll draw counts in their group only while running (`stats`,
@@ -1480,9 +2104,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   counted and a listen time kept (`picture_or_trouble`, `tell_of_listen_time`).
 - **No device name in the playback bar** (the sink description pushed the album title off). The
   inspector's OUTPUT stage names the device; the signal path's hint says *Playing through …*.
-- **Thin root over four cached regions: a moving clock redraws only the playback bar.** gpui re-runs the
+- **Thin root over cached regions: a moving clock redraws only the playback bar.** gpui re-runs the
   root view each frame, reusing layout/paint only for a child drawn as a *cached* `AnyView` nothing
-  notified. `views/part.rs`: a `Part` per region (header, sidebar, pane, bar) renders
+  notified. `views/part.rs`: a `Part` per region (header, sidebar, pane, bar, and the listening
+  view's backdrop and stage, *The listening view* above) renders
   `RootView::region` via a weak handle (panes stay `RootView` methods, listeners bind to the root);
   `RootView::render` = shell (actions, overlays, menus, toasts). Each `Part` observes the root; a
   hover/scroll/frame asked inside a region notifies it alone. **A pane's own pulse redraws the pane
@@ -1503,10 +2128,12 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - `PlayerModel::refresh` reports a poll as `Moved`: `Clock` if only position and sink latency changed
     (`held_still`, `Grain::shows`), else `More`. `More` notifies the root; `Clock` →
     `Parts::the_clock_moved` (bar, plus pane where `Pane::follows_the_clock`: inspector latency,
-    analysis playhead).
+    analysis playhead), or `Parts::the_stage_moved` while the listening view is open.
   - **`Grain`** (`EveryPoll`|`Stepped`) = how often the clock moves, told by the render to the model.
-    Every poll: visualiser, held seek thumb. Else a quarter device pixel of the seek rail
-    (`STEPS_PER_PIXEL`), never coarser than `CLOCK_STEP` (1 s), so `Listening`/`Keeping` never see a
+    Every poll: visualiser, the listening view while the song has synced lyrics (its card lights
+    each line on time), held seek thumb. Else one physical device pixel of the
+    seek rail (`STEPS_PER_PIXEL`, 1.0, since the rail passes width scaled by display scale factor),
+    never coarser than `CLOCK_STEP` (1 s), so `Listening`/`Keeping` never see a
     step near the `A_SEEK` they read as a seek. A synced lyric set asks a frame at display rate while
     it moves. `Grain::shows` passes anything but position/latency at once; an unpainted rail is every
     poll.
@@ -1518,9 +2145,30 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   sides `overflow_hidden`. **The seek rail names the time under the pointer** in a bubble
   (`slider::Pointed`, `Rails::seek_pointed`; drawn, not a `hint::Names` tooltip; nothing where
   length is unknown).
+  **The seek rail draws the zone's A-B loop and sets it where it is pressed**: `LoopDrawn::of` reads
+  `TrackState::looped` as shares of the length, and the rail lays an accent band from A to B
+  (`RAIL_LOOP_BAND` tall, `LOOP_BAND_SEEN_THROUGH` opaque) under what is filled, with an accent edge
+  (`RAIL_LOOP_EDGE`) at each end set. A right press on the rail opens `seek_rail_menu` at the time
+  under the pointer: loop from here, loop to here, *Move the loop* (each end a little earlier or
+  later, B's only once set) and *Clear the loop* while one is held, and *Bookmark this place*
+  for a catalog row. The palette offers the same at the time heard (`loop_candidates`,
+  `PaletteAction::BookmarkNow`). Every edit is one `Command::Loop`; a refusal speaks through
+  `Cause::LoopTooShort` or `Cause::NoLoop` (`the_seek_rail_sets_a_loop_where_it_is_pressed_moves_it_and_clears_it`).
+  **What plays lists its bookmarks beside its chapters**: the now-playing menu reads them on a
+  background thread first (`Awaited::Marks`, kept in the `ContextMenu` as the other copies are in the library),
+  then offers *Bookmark this moment*, *Bookmarks and chapters* (the file's other cuts and the row's
+  bookmarks in the order they fall in the file; a chapter plays its row, by `Command::JumpTo` where
+  queued, else inserted next and skipped to; a bookmark seeks to its place), *Name a bookmark* and
+  *Forget a bookmark* (`a_bookmark_kept_from_what_plays_is_listed_beside_it_and_forgotten_from_there`).
+  **A bookmark is named in the header's own field**: *Name a bookmark* lists the bookmarks, and one
+  chosen sets `Sheets::naming_a_bookmark` and draws `Typed::bookmark_name` (selected, holding the
+  name it has) in the zone switcher's place, as `name_the_zone` does; Enter keeps it
+  (`Library::rename_bookmark` off the UI thread, a blank name clearing it back to the time alone,
+  the next menu reading the marks again), Escape or a press outside stops without keeping
+  (`a_bookmark_is_named_from_what_plays_listed_by_the_name_renamed_and_cleared`).
   - **What does not fit is left out whole, never clipped.** `views/gives_way.rs` = arithmetic over theme
     measures, no gpui. Status cluster measured into `Rooms::status` a frame behind;
-    `status_kept` drops volume reading, sleep control, repeat, shuffle, then volume rail, until the
+    `status_kept` drops volume reading, speed control, sleep control, repeat, shuffle, then volume rail, until the
     rest fits; never the queue button or the speaker. `signal_kept` likewise against `Rooms::playing`
     (`kit::width_of`): depth and rate give way; the codec badge stays.
   - **The bar is `theme::transport_height()` (88) on `surface` under a `soft_edge` rule, inset on each side by what the cover leaves above and below it (`bar_inset`, 16), and the centre column is padded at its top by the rail's room under the track (`RAIL_ROOM_UNDER_THE_TRACK`), so the play disc and the drawn track sit as far from the bar's top as from its bottom.** The play
@@ -1540,16 +2188,25 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     title, artist, album, signal path: the codec word in the lossless or lossy colour then depth and
     rate in `faint` (`kit::format_badge`'s shape, no pill; the quality lights to `muted` under the
     pointer, no wash), and nothing of the output: the bar names no mode (*Bit-perfect*, *Converted*),
-    which the inspector's Output column spells out. A press opens the inspector. **The path is as wide as what it says**: `self_start`
+    which the inspector's Output column spells out. A press opens the inspector. **The path is as wide as what it says**: `self_at_the_start` (the start of the column, the right in a right-to-left language)
     under `max_w_full`, else the column stretched it and its hover wash ran to the panel's edge
     (`the_signal_path_is_as_wide_as_what_it_says_rather_than_the_panel`).
   - **A skip never blanks the panel.** While the next row opens the engine publishes no current track
     (`Buffering`, or `Paused`: `between_songs`): `RootView::playing` answers the song last resolved,
-    `name_the_window` keeps its title, `held_through_a_change` draws the last cover
-    (`RootView::shown_cover`) up to `COVER_HELD_FOR`, `held_signal` holds the signal path. **The last
+    `name_the_window` keeps its title, `NowPlaying::held_through_a_change` draws the last cover up to
+    `COVER_HELD_FOR`, `NowPlaying::held_signal` holds the signal path
+    (`the_song_and_its_signal_path_are_held_while_the_next_opens_and_let_go_at_a_stop`). **Only a
+    song resolved before is held**: `RootView::shows_nothing` is the one idle test (the panel, the
+    window's title, the signal path and the listening view), true with no current track unless
+    `NowPlaying::held_between_songs` has a song to hold, and `playing` forgets the last song once the
+    panel reads idle (`held_or_let_go`), so a queue's first song opening, from nothing or after a
+    stop, draws the panel idle and arrives as from idle
+    (`a_queues_first_song_opening_leaves_the_panel_idle_and_arrives_as_from_idle`,
+    `a_song_opening_after_another_holds_the_last_and_after_a_stop_opens_idle`). **The last
     cover is held only while the next song's picture is still unknown**: once the caches hold it as
     absent (`RootView::is_pictureless`: `cover_is_absent`, `art_is_absent`, both `Recent::peek`) the
-    held cover is let go at once and the disc crossfades in, not after `COVER_HELD_FOR`.
+    held cover is let go at once and the disc crossfades in, not after `COVER_HELD_FOR`
+    (`the_last_cover_is_held_while_the_next_is_unknown_until_it_is_known_absent_or_the_hold_is_out`).
   - **Title, artist, album are three elements**, each opening its page via `RootView::opens`:
     title/album scope the tracks pane to `Selection::Album`, artist to `Selection::Artist`. A scope
     whose album/artist the catalog no longer holds (`Browsed::gone`) becomes `Selection::Everything`
@@ -1588,6 +2245,17 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `playing_on_spotify`. A song of none shows the pane's *nothing playing*, an advert its *no lyrics*
   state. Choosing a zone again asks `Asked::of` the zone, which `is_the_same_song_as` nothing away, so
   the pane returns to the zone's song.
+- **Sing along is switched beside the lit lines.** The heading's actions open on *Sing along*, a
+  `Role::Switch` with a `kit::switch` (`sing_along_switch`), drawn whenever a song plays: it reads
+  `PlayerState::sing_along`, so it is the zone shown's. A press goes to `RootView::set_sing_along`,
+  which sends `Command::SetSingAlong` to the zone acted on and, for the first zone, stores
+  `Setting::SingAlong` (the zone's own, `settings::is_the_zones_own`); another zone's is kept with it
+  by `keep_the_zone` (`library.md`). Where `SingAlongState::refused` names a reason (a mono or a
+  surround song, an output that is not a pair, a stream reaching the device untouched) the switch is
+  drawn faint, presses nothing, says the reason as its hint and beside it as a `kit::figure`
+  (`refused_because`)
+  (`the_lyrics_pane_switches_sing_along_on_and_keeps_it_as_the_first_zones`,
+  `sing_along_switched_in_a_second_zone_is_never_kept_as_the_first_zones`).
 - **The pane always draws and scrolls the whole sheet; a reading is only how far the light reaches.**
   `Falloff::Around` looks only forward (`Reading::InPlay`); `Falloff::Across` steps down gently both ways
   (tail 0.16) for `Reading::Whole`. Drawing every line either way is what lets lines slide, not swap.
@@ -1717,6 +2385,47 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `track-<id>`, `queued-<id>`, `menu-entry-<n>`, `picker-<id>`, `equaliser-curve`). `Driven::settle`
   runs the executor until it parks and advances the test clock a frame; `Driven::until` waits on the
   real engine and scan threads; `Driven::play` opens rows via `Command::Resume`, the first paused.
+  **A press by selector is refused at once outside what is shown**: `Driven::click`, `click_with` and
+  `right_click` pass the element's centre through `reach::pressed_at`, which panics naming the
+  selector, the point and both rectangles where the point lies outside the window or inside a
+  scrolling container's content but outside its viewport (`Scrolling::of` reads a `ScrollHandle`).
+  **Every scrolling pane that tracks a `ScrollHandle` is a known container** (`driven/containers.rs`,
+  `known`): the settings body and its rail, analysis, inspector, statistics, the party page,
+  suggestions and the opened Explore playlist, the lyric sheet, the sidebar, the artist overview and
+  records, the order choices, every horizontal shelf (`Scrolls::shelves`), search's results, the
+  match, download and replacing lists, the command palette's results, the remote devices, the
+  Listen sheet's earlier hearings and its microphones, the welcome body, Wrapped's slide body and
+  the shortcuts and sharing sheets. Each is a selector paired with its handle and counts only while
+  its selector is drawn: the scrolling `div` carries `.debug_selector` (a no-op outside tests) and
+  its owner a `#[cfg(test)] scrolling()` accessor. **A pane that once scrolled by gpui's element
+  state keeps its offset where that state was dropped**, so a handle is rewound where the element
+  would have been rebuilt: the welcome's own handle in `WelcomeTour::turned_by` (the body's id
+  carries the turn), Wrapped's and the sharing sheet's on `Social` (`show_the_deck`,
+  `put_the_deck_away`, `rewind_the_slide` on a turned slide, `show_the_sharing`,
+  `put_the_sharing_away`), the shortcuts' on `Sheets` when it closes
+  (`Sheets::show_the_shortcuts`), the microphones' on `ListenModel` when the sheet closes (`close`,
+  the one place `open` goes false) and when the source stops being a microphone (`choose`), and the
+  earlier hearings' (`WindowScrolls::heard_earlier`) when the sheet closes (`close_the_listener`)
+  (`the_welcome_is_back_at_its_top_on_each_turn_and_each_time_it_opens`,
+  `wrapped_is_back_at_the_top_of_each_slide_and_each_time_it_opens`,
+  `the_microphones_are_back_at_their_top_once_the_sheet_closes_or_the_desktop_is_chosen`,
+  `the_earlier_hearings_are_back_at_their_top_once_the_sheet_closes`). A virtualised list (`uniform_list`)
+  draws only what shows and needs none. **Geometry cannot say whose content a point is**: a
+  header above a scrolled lyric sheet or the sidebar's footer lies inside the sheet's scrolled-out
+  content rectangle yet is not in it, so `Driven::scrolling_over` asks `is_carried_by`: the pane is
+  nudged a pixel towards the point (`Scrolling::nudge_towards`), and only an element that moves
+  with it is refused. A test scrolls the element into reach first (`scrolled_to`); gpui's test
+  platform records no clipping ancestor, so a new scrolling pane is added to `known` with the code
+  that draws it
+  (`a_press_below_what_a_pane_shows_of_its_content_is_refused_naming_the_selector_and_both_rectangles`,
+  `a_press_on_a_palette_entry_scrolled_out_of_the_results_is_refused_naming_the_selector`,
+  `a_press_on_a_microphone_the_list_scrolled_out_of_view_is_refused`,
+  `a_press_on_a_control_the_shortcuts_sheet_scrolled_out_of_view_is_refused`).
+  **`Driven::until` waits on a state that stays, never on one that passes**: a pass whose thread
+  ends before its poll task first runs starts and ends inside one settle, so `is_enriching` may
+  never read true; a test waits on the notice told or what was written, and dismisses a standing
+  notice (`toast::dismiss`) before waiting on the same words again, which it would otherwise
+  read at once (`clearing_what_was_fetched_for_a_song_looks_it_up_again_and_fills_it_in_afresh`).
   **A `Driven` holds `theme::WEARING` shared for its life** (`Wearers`), and a theme test or a
   `Driven::wearing_alone` test holds it exclusively, since `theme::WORN` is one for the process and a
   test wearing another palette or a text scale moves every row another test measures. **A test
@@ -1781,7 +2490,77 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   and ids, which `play_all` and `shuffle_all` press too). The heading offers these actions only when
   it lists songs (`favourites_play_from_the_first_song_shown_in_order_and_shuffle_queues_them_all`,
   `an_empty_favourites_offers_no_track_actions`).
-- **Resonate Wrapped is a sheet over the pane, offered from the Statistics heading and never unasked.** `views/wrapped.rs`: `open_wrapped` reads on the background executor and sets `Social::wrapped`, a `Deck` (the years heard, the review, its slides, the slide shown); `Sheet::Wrapped` keeps the focus, escape closes it, and the plain arrows, which are the seek keys, turn the slide (`turn_the_slide`) because a sheet in front holds them back from the transport. A slide fades in over `HANDS_OVER`, keyed by its place; there is no auto-advance. **The deck is centred over the scrim at one height whatever the slide** (`kit::over_a_scrim`): a stage of `theme::wrapped_stage()` (380, the tallest slide, five ranked rows under a headline and detail) holds each slide centred in it, so the card and its controls stay put as the slides turn and none floats in an empty box; past the window's `DECK_HEIGHT_AT_MOST` the stage gives way and the slide scrolls. The card is the plain sheet, no wash or gradient under it. The head is a progress segment a slide, lit to the one shown (spoken as *n of m*, `slide_of(at, count)`), the figure and a close mark; a `kit::rule` and the foot close it: the years, *Copy* and *Save card*, a hairline, then *Back* and *Next* (primary) together, *Next* becoming *Done* on the last slide. A slide with no rows or bars is centred and draws its headline at `text_lyric`; the eyebrow is in the accent, and the first ranked row is washed in it. The opening slide draws the year's plays, songs, artists, albums and days as one `kit::ledger` of five cells (`tallies_drawn`) in place of its detail line. Each row and bar is a list item saying what it shows. *Copy* takes `YearReview::summary`; *Save card* writes `wrapped_card.rs`'s picture, an SVG written by hand in the worn palette and drawn by `resvg` on the background executor with the system's fonts (`the_arrows_turn_the_slides_and_escape_closes_the_deck_leaving_the_pane_alone`, `a_name_written_on_the_card_cannot_break_out_of_the_drawing`).
+- **Resonate Wrapped is a sheet over the pane, offered from the Statistics heading and recalled unasked once a year, in December.** `views/wrapped.rs`: `open_wrapped` reads on the background executor and sets `Social::wrapped`, a `Deck` (the years heard, the review, its slides, the slide shown); `Sheet::Wrapped` keeps the focus, escape closes it, and the plain arrows, which are the seek keys, turn the slide (`turn_the_slide`) because a sheet in front holds them back from the transport. A slide fades in over `HANDS_OVER`, keyed by its place; there is no auto-advance. **The deck is centred over the scrim at one height whatever the slide** (`kit::over_a_scrim`): a stage of `theme::wrapped_stage()` (380, the tallest slide, five ranked rows under a headline and detail) holds each slide centred in it, so the card and its controls stay put as the slides turn and none floats in an empty box; past the window's `DECK_HEIGHT_AT_MOST` the stage gives way and the slide scrolls. The card is the plain sheet, no wash or gradient under it. The head is a progress segment a slide, lit to the one shown (spoken as *n of m*, `slide_of(at, count)`), the figure and a close mark; a `kit::rule` and the foot close it: the years, *Copy* and *Save card*, a hairline, then *Back* and *Next* (primary) together, *Next* becoming *Done* on the last slide. A slide with no rows or bars is centred and draws its headline at `text_lyric`; the eyebrow is in the accent, and the first ranked row is washed in it. The opening slide draws the year's plays, songs, artists, albums and days as one `kit::ledger` of five cells (`tallies_drawn`) in place of its detail line. Each row and bar is a list item saying what it shows. *Copy* takes `YearReview::summary`; *Save card* writes `wrapped_card.rs`'s picture, an SVG written by hand in the worn palette and drawn by `resvg` on the background executor with the system's fonts (`the_arrows_turn_the_slides_and_escape_closes_the_deck_leaving_the_pane_alone`, `a_name_written_on_the_card_cannot_break_out_of_the_drawing`).
+- **Wrapped is recalled once in December, as a toast offering it.** `views/wrapped_reminder.rs`: `run` calls
+  `RootView::remind_of_wrapped` with the local date as the window is made (a `Driven` window recalls nothing
+  unless a test calls it with its own date). `resonate_core::wrapped::reminder_due` (December, and a year
+  after `ResonateApp::wrapped_reminded`) decides whether to read at all, so the other eleven months ask
+  the catalog nothing; past `REMINDED_AFTER` (5 s, never over the first frame) `years_heard` is read on
+  the background executor and `year_to_remind_of` keeps the year only where `year_worth_showing` opens
+  the deck on this year, so a catalog with no listen this year stays quiet. The task (`Social::reminding`)
+  then waits, a second at a time, for a quiet moment: the window in front, no toast standing and no
+  sheet in front, so it never lands on another notice told as the window opens. Then
+  `wrapped-reminded` is written (`Setting::WrappedReminded`, a key the window writes, as
+  `update-dismissed` is; `binary.md`) and the toast is told, so a reminder seen is never told again,
+  whether taken, dismissed or let go; where the deck already stands open on that year the year is
+  written and no toast told (open on another year, it is a sheet in front, waited out). The toast (`toast::offer`, *Your 2026 in Resonate Wrapped is ready*) carries an
+  `Offer::Wrapped` whose *Open Wrapped* button calls `RootView::take_the_offer`, which dismisses it and
+  opens the deck on that year (`open_wrapped_on`)
+  (`the_year_is_offered_once_in_december_and_its_offer_opens_the_deck_on_it`,
+  `a_year_once_reminded_is_not_offered_again`, `nothing_is_offered_outside_december`,
+  `a_catalog_with_nothing_heard_this_year_is_left_quiet_in_december`; the decision itself is core's,
+  `the_year_is_recalled_only_in_december_and_only_once_it_was_heard`,
+  `a_year_already_recalled_is_never_recalled_again_and_a_later_one_still_is`). There is no switch to
+  turn it off: it asks once a year and writes that it did.
+- **A new listener is welcomed once, by a tour that stands in place of the window.**
+  `views/welcome.rs` (`welcome/steps.rs`, `accounts.rs`, `guide.rs`): `run` calls
+  `RootView::welcome` as the window is made where `Stored::welcome` says so (the binary's
+  `welcomed` key, `binary.md`), and *Welcome tour* reopens it from the About category
+  (`show-the-welcome-tour`) and the app menu (`ShowTheWelcome`, under About). Its state is a
+  `WelcomeTour` entity the `Sheets` entity holds (the steps offered, the one shown, which way the
+  last turn went, the turns for the animation keys, the account opened), never a root field. It is
+  `Sheet::Welcome` (`WELCOME_PANEL`, the focus welcomed onto `WELCOME_NEXT`), so it is
+  `something_stands_in_front` and escape leaves it; while it stands the root draws
+  `welcome_drawn` in place of the four parts and the listening view, so no control of the pane
+  beneath is drawn into the ring twice, and the tour draws its own bar (the wordmark, the progress
+  dots, *Skip setup*, the window controls, a drag on it moving the window).
+  - **The steps**: Greeting (the mark's rings drawn out, *Get started* and a quiet *Skip setup*),
+    Look, Library, Accounts, Guide, Done (`Step::offered`). Look draws the Appearance category's
+    own `Group::Colour`, `Group::Layout` and `Group::Language` through `RootView::groups_drawn`,
+    Library a card of the songs and folders held, *Choose a folder* (`choose_music_folder`, the
+    pane's own picker; a cancelled dialog changes nothing) and the scan's progress as the library
+    reads it, then `Group::Folders`. So a choice there is the pane's: written through the same
+    `Setting`, worn at once, nothing copied.
+  - **Accounts offers only what this build and these settings can sign in to**
+    (`Account::offered_in`): TIDAL where `signs_in` is held, a media server (Jellyfin and Subsonic)
+    where `signs_in_to_jellyfin` is, YouTube Music where `signs_in_to_youtube_music` is, Spotify
+    where `spotify` is, scrobbling where `scrobblers` are, each also asking Online on; your devices
+    where `syncing` is. A card says whether it is set up (`is_linked_in`, read from the settings
+    each frame, so a sign-in landing turns it at once) and *Set up* (*Change* once set up) opens the account's own
+    settings groups under it, the sign-in flows and their failures being theirs. With nothing
+    offered (a build without `online` and `sync`, or Online off without sync) the step is not
+    there.
+  - **The guide is drawn, not pictured**: five `Lesson` cards (browsing and search, playing and the
+    queue, the sound, lyrics and analysis, together), each a sketch built of the window's own
+    surfaces and icons (`Lesson::sketch`, over `sketch_ground`), a heading and two lines.
+  - **Keys**: the arrows turn the steps in reading order whether the panel or one of its buttons
+    holds the focus (`arrowed` asks `turn_the_welcome` before a Wrapped slide, and
+    `welcome_heard` hears an arrow a ringed control's bindings let through), Tab walks the tour's
+    own controls, enter presses, escape leaves. Each step is read as *Step n of m: name*
+    (`place_said`), and the focus lands back on *Next* after a turn unless *Back* or *Next* held it.
+  - **Leaving writes it once**: *Skip setup*, escape and *Start listening* on Done all call
+    `leave_the_welcome`, which stores `Setting::Welcomed(true)`; quitting midway writes nothing, so
+    the next start shows it again, and what was set on the way stays set
+    (`the_welcome_stands_in_place_of_the_window_and_the_arrows_turn_its_steps`,
+    `skipping_the_setup_records_the_listener_as_welcomed_and_lets_the_window_back`,
+    `escape_leaves_the_welcome_as_skipping_does`,
+    `the_last_step_starts_listening_and_records_the_welcome_once`,
+    `a_build_reaching_no_service_skips_the_accounts`,
+    `the_welcome_opens_again_from_the_menu_and_from_the_about_settings`,
+    `a_hebrew_welcome_mirrors_its_bar`).
+  - **The column stands in the window's middle in either direction**: `welcome-placed` is
+    `mx_auto` within the panel, its insets the same on both sides
+    (`the_welcome_column_stands_in_the_middle_of_the_window_in_either_language`).
 - **The Statistics pane reads top down from one figure to the rankings** (`views/statistics.rs`):
   *Time listened* and its pace over every day the window spans (`the_pace_of`) set on the page at
   `text_lyric`, no card and no gradient under it, beside four counts; the number ones with their
@@ -1807,6 +2586,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `resonate-core::CivilDate` of the day `Calendar::local` puts each bar's midnight on (the calendar
   history buckets plays by); `Chart::in_calendar` takes one so tests hold the axis to UTC and a zone
   east of it (`a_day_is_dated_in_the_listeners_calendar_rather_than_greenwichs`).
+- **New releases head Suggestions.** What the look for new releases found and nobody has held,
+  wanted or dismissed (`library.md`'s *New releases*) lands with the standing as `take_the_new_releases`
+  and is drawn above every other shelf under *New releases*: each a `new_release_cell`, the not-held
+  album cell with the artist, the kind and the day it came out (the year where MusicBrainz names no
+  day) under the title, its cover from the Cover Art Archive dimmed where there is one, the
+  download mark wanting it whole (`want_album`) and a close mark in its corner dismissing it
+  (`dismiss_new_release`). A pane holding only new releases is not empty.
 - **Suggestions: shelves by kind; a card opens onto what it would hold.** `SuggestionKind::ALL` groups
   cards under *Made for you*, *Rediscover*, *From your listening*, *Eras*, *Genres*, *Artists*, *Sound*, each a `kit::group_title` over a
   wrapping row. **A card is a cover cell, not a boxed card with buttons**: the mosaic at
@@ -1840,7 +2626,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (default) or `List`, a `kit::segmented` beside the sort icon, kept for the run. Grid has the albums
   pane's shape (`grid_width`, `grid_columns`, `grid_row`): mosaic at `theme::grid_cover()`, name, count
   and when last played; the pin sits in the card's corner (hidden until hovered unless pinned), a round
-  accent Play rises under the pointer. List rows carry a context menu beside their controls; gpui 0.2.2
+  accent Play rises under the pointer. List rows carry a context menu beside their controls; gpui
   starts a click only on a left press, so a right press on a control opens the row's menu and fires
   none. A pinned row wears a `kit::badge` beside `SEARCH` and `KEPT`. `Listed::Playlists` makes either
   shape a reach-key listing.
@@ -1851,6 +2637,25 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`RootView::pinned_rows`); the index still lists every pinned playlist first.
 - **An empty opened playlist says why and offers the way out** (*Add songs* for a list, *Edit search*
   for a saved query matching nothing; a narrowed playlist says the search matched nothing in it).
+- **The speed control sits beside the sleep control and opens a `Menu`** (`speed_button`,
+  `speed_menu`): the seven `Speed::PRESETS` (0.5× to 2× by quarters) as checked choices, then
+  *Custom speed*, a rail (`Handle::Speed`, `Menu::slides_the_speed`, drawn by
+  `RootView::custom_speed`) from 0.5× to 2× in twentieths (`speed_along`, `share_of`,
+  `CUSTOM_SPEED_STEP`) with its reading beside its name, then *Keep the pitch* and *Pitch follows
+  the speed*. The rail previews while held and sets the speed on release, as the seek rail
+  seeks, so a drag reaches the engine once and not on every move; its keys and a
+  reader's value set it at once (`speed_stepped`). `RootView::set_a_custom_speed` rebuilds the
+  open menu around the speed set, so the menu stays and its checks follow. The rail is no row the
+  menu's keys step through (`Entry::is_reachable`); the menu's own ground follows a drag that
+  leaves the rail (`RootView::drag`), since it stands over the window's drag surface. *Play
+  faster* and *Play slower* still step through the nine `Speed::STEPS`. At 1× it is a muted glyph (`Icon::Speed`); at another speed the glyph and its
+  reading (`format::speed`: *1.5×*, *0.75×*, the region's decimal mark, `theme::speed_reading`
+  wide, weighed by `StatusWidths::speed_reading`) in the accent. Where `SpeedState::held` says a
+  speed would not be heard (a party, an audition, a DoP stream) it is drawn faint, opens nothing
+  and says so. A choice goes to the zone acted on (`RootView::set_speed`, `set_speed_pitch`) and,
+  for the first zone, into the `speed` and `speed-pitch` keys (`Setting::Speed`,
+  `Setting::SpeedPitch`, the zone's own like `volume`); another zone's speed is kept with it by
+  `keep_the_zone` (`library.md`).
 - **The sleep control draws no clock of its own.** It opens a `Menu` rather than cycling: seven
   choices (`SLEEP_MINUTES`' five lengths, end of track, end of queue), eight while a timer runs. Accent
   wash and countdown sit in one `when_some` on `PlayerState::sleeping`; a part second rounds up.
@@ -1878,7 +2683,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   toast) where the last read failed (`LibraryModel::unreadable`, checked before the narrowed wording). A failed read for a query other than the one the lists were read for empties them (`listed_for`, `forget_the_listing`); a failed refresh of the same query keeps its rows.
 - **The window keeps every zone's queue for the next run; the switch stopping it discards what was
   kept.** Each `ZoneShown` holds a `Keeping` and a `Listening` off its own `PlayerModel` observer
-  (`RootView::zone_moved`), keeping what `resonate play` keeps (`audio.md`) under its `ZoneId`, and
+  (`ZoneMoved`, answered by `RootView::zone_moved`), keeping what `resonate play` keeps (`audio.md`) under its `ZoneId`, and
   its `KeptZone` (name, device, volume) where it moved (`keep_the_zone`). Every zone's plays count. `Stored::resume` is a `config.toml` key; the *Resuming* card is a
   Library group (it writes to the catalog). Off = `Library::forget_resumption` at once. Each write
   awaits the one before it (`keep_after_what_was_kept`).
@@ -1942,9 +2747,11 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   - `watch_the_roots` looks every `ROOTS_LOOKED_AT_EVERY` (1 s) at what the watch heard, only every
     `ROOTS_LOOKED_AT_EVERY_UNSEEN` (60 s) while the window is not seen (gpui's `WindowVisibility`:
     minimised, suspended or covered, told to `LibraryModel::window_seen` by `RootView`; a look is
-    owed at once when it is seen again, `roots_looked_at_now`), and reads
-    `Library::roots` and stats each (`Watching::following`) only every `ROOTS_READ_EVERY` (5 s)
-    (`the_roots_are_read_once_in_a_while_and_not_at_every_look`), rebuilding the watch wherever
+    owed at once when it is seen again, `roots_looked_at_now`), spawning onto the background executor
+    only when `Watching::needs_a_turn` (due to read roots, `RootsWatch::has_pending`, or pending
+    removals/returns), and reads `Library::roots` and stats each (`Watching::following`) only every
+    `ROOTS_READ_EVERY` (5 s) (`the_roots_are_read_once_in_a_while_and_not_at_every_look`), rebuilding
+    the watch wherever
     they moved, over roots present as directories (`RootsWatch::replacing` drops the old watch first,
     so two never hold inotify watches at once, and carries what it heard and had not handed out; one
     that cannot be laid is tried again at the next read, through `RootsWatch::over_again`). **A watch
@@ -2022,7 +2829,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   - **A missing row on an album page is a download press.** `Beside::AnAlbum` makes an unheld release
     row clickable when it has no want (`LibraryModel::want`); *Get the rest* =
     `want_missing_tracks`: every unresolved release row wanted in one transaction, one provider poll.
-    `unheld_row` draws faint in the same eight cells; `controls_place_of` takes the held row's controls
+    `unheld_row` draws faint in the same cells (an empty album cell holds the place); `controls_place_of` takes the held row's controls
     width (`TRACK_CONTROLS` 3, `TRACK_ADD_CONTROLS` 2, Missing `ROW_CONTROLS` 4). One mark: `Icon::Want`
     → `want` (bg, then `wants_landed`: `list_as_downloads`, `fetch_or_say_nobody_can`, reread) or
     `Icon::Wanted` → `unwant` (via `edit`); `Loaded::wanted` maps `ReleaseTrackId` to `WantId`. **A want
@@ -2064,14 +2871,27 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `portrait_frame`s read at `Portrayed::InAGrid` (`kit::avatar_at` where none is held). Persisted:
   `RootView::draw_the_artists_as` writes `Setting::ArtistsDrawn` (`artists-drawn`) and
   `ResonateApp::artists_drawn`. Reach keys serve both.
-- **An artist's page is its albums or its tracks, one at a time, from two tabs.** `artist_tabs` =
-  `kit::segmented` *Albums*/*Tracks* with counts; `Shows::artist` (`ArtistShows`) is kept for
-  the run and reset to `Records` whenever `RootView::opened` opens an artist. *Albums* =
-  `artist_records`: every album the artist owns or plays on, a wrapping grid of `album_cell_captioned`
-  (`Caption::Beside`: year and track count, owner only where somebody else's), scrolling under an id
-  keyed by the artist. *Tracks* = the ordinary listing, the only tab with the sort icon.
-  `ArtistShows::within` answers *Tracks* for an artist with no album. *Play*, *Add to queue*, *Play
-  next*, *Add to playlist* read the whole listing either way.
+- **An artist's page has three tabs — *Overview*, *Discography*, and *Tracks* — defaulting to *Overview*.**
+  `artist_tabs` = `kit::segmented` *Overview*/*Discography*/*Tracks* with counts; `Shows::artist`
+  (`ArtistShows`) is kept for the run and reset to `Overview` whenever `RootView::opened` opens an
+  artist (clearing `artist_top_expanded` and resetting `Shows::discography` to `DiscographyFilter::All`);
+  typing a page filter switches away to *Tracks*. *Overview* (`artist_overview`,
+  `views/browser/artist_overview.rs`) draws: *Most listened* (top 5 held tracks from
+  `Library::artist_top_tracks` with proportional play bars, album links, hover queue controls and
+  full track context menus, expandable to 10 via `artist-top-toggle`; falls back to unheld songs
+  when 0 tracks are held), a filterable *Discography* preview shelf (`discography_filter_bar`) with
+  *See all*, a *Similar in your library* portrait shelf (`Library::similar_artists`), and a
+  two-column *About* + *Your listening* section (cached Wikipedia summary from
+  `LibraryModel::artist_biography`, origin/active/genres/links, and held plays/time/favourites).
+  *Discography* (`artist_records`) draws `discography_filter_bar` (`DiscographyFilter`: *All*,
+  *Albums*, *Singles & EPs*, *Compilations*, *Appears on*, *Not in library*) and groups held
+  releases into *Albums*, *Singles & EPs*, *Compilations*, and *Appears on* grids of
+  `album_cell_captioned` (with floating hover `kit::play_on_the_art`), followed by unheld releases.
+  *Tracks* = the ordinary listing, the only tab with the sort icon. `ArtistShows::within` answers
+  *Overview* (or *Tracks* when a page filter narrows the rows). *Play*, *Shuffle*, *Add to queue*,
+  *Play next*, *Add to playlist* read the whole listing either way
+  (`an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_discography_filters`,
+  `an_unheld_artist_opened_from_search_hides_play_and_shuffle_controls`).
 - **What an artist's discography holds that the library does not is on the artist's page, greyed.**
   Rides in the load (`Library::albums_not_held_by`, `songs_not_held_by`; `library.md`). Selecting the
   artist also starts `LibraryModel::learn_the_songs_of` where Online is on, reading songs of unheld
@@ -2248,7 +3068,21 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `UNHEARD_RETRIES_DOUBLE_AT_MOST` doublings), one heard resets it; a press still asks at once
   (`providers_that_keep_refusing_are_asked_less_and_less_often`). **Standings are re-read while the poll runs**
   (`Followed` weighs `PollStats` each `SCAN_POLL`, rereading shelves every
-  `POLLS_PER_REREAD_WHILE_ASKING` (5) ticks that moved). **The list outlives the window**:
+  `POLLS_PER_REREAD_WHILE_ASKING` (5) ticks that moved, and at the very tick a song lands while a
+  press waits to play it, `Downloads::awaits_at`:
+  `a_landing_a_press_waits_on_is_read_at_the_tick_it_is_seen_and_any_other_waits_its_turn`).
+  **A download that landed leaves on its own; one that failed stays.** `Downloads::followed` stamps
+  a download turning `Downloaded` with its `Landing`; each shelves read calls
+  `let_what_landed_leave`, which waits `LANDED_STAYS_FOR` (5 s: long enough to read *Downloaded*
+  and press its play mark), marks every landing up to that one leaving (`begin_leaving`, the row
+  drawn through `motion::faded_out`) and drops them `LEAVES_OVER` later (`drop_what_left`, at once
+  under reduced motion). The sidebar's row is drawn only while the list holds anything or a keep
+  pass runs, so it goes with the last of them. `GaveUp`, `NoProvider` and `Unwanted` are never
+  stamped: a failure stays until it is dismissed, cleared or asked again, since it is the one
+  ending the listener has something to do about
+  (`a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own`,
+  `a_download_that_landed_leaves_on_its_own_and_one_given_up_or_landed_since_stays`).
+  **The list outlives the window**:
   `Downloads::restored` relists every want still underway
   (`what_was_still_underway_comes_back_after_a_restart_and_nothing_finished_does`).
   - Sidebar `RootView::download_status` (`Icon::Download` in the accent while any is underway) opens
@@ -2321,7 +3155,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   row ticks every tickable row or, all ticked, unticks them. A note in `muted` says each version is
   kept beside its song and plays in its place, nothing deleted, the song's *Versions* turning it
   back, in place of a confirmation.
-  *Check availability* (`look-for-lossless-copies`, `RootView::look_for_lossless_copies`) runs
+  *Check availability* (`look-for-lossless-copies`, `Sheets::look_for_lossless_copies`) runs
   `Library::look_for_replacements` on the background executor over
   `LibraryModel::providers_to_look_through` (greyed with no service to ask or no row to ask about),
   each answer arriving over a channel: a row asked about says *checking…*, then *found lossless on
@@ -2369,28 +3203,56 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   library's and what was found beyond it together** (*…* while MusicBrainz (MB) is asked). *Songs*,
   *Albums*, *Artists* are the three panes themselves (they take `search_heading`); choosing one is
   `show_in_the_search`, keeping its reach, sort and scroll; a sidebar press on one while searching is
-  that tab (`SearchShows::in_place_of`). *Top results* (`top_results`) = one scrolling page: matching
-  artists as a strip of portraits at `ARTIST_AT_THE_TOP` (72 px), first `SONGS_AT_THE_TOP` (5) songs,
-  first `FOUND_AT_THE_TOP` (6) songs not in the library, albums as a strip, then *Albums not in your
-  library*; each section headed by its name and, where more matched than shown, *See all N*.
+  that tab (`SearchShows::in_place_of`). Under *Artists*, `search_heading` keeps `artists_drawn_as`
+  so the listener can toggle Grid/List inside search as well. *Top results* (`top_results`) = one
+  scrolling page led by a two-column hero pairing a *Top result* spotlight card (`top_result_card`,
+  scored by `best_match` across held and unheld matches with quick-play hover and full context menu)
+  beside the top `SONGS_AT_THE_TOP` (5) songs, followed by `FOUND_AT_THE_TOP` (6) songs not in the
+  library, matching artists as a strip of portraits at `ARTIST_AT_THE_TOP` (96 px), held albums as
+  a strip, then *Albums not in your library*; each section headed by its name and, where more
+  matched than shown, *See all N*
+  (`top_results_draws_a_top_result_card_with_a_context_menu_and_opens_the_match`).
   - **A tab lists what was found beyond the library under what the library holds, never in a tab of its
     own.** *Songs*: `LibraryModel::rows` holds held rows, a `ListedRow::NotHeld` heading and a
     `ListedRow::Found` row per song once the whole held listing is loaded (`beyond_the_listing`); enter
-    on a found row = `want_found` (`found_at`). *Albums*/*Artists* keep their grid or list and end in a
-    `flex_none` strip, *Albums not in your library* (`album_found_cell`, `AlbumFound`) and *Artists not
-    in your library* (`artist_found_cell`); with nothing at all matched the pane says *Asking
+    on a found row = `want_found` (`found_at`). *Albums* keeps its grid and follows it with a wrapping
+    grid (`albums_found_grid`) of `album_found_cell` (`AlbumFound`, with hover Download button and
+    `unheld_album_menu`); *Artists* keeps its Grid or List mode and follows it with
+    `artists_found_beyond_section` (`artist_found_cell` in Grid, `artist_found_row` in List, both
+    with `artist_found_menu`: *Show this artist* and *Copy ›*,
+    `searching_artists_toggles_between_grid_and_list_with_unheld_artists_and_menus_in_both`).
+    **Context menus are consistent across held and unheld results**: `album_menu_of` and
+    `artist_menu_of` (plus multi-select `chosen_albums_menu`/`chosen_artists_menu`) include
+    *Shuffle*, *Add to playlist…*, *Download missing tracks* (when partial), and *Copy ›*;
+    `unheld_album_menu` offers *Show this album*, *Download album*, and *Copy ›*
+    (`a_found_album_menu_opens_its_unheld_album_page_with_a_download_album_action`); `found_menu`
+    adds *Go to › Artist/Album* and *Copy ›* and stays reachable while downloading. **The strip stands right under what is held**: with a strip
+    below, the grid or list stops growing (`held_to_its_rows`: no grow, its basis the height of its
+    rows) and still shrinks and scrolls where it holds more than the pane has room for, so a few held
+    albums or artists leave no gap the height of the pane above the strip
+    (`the_albums_not_held_stand_right_under_the_albums_held_rather_than_at_the_foot_of_the_pane`,
+    `the_artists_not_held_stand_right_under_the_artists_held_rather_than_at_the_foot_of_the_pane`);
+    with nothing at all matched the pane says *Asking
     MusicBrainz…* or *MusicBrainz could not be reached* (`nothing_beyond`). A found album's cell = an
     artist page's release-not-held cell (`unheld_album_cell`), press `land_album_not_held`. **An artist
     the search names that the catalog does not hold is a cell of its own**: `artists_found` =
-    `ArtistFound`s `show_answer` weighed beside the songs (`Library::unheld_artists_among`, off the
-    credits MB answered with: no request of its own), read only while `found_for` is the query; press =
-    `land_artist_found` (`Library::open_artist_found` on bg). While its id is in
+    `ArtistFound`s `show_answer` weighed beside the songs (`Library::unheld_artists_among`: the artists
+    MB found by the name typed, then those its songs credit, each once, `library.md`), read only while
+    `found_for` is the query, so a band no song title names still stands in *Artists not in your
+    library* and the *Top results* strip; press = `land_artist_found` (`Library::open_artist_found` on
+    bg), opening their page on the releases not held
+    (`an_artist_no_song_credits_is_found_by_name_at_the_top_and_opens_on_their_releases_not_held`,
+    `an_artist_found_by_name_and_credited_on_the_songs_found_is_listed_once`). While its id is in
     `albums_opening`/`artists_opening` a found album reads *Opening…* in the accent and a found artist
     carries *Opening…* under its name. **A song not held names its artist as a link too**:
     `unheld_row` draws a `Found`'s artist via `performed_by` (`Performer::Held` opens that artist;
     `Performer::Elsewhere` → `open_artist_found`; none keeps a plain name); the press stops at the name
     and never wants the song
-    (`pressing_the_artist_of_a_song_found_on_musicbrainz_opens_the_artist_and_wants_nothing`).
+    (`pressing_the_artist_of_a_song_found_on_musicbrainz_opens_the_artist_and_wants_nothing`). **So
+    does the album it is on**: the release title beside it is a link (`released_on`) opening that
+    release as an album page (`open_release_not_held`, `land_release_not_held`,
+    `Library::open_release_uncovered`, the album already held where its release is), the press
+    stopping at the title (`the_album_a_found_song_is_on_opens_from_its_title_beside_the_song`).
   - A search always begins on *Top results*, read where the box goes from empty to words
     (`RootView::open_the_search`): from Albums, Artists or Tracks the pane stays; from any other pane
     the window goes to Tracks showing everything
@@ -2435,6 +3297,34 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     `a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_lands`). While underway the row's cover
     wears `fetching_over`: `kit::cover_veil()` and `Icon::Spinner` turning in the
     accent (`motion.md`).
+    **A song whose download is a stream plays from its first bytes, not once it lands**
+    (`models/arriving.rs`, `views/root/streamed.rs`; the library's side is `providers.md`).
+    `fetch_and_play` names the recording first (`Library::hear_as_it_arrives`, only where a provider
+    is registered), and while a press is awaited (`Downloads::awaits_at`) `watch_what_arrives` drains
+    `Library::take_what_arrived` every `ARRIVALS_READ_EVERY` (25 ms), as does each poll tick and
+    its end (`read_what_arrived`), into `Streamed`s the root's observer follows
+    (`follow_what_arrives`):
+    - `Streamed::Began`: `Downloads::heard_arriving` gives the zone pressed on and stops awaiting the
+      landing, so the song is not played a second time; `play_what_arrives` loads one row of the
+      `arriving` location inside `act_on_the_zone`. The download goes on in the sidebar as any other.
+    - `Streamed::Kept`: `follow_where_it_was_kept` sends `Command::Relocate` to **every** zone, so
+      the row becomes the kept track where it stands while its decoder plays on from the same
+      bytes, with no gap and no second open (`audio.md`).
+    - `Streamed::Stopped`: `take_out_of_every_queue` removes the row from each zone
+      (`send_if_the_queue_is_still`), and where it stood in one and the listener had not let it go,
+      one toast says the download failed part way (`stopped_arriving`). The engine's own failure of
+      that row (`Cause::Unreadable` at an `arriving` location, `app::stopped_arriving`) is logged
+      and tells nothing: *couldn't find* would be the wrong word, and this toast is the one.
+    A download cancelled (`cancel_download`) lets the arrival go (`Library::let_go_of_what_arrives`)
+    and the row leaves silently. A `Delivery::File`, a song found past the 30 s and one pressed
+    while the downloads are held still play once landed, as above. A queue kept while the
+    song still arrives names a location no later run can open, so `Library::resumption_of` leaves
+    that row out as it does any row naming nothing openable
+    (`a_song_still_arriving_when_the_queue_was_kept_is_not_resumed_and_the_rest_is`); the want is
+    still held, so the song lands on a later poll. The driven window's players read the library's own sources
+    (`driven::player_over`), so the tests play a real arrival
+    (`a_found_song_pressed_plays_from_what_has_arrived_and_its_row_becomes_the_kept_track_as_it_lands`,
+    `a_download_failing_under_a_song_being_heard_takes_it_out_of_the_queue_and_says_so`).
   - **A search reaches MB as seldom as it can and never leaves the listener looking at nothing.** MB
     answers one request a second, so turns go only to what is still being typed:
     - *Asked once per spelling*: `answers`, a `Recent` of `ANSWERS_HELD` (128) keyed by `songs_asked`
@@ -2444,12 +3334,16 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     - *One ask in flight, the latest text winning*: `ask_elsewhere_after` waits `ASKED_ELSEWHERE_AFTER`
       (450 ms) behind the keystroke, only where Online is on, a reference is there, the search is not
       scoped to an album or artist (`a_search_inside_an_artist_asks_musicbrainz_nothing`) and
-      `songs_asked` names words worth it; then `reach_out`: songs (`songs_reached`, drawn at once as
-      `Shown::InPart`) then albums (`find_albums`). While a chain is out (`reaching_out`) the text is
-      `owed`; a chain whose text was typed past drops its albums
-      (`a_search_typed_past_does_not_ask_musicbrainz_for_its_albums`). Only a whole answer is remembered
-      (`found_in_part`); a refused albums half leaves the songs drawn and is asked again
-      (`songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_again`). Enter
+      `songs_asked` names words worth it; then `reach_out`: songs (`songs_reached`), then albums
+      (`albums_reached`, `find_albums`), then artists by name (`artists_reached`, `find_artist`), each
+      drawn as it lands (`Shown::InPart`), so the artists' request, last, delays neither the songs nor
+      the albums. While a chain is out (`reaching_out`) the text is `owed`; a chain whose text was typed
+      past drops its later halves
+      (`a_search_typed_past_does_not_ask_musicbrainz_for_its_albums_or_artists`). Only a whole answer is
+      remembered (`found_in_part`); a refused albums or artists half ends the chain, leaves what was
+      found drawn and says so (`refused_in_part`, `Shown::Refused`: `unreached_for`, *Try again*), and
+      is asked again (`songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_again`,
+      `artists_musicbrainz_refused_say_so_beside_what_was_found_and_are_asked_for_again`). Enter
       (`ask_elsewhere_now`) skips the settle.
     - *Narrowed while asking*: `found` stands in as `narrowed` (`still_answering` the new words) under
       `Beyond::Refining`; kept songs and albums and MB's albums and artists narrow likewise
@@ -2514,7 +3408,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   Rows enter one via `RootView::hold_for_a_playlist` (picker: a queue row's + and the queue's *Save as
   a playlist*); index/opened-playlist + enter track-browsing mode for the target, a track row's + adds
   directly, *Done*/Escape returns. The picker's listing rides the snapshot (`Library::playlist_lists`:
-  unnarrowed, list-playlists only), so it reads nothing on its opening frame and `adding` carries the
+  unnarrowed, list-playlists only), so it reads nothing on its opening frame and `Sheets::adding` carries the
   `Held` alone. `Offered` steps over the source playlist by position, so `uniform_list` draws
   `theme::PICKER_ROWS` (9) with no per-frame copy. `RootView::show_playlist` opens one with the
   `UniformListScrollHandle` `left_at` holds for its id; `set_query` installs a fresh handle when a
@@ -2537,6 +3431,11 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   *tracks*, `New`/`Rename` under playlists) picks the heading drawing the row (one entity can't be in
   the frame twice). The row cap rides beside the name as segments and the order as a `kit::pick` opening the
   Sort dialogue on `Ordered::SavedSearch` (a saved query = search, order, row cap). *Edit search* = `RootView::revise_search`.
+  Every song order's dialogue (the tracks pane, Favourites, a saved query) offers `SortOrder::InTune`
+  (*Nearest in key and tempo*, `Icon::Analysis`, read *Nearest first* or *Farthest first*), seeded by
+  the search's own `key:` and `bpm:` terms and the most played where none stands (`library.md`); a
+  saved query whose order a later build added is drawn as *Best match*, checks no choice, and keeps its
+  code when revised unless another order is chosen.
   Settings fields such as the AcoustID key take the saved value through `Field::hold` when opened.
   Enter trims and stores the value, a press outside takes changed text, and Escape restores the
   saved value. The `field::Blurred` event on Tab stores changed text without returning the caret
@@ -2658,11 +3557,16 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`a_track_dragged_onto_the_queue_button_is_queued_and_an_album_onto_a_pinned_playlist_fills_it`,
   `rows_put_into_a_playlist_at_a_place_land_there_and_one_undo_takes_them_out`).
 - **A drag scrolls the list; a held pointer keeps it scrolling.** `reorder::follows_a_drag` puts an
-  `on_drag_move` on the div wrapping each `uniform_list`, handing `RootView::creep` a `Creeping` while
-  the pointer is within `DRAGGING_EDGE` (36) of an edge. gpui reports drags only on movement, so
-  `creeping_on` repeats every `DRAGGING_STEP` (60 ms) until `creeping` clears or
+  `on_drag_move` on the div wrapping each `uniform_list`, handing the root's `Creep` a `Creeping`
+  while the pointer is within `DRAGGING_EDGE` (36) of an edge. gpui reports drags only on movement,
+  so `Creep`'s task repeats every `DRAGGING_STEP` (60 ms) until the pointer leaves the band or
   `App::has_active_drag` says the drag is over; one task serves both ends and panes and alone clears
-  the cell.
+  the cell. **A step moves the list one row, read off the handle's `last_item_size`, never off the
+  child bounds the scroll handle reports**: a `uniform_list` records none, so the handle's first and
+  last visible row both answer 0 and a step would jump to the first row or move nothing. `crept_by_a_row` takes the offset by a row (the
+  contents' height over the rows held), clamped between the top and the last row in view
+  (`a_creeping_step_moves_the_list_one_row_and_stops_at_either_end`,
+  `a_row_held_at_the_bottom_of_a_queue_creeps_it_down_a_row_at_a_time_and_stops_at_the_last`).
 
 - **Settings pane: a rail of categories beside a centred column of boxed groups; one table says what
   a group is and where it is drawn.** `views/settings/` is a folder. `find.rs` = vocabulary:
@@ -2773,8 +3677,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   group's reset and `tidal_given` leave it out (`providers.md`).
 - **Files dragged in from outside are weighed while over the window and copied when dropped.**
   `views/dropping.rs`. gpui makes a file drag an `ExternalPaths` drag, but only the drop target hears it
-  end, so the root's `on_drag_move::<ExternalPaths>` sets `Dropped::incoming` (paths, and
-  `resonate_library::weigh`'s read of each) and starts `watching_the_drag`, a 100 ms timer clearing it
+  end, so the root's `on_drag_move::<ExternalPaths>` sets the `Dropping` entity's `Incoming` (paths,
+  and `resonate_library::weigh`'s read of each) and starts its watch, a 100 ms timer clearing it
   once `App::has_active_drag` is false. **Nothing on a drag or a frame touches the disc on the render
   thread**: `weigh_the_drag` reads on the background executor (`Verdict::Weighing` until it lands); the
   music folder's standing (`RootView::music_folder_is_there`, a `FolderStanding`) is looked at on bg at
@@ -2920,8 +3824,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   With a query the heading reads *Found*, the rail draws match counts, and the body draws matching
   groups from *every* category and page, whole and working, under a link naming where they are kept
   (`kit::place_link`, `settings-place-<category>-<page or main>`: *Equaliser · Headphone
-  correction*); pressing it clears the query and opens that page
-  (`a_setting_found_on_a_page_of_its_own_opens_that_page_and_leaves_the_search`). **Ranked by how
+  correction*); pressing it clears the query and opens that page. Enter in the field opens the place
+  of the first match, or leaves the field when nothing matches
+  (`enter_opens_the_first_settings_result_and_leaves_the_search`). **Ranked by how
   they answered**: a group answers each word by title, other name, its category's or page's name, or
   hint, in that order of strength, weighed as its weakest word; a category leads by its best group and
   a page within it by its own, so no category or page is drawn under two links
@@ -2931,10 +3836,10 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (icon, label, optional key, closure); `Menu::at(…).does(…).under(…).apart()` builds,
   `menu::opens_a_menu` attaches to any element: a pane says what a press offers, never how a menu
   draws. It renders as `deferred(anchored()…)` over an occluding scrim taking the outside press; one
-  `Option<Menu>` on `RootView`, one arm in escape's chain, one at the head of `dismiss_search`. Not built
+  `Option<Menu>` in the `ContextMenu` entity, one arm in escape's chain, one at the head of `dismiss_search`. Not built
   on `tooltip` (`hint.rs`'s source-walking test forbids it). No key context: `reach_row` and
   `play_reached_rows` step/press the menu before reaching for a row. **`on_click` never fires for a
-  right press** (gpui 0.2.2 records a pending press only for `MouseButton::Left`), so a menu-opening
+  right press** (gpui records a pending press only for `MouseButton::Left`), so a menu-opening
   press plays, scopes and seeks nothing. Track row entries: plays, queues, holds for a playlist, reaches
   artist and album (*Go to album* lives only here), file manager, copies. **A row's destination is read
   when the entry is pressed, not when the menu opened**: `Menu::reaches` takes the row's catalog id and
@@ -2960,8 +3865,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `enter` press any entry
   (`the_menu_key_opens_the_reached_rows_menu_and_the_arrows_and_enter_press_an_entry`).
 - **Copies go to the compositor over `ext-data-control`, not gpui.** gpui 0.2.2's Wayland
-  `write_to_clipboard` sets the selection under the last *key* press's serial, so a pointer copy left
-  KWin's old clipboard. `clipboard::copy` is the one way to copy: own connection, binds
+  `write_to_clipboard` set the selection under the last *key* press's serial, so a pointer copy left
+  KWin's old clipboard; 0.3.0 takes the latest press of either kind, not yet tried here. `clipboard::copy` is the one way to copy: own connection, binds
   `ext_data_control_manager_v1` and the seat, sets a source offering the text types, waits
   `ANSWERED_WITHIN` (250 ms) for the round trip; thread `resonate-clipboard` answers each `send` until
   the next copy cancels the source. No data control (GNOME restricts it): gpui's own write. **The UI
@@ -2973,10 +3878,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`a_copy_outrun_by_a_later_one_neither_claims_the_compositor_nor_writes_the_fallback`). Uses
   `wayland-client` + `wayland-protocols` (`staging`), already linked by gpui; no `unsafe`.
 - **A scope remembers where it was opened from; its way back names that place.** `Wayback` = pane,
-  selection, row the list was left on, place's name, in a `WAYS_BACK` (16) stack; every scoping gesture
+  selection, row the list was left on, place's name, in `Footsteps`' `WAYS_BACK` (16) stack; every scoping gesture
   goes through `RootView::opened`; `RootView::here` reads the name as the scope is left. `goes_forward`
-  is the bounded forward stack, cleared by a new scope, another category or `show_everything`. With
-  *Mouse navigation* on the mouse's back/forward buttons use the same stacks. **A category is a place
+  is the bounded forward stack, cleared by a new scope, another category or `show_everything`
+  (`a_step_taken_after_going_back_leaves_nothing_ahead`,
+  `a_search_shown_over_everything_forgets_the_way_back_and_forward`). With *Mouse navigation* on the
+  mouse's back/forward buttons use the same stacks
+  (`the_mouses_back_and_forward_buttons_walk_the_way_and_rest_when_turned_off`). **A category is a place
   too**: `choose_pane` keeps the page it left in `came_from` whenever pane or selection moved
   (`the_way_back_and_forward_crosses_from_one_category_to_another`). **The page's way back keeps to the
   tab pressed; a link is followed back across.** Each `Wayback` says how it was left (`Leaving::ByALink`
@@ -3019,7 +3927,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `.tab_stop(true)` and `key_context(CONTROL_CONTEXT)` (`RootView::ringed`): `space`/`enter` bound under
   it fire the control's own `on_action`; escape lets go; every window binding that carried `!Search`
   carries `!Search && !Control`; `tab`/`shift-tab` bind with no predicate. Focus is drawn as hover is.
-  - **A press by key is the action's alone.** gpui 0.2.2 also turns the key-up on a focused element
+  - **A press by key is the action's alone.** gpui also turns the key-up on a focused element
     with click listeners into a `ClickEvent::Keyboard`, so every `on_click` beside a `PressControl`
     action (`ringed`, `in_the_ring_at`, `option_in_the_ring`, the device and root rows) answers only
     `focus::by_the_pointer`; `space`/`enter` would otherwise press twice (a switch flips back, Next
@@ -3230,7 +4138,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   the library: `ctrl-l` (in `answering_anywhere`) and the header ear open it via
   `RootView::open_the_listener`, recording at once; escape or a press outside closes it and stops a
   recording in flight, dropping the task that would ask about the clip. `listening.rs` = model,
-  `views/listen.rs` = drawing. `ListenModel` holds the `Listens` the binary handed in and walks one
+  `views/listen.rs` = drawing. `ListenModel` holds whether the sheet stands (`ListenModel::is_open`,
+  `open` and `close`, from `open_the_listener` and `close_the_listener`), the `Listens` the binary
+  handed in, and walks one
   `Stage`: `Recording`, `Asking`, then `Found`, `Unknown`, `Silent`, `CaptureFailed`, `Unreached`,
   `Refused`, `Offline`, `NoService`. **A miss is listened to again**: a clip no service named, or one
   nothing reached, is recorded again up to `TRIES_ON_A_MISS` (3); a service out of reach or refusing is
@@ -3337,11 +4247,12 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
 - **The playing row is indexed, not searched for, and resolved once per pane.**
   `RootView::queued_row` indexes the published queue by `PlayerState::queue_position` and weighs the id
   found against `state.current`. One `Playing` carries all the playback bar draws (title, artist,
-  album, codec, a `Cover` of album id and picture-source file). It is kept in `Resolved` under a
-  `Resolving` key holding the catalog's `revision`; where only the revision moved, the row is weighed
+  album, codec, a `Cover` of album id and picture-source file). It is kept in the `NowPlaying` entity
+  (`Resolved`) under a `Resolving` key holding the catalog's `revision`; where only the revision moved, the row is weighed
   by `LibraryModel::scanned_playing_stamp` (a hash of what the bar shows, read borrowed) and the held
   `Playing` stands where the stamp is the one it was resolved under, so a page read or a reload copies
-  no title (`the_playing_row_is_stamped_alike_across_a_revision_that_left_it_and_apart_once_favoured`).
+  no title (`the_playing_row_is_stamped_alike_across_a_revision_that_left_it_and_apart_once_favoured`,
+  `the_song_resolved_stands_across_a_read_that_left_it_and_is_resolved_again_once_favoured`).
 - **A playlist edit re-reads the playlists and nothing else; so do a scan and a counted play.**
   `LibraryModel::reload_playlists` takes the `ThePlaylists` read; `reload` re-reads the opened playlist
   beside the listing (a scan runs it every `POLLS_PER_RELOAD` (20) polls and at the end; a counted play
@@ -3349,7 +4260,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   entries beside the whole listing: counts and total length are one grouped pass over the entries.
 - **A second process's edit is seen once its writes settle.** `watch_for_writes_elsewhere` reads
   `Library::written_elsewhere` (the writer connection's `PRAGMA data_version`, a `WrittenElsewhere`
-  that is only compared) on a background thread every `WATCHED_EVERY` (2 s) and reloads once the stamp
+  that is only compared) on a background thread every `WATCHED_EVERY` (2 s) while seen and every
+  `WATCHED_EVERY_UNSEEN` (30 s) while unseen, reloading once the stamp
   moved since the last reload *and* read the same the tick before, so a scan committing batch after
   batch costs one reload when it pauses. This process's own writes never move the stamp; a busy writer
   answers nothing and the tick is passed over. **A model's playlist edits come with it onto *Undo***:
@@ -3382,19 +4294,32 @@ device refusing remote control offers none. Controls address that device and zon
 `press_on_the_device` on the background executor and keep their own pruned keyboard ring across pane
 changes. Album names and covers come from a matching recording in the desktop catalog, resolved off
 the window thread and reused until the recording or catalog names stamp changes; an unheld recording
-draws a disc and omits the album. The card list scrolls within a share of the window's height, keeping
-Settings reachable. The *Other devices* heading is a keyboard-accessible disclosure: it hides or
-shows the cards for the run and reports its expanded state to a screen reader. While the cards fit
-they stand in the sidebar's foot. After layout, if the categories above need to scroll while the
-cards stand there (the actual overflow, pinned rows and live status included, not a window-height
-threshold), the panel turns floating until the window is that overflow taller again
-(`Remotely::fits_from`, `RootView::remote_floats`): the cards collapse, unless the heading was pressed
-open that very frame, and once opened they draw as a raised, shadowed card over the categories
-above the heading (`remote-devices-floating`), taking no room, so nothing can oscillate. A press
-anywhere but the card closes it; a press on the heading is told apart by its position
-(`Remotely::heading_pressed_at`) so it toggles once rather than closing and reopening
-(`devices_without_room_float_over_the_categories_until_pressed_away_and_return_once_they_fit`).
-Watches are released when the device, sync service or window goes away.
+draws a disc and omits the album. **A device's cards come and go with what it answers, not with
+one quiet read**: a live mirror is taken at its word (a zone gone or with no song leaves at once, a
+refusal or an unpaired device leaves at once), while a device that reads offline, `Waiting` or
+`Expired` keeps the cards it last answered for `QUIET_READS_HELD` (15) reads, drawn as they stood
+with their controls greyed (`Press::Greyed`, since no front end takes a command from an expired
+mirror), and an answer within them makes them live again (`standing`, `RemoteSong::is_quiet`;
+`a_device_gone_quiet_keeps_its_cards_greyed_for_a_while_and_one_that_answers_is_taken_at_its_word`,
+`sidebar_players_drive_the_named_device_across_panes_and_follow_its_permission`). **Only the listener
+folds them**: the *Other devices* heading is a keyboard-accessible disclosure reporting its expanded
+state to a screen reader, and nothing else changes the fold: not the window's height, a row coming
+or going above, a press elsewhere, nor the cards leaving and coming back. The fold is kept as
+`other-devices-folded` (`Setting::OtherDevicesFolded`, `ResonateApp::other_devices_folded`, read by
+`SettingsPane::new`), so a run opens as the last one left it
+(`the_other_devices_card_stands_while_songs_play_elsewhere_and_stays_folded_as_they_change`,
+`other_devices_are_folded_and_opened_by_the_heading_and_the_fold_is_kept_for_the_next_run`). **The
+open cards always stand in the sidebar's foot and give way to the categories above**: the list
+scrolls within at most `SHARE_OF_THE_WINDOW` of the window below the header and transport (and two
+sidebar widths), and after layout `RootView::leave_the_categories_their_room` measures the room the
+categories leave it (`Remotely::room_left`: the categories' viewport and the list together, less
+the categories' content, pinned rows and live status rows included), so the list shrinks to that
+room before the categories would scroll, down to one card's height; past one card the categories
+scroll. The sum it measures does not move with the list's own height, so a change settles in one
+frame and cannot oscillate
+(`devices_without_room_give_way_to_the_categories_down_to_one_card_and_never_fold`,
+`other_devices_make_way_for_the_services_row_as_for_every_category`). Watches are released when the
+device, sync service or window goes away.
 
 A song is rated explicit by its file content advisory, provider rating or title qualifier; a clean advisory overrides a title qualifier and an unmarked title is never assumed clean. No row draws the rating. A held track menu offers clean and explicit version searches using the title without its rating qualifier and the artist. These searches change no files; results still need the listener to choose a recording.
 

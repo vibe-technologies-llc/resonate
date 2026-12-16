@@ -204,6 +204,7 @@ impl<'a> Cursor<'a> {
         if found == ABSENT && count == 0 {
             return Ok(0);
         }
+
         if found != tag {
             return Err(ClassicFault::ListTag { found });
         }
@@ -328,6 +329,7 @@ impl Classic {
                 Ok(layout) => {
                     return Ok(Self::laid(layout, Store::Ranged(Mutex::new(stream)), size));
                 }
+
                 Err(fault) if held >= size || wanted >= HEADER_BYTES_AT_MOST => return Err(fault),
                 Err(_) => wanted = wanted.saturating_mul(2).min(HEADER_BYTES_AT_MOST),
             }
@@ -472,6 +474,7 @@ fn variables_of(
             if dimension.is_record() && place != 0 {
                 return Err(ClassicFault::RecordNotFirst);
             }
+
             shape.push(id as usize);
         }
 
@@ -622,6 +625,7 @@ impl Variable<'_> {
                     .and_then(|bytes| offset.checked_add(bytes))
                     .ok_or(ClassicFault::SizeOverflow)?;
             }
+
             self.append(&mut values, offset, run)?;
 
             let mut place = last;
@@ -629,11 +633,14 @@ impl Variable<'_> {
                 if place == 0 {
                     return Ok(values);
                 }
+
                 place -= 1;
                 at[place] += 1;
+
                 if at[place] < ranges[place].1 {
                     break;
                 }
+
                 at[place] = ranges[place].0;
             }
         }
@@ -656,6 +663,7 @@ impl Variable<'_> {
                 .checked_mul(length)
                 .ok_or(ClassicFault::SizeOverflow)?;
         }
+
         if is_record(&self.classic.dimensions, self.header) {
             strides[0] = self.classic.record_bytes;
         }
@@ -779,6 +787,7 @@ pub(crate) mod written {
 
             bytes.extend_from_slice(&DIMENSIONS_TAG.to_be_bytes());
             count(&mut bytes, wide, self.dimensions.len());
+
             for (label, length) in &self.dimensions {
                 name(&mut bytes, wide, label);
                 count(&mut bytes, wide, *length as usize);
@@ -788,17 +797,21 @@ pub(crate) mod written {
 
             bytes.extend_from_slice(&VARIABLES_TAG.to_be_bytes());
             count(&mut bytes, wide, self.variables.len());
+
             for (variable, begin) in self.variables.iter().zip(begins) {
                 name(&mut bytes, wide, variable.name);
                 count(&mut bytes, wide, variable.dimensions.len());
+
                 for id in &variable.dimensions {
                     bytes.extend_from_slice(&(*id as u32).to_be_bytes());
                 }
+
                 if variable.attributes.is_empty() {
                     absent(&mut bytes);
                 } else {
                     bytes.extend_from_slice(&ATTRIBUTES_TAG.to_be_bytes());
                     count(&mut bytes, wide, variable.attributes.len());
+
                     for (label, text) in &variable.attributes {
                         name(&mut bytes, wide, label);
                         bytes.extend_from_slice(&2_u32.to_be_bytes());
@@ -807,6 +820,7 @@ pub(crate) mod written {
                         padded(&mut bytes);
                     }
                 }
+
                 bytes.extend_from_slice(&(if variable.doubles { 6_u32 } else { 5 }).to_be_bytes());
                 count(&mut bytes, wide, 0);
                 if wide_offsets {
@@ -865,6 +879,7 @@ pub(crate) mod written {
                 for value in &variable.values {
                     Self::push(&mut bytes, variable.doubles, *value);
                 }
+
                 padded(&mut bytes);
             }
 
@@ -877,6 +892,7 @@ pub(crate) mod written {
                     for value in &variable.values[record * inner..(record + 1) * inner] {
                         Self::push(&mut bytes, variable.doubles, *value);
                     }
+
                     padded(&mut bytes);
                 }
             }
@@ -1033,11 +1049,13 @@ mod tests {
         for length in 0..whole.len() {
             let _ = Classic::of(whole[..length].to_vec());
         }
+
         for index in 0..whole.len() {
             for pattern in [0x00, 0xff, 0x80, 0x7f] {
                 let mut marked = whole.clone();
 
                 marked[index] = pattern;
+
                 if let Ok(classic) = Classic::of(marked) {
                     for held in ["single", "double"] {
                         if let Some(variable) = classic.variable(held) {
@@ -1120,17 +1138,20 @@ mod tests {
 
         for length in 0..whole.len() {
             let cut = Classic::of(whole[..length].to_vec());
+
             if let Ok(classic) = cut
                 && let Some(single) = classic.variable("single")
             {
                 let _ = single.numbers(&[]);
             }
         }
+
         for index in 0..whole.len() {
             for pattern in [0x00, 0xff, 0x80, 0x7f] {
                 let mut marked = whole.clone();
 
                 marked[index] = pattern;
+
                 if let Ok(classic) = Classic::of(marked) {
                     for held in ["single", "double"] {
                         if let Some(variable) = classic.variable(held) {
@@ -1214,11 +1235,13 @@ mod tests {
                 let _ = single.numbers(&[]);
             }
         }
+
         for index in 0..whole.len() {
             for pattern in [0x00, 0xff, 0x80, 0x7f] {
                 let mut marked = whole.clone();
 
                 marked[index] = pattern;
+
                 if let Ok(classic) = ranged(marked) {
                     for held in ["single", "double"] {
                         if let Some(variable) = classic.variable(held) {

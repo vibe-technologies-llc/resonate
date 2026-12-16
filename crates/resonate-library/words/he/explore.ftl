@@ -1,0 +1,10 @@
+discover-mix = מיקס גילוי
+discover-mix-reason = נבחר לפי ההאזנות שלך ולפי אמנים דומים
+beyond-artist = מעבר לאמן { $artist }
+beyond-artist-reason = שירים שלא נשמעו של { $artist } ושל אמנים קרובים
+genre-discovery = גילוי { $genre }
+genre-discovery-reason = { $genre } חדש מחוץ לספרייה שלך
+favourites-expansion = עוד בסגנון המועדפים שלך
+favourites-expansion-reason = בהשראת שירים שסימנת בכוכב
+rediscover-beyond = חדש מאהובים ותיקים
+rediscover-beyond-reason = שירים שלא נשמעו מאמנים שנהגת לנגן

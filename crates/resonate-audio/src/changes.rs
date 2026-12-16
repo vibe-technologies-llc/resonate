@@ -9,6 +9,7 @@ pub fn changes_between(before: &[SinkInfo], after: &[SinkInfo]) -> Vec<SinkChang
     {
         changes.push(SinkChange::Removed(gone.id));
     }
+
     for now in after {
         let Some(held) = before.iter().find(|held| held.id == now.id) else {
             changes.push(SinkChange::Added(now.id));
@@ -18,6 +19,7 @@ pub fn changes_between(before: &[SinkInfo], after: &[SinkInfo]) -> Vec<SinkChang
         if held.formats != now.formats || held.current_rate != now.current_rate {
             changes.push(SinkChange::Reformatted(now.id));
         }
+
         if held.port != now.port {
             changes.push(SinkChange::Turned(now.id));
         }

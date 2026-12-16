@@ -52,6 +52,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import org.resonate.android.AudioOutput
+import org.resonate.android.LibraryFeatures
 import org.resonate.android.R
 import org.resonate.android.RendererHeard
 import org.resonate.android.ZonePlan
@@ -65,15 +67,81 @@ import org.resonate.android.ui.settings.outputNamed
 import org.resonate.android.ui.settings.outputTitle
 import org.resonate.android.words
 
+data class ZonesState(
+    val zones: List<PlayerZone>,
+    val outputs: List<AudioOutput> = emptyList(),
+    val hasQueue: Boolean = false,
+    val looking: Boolean = false,
+    val renderers: List<NetworkRenderer> = emptyList(),
+    val addresses: List<String> = emptyList(),
+    val receiverAddresses: List<String> = emptyList(),
+    val learnt: List<RendererLearnt> = emptyList(),
+    val trying: String? = null,
+    val heard: RendererHeard? = null,
+)
+
+interface ZonesPresses {
+    fun showZone(id: UInt)
+
+    fun handOverTo(id: UInt)
+
+    fun renameZone(id: UInt, name: String)
+
+    fun removeZone(id: UInt)
+
+    fun playZoneOn(id: UInt, renderer: String?)
+
+    fun addZone(name: String, output: AudioOutput)
+
+    fun lookForRenderers(enabled: Boolean)
+
+    fun addRendererAddress(address: String)
+
+    fun forgetRendererAddress(address: String)
+
+    fun addReceiverAddress(address: String)
+
+    fun forgetReceiverAddress(address: String)
+
+    fun learnRenderer(node: String)
+
+    fun forgetRendererLearnt(node: String)
+}
+
+private class ModelZonesPresses(private val features: LibraryFeatures) : ZonesPresses {
+    override fun showZone(id: UInt) = features.zones.show(id)
+
+    override fun handOverTo(id: UInt) = features.zones.handOverTo(id)
+
+    override fun renameZone(id: UInt, name: String) = features.zones.rename(id, name)
+
+    override fun removeZone(id: UInt) = features.zones.remove(id)
+
+    override fun playZoneOn(id: UInt, renderer: String?) = features.zones.playOn(id, renderer)
+
+    override fun addZone(name: String, output: AudioOutput) = features.zones.add(name, output)
+
+    override fun lookForRenderers(enabled: Boolean) = features.renderers.look(enabled)
+
+    override fun addRendererAddress(address: String) = features.renderers.add(address)
+
+    override fun forgetRendererAddress(address: String) = features.renderers.forget(address)
+
+    override fun addReceiverAddress(address: String) = features.renderers.addReceiver(address)
+
+    override fun forgetReceiverAddress(address: String) = features.renderers.forgetReceiver(address)
+
+    override fun learnRenderer(node: String) = features.renderers.learn(node)
+
+    override fun forgetRendererLearnt(node: String) = features.renderers.forgetWhatItPlays(node)
+}
+
 @Composable
 fun ZonesSheet(onDismiss: () -> Unit) {
     val features = LocalResonate.current.features
     val queue by LocalResonate.current.library.queue.collectAsStateWithLifecycle()
     val zones by features.zones.listed.collectAsStateWithLifecycle()
     val outputs by features.outputs.collectAsStateWithLifecycle()
-    var renaming by remember { mutableStateOf<PlayerZone?>(null) }
-    var removing by remember { mutableStateOf<PlayerZone?>(null) }
-    var choosing by remember { mutableStateOf<PlayerZone?>(null) }
     val looking by features.renderers.looking.collectAsStateWithLifecycle()
     val renderers by features.renderers.listed.collectAsStateWithLifecycle()
     val addresses by features.renderers.addresses.collectAsStateWithLifecycle()
@@ -81,10 +149,7 @@ fun ZonesSheet(onDismiss: () -> Unit) {
     val learnt by features.renderers.learnt.collectAsStateWithLifecycle()
     val trying by features.renderers.trying.collectAsStateWithLifecycle()
     val heard by features.renderers.heard.collectAsStateWithLifecycle()
-    var addressing by remember { mutableStateOf(false) }
-    var addressingReceiver by remember { mutableStateOf(false) }
-    var learning by remember { mutableStateOf(false) }
-    val shown = zones.firstOrNull { it.shown }?.id
+    val presses = remember(features) { ModelZonesPresses(features) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) { features.refreshOutputs() }
     LaunchedEffect(lifecycle, looking, addresses.isNotEmpty()) {
@@ -97,136 +162,166 @@ fun ZonesSheet(onDismiss: () -> Unit) {
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.navigationBarsPadding().padding(bottom = 16.dp).verticalScroll(rememberScrollState())
+        ZonesContent(
+            ZonesState(
+                zones = zones,
+                outputs = outputs,
+                hasQueue = queue.isNotEmpty(),
+                looking = looking,
+                renderers = renderers,
+                addresses = addresses,
+                receiverAddresses = receiverAddresses,
+                learnt = learnt,
+                trying = trying,
+                heard = heard,
+            ),
+            presses,
+        )
+    }
+}
+
+@Composable
+fun ZonesContent(
+    state: ZonesState,
+    presses: ZonesPresses,
+    modifier: Modifier = Modifier,
+) {
+    var renaming by remember { mutableStateOf<PlayerZone?>(null) }
+    var removing by remember { mutableStateOf<PlayerZone?>(null) }
+    var choosing by remember { mutableStateOf<PlayerZone?>(null) }
+    var addressing by remember { mutableStateOf(false) }
+    var addressingReceiver by remember { mutableStateOf(false) }
+    var learning by remember { mutableStateOf(false) }
+    val shown = state.zones.firstOrNull { it.shown }?.id
+    Column(
+        modifier.navigationBarsPadding().padding(bottom = 16.dp).verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            stringResource(R.string.player_zones),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Text(
+            stringResource(R.string.zones_detail),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+        Column(Modifier.selectableGroup()) {
+            state.zones.forEach { zone ->
+                ZoneRow(
+                    zone = zone,
+                    output =
+                        ZonePlan.heardOn(
+                            zone.rendererName,
+                            outputNamed(words(), state.outputs, zone.device),
+                        ),
+                    mayHandOver =
+                        shown != null && ZonePlan.mayHandOverTo(zone.id, shown, state.hasQueue),
+                    onShow = { presses.showZone(zone.id) },
+                    onHandOver = { presses.handOverTo(zone.id) },
+                    onRename = { renaming = zone },
+                    onRemove = { removing = zone },
+                    onChooseRenderer = { choosing = zone },
+                    onPlayOnPhone = { presses.playZoneOn(zone.id, null) },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.zones_add_heading),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        offeredOutputs(state.outputs).forEach { output ->
+            val title = outputTitle(words(), output)
+            ListItem(
+                onClick = { presses.addZone(title, output) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
+            ) {
+                Text(stringResource(R.string.zones_add_on, title))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.zones_renderers_heading),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        ListItem(
+            onClick = { presses.lookForRenderers(!state.looking) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            supportingContent = {
+                Text(
+                    if (state.looking)
+                        pluralStringResource(
+                            R.plurals.zones_renderers_found,
+                            state.renderers.size,
+                            state.renderers.size,
+                        )
+                    else stringResource(R.string.zones_renderers_detail)
+                )
+            },
+            trailingContent = { Switch(checked = state.looking, onCheckedChange = null) },
         ) {
-            Text(
-                stringResource(R.string.player_zones),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Text(
-                stringResource(R.string.zones_detail),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            )
-            Column(Modifier.selectableGroup()) {
-                zones.forEach { zone ->
-                    ZoneRow(
-                        zone = zone,
-                        output =
-                            ZonePlan.heardOn(
-                                zone.rendererName,
-                                outputNamed(words(), outputs, zone.device),
-                            ),
-                        mayHandOver =
-                            shown != null && ZonePlan.mayHandOverTo(zone.id, shown, queue.isNotEmpty()),
-                        onShow = { features.zones.show(zone.id) },
-                        onHandOver = { features.zones.handOverTo(zone.id) },
-                        onRename = { renaming = zone },
-                        onRemove = { removing = zone },
-                        onChooseRenderer = { choosing = zone },
-                        onPlayOnPhone = { features.zones.playOn(zone.id, null) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.zones_add_heading),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            offeredOutputs(outputs).forEach { output ->
-                val title = outputTitle(words(), output)
-                ListItem(
-                    onClick = { features.zones.add(title, output) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                ) {
-                    Text(stringResource(R.string.zones_add_on, title))
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.zones_renderers_heading),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            ListItem(
-                onClick = { features.renderers.look(!looking) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                supportingContent = {
-                    Text(
-                        if (looking)
-                            pluralStringResource(
-                                R.plurals.zones_renderers_found,
-                                renderers.size,
-                                renderers.size,
-                            )
-                        else stringResource(R.string.zones_renderers_detail)
-                    )
-                },
-                trailingContent = { Switch(checked = looking, onCheckedChange = null) },
-            ) {
-                Text(stringResource(R.string.zones_find_renderers))
-            }
-            ListItem(
-                onClick = { addressing = true },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                supportingContent = {
-                    Text(
-                        if (addresses.isEmpty())
-                            stringResource(R.string.zones_renderer_address_detail)
-                        else
-                            pluralStringResource(
-                                R.plurals.zones_added,
-                                addresses.size,
-                                addresses.size,
-                            )
-                    )
-                },
-            ) {
-                Text(stringResource(R.string.zones_add_renderer_by_address))
-            }
-            ListItem(
-                onClick = { addressingReceiver = true },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                supportingContent = {
-                    Text(
-                        if (receiverAddresses.isEmpty())
-                            stringResource(R.string.zones_receiver_address_detail)
-                        else
-                            pluralStringResource(
-                                R.plurals.zones_added,
-                                receiverAddresses.size,
-                                receiverAddresses.size,
-                            )
-                    )
-                },
-            ) {
-                Text(stringResource(R.string.zones_add_receiver_by_address))
-            }
-            ListItem(
-                onClick = { learning = true },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                supportingContent = { Text(stringResource(R.string.zones_what_renderers_play_detail)) },
-            ) {
-                Text(stringResource(R.string.zones_what_renderers_play))
-            }
+            Text(stringResource(R.string.zones_find_renderers))
+        }
+        ListItem(
+            onClick = { addressing = true },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
+            supportingContent = {
+                Text(
+                    if (state.addresses.isEmpty())
+                        stringResource(R.string.zones_renderer_address_detail)
+                    else
+                        pluralStringResource(
+                            R.plurals.zones_added,
+                            state.addresses.size,
+                            state.addresses.size,
+                        )
+                )
+            },
+        ) {
+            Text(stringResource(R.string.zones_add_renderer_by_address))
+        }
+        ListItem(
+            onClick = { addressingReceiver = true },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = { Icon(Icons.Rounded.Add, contentDescription = null) },
+            supportingContent = {
+                Text(
+                    if (state.receiverAddresses.isEmpty())
+                        stringResource(R.string.zones_receiver_address_detail)
+                    else
+                        pluralStringResource(
+                            R.plurals.zones_added,
+                            state.receiverAddresses.size,
+                            state.receiverAddresses.size,
+                        )
+                )
+            },
+        ) {
+            Text(stringResource(R.string.zones_add_receiver_by_address))
+        }
+        ListItem(
+            onClick = { learning = true },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+            supportingContent = { Text(stringResource(R.string.zones_what_renderers_play_detail)) },
+        ) {
+            Text(stringResource(R.string.zones_what_renderers_play))
         }
     }
     if (learning) {
         RendererFormatsDialog(
-            renderers = renderers,
-            learnt = learnt,
-            trying = trying,
-            heard = heard,
-            learn = { features.renderers.learn(it) },
-            forget = { features.renderers.forgetWhatItPlays(it) },
+            renderers = state.renderers,
+            learnt = state.learnt,
+            trying = state.trying,
+            heard = state.heard,
+            learn = presses::learnRenderer,
+            forget = presses::forgetRendererLearnt,
             dismiss = { learning = false },
         )
     }
@@ -235,9 +330,9 @@ fun ZonesSheet(onDismiss: () -> Unit) {
             title = stringResource(R.string.zones_add_renderer_by_address),
             label = stringResource(R.string.zones_description_address),
             placeholder = "http://192.168.1.20:49152/description.xml",
-            addresses = addresses,
-            add = { features.renderers.add(it) },
-            forget = { features.renderers.forget(it) },
+            addresses = state.addresses,
+            add = presses::addRendererAddress,
+            forget = presses::forgetRendererAddress,
             dismiss = { addressing = false },
         )
     }
@@ -246,30 +341,35 @@ fun ZonesSheet(onDismiss: () -> Unit) {
             title = stringResource(R.string.zones_add_receiver_by_address),
             label = stringResource(R.string.zones_receiver_address),
             placeholder = stringResource(R.string.zones_receiver_address_example),
-            addresses = receiverAddresses,
-            add = { features.renderers.addReceiver(it) },
-            forget = { features.renderers.forgetReceiver(it) },
+            addresses = state.receiverAddresses,
+            add = presses::addReceiverAddress,
+            forget = presses::forgetReceiverAddress,
             dismiss = { addressingReceiver = false },
         )
     }
     choosing?.let { zone ->
         RendererDialog(
             zone = zone,
-            renderers = renderers,
-            reaching = looking || addresses.isNotEmpty() || receiverAddresses.isNotEmpty(),
-            choose = { features.zones.playOn(zone.id, it.node) },
+            renderers = state.renderers,
+            reaching =
+                state.looking || state.addresses.isNotEmpty() || state.receiverAddresses.isNotEmpty(),
+            choose = { presses.playZoneOn(zone.id, it.node) },
             dismiss = { choosing = null },
         )
     }
     renaming?.let { zone ->
-        RenameZoneDialog(zone, save = { features.zones.rename(zone.id, it) }, dismiss = { renaming = null })
+        RenameZoneDialog(
+            zone,
+            save = { presses.renameZone(zone.id, it) },
+            dismiss = { renaming = null },
+        )
     }
     removing?.let { zone ->
         ConfirmDialog(
             title = stringResource(R.string.zones_remove_title, zone.name),
             text = stringResource(R.string.zones_remove_detail),
             confirm = stringResource(R.string.zones_remove),
-            onConfirm = { features.zones.remove(zone.id) },
+            onConfirm = { presses.removeZone(zone.id) },
             onDismiss = { removing = null },
             destructive = true,
         )

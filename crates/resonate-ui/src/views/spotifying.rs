@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, Context, Corners, Div, FontWeight, ObjectFit, Pixels, Role, SharedString, Stateful,
-    Task, div, img, prelude::*, px, relative, rgb,
+    AnyElement, App, Context, Corners, Div, Entity, FontWeight, ObjectFit, Pixels, Role,
+    SharedString, Stateful, Task, div, img, prelude::*, px, relative, rgb,
 };
 use resonate_engine::{Command, RepeatMode};
 
@@ -11,7 +11,7 @@ use crate::{
     SoloistShown,
     icons::{self, Icon},
     models::Picture,
-    theme,
+    theme::{self, Inks},
     views::{
         hint::Names as _,
         kit::{self, EndsInAnEllipsis as _},
@@ -19,6 +19,7 @@ use crate::{
         slider::{Handle, Pointed},
         spoken::{self, Reading, Spoken as _},
         transport::{bar_inset, clock, repeating, shuffling, spoken_position, volume_reading},
+        zones::ZoneSwitcher,
     },
     words,
 };
@@ -159,7 +160,17 @@ const fn repeat_after(repeat: ConnectRepeat) -> ConnectRepeat {
 }
 
 impl RootView {
-    pub(crate) fn watch_spotify(cx: &mut Context<Self>) -> Task<()> {
+    pub(crate) fn watch_spotify(zones: &Entity<ZoneSwitcher>, cx: &mut Context<Self>) {
+        let reading = Self::reading_spotify(cx);
+
+        zones.update(cx, |zones, _| zones.spotifying_mut().reading = reading);
+    }
+
+    pub(crate) fn spotifying<'a>(&self, cx: &'a App) -> &'a Spotifying {
+        self.zones.read(cx).spotifying()
+    }
+
+    fn reading_spotify(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             let mut tick = 0_u32;
 
@@ -188,7 +199,7 @@ impl RootView {
                     }
                 } else if this
                     .update(cx, |this, cx| {
-                        if this.switcher.spotify_chosen() && this.spotifying.shown().playing {
+                        if this.spotify_shown(cx) && this.spotifying(cx).shown().playing {
                             cx.notify();
                         }
                     })
@@ -207,8 +218,12 @@ impl RootView {
 
     pub(crate) fn spotify_read(&mut self, shown: ConnectShown, cx: &mut Context<Self>) {
         let offered = offers(&shown.soloist);
-        let changed = self.spotifying.read(shown, Instant::now());
-        let entry = self.switcher.offering_spotify(offered);
+        let changed = self.zones.update(cx, |zones, _| {
+            zones.spotifying_mut().read(shown, Instant::now())
+        });
+        let entry = self
+            .zones
+            .update(cx, |zones, cx| zones.offering_spotify(offered, cx));
 
         if changed || entry {
             cx.notify();
@@ -216,7 +231,7 @@ impl RootView {
     }
 
     pub(crate) fn show_spotify(&mut self, cx: &mut Context<Self>) {
-        if !self.switcher.choose_spotify() {
+        if !self.zones.update(cx, |zones, cx| zones.choose_spotify(cx)) {
             return;
         }
 
@@ -227,9 +242,8 @@ impl RootView {
     }
 
     pub(crate) fn leave_the_rails(&mut self, cx: &mut Context<Self>) {
-        self.rails.grabbed = None;
-        self.rails.seek_pointed = None;
-        self.rails.volume_aimed = None;
+        self.rails
+            .update(cx, |rails, _| rails.let_go_of_every_rail());
         cx.notify();
     }
 
@@ -251,11 +265,15 @@ impl RootView {
         .detach();
     }
 
+    pub(crate) fn spotify_shown(&self, cx: &App) -> bool {
+        self.zones.read(cx).switcher().spotify_chosen()
+    }
+
     pub(crate) fn sent_to_spotify(&self, command: &Command, cx: &mut Context<Self>) -> bool {
-        if !self.switcher.spotify_chosen() || self.acting_on_another_zone() {
+        if !self.spotify_shown(cx) || self.acting_on_another_zone(cx) {
             return false;
         }
-        match verdict_on(command, self.spotifying.shown()) {
+        match verdict_on(command, self.spotifying(cx).shown()) {
             Verdict::Press(key) => {
                 self.press_spotify(key, cx);
                 true
@@ -269,12 +287,12 @@ impl RootView {
         self.press_spotify(volume_key(share), cx);
     }
 
-    pub(crate) fn spotify_volume_now(&self) -> f32 {
-        f32::from(self.spotifying.shown().volume) / VOLUME_WHOLE
+    pub(crate) fn spotify_volume_now(&self, cx: &App) -> f32 {
+        f32::from(self.spotifying(cx).shown().volume) / VOLUME_WHOLE
     }
 
     pub(crate) fn spotify_seek_to(&self, fraction: f32, cx: &mut Context<Self>) {
-        let shown = self.spotifying.shown();
+        let shown = self.spotifying(cx).shown();
         let Some(length) = shown.length.filter(|_| shown.seekable) else {
             return;
         };
@@ -286,13 +304,14 @@ impl RootView {
     }
 
     pub(crate) fn spotify_seek_by(&self, seconds: i64, cx: &mut Context<Self>) {
-        let shown = self.spotifying.shown();
+        let spotifying = self.spotifying(cx);
+        let shown = spotifying.shown();
 
         if !shown.seekable {
             return;
         }
 
-        let position = self.spotifying.position_at(Instant::now());
+        let position = spotifying.position_at(Instant::now());
         let step = Duration::from_secs(seconds.unsigned_abs());
         let to = match seconds < 0 {
             true => position.saturating_sub(step),
@@ -304,7 +323,7 @@ impl RootView {
     }
 
     pub(crate) fn spotify_seek_to_moment(&self, at: Duration, cx: &mut Context<Self>) {
-        if self.spotifying.shown().seekable {
+        if self.spotifying(cx).shown().seekable {
             self.press_spotify(ConnectKey::Seek(at), cx);
         }
     }
@@ -324,11 +343,12 @@ impl RootView {
         corners: Corners<Pixels>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let shown = self.spotifying.shown().clone();
-        let advert = self.spotifying.advert();
+        let spotifying = self.spotifying(cx);
+        let shown = spotifying.shown().clone();
+        let advert = spotifying.advert();
         let length = shown.length;
-        let played = self.spotifying.position_at(Instant::now());
-        let position = match (self.grabbed_fraction(Handle::Seek), length) {
+        let played = spotifying.position_at(Instant::now());
+        let position = match (self.grabbed_fraction(Handle::Seek, cx), length) {
             (Some(fraction), Some(length)) => length.mul_f32(fraction),
             _ => played,
         };
@@ -543,7 +563,7 @@ impl RootView {
                 shown.skippable,
                 cx,
             ))
-            .child(self.play_button(shown.playing, cx))
+            .child(self.play_button(shown.playing, Inks::of_the_theme(), cx))
             .child(self.spotify_step(
                 "next",
                 Icon::Next,
@@ -572,14 +592,15 @@ impl RootView {
             None => "–:––".to_owned(),
         };
         let seeks = shown.seekable && !advert && length.is_some();
+        let inks = Inks::of_the_theme();
 
         let reading = spoken::listening().then(|| Reading {
             share,
             said: spoken_position(&elapsed, length.map(resonate_core::elapsed::clock)),
         });
         let pointed = self
-            .grabbed_fraction(Handle::Seek)
-            .or(self.rails.seek_pointed)
+            .grabbed_fraction(Handle::Seek, cx)
+            .or(self.rails.read(cx).seek_pointed())
             .zip(length)
             .map(|(fraction, length)| Pointed {
                 fraction,
@@ -592,7 +613,7 @@ impl RootView {
                 .flex_1()
                 .min_w(px(0.0))
                 .debug_selector(|| "spotify-seek".to_owned())
-                .child(self.rail(Handle::Seek, share, pointed, reading, cx)),
+                .child(self.rail(Handle::Seek, share, pointed, None, reading, cx)),
             false => div()
                 .flex_1()
                 .min_w(px(0.0))
@@ -613,9 +634,9 @@ impl RootView {
             .w_full()
             .items_center()
             .gap_3()
-            .child(clock(elapsed).text_right())
+            .child(clock(elapsed, inks).text_right())
             .child(track)
-            .child(clock(far_end))
+            .child(clock(far_end, inks))
     }
 
     fn spotify_status(&self, shown: &ConnectShown, cx: &mut Context<Self>) -> Div {
@@ -626,8 +647,9 @@ impl RootView {
             ConnectRepeat::Track => Icon::RepeatTrack,
         };
         let level = self
-            .grabbed_fraction(Handle::Volume)
-            .unwrap_or_else(|| self.spotify_volume_now());
+            .grabbed_fraction(Handle::Volume, cx)
+            .unwrap_or_else(|| self.spotify_volume_now(cx));
+        let inks = Inks::of_the_theme();
 
         div()
             .flex()
@@ -648,6 +670,7 @@ impl RootView {
                     Icon::Shuffle,
                     shuffling(shuffle),
                     shuffle,
+                    inks,
                 ),
                 move |this, _, cx| this.press_spotify(ConnectKey::Shuffle(!shuffle), cx),
                 cx,
@@ -660,6 +683,7 @@ impl RootView {
                     repeat_glyph,
                     repeating(repeat_mode_of(repeat)),
                     repeat != ConnectRepeat::Off,
+                    inks,
                 ),
                 move |this, _, cx| {
                     this.press_spotify(ConnectKey::Repeat(repeat_after(repeat)), cx);
@@ -683,6 +707,7 @@ impl RootView {
                         Handle::Volume,
                         level,
                         None,
+                        None,
                         spoken::listening().then(|| Reading {
                             share: level,
                             said: volume_reading(level, false),
@@ -692,9 +717,9 @@ impl RootView {
             )
     }
 
-    pub(crate) fn spotify_queue(&self) -> AnyElement {
+    pub(crate) fn spotify_queue(&self, cx: &App) -> AnyElement {
         let upcoming: Vec<ConnectSong> = self
-            .spotifying
+            .spotifying(cx)
             .shown()
             .upcoming
             .iter()

@@ -63,6 +63,7 @@ impl Keeping {
             self.kept = Some((row, at));
             return Some(Keep::Queue(resumption_of(state, queued)));
         }
+
         if standing != Some(held) {
             self.kept = Some((row, at));
             return Some(Keep::Order(Reordered {
@@ -77,6 +78,7 @@ impl Keeping {
         if state.queue_position.is_none() || !self.moved_on(state, row, at, throttle) {
             return None;
         }
+
         self.kept = Some((row, at));
         Some(Keep::Place { row, at })
     }
@@ -89,6 +91,7 @@ impl Keeping {
         if held_row != row {
             return true;
         }
+
         if throttle == Throttle::Off || state.playback != PlaybackState::Playing {
             return held_at != at;
         }
@@ -207,8 +210,11 @@ mod tests {
                 source: StreamSpec::new(RATE, ChannelLayout::Stereo, SampleFormat::S16),
                 position,
                 duration: None,
+                looped: None,
             }),
             volume: Volume::MAX,
+            speed: crate::SpeedState::default(),
+            sing_along: crate::SingAlongState::default(),
             repeat: RepeatMode::Off,
             skip_under_repeat: crate::SkipUnderRepeat::default(),
             previous_restarts: crate::PreviousRestarts::default(),
@@ -254,6 +260,7 @@ mod tests {
         let queue = queued(3);
 
         keeping.kept(&playing_at(&queue, 0, Frames::ZERO), &drawn(&queue, 1));
+
         for quarter in 1..4 {
             let at = Frames(kept_every().get() * quarter / 4);
 

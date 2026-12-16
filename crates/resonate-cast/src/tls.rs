@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock};
 use rustls::{
     ClientConfig, DigitallySignedStruct, SignatureScheme,
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
-    crypto::{WebPkiSupportedAlgorithms, ring},
+    crypto::{CryptoProvider, WebPkiSupportedAlgorithms},
     pki_types::{CertificateDer, ServerName, UnixTime},
 };
 
@@ -11,7 +11,7 @@ use crate::{Error, Result};
 
 static CONFIG: LazyLock<std::result::Result<Arc<ClientConfig>, rustls::Error>> =
     LazyLock::new(|| {
-        let provider = Arc::new(ring::default_provider());
+        let provider = Arc::new(ring_provider());
         let verifier = Arc::new(TheReceiversOwn(provider.signature_verification_algorithms));
 
         let config = ClientConfig::builder_with_provider(provider)
@@ -67,6 +67,11 @@ impl ServerCertVerifier for TheReceiversOwn {
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.0.supported_schemes()
     }
+}
+
+#[expect(deprecated)]
+pub(crate) fn ring_provider() -> CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 #[cfg(test)]

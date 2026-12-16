@@ -1,4 +1,4 @@
-this-build = cette construction: { $version }
-none-published = aucune publication n’est encore publiée
-newer = plus récent: { $version }
-not-behind = dernier: { $version }, que cette construction n’est pas derrière
+this-build = cette version : { $version }
+none-published = aucune version n’est encore publiée
+newer = plus récente : { $version }
+not-behind = dernière : { $version }, que cette version a déjà

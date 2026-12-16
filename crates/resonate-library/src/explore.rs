@@ -11,7 +11,7 @@ use resonate_core::{
     titles::{self, Rating},
 };
 use resonate_providers::{
-    A_LISTING_NAMED_ALIKE_MAY_DIFFER_BY, Id, Named, Song, SongCatalog, led_by,
+    A_LISTING_NAMED_ALIKE_MAY_DIFFER_BY, ArtistNames, Id, Named, Song, SongCatalog, led_by,
 };
 use rusqlite::{OptionalExtension as _, params};
 
@@ -157,7 +157,7 @@ impl ExploreTrack {
     pub(crate) fn of(song: &Song) -> Self {
         Self::named(
             &song.title,
-            song.artist.as_deref().unwrap_or_default(),
+            &song.artist_line().unwrap_or_default(),
             song.length,
         )
     }
@@ -295,9 +295,11 @@ pub fn explore_blueprints(
 
         rotate(&mut related, day);
         related.truncate(BEYOND_RELATED_SEEDS);
+
         if related.is_empty() && base_artists.len() == 1 {
             continue;
         }
+
         blueprints.push(ExploreBlueprint {
             id: format!("beyond:{key}"),
             kind: ExplorePlaylistKind::BeyondArtist,
@@ -313,12 +315,14 @@ pub fn explore_blueprints(
         let mut genres = profile.top_genres.clone();
 
         rotate(&mut genres, day);
+
         for genre in genres {
             let mut genre_artists = kinship.artists_in_genre(&genre);
 
             if genre_artists.is_empty() {
                 continue;
             }
+
             rotate(&mut genre_artists, day);
             genre_artists.truncate(GENRE_PLAYLIST_SEEDS);
 
@@ -394,6 +398,7 @@ pub fn weave_mix<T>(
     if suggestions.is_empty() {
         return local.into_iter().map(MixEntry::Local).collect();
     }
+
     if local.is_empty() {
         return suggestions
             .into_iter()
@@ -422,6 +427,7 @@ pub fn weave_mix<T>(
         let next_key = local_keys.get(index + 1).and_then(Option::as_deref);
 
         woven.push(MixEntry::Local(track));
+
         if (index + 1) % cadence == 0
             && !remaining.is_empty()
             && let Some(chosen) = take_spaced_offer(&mut remaining, prev_key, next_key)
@@ -438,7 +444,13 @@ fn take_spaced_offer(
     prev_artist: Option<&str>,
     next_artist: Option<&str>,
 ) -> Option<ExploreOffer> {
-    let key_of = |offer: &ExploreOffer| offer.song.artist.as_deref().and_then(artist_key);
+    let key_of = |offer: &ExploreOffer| {
+        offer
+            .song
+            .artists
+            .as_ref()
+            .and_then(|artists| artist_key(artists.lead()))
+    };
     let ideal = remaining.iter().position(|offer| {
         let key = key_of(offer);
         key.as_deref() != prev_artist && key.as_deref() != next_artist
@@ -595,6 +607,7 @@ impl ExploreCache {
                 if unique.len() >= UNIQUE_SEEDS_AT_MOST {
                     break;
                 }
+
                 if let Some(key) = artist_key(seed)
                     && seen.insert(key)
                 {
@@ -717,6 +730,7 @@ impl ExploreCache {
                     }
                 }
             }
+
             if !missing_any {
                 return (by_artist, 0);
             }
@@ -727,12 +741,14 @@ impl ExploreCache {
         if let Some(store) = store {
             store.forget_before(earliest_cached_day(day), day);
         }
+
         by_artist.clear();
 
         let mut failed = 0;
 
         for source in sources {
             let service = source.service();
+
             for artist in seeds {
                 let Some(key) = artist_key(artist) else {
                     continue;
@@ -751,8 +767,11 @@ impl ExploreCache {
                             .songs
                             .into_iter()
                             .filter(|song| {
-                                song.artist.as_deref().is_some_and(|named| {
-                                    title_words(named) == key || title_words(led_by(named)) == key
+                                song.artists.as_ref().is_some_and(|artists| {
+                                    let lead = artists.lead();
+                                    title_words(lead) == key
+                                        || title_words(led_by(lead)) == key
+                                        || title_words(&artists.joined()) == key
                                 })
                             })
                             .take(CANDIDATES_PER_SEARCH)
@@ -784,6 +803,7 @@ impl ExploreCache {
                             .extend(matched.iter().cloned());
                         self.store_artist(day, key, source.clone(), matched);
                     }
+
                     Err(error) => {
                         tracing::debug!(%error, provider = %service.scheme(), "an explore search did not answer");
                         failed += 1;
@@ -801,7 +821,8 @@ impl Explored {
         self.songs
             .iter()
             .flatten()
-            .filter_map(|offer| offer.song.artist.as_deref())
+            .flat_map(|offer| offer.song.artists.iter().flat_map(ArtistNames::names))
+            .map(String::as_str)
             .collect()
     }
 
@@ -820,7 +841,8 @@ impl HydratedBlueprints {
         self.by_artist
             .values()
             .flatten()
-            .filter_map(|offer| offer.song.artist.as_deref())
+            .flat_map(|offer| offer.song.artists.iter().flat_map(ArtistNames::names))
+            .map(String::as_str)
             .collect()
     }
 
@@ -838,6 +860,7 @@ impl HydratedBlueprints {
                     groups.push((offers.clone(), SONGS_PER_PRIMARY_ARTIST));
                 }
             }
+
             for seed in &blueprint.related_seeds {
                 if let Some(key) = artist_key(seed)
                     && let Some(offers) = self.by_artist.get(&key)
@@ -851,6 +874,7 @@ impl HydratedBlueprints {
             if songs.is_empty() {
                 continue;
             }
+
             for offer in &songs {
                 used_across.push(ExploreTrack::of(&offer.song));
             }
@@ -936,10 +960,12 @@ fn select_spaced(
                     && located.insert(&candidate.location))
                 .then_some((candidate, track, album_key))
             });
+
             if let Some((candidate, track, album_key)) = chosen {
                 if let Some(key) = album_key {
                     *albums.entry(key).or_default() += 1;
                 }
+
                 accepted.push(track);
                 songs.push(candidate.clone());
             }
@@ -988,6 +1014,7 @@ impl Library {
         });
         match read {
             Ok(bytes) => bytes,
+
             Err(error) => {
                 tracing::debug!(%error, "a kept explore cover could not be read");
                 None
@@ -1041,6 +1068,7 @@ impl Library {
                 .map(drop)
                 .map_err(|source| Error::store(StoreOp::Delete, source))
         });
+
         if let Err(error) = kept {
             tracing::debug!(%error, "an explore cover could not be kept");
         }
@@ -1218,6 +1246,7 @@ impl Library {
                         ))
                     })
                     .map_err(|source| Error::store(StoreOp::Query, source))?;
+
                 for track in read {
                     let (id, track) =
                         track.map_err(|source| Error::store(StoreOp::Query, source))?;
@@ -1317,7 +1346,7 @@ impl ExploreStore for Library {
             };
             let mut query = connection
                 .prepare_cached(
-                    "SELECT song_id, title, artist, album, disc, track, length_ms,
+                    "SELECT song_id, title, artists, album, disc, track, length_ms,
                             suffix, cover, favourite, rating
                      FROM explore_songs
                      WHERE artist_id = ?1
@@ -1348,7 +1377,7 @@ impl ExploreStore for Library {
                 let (
                     song_id,
                     title,
-                    artist,
+                    artists,
                     album,
                     disc,
                     track,
@@ -1365,7 +1394,7 @@ impl ExploreStore for Library {
                 songs.push(Song {
                     id,
                     title,
-                    artist,
+                    artists: artists.as_deref().and_then(ArtistNames::read_kept),
                     album,
                     disc: disc.and_then(|value| u32::try_from(value).ok()),
                     track: track.and_then(|value| u32::try_from(value).ok()),
@@ -1382,6 +1411,7 @@ impl ExploreStore for Library {
         });
         match read {
             Ok(cached) => cached,
+
             Err(error) => {
                 tracing::debug!(%error, "an explore cache entry could not be read");
                 None
@@ -1410,7 +1440,7 @@ impl ExploreStore for Library {
             let mut insert = transaction
                 .prepare_cached(
                     "INSERT INTO explore_songs
-                        (artist_id, position, song_id, title, artist, album, disc,
+                        (artist_id, position, song_id, title, artists, album, disc,
                          track, length_ms, suffix, cover, favourite, rating)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 )
@@ -1427,7 +1457,7 @@ impl ExploreStore for Library {
                         position as i64,
                         song.id.as_str(),
                         song.title,
-                        song.artist,
+                        song.artists.as_ref().map(ArtistNames::kept),
                         song.album,
                         song.disc.map(i64::from),
                         song.track.map(i64::from),
@@ -1441,6 +1471,7 @@ impl ExploreStore for Library {
             }
             Ok(())
         });
+
         if let Err(error) = written {
             tracing::debug!(%error, "an explore cache entry could not be kept");
         }
@@ -1456,6 +1487,7 @@ impl ExploreStore for Library {
                 .map(drop)
                 .map_err(|source| Error::store(StoreOp::Delete, source))
         });
+
         if let Err(error) = pruned {
             tracing::debug!(%error, "stale explore cache entries could not be pruned");
         }

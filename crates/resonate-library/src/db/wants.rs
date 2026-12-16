@@ -96,6 +96,7 @@ impl Library {
             if known.is_none() {
                 return Err(Error::UnknownReleaseTrack(release_track));
             }
+
             transaction
                 .execute(
                     "DELETE FROM wants WHERE release_track_id = ?1",

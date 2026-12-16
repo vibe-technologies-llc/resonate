@@ -265,6 +265,7 @@ impl Fake {
 
     fn until(&self, what: &str, done: impl Fn(&Heard) -> bool) {
         let since = Instant::now();
+
         while !done(&self.heard.lock()) {
             assert!(
                 since.elapsed() < WAITED_AT_MOST,
@@ -278,6 +279,7 @@ impl Fake {
 
 fn answer_searches(ssdp: &UdpSocket, described_at: SocketAddr, heard: &Mutex<Heard>) {
     let mut buffer = [0; 2048];
+
     while let Ok((read, from)) = ssdp.recv_from(&mut buffer) {
         let asked = String::from_utf8_lossy(&buffer[..read]).into_owned();
 
@@ -367,6 +369,7 @@ fn answered_whole(body: &str, how: Option<Misbehaviour>, chunked: bool) -> Vec<u
         Some(Misbehaviour::Body(bytes)) => {
             (padded_on_the_wire_to(body, bytes, chunked), String::new())
         }
+
         Some(Misbehaviour::Head(bytes)) => (
             body.to_owned(),
             format!("X-Padding: {}\r\n", "a".repeat(bytes)),
@@ -414,6 +417,7 @@ fn endless(stream: &mut TcpStream) {
     {
         return;
     }
+
     for _ in 0..ENDLESS_STOPS_AFTER_CHUNKS {
         if stream.write_all(&chunk).is_err() {
             return;
@@ -432,6 +436,7 @@ fn misbehaved_early(stream: &mut TcpStream, how: Option<Misbehaviour>) -> bool {
             let _ = stream.write_all(answer.as_bytes());
             true
         }
+
         Some(Misbehaviour::Status(status)) => {
             let answer = format!(
                 "HTTP/1.1 {status} Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
@@ -439,14 +444,17 @@ fn misbehaved_early(stream: &mut TcpStream, how: Option<Misbehaviour>) -> bool {
             let _ = stream.write_all(answer.as_bytes());
             true
         }
+
         Some(Misbehaviour::Stall) => {
             stalled(stream);
             true
         }
+
         Some(Misbehaviour::Endless) => {
             endless(stream);
             true
         }
+
         Some(Misbehaviour::Body(_) | Misbehaviour::Head(_)) | None => false,
     }
 }
@@ -559,6 +567,7 @@ fn answer(mut stream: TcpStream, heard: &Arc<Mutex<Heard>>) {
 
         return;
     }
+
     heard.lock().calls.push((action.clone(), body.clone()));
 
     if misbehaved_early(&mut stream, misbehaving) {
@@ -571,24 +580,29 @@ fn answer(mut stream: TcpStream, heard: &Arc<Mutex<Heard>>) {
             heard.lock().profile.sink
         ),
         "GetVolume" => "<CurrentVolume>40</CurrentVolume>".to_owned(),
+
         "SetAVTransportURI" => {
             let mut heard = heard.lock();
 
             heard.offered = between(&body, "<CurrentURI>", "</CurrentURI>");
             heard.undecodable = false;
+
             if let Some(offered) = heard.offered.clone() {
                 heard.offers.push(offered);
             }
             String::new()
         }
+
         "Stop" => {
             heard.lock().fetching = None;
             String::new()
         }
+
         "Play" => {
             fetch(heard);
             String::new()
         }
+
         "GetTransportInfo" => {
             let heard = heard.lock();
             let (state, status) = match (heard.undecodable, heard.fetching.is_some()) {
@@ -600,6 +614,7 @@ fn answer(mut stream: TcpStream, heard: &Arc<Mutex<Heard>>) {
                 "<CurrentTransportState>{state}</CurrentTransportState><CurrentTransportStatus>{status}</CurrentTransportStatus><CurrentSpeed>1</CurrentSpeed>"
             )
         }
+
         "GetPositionInfo" => {
             let held = heard.lock();
             let heard_for = if held.undecodable {
@@ -611,6 +626,7 @@ fn answer(mut stream: TcpStream, heard: &Arc<Mutex<Heard>>) {
             drop(held);
             format!("<Track>1</Track><RelTime>{}</RelTime>", clock(heard_for))
         }
+
         _ => String::new(),
     };
     let envelope = format!(
@@ -627,6 +643,7 @@ fn shape_of(fetched: &[u8]) -> Option<(u32, u16)> {
 
         return Some((rate, channels));
     }
+
     if fetched.starts_with(b"RIFF") {
         let channels = u16::from_le_bytes([*fetched.get(22)?, *fetched.get(23)?]);
         let rate = u32::from_le_bytes(fetched.get(24..28)?.try_into().ok()?);
@@ -664,6 +681,7 @@ fn fetch(heard: &Arc<Mutex<Heard>>) {
         if heard.fetching.as_ref() == Some(&offered) {
             return;
         }
+
         heard.fetching = Some(offered.clone());
         heard.fetch_began = Some(Instant::now());
         heard.fetched.clear();
@@ -695,6 +713,7 @@ fn fetch(heard: &Arc<Mutex<Heard>>) {
             if heard.fetching.as_ref() != Some(&offered) {
                 return;
             }
+
             if heard.decodes() == Some(false) {
                 heard.undecodable = true;
                 heard.fetch_ended = true;
@@ -704,6 +723,7 @@ fn fetch(heard: &Arc<Mutex<Heard>>) {
                 heard.fetched.extend_from_slice(&buffer[..read]);
             } else {
                 held.extend_from_slice(&buffer[..read]);
+
                 if let Some(at) = held.windows(4).position(|window| window == b"\r\n\r\n") {
                     assert!(held.starts_with(b"HTTP/1.1 200 OK\r\n"));
 
@@ -714,6 +734,7 @@ fn fetch(heard: &Arc<Mutex<Heard>>) {
         }
 
         let mut heard = heard.lock();
+
         if heard.fetching.as_ref() == Some(&offered) {
             heard.fetch_ended = true;
         }
@@ -789,6 +810,7 @@ impl AudioSource for Counting {
             *byte = self.next;
             self.next = self.next.wrapping_add(1);
         }
+
         self.left -= filled;
         filled
     }
@@ -1040,9 +1062,11 @@ fn finished(player: &Player) {
     loop {
         match player.events().recv_timeout(LOOKS_EVERY) {
             Ok(Event::QueueFinished) => return,
+
             Ok(Event::Failed { error, .. } | Event::Waiting { error, .. }) => {
                 panic!("the song did not play: {error}")
             }
+
             Ok(_) | Err(_) => {}
         }
 
@@ -1514,6 +1538,7 @@ impl AudioSource for Pattern {
 
                 dst[at..at + 4].copy_from_slice(&Self::word(self.frame, channel).to_le_bytes());
             }
+
             filled += stride;
             self.frame += 1;
         }
@@ -1607,6 +1632,7 @@ fn a_song_played_to_a_renderer_taking_flac_is_sent_flac_that_decodes_to_the_samp
     let samples = decoded(&tree, &heard.fetched, SampleFormat::S16);
 
     assert!(within(&samples, &pcm), "the decoded stream lacks the song");
+
     if let Some(by_the_tool) = decoded_by_the_flac_tool(&tree, &heard.fetched) {
         assert_eq!(by_the_tool, samples, "two decoders disagree on the stream");
     }
@@ -1847,6 +1873,7 @@ fn flac_above_ninety_six_kilohertz_is_sent_where_the_renderer_states_the_rate_an
             Pattern::expected(2, frames),
             "{rate:?} did not come back from the FLAC as it went in"
         );
+
         if let Some(by_the_tool) = decoded_by_the_flac_tool(&tree, &heard.fetched) {
             assert_eq!(
                 by_the_tool,
@@ -2398,6 +2425,7 @@ fn learning_what_a_renderer_plays_offers_exactly_what_played_and_it_is_then_sent
             "{spec} was learnt and is not offered"
         );
     }
+
     {
         let heard = fake.heard.lock();
 
@@ -2701,6 +2729,7 @@ fn resting_and_stopping_multicast_do_not_wait_out_a_round_over_silent_renderers(
     for address in addresses {
         network.locate(address).expect("a resting network holds it");
     }
+
     network
         .look_at_addresses(FirstSearch::Behind)
         .expect("reaches");
@@ -2822,6 +2851,7 @@ fn a_forwarder_whose_receiver_is_dropped_ends_with_the_next_change() {
     drop(backend.subscribe_sinks());
 
     let since = Instant::now();
+
     while watched.forwarders_alive() > 0 {
         assert!(since.elapsed() < WAITED_AT_MOST, "the forwarder lived on");
 
@@ -2919,6 +2949,7 @@ fn events_until(
             let done = wanted(&event);
 
             heard.push(event);
+
             if done {
                 break;
             }

@@ -1,0 +1,10 @@
+piped-play = enter / p  ניגון או השהיה    n  הרצועה הבאה     b  הרצועה הקודמת
+piped-seek = f [time]   קדימה 10 שנ׳      r [time]  אחורה 10 שנ׳   <time>  דילוג אל (90, 1:30, 2m)
+piped-volume = + [step]   חזק יותר ב-5%        - [step]  שקט יותר    s  ערבוב
+piped-repeat = l          מעבר בין מצבי חזרה       x  עצירה         q  יציאה        ?  העזרה הזו
+piped-sleep = z [spec]   טיימר שינה בעוד 30 דקות, או z <mins> / z 1h30m / z track / z queue / z off
+keyed-play = space / p  ניגון או השהיה    n  הרצועה הבאה     b  הרצועה הקודמת
+keyed-seek = f / →      קדימה 10 שנ׳      r / ←  אחורה 10 שנ׳      <time> enter  דילוג אל
+keyed-volume = + / ↑      חזק יותר ב-5%        - / ↓  שקט יותר       s  ערבוב
+keyed-repeat = l          מעבר בין מצבי חזרה       x  עצירה         q  יציאה        ?  המקשים האלה
+keyed-sleep = z          טיימר שינה בעוד 30 דקות     :  הקלדת כל שורה שהצורה הצינורית מקבלת — :f 45, :z track

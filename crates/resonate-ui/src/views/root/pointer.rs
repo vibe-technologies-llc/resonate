@@ -13,7 +13,7 @@ use crate::{
     serial::Serial,
     theme,
     views::{
-        browser::ArtistShows,
+        browser::{ArtistShows, DiscographyFilter},
         field::Composing,
         hint::Names,
         kit::EndsInAnEllipsis,
@@ -40,6 +40,7 @@ impl RootView {
         }
 
         let let_go = let_go | remotely_held;
+
         if let_go {
             cx.notify();
         }
@@ -58,6 +59,7 @@ impl RootView {
         library.artists().identity().hash(&mut stamp);
         library.tracks().identity().hash(&mut stamp);
         library.playlists().len().hash(&mut stamp);
+
         if self.pane.lands_where_it_was_left() {
             let offset = self
                 .scroll_of(self.pane, cx)
@@ -101,8 +103,8 @@ impl RootView {
 
     pub(super) fn hints_are_wanted(&self, cx: &App) -> bool {
         self.pointer_inside
-            && self.rails.grabbed.is_none()
-            && self.rails.held_band.is_none()
+            && !self.rails.read(cx).is_held()
+            && self.curve_grip.read(cx).held().is_none()
             && !self.something_stands_over_the_pane(cx)
             && !cx.has_active_drag()
     }
@@ -134,6 +136,7 @@ impl RootView {
                     if !phase.bubble() {
                         return;
                     }
+
                     pressed.update(cx, |this, cx| {
                         this.stop_typing(cx);
                     });
@@ -168,11 +171,15 @@ impl RootView {
         if self.pointer_inside == inside {
             return;
         }
+
         self.pointer_inside = inside;
+
         if !inside {
             self.lyrics.update(cx, |model, _| model.open_out(false));
-            self.rails.seek_pointed = None;
+            self.rails
+                .update(cx, |rails, _| rails.forget_the_seek_pointed());
         }
+
         cx.notify();
     }
 
@@ -261,13 +268,17 @@ impl RootView {
         if leaving.selection == selection && leaving.pane == Pane::Tracks {
             return;
         }
-        Self::keep_wayback(&mut self.came_from, leaving);
-        self.goes_forward.clear();
+
+        self.footsteps
+            .update(cx, |footsteps, _| footsteps.stepped_from(leaving));
 
         if matches!(selection, Selection::Artist(_)) {
             self.shows.artist = ArtistShows::default();
+            self.shows.discography = DiscographyFilter::default();
+            self.shows.artist_top_expanded = false;
             self.change_the_orders(cx, |orders| orders.ordering = None);
         }
+
         self.library
             .update(cx, |library, cx| library.select(selection, cx));
         self.set_pane(Pane::Tracks, cx);

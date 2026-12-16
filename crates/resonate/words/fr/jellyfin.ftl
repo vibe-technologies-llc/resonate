@@ -1,3 +1,3 @@
-forgotten = la session Jellyfin est oubliée; inscrivez-vous à nouveau avec la gelée résonate
-approve = approuvez { $code } dans une application Jellyfin que vous êtes connecté à (Paramètres, connexion rapide)
-signed-in = signée à Jellyfin comme { $name }; la session est tenue dans { $settings }
+forgotten = la session Jellyfin est oubliée ; reconnectez-vous avec resonate jellyfin
+approve = validez { $code } dans une application Jellyfin où vous êtes connecté (Paramètres, Quick Connect)
+signed-in = connecté à Jellyfin en tant que { $name } ; la session est conservée dans { $settings }

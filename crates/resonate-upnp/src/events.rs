@@ -125,6 +125,7 @@ pub(crate) fn subscribing(held: &[u8], method: Method, peer: IpAddr) -> Subscrib
         (Method::Subscribe, Some(sid)) => Subscribing::Renewed { sid, kept },
         (Method::Unsubscribe, Some(sid)) => Subscribing::Ended { sid },
         (Method::Unsubscribe, None) => Subscribing::Unmet,
+
         (Method::Subscribe, None) => {
             if nt != Some(EVENTED) {
                 return Subscribing::Unmet;
@@ -159,6 +160,7 @@ impl Subscription {
         }
         match self.told {
             None => self.answered,
+
             Some(told) => {
                 self.service == Service::ContentDirectory
                     && (told != revision || !self.containers.is_empty())
@@ -249,6 +251,7 @@ impl Subscribers {
                 subscription.until = now + kept;
                 Kept::Granted(kept)
             }
+
             _ => Kept::Unknown,
         }
     }
@@ -300,17 +303,21 @@ impl Subscribers {
         }
 
         let mut held = self.held.lock();
+
         for subscription in held
             .values_mut()
             .filter(|subscription| subscription.service == Service::ContentDirectory)
         {
             let containers = &mut subscription.containers;
+
             for (object, update) in changed {
                 match containers.iter().position(|(pending, _)| pending == object) {
                     Some(at) => containers[at].1 = *update,
+
                     None if containers.len() < CONTAINERS_PENDING_AT_MOST => {
                         containers.push((*object, *update));
                     }
+
                     None => {}
                 }
             }
@@ -350,6 +357,7 @@ impl Subscribers {
             held.remove(&telling.sid);
             return;
         }
+
         if let Some(subscription) = held.get_mut(&telling.sid) {
             subscription.seq = next_seq(telling.seq);
             subscription.telling = false;
@@ -377,6 +385,7 @@ pub(crate) fn property_set(
             }
             properties
         }
+
         Service::ConnectionManager => vec![
             ("SourceProtocolInfo", directory::source_protocols()),
             ("SinkProtocolInfo", String::new()),
@@ -395,6 +404,7 @@ pub(crate) fn property_set(
             escaped(&value)
         );
     }
+
     written.push_str(PROPERTY_SET_CLOSES);
     written
 }
@@ -427,10 +437,12 @@ pub(crate) fn tell(telling: &Telling, within: Duration) -> bool {
     );
     match told {
         Ok(answer) if (200..300).contains(&answer.status) => true,
+
         Ok(answer) => {
             tracing::debug!(status = answer.status, callback = %telling.callback, "a subscriber refused an event, so it is dropped");
             false
         }
+
         Err(error) => {
             tracing::debug!(%error, callback = %telling.callback, "a subscriber could not be told of a change, so it is dropped");
             false

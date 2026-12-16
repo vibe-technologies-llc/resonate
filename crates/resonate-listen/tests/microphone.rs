@@ -159,6 +159,7 @@ fn the_capture_aims_at(folder: &Path, source: &str) -> bool {
 
             return described.contains(&aimed) && !described.contains("stream.capture.sink");
         }
+
         thread::sleep(POLL_EVERY);
     }
     false
@@ -280,6 +281,7 @@ fn until(mut done: impl FnMut() -> bool) -> bool {
         if done() {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false

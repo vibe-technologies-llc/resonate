@@ -209,6 +209,7 @@ impl Offer {
                 (Some(order), Some(reading)) => {
                     Some(playlist::wanted_kept(playlist, order, reading).ok()?)
                 }
+
                 _ => None,
             };
             let query = if self.queried {

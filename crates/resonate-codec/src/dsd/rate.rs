@@ -16,6 +16,7 @@ impl DsdRate {
         if !hz.is_multiple_of(DOP_DECIMATION) {
             return None;
         }
+
         SampleRate::new(hz / DOP_DECIMATION).ok()?;
         NonZeroU32::new(hz).map(Self)
     }

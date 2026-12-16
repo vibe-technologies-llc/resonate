@@ -9,7 +9,9 @@ mod following;
 mod held;
 mod listed;
 mod listening;
+mod looking_for_new;
 mod lyrics;
+mod marks;
 mod passes;
 mod pictures;
 mod playlists;
@@ -45,7 +47,7 @@ use std::{
 
 use ahash::AHashMap;
 use parking_lot::{Condvar, Mutex};
-use resonate_codec::{Hinting, Sources, StandIn};
+use resonate_codec::{Hinting, MediaProvider, Sources, StandIn};
 use resonate_core::{AlbumId, Frames, Gate, MediaLocation, PlaylistId, Span, ZoneId};
 use resonate_vault::{Encoding, Kept as VaultKept, VaultFiles};
 use rusqlite::{
@@ -53,6 +55,11 @@ use rusqlite::{
     params, types::Value,
 };
 
+pub use self::{
+    marks::{Bookmark, BookmarkId, SyncedBookmark},
+    sized::{SizedAfter, SizedFile},
+    turns::{ReaderShare, Turn},
+};
 pub(crate) use self::{
     rows::{RawTrack, TrackToVault},
     searched::{
@@ -66,13 +73,10 @@ use self::{
     rows::{held_cover, rows},
     statements::{FILED_IN_ORDER, NOTE_WHERE_AN_OBJECT_WAS_DELIVERED_FROM},
 };
-pub use self::{
-    sized::{SizedAfter, SizedFile},
-    turns::{ReaderShare, Turn},
-};
 use crate::{
     Cancelling, CoverArt, Error, ListeningService, Measured, MusicFilters, PassKind, Playing,
     Result, SavedQuery, Spellings, StoreOp, Suggestion, Track, TrackQuery, Vault,
+    arriving::{Arrivals, ArrivingSongs},
     batched::placeholders,
     deleted::Trashes,
     filed::{AlbumToFile, DeliveryFolder},
@@ -117,6 +121,7 @@ pub(crate) struct Inner {
     vault: Option<Arc<Vault>>,
     playlists: AtomicU64,
     arrivals: AtomicU64,
+    marked: AtomicU64,
     last_written_elsewhere: AtomicI64,
     named: Arc<AtomicU64>,
     written: Arc<AtomicU64>,
@@ -142,6 +147,7 @@ pub(crate) struct Inner {
     refiltered: AtomicU64,
     listens_settle_after: Mutex<Duration>,
     foresight: Foresight,
+    arriving: Arc<Arrivals>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -355,6 +361,10 @@ impl Drop for Reader<'_> {
 }
 
 impl Inner {
+    pub(crate) const fn arriving(&self) -> &Arc<Arrivals> {
+        &self.arriving
+    }
+
     pub(crate) fn vault_root(&self) -> Option<&Path> {
         self.vault.as_deref().map(Vault::root)
     }
@@ -465,6 +475,14 @@ impl Inner {
         self.arrivals.load(Ordering::Acquire)
     }
 
+    pub(crate) fn bookmarks_changed(&self) {
+        self.marked.fetch_add(1, Ordering::AcqRel);
+    }
+
+    pub(crate) fn bookmarks_revision(&self) -> u64 {
+        self.marked.load(Ordering::Acquire)
+    }
+
     pub(crate) const fn steps(&self) -> &Mutex<Vec<Step>> {
         &self.steps
     }
@@ -488,6 +506,7 @@ impl Inner {
     fn counted_a_play(&self, playing: PlaylistId) -> bool {
         match playlist::played_now(self, playing) {
             Ok(()) => true,
+
             Err(error) => {
                 tracing::warn!(%error, %playing, "a playlist's last play was not recorded");
                 false
@@ -518,6 +537,7 @@ impl Inner {
                     connection: Some(connection),
                 });
             }
+
             if pool.open < READER_POOL {
                 pool.open += 1;
                 drop(pool);
@@ -527,12 +547,14 @@ impl Inner {
                         pool: self,
                         connection: Some(connection),
                     }),
+
                     Err(error) => {
                         self.readers.lock().open -= 1;
                         Err(error)
                     }
                 };
             }
+
             if self.freed.wait_until(&mut pool, deadline).timed_out()
                 && pool.parked.is_empty()
                 && pool.open >= READER_POOL
@@ -634,8 +656,10 @@ impl Inner {
                 if kept.by_query.len() >= MEASUREMENTS_KEPT_AT_MOST {
                     kept.by_query.clear();
                 }
+
                 kept.by_query.insert(key, measured);
             }
+
             None => {
                 *kept = Some(KeptMeasurements {
                     stamp,
@@ -688,6 +712,7 @@ impl Inner {
             Some(kept) => {
                 kept.by_playlist.insert((playlist, at_most), pictured);
             }
+
             None => {
                 *kept = Some(KeptPictures {
                     at,
@@ -751,7 +776,13 @@ impl Inner {
     }
 }
 
-const NAMED_TABLES: [&str; 4] = ["albums", "artists", "artist_genres", "track_credits"];
+const NAMED_TABLES: [&str; 5] = [
+    "albums",
+    "artists",
+    "artist_genres",
+    "track_credits",
+    "collaborations",
+];
 const NAMES_MOVED: &str = "names_moved";
 const PLANS_MOVED: &str = "plans_moved";
 
@@ -952,6 +983,7 @@ fn track_rows_moved_triggers(connection: &Connection) -> Result<String> {
             "CREATE TEMP TRIGGER track_row_{named} AFTER {event} ON main.tracks {rows_moved}"
         ));
     }
+
     sql.push_str(&format!(
         "CREATE TEMP TRIGGER track_row_moved {} {rows_moved}",
         moved_when(&listed)
@@ -1091,6 +1123,7 @@ impl Library {
         if before != filters {
             self.inner.refiltered.fetch_add(1, Ordering::AcqRel);
         }
+
         *self.inner.suggested.lock() = None;
         *self.inner.filed.lock() = None;
         *self.inner.measured.lock() = None;
@@ -1215,11 +1248,16 @@ impl Library {
     }
 
     pub fn sources(&self) -> Sources {
+        let arriving = Arc::new(ArrivingSongs(Arc::clone(self.arriving())));
+
         match self.vault() {
             Some(vault) => Sources::local()
                 .and(Arc::new(VaultFiles::over(vault)))
+                .and(arriving)
                 .standing_in(self.stand_in()),
-            None => Sources::local(),
+            None => Sources::local()
+                .and(Arc::clone(&arriving) as Arc<dyn MediaProvider>)
+                .standing_in(arriving),
         }
     }
 
@@ -1273,6 +1311,7 @@ impl Library {
                 vault,
                 playlists: AtomicU64::new(0),
                 arrivals: AtomicU64::new(0),
+                marked: AtomicU64::new(0),
                 last_written_elsewhere: AtomicI64::new(0),
                 named,
                 written,
@@ -1298,6 +1337,7 @@ impl Library {
                 refiltered: AtomicU64::new(0),
                 listens_settle_after: Mutex::new(synced::LISTEN_SETTLES_AFTER),
                 foresight: Foresight::default(),
+                arriving: Arc::default(),
             }),
         };
 
@@ -1313,6 +1353,10 @@ impl Library {
 
     pub(crate) fn foresight(&self) -> &Foresight {
         &self.inner.foresight
+    }
+
+    pub(crate) fn arriving(&self) -> &Arc<Arrivals> {
+        self.inner.arriving()
     }
 
     pub(crate) fn shared(&self) -> Self {
@@ -1508,6 +1552,7 @@ fn paged_under_roots(select: &str, roots: usize, after: bool) -> String {
     if roots > 0 {
         clauses.push(format!("roots.path IN ({})", vec!["?"; roots].join(", ")));
     }
+
     if after {
         clauses.push("tracks.path > ?".to_owned());
     }

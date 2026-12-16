@@ -6,3 +6,4 @@ refused = its tags could not be written
 unconfirmed = what was written did not read back
 sheet-changed = its cue sheet changed since the scan read it
 no-lyrics-kept = no fetched lyrics are kept for it
+nothing-measured = no tempo or key has been measured for it

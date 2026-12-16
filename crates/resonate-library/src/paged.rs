@@ -42,6 +42,7 @@ impl Paging {
                     self.at_most = self.at_most.saturating_mul(2);
                     continue;
                 }
+
                 page.truncate(whole);
             }
 
@@ -82,6 +83,7 @@ mod tests {
     #[test]
     fn every_row_is_handed_out_once_and_no_file_is_split_across_two_pages() {
         let held = catalog();
+
         for rows_a_page in 1..=held.len() + 2 {
             let mut paging = Paging::by(rows_a_page);
             let mut seen = Vec::new();
@@ -98,6 +100,7 @@ mod tests {
                 if let (Some(before), Some(first)) = (seen.last(), page.first()) {
                     assert_ne!(before, first, "a file was split across two pages");
                 }
+
                 seen.extend(page);
             }
 

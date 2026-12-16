@@ -99,6 +99,7 @@ impl Blank {
 
                 read[into..to].copy_from_slice(&bytes[first..last]);
             }
+
             Self::Zeros(_) => read[into..to].fill(0),
         }
     }
@@ -133,9 +134,11 @@ fn boxes<S: Read + Seek + ?Sized>(
 
     while at + BOX_HEADER_BYTES <= within.end {
         *walked += 1;
+
         if *walked > BOXES_WALKED_AT_MOST {
             return Err(Unwalked::TooManyElements);
         }
+
         stream
             .seek(SeekFrom::Start(at))
             .map_err(|_| Unwalked::Unreadable)?;
@@ -150,6 +153,7 @@ fn boxes<S: Read + Seek + ?Sized>(
         let kind: [u8; 4] = [header[4], header[5], header[6], header[7]];
         let (size, header_bytes) = match declared {
             TO_THE_END => (within.end - at, BOX_HEADER_BYTES),
+
             LARGE => {
                 let mut large = [0_u8; 8];
 
@@ -158,12 +162,14 @@ fn boxes<S: Read + Seek + ?Sized>(
                     .map_err(|_| Unwalked::Unreadable)?;
                 (u64::from_be_bytes(large), LARGE_BOX_HEADER_BYTES)
             }
+
             declared => (u64::from(declared), BOX_HEADER_BYTES),
         };
 
         if size < header_bytes {
             return Err(Unwalked::Misformed);
         }
+
         if at.checked_add(size).is_none_or(|past| past > within.end) {
             return Err(Unwalked::RunsPast);
         }
@@ -173,17 +179,21 @@ fn boxes<S: Read + Seek + ?Sized>(
         match (inside, &kind) {
             (Within::TheFile, MOVIE) => boxes(stream, body, Within::TheMovie, blanks, walked)?,
             (Within::TheMovie, TRACK) => boxes(stream, body, Within::ATrack, blanks, walked)?,
+
             (_, USER_DATA | METADATA) => {
                 blanks.push(Blank::Bytes {
                     at: at + KIND_AT,
                     bytes: FREE.to_vec(),
                 });
+
                 if !body.is_empty() {
                     blanks.push(Blank::Zeros(body));
                 }
             }
+
             _ => {}
         }
+
         at += size;
     }
     Ok(())
@@ -240,9 +250,11 @@ pub(crate) fn blanked_segment<S: Read + Seek + ?Sized>(stream: &mut S) -> Walked
 impl<S: Read + Seek + ?Sized> Segments<'_, S> {
     fn element_at(&mut self, at: u64) -> Result<Option<Element>, Unwalked> {
         self.walked += 1;
+
         if self.walked > ELEMENTS_WALKED_AT_MOST {
             return Err(Unwalked::TooManyElements);
         }
+
         self.stream
             .seek(SeekFrom::Start(at))
             .map_err(|_| Unwalked::Unreadable)?;
@@ -275,9 +287,11 @@ impl<S: Read + Seek + ?Sized> Segments<'_, S> {
             let past = match element.size {
                 Some(size) => match element.body.checked_add(size) {
                     Some(past) if past <= ends => past,
+
                     Some(_) if ends == self.end && !BLANKED_WITHIN.contains(&element.id) => {
                         return Ok(self.end);
                     }
+
                     _ => return Err(Unwalked::RunsPast),
                 },
                 None => self.unsized_ends(element.body, ends)?,
@@ -320,6 +334,7 @@ impl<S: Read + Seek + ?Sized> Segments<'_, S> {
             self.voided_within(element.body..past, TITLE)?;
         } else if element.id == TRACKS {
             let mut at = element.body;
+
             while at < past {
                 let entry = self.element_at(at)?.ok_or(Unwalked::RunsPast)?;
                 let entry_past = sized_past(entry, past)?;
@@ -327,6 +342,7 @@ impl<S: Read + Seek + ?Sized> Segments<'_, S> {
                 if entry.id == TRACK_ENTRY {
                     self.voided_within(entry.body..entry_past, TRACK_NAME)?;
                 }
+
                 at = entry_past;
             }
         }
@@ -345,6 +361,7 @@ impl<S: Read + Seek + ?Sized> Segments<'_, S> {
 
                 self.blanks.extend(voided);
             }
+
             at = past;
         }
         Ok(())
@@ -401,6 +418,7 @@ fn element<S: Read + ?Sized>(stream: &mut S) -> Result<Option<(u32, Option<u64>)
         if !read_one(stream, &mut first)? {
             return Ok(None);
         }
+
         id = (id << 8) | u32::from(first[0]);
     }
 
@@ -422,6 +440,7 @@ fn element<S: Read + ?Sized>(stream: &mut S) -> Result<Option<(u32, Option<u64>)
         if !read_one(stream, &mut first)? {
             return Ok(None);
         }
+
         size = (size << 8) | u64::from(first[0]);
         unknown &= first[0] == 0xff;
     }
@@ -458,6 +477,7 @@ impl<R: Read> Read for Blanked<R> {
         for blank in &self.blanks {
             blank.lay_over(held, self.at);
         }
+
         self.at += read as u64;
         Ok(read)
     }

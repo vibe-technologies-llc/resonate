@@ -20,6 +20,7 @@ fn watch_the_connection() {
 
 fn shut_while_metered(gate: &Gate, shut: bool) {
     gate.shut_while_metered(shut);
+
     if shut {
         watch_the_connection();
     }

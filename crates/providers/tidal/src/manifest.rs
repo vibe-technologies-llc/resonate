@@ -110,6 +110,7 @@ fn bts(bytes: &[u8]) -> Result<Manifest, Unread> {
     {
         return Ok(Manifest::Withheld(Withheld::Encrypted));
     }
+
     if !is_flac(&bts.codecs) {
         return Ok(Manifest::Withheld(Withheld::Lossy));
     }
@@ -123,12 +124,15 @@ fn bts(bytes: &[u8]) -> Result<Manifest, Unread> {
     if bts.urls.is_empty() {
         return Err(Unread::NoMedia);
     }
+
     if bts.urls.len() as u64 > SEGMENTS_AT_MOST {
         return Err(Unread::TooManySegments);
     }
+
     if bts.urls.iter().any(|url| url.len() > URL_BYTES_AT_MOST) {
         return Err(Unread::UrlTooLong);
     }
+
     distinct(&bts.urls)?;
     Ok(Manifest::Media(Media {
         container,
@@ -216,10 +220,13 @@ fn filled(template: &str, named: &Named<'_>) -> Result<String, Unread> {
 
                 written.push_str(&format!("{value:0>width$}"));
             }
+
             None => written.push_str(&rest[at..at + end + 2]),
         }
+
         rest = &after[end + 1..];
     }
+
     written.push_str(rest);
     Ok(written)
 }
@@ -235,6 +242,7 @@ fn segment_url(
     if url.len() > URL_BYTES_AT_MOST {
         return Err(Unread::UrlTooLong);
     }
+
     if !hosts.holds(&url) {
         return Err(Unread::OffItsHosts);
     }
@@ -256,6 +264,7 @@ fn resolved(base: Option<&str>, url: String) -> Result<String, Unread> {
     if let Some(elsewhere) = url.strip_prefix("//") {
         return Ok(format!("{scheme}://{elsewhere}"));
     }
+
     if url.starts_with('/') {
         return Ok(format!("{scheme}://{authority}{url}"));
     }
@@ -363,11 +372,13 @@ fn dash(bytes: &[u8], hosts: &MediaHosts) -> Result<Manifest, Unread> {
             .checked_mul(count)
             .and_then(|lasted| ticks.checked_add(lasted))
             .ok_or(Unread::TooManySegments)?;
+
         for _ in 0..count {
             starts.push(at);
             at = at.checked_add(lasting).ok_or(Unread::TooManySegments)?;
         }
     }
+
     if segments == 0 {
         return Err(Unread::NoMedia);
     }
@@ -378,6 +389,7 @@ fn dash(bytes: &[u8], hosts: &MediaHosts) -> Result<Manifest, Unread> {
     start
         .checked_add(segments)
         .ok_or(Unread::NumberedPastTheEnd)?;
+
     for (number, time) in (start..).zip(starts) {
         urls.push(segment_url(
             base.as_deref(),

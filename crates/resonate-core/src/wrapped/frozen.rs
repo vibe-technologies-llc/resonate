@@ -89,12 +89,14 @@ impl Writing {
                 self.byte(1);
                 write(self, held);
             }
+
             None => self.byte(0),
         }
     }
 
     fn ranked(&mut self, ranked: &[Ranked]) {
         self.medium(u32::try_from(ranked.len()).unwrap_or(u32::MAX));
+
         for one in ranked {
             self.text(&one.name);
             self.maybe(one.by.as_ref(), |this, by| this.text(by));
@@ -233,6 +235,7 @@ impl YearReview {
         {
             writing.lasting(*span);
         }
+
         writing.medium(self.rhythm.days_heard);
         writing.maybe(self.rhythm.busiest_day.as_ref(), |this, day| {
             this.date(day.date);
@@ -374,9 +377,11 @@ mod tests {
         for (at, span) in rhythm.months.iter_mut().enumerate() {
             *span = Duration::from_secs(at as u64 * 3_600 + 1);
         }
+
         for (at, span) in rhythm.hours.iter_mut().enumerate() {
             *span = Duration::from_millis(at as u64 * 90_001);
         }
+
         for (at, span) in rhythm.weekdays.iter_mut().enumerate() {
             *span = Duration::from_secs(at as u64 * 777);
         }

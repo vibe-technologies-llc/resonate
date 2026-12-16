@@ -48,9 +48,11 @@ pub(crate) fn bare(
 
     let found = match container {
         Container::Flac => bare_flac(stream),
+
         Container::Mpeg | Container::Adts | Container::WavPack | Container::MonkeysAudio => {
             untagged_frames(stream)
         }
+
         Container::Dsf => bare_dsf(stream),
         Container::Ogg => ogg::bare(stream).map(|bared| Bare {
             head: bared.head,
@@ -114,6 +116,7 @@ fn blanked(
     let blanks = match walked {
         Ok(blanks) if blanks.is_empty() => return None,
         Ok(blanks) => blanks,
+
         Err(unwalked) => {
             tracing::debug!(
                 ?unwalked,
@@ -140,6 +143,7 @@ fn bare_flac(stream: &mut Box<dyn MediaStream>) -> Option<Bare> {
     let mut magic = [0_u8; FLAC_MAGIC.len()];
 
     stream.read_exact(&mut magic).ok()?;
+
     if magic != FLAC_MAGIC {
         return None;
     }
@@ -157,6 +161,7 @@ fn bare_flac(stream: &mut Box<dyn MediaStream>) -> Option<Bare> {
         let length = u32::from_be_bytes([0, header[1], header[2], header[3]]);
 
         walked += u64::from(length);
+
         if walked > MOST_METADATA_BYTES {
             return None;
         }
@@ -222,6 +227,7 @@ fn untagged_frames(stream: &mut Box<dyn MediaStream>) -> Option<Bare> {
     if from == 0 && until == length {
         return None;
     }
+
     if until <= from {
         return None;
     }
@@ -315,6 +321,7 @@ mod tests {
         let mut rest = Vec::new();
 
         stream.read_to_end(&mut rest).expect("the rest");
+
         if let Some(until) = bare.as_ref().and_then(|bare| bare.until) {
             let at = stream.stream_position().expect("a position") - rest.len() as u64;
 
@@ -337,6 +344,7 @@ mod tests {
         tag.push(flags);
         tag.extend_from_slice(&syncsafe);
         tag.extend_from_slice(payload);
+
         if footer {
             tag.extend_from_slice(b"3DI\x04\x00");
             tag.push(flags);
@@ -369,6 +377,7 @@ mod tests {
         if header {
             tag.extend(framing(APE_MAGIC.to_vec()));
         }
+
         tag.extend_from_slice(items);
         tag.extend(framing(APE_MAGIC.to_vec()));
         tag

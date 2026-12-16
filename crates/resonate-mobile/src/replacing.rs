@@ -73,6 +73,7 @@ impl MobilePlayer {
                     version: SongVersion::Held { id: copy.id },
                 }),
                 None if is_lossless(&song) || pending => None,
+
                 None => {
                     let words = TheSong::words(&song.title, artist_of(&song));
                     let heard = TheSong::new(heard_of(&song));
@@ -137,14 +138,17 @@ impl MobilePlayer {
                             self.catalog.keep_a_variant(song.id, id)?;
                             kept.chosen += 1;
                         }
+
                         false => kept.passed_over += 1,
                     }
                 }
+
                 SongVersion::Served { uri } => match self.served_version_wanted(&song, &uri) {
                     Ok(wanted) => {
                         self.catalog.want_a_version(song.id, &wanted)?;
                         kept.downloading.push(wanted);
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, "a higher quality version could not be wanted");
                         kept.passed_over += 1;
@@ -177,10 +181,12 @@ impl MobilePlayer {
                 && !above.iter().any(|kept| kept.id == copy.id)
                 && (sharing_ids.contains(&copy.id) || heard.names(heard_of(&copy)))
                 && quality_of(&copy).is_above(held);
+
             if fits {
                 above.push(copy);
             }
         }
+
         above.sort_by_key(|copy| quality_of(copy).best_first());
         Ok(above.into_iter().next())
     }
@@ -624,9 +630,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for laid in &MIGRATIONS[..step] {
             connection.execute_batch(laid).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec)

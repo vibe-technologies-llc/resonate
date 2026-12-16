@@ -30,7 +30,6 @@ use resonate_engine::{Command, EngineConfig, Event, NodeName, Player, QueueItem}
 use resonate_upnp::{Beside, FirstSearch, Neighbours, Network, Searching as UpnpSearching};
 use rustls::{
     ServerConfig, ServerConnection, StreamOwned,
-    crypto::ring,
     pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
 };
 use serde_json::{Value, json};
@@ -260,6 +259,7 @@ impl Fake {
 
     fn until(&self, what: &str, done: impl Fn(&Heard) -> bool) {
         let since = Instant::now();
+
         while !done(&self.heard.lock()) {
             assert!(
                 since.elapsed() < WAITED_AT_MOST,
@@ -279,7 +279,7 @@ fn tls_config() -> Arc<ServerConfig> {
         certified.signing_key.serialize_der(),
     ));
     Arc::new(
-        ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        ServerConfig::builder_with_provider(Arc::new(ring_provider()))
             .with_safe_default_protocol_versions()
             .expect("TLS versions")
             .with_no_client_auth()
@@ -299,6 +299,7 @@ fn framed(source: &str, destination: &str, namespace: &str, payload: &str) -> Ve
         (0x32, payload),
     ] {
         body.push(key);
+
         if key == 0x28 {
             body.push(0);
             continue;
@@ -310,6 +311,7 @@ fn framed(source: &str, destination: &str, namespace: &str, payload: &str) -> Ve
             body.push((length & 0x7F) as u8 | 0x80);
             length >>= 7;
         }
+
         body.push(length as u8);
         body.extend_from_slice(text.as_bytes());
     }
@@ -328,9 +330,11 @@ fn varint(body: &[u8], at: &mut usize) -> u64 {
 
         *at += 1;
         value |= u64::from(byte & 0x7F) << shift;
+
         if byte & 0x80 == 0 {
             return value;
         }
+
         shift += 7;
     }
 }
@@ -400,13 +404,16 @@ fn answered(stream: TcpStream, config: Arc<ServerConfig>, heard: &Arc<Mutex<Hear
             pinged = true;
 
             let ping = framed("receiver-0", "sender-0", HEARTBEAT, r#"{"type":"PING"}"#);
+
             if tls.write_all(&ping).and_then(|()| tls.flush()).is_err() {
                 return;
             }
         }
+
         match tls.read(&mut buffer) {
             Ok(0) => return,
             Ok(read) => held.extend_from_slice(&buffer[..read]),
+
             Err(error)
                 if matches!(
                     error.kind(),
@@ -415,8 +422,10 @@ fn answered(stream: TcpStream, config: Arc<ServerConfig>, heard: &Arc<Mutex<Hear
             {
                 continue;
             }
+
             Err(_) => return,
         }
+
         while held.len() >= 4 {
             let length = u32::from_be_bytes([held[0], held[1], held[2], held[3]]) as usize;
 
@@ -429,6 +438,7 @@ fn answered(stream: TcpStream, config: Arc<ServerConfig>, heard: &Arc<Mutex<Hear
             held.drain(..4 + length);
 
             let replies = replied(&received, heard);
+
             for (namespace, reply) in replies {
                 let reply = framed(
                     &received.destination,
@@ -436,6 +446,7 @@ fn answered(stream: TcpStream, config: Arc<ServerConfig>, heard: &Arc<Mutex<Hear
                     namespace,
                     &reply.to_string(),
                 );
+
                 if tls.write_all(&reply).and_then(|()| tls.flush()).is_err() {
                     return;
                 }
@@ -450,13 +461,16 @@ fn replied(received: &Received, heard: &Arc<Mutex<Heard>>) -> Vec<(&'static str,
     let request = said["requestId"].clone();
     let namespace = match received.namespace.as_str() {
         CONNECTION => CONNECTION,
+
         HEARTBEAT => {
             if kind == "PING" {
                 return vec![(HEARTBEAT, json!({"type": "PONG"}))];
             }
+
             heard.lock().pongs += 1;
             return Vec::new();
         }
+
         RECEIVER => RECEIVER,
         MEDIA => MEDIA,
         other => panic!("a message on {other}"),
@@ -472,21 +486,25 @@ fn replied(received: &Received, heard: &Arc<Mutex<Heard>>) -> Vec<(&'static str,
     match (namespace, kind.as_str()) {
         (CONNECTION, _) => Vec::new(),
         (RECEIVER, "GET_STATUS") => vec![(RECEIVER, heard_now.receiver_status(&request))],
+
         (RECEIVER, "LAUNCH") => {
             assert_eq!(said["appId"], MEDIA_RECEIVER);
 
             heard_now.launched = true;
             vec![(RECEIVER, heard_now.receiver_status(&request))]
         }
+
         (RECEIVER, "SET_VOLUME") => {
             if let Some(level) = said["volume"]["level"].as_f64() {
                 heard_now.level = level;
             }
+
             if let Some(muted) = said["volume"]["muted"].as_bool() {
                 heard_now.muted = muted;
             }
             vec![(RECEIVER, heard_now.receiver_status(&request))]
         }
+
         (MEDIA, "LOAD") => {
             assert_eq!(received.destination, TRANSPORT);
 
@@ -517,6 +535,7 @@ fn replied(received: &Received, heard: &Arc<Mutex<Heard>>) -> Vec<(&'static str,
             let status = heard.lock().media_status(&request);
             vec![(MEDIA, status)]
         }
+
         (MEDIA, "PLAY" | "PAUSE" | "STOP" | "GET_STATUS") => {
             let session = said["mediaSessionId"].as_u64();
             let ours = heard_now
@@ -530,28 +549,33 @@ fn replied(received: &Received, heard: &Arc<Mutex<Heard>>) -> Vec<(&'static str,
                     json!({"type": "INVALID_REQUEST", "requestId": request, "reason": "INVALID_MEDIA_SESSION_ID"}),
                 )];
             }
+
             if let Some(playing) = heard_now.playing.as_mut() {
                 match kind.as_str() {
                     "PLAY" if playing.since.is_none() && playing.idle.is_none() => {
                         playing.since = Some(Instant::now());
                         playing.state = "PLAYING";
                     }
+
                     "PAUSE" if playing.since.is_some() => {
                         playing.banked = playing.heard();
                         playing.since = None;
                         playing.state = "PAUSED";
                     }
+
                     "STOP" => {
                         playing.banked = playing.heard();
                         playing.since = None;
                         playing.state = "IDLE";
                         playing.idle = Some("CANCELLED");
                     }
+
                     _ => {}
                 }
             }
             vec![(MEDIA, heard_now.media_status(&request))]
         }
+
         (_, other) => panic!("asked {other} on {namespace}"),
     }
 }
@@ -582,20 +606,26 @@ fn fetch(heard: &Arc<Mutex<Heard>>, offered: String) {
             if heard.fetching.as_ref() != Some(&offered) {
                 return;
             }
+
             if heard.cannot_decode() {
                 heard.fetching = None;
+
                 if let Some(playing) = heard.playing.as_mut() {
                     playing.since = None;
                     playing.state = "IDLE";
                     playing.idle = Some("ERROR");
                 }
+
                 return;
             }
+
             if head_ended {
                 heard.fetched.extend_from_slice(&buffer[..read]);
                 continue;
             }
+
             held.extend_from_slice(&buffer[..read]);
+
             if let Some(at) = held.windows(4).position(|window| window == b"\r\n\r\n") {
                 let head = String::from_utf8_lossy(&held[..at]).into_owned();
 
@@ -608,6 +638,7 @@ fn fetch(heard: &Arc<Mutex<Heard>>, offered: String) {
         }
 
         let mut heard = heard.lock();
+
         if heard.fetching.as_ref() == Some(&offered) {
             heard.fetch_ended = true;
         }
@@ -837,9 +868,11 @@ fn finished(player: &Player) {
     loop {
         match player.events().recv_timeout(LOOKS_EVERY) {
             Ok(Event::QueueFinished) => return,
+
             Ok(Event::Failed { error, .. } | Event::Waiting { error, .. }) => {
                 panic!("the song did not play: {error}")
             }
+
             Ok(_) | Err(_) => {}
         }
 
@@ -1421,6 +1454,7 @@ fn multicast_answers(daemon: &ServiceDaemon) -> bool {
 
                 return true;
             }
+
             Ok(_) => {}
             Err(_) => break,
         }
@@ -1461,6 +1495,7 @@ fn a_receiver_advertised_over_mdns_is_found_and_gone_once_withdrawn() {
     let fullname = record.get_fullname().to_owned();
 
     advertiser.register(record).expect("advertises");
+
     if !multicast_answers(&advertiser) {
         passed_over("no multicast answers here");
 
@@ -1648,6 +1683,7 @@ fn named_given(fake: &Fake) -> Given {
 
 fn waited_for_receivers(casting: &Casting, count: usize) {
     let since = Instant::now();
+
     while casting.sinks().len() != count {
         assert!(
             since.elapsed() < WAITED_AT_MOST,
@@ -1927,6 +1963,7 @@ fn learning_what_a_receiver_plays_offers_exactly_what_played_and_it_is_then_sent
             "{spec} was learnt and is not offered"
         );
     }
+
     {
         let heard = fake.heard.lock();
 
@@ -2062,4 +2099,9 @@ fn a_receiver_a_stream_holds_is_not_tried_and_teaching_what_was_learnt_offers_it
 
     assert_eq!(changes.try_recv(), Ok(SinkChange::Reformatted(sink.id)));
     assert!(!the_receiver(&casting).supports(surround(ChannelLayout::Surround51)));
+}
+
+#[expect(deprecated)]
+fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }

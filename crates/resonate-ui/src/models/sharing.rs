@@ -52,6 +52,7 @@ impl LibraryModel {
                         clipboard::copy(link, cx);
                         Notice::Done(words::models::public_0x0_file_link_is_on_the().to_owned())
                     }
+
                     Ok(None) => Notice::Noted(
                         words::models::only_whole_local_files_can_be_uploaded().to_owned(),
                     ),
@@ -85,6 +86,7 @@ impl LibraryModel {
                                     Some(reference) => {
                                         shared.streamed_where_asked(reference.as_ref())
                                     }
+
                                     None => shared,
                                 })
                             })
@@ -99,6 +101,7 @@ impl LibraryModel {
                 if let Some(link) = link {
                     clipboard::copy(link, cx);
                 }
+
                 toast::tell(notice, cx);
                 cx.notify();
             });

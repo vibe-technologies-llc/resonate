@@ -36,6 +36,7 @@ impl Claim {
         if *standing == Standing::Answered {
             return false;
         }
+
         *standing = Standing::Abandoned;
         true
     }
@@ -141,8 +142,10 @@ impl Routing {
             if held.device == offered.device && held.bit_perfect == offered.bit_perfect {
                 return false;
             }
+
             *held = offered;
         }
+
         *self.probed_for.lock() = None;
         self.announced();
         true
@@ -154,6 +157,7 @@ impl Routing {
 
         if follows {
             let mut probed_for = self.probed_for.lock();
+
             if *probed_for != Some(requested) {
                 let exclusive = probe(requested);
 
@@ -192,6 +196,7 @@ impl Routing {
         if *standing == Standing::Abandoned {
             return None;
         }
+
         self.opened_on(device);
 
         let which = self.opened(stream);
@@ -219,6 +224,7 @@ impl Routing {
             }
             current
         };
+
         if was_current {
             self.mix_freely();
         }
@@ -255,6 +261,7 @@ impl Routing {
             device,
             held_by: claim.ticket,
         });
+
         if let Some(before) = before.filter(|before| !preferred || before.device != device) {
             answered(Callback::MixFreely, || mixer.mix_freely(before.device));
         }
@@ -283,6 +290,7 @@ impl Routing {
         *held = None;
 
         let mixer = self.mixer.lock().clone();
+
         if let Some(mixer) = mixer {
             answered(Callback::MixFreely, || mixer.mix_freely(preference.device));
         }

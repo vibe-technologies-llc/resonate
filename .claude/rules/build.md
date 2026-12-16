@@ -6,9 +6,15 @@ paths:
   - "Cargo.toml"
   - "crates/*/benches/**"
   - "dsp-lab/**"
+  - "crates/resonate-ui-lab/Cargo.toml"
   - "docs/RESAMPLING.md"
   - "docs/DSP.md"
   - "crates/xtask/**"
+  - "android/build-native.py"
+  - "ios/build-native.py"
+  - "ios/install.py"
+  - "ios/building.py"
+  - ".claude/settings.json"
 ---
 
 # Build, CI and fuzzing
@@ -17,8 +23,8 @@ paths:
 ## The check runner
 
 **`cargo xtask` runs the checks the way CI runs them**, so the lines are written once
-(`crates/xtask`, a workspace member reaching no workspace crate and only `thiserror` outside it,
-run through the `xtask` alias in `.cargo/config.toml`). `plan.rs` holds every line: `lint` is the
+(`crates/xtask`, a workspace member reaching no workspace crate and only `thiserror` and `fs4` (the
+sweep's free space) outside it, run through the `xtask` alias in `.cargo/config.toml`). `plan.rs` holds every line: `lint` is the
 default-feature workspace, that same line again with `--cfg fuzzing` in a target directory of its own
 (`target/fuzzing`, `FUZZING_CFG`; on Linux only, so the crates' `fuzzing` modules that
 `cargo +nightly fuzz build` compiles are linted as it compiles them and the main build cache is not
@@ -28,7 +34,10 @@ added there, and `SYNC` alone without its default features, the crate as `resona
 (every other line unifies `device` back on through the binary, `resonate-driven` or a
 dev-dependency, `sync.md`); off desktop Linux (a `--target` that is not one, or a Windows or Mac host) `OFF_LINUX`
 is left out, as CI's Windows and macOS jobs leave it. `test` is `cargo nextest run --workspace`,
-wrapped in `dbus-run-session` on Linux where it is on the path; `audit` is `cargo audit` over
+wrapped in `dbus-run-session` on Linux where it is on the path; `unified` (`unified.rs`,
+`plan::unified`) derives every direct external dependency feature the full workspace resolve turns
+on over the headless resolve and runs the affected headless packages' tests with those features on,
+without building `resonate-ui` (*One resolve or the other*, below); `audit` is `cargo audit` over
 `Cargo.lock`; `check` is `fmt --check`, `audit`, `lint` and `test`; `android` and `ios` call the phones' own steps. CI's four clippy jobs run `cargo xtask
 lint --locked --verbose` (the arm64 one with `--target aarch64-pc-windows-msvc`). **The DSP lab is
 in the gate on Linux**: `lint` ends with `clippy --manifest-path dsp-lab/Cargo.toml --all-targets
@@ -39,6 +48,14 @@ passed on that matches nothing there is no failure), so a change breaking the la
 `resonate-dsp-lab` (`DSP_LAB`): a file under `dsp-lab/` selects it, and so does a change to
 `resonate-dsp` or `resonate-engine` or anything depending on them. Off Linux (a `--target` that is not desktop
 Linux, a Windows or Mac host) it is left out.
+**The UI lab is in the gate on Linux too**: `lint` ends with `clippy --package resonate-ui-lab
+--all-targets --features window` and `test` with `nextest run --package resonate-ui-lab --features window
+--no-tests pass` (`UI_LAB`, `UI_LAB_FEATURES`), since a plain `--workspace` line resolves the member
+with no edge and builds nothing of it (*The UI lab*, below). Unlike the DSP lab it is a member, so a
+file under `crates/resonate-ui-lab` selects it as one, and `UI_LAB_NEEDS` (`resonate-ui` and
+`resonate-lab`, the two edges `cargo tree` does not show without the feature) adds it whenever either is
+in the selection, `resonate-ui`'s dependents included. Every other line drops it from its packages, and off Linux
+it is left out as the DSP lab is.
 
 - **`--changed`** (`changed.rs`) takes the files differing from the merge base with `origin/master`
   (`--since <rev>`), the working tree and untracked files included, gives each to the member whose
@@ -49,7 +66,8 @@ Linux, a Windows or Mac host) it is left out.
   the crates whose tests read it**: `READINGS` is a table of path prefix to readers, the longest
   prefix naming a file deciding (`packaging` is `resonate`, `resonate-cli`, `resonate-server` and
   `resonate-ui`; `.github` is `resonate`; `fuzz/seeds/<name>` the one crate replaying that folder;
-  `.claude/rules` and `ios/Resonate/Info.plist` the phones' boundary; `docs` and the root's prose
+  `.claude/rules`, `ios/Resonate/Info.plist` and the lab scenes Android's JVM tests read
+  (`android/app/src/test/resources/lab`, which `resonate-mobile`'s `lab::` writes and compares) the phones' boundary; `docs` and the root's prose
   nobody), and a file no prefix names is every package, so a new top-level folder is slow, never
   skipped. The table rots only if a test reads a path it does not name, so two tests hold it:
   `every_file_the_repository_tracks_is_placed_by_an_owner_a_reader_or_a_wide_rule` and
@@ -66,7 +84,7 @@ Linux, a Windows or Mac host) it is left out.
   crate fails like a vulnerability does, and **each known advisory is ignored by its RUSTSEC id,
   never by crate**, so a second advisory against the same crate still fails: the nine `heapless` 0.8
   advisories under `flacenc` (0.5.1, the latest, still takes `heapless` 0.8), and `paste`,
-  `basic-toml`, `chrono`, `ttf-parser`, zbus_names, zvariant and zvariant_derive under
+  `basic-toml`, `ttf-parser`, zbus_names, zvariant and zvariant_derive under
   gpui's and the build's trees. An id leaves the list when its crate leaves the lock. The tool is a
   requirement like nextest (`cargo install cargo-audit --locked`; `Error::NoCargoAudit` says so
   before any step runs), and the database is fetched on every run, so the step fails offline
@@ -79,6 +97,97 @@ Linux, a Windows or Mac host) it is left out.
   nextest its summary line. `--verbose` streams instead; `--keep-going` runs every step though one
   fails. It speaks to whoever runs the checks, so its words are English literals, as an error's
   `Display` and a log line are (`language.md`).
+
+## The build folders
+
+**`cargo xtask sweep` keeps the build folders from only growing** (`sweep.rs` and `sweep/`): cargo
+keeps every artifact a changed feature set, `RUSTFLAGS` or dependency bump fingerprints anew and
+nothing evicts one, so rapid work on the phones filled the disk. It reads cargo-sweep's rule and is
+written here, since xtask reaches nothing but `thiserror` and `fs4`.
+
+- **The folders are every checkout's** (`folders::checkouts`: the workspace root, then each entry of
+  `git worktree list --porcelain` but a bare one and one gone from disk, so an agent's worktree and
+  its copy of `target` are swept from any checkout): `target`, `target/fuzzing` (a target directory
+  of its own, told by its `CACHEDIR.TAG`, so `target` neither measures nor sweeps it), `fuzz/target`
+  and `dsp-lab/target` (the detached workspaces' own, `cargo +nightly fuzz build` putting its
+  profiles under a triple folder, which `profiles_of` finds), `android/.cargo-target`,
+  `ios/.cargo-target`, Gradle's `build` and `.cxx` in `android` and in each
+  module beside a `build.gradle.kts`, `ios/.build`, `ios/xtool` and the IPAs in `ios/`. Each kind
+  has a budget (`Kind::budget`, `--budget <folder>=<size>`): `target` 48 GiB, since a worktree's warm
+  copy is about 28 GiB and the main checkout's passed 39 in a day of merging and checking, and a
+  budget under a day's working set would only evict what the next check builds again (at a budget
+  of nothing, a warm 28 GiB keeps 5.5 as the newest of each output: one build of a package serves
+  several lint lines and test builds, each its own unit of one group, so eviction is in practice
+  oldest-first, the newest of each group its last line); `fuzzing` 8 GiB (clippy alone, about 4); `fuzz-target`
+  16 GiB and `dsp-lab-target` 4 GiB, which are reasoned from what each build holds and not yet measured (`cargo xtask
+  sweep --dry-run` after a fuzz build or a lab release is the check): `fuzz/target` is nightly
+  release builds with the sanitizer and coverage instrumentation, `debug = 1`, of 43 binaries over
+  one dependency graph of the library crates, so its warm tree is a few GiB of dependencies and some
+  hundred MiB of linked binaries, and 16 GiB is a nightly or `RUSTFLAGS` bump kept beside the
+  last; `dsp-lab/target` held 713 MB after one clippy, and its dev profile (optimised
+  dependencies), release (`codegen-units = 1`, thin LTO) and libsoxr's C build are each a
+  generation of about that size, so 4 GiB keeps two; `android-target` 20 GiB
+  (two ABIs in two profiles and the host's binding tool); `ios-target` 16 GiB (one triple, the
+  binding tool in release and the host fallback); `gradle` 4 GiB, `cxx` 1 GiB, `swift-build` 8 GiB,
+  `xtool` 2 GiB, `ipa` 512 MiB.
+- **A target directory cargo is told to use elsewhere is swept too** (`outside.rs`): one kind,
+  `outside-target`, 96 GiB, twice `target` since it stands for the main checkout's and every
+  worktree's that share it. Each checkout's directory is resolved as cargo does:
+  `CARGO_TARGET_DIR` (then `CARGO_BUILD_TARGET_DIR`) against the working directory, else the
+  `target-dir` of `[build]` (or a dotted `build.target-dir`) in the nearest `.cargo/config.toml`
+  (or `config`) of the checkout or a parent, else `$CARGO_HOME`'s, relative to the parent of the
+  `.cargo` folder holding it, with `{workspace-root}` and `{cargo-cache-home}` filled and any other
+  `{template}` passed over. A folder several checkouts name is swept once. **It is passed over unless
+  it is a cargo target directory** (a `CACHEDIR.TAG` or a profile holding a `.cargo-lock`,
+  `units::is_a_cargo_target`), holds no checkout, and is no folder already swept (`target` itself
+  when the variable names it): a misread config or a variable naming `~` never reaches `remove_dir_all`.
+- **A unit is what one fingerprint describes, removed whole.** This cargo keeps a unit in
+  `<profile>/build/<package>/<hash>/` beside its `fingerprint/`; an older cargo's
+  `.fingerprint/<package>-<hash>/` takes with it every entry of `deps/` and `build/` named by the
+  same sixteen-digit hash (`old_hash_of`); `incremental/<crate>-<hash>/` is a unit of its own, since
+  rustc's hash there names no fingerprint. A profile is a folder holding a `.cargo-lock`, directly
+  under the target or under a triple (`profiles_of`). A cargo unit was last used at the newest access
+  or change time of its fingerprint's files, which cargo reads on every freshness check, so under
+  `relatime` a build that found the unit fresh moves them at least once a day (cargo-sweep reads the
+  access time alone, which `noatime` freezes); an incremental or other unit at the newest of every
+  file in it. Another folder's units are its entries at a depth (`Shape::Plain`): two in Gradle's
+  `build` (`intermediates/dex`, `outputs/apk`) and `.cxx` (`Debug/<hash>`), two in `ios/.build` but
+  what SwiftPM fetched (`checkouts`, `repositories`, `artifacts`, never swept), one in `ios/xtool`,
+  and each IPA.
+- **The rule** (`choice::chosen`): every unit no build touched within `UNTOUCHED_FOR_DAYS` (7,
+  `--older-than`) goes, then the oldest until the folder is within its budget. **The newest unit of
+  each group is kept by both** (`newest_of_each_group`): a cargo unit's group is its profile
+  (`debug`, `aarch64-linux-android/release`), its package and the targets its fingerprint names
+  (`lib-…`, `test-lib-…`, `run-build-script-…`), so what the last build of each target and profile
+  made stays and only what a later build superseded goes; an incremental unit's is its profile and
+  crate; the newest IPA and the unit holding the newest APK are kept the same way. `--budget-only`
+  leaves the window out. A folder still past its budget with only the newest left says so.
+- **A folder a running build holds is passed over.** Every `.cargo-*lock` of each profile is taken
+  with a non-blocking `try_lock` (a build holds `.cargo-lock`, `.cargo-build-lock` and
+  `.cargo-artifact-lock` for its whole length; `cargo run` lets go before the program starts, so the
+  sweep never finds its own checkout held) and kept while the folder is swept, so a build started
+  meanwhile waits for it; the folder is measured again under the locks. Measuring needs none, so a
+  folder within its budget under `--budget-only` is never locked, and a dry run lets each go at
+  once. Gradle and SwiftPM keep no such lock, so `android/build-native.py`, which Gradle's
+  `buildRust` task runs mid-build, passes `--leave gradle --leave cxx`.
+- **Sizes**: a file's length, a file of several hard links counted once in a folder and not at all
+  in a unit, since cargo hard-links its uplifted outputs beside the unit and removing the unit frees
+  none of it. The walk takes each entry's type from the directory and stats only files, relative to
+  their folder. Each folder is a thread.
+- **Output**: one line a folder, only where something went or a folder is still past its budget,
+  so a tree within its budgets prints nothing; `--dry-run` prints every folder, what would go and
+  why, and the largest units that would (`UNITS_LISTED_A_FOLDER`). The words are English literals,
+  as the runner's are.
+- **The hook and the scripts.** `.claude/settings.json`'s SessionStart hook (`startup`, `async`,
+  so a session never waits on the walk) runs `cargo xtask sweep --budget-only`, so a session start
+  evicts only from a folder past its budget, never by age. `android/build-native.py`,
+  `ios/build-native.py` and `ios/install.py` (through `swept_before_building` in `ios/building.py`)
+  run `sweep --budget-only --refuse-under-floor` before they build: with less free than
+  `FREE_SPACE_FLOOR` left after it (20 GiB, the largest phone budget, so a cold build can grow
+  `android/.cargo-target` to its budget without filling the disk; `--free-space-floor` on each
+  script, `--floor` on xtask), xtask lists every folder largest first and fails, and the script does
+  not start. Under `CI` the scripts skip both: a runner is fresh, and its free space is the
+  runner's to judge.
 
 ## CI
 
@@ -94,7 +203,10 @@ Linux, a Windows or Mac host) it is left out.
   which builds what it needs, and library crates set `doctest = false` since none holds a doctest, the DSP
   bench under its ceilings (`benches/ceilings.tsv`: with `RESONATE_BENCH_CEILINGS` set the bench fails
 a measured name with no ceiling and, run whole rather than filtered by words, a listed ceiling it
-never measured), the layering refusals, the fuzz build, the sync server's package
+never measured; a stage whose fastest of `RUNS` is over its ceiling is run again, up to
+`RUNS_AGAIN_OVER_A_CEILING_AT_MOST` (30) more times, keeping the fastest, before it is called over,
+since a hosted runner busy for a whole stage read one resampler at nearly twice its usual cost while a
+stage that has grown dearer stays over every time), the layering refusals, the fuzz build, the sync server's package
   (`server-package`), on Windows (`windows-latest`) the `windows` job (clippy with `--all-targets` of the workspace but the phones'
   boundary, its binding tool and PipeWire, then the same headless and per-feature clippy lines as
   Linux) beside `windows-tests` (the tests of every crate but the window, then the
@@ -104,7 +216,7 @@ never measured), the layering refusals, the fuzz build, the sync server's packag
   (`macos-latest`, Apple Silicon) the `macos` job (the same clippy lines) beside `macos-tests` (the headless tests and the `signals` test
   `windows-tests` runs, with its excludes, `resonate-engine`'s tests taken apart and run one at a time, `macos.md`) and `macos-window` (the tests of `resonate` and `resonate-ui`, since
   the window builds for macOS on a Mac alone), each test step run whatever the one before
-  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS and the DSP lab aside); a crate added to the
+  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS, the DSP lab, `cargo xtask sweep`, `cargo xtask unified` and the UI lab's `shoot` aside); a crate added to the
   layering refusals gets a line. Every `cargo tree` result is captured into `held` on a line of its own, so a crate that does not exist or a target that stops resolving fails the job under `set -e`, never a refusal that checks nothing. A refused name is held to the packages `cargo metadata` knows over every target, read once at the job's start, so a typo or a renamed crate in a refusal fails the job (`check`). The layering job has eight shapes: `refuse`, `refuse_headless` (no
   default features), `refuse_shipped` (normal edges alone, so a dev-dependency's features stay out:
   `resonate-server` and `resonate-sync`'s `device` stack, `sync.md`), `only` (the workspace crates a crate may reach), `only_on` (the same in one
@@ -198,12 +310,26 @@ Three Android jobs run side by side. `android` builds the Compose APK against co
 Android lint, the JVM tests and `check-native.py`; `android-release` builds the release variant (R8, ARM64 alone, unsigned there) and holds it to
 `android/check-release.py`, which takes the signed `app-release.apk` where it exists and the unsigned
 one otherwise (16 KB zip and ELF alignment, no other ABI, the JNA and boundary classes R8 must keep
-by name); `android-emulator`, a matrix of two, instruments an x86_64 emulator at API 33, the
+by name); `android-emulator`, a matrix of two, instruments an x86_64 emulator at API 34, the
 minimum, or API 36, Compose UI tests included, its debug APK built for x86_64 alone
 (`-Presonate.debugAbis=x86_64`, a comma-separated list the debug variant's ABIs default to both
 without), each run's report and result XML uploaded as `resonate-android-tests-api-<level>` whether or not it passed, since the log names no failing test. The Gradle task compiles ARM64 and x86_64 Rust libraries with baseline CPU settings, NDK
 r30 LTS and 16 KB ELF alignment, running the host binding tool against Android ELF metadata, so no
 Linux sound server or GUI libraries are needed.
+
+**Gradle keeps what it can and lets go of the machine.** `android/gradle.properties` turns on the
+configuration cache and the build cache, so a build whose scripts and inputs are unchanged skips
+configuring and a task whose inputs were seen before (lint's analysis, Kotlin, the JVM tests) is
+taken from `~/.gradle/caches/build-cache-1` after a clean or a branch switch; on CI `setup-gradle`
+carries that folder with the rest of Gradle's home. A test task taken from the cache ran on the same
+inputs, Roborazzi's references among them. The build script reads what may change between runs
+through providers (the root manifest's version through `providers.fileContents`, the signing
+properties and variables through `providers.gradleProperty` and `providers.environmentVariable`), so
+the configuration cache sees each as an input. Kotlin compiles inside the Gradle daemon
+(`kotlin.compiler.execution.strategy=in-process`, still incremental), so no Kotlin daemon starts: it
+would be a second JVM taking the Gradle daemon's 4 GB heap and holding it for up to two idle hours.
+The Gradle daemon stops after 15 idle minutes (`org.gradle.daemon.idletimeout`), not the default
+three hours.
 
 ## Tests run through nextest
 
@@ -219,7 +345,11 @@ Linux sound server or GUI libraries are needed.
   so a hung test fails its job long before the job's timeout. The CPU-heavy packages start first
   (`priority`: `resonate-analysis` at 100, the library, the phones' boundary, UPnP, Cast and the
   engine at 50), so the long tests are not the tail of a run whose sum of test time is about sixteen
-  times its length on sixteen threads. The `ci` profile, which every CI line names (`--profile ci`),
+  times its length on sixteen threads. `resonate-dsp`'s `corpus::` is killed at thirty minutes
+  instead, since it reads as much as the corpus folder it is given holds. `resonate-analysis`'s
+  `a_study_alone_and_the_study_inside_an_analysis_are_one_answer` is killed at ten minutes, since
+  one of its three whole studies is paced to a quarter of a core (`analysis.md`): a hosted Mac
+  took it from 142 to 171 s and once past five minutes, Windows 116 to 154 s. The `ci` profile, which every CI line names (`--profile ci`),
   prints each failure again at the end and on macOS puts `resonate-engine`'s tests in the
   `engine-alone` group (one at a time, `macos.md`).
 - **A crate's integration tests are one binary, `suite`**: `autotests = false` and one `[[test]]`
@@ -235,7 +365,9 @@ Linux sound server or GUI libraries are needed.
   no typed string can outlive a rename) and names another test through the function itself
   (`named(&the_function)`, which a rename breaks at compile time). The parent reads the child's
   report for one test run (`ran_one_test`), since a name under `--exact` that matches nothing runs
-  nothing and exits 0, and fails when the child was not found to run one.
+  nothing and exits 0, and fails when the child was not found to run one. The PipeWire suite's hosted
+  runs print the child's stderr beside its stdout (`told_by`, the child run with `RUST_BACKTRACE=1`),
+  so the panic behind a failed run under the hosted daemon is seen.
 - **A skip fails where its requirement is meant to be present.** A suite that prints
   `skipped: <the missing requirement>` and passes says so through `passed_over!` (a macro in its
   `suite.rs`; a single-file crate holds it itself), which panics when the file's `REQUIRED_BY`
@@ -257,7 +389,8 @@ Linux sound server or GUI libraries are needed.
   with `RESONATE_COREAUDIO_TESTS` and `RESONATE_SYNC_NEARBY_TESTS`. A skip that is the machine's
   doing and no tool's (a user who writes through a read-only mode, no second filesystem, no user
   namespace) stays a skip. A suite behind an opt-in gate (`RESONATE_ONLINE_TESTS`,
-  `RESONATE_DRAG_TESTS`) skips only while the gate is closed: past it, a missing tool fails.
+  `RESONATE_DRAG_TESTS`, `RESONATE_UI_LAB_REFERENCE_TESTS`, `RESONATE_DSP_RESTORATION_CORPUS`)
+  skips only while the gate is closed: past it, a missing tool fails.
   The `headless` job sets the switches for what `ARCH_PACKAGES` installs (and the portal's tools, which its own step adds) and a hosted daemon needs
   (the bus, portal, terminal, hosted PipeWire, ffmpeg and encoder switches, and the server's pages
   with the `nodejs` its own step adds) and the `workspace` job sets
@@ -266,15 +399,67 @@ Linux sound server or GUI libraries are needed.
   A lib or bin target holding no test sets `test = false` (`resonate-driven`, the server's and the
   sign-in window's binaries, `resonate-bindgen`), so no empty harness is linked.
 
+## One resolve or the other
+
+**A test's output must not depend on which packages one `cargo` line names**, since cargo unifies a
+dependency's features across everything the line builds: gpui turns on `serde_json`'s
+`preserve_order` and `image`'s `dds`, `exr`, `ff`, `hdr`, `ico`, `pnm`, `qoi`, `tga` and `tiff`,
+so a crate's own build and a build holding gpui read the same bytes differently where a feature
+changes what is read or written. Which run holds which resolve:
+
+- `cargo xtask test` and `nextest run --workspace` hold the whole workspace's, gpui in; `--changed`
+  and CI's `-p` lines hold the named packages' alone, gpui only when a gpui crate is named.
+- CI's `headless`, `windows-tests` and `macos-tests` lines leave `resonate-ui` out and run
+  `--no-default-features`, so no gpui is in them; its `workspace` job runs `resonate`,
+  `resonate-ui` and `resonate-ui-lab` alone (`-p`), so no crate's text fixture is read under gpui's
+  features there. The whole-workspace resolve is local (`cargo xtask check`).
+- **A feature that changes an output is pinned in the root manifest**, so every resolve agrees:
+  `serde_json` takes `preserve_order` there (`serde_json_keeps_keys_in_the_order_they_were_put_in_in_every_build`
+  fails the build of any crate that drops it), and a map put in `json!` is kept in insertion order
+  wherever it is built. A file written from such a map is still sorted on writing where it is
+  committed (`lab.md`'s export), so it does not follow a scene's code order.
+- The other features gpui unifies in change no text a test compares: `image`'s extra decoders are
+  reached only through a format the code names (`a_picture_in_a_format_the_vocabulary_does_not_name_is_never_drawn_as_one_it_does`),
+  `jiff`'s bundled zone data and `roxmltree`'s `positions` change no output. **`cargo xtask unified`
+  checks them without building `resonate-ui`** (`unified::resolved`, `plan::unified`): it compares
+  `cargo tree --workspace` against `--exclude resonate-ui --no-default-features` by package name
+  and version (so two majors like `zbus` 5 and 6 never cross), keeps every extra feature of a
+  dependency a headless package directly names (skipping transitive-only dependencies Cargo cannot
+  name on `--features`), expands to every headless package depending on an affected one, and runs
+  one `cargo nextest run --no-default-features` over them with `--features <dependency>?/<feature>`
+  (weak syntax so an inactive optional dependency in another package stays off), under
+  `dbus-run-session` on Linux where present. A test that fails there compared output a unified
+  feature changed, so the feature is pinned or the output made independent of it. It stays its own
+  subcommand, out of `cargo xtask check` (whose `test` already runs the full `--workspace` resolve)
+  and out of CI (its own feature hash rebuilds the headless tree beside `headless` against the
+  10 GB cache cap).
+
 ## Profiles and target
 
-- **A debug build is optimised**, since an unoptimised resampler cannot keep up with the music:
-  `[profile.dev]` is `opt-level = 1`, the DSP, codec, analysis and vault crates and their heavy
-  dependencies (`rustfft`, `realfft`, `flacenc`, `zstd-sys`...) at 3; debug assertions stay on.
-  **Debuginfo is `line-tables-only`**: a panic's backtrace still names file and line, while full
-  DWARF made every test binary over half a gigabyte, most of a cold build's 31 GB of `target` and
-  most of each link. A debugger session that needs variables builds with
-  `CARGO_PROFILE_DEV_DEBUG=full`.
+- **A debug build optimises what plays and nothing else**, since an unoptimised resampler cannot
+  keep up with the music while an unoptimised window, catalog or network crate only compiles
+  faster: `[profile.dev]` is `opt-level = 0`; every dependency (`package."*"`) and the crates on
+  the realtime path (`resonate-core`, `-audio`, `-engine`, `-pipewire`, `-wasapi`, `-coreaudio`,
+  `-apple`, `-listen`, `-upnp`'s live stream and `-mobile`'s Oboe callback, `realtime.md`) are at
+  1, the DSP, codec, analysis and vault crates and their heavy dependencies (`rustfft`, `realfft`,
+  `flacenc`, `zstd-sys`...) at 3; debug assertions stay on. A crate joining the realtime path takes
+  a `[profile.dev.package]` table at 1. At 1, `resonate-library` alone took 51 s to build where 0
+  takes 13 s; the window's own spectrum transform (`spectrum.rs`) is the cost a debug build pays.
+- **Debuginfo is `line-tables-only` for the workspace and none for dependencies, split out of the
+  link** (`split-debuginfo = "unpacked"`; Cargo leaves it off on Windows MSVC, whose only stable
+  choice is `packed`): a panic's backtrace still names file and line in our code from the line
+  tables kept in the binary, and a dependency's frame keeps its name. The rest of the DWARF stays in
+  each object instead of being copied into every test binary, which had made the binary 691 MB,
+  most of it `.debug_info` and `.debug_str`. Measured cold over `cargo nextest run --workspace
+  --no-run` on sixteen threads against `opt-level = 1` everywhere with line tables in every crate:
+  2 872 CPU seconds against 4 298, 223 s against 393, `target` 15 GB against 22, the binary 347 MB
+  against 691; a new item in `resonate-core` rebuilt every test binary in 71 s against 89, in
+  `resonate-library` the binary in 9.5 s against 17.4, in `resonate-engine` in 14 s against 23. An
+  item added to `resonate-ui` cost the same 26 CPU seconds under both, its 158 000 lines being one
+  crate. A debugger session that needs variables builds with `CARGO_PROFILE_DEV_DEBUG=full`.
+- **The release profile is speed first**: `opt-level = 3`, never `"s"` or `"z"`. Measured on the
+  binary (89.3 MB, 3 min 56 s cold): fat LTO took 82.4 MB at 9 min 46 s and lld's `--icf=all` 86.0
+  MB, neither worth its cost; `"s"` took 68.2 MB and is refused, since it slows what plays.
 - **The linker stays `rust-lld`, rustc's default on x86-64 Linux.** Measured over the headless test
   build (`cargo test --no-run --workspace --exclude resonate-ui --no-default-features`, 61 links,
   16 threads, every link timed through a wrapper, one target directory each): cold build `rust-lld`
@@ -293,7 +478,7 @@ Linux sound server or GUI libraries are needed.
 ## Fuzzing
 
 - **The hand-rolled parsers are fuzzed from outside the workspace**: `fuzz/`'s `[workspace]` table
-  detaches it, so workspace lints do not reach libfuzzer's macros. Forty targets: `listens` (the ListenBrainz JSON lines `history --import-file` reads, holding that each listen kept names a song and an artist and a refusal names a line the input has), `together` (what a shared list and a party say, their reading back and that ops converge whichever order they cross), `probe`, `boxes`,
+  detaches it, so workspace lints do not reach libfuzzer's macros. Forty targets: `listens` (the ListenBrainz JSON lines `history --import-file` reads, holding that each listen kept names a song and an artist and a refusal names a line the input has), `together` (what a shared list and a party say, a party's range asked and answered (a cut's and every refusal), their reading back and that ops converge whichever order they cross), `probe`, `boxes`,
   `cue` (beside the sheet's reading, `SheetText`'s `own` and `edited` over every field and scope, the edit read back), `rating` (the lofty reads a retag preview makes, `rating_in` and `Counted::read_in`, the input's first byte choosing the extension), `lrc`, `lyricsfile`, `ttml`, `playlist`, `search`, `uri`, `decoded`, `equaliser` (a profile's text round trip, then the stage built from it at 44.1, 96 and 192 kHz with `fitted_preamp` and an impulse through it), `store` (`Store::read_in` over a file's bytes, an import held to `BOOST_AT_MOST_DB` and its stage run the same way), `targets` (`BuiltIn::parse`), `mcp`, `sync`,
   `rewriter` (the vault's `bare` over every container and `declared_digest`), `unpacking` (zstd frame
   indexing and the reader, and the vault's `standing::of_a_flac` and `of_a_packed_wave`), `padding` (the tag writer's padded heads and its Matroska rewrite, then a picture attached to what the rewrite laid, held byte for byte to the tags and the picture laid together as a keep writes them, kind 5), `journal` (an undo journal,
@@ -398,7 +583,8 @@ Linux sound server or GUI libraries are needed.
   (an inter-sample over, a +1 dBFS tone, a null under the ceiling), each output's peak read whole,
   never from a cut that would itself ring past the ceiling. `remix` is every matrix heard
   tone by tone against `Remix::gain`. `crossfeed` covers the direct and crossed paths, the crossed
-  delay and a centred source's spread. `convolve` is against direct convolution at the response's
+  delay and a centred source's spread. `sing-along` is a centred source at 50 Hz and 1 kHz and a
+  hard-panned one in its own channel and what of it reaches the other. `convolve` is against direct convolution at the response's
   rate and redrawn. `restore` covers repair and extension on noise walled at 16 kHz. `chain` is
   eleven planned chains, from bit-perfect to room correction, with THD, THD+N, A-weighted dynamic
   range, SMPTE IMD, the response's spread, the gain asked and heard, latency and a null where the
@@ -419,8 +605,8 @@ Linux sound server or GUI libraries are needed.
   counts harmonics 2 to 10, and THD+N everything from 20 Hz to 20 kHz but the fundamental. A tone
   fed to one channel is read on that channel alone (`heard_where_fed`), since a downmix leaves the
   other near silent.
-- **A claimed latency is not where the samples land.** The true-peak guard, the resampler and
-  restoration hold their delay back and hand the samples on aligned (measured 0). The convolver
+- **A claimed latency is not where the samples land.** The true-peak guard, the resampler,
+  restoration and the sing-along hold their delay back and hand the samples on aligned (measured 0). The convolver
   hands them on a partition late (measured as claimed). So every null is aligned by the delay an
   impulse measures (`held_back`), never by the claim, and both are tabled.
 - **Readings become a baseline.** `measure --tsv FILE` writes every reading as `suite`, rates,
@@ -456,8 +642,53 @@ Linux sound server or GUI libraries are needed.
   through `Resampler::with_params`). That is how every preset was chosen: a window that wins at
   44.1 to 48 kHz can lose going up. `design_window.py` (numpy alone) prints a level's window as
   `resample.rs` holds it, to the bit.
+- **`restoration_corpus.py` writes the restoration's real-music corpus** (`audio.md`): it cuts an
+  excerpt of each lossless file it is given (`--seconds`, from `--at` of the track, kept at 44.1 or
+  48 kHz, any other rate taken to 48 kHz) and encodes it with every encoder found (`lame`, ffmpeg's
+  `aac` and `libvorbis`, `faac`), writing `corpus.tsv` (original, encode, codec, encoder, setting
+  and the encode's own rate) beside them. The sources are only read; the folder is the listener's
+  and never committed.
 - **Not in CI**: a hosted runner has no libsoxr and its timings would mean nothing.
   `docs/DSP.md` is the report of every suite, `docs/dsp/` its plots, and `docs/RESAMPLING.md` the
   resampler's own report with `docs/resampling/` its plots. The `measure-dsp` skill runs the lab
   and holds it to the baseline after a DSP change; the `compare-resamplers` skill refreshes the
   resampler's report.
+
+## The UI lab
+
+- **`crates/resonate-ui-lab` is a workspace member whose whole body hangs off its `window`
+  feature**, never a detached crate like `dsp-lab/`: a detached one builds gpui into a target of its
+  own (many GB, a long cold build) from a lock of its own that drifts from the root's, and a member
+  whose normal edges named `resonate-ui`'s `lab` would unify that feature into every `--workspace`
+  build, so the binary `cargo nextest run --workspace` links would carry the lab and its
+  `resonate-ui` would no longer be the one `cargo run` builds. So its one binary, `ui-lab`, has
+  `required-features = ["window"]` and every dependency is optional behind `window`: a workspace
+  build, lint or test resolves the package with no edge and builds nothing of it, and
+  `cargo tree --workspace` still shows `resonate-ui` with no `lab`. The layering job holds both
+  sides: `only resonate-ui-lab` (no workspace crate without the feature) and `reached_only_by
+  resonate-ui-lab` (nothing reaches it), beside the refusals that keep `resonate-lab` out of what
+  ships.
+- **It is built and run through `cargo ui-lab`** (`.cargo/config.toml`'s alias, `run --package
+  resonate-ui-lab --features window`). On Linux, optional dependencies under `window` bring the
+  shared crates to the binary's default feature sets. The lab's smallvec build dependency selects
+  the host features of the binary's word build. The workspace's fluent-syntax declaration takes
+  its empty default so the word builder shares its copy with fluent-bundle.
+  `shared_dependencies_use_the_same_feature_sets` runs locked `cargo tree` for each package
+  separately, compares the feature sets of each shared package over normal and build edges,
+  and names every difference outside the two expected cases. Only the lab
+  enables `resonate-ui`'s `lab`, and the binary alone uses toml_edit at runtime with `display`
+  and `parse`. Both share toml_edit's host copy with `parse` alone. On x86-64 Linux, the
+  `cargo build` unit graphs counted 112 lab units outside the binary's graph before alignment.
+  The lab binary, the scene library, and `resonate-ui` and its two build-script units with `lab`
+  account for the five remaining. GPUI and its platform and renderer units are shared.
+- **CI builds, lints and tests it on Linux**: the `clippy` job's `cargo xtask lint` runs `cargo
+  clippy --package resonate-ui-lab --all-targets --features window` as its last line (clippy
+  wraps every workspace member it compiles, so `resonate-ui`'s `on_stage.rs` is linted there too),
+  and the `workspace` job names `-p resonate-ui-lab --features resonate-ui-lab/window` beside
+  `resonate` and `resonate-ui`, so the lab's tests share that job's one build rather than a resolve
+  of their own (the window and the binary tested there carry `lab`, which only adds). `cargo xtask
+  test` runs the lab's own nextest line as its last step, a resolve of its own locally, so
+  `cargo xtask check` covers what both jobs do. Its shot needs a compositor, a GPU and KDE's tools, so no job shoots, and the reference check
+  (`ui-lab check`, `lab.md`) is local: its suite (`tests/suite.rs`, `required-features =
+  ["window"]`, so a `--workspace` line builds none of it) runs the check only under
+  `RESONATE_UI_LAB_REFERENCE_TESTS`, which no job sets. The Windows and macOS jobs never build it.

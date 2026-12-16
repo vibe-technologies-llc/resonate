@@ -80,6 +80,7 @@ pub fn detected(bytes: &[u8]) -> TextEncoding {
     if bytes.starts_with(&UTF16_LE_BOM) {
         return TextEncoding::Utf16Le;
     }
+
     if bytes.starts_with(&UTF16_BE_BOM) {
         return TextEncoding::Utf16Be;
     }
@@ -114,9 +115,11 @@ pub fn decoded_as(bytes: &[u8], encoding: TextEncoding) -> String {
             bytes.strip_prefix(&UTF16_BE_BOM).unwrap_or(bytes),
             u16::from_be_bytes,
         ),
+
         TextEncoding::Utf8 | TextEncoding::Utf8Bom => {
             String::from_utf8_lossy(bytes.strip_prefix(&UTF8_BOM).unwrap_or(bytes)).into_owned()
         }
+
         TextEncoding::Legacy(legacy) => legacy
             .0
             .decode_without_bom_handling(bytes.strip_prefix(&UTF8_BOM).unwrap_or(bytes))
@@ -129,6 +132,7 @@ pub fn restored(text: &str, encoding: TextEncoding, original: &[u8]) -> Option<V
     if decoded_as(original, encoding) == text {
         return Some(original.to_vec());
     }
+
     decoded_strictly(original, encoding)?;
 
     let written = [encoding.byte_order_mark(), &encoded(text, encoding)?].concat();
@@ -146,9 +150,11 @@ fn decoded_strictly(bytes: &[u8], encoding: TextEncoding) -> Option<String> {
             bytes.strip_prefix(&UTF16_BE_BOM).unwrap_or(bytes),
             u16::from_be_bytes,
         ),
+
         TextEncoding::Utf8 | TextEncoding::Utf8Bom => {
             String::from_utf8(bytes.strip_prefix(&UTF8_BOM).unwrap_or(bytes).to_vec()).ok()
         }
+
         TextEncoding::Legacy(legacy) => legacy
             .0
             .decode_without_bom_handling_and_without_replacement(
@@ -163,6 +169,7 @@ pub fn encoded(text: &str, encoding: TextEncoding) -> Option<Vec<u8>> {
         TextEncoding::Utf8 | TextEncoding::Utf8Bom => Some(text.as_bytes().to_vec()),
         TextEncoding::Utf16Le => Some(widened(text, u16::to_le_bytes)),
         TextEncoding::Utf16Be => Some(widened(text, u16::to_be_bytes)),
+
         TextEncoding::Legacy(legacy) => {
             let (bytes, _, unmappable) = legacy.0.encode(text);
             (!unmappable).then(|| bytes.into_owned())

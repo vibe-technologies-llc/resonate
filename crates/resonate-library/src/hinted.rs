@@ -46,7 +46,9 @@ impl Hinting for Hinted {
                 Walked::read(&written, u64::try_from(size).ok()?)
                     .map(|walked| walked.stamped(store::from_nanos(modified)))
             }
+
             Ok(None) => None,
+
             Err(error) => {
                 tracing::debug!(%error, %location, "the catalog could not say what it walked of a row");
                 None
@@ -91,6 +93,7 @@ impl Hinting for Hinted {
                 album_loudness: album,
             }
             .hints(),
+
             Err(error) => {
                 tracing::debug!(%error, %location, "the catalog could not say what it studied of a row");
                 TrackHints::default()
@@ -117,6 +120,7 @@ impl Hinted {
         });
         match peak {
             Ok(peak) => peak.and_then(|peak| Gain::new(peak as f32).ok()),
+
             Err(error) => {
                 tracing::debug!(%error, %location, "the catalog could not say what peak it kept for a row");
                 None

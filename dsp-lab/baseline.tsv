@@ -3631,6 +3631,22 @@ crossfeed	192	Crossfeed strong	ild-10-khz-db	27.22276658125338
 crossfeed	192	Crossfeed strong	direct-spread-db	0.0000000000000017763568394002505
 crossfeed	192	Crossfeed strong	centre-spread-db	7.430288266764667
 crossfeed	192	Crossfeed strong	crossed-delay-s	0.00030208333333333335
+sing-along	44.1	Sing-along	centre-50-hz-db	0.000000000000001928654933106574
+sing-along	44.1	Sing-along	centre-1-khz-db	-158.74837499071555
+sing-along	44.1	Sing-along	panned-spread-db	0.000000000000003857309866213148
+sing-along	44.1	Sing-along	panned-across-1-khz-db	-600
+sing-along	48	Sing-along	centre-50-hz-db	-0.0002485044746834761
+sing-along	48	Sing-along	centre-1-khz-db	-159.50632207658168
+sing-along	48	Sing-along	panned-spread-db	0.000000000000005785964799319721
+sing-along	48	Sing-along	panned-across-1-khz-db	-600
+sing-along	96	Sing-along	centre-50-hz-db	-0.0002489922661740175
+sing-along	96	Sing-along	centre-1-khz-db	-159.49640864272024
+sing-along	96	Sing-along	panned-spread-db	0.000000000000001928654933106574
+sing-along	96	Sing-along	panned-across-1-khz-db	-600
+sing-along	192	Sing-along	centre-50-hz-db	-0.00024923459157365484
+sing-along	192	Sing-along	centre-1-khz-db	-159.49393494650946
+sing-along	192	Sing-along	panned-spread-db	0.000000000000003857309866213148
+sing-along	192	Sing-along	panned-across-1-khz-db	-600
 convolve	48	Unit impulse	null-db	-308.771526373386
 convolve	48	Unit impulse	claimed-latency-frames	1024
 convolve	48	Unit impulse	measured-latency-frames	1024
@@ -4132,6 +4148,16 @@ stress	44.1	crossfeed: Crossfeed strong	subnormal-samples	0
 stress	44.1	crossfeed: Crossfeed strong	block-null-db	-inf
 stress	44.1	crossfeed: Crossfeed strong	reset-null-db	-inf
 stress	44.1	crossfeed: Crossfeed strong	frames-beyond-the-input	0
+stress	44.1	sing-along: Sing-along	non-finite-samples	0
+stress	44.1	sing-along: Sing-along	non-finite-a-second-on	0
+stress	44.1	sing-along: Sing-along	null-a-second-after-the-poison-db	-inf
+stress	44.1	sing-along: Sing-along	loudest-peak-dbfs	1.4821530101727194
+stress	44.1	sing-along: Sing-along	silence-peak-dbfs	-600
+stress	44.1	sing-along: Sing-along	tail-dbfs	-600
+stress	44.1	sing-along: Sing-along	subnormal-samples	0
+stress	44.1	sing-along: Sing-along	block-null-db	-inf
+stress	44.1	sing-along: Sing-along	reset-null-db	-inf
+stress	44.1	sing-along: Sing-along	frames-beyond-the-input	0
 stress	44.1	convolve: Unit impulse	non-finite-samples	0
 stress	44.1	convolve: Unit impulse	non-finite-a-second-on	0
 stress	44.1	convolve: Unit impulse	null-a-second-after-the-poison-db	-inf
@@ -4722,6 +4748,16 @@ stress	48	crossfeed: Crossfeed strong	subnormal-samples	0
 stress	48	crossfeed: Crossfeed strong	block-null-db	-inf
 stress	48	crossfeed: Crossfeed strong	reset-null-db	-inf
 stress	48	crossfeed: Crossfeed strong	frames-beyond-the-input	0
+stress	48	sing-along: Sing-along	non-finite-samples	0
+stress	48	sing-along: Sing-along	non-finite-a-second-on	0
+stress	48	sing-along: Sing-along	null-a-second-after-the-poison-db	-inf
+stress	48	sing-along: Sing-along	loudest-peak-dbfs	1.6783444144741078
+stress	48	sing-along: Sing-along	silence-peak-dbfs	-600
+stress	48	sing-along: Sing-along	tail-dbfs	-600
+stress	48	sing-along: Sing-along	subnormal-samples	0
+stress	48	sing-along: Sing-along	block-null-db	-inf
+stress	48	sing-along: Sing-along	reset-null-db	-inf
+stress	48	sing-along: Sing-along	frames-beyond-the-input	0
 stress	48	convolve: Unit impulse	non-finite-samples	0
 stress	48	convolve: Unit impulse	non-finite-a-second-on	0
 stress	48	convolve: Unit impulse	null-a-second-after-the-poison-db	-inf
@@ -5152,6 +5188,16 @@ stress	96	crossfeed: Crossfeed strong	subnormal-samples	0
 stress	96	crossfeed: Crossfeed strong	block-null-db	-inf
 stress	96	crossfeed: Crossfeed strong	reset-null-db	-inf
 stress	96	crossfeed: Crossfeed strong	frames-beyond-the-input	0
+stress	96	sing-along: Sing-along	non-finite-samples	0
+stress	96	sing-along: Sing-along	non-finite-a-second-on	0
+stress	96	sing-along: Sing-along	null-a-second-after-the-poison-db	-inf
+stress	96	sing-along: Sing-along	loudest-peak-dbfs	1.6485462950446974
+stress	96	sing-along: Sing-along	silence-peak-dbfs	-600
+stress	96	sing-along: Sing-along	tail-dbfs	-600
+stress	96	sing-along: Sing-along	subnormal-samples	0
+stress	96	sing-along: Sing-along	block-null-db	-inf
+stress	96	sing-along: Sing-along	reset-null-db	-inf
+stress	96	sing-along: Sing-along	frames-beyond-the-input	0
 stress	44.1-to-48	resample: Resonate Low latency	non-finite-samples	0
 stress	44.1-to-48	resample: Resonate Low latency	non-finite-a-second-on	0
 stress	44.1-to-48	resample: Resonate Low latency	null-a-second-after-the-poison-db	-inf

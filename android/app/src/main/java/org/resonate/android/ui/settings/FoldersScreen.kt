@@ -1,5 +1,7 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.ui.navigation.Navigator
+import androidx.compose.runtime.remember
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,20 +84,57 @@ fun removalText(words: Words, name: String, downloads: Boolean): String =
     if (downloads) words.string(R.string.folders_removal_downloads)
     else words.string(R.string.folders_removal, name)
 
+data class FoldersState(val folders: List<MusicFolder>, val scanning: Boolean)
+
+interface FoldersPresses {
+    fun open(screen: Screen)
+
+    fun rescan()
+
+    fun addFolder()
+
+    fun useDownloads()
+
+    fun removeFolder(folder: MusicFolder)
+}
+
+private class ModelFoldersPresses(
+    private val model: FoldersViewModel,
+    private val navigator: Navigator,
+) : FoldersPresses {
+    override fun open(screen: Screen) = navigator.open(screen)
+
+    override fun rescan() = model.rescan()
+
+    override fun addFolder() = model.add()
+
+    override fun useDownloads() = model.useDownloads()
+
+    override fun removeFolder(folder: MusicFolder) = model.remove(folder)
+}
+
 @Composable
 fun FoldersScreen() {
     val model = resonateViewModel { FoldersViewModel(it) }
     val navigator = LocalNavigator.current
     val folders by model.folders.collectAsStateWithLifecycle()
     val scanning by model.scanning.collectAsStateWithLifecycle()
-    var removing by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { model.refresh() }
+    val presses = remember(model, navigator) { ModelFoldersPresses(model, navigator) }
+    FoldersPage(FoldersState(folders, scanning), presses)
+}
+
+@Composable
+fun FoldersPage(state: FoldersState, presses: FoldersPresses) {
+    val folders = state.folders
+    val scanning = state.scanning
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
     val hasDownloads = folders.any { it.uri == MusicDocuments.downloads }
     val words = words()
     Page(
         stringResource(R.string.folders_title),
         actions = {
-            IconButton(onClick = model::rescan, enabled = !scanning && folders.isNotEmpty()) {
+            IconButton(onClick = presses::rescan, enabled = !scanning && folders.isNotEmpty()) {
                 Icon(
                     Icons.Rounded.Refresh,
                     contentDescription = stringResource(R.string.folders_rescan),
@@ -104,7 +143,7 @@ fun FoldersScreen() {
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = model::add,
+                onClick = presses::addFolder,
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.folders_add)) },
                 modifier = Modifier.testTag("add-folder"),
@@ -146,13 +185,13 @@ fun FoldersScreen() {
                         supportingColor =
                             if (access == FolderAccess.UNAVAILABLE) MaterialTheme.colorScheme.error
                             else null,
-                        onClick = if (downloads) model::useDownloads else null,
+                        onClick = if (downloads) presses::useDownloads else null,
                         trailing = {
                             Row {
                                 if (folder.writable && !downloads) {
                                     IconButton(
                                         onClick = {
-                                            navigator.open(Screen.Organise(folder.uri.toString()))
+                                            presses.open(Screen.Organise(folder.uri.toString()))
                                         },
                                         modifier = Modifier.testTag("organise-folder"),
                                     ) {
@@ -188,7 +227,7 @@ fun FoldersScreen() {
                         title = stringResource(R.string.folders_use_downloads),
                         icon = Icons.Rounded.Download,
                         supporting = stringResource(R.string.folders_use_downloads_detail),
-                        onClick = model::useDownloads,
+                        onClick = presses::useDownloads,
                         modifier = Modifier.testTag("use-downloads"),
                     )
                 }
@@ -207,7 +246,7 @@ fun FoldersScreen() {
             confirm = stringResource(R.string.folders_remove_confirm),
             icon = Icons.Rounded.LinkOff,
             destructive = true,
-            onConfirm = { model.remove(target) },
+            onConfirm = { presses.removeFolder(target) },
             onDismiss = { removing = null },
         )
     }

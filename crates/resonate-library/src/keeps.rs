@@ -12,8 +12,8 @@ use resonate_codec::{
 };
 use resonate_core::{AlbumId, Gate, Link, Locator, MediaLocation, SourceId, TrackId};
 use resonate_providers::{
-    ANSWERED_ALONE_WITHIN, Answer, Asking, Away, Delivered, Delivery, Id, Identity, Providers,
-    SongCatalog, TURNED_TO_APART, WAITED_ON_AFTER_AN_OFFER, WhyAway,
+    ANSWERED_ALONE_WITHIN, Answer, ArtistNames, Asking, Away, Delivered, Delivery, Id, Identity,
+    Providers, SongCatalog, TURNED_TO_APART, WAITED_ON_AFTER_AN_OFFER, WhyAway,
 };
 use rusqlite::{Connection, OptionalExtension as _, Row as SqlRow, Transaction, params};
 
@@ -39,7 +39,7 @@ pub(crate) const A_SONG_IS_KEYED: &str = "track/";
 const KEEP_TRIES_AT_MOST: i64 = 5;
 
 const KEEPS_QUEUED: &str =
-    "SELECT id, source, video, title, artist, album, length, playlist, cover,
+    "SELECT id, source, video, title, artists, album, length, playlist, cover,
             EXISTS (SELECT 1 FROM replacements_kept rk WHERE rk.kept_id = kept_songs.id)
                 OR EXISTS (SELECT 1 FROM versions_kept vk WHERE vk.kept_id = kept_songs.id),
             EXISTS (SELECT 1 FROM replacements_kept rk WHERE rk.kept_id = kept_songs.id)
@@ -69,7 +69,7 @@ pub struct SongToKeep {
     pub source: SourceId,
     pub video: String,
     pub title: String,
-    pub artist: Option<String>,
+    pub artists: Option<ArtistNames>,
     pub album: Option<String>,
     pub length: Option<Duration>,
     pub cover: Option<String>,
@@ -126,7 +126,7 @@ impl SongToKeep {
 
     fn identity(&self) -> Identity {
         Identity {
-            artist: self.artist.clone(),
+            artist: self.artists.as_ref().map(ArtistNames::joined),
             album: self.album.clone(),
             length: self.length,
             links: vec![Link::new(
@@ -145,7 +145,12 @@ impl SongToKeep {
                 .filter(|value| !value.is_empty())
                 .map(str::to_owned)
         };
-        let (title, owner) = (named(&self.album), named(&self.artist));
+        let (title, owner) = (
+            named(&self.album),
+            self.artists
+                .as_ref()
+                .map(|artists| artists.lead().to_owned()),
+        );
         (title.is_some() || owner.is_some()).then(|| AlbumToFile {
             title: title.unwrap_or_default(),
             owner,
@@ -155,20 +160,20 @@ impl SongToKeep {
     }
 
     fn tags(&self) -> Vec<TagEdit> {
-        [
-            (TagField::Title, Some(self.title.as_str())),
-            (TagField::Artist, self.artist.as_deref()),
-            (TagField::Album, self.album.as_deref()),
-        ]
-        .into_iter()
-        .filter_map(|(field, value)| {
-            let value = value?.trim();
-            (!value.is_empty()).then(|| TagEdit {
-                field,
-                value: value.to_owned(),
+        let artists = self.artists.iter().flat_map(ArtistNames::names);
+
+        [(TagField::Title, Some(self.title.as_str()))]
+            .into_iter()
+            .chain(artists.map(|artist| (TagField::Artist, Some(artist.as_str()))))
+            .chain([(TagField::Album, self.album.as_deref())])
+            .filter_map(|(field, value)| {
+                let value = value?.trim();
+                (!value.is_empty()).then(|| TagEdit {
+                    field,
+                    value: value.to_owned(),
+                })
             })
-        })
-        .collect()
+            .collect()
     }
 
     fn to_file<'a>(
@@ -178,7 +183,7 @@ impl SongToKeep {
     ) -> ToFile<'a> {
         ToFile {
             title: &self.title,
-            artist: self.artist.as_deref(),
+            artist: self.artists.as_ref().map(ArtistNames::lead),
             album,
             disc: None,
             position: None,
@@ -316,9 +321,10 @@ impl Library {
     }
 
     pub fn keep_explored(&self, offer: ExploreOffer) -> Result<Kept> {
-        if let Some(id) =
-            self.held_explored(&ExploreTrack::of(&offer.song), offer.song.artist.as_deref())?
-        {
+        if let Some(id) = self.held_explored(
+            &ExploreTrack::of(&offer.song),
+            offer.song.artists.as_ref().map(ArtistNames::lead),
+        )? {
             return Ok(Kept::AlreadyHeld(id));
         }
 
@@ -337,7 +343,7 @@ impl Library {
             source: offer.location.source().clone(),
             video: key,
             title: offer.song.title,
-            artist: offer.song.artist,
+            artists: offer.song.artists,
             album: offer.song.album,
             length: offer.song.length,
             cover: offer.song.cover.as_ref().map(ToString::to_string),
@@ -367,6 +373,7 @@ impl Library {
                 self.root_of_an_unread_copy(copy)?;
                 WhatLanded::Stays
             }
+
             None => WhatLanded::IsForgotten,
         };
 
@@ -448,17 +455,21 @@ impl Library {
 
             match (stands, copy) {
                 (Some(Standing::Landed), None) if the_list_stands => kept.held += 1,
+
                 (_, Some(copy)) => {
                     kept.held += 1;
                     self.root_of_an_unread_copy(&copy)?;
                     to_place.push((pressed.len(), copy.cut, place));
                 }
+
                 (Some(Standing::Landed), None) => {
                     kept.queued += 1;
                     what_landed = WhatLanded::IsForgotten;
                 }
+
                 (_, None) => kept.queued += 1,
             }
+
             pressed.push(Pressed {
                 song,
                 place,
@@ -471,6 +482,7 @@ impl Library {
                 .iter()
                 .try_for_each(|pressed| queued_in(transaction, name, pressed))
         })?;
+
         if !to_place.is_empty() {
             let cuts: Vec<(Cut, Option<i64>)> = to_place
                 .iter()
@@ -529,6 +541,7 @@ impl Library {
 
             for row in rows {
                 let (source, id) = row.map_err(|source| Error::store(StoreOp::Query, source))?;
+
                 if let Some(location) = crate::explore::served_song_location(&source, &id) {
                     locations.insert(location);
                 }
@@ -603,6 +616,7 @@ impl Library {
 
             walking.unread.sort();
             walking.unread.dedup();
+
             for root in walking.unread {
                 synced::scanned_once_free(self, root);
             }
@@ -639,12 +653,15 @@ impl Library {
             self.inner().write(|transaction| {
                 asked_for_its_picture(transaction, landed, address.as_deref())
             })?;
+
             if pictured {
                 roots.extend(self.root_reaching(&landed.path)?);
             }
         }
+
         roots.sort();
         roots.dedup();
+
         for root in roots {
             synced::scanned_once_free(self, root);
         }
@@ -699,6 +716,7 @@ impl Library {
 
         roots.sort();
         roots.dedup();
+
         for root in roots {
             synced::scanned_once_free(self, root);
         }
@@ -735,6 +753,7 @@ impl Library {
             if progress.is_cancelled() {
                 break;
             }
+
             if yields {
                 summary.yielded = true;
                 break;
@@ -743,14 +762,17 @@ impl Library {
                 Turn::Landed => summary.landed += 1,
                 Turn::Gone => summary.gone += 1,
                 Turn::Unkept => summary.unkept += 1,
+
                 Turn::Failed => {
                     self.tried_in_vain(&row)?;
                     summary.unkept += 1;
                 }
+
                 Turn::Mend => {
                     self.moved_back(&row)?;
                     summary.unkept += 1;
                 }
+
                 Turn::Stopped => {
                     let why = walking.away.why(&row.song.source).unwrap_or_default();
 
@@ -759,6 +781,7 @@ impl Library {
                     } else if self.tried_in_vain(&row)? {
                         summary.unkept += 1;
                     }
+
                     summary.stopped_by = Some(row.song.source);
                     summary.stopped = Some(KeepStopped {
                         why,
@@ -766,13 +789,16 @@ impl Library {
                     });
                     break;
                 }
+
                 Turn::Yielded => {
                     summary.yielded = true;
                     break;
                 }
+
                 Turn::Over => break,
             }
         }
+
         if summary.landed > 0 {
             self.restate_the_statistics();
         }
@@ -784,6 +810,7 @@ impl Library {
             progress.waits_on_the_meter(true);
             gate.wait_while_shut(HEEDED_EVERY);
         }
+
         progress.waits_on_the_meter(false);
         self.a_poll_waits_on_a_keep()
     }
@@ -796,6 +823,7 @@ impl Library {
             );
             return Ok(Turn::Unkept);
         }
+
         if !row.for_a_song
             && let Some(copy) = self.copy_of(&row.song)?
         {
@@ -831,6 +859,7 @@ impl Library {
         if progress.is_cancelled() {
             return Ok(Turn::Over);
         }
+
         if yields && held_by_the_meter {
             return Ok(Turn::Yielded);
         }
@@ -859,25 +888,31 @@ impl Library {
                 if row.lossless_only && filed::lossless(&filed.path).is_err() =>
             {
                 tracing::warn!(video, "a song kept to replace a lossy one arrived lossy");
+
                 if let Err(error) = std::fs::remove_file(&filed.path) {
                     tracing::warn!(%error, path = %filed.path.display(), "a lossy file kept for a replacement could not be taken away");
                 }
+
                 self.given_up(row)?;
                 Ok(Turn::Unkept)
             }
+
             Drawn::Read(Ok(filed)) => {
                 let cut = Cut::whole(MediaLocation::local(&filed.path));
                 let settled = self.settled_turn(row, &cut);
 
                 self.root_stands(&filed.root)?;
+
                 if !synced::landed_read_if_free(self, filed.root.clone(), &filed.path) {
                     walking.unread.push(filed.root);
                 }
                 settled
             }
+
             Drawn::Read(Err(_)) if progress.is_cancelled() => Ok(Turn::Over),
             Drawn::Read(Err(Unfiled::Catalog(error))) => Err(error),
             Drawn::Read(Err(Unfiled::NoFolder)) => Err(Error::NoDeliveryFolder),
+
             Drawn::Read(Err(
                 refused @ (Unfiled::NotAsLongAsWanted { .. }
                 | Unfiled::TooLarge
@@ -887,6 +922,7 @@ impl Library {
                 self.given_up(row)?;
                 Ok(Turn::Unkept)
             }
+
             Drawn::Read(Err(unfiled @ Unfiled::Io(_))) => {
                 tracing::warn!(
                     video,
@@ -895,24 +931,30 @@ impl Library {
                 );
                 Ok(Turn::Mend)
             }
+
             Drawn::Read(Err(unfiled)) => {
                 tracing::warn!(video, ?unfiled, "a kept song could not be filed");
                 Ok(Turn::Failed)
             }
+
             Drawn::Unopened(Unopened::Gone) => {
                 tracing::info!(video, "a kept song's video was gone when it was opened");
                 self.given_up(row)?;
                 Ok(Turn::Gone)
             }
+
             Drawn::Unopened(Unopened::Refused(_)) if progress.is_cancelled() => Ok(Turn::Over),
+
             Drawn::Unopened(Unopened::Refused(error)) => {
                 tracing::warn!(%error, cause = ?error.cause(), video, "a kept song could not be opened");
+
                 if error.is_the_provider_away() {
                     walking.away.note_why(&row.song.source, error.why_away());
                     return Ok(Turn::Stopped);
                 }
                 Ok(Turn::Failed)
             }
+
             Drawn::Stalled => {
                 tracing::warn!(
                     video,
@@ -935,6 +977,7 @@ impl Library {
         let (path, album) = match replaced {
             Ok(Some(replaced)) => replaced,
             Ok(None) => return None,
+
             Err(error) => {
                 tracing::warn!(%error, "the song a keep is for could not be read for its picture");
                 return None;
@@ -963,6 +1006,7 @@ impl Library {
         if away.holds(&row.song.source) {
             return Ok(Turn::Stopped);
         }
+
         if answer.refused + answer.late + answer.passed_over == 0 {
             self.given_up(row)?;
             return Ok(Turn::Unkept);
@@ -974,6 +1018,7 @@ impl Library {
         if let Some(held) = self.held_alike(song)? {
             return Ok(Some(held));
         }
+
         if let Some(held) = self.delivered_from_the_video(song)? {
             return Ok(Some(held));
         }
@@ -1125,7 +1170,7 @@ impl Library {
         self.inner().write(|transaction| {
             transaction
                 .execute(
-                    "INSERT INTO kept_songs (source, video, title, artist, album, length, asked, landed)
+                    "INSERT INTO kept_songs (source, video, title, artists, album, length, asked, landed)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                      ON CONFLICT (source, video) WHERE playlist IS NULL
                      DO UPDATE SET landed = excluded.landed, gone = 0",
@@ -1133,7 +1178,10 @@ impl Library {
                         taken_from.source().as_str(),
                         video,
                         want.title,
-                        want.artist,
+                        want.artist
+                            .as_deref()
+                            .and_then(ArtistNames::one)
+                            .map(|artists| artists.kept()),
                         want.album_title,
                         length_column(want.length),
                         store::to_nanos(SystemTime::now()),
@@ -1158,6 +1206,7 @@ impl Library {
             .and_then(|landed| self.first_there(landed, |held| held));
         match held {
             Ok(held) => held.is_some(),
+
             Err(error) => {
                 tracing::warn!(%error, "what was kept could not be weighed against an offer");
                 false
@@ -1219,6 +1268,7 @@ impl Library {
         if kept_in_an_order {
             return Ok(());
         }
+
         for (placing, at) in cuts {
             if let Some(at) = at {
                 places.insert(playlist::Row::of(placing)?.path, *at);
@@ -1258,6 +1308,7 @@ fn heeding(cancelled: &(dyn Fn() -> bool + Sync), progress: &PollProgress, over:
             progress.cancel();
             return;
         }
+
         thread::sleep(HEEDED_EVERY);
     }
 }
@@ -1294,6 +1345,7 @@ fn fetched(
 ) -> Option<CoverArt> {
     let bytes = match providers.picture_from(source, address) {
         Ok(bytes) => bytes,
+
         Err(error) => {
             tracing::warn!(%error, video, "a kept song's picture could not be fetched");
             return None;
@@ -1353,6 +1405,7 @@ fn landed_bare(connection: &Connection) -> Result<Vec<LandedBare>> {
 fn picture_heard_for(landed: &LandedBare, providers: &Providers) -> Option<Option<String>> {
     match providers.picture_named_from(&landed.source, &landed.video) {
         Ok(address) => Some(address),
+
         Err(error) => {
             tracing::debug!(%error, video = landed.video, "a kept song's picture could not be named");
             None
@@ -1384,6 +1437,7 @@ fn written_into(path: &Path, picture: &CoverArt) -> bool {
         },
     ) {
         Ok(()) => true,
+
         Err(error) => {
             tracing::warn!(%error, path = %path.display(), "a kept song could not take its picture");
             false
@@ -1420,7 +1474,7 @@ fn queued_alone(
     transaction
         .execute(
             "INSERT INTO kept_songs
-                 (source, video, title, artist, album, length, asked, cover,
+                 (source, video, title, artists, album, length, asked, cover,
                   served_catalog, served_id, served_suffix)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10, ?11, ?12)
              ON CONFLICT (source, video) WHERE playlist IS NULL
@@ -1431,7 +1485,7 @@ fn queued_alone(
                 song.source.as_str(),
                 song.video,
                 song.title,
-                song.artist,
+                song.artists.as_ref().map(ArtistNames::kept),
                 song.album,
                 length_column(song.length),
                 store::to_nanos(SystemTime::now()),
@@ -1452,7 +1506,7 @@ fn queued_in(transaction: &Transaction<'_>, list: &str, pressed: &Pressed<'_>) -
     transaction
         .execute(
             "INSERT INTO kept_songs
-                 (source, video, title, artist, album, length, playlist, place, asked, cover)
+                 (source, video, title, artists, album, length, playlist, place, asked, cover)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?11)
              ON CONFLICT (source, video, playlist)
              DO UPDATE SET place = excluded.place, gone = 0, tried = NULL, tries = 0,
@@ -1462,7 +1516,7 @@ fn queued_in(transaction: &Transaction<'_>, list: &str, pressed: &Pressed<'_>) -
                 song.source.as_str(),
                 song.video,
                 song.title,
-                song.artist,
+                song.artists.as_ref().map(ArtistNames::kept),
                 song.album,
                 length_column(song.length),
                 list,
@@ -1546,7 +1600,10 @@ fn queued_at(row: &SqlRow<'_>) -> rusqlite::Result<Option<Queued>> {
             source,
             video: row.get(2)?,
             title: row.get(3)?,
-            artist: row.get(4)?,
+            artists: row
+                .get::<_, Option<String>>(4)?
+                .as_deref()
+                .and_then(ArtistNames::read_kept),
             album: row.get(5)?,
             length: row
                 .get::<_, Option<i64>>(6)?

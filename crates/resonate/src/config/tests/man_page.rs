@@ -50,7 +50,7 @@ fn the_man_page_gives_every_switch_the_default_the_table_does() {
 
 #[test]
 fn the_man_page_gives_every_spelling_a_setting_takes() {
-    let spelled: [(ConfigKey, Vec<String>); 21] = [
+    let spelled: [(ConfigKey, Vec<String>); 22] = [
         (ConfigKey::Quality, spelled_by::<QualityArg>()),
         (ConfigKey::FilterPhase, spelled_by::<FilterPhaseArg>()),
         (ConfigKey::Dither, spelled_by::<DitherArg>()),
@@ -64,6 +64,12 @@ fn the_man_page_gives_every_spelling_a_setting_takes() {
         (
             ConfigKey::Crossfeed,
             Crossfeed::ALL.map(|kind| kind.as_str().to_owned()).to_vec(),
+        ),
+        (
+            ConfigKey::Channels,
+            ChannelFold::ALL
+                .map(|fold| fold.as_str().to_owned())
+                .to_vec(),
         ),
         (
             ConfigKey::Theme,
@@ -153,6 +159,7 @@ fn the_man_page_gives_every_spelling_a_setting_takes() {
 
     for (key, spellings) in &spelled {
         let entry = entry_of(key.as_str());
+
         for spelling in spellings {
             assert!(
                 entry.contains(spelling.as_str()),
@@ -195,5 +202,19 @@ fn every_tab_the_window_remembers_is_read_back_and_named_by_the_man_page() {
         let text = format!("last-tab = \"{tab_named}\"\n");
 
         assert_eq!(read(&text).unwrap().last_tab.as_deref(), Some(tab_named));
+    }
+}
+
+#[cfg(feature = "ui")]
+#[test]
+fn the_man_page_names_every_action_a_key_can_be_bound_to() {
+    let keys = entry_of(ConfigKey::Keys.as_str());
+
+    for action in resonate_ui::KeyAction::ALL {
+        assert!(
+            keys.split([' ', ',', ':', '.'])
+                .any(|word| word == action.as_str()),
+            "{action} is not in the man page"
+        );
     }
 }

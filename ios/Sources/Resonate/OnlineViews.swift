@@ -111,6 +111,7 @@ struct OnlinePending: View {
             Text(label).foregroundStyle(.secondary)
         }
         .font(.subheadline)
+        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
         .listRowSeparator(.hidden)
         .accessibilityElement(children: .combine)
     }
@@ -150,19 +151,13 @@ struct OnlineTopSections: View {
             SearchSubheader(title: said("online.albums"), more: albums.count > Self.topCollections, first: leading && !hasSongs) {
                 seeAll = .albums(albums)
             }
-            ForEach(albums.prefix(Self.topCollections), id: \.id) { album in
-                NavigationLink { OnlineAlbumPage(album: album) } label: { OnlineAlbumRow(album: album) }
-                    .themedRows()
-            }
+            OnlineAlbumShelf(albums: Array(albums.prefix(Self.topCollections)))
         }
         if let artists = found.artists, !artists.isEmpty {
             SearchSubheader(title: said("online.artists"), more: artists.count > Self.topCollections, first: leading && !hasSongs && !hasAlbums) {
                 seeAll = .artists(artists)
             }
-            ForEach(artists.prefix(Self.topCollections), id: \.id) { artist in
-                NavigationLink { OnlineArtistPage(artist: artist) } label: { OnlineArtistRow(artist: artist) }
-                    .themedRows()
-            }
+            OnlineArtistShelf(artists: Array(artists.prefix(Self.topCollections)))
         }
     }
 }
@@ -356,7 +351,7 @@ struct OnlinePlaceholder: View {
 struct OnlineSongRow: View {
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
-    @ScaledMetric(relativeTo: .body) private var artworkEdge: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var artworkEdge: CGFloat = 48
     let song: SearchSong
     @State private var heldTrack: Track?
     @State private var heldSong: String?
@@ -378,20 +373,24 @@ struct OnlineSongRow: View {
                 if let track {
                     ArtworkView(track: track, corner: 8).frame(width: artworkEdge, height: artworkEdge)
                 } else {
-                    OnlinePlaceholder(symbol: "music.note")
+                    OnlineCover(release: song.release, group: song.releaseGroup, edge: artworkEdge)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(song.title).font(.body.weight(.medium)).titleLines()
+                    Text(song.title).font(.body).titleLines()
                     Text([song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .titleLines()
-                    OnlineSongCaption(song: song, standing: standing)
+                    OnlineSongCaption(standing: standing)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+                if let duration = song.durationMs {
+                    Text(clock(duration))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
             }
-            .padding(.vertical, 4)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -427,29 +426,9 @@ struct OnlineSongRow: View {
 }
 
 struct OnlineSongCaption: View {
-    let song: SearchSong
     let standing: DownloadStanding
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
-                duration
-                status
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                duration
-                status
-            }
-        }
-    }
-
-    @ViewBuilder private var duration: some View {
-        if let duration = song.durationMs {
-            Text(clock(duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder private var status: some View {
         switch standing {
         case .available:
             EmptyView()
@@ -524,14 +503,15 @@ struct DownloadBadge: View {
 }
 
 struct OnlineAlbumRow: View {
+    @ScaledMetric(relativeTo: .body) private var edge: CGFloat = 56
     let album: SearchAlbum
 
     var body: some View {
-        HStack(spacing: 12) {
-            OnlinePlaceholder(symbol: "square.stack")
+        HStack(spacing: 14) {
+            OnlineCover(release: "", group: album.id, edge: edge, corner: 10)
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.title).font(.body.weight(.medium)).titleLines()
-                Text([album.artist, album.date].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(album.byline)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .titleLines()
@@ -541,11 +521,12 @@ struct OnlineAlbumRow: View {
 }
 
 struct OnlineArtistRow: View {
+    @ScaledMetric(relativeTo: .body) private var edge: CGFloat = 56
     let artist: SearchArtist
 
     var body: some View {
-        HStack(spacing: 12) {
-            OnlinePlaceholder(symbol: "music.mic", circle: true)
+        HStack(spacing: 14) {
+            ArtistMonogram(name: artist.name, edge: edge)
             VStack(alignment: .leading, spacing: 2) {
                 Text(artist.name).font(.body.weight(.medium)).titleLines()
                 if !artist.kind.isEmpty {
@@ -557,11 +538,12 @@ struct OnlineArtistRow: View {
 }
 
 struct OnlineReleaseRow: View {
+    @ScaledMetric(relativeTo: .body) private var edge: CGFloat = 56
     let release: SearchRelease
 
     var body: some View {
-        HStack(spacing: 12) {
-            OnlinePlaceholder(symbol: "opticaldisc")
+        HStack(spacing: 14) {
+            OnlineCover(release: release.id, group: "", edge: edge, corner: 10)
             VStack(alignment: .leading, spacing: 2) {
                 Text(release.title).font(.body.weight(.medium)).titleLines()
                 Text([release.date, release.country, release.songs > 0 ? said("counted.songs", Int(release.songs)) : said("online.release.track-list")]
@@ -572,6 +554,74 @@ struct OnlineReleaseRow: View {
                     .titleLines()
             }
         }
+    }
+}
+
+struct OnlineAlbumShelf: View {
+    @ScaledMetric(relativeTo: .subheadline) private var edge: CGFloat = 140
+    let albums: [SearchAlbum]
+
+    var body: some View {
+        Shelf(spacing: 14) {
+            ForEach(albums, id: \.id) { album in
+                NavigationLink { OnlineAlbumPage(album: album) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        OnlineCover(release: "", group: album.id, edge: edge, corner: 10)
+                        Text(album.title)
+                            .font(.subheadline.weight(.medium))
+                            .titleLines()
+                        Text(album.byline)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .titleLines()
+                    }
+                    .frame(width: edge, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded { Keyboard.stow() })
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+        .listRowSeparator(.hidden)
+    }
+}
+
+struct OnlineArtistShelf: View {
+    @ScaledMetric(relativeTo: .subheadline) private var edge: CGFloat = 96
+    let artists: [SearchArtist]
+
+    var body: some View {
+        Shelf(spacing: 16) {
+            ForEach(artists, id: \.id) { artist in
+                NavigationLink { OnlineArtistPage(artist: artist) } label: {
+                    VStack(spacing: 6) {
+                        ArtistMonogram(name: artist.name, edge: edge)
+                        Text(artist.name)
+                            .font(.subheadline.weight(.medium))
+                            .titleLines()
+                        if !artist.kind.isEmpty {
+                            Text(artist.kind)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .titleLines()
+                        }
+                    }
+                    .frame(width: edge + 8)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .simultaneousGesture(TapGesture().onEnded { Keyboard.stow() })
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+        .listRowSeparator(.hidden)
+    }
+}
+
+extension SearchAlbum {
+    var byline: String {
+        [artist, String(date.prefix(4))].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -646,6 +696,7 @@ struct OnlineArtistPage: View {
 
 struct OnlineAlbumPage: View {
     @Environment(Library.self) private var library
+    @ScaledMetric(relativeTo: .title2) private var coverEdge: CGFloat = 96
     let album: SearchAlbum
     @State private var releases: [SearchRelease] = []
     @State private var read = false
@@ -654,10 +705,13 @@ struct OnlineAlbumPage: View {
     var body: some View {
         ThemedList {
             Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(album.title).font(.title2.weight(.bold))
-                    Text([album.artist, album.date].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 16) {
+                    OnlineCover(release: "", group: album.id, edge: coverEdge, corner: 12)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(album.title).font(.title2.weight(.bold))
+                        Text([album.artist, album.date].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             Section("online.album.releases") {

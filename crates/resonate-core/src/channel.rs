@@ -148,11 +148,59 @@ impl fmt::Display for ChannelLayout {
             Self::Surround51 => f.write_str("5.1"),
             Self::Surround61 => f.write_str("6.1"),
             Self::Surround71 => f.write_str("7.1"),
+
             Self::Placed(places) => {
                 let low = usize::from(places.holds(ChannelPosition::Lfe));
                 write!(f, "{}.{low}", places.len() - low)
             }
+
             Self::Discrete(n) => write!(f, "{n}-channel"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub enum ChannelFold {
+    #[default]
+    Source,
+    Stereo,
+    Mono,
+}
+
+impl ChannelFold {
+    pub const ALL: [Self; 3] = [Self::Source, Self::Stereo, Self::Mono];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Source => "source",
+            Self::Stereo => "stereo",
+            Self::Mono => "mono",
+        }
+    }
+
+    pub fn named(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|fold| fold.as_str() == text)
+    }
+
+    pub const fn layout(self) -> Option<ChannelLayout> {
+        match self {
+            Self::Source => None,
+            Self::Stereo => Some(ChannelLayout::Stereo),
+            Self::Mono => Some(ChannelLayout::Mono),
+        }
+    }
+
+    pub const fn folds(self, source: ChannelLayout) -> Option<ChannelLayout> {
+        match self.layout() {
+            Some(folded) if source.count().get() > folded.count().get() => Some(folded),
+            _ => None,
+        }
+    }
+
+    pub const fn asked_of(self, source: ChannelLayout) -> ChannelLayout {
+        match self.folds(source) {
+            Some(folded) => folded,
+            None => source,
         }
     }
 }
@@ -273,8 +321,10 @@ const fn laid_in_wave_order() -> [Laid; EVERY_SET_OF_PLACES] {
                 every[set].positions[every[set].len] = ChannelPosition::IN_WAVE_ORDER[place];
                 every[set].len += 1;
             }
+
             place += 1;
         }
+
         set += 1;
     }
     every
@@ -283,6 +333,32 @@ const fn laid_in_wave_order() -> [Laid; EVERY_SET_OF_PLACES] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fold_narrows_only_a_source_wider_than_it_and_reads_back_from_its_spelling() {
+        assert_eq!(ChannelFold::Source.folds(ChannelLayout::Surround71), None);
+        assert_eq!(
+            ChannelFold::Stereo.folds(ChannelLayout::Surround51),
+            Some(ChannelLayout::Stereo)
+        );
+        assert_eq!(ChannelFold::Stereo.folds(ChannelLayout::Stereo), None);
+        assert_eq!(ChannelFold::Stereo.folds(ChannelLayout::Mono), None);
+        assert_eq!(
+            ChannelFold::Mono.asked_of(ChannelLayout::Stereo),
+            ChannelLayout::Mono
+        );
+        assert_eq!(
+            ChannelFold::Stereo.asked_of(ChannelLayout::Mono),
+            ChannelLayout::Mono
+        );
+        assert_eq!(ChannelFold::default(), ChannelFold::Source);
+
+        for fold in ChannelFold::ALL {
+            assert_eq!(ChannelFold::named(fold.as_str()), Some(fold));
+        }
+
+        assert_eq!(ChannelFold::named("quad"), None);
+    }
 
     #[test]
     fn named_layouts_declare_one_position_per_channel() {

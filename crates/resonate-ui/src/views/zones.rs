@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, Context, Entity, MouseButton, Pixels, Point, Role, SharedString, Subscription,
-    Task, Window, div, prelude::*, px, rgb,
+    AnyElement, App, Context, Entity, EntityId, EventEmitter, MouseButton, Pixels, Point, Role,
+    SharedString, Subscription, Window, div, prelude::*, px, rgb,
 };
-use resonate_core::{KeptZone, Volume, ZoneId, ZoneName};
-use resonate_engine::{Command, Error, Keeping, Listening, NodeName, PlaybackState, Zone, Zones};
+use resonate_core::{KeptZone, PlaybackSpeed, Volume, ZoneId, ZoneName};
+use resonate_engine::{
+    Command, Counting, Error, Keep, Keeping, Listening, NodeName, PlaybackState, PlayerState,
+    QueueRows, Queued, Zone, Zones,
+};
 
 use crate::{
     Notice, PlayerModel, ResonateApp,
@@ -13,11 +16,13 @@ use crate::{
     icons::{self, Icon},
     theme, toast,
     views::{
+        field::{Field, Submitted},
         hint::Names as _,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         menu::{self, Menu},
         root::RootView,
         spoken::Spoken as _,
+        spotifying::Spotifying,
     },
     words,
 };
@@ -25,7 +30,7 @@ use crate::{
 const SWITCHER: &str = "zones";
 const SWITCHER_GROUP: &str = "zone-switcher";
 const NAME_SHOWN_AT_MOST: f32 = 120.0;
-const NAMING_FIELD_WIDTH: f32 = 140.0;
+pub(crate) const NAMING_FIELD_WIDTH: f32 = 140.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Shown {
@@ -142,6 +147,7 @@ impl Switcher {
             self.shown.push(Shown { id, name });
             self.shown.sort_by_key(|zone| zone.id);
         }
+
         self.selected = id;
     }
 
@@ -155,6 +161,7 @@ impl Switcher {
         };
 
         self.shown.remove(at);
+
         if self.selected == id {
             self.selected = self
                 .shown
@@ -178,6 +185,7 @@ impl Switcher {
                 zone.name = name;
                 true
             }
+
             _ => false,
         }
     }
@@ -249,6 +257,8 @@ impl Switcher {
         id: ZoneId,
         device: Option<&NodeName>,
         volume: Volume,
+        speed: PlaybackSpeed,
+        sing_along: bool,
     ) -> Option<KeptZone> {
         let name = self.name_of(id)?.clone();
         Some(match id.is_first() {
@@ -257,24 +267,271 @@ impl Switcher {
                 name,
                 device: None,
                 volume: None,
+                speed: None,
+                sing_along: None,
             },
             false => KeptZone {
                 id,
                 name,
                 device: device.map(|device| device.as_str().into()),
                 volume: Some(volume),
+                speed: Some(speed),
+                sing_along: Some(sing_along),
             },
         })
     }
 }
 
-pub(crate) struct ZoneShown {
-    pub(crate) id: ZoneId,
-    pub(crate) player: Entity<PlayerModel>,
-    pub(crate) listening: Listening,
-    pub(crate) resuming: Keeping,
-    pub(crate) kept: Option<KeptZone>,
+struct ZoneShown {
+    id: ZoneId,
+    player: Entity<PlayerModel>,
+    listening: Listening,
+    resuming: Keeping,
+    kept: Option<KeptZone>,
     _watched: Subscription,
+}
+
+pub(crate) struct ZoneMoved(pub(crate) ZoneId);
+
+pub(crate) struct ZoneNameGiven;
+
+pub(crate) struct ZoneSwitcher {
+    shown: Vec<ZoneShown>,
+    switcher: Switcher,
+    spotifying: Spotifying,
+    acting_on: Option<ZoneId>,
+    naming: Option<ZoneId>,
+    pub(crate) name: Entity<Field>,
+    _name_given: Subscription,
+}
+
+impl EventEmitter<ZoneMoved> for ZoneSwitcher {}
+
+impl EventEmitter<ZoneNameGiven> for ZoneSwitcher {}
+
+impl ZoneSwitcher {
+    pub(crate) fn new(held: &[Zone], window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let switcher = Switcher::of(held.iter().map(|zone| (zone.id, zone.name.clone())));
+        let shown = held.iter().map(|zone| Self::watch(zone, cx)).collect();
+        let name = cx.new(|cx| Field::new(words::zones::name_this_zone, window, cx));
+
+        let name_given = cx.subscribe(&name, |_, _, _: &Submitted, cx| cx.emit(ZoneNameGiven));
+
+        Self {
+            shown,
+            switcher,
+            spotifying: Spotifying::resting(),
+            acting_on: None,
+            naming: None,
+            name,
+            _name_given: name_given,
+        }
+    }
+
+    fn watch(zone: &Zone, cx: &mut Context<Self>) -> ZoneShown {
+        let id = zone.id;
+        let player = Arc::clone(&zone.player);
+        let model = cx.new(|cx| PlayerModel::new(player, cx));
+
+        let watched = cx.observe(&model, move |_, _, cx| cx.emit(ZoneMoved(id)));
+
+        ZoneShown {
+            id,
+            player: model,
+            listening: Listening::default(),
+            resuming: Keeping::default(),
+            kept: None,
+            _watched: watched,
+        }
+    }
+
+    pub(crate) const fn switcher(&self) -> &Switcher {
+        &self.switcher
+    }
+
+    pub(crate) const fn selected(&self) -> ZoneId {
+        self.switcher.selected()
+    }
+
+    pub(crate) const fn spotifying(&self) -> &Spotifying {
+        &self.spotifying
+    }
+
+    pub(crate) const fn spotifying_mut(&mut self) -> &mut Spotifying {
+        &mut self.spotifying
+    }
+
+    pub(crate) const fn naming(&self) -> Option<ZoneId> {
+        self.naming
+    }
+
+    fn shown(&self, id: ZoneId) -> Option<&ZoneShown> {
+        self.shown.iter().find(|zone| zone.id == id)
+    }
+
+    fn shown_mut(&mut self, id: ZoneId) -> Option<&mut ZoneShown> {
+        self.shown.iter_mut().find(|zone| zone.id == id)
+    }
+
+    pub(crate) fn player_of(&self, id: ZoneId) -> Option<Entity<PlayerModel>> {
+        self.shown(id).map(|zone| zone.player.clone())
+    }
+
+    pub(crate) fn zone_of(&self, player: EntityId) -> Option<ZoneId> {
+        self.shown
+            .iter()
+            .find(|zone| zone.player.entity_id() == player)
+            .map(|zone| zone.id)
+    }
+
+    pub(crate) fn ids(&self) -> impl Iterator<Item = ZoneId> {
+        self.shown.iter().map(|zone| zone.id)
+    }
+
+    pub(crate) fn players(&self) -> impl Iterator<Item = &Entity<PlayerModel>> {
+        self.shown.iter().map(|zone| &zone.player)
+    }
+
+    fn is_any_playing(&self, cx: &App) -> bool {
+        self.players()
+            .any(|player| player.read(cx).state().playback == PlaybackState::Playing)
+    }
+
+    pub(crate) fn acted_on(&self) -> ZoneId {
+        self.acting_on.unwrap_or_else(|| self.switcher.selected())
+    }
+
+    pub(crate) const fn acting_on_another_zone(&self) -> bool {
+        self.acting_on.is_some()
+    }
+
+    pub(crate) fn player_acted_on(&self) -> Option<Entity<PlayerModel>> {
+        self.acting_on
+            .and_then(|acting_on| self.player_of(acting_on))
+    }
+
+    pub(crate) fn aim_at(&mut self, zone: ZoneId) -> Option<Option<ZoneId>> {
+        self.shown(zone)?;
+        Some(self.acting_on.replace(zone))
+    }
+
+    pub(crate) fn aim_back(&mut self, around: Option<ZoneId>) {
+        self.acting_on = around;
+    }
+
+    pub(crate) fn heard(
+        &mut self,
+        id: ZoneId,
+        state: &PlayerState,
+        queue: &QueueRows,
+    ) -> Option<Counting> {
+        self.shown_mut(id)?.listening.heard(state, queue)
+    }
+
+    pub(crate) fn queue_to_keep(
+        &mut self,
+        id: ZoneId,
+        state: &PlayerState,
+        queued: &Queued,
+    ) -> Option<Keep> {
+        self.shown_mut(id)?.resuming.kept(state, queued)
+    }
+
+    fn zone_to_keep(&mut self, id: ZoneId, model: &PlayerModel) -> Option<KeptZone> {
+        let kept = self.switcher.kept(
+            id,
+            model.output_settings().sink.as_ref(),
+            model.state().volume,
+            model.state().speed.chosen,
+            model.state().sing_along.chosen,
+        )?;
+        let shown = self.shown_mut(id)?;
+
+        if shown.kept.as_ref() == Some(&kept) {
+            return None;
+        }
+
+        shown.kept = Some(kept.clone());
+        Some(kept)
+    }
+
+    fn select(&mut self, id: ZoneId, cx: &mut Context<Self>) {
+        if self.switcher.select(id) {
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn offering_spotify(&mut self, offered: bool, cx: &mut Context<Self>) -> bool {
+        let changed = self.switcher.offering_spotify(offered);
+
+        if changed {
+            cx.notify();
+        }
+        changed
+    }
+
+    pub(crate) fn choose_spotify(&mut self, cx: &mut Context<Self>) -> bool {
+        let chosen = self.switcher.choose_spotify();
+
+        if chosen {
+            cx.notify();
+        }
+        chosen
+    }
+
+    fn added(&mut self, zone: &Zone, cx: &mut Context<Self>) {
+        let shown = Self::watch(zone, cx);
+
+        self.shown.push(shown);
+        self.shown.sort_by_key(|zone| zone.id);
+        self.switcher.added(zone.id, zone.name.clone());
+        cx.notify();
+    }
+
+    fn removed(&mut self, id: ZoneId, cx: &mut Context<Self>) -> bool {
+        if !self.switcher.removed(id) {
+            return false;
+        }
+
+        self.shown.retain(|zone| zone.id != id);
+        cx.notify();
+        true
+    }
+
+    fn renamed(&mut self, id: ZoneId, name: ZoneName, cx: &mut Context<Self>) -> bool {
+        let renamed = self.switcher.renamed(id, name);
+
+        if renamed {
+            cx.notify();
+        }
+        renamed
+    }
+
+    fn name_the_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.switcher.selected();
+        let held = self
+            .switcher
+            .name_of(selected)
+            .map(ToString::to_string)
+            .unwrap_or_default();
+
+        self.naming = Some(selected);
+        self.name.update(cx, |field, cx| {
+            field.set_text(held, cx);
+            field.take_focus_and_select(window, cx);
+        });
+        cx.notify();
+    }
+
+    fn stop_naming(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.naming.take().is_none() {
+            return false;
+        }
+
+        self.name.update(cx, |field, cx| field.clear(cx));
+        cx.notify();
+        true
+    }
 }
 
 pub(crate) fn refusal(error: &Error, switcher: &Switcher) -> String {
@@ -297,49 +554,51 @@ impl RootView {
         Arc::clone(&cx.global::<ResonateApp>().zones)
     }
 
-    pub(crate) fn watch_the_zone(zone: &Zone, cx: &mut Context<Self>) -> ZoneShown {
-        let id = zone.id;
-        let player = Arc::clone(&zone.player);
-        let model = cx.new(|cx| PlayerModel::new(player, cx));
-
-        let watched = cx.observe(&model, move |this, player, cx| {
-            this.zone_moved(id, &player, cx);
-        });
-
-        ZoneShown {
-            id,
-            player: model,
-            listening: Listening::default(),
-            resuming: Keeping::default(),
-            kept: None,
-            _watched: watched,
-        }
+    pub(crate) fn zone_shown(&self, cx: &App) -> ZoneId {
+        self.zones.read(cx).selected()
     }
 
-    fn zone_moved(&mut self, id: ZoneId, player: &Entity<PlayerModel>, cx: &mut Context<Self>) {
-        let playing = self
-            .zones
-            .iter()
-            .any(|zone| zone.player.read(cx).state().playback == PlaybackState::Playing);
+    pub(crate) fn refused(&self, error: &Error, cx: &App) -> String {
+        refusal(error, self.zones.read(cx).switcher())
+    }
+
+    pub(crate) fn zone_moved(&mut self, id: ZoneId, cx: &mut Context<Self>) {
+        let Some(player) = self.zones.read(cx).player_of(id) else {
+            return;
+        };
+        let playing = self.zones.read(cx).is_any_playing(cx);
 
         self.library
             .update(cx, |library, _| library.heard_playing(playing));
-        self.count_a_play(id, player, cx);
-        self.keep_the_queue(id, player, cx);
-        self.keep_the_zone(id, player, cx);
-        self.carry_bindings_to_renamed_sinks(player, cx);
-        if id != self.switcher.selected() {
+        self.count_a_play(id, &player, cx);
+        self.keep_the_queue(id, &player, cx);
+        self.keep_the_zone(id, &player, cx);
+        self.carry_bindings_to_renamed_sinks(&player, cx);
+
+        if player.read(cx).moved() == Moved::More {
+            self.wear_the_setup_of(id, cx);
+        }
+
+        if id != self.zone_shown(cx) {
             return;
         }
 
         self.follow_the_queue_reach(cx);
-        self.follow_the_playing_row(player, cx);
+        self.follow_the_playing_row(&player, cx);
         self.look_for_lyrics(cx);
         match player.read(cx).moved() {
+            Moved::Clock if self.listening_view.read(cx).is_open() => {
+                self.parts.the_stage_moved(cx)
+            }
+
             Moved::Clock => self
                 .parts
                 .the_clock_moved(self.pane.follows_the_clock(), cx),
-            Moved::More => cx.notify(),
+
+            Moved::More => {
+                self.hold_the_album_whole(cx);
+                cx.notify();
+            }
         }
     }
 
@@ -348,48 +607,33 @@ impl RootView {
             return;
         }
 
-        let kept = {
-            let model = player.read(cx);
-            self.switcher.kept(
-                id,
-                model.output_settings().sink.as_ref(),
-                model.state().volume,
-            )
-        };
-        let Some(shown) = self.zones.iter_mut().find(|zone| zone.id == id) else {
+        let model = player.clone();
+        let Some(kept) = self.zones.update(cx, |zones, cx| {
+            let model = model.read(cx);
+            zones.zone_to_keep(id, model)
+        }) else {
             return;
         };
 
-        if kept.is_none() || shown.kept == kept {
-            return;
-        }
-        shown.kept.clone_from(&kept);
-
-        if let Some(kept) = kept {
-            self.library
-                .update(cx, |library, cx| library.keep_the_zone(kept, cx));
-        }
+        self.library
+            .update(cx, |library, cx| library.keep_the_zone(kept, cx));
     }
 
     pub(crate) fn show_zone(&mut self, id: ZoneId, cx: &mut Context<Self>) {
-        let Some(player) = self
-            .zones
-            .iter()
-            .find(|zone| zone.id == id)
-            .map(|zone| zone.player.clone())
-        else {
+        let Some(player) = self.zones.read(cx).player_of(id) else {
             return;
         };
 
         self.keep_the_volume(cx);
-        self.rails.volume_settled = Task::ready(());
+        self.rails.update(cx, |rails, _| rails.stop_settling());
 
-        let was_spotify = self.switcher.spotify_chosen();
+        let was_spotify = self.zones.read(cx).switcher().spotify_chosen();
 
-        self.switcher.select(id);
+        self.zones.update(cx, |zones, cx| zones.select(id, cx));
         if was_spotify {
             self.leave_the_rails(cx);
         }
+
         if player.entity_id() == self.player.entity_id() {
             return;
         }
@@ -397,18 +641,18 @@ impl RootView {
         self.player.read(cx).listen_in(false);
         self.player = player;
         self.player.read(cx).listen_in(true);
+        self.show_the_room_worn(cx);
 
         let shown = self.player.clone();
 
         self.visualiser
             .update(cx, |visualiser, cx| visualiser.follow(shown, cx));
-        self.rails.volume_aimed = None;
-        self.rails.muted_from = None;
-        self.rails.grabbed = None;
+        self.rails.update(cx, |rails, _| rails.another_zone_shown());
         self.set_reach(None, cx);
-        self.typing.landed_by_a_jump = None;
-        self.rails.seek_pointed = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         self.queue.update(cx, |queue, _| queue.another_zone_shown());
+        self.hold_the_album_whole(cx);
         cx.notify();
     }
 
@@ -420,10 +664,11 @@ impl RootView {
             let added = adding.await;
             let _ = this.update(cx, |this, cx| match added {
                 Ok(zone) => this.zone_added(&zone, cx),
+
                 Err(error) => {
                     tracing::warn!(%error, "a zone could not be added");
 
-                    let said = refusal(&error, &this.switcher);
+                    let said = this.refused(&error, cx);
 
                     toast::tell(Notice::Trouble(said), cx);
                 }
@@ -433,11 +678,7 @@ impl RootView {
     }
 
     fn zone_added(&mut self, zone: &Zone, cx: &mut Context<Self>) {
-        let shown = Self::watch_the_zone(zone, cx);
-
-        self.zones.push(shown);
-        self.zones.sort_by_key(|zone| zone.id);
-        self.switcher.added(zone.id, zone.name.clone());
+        self.zones.update(cx, |zones, cx| zones.added(zone, cx));
         self.show_zone(zone.id, cx);
 
         let player = self.player.clone();
@@ -450,17 +691,19 @@ impl RootView {
     }
 
     pub(crate) fn remove_the_zone(&mut self, id: ZoneId, cx: &mut Context<Self>) {
-        if self.switcher.selected() == id {
-            let back = self.switcher.before(id);
+        if self.zone_shown(cx) == id {
+            let back = self.zones.read(cx).switcher().before(id);
 
             self.show_zone(back, cx);
         }
-        if !self.switcher.removed(id) {
+
+        if !self.zones.update(cx, |zones, cx| zones.removed(id, cx)) {
             return;
         }
-        self.zones.retain(|zone| zone.id != id);
+
         self.library
             .update(cx, |library, cx| library.forget_the_zone(id, cx));
+        cx.update_global::<ResonateApp, _>(|global, _| global.setups.let_go_of(id));
 
         let zones = Self::zones(cx);
         let together = cx.global::<ResonateApp>().together.clone();
@@ -470,6 +713,7 @@ impl RootView {
                 if let Some(together) = together {
                     crate::together::leave_a_party_seated_on(together.as_ref(), id);
                 }
+
                 if let Err(error) = zones.remove(id) {
                     tracing::warn!(%error, zone = %id, "a zone could not be taken away");
                 }
@@ -479,7 +723,7 @@ impl RootView {
     }
 
     pub(crate) fn move_playback_to(&mut self, to: ZoneId, cx: &mut Context<Self>) {
-        let from = self.switcher.selected();
+        let from = self.zone_shown(cx);
         let zones = Self::zones(cx);
 
         let handing = cx.background_executor().spawn(async move {
@@ -492,13 +736,22 @@ impl RootView {
         cx.spawn(async move |this, cx| {
             let handed = handing.await;
             let _ = this.update(cx, |this, cx| match handed {
-                Ok(()) => toast::tell(Notice::Done(this.switcher.moved_to(to)), cx),
+                Ok(()) => {
+                    let said = this.zones.read(cx).switcher().moved_to(to);
+
+                    toast::tell(Notice::Done(said), cx);
+                }
+
                 Err(error) => {
                     tracing::warn!(%error, from = %from, to = %to, "playback was not moved");
-                    if this.switcher.selected() == to {
+
+                    if this.zone_shown(cx) == to {
                         this.show_zone(from, cx);
                     }
-                    toast::tell(Notice::Trouble(refusal(&error, &this.switcher)), cx);
+
+                    let said = this.refused(&error, cx);
+
+                    toast::tell(Notice::Trouble(said), cx);
                 }
             });
         })
@@ -506,63 +759,54 @@ impl RootView {
     }
 
     pub(crate) fn name_the_zone(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let selected = self.switcher.selected();
-        let held = self
-            .switcher
-            .name_of(selected)
-            .map(ToString::to_string)
-            .unwrap_or_default();
-
-        self.naming_the_zone = Some(selected);
-        self.typed.zone_name.update(cx, |field, cx| {
-            field.set_text(held, cx);
-            field.take_focus_and_select(window, cx);
-        });
+        self.stop_naming_a_bookmark(window, cx);
+        self.zones
+            .update(cx, |zones, cx| zones.name_the_selected(window, cx));
         cx.notify();
     }
 
     pub(crate) fn zone_named(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.naming_the_zone else {
+        let Some(id) = self.zones.read(cx).naming() else {
             return;
         };
-        let Some(name) = ZoneName::given(self.typed.zone_name.read(cx).text()) else {
+        let Some(name) = ZoneName::given(self.zones.read(cx).name.read(cx).text()) else {
             self.stop_naming_the_zone(window, cx);
             return;
         };
 
-        if self.switcher.renamed(id, name.clone())
+        if self
+            .zones
+            .update(cx, |zones, cx| zones.renamed(id, name.clone(), cx))
             && let Err(error) = Self::zones(cx).rename(id, name)
         {
             tracing::warn!(%error, zone = %id, "a zone could not be renamed");
         }
-        if let Some(player) = self
-            .zones
-            .iter()
-            .find(|zone| zone.id == id)
-            .map(|zone| zone.player.clone())
-        {
+
+        if let Some(player) = self.zones.read(cx).player_of(id) {
             self.keep_the_zone(id, &player, cx);
         }
+
         self.stop_naming_the_zone(window, cx);
     }
 
     pub(crate) fn stop_naming_the_zone(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.naming_the_zone.take().is_none() {
+        if !self.zones.update(cx, |zones, cx| zones.stop_naming(cx)) {
             return;
         }
-        self.typed.zone_name.update(cx, |field, cx| field.clear(cx));
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
 
     pub(crate) fn route_to(&mut self, sink: Option<NodeName>, cx: &mut Context<Self>) {
-        let routed = Self::zones(cx).send(self.switcher.selected(), Command::SetSink(sink.clone()));
+        let routed = Self::zones(cx).send(self.zone_shown(cx), Command::SetSink(sink.clone()));
         match routed {
             Ok(()) => self.store(&crate::Setting::Sink(sink), cx),
+
             Err(error) => {
                 tracing::warn!(%error, "a device was refused");
 
-                let said = refusal(&error, &self.switcher);
+                let said = self.refused(&error, cx);
 
                 toast::tell(Notice::Trouble(said), cx);
             }
@@ -570,25 +814,30 @@ impl RootView {
     }
 
     pub(crate) fn zone_switcher(&self, cx: &mut Context<Self>) -> AnyElement {
-        if self.naming_the_zone.is_some() {
+        let zones = self.zones.read(cx);
+
+        if zones.naming().is_some() {
+            let name = zones.name.clone();
+
             return kit::framed_field("zone-naming", true)
                 .w(px(NAMING_FIELD_WIDTH))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_mouse_down_out(cx.listener(|this, _, window, cx| {
                     this.stop_naming_the_zone(window, cx);
                 }))
-                .child(self.typed.zone_name.clone())
+                .child(name)
                 .into_any_element();
         }
 
-        let label = self.switcher.label();
-        let saying = self.switcher.saying();
-        let several = self.switcher.listing();
+        let label = zones.switcher().label();
+        let saying = zones.switcher().saying();
+        let several = zones.switcher().listing();
 
         let control = div()
             .id(SWITCHER)
+            .debug_selector(|| SWITCHER.to_owned())
             .group(SWITCHER_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -630,22 +879,23 @@ impl RootView {
             SWITCHER,
             control,
             |this, at, cx| {
-                let menu = this.zone_menu(at);
+                let menu = this.zone_menu(at, cx);
 
                 this.open_a_menu(menu, cx);
             },
             cx,
         );
 
-        menu::opens_a_menu(control, |this, at, _| this.zone_menu(at), cx).into_any_element()
+        menu::opens_a_menu(control, |this, at, cx| this.zone_menu(at, cx), cx).into_any_element()
     }
 
-    pub(crate) fn zone_menu(&self, at: Point<Pixels>) -> Menu {
+    pub(crate) fn zone_menu(&self, at: Point<Pixels>, cx: &App) -> Menu {
+        let switcher = self.zones.read(cx).switcher();
         let mut menu = Menu::at(at);
 
-        for zone in self.switcher.shown() {
+        for zone in switcher.shown() {
             let id = zone.id;
-            let icon = match id == self.switcher.selected() && !self.switcher.spotify_chosen() {
+            let icon = match id == switcher.selected() && !switcher.spotify_chosen() {
                 true => Icon::Check,
                 false => Icon::Volume,
             };
@@ -654,8 +904,8 @@ impl RootView {
                 this.show_zone(id, cx);
             });
         }
-        if self.switcher.spotify_offered() {
-            let icon = match self.switcher.spotify_chosen() {
+        if switcher.spotify_offered() {
+            let icon = match switcher.spotify_chosen() {
                 true => Icon::Check,
                 false => Icon::Volume,
             };
@@ -665,13 +915,14 @@ impl RootView {
             });
         }
 
-        let selected = self.switcher.selected();
+        let selected = switcher.selected();
 
-        if self.switcher.several() && !self.switcher.spotify_chosen() {
+        if switcher.several() && !switcher.spotify_chosen() {
             menu = menu.apart();
-            for zone in self.switcher.elsewhere() {
+
+            for zone in switcher.elsewhere() {
                 let id = zone.id;
-                let Some(said) = self.switcher.moving_to(id) else {
+                let Some(said) = switcher.moving_to(id) else {
                     continue;
                 };
 
@@ -680,6 +931,7 @@ impl RootView {
                 });
             }
         }
+
         menu = menu
             .apart()
             .does(Icon::Plus, words::zones::add_a_zone(), |this, _, cx| {
@@ -692,8 +944,8 @@ impl RootView {
                     this.name_the_zone(window, cx);
                 },
             );
-        match self.switcher.can_remove() {
-            true => menu.does(
+        match switcher.can_remove() {
+            true => menu.apart().does(
                 Icon::Delete,
                 words::zones::remove_the_zone(),
                 move |this, _, cx| {
@@ -707,6 +959,8 @@ impl RootView {
 
 #[cfg(test)]
 mod tests {
+    use resonate_core::{Speed, SpeedPitch};
+
     use super::*;
 
     fn named(name: &str) -> ZoneName {
@@ -801,30 +1055,38 @@ mod tests {
     }
 
     #[test]
-    fn the_first_zone_keeps_only_its_name_and_another_its_device_and_volume_too() {
+    fn the_first_zone_keeps_only_its_name_and_another_its_device_volume_speed_and_sing_along_too() {
         let switcher = three();
         let dac = NodeName::new("alsa_output.usb");
         let half = Volume::new(0.5).expect("half way");
+        let slower = PlaybackSpeed {
+            speed: Speed::SLOWEST,
+            pitch: SpeedPitch::Tape,
+        };
 
         assert_eq!(
-            switcher.kept(ZoneId::FIRST, Some(&dac), half),
+            switcher.kept(ZoneId::FIRST, Some(&dac), half, slower, true),
             Some(KeptZone {
                 id: ZoneId::FIRST,
                 name: named("Zone 1"),
                 device: None,
                 volume: None,
+                speed: None,
+                sing_along: None,
             })
         );
         assert_eq!(
-            switcher.kept(zone(3), Some(&dac), half),
+            switcher.kept(zone(3), Some(&dac), half, slower, true),
             Some(KeptZone {
                 id: zone(3),
                 name: named("Study"),
                 device: Some("alsa_output.usb".into()),
                 volume: Some(half),
+                speed: Some(slower),
+                sing_along: Some(true),
             })
         );
-        assert_eq!(switcher.kept(zone(9), None, half), None);
+        assert_eq!(switcher.kept(zone(9), None, half, slower, false), None);
     }
 
     #[test]

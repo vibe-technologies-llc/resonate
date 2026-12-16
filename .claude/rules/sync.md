@@ -6,10 +6,12 @@ paths:
   - "crates/resonate-library/src/synced.rs"
   - "crates/resonate-library/tests/synced.rs"
   - "crates/resonate-library/src/answers.rs"
+  - "crates/resonate-library/src/db/marks.rs"
   - "crates/resonate-core/src/answer.rs"
   - "crates/resonate-ui/src/views/settings/sync.rs"
   - "crates/resonate-mobile/src/sync.rs"
   - "crates/resonate-mobile/src/sync/answers.rs"
+  - "crates/resonate-mobile/src/sync/bookmarks.rs"
   - "crates/resonate-mobile/src/sync/driving.rs"
   - "android/app/src/main/java/org/resonate/android/ui/settings/DrivenDevice.kt"
   - "ios/Sources/Resonate/DrivenDeviceView.swift"
@@ -18,7 +20,7 @@ paths:
 
 # Device sync
 
-`resonate-sync` keeps a listener's devices in step: playlists and saved-query playlists, track favourites, listening history,
+`resonate-sync` keeps a listener's devices in step: playlists and saved-query playlists, track favourites, bookmarks, listening history,
 what each device was playing and what a lookup or study learnt about a song (kept lyrics, a study, a release) travel through a server that cannot read them, or straight between
 devices on one network when the server is away; songs travel from one device to another directly, or through the server's relay where no direct path opens.
 It reaches `resonate-core` alone among workspace crates (the layering job refuses the library,
@@ -111,7 +113,10 @@ engine, gpui, `ureq`, serde); the binary, the mobile boundary (Android and iOS) 
   reading code, optional row cap) or none for a tombstone; a build without it skips it as it skips any
   later tag. The two codes are the library's `SortOrder::code` and `Direction::code` (`coded` reads
   them back; `store::sort_code` and `direction_code` are the same numbers), which the desktop and the
-  phones both store and so are never renumbered. One cost of that tolerance: a build without tag 6 and
+  phones both store and so are never renumbered; a new order is a code appended (`SortOrder::InTune`
+  is 11), and a sort code a reader does not know is a later build's order, written and read as
+  relevance and passed on as it came (`library.md`'s *A saved query's direction is its own column*),
+  so the wire needs no change for one. One cost of that tolerance: a build without tag 6 and
   from before `CHANGES_UNREAD_ARE_CARRIED_FORWARD` that compacts the server's log writes a snapshot
   lacking the queries. **A device hearing a `Compacted` it did not ask
   for owes every query again** (`Ledger::owe_queries`) and pushes at once, so the records after the
@@ -130,7 +135,15 @@ engine, gpui, `ureq`, serde); the binary, the mobile boundary (Android and iOS) 
   **A song deleted from every device is `Change::Deletion`** (wire tag 12: the recording, whether it
   is deleted or answered by the song being added again, the stamp); a build without it skips it as
   any later tag and keeps every song, and a snapshot such a build compacts lacks it, so
-  `owe_queries` owes the deletions too.
+  `owe_queries` owes the deletions too. **A bookmark is `Change::Bookmark`** (wire tag 13: its
+  `BookmarkKey`, the stamp, then a `BookmarkBody` (the recording, the length of the copy it was kept
+  in and the place from that copy's start, both in milliseconds as every duration on the wire, and
+  an optional name) or none for a tombstone); a build without it skips it as any later tag, and a
+  snapshot such a build compacts lacks it, so `owe_queries` owes the bookmarks too
+  (`a_bookmark_reads_back_among_its_siblings_under_a_tag_past_every_earlier_builds`,
+  `bookmarks_compacted_away_by_a_build_without_them_are_told_to_the_server_again`); the fuzz seeds
+  `fuzz/seeds/sync/bundle-bookmarked` and `changes-bookmarked` carry one with a body and one tombstoned
+  (`the_bookmark_seeds_are_read_as_the_bookmarks_they_carry_one_of_them_tombstoned`).
 - **A server address of `ws://` or `wss://` runs the same frames over a WebSocket** (`web.rs`, its dialling in `web/device.rs`: TCP,
   TLS through `tokio-rustls` for `wss`, one binary message a frame, at most `LARGEST_FRAME`),
   for a server behind a proxy that carries no UDP (`server.md`). **A plain `ws://` goes only to this
@@ -205,7 +218,8 @@ the stamps bullet below; `HELD_SONGS_OF_ONE_SECOND_ARE_TOLD_APART`: `state.held_
 to carry into a snapshot, below; `A_SPACE_IS_KNOWN_BY_ITS_INCARNATION`: `state.incarnation`, the
 server space's incarnation last told, NULL until a server tells one, below;
 `RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES`: data only, every stored `named:` key refolded,
-*A song's names key it by their words* below); `user_version` counts the steps laid, a change appends a
+*A song's names key it by their words* below; `BOOKMARKS_TRAVEL`: the `bookmarks` table, a place kept
+in a song under its own key, *A bookmark travels* below); `user_version` counts the steps laid, a change appends a
 step, and a stamp past the list is `Error::LedgerVersion`
 (`a_ledger_laid_out_at_the_first_release_is_carried_forward_with_what_it_held`); the steps a release
 shipped are pinned by their text's hash in `ledger/released.rs`'s `STEPS_RELEASED` (`release.md`). All merging lives here, once for both
@@ -300,9 +314,11 @@ platforms; the catalog seam stays thin.
   **synced body standing** (the local text is replaced, not stamped: the account's definition was
   there first). A list and a query of one name stay two, the catalog's free alias keeping them
   apart. Two queries of one name made apart fold as two playlists do (below), the survivor's body
-  standing (`saved_queries_of_one_name_made_apart_after_both_devices_looked_become_one`). A body the receiving catalog cannot read (a sort or reading code a later build added) is
+  standing (`saved_queries_of_one_name_made_apart_after_both_devices_looked_become_one`). A body the receiving catalog cannot read (a reading code a later build added, or on a build before 0.20.0 a sort code past 10) is
   kept in the ledger and passed on, written nowhere (`Refused::Unwritable`), and tried again when a
-  newer note arrives and at every `settle`. **A query made here beside a held note this device could
+  newer note arrives and at every `settle`; a sort code a later build added is written, read as
+  relevance and stored as it came, so the written body's digest is the note's and nothing is sent
+  back. **A query made here beside a held note this device could
   not write folds into that note** once it can be written: `settle_queries` writes an unwritten,
   unfolded row with no unmapped namesake over a mapped query of its folded name made here
   (`made_beside_an_unwritten`) and folds that one into it (`QueryFolded`), since the listener here
@@ -444,8 +460,27 @@ platforms; the catalog seam stays thin.
   (`the_peaks_of_a_study_travel_as_an_answer_of_their_own_beside_it_and_are_not_sent_back`,
   `the_peaks_of_two_encodes_of_a_song_are_two_answers`). The catalog lists the peaks right after
   the study they belong to and lands them only on a copy of the same file already holding a study
-  at this `JUDGED_UNDER`, never over peaks it holds; peaks measured alone later keep the study's
-  `studied` stamp, so only a device pairing afresh is told them. A kind a later build adds skips
+  at this `JUDGED_UNDER`, never over peaks it holds; peaks measured alone later are listed again
+  to every device paired before (*A part measured alone is told again*, below). **The tempo, key and energy travel
+  the same way**, as `SharedFeel` (kind 4: the same `WholeFile`, the `FELT_UNDER` they were measured
+  under, then an optional tempo `Figure` in beats a minute, an optional key, its code from 0 to 23
+  as `MusicalKey::code` numbers it and its confidence, and an optional energy, the fraction a study
+  keeps), so a build without kind 4 takes the study and skips its feel, carrying it unread
+  (`the_feel_of_a_study_reads_back_beside_it_and_a_build_knowing_no_feel_takes_the_study_alone`),
+  and the ledger keeps it as a row of its own, kind 4 and the file
+  (`the_feel_of_a_study_travels_as_an_answer_of_its_own_beside_it_and_is_not_sent_back`). A feel
+  measured and not heard travels too, every figure none, since it still spares a decode.
+  `SharedFeel::of` and `SharedFeel::feel` are core's, so both catalogs read it alike: a feel under
+  another `FELT_UNDER`, a key no wheel holds or a figure out of range is settled and written nowhere
+  (`a_shared_feel_reads_back_as_the_feel_it_was_made_from_and_a_figure_out_of_range_reads_as_none`).
+  It lands as the peaks do, on a copy of the same file holding a study at this `JUDGED_UNDER` and
+  never over a feel measured under this `FELT_UNDER`, so a study landed with its feel is not felt
+  again alone (`library.md`, `analysis.md`), and one from a build that sends none is felt alone as
+  before. A feel measured alone later is listed again as peaks are. The fifth
+  kind made `AnswerKind::id_of_row` count five kinds where it counted four; a mark kept under four
+  may list again rows of its instant it had listed, but never skips one it had not reached
+  (`a_mark_kept_while_four_kinds_shared_the_ids_still_lists_every_row_it_had_not_reached`), and
+  what is read again is not owed, its encoding unchanged. A kind a later build adds skips
   the change, as an unknown tag does, and the change is kept unread to carry forward
   (`an_answer_of_a_kind_a_later_build_adds_is_skipped_and_the_rest_read`), so a build reading only
   lyrics and studies skips a release whole
@@ -608,6 +643,38 @@ platforms; the catalog seam stays thin.
   `a_song_asked_for_after_its_deletion_answers_the_deletion_for_every_device`,
   `a_song_deleted_from_every_device_is_not_followed_back_from_one_that_kept_it_even_after_sync_now`,
   `a_ledger_of_before_deletions_travelled_keeps_its_layouts_and_knows_no_deletion`).
+- **A bookmark travels.** It is keyed by a `BookmarkKey` of its own (sixteen random bytes,
+  `BookmarkKey::minted`), never by its place: two places kept a moment apart are two bookmarks, and
+  only the name changes under a key, since nothing moves a bookmark. A look reads
+  `Catalog::bookmarks`, each a `LocalBookmark`: the catalog's `LocalBookmarkId` (its row's `id` and
+  `made`, since a row id may be used again), the song it is kept in, and a `BookmarkBody` (the song
+  as the catalog names it, the length of that copy, the place from its start, the name). A bookmark
+  no key holds is minted one, stamped and owed; a mapped one whose name moved is restamped and owed,
+  last writer wins; a mapped one the catalog no longer lists is a tombstone only where its song still
+  stands (`Catalog::song_stands`), for there the listener forgot it, and otherwise is let go of its
+  place and kept, owing nothing, for its song left this device and took the bookmark with it. **It
+  shows only on a copy as long as the one it was kept in**: an arrival is last writer wins per key (a
+  tombstone forgets the local bookmark, a newer name renames it), and one this ledger holds no place
+  for is noted first, then offered to `Catalog::take_bookmark`, which keeps it on a copy naming the
+  recording whose length agrees with the body's within `BOOKMARK_LENGTHS_AGREE_WITHIN` (core's
+  `bookmark_lengths_agree`), or answers none. Then it waits in the ledger, shown nowhere, and
+  `settle` offers it again whenever the catalog's revision has moved since it last tried
+  (`bookmarks_tried_at`, in memory as the other marks are), so it appears once a copy as long
+  arrives. Before writing one, the ledger takes back a local bookmark no key holds at the same
+  millisecond of a copy of the same song (one a write left behind before the ledger could note it)
+  rather than keep the place twice or mint it anew. **The tolerance is one second**: an encoder's
+  priming and padding move a copy's length by tens of milliseconds, so every encode of one master
+  agrees well within it, while another master, a radio edit, a copy with a longer lead-in or a
+  hidden track differs by more, and there a place counted from the start could land anywhere; a
+  second is also about as near as a listener places a bookmark by ear. Every snapshot carries the
+  bookmarks, tombstones and those shown nowhere included, and a catalog that keeps none (the default
+  `bookmarks` and `take_bookmark`) stores and forwards them untouched
+  (`a_bookmark_set_renamed_and_forgotten_on_one_device_follows_on_another_holding_a_copy_as_long`,
+  `a_bookmark_waits_unseen_beside_a_copy_of_another_length_and_shows_once_one_as_long_arrives`,
+  `a_bookmark_whose_song_leaves_a_device_is_kept_for_it_and_not_forgotten_on_the_others`,
+  `a_device_joining_from_a_snapshot_takes_the_bookmarks_and_one_forgotten_stays_forgotten`,
+  `two_names_given_one_bookmark_apart_settle_on_the_later_on_both_devices`,
+  `a_ledger_of_before_bookmarks_travelled_keeps_its_deletions_and_owes_the_bookmarks_it_comes_to_hold`).
 - **A snapshot is the merged state and every change this build could not read**
   (`Ledger::snapshot_bundles`), cut into bundles of at most `BUNDLE_BYTES`. The `unread` table keeps
   each `Unread` a record brought, by the SHA-256 of its encoding and whether it was refused, and the
@@ -718,19 +785,44 @@ listens after a mark, a remote listen credited, the resume state, whether and ho
 (`held_as`: the recording the catalog lists for the song it resolves one to; default none, so the
 ledger pairs by name alone), opening one to send and landing one received, deletions told and taken (`deleted_everywhere`,
 `deletions_told`, `takes_deletions`, `take_deletion`, `added_by_hand_since`; by default none told
-and none taken, so such a catalog only records a deletion, *The ledger*), and a `revision` that
+and none taken, so such a catalog only records a deletion, *The ledger*), bookmarks listed, kept,
+renamed and forgotten (`bookmarks`, `take_bookmark`, `rename_bookmark`, `forget_bookmark`,
+`song_stands`; by default none, *A bookmark travels*: the desktop's are the library's
+`Library::synced_bookmarks`, `take_synced_bookmark`, `rename_synced_bookmark`,
+`forget_synced_bookmark` and `track_stands`, `library.md`'s *Bookmarks*, held end to end by the
+binary's `a_bookmark_kept_on_one_desktop_is_kept_named_and_forgotten_on_another_holding_the_song`;
+the phones' are `resonate-mobile`'s `sync/bookmarks.rs`, `mobile.md`), and a `revision` that
 moves with any of these.
 Failures are a `Refused` the implementation logs (errors.md: no boxed error). **Answers**
 (`takes_answers`, `answers_after`, `take_answer`) are the library's `answers.rs`
 (`Library::answers_to_share`, `take_shared_answer`): kept lyrics with text, studies at this
 build's `JUDGED_UNDER` with whole band levels of a whole-file row with a packets digest, their
-peaks, and releases, in `(at, id)` order, each read off an index in that order
-(`lyrics_kept_by_taken`, partial on a kept text, `track_studies_by_studied` on `(studied_under,
-studied)` and `albums_by_answered`, partial on a release that may travel), the row a tie is broken
+peaks, their feel where it was measured under this `FELT_UNDER`, and releases, in `(at, id)` order, each read off an index in that order
+(`lyrics_kept_by_taken`, partial on a kept text, `track_studies_by_learnt` on `(studied_under,
+coalesce(measured_alone, studied))` and `albums_by_answered`, partial on a release that may travel), the row a tie is broken
 by being the one each index ends on (`lyrics_kept`'s rowid, `track_studies.track_id`, `albums.id`),
 so a look that follows every revision reads only what was kept since its mark
 (`a_sync_look_reads_the_answers_kept_since_its_mark_off_an_index_in_their_order`,
-`answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind`); **covers** (`covers_wanted`, `cover`, `take_cover`; default none) are the library's
+`answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind`);
+**a part measured alone is told again**: a study, its peaks and its feel are all listed at
+`coalesce(measured_alone, studied)` (`LEARNT_AT`, the same on a phone), `measured_alone` being
+stamped now where the bands or the feel are kept alone (`write_band_figures` and `write_feel`, a
+phone's `keep_bands` and `keep_feel`) and left NULL by a whole study, which writes the row afresh, so
+a device whose mark is past the study is told what was measured alone once, and `studied` still says
+when the whole study ran (`Studied::at`, the order `prints_wanted` asks in, the tests that hold a band
+or feel measured alone to leave the study as it was). Landing a feel or peaks from another device
+stamps nothing, and what is listed again unchanged is not owed, since the ledger's look passes over
+an answer whose encoding it already holds (`keep_answer_learnt_here`), so nothing goes back.
+**One stamp for the three answers, not one each**: a feel measured alone reads the study and its
+peaks again too, which costs a read and no send, while a stamp per answer would want an index each and
+would still have to list the study again when its band levels are what was measured alone (a study
+kept before band levels, or a phone's whose file changed, is listed only once they are whole), and
+bumping `studied` instead would make it lie about when the study ran
+(`a_feel_or_peaks_measured_alone_after_the_study_was_told_are_listed_once_past_the_mark`,
+`a_feel_measured_alone_and_landed_on_a_device_told_the_study_before_reads_back_as_it_arrived`, the
+phones' `a_feel_felt_alone_after_its_study_was_told_is_told_once_and_not_sent_back` and
+`peaks_measured_alone_after_their_study_was_told_are_told_once`); a study kept before the stamp was
+carried forward at its `studied` (`a_study_kept_before_what_is_measured_alone_was_stamped_is_read_in_the_order_it_was_studied`); **covers** (`covers_wanted`, `cover`, `take_cover`; default none) are the library's
 `Library::covers_wanted` (the release ids of albums holding no picture, newest album first),
 `cover_to_share` (the picture of an album of that release id, a closest pressing's only where the
 picture is not the file's own) and `take_shared_cover` (sniffed as an image, else refused, and landed
@@ -798,7 +890,7 @@ artist the catalog holds by its folded name, unidentified, takes the credit's MB
 then answered and its tracks paired, so the pass asks neither again
 (`a_release_landed_on_one_catalog_lands_on_another_holding_the_album_and_is_not_asked_again`,
 `a_release_the_album_held_there_does_not_strictly_match_is_never_written`). **The phones take and
-send kept lyrics and studies under the same rules, never a release, and ask and answer a print and
+send kept lyrics, studies, their peaks and their feel under the same rules, never a release, and ask and answer a print and
 its recognition as the desktop does** (`resonate-mobile`'s `sync/answers.rs`, `mobile.md`'s *Answers
 from other devices*): the shared halves are `resonate-library`'s `KeptPrint::shared` (the kept
 columns read as a `SharedPrint`) and `weighed_again` (a shared recognition as a `HeardAs` and the
@@ -1119,7 +1211,9 @@ through the relay as QUIC), so the server never carries a command or a mirror an
 - **The mirror is pushed, not polled.** The watched device looks at its zones every
   `MIRROR_LOOKED_AT_EVERY` (250 ms) and sends a frame only where they moved otherwise than by
   playing on (`told_alike`: a position more than a second off where it would have played to, or
-  anything else changed) or `MIRROR_TOLD_AGAIN_AFTER` (5 s) passed. The watcher stamps each frame
+  anything else changed) or `MIRROR_TOLD_AGAIN_AFTER` (5 s) passed, a paused or idle device included,
+  which looks at its zones every second rather than every 250 ms
+  (`a_paused_device_is_told_again_so_its_mirror_never_expires_while_the_link_stands`). The watcher stamps each frame
   `heard_at` and plays the position on itself (`Mirror::position_of`, held at the song's length),
   so a second's readout needs no frame; a watch hearing nothing for `MIRROR_GOES_STALE_AFTER`
   (thrice `MIRROR_TOLD_AGAIN_AFTER`, 15 s) ends (`a_playing_zone_is_told_again_only_where_it_moved_other_than_by_playing_on`).
@@ -1201,7 +1295,8 @@ through the relay as QUIC), so the server never carries a command or a mirror an
   down offered only where the queue has a neighbour. An expired mirror (`RemoteShown::Expired`) is
   drawn under a note that nothing has been heard, its zones with greyed transport marks
   (`kit::icon_button_when`, `Press::Greyed`), no seek rail and rows that take no press, and the
-  sidebar's card of songs playing elsewhere drops it
+  sidebar's cards of songs playing elsewhere keep it with their controls greyed for a while before
+  letting it go (`QUIET_READS_HELD`, `ui.md`)
   (`a_driven_device_gone_quiet_greys_its_controls_until_a_fresh_mirror_restores_them`).
   `resonate_ui::Syncing` has `watch` (renews the
   watch and answers a `RemoteShown`: `Waiting`, `Zones(Vec<RemoteZoneShown>)`, `Expired`, `Refused`), `unwatch`
@@ -1402,6 +1497,12 @@ through the relay as QUIC), so the server never carries a command or a mirror an
   candidate (the tests' way to take the relay; false in the front ends)
   (`a_song_reaches_a_device_the_other_can_only_reach_through_the_servers_relay`,
   `two_endpoints_reach_each_other_over_relayed_datagrams_alone_and_pass_a_song_between_them`).
+- **A listening party's seats reuse this machinery under the party's key** (`party.md`'s *A song
+  the guest holds no copy of*): an endpoint of their own over a `Reflector`, a certificate from the
+  party key's `peer` seed (`PeerIdentity::of_seed`), the room's connection carrying the relayed
+  datagrams and, where a STUN server is named, a punch said sealed through the room under the same
+  freshness as a `Punched` frame (`PUNCH_SEALED_WITHIN`, `PUNCHES_HEARD_AT_MOST`), never a pairing's
+  key, ledger or catalog.
 - **Songs move only when asked or as chosen**: `fetch` (a playlist's missing songs from one device,
   from the CLI, the playlist menu or a phone), or `sync-songs` (`favourites`, `playlists` the
   listener marked *Keep its songs here*, `everything`) when a device arrives, at most every 30

@@ -1,5 +1,6 @@
 package org.resonate.android.ui.settings
 
+import androidx.compose.runtime.remember
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -152,11 +153,81 @@ class ScrobblingViewModel(private val resonate: Resonate) : ViewModel() {
     fun importHistory(service: ScrobbleService) = features.importHistory(service)
 }
 
+data class ScrobblingState(
+    val draft: ScrobbleDraft?,
+    val stored: ScrobbleAccount?,
+    val status: String?,
+    val online: Boolean,
+    val lastfmAddress: String?,
+    val lastfmBusy: Boolean,
+    val historyKept: KeptHistory,
+    val historyBusy: Boolean,
+    val historyStatus: String?,
+    val spans: List<KeptHistory>,
+)
+
+interface ScrobblingPresses {
+    fun goOnline()
+
+    fun editScrobbling(change: (ScrobbleDraft) -> ScrobbleDraft)
+
+    fun saveScrobbling()
+
+    fun checkScrobbling()
+
+    fun signInToLastFm()
+
+    fun cancelLastFmSignIn()
+
+    fun openLastFm(page: String)
+
+    fun signOutOfLastFm()
+
+    fun keepHistory(kept: KeptHistory)
+
+    fun exportHistory()
+
+    fun importHistoryFile()
+
+    fun importHistory(service: ScrobbleService)
+}
+
+private class ModelScrobblingPresses(
+    private val model: ScrobblingViewModel,
+    private val export: () -> Unit,
+    private val pick: () -> Unit,
+) : ScrobblingPresses {
+    override fun goOnline() = model.goOnline()
+
+    override fun editScrobbling(change: (ScrobbleDraft) -> ScrobbleDraft) = model.edit(change)
+
+    override fun saveScrobbling() = model.save()
+
+    override fun checkScrobbling() = model.validate()
+
+    override fun signInToLastFm() = model.signIn()
+
+    override fun cancelLastFmSignIn() {
+        model.cancelSignIn()
+    }
+
+    override fun openLastFm(page: String) = model.open(page)
+
+    override fun signOutOfLastFm() = model.signOut()
+
+    override fun keepHistory(kept: KeptHistory) = model.keepHistory(kept)
+
+    override fun exportHistory() = export()
+
+    override fun importHistoryFile() = pick()
+
+    override fun importHistory(service: ScrobbleService) = model.importHistory(service)
+}
+
 @Composable
 fun ScrobblingScreen() {
     val model = resonateViewModel { ScrobblingViewModel(it) }
     val stored by model.stored.collectAsStateWithLifecycle()
-    val draft = model.draft
     val status by model.status.collectAsStateWithLifecycle()
     val online by model.online.collectAsStateWithLifecycle()
     val lastfmAddress by model.lastfmAddress.collectAsStateWithLifecycle()
@@ -164,8 +235,6 @@ fun ScrobblingScreen() {
     val historyKept by model.historyKept.collectAsStateWithLifecycle()
     val historyBusy by model.historyBusy.collectAsStateWithLifecycle()
     val historyStatus by model.historyStatus.collectAsStateWithLifecycle()
-    val words = words()
-    var forgetting by rememberSaveable { mutableStateOf<Int?>(null) }
     val exporting =
         rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -176,18 +245,56 @@ fun ScrobblingScreen() {
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(model::importHistoryFile)
         }
+    val presses =
+        remember(model, exporting, importing) {
+            ModelScrobblingPresses(
+                model,
+                export = { exporting.launch(HISTORY_FILE_NAME) },
+                pick = { importing.launch(arrayOf("*/*")) },
+            )
+        }
+    LaunchedEffect(lastfmAddress) { lastfmAddress?.let(model::open) }
+    ScrobblingPage(
+        ScrobblingState(
+            draft = model.draft,
+            stored = stored,
+            status = status,
+            online = online,
+            lastfmAddress = lastfmAddress,
+            lastfmBusy = lastfmBusy,
+            historyKept = historyKept,
+            historyBusy = historyBusy,
+            historyStatus = historyStatus,
+            spans = model.spans,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun ScrobblingPage(state: ScrobblingState, presses: ScrobblingPresses) {
+    val draft = state.draft
+    val stored = state.stored
+    val status = state.status
+    val online = state.online
+    val lastfmAddress = state.lastfmAddress
+    val lastfmBusy = state.lastfmBusy
+    val historyKept = state.historyKept
+    val historyBusy = state.historyBusy
+    val historyStatus = state.historyStatus
+    val words = words()
+    var forgetting by rememberSaveable { mutableStateOf<Int?>(null) }
     forgetting?.let { days ->
         val asked = StoredChoices.historyKept { days }
         ConfirmDialog(
             title = stringResource(R.string.scrobbling_history_forget_title),
             text = stringResource(R.string.scrobbling_history_forget_text),
             confirm = stringResource(R.string.scrobbling_history_forget),
-            onConfirm = { model.keepHistory(asked) },
+            onConfirm = { presses.keepHistory(asked) },
             onDismiss = { forgetting = null },
             destructive = true,
         )
     }
-    LaunchedEffect(lastfmAddress) { lastfmAddress?.let(model::open) }
     Page(stringResource(R.string.scrobbling_title)) { padding ->
         val current = draft
         if (current == null) {
@@ -207,7 +314,7 @@ fun ScrobblingScreen() {
                         Icons.Rounded.CloudOff,
                         stringResource(R.string.scrobbling_offline),
                         action = stringResource(R.string.scrobbling_turn_on),
-                        onAction = model::goOnline,
+                        onAction = presses::goOnline,
                     )
                 }
             }
@@ -216,7 +323,7 @@ fun ScrobblingScreen() {
                 Field(
                     value = account.listenbrainzToken,
                     onValueChange = { value ->
-                        model.edit { it.copy(account = it.account.copy(listenbrainzToken = value)) }
+                        presses.editScrobbling { it.copy(account = it.account.copy(listenbrainzToken = value)) }
                     },
                     label = stringResource(R.string.scrobbling_user_token),
                     supporting = stringResource(R.string.scrobbling_user_token_detail),
@@ -229,7 +336,7 @@ fun ScrobblingScreen() {
                 Field(
                     value = account.lastfmKey,
                     onValueChange = { value ->
-                        model.edit { it.copy(account = it.account.copy(lastfmKey = value)) }
+                        presses.editScrobbling { it.copy(account = it.account.copy(lastfmKey = value)) }
                     },
                     label = stringResource(R.string.scrobbling_api_key),
                     secret = true,
@@ -239,7 +346,7 @@ fun ScrobblingScreen() {
                 Field(
                     value = account.lastfmSecret,
                     onValueChange = { value ->
-                        model.edit { it.copy(account = it.account.copy(lastfmSecret = value)) }
+                        presses.editScrobbling { it.copy(account = it.account.copy(lastfmSecret = value)) }
                     },
                     label = stringResource(R.string.scrobbling_shared_secret),
                     supporting = stringResource(R.string.scrobbling_shared_secret_detail),
@@ -253,7 +360,7 @@ fun ScrobblingScreen() {
                         icon = Icons.Rounded.CheckCircle,
                         supporting = stringResource(R.string.scrobbling_lastfm_signed_in_detail),
                         trailing = {
-                            TextButton(onClick = model::signOut) {
+                            TextButton(onClick = presses::signOutOfLastFm) {
                                 Text(stringResource(R.string.scrobbling_sign_out))
                             }
                         },
@@ -277,19 +384,19 @@ fun ScrobblingScreen() {
                         val waiting = lastfmAddress
                         if (lastfmBusy) {
                             TextButton(
-                                onClick = { model.cancelSignIn() },
+                                onClick = presses::cancelLastFmSignIn,
                                 modifier = Modifier.testTag("lastfm-cancel"),
                             ) {
                                 Text(stringResource(R.string.scrobbling_lastfm_cancel))
                             }
                             if (waiting != null) {
-                                OutlinedButton(onClick = { model.open(waiting) }) {
+                                OutlinedButton(onClick = { presses.openLastFm(waiting) }) {
                                     Text(stringResource(R.string.scrobbling_lastfm_open_again))
                                 }
                             }
                         } else {
                             FilledTonalButton(
-                                onClick = model::signIn,
+                                onClick = presses::signInToLastFm,
                                 enabled = online && canSignInToLastFm(current),
                                 modifier = Modifier.testTag("lastfm-sign-in"),
                             ) {
@@ -308,16 +415,16 @@ fun ScrobblingScreen() {
                     icon = Icons.Rounded.History,
                     supporting = stringResource(R.string.scrobbling_history_detail),
                     checked = current.includeHistory,
-                    onCheckedChange = { value -> model.edit { it.copy(includeHistory = value) } },
+                    onCheckedChange = { value -> presses.editScrobbling { it.copy(includeHistory = value) } },
                 )
             }
             item(key = "actions") {
                 ButtonRow {
-                    OutlinedButton(onClick = model::validate, enabled = online) {
+                    OutlinedButton(onClick = presses::checkScrobbling, enabled = online) {
                         Text(stringResource(R.string.scrobbling_check))
                     }
                     Button(
-                        onClick = model::save,
+                        onClick = presses::saveScrobbling,
                         enabled = unsaved,
                         modifier = Modifier.testTag("save-scrobbling"),
                     ) {
@@ -351,13 +458,13 @@ fun ScrobblingScreen() {
             item(key = "history-kept") {
                 ChoiceRow(
                     title = stringResource(R.string.scrobbling_history_kept),
-                    choices = model.spans.map { Choice(it, historyKeptLabel(words, it)) },
+                    choices = state.spans.map { Choice(it, historyKeptLabel(words, it)) },
                     selected = historyKept,
                     onChoose = { asked ->
                         if (StoredChoices.forgetsListens(historyKept, asked)) {
                             forgetting = StoredChoices.historyKeptDays(asked)
                         } else {
-                            model.keepHistory(asked)
+                            presses.keepHistory(asked)
                         }
                     },
                     icon = Icons.Rounded.Schedule,
@@ -373,7 +480,7 @@ fun ScrobblingScreen() {
                     icon = Icons.Rounded.FileUpload,
                     supporting = stringResource(R.string.scrobbling_history_export_detail),
                     enabled = !historyBusy,
-                    onClick = { exporting.launch(HISTORY_FILE_NAME) },
+                    onClick = presses::exportHistory,
                     modifier = Modifier.testTag("history-export"),
                 )
             }
@@ -383,7 +490,7 @@ fun ScrobblingScreen() {
                     icon = Icons.Rounded.FileDownload,
                     supporting = stringResource(R.string.scrobbling_history_import_file_detail),
                     enabled = !historyBusy,
-                    onClick = { importing.launch(arrayOf("*/*")) },
+                    onClick = presses::importHistoryFile,
                     modifier = Modifier.testTag("history-import-file"),
                 )
             }
@@ -395,7 +502,7 @@ fun ScrobblingScreen() {
                         icon = Icons.Rounded.CloudDownload,
                         supporting = stringResource(R.string.scrobbling_history_import_detail),
                         enabled = online && !historyBusy,
-                        onClick = { model.importHistory(ScrobbleService.LISTEN_BRAINZ) },
+                        onClick = { presses.importHistory(ScrobbleService.LISTEN_BRAINZ) },
                     )
                 }
             }
@@ -406,7 +513,7 @@ fun ScrobblingScreen() {
                         icon = Icons.Rounded.CloudDownload,
                         supporting = stringResource(R.string.scrobbling_history_import_detail),
                         enabled = online && !historyBusy,
-                        onClick = { model.importHistory(ScrobbleService.LAST_FM) },
+                        onClick = { presses.importHistory(ScrobbleService.LAST_FM) },
                     )
                 }
             }

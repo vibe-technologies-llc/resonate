@@ -9,6 +9,7 @@ pub(crate) fn played_as_chosen(library: Option<&Library>, items: Vec<QueueItem>)
 
     let chosen = match library.chosen_among(&queued) {
         Ok(chosen) => chosen,
+
         Err(error) => {
             tracing::warn!(%error, "the versions chosen could not be read");
             return items;

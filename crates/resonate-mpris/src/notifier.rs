@@ -43,6 +43,7 @@ impl Notifier {
     pub(crate) fn start(connection: &Connection, host: &dyn Host) -> Option<Self> {
         match Self::new(connection, host) {
             Ok(notifier) => Some(notifier),
+
             Err(error) => {
                 tracing::warn!(%error, "a track change will not be told to the desktop");
                 None
@@ -100,9 +101,11 @@ impl Notifier {
 
         hints.insert("urgency", Variant::U8(LOW_URGENCY));
         hints.insert("transient", Variant::Bool(transient));
+
         if let Some(entry) = self.entry.as_deref() {
             hints.insert("desktop-entry", Variant::from(entry));
         }
+
         if let Some(art) = shown.art.as_deref() {
             hints.insert("image-path", Variant::from(art));
         }
@@ -123,6 +126,7 @@ impl Notifier {
 
         match told {
             Ok(raised) => slot.store(raised, Ordering::Release),
+
             Err(source) => {
                 let error = Error::bus(BusOp::Notify, source);
 
@@ -145,6 +149,7 @@ impl Notifier {
         if raised == NOTHING_TO_REPLACE {
             return;
         }
+
         if let Err(source) = self.proxy.call::<_, _, ()>("CloseNotification", &(raised,)) {
             let error = Error::bus(BusOp::Shutdown, source);
 
@@ -156,6 +161,7 @@ impl Notifier {
 fn answer(proxy: &Proxy<'static>, raised: &AtomicU32, shared: &Shared) {
     let presses = match proxy.receive_signal(ACTION_INVOKED) {
         Ok(presses) => presses,
+
         Err(source) => {
             let error = Error::bus(BusOp::Listen, source);
 
@@ -174,6 +180,7 @@ fn answer(proxy: &Proxy<'static>, raised: &AtomicU32, shared: &Shared) {
         if notification != raised.load(Ordering::Acquire) {
             continue;
         }
+
         if let Some(command) = pressed(&key) {
             let _ = shared.settle(command);
         }
@@ -183,6 +190,7 @@ fn answer(proxy: &Proxy<'static>, raised: &AtomicU32, shared: &Shared) {
 fn capabilities(proxy: &Proxy<'_>) -> Vec<String> {
     match proxy.call::<_, _, Vec<String>>("GetCapabilities", &()) {
         Ok(capabilities) => capabilities,
+
         Err(source) => {
             let error = Error::bus(BusOp::Notify, source);
 

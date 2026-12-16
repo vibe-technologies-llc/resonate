@@ -6,6 +6,7 @@ paths:
   - "crates/resonate/src/providers.rs"
   - "crates/resonate/src/served.rs"
   - "crates/resonate-library/src/supply.rs"
+  - "crates/resonate-library/src/arriving.rs"
   - "crates/resonate-library/src/filed.rs"
   - "crates/resonate-library/src/keeps.rs"
   - "crates/resonate-signin/**/*.rs"
@@ -160,6 +161,36 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
   (`a_song_foreseen_from_what_the_search_found_is_not_asked_of_the_provider_again_by_the_poll`,
   `a_foresight_is_spent_by_the_poll_that_takes_it_and_asked_afresh_by_the_next`,
   `an_offer_foreseen_of_a_provider_the_poll_does_not_register_is_not_taken`).
+- **A song pressed to play is heard from the bytes of its own download.** `arriving.rs`: the
+  window names the recording (`Library::hear_as_it_arrives`, good for `HEARD_IF_ARRIVING_WITHIN`,
+  30 s, the latest press replacing an earlier one), and the first streamed offer taken for it,
+  foreseen (`Library::foresee`) or found by the poll (`offer_landed`), becomes an `Arrival`: a
+  `resonate-arrival` thread opens the delivery once and feeds the codec's `Arriving` (`audio.md`),
+  and the offer's `Opening` is swapped for one that follows the same bytes from the first
+  (`opened_for_keeping`), so the keeper (`Pumped`, the vault or the music folder) reads what the
+  song is heard from and nothing is fetched twice. The song plays through `ArrivingSongs`, a
+  `MediaProvider` of the scheme `arriving` in `Library::sources`, named by the `Found` or the
+  `Want` through the stand-in (`Arrivals::told`), with no read deadline over it. Not begun: for a
+  song nobody pressed, a `Delivery::File` (the inbox: it plays once landed), while the download
+  gate is shut on a metered connection (the feed waits on it afterwards, as `Pumped` does), where
+  neither a vault nor a music folder would keep it (`lands_somewhere`), past the registry's
+  `downloads_at_once` (lanes landing and arrivals feeding counted together, `underway`) and where
+  the disc has no room for a spool. `Library::take_what_arrived` tells what became of each:
+  `Arrived::Began` at its first bytes (once, and only while still the song pressed),
+  `Arrived::Kept { from, at }` once the want lands (after the filed folder is paired, and for
+  whichever offer landed it, the feed going on so the song plays out), `Arrived::Stopped` when its
+  own offer did not land (`unkept`: not the song, gone, refused, stalled, unkept), which stops the
+  feed and fails every reader, or when it is let go (`Library::let_go_of_what_arrives`, a
+  cancelled download, `let_go`). **A poll cancelled under it leaves it playing**: the arrival is
+  offered again as foresight (`offered_again`), so the next poll keeps it without another fetch.
+  A provider's refusal carried in a read error still reaches the poll (`cut_off`). `ARRIVALS_HELD`
+  (4) arrivals stay openable, the oldest let go first (`make_room`); one never claimed by a poll
+  plays out and is not kept. Tests: `tests/arriving.rs`
+  (`a_found_song_pressed_to_play_is_heard_while_it_downloads_and_lands_as_before`,
+  `a_song_found_by_the_poll_alone_is_heard_as_it_arrives_too`,
+  `a_download_that_fails_part_way_stops_the_song_it_was_heard_from`,
+  `a_poll_cancelled_under_a_song_being_heard_leaves_it_playing_and_offers_it_to_the_next`,
+  `nothing_is_heard_arriving_while_downloads_wait_on_a_metered_connection`).
 - **Due wants.** `wants.misses` counts consecutive tries every provider answered nothing.
   `Want::due_at`: at once if never tried; `RETRY_WAITS` after the last try; `POLL_AGAIN_AFTER` after
   an offer the catalog does not hold yet; `None` once misses reach `TRIES_BEFORE_GIVING_UP`
@@ -325,7 +356,7 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    typed but never blank), a Subsonic needing server, user and password, a Jellyfin a server and
    either a password or a whole kept session, a TIDAL a client id and refresh token, a hifi-api
    account's key the `resonate` service *beside* whatever its server names (a hosted one only while
-   `HostedServices::Allowed`), then the fixed rank (Subsonic, Jellyfin, TIDAL, `resonate`, hifi-api,
+   `HostedServices::Allowed`), then the fixed rank (`resonate`, Subsonic, Jellyfin, TIDAL, hifi-api,
    Monochrome, YouTube Music), the first account of a scheme kept;
    `Reachable::fetches_for_wants` is false for Jellyfin alone, **and a service offers two roles**
    (`Reachable::offers` answers `Roles`): *stream* (`PlaysInPlace` plays its songs) and *download*
@@ -539,8 +570,8 @@ listing was read
 ## A Subsonic server
 
 `resonate-subsonic` reaches the listener's server named by `subsonic`, `subsonic-user`,
-`subsonic-password`; `providers::registry` registers it after the inbox only where all three are
-given and `online` is on.
+`subsonic-password`; `providers::registry` registers it after the inbox and the Resonate server only where all three
+are given and `online` is on.
 
 - **Asked by recording, then by the seam's choice.** No recording MBID and not `may_be_listed`:
   `Nothing`, no request. Else `search3` by each of `Identity::wordings` (title alone last),
@@ -598,6 +629,19 @@ never copied into `resonate-library` (the local source's catalog alone). `Source
   `Song` says whether the service holds it as a favourite in `favourite` (`Some` only where the
   service's own answer says so: Subsonic's `starred`, TIDAL's favourite songs on the first page;
   `None` is unknown, never no).
+- **A `Song` names every artist its service lists, never a line a provider joined.**
+  `Song::artists` is an `ArtistNames` (never empty, each name trimmed and once, the lead first;
+  `None` where the service names nobody): TIDAL's v1 `artist` then its `artists`, Jellyfin's
+  `Artists` (else `AlbumArtist`), Monochrome's `artistNames`, an OpenSubsonic server's `artists`
+  (else the plain `artist` as one name), a media server's one `upnp:artist`, YouTube Music's byline
+  runs (a search row) or the tool's `artists` (else `artist`, else the channel). A single line is
+  drawn from `ArtistNames::joined` (`, `; `Song::artist_line`, the window's
+  `ServedSong::artist_line`, the phones' `ServedSong::artist`, the terminal's table); what matches a
+  song by name reads `ArtistNames::lead` or the whole line (`ArtistNames::credits`), never a
+  featured name alone (`a_v1_song_names_every_artist_its_answer_lists_its_lead_first`,
+  `a_song_names_each_artist_an_open_subsonic_server_lists_and_else_the_one_it_names`,
+  `a_song_names_every_artist_its_listing_names_each_apart`,
+  `a_song_whose_listing_lists_its_artists_names_each_apart`).
 - **Browsing is four calls**: `artists` (`getArtists`), `artist` (`getArtist`, its albums), `album`
   (`getAlbum`, its songs), `search` (`search3`, up to `BROWSED_AT_MOST` of each kind), with `song`
   (`getSong`); `songs_of` turns any `Named` into its songs in the server's order, an artist's
@@ -858,8 +902,8 @@ whose `Seek` is `Unsupported`; both are held under a `parking_lot::Mutex` so a s
   `Seeking` that carries the key on every range it asks (`Seeking::bearing`, `Ranged::opened_bearing`;
   `a_keyed_server_streams_its_file_with_the_key_on_every_ask_and_browses_by_search_alone`).
 - **Monochrome is searched, never browsed**: `search` lists the playable songs of
-  `/search/tracks` (artists joined, length from milliseconds); `/track/<id>` is a `Seeking`; an
-  album or artist location is not one it names, and covers are `NotOffered`
+  `/search/tracks` (each of `artistNames` apart, length from milliseconds); `/track/<id>` is a
+  `Seeking`; an album or artist location is not one it names, and covers are `NotOffered`
   (`a_search_played_in_place_lists_the_playable_songs_and_a_song_streams_and_seeks_back`).
 - Proved against loopback servers in `resonate-tidal`'s `tests/in_place.rs` and the binary's
   `served.rs` tests, which decode each service's song through `Sources` bit for bit and seek back
@@ -927,8 +971,8 @@ seam.
 ## A TIDAL account
 
 `resonate-tidal` is the listener's own subscription, named by `tidal-client-id`,
-`tidal-client-secret`, `tidal-refresh-token`; `providers::registry` registers it after the inbox
-and Subsonic only where client id and refresh token are given and `online` is on. A delivery is
+`tidal-client-secret`, `tidal-refresh-token`; `providers::registry` registers it after the inbox,
+the Resonate server and Subsonic only where client id and refresh token are given and `online` is on. A delivery is
 fetched whole and lands as a track row.
 
 - **Asked by link, then code, then name.** The linked TIDAL track (`Identity::track_on`) is asked
@@ -1067,7 +1111,7 @@ manifest URL must be HTTPS on `manifest.tidal.com` or a subdomain.
   used only as letters, digits, dashes; the path is the provider's own, never the server's
   `statusUrl`.
 - **401 is the server's account turned away** (`Unwelcome`, away); 403/404 that track unavailable
-  (`Nothing`); else `Refused`. A custom server gets no `Authorization` header **unless `hifi-secret` is set**: `HifiApi::with_secret` sends it as `Bearer` on every request to the server, only over `https://` or to loopback, the host read by `http::Uri` and compared exactly, an authority carrying user-info `@` refused (`a_secret_travels_only_over_https_or_to_the_machine_itself`). **A keyed server is the listener's own `resonate-server` gateway** (`server.md`): the client still searches by code through `/search/`, but a delivery is `GET /file/?id=<track>` on that server, which downloads through its hifi-api and sends the FLAC, so the client never asks TIDAL's CDN, and a delivery that breaks off is resumed through `Ranged` with the key, the server answering `206` (`a_keyed_download_cut_off_part_way_is_asked_of_the_server_again_from_where_it_stopped`); with nothing held any 2xx is read through `Ranged::continuing`, so a server answering a plain ask `206` is read once, never asked again for ever (`a_keyed_server_answering_a_plain_ask_as_partial_content_is_read_and_asked_once`) (`a_keyed_hifi_api_has_the_server_download_the_track_and_sends_its_secret_to_it_alone`; 404/403/410 `Opened::Gone`, 401 `Unwelcome`; a 503 is the server busy with another download and is asked again after its `Retry-After` up to `RESUMES_AT_MOST` times, then `Error::Busy`: `a_keyed_server_busy_with_another_download_is_asked_again_when_it_says_to`). `HifiApi::track` is the same download as a call, which the server uses. **The key is a provider of its own, apart from `hifi-api`**: a secret registers `resonate` (`HifiApi::at(resonate_tidal::OWN_SERVER).with_secret(..).known_as_resonate()`, `OWN_SERVER` being `resonate_core::RESONATE_WEB_ADDRESS`, `https://resonate.tecnio.dev`) after TIDAL and before `hifi-api`, so the listener's server outranks the hosted services, and `hifi-api` and `monochrome` are registered by their own settings as if there were no key (`a_key_registers_the_resonate_server_beside_whatever_hifi_api_is_named`); the key is never sent to a server `hifi-api` names, and `hosted-services` does not touch it. The key is a masked field in the settings pane's *Resonate server key* group in the Library category (`Group::ResonateKey`, `Setting::HifiSecret`; resetting the TIDAL group leaves it) and withheld from every `Debug`. The phones carry it in `DownloadAccount.password` of the hifi-api account (no record change), read by the same plan as the desktop's two keys: a non-blank one makes that account the `resonate` provider on `OWN_SERVER`, beside the `hifi-api` its server field names (or the hosted one while hosted services are allowed), and `resonate` is asked though hosted services are declined (`a_hifi_api_account_with_a_key_is_asked_though_hosted_services_are_declined`).
+  (`Nothing`); else `Refused`. A custom server gets no `Authorization` header **unless `hifi-secret` is set**: `HifiApi::with_secret` sends it as `Bearer` on every request to the server, only over `https://` or to loopback, the host read by `http::Uri` and compared exactly, an authority carrying user-info `@` refused (`a_secret_travels_only_over_https_or_to_the_machine_itself`). **A keyed server is the listener's own `resonate-server` gateway** (`server.md`): the client still searches by code through `/search/`, but a delivery is `GET /file/?id=<track>` on that server, which downloads through its hifi-api and sends the FLAC, so the client never asks TIDAL's CDN, and a delivery that breaks off is resumed through `Ranged` with the key, the server answering `206` (`a_keyed_download_cut_off_part_way_is_asked_of_the_server_again_from_where_it_stopped`); with nothing held any 2xx is read through `Ranged::continuing`, so a server answering a plain ask `206` is read once, never asked again for ever (`a_keyed_server_answering_a_plain_ask_as_partial_content_is_read_and_asked_once`) (`a_keyed_hifi_api_has_the_server_download_the_track_and_sends_its_secret_to_it_alone`; 404/403/410 `Opened::Gone`, 401 `Unwelcome`; a 503 is the server busy with another download and is asked again after its `Retry-After` up to `RESUMES_AT_MOST` times, then `Error::Busy`: `a_keyed_server_busy_with_another_download_is_asked_again_when_it_says_to`). `HifiApi::track` is the same download as a call, which the server uses. **The key is a provider of its own, apart from `hifi-api`**: a secret registers `resonate` (`HifiApi::at(resonate_tidal::OWN_SERVER).with_secret(..).known_as_resonate()`, `OWN_SERVER` being `resonate_core::RESONATE_WEB_ADDRESS`, `https://resonate.tecnio.dev`) right after the inbox, ahead of every other service, so the listener's own server is asked first, and `hifi-api` and `monochrome` are registered by their own settings as if there were no key (`a_key_registers_the_resonate_server_beside_whatever_hifi_api_is_named`); the key is never sent to a server `hifi-api` names, and `hosted-services` does not touch it. The key is a masked field in the settings pane's *Resonate server key* group in the Library category (`Group::ResonateKey`, `Setting::HifiSecret`; resetting the TIDAL group leaves it) and withheld from every `Debug`. The phones carry it in `DownloadAccount.password` of the hifi-api account (no record change), read by the same plan as the desktop's two keys: a non-blank one makes that account the `resonate` provider on `OWN_SERVER`, beside the `hifi-api` its server field names (or the hosted one while hosted services are allowed), and `resonate` is asked though hosted services are declined (`a_hifi_api_account_with_a_key_is_asked_though_hosted_services_are_declined`).
 - **Custom server trusted as Subsonic's is**: `HifiApi::at` uses `Asker::of_the_listeners_server`
   (`Trusted::SystemStoreToo`); hosted service, TIDAL's API and CDN keep built-in roots alone. A
   refused certificate is `Error::Untrusted` via `asker::unreached`.
@@ -1501,11 +1545,19 @@ cannot open one): Play and Queue show only through `plays_away` and `Connecting`
 ## Keeping a song from a service
 
 **A keep is its own queue, not a want** (`keeps.rs`): `wants.release_track_id` is a release row, and a
-song MusicBrainz never heard of has none, so a keep is a row of `kept_songs` (title, artist, album,
+song MusicBrainz never heard of has none, so a keep is a row of `kept_songs` (title, artists, album,
 length, video, and for a list its name and place). `Library::keep_song` and `keep_playlist` write it,
 `keep_pending` walks it. `PlaysInPlace::keeps_songs` (false by default, `resonate-ytmusic` true) says a
 service offers it.
 
+- **A keep credits each artist its service named.** `SongToKeep::artists` is the `Song`'s
+  `ArtistNames`, kept in `kept_songs.artists` one name a line (`ArtistNames::kept`, read back by
+  `ArtistNames::read_kept`; a row from before reads as its one artist, and a keep made for a lossy
+  song splits its catalog credit at `LISTED_APART_BY`). The landed file is tagged with each as an artist value of its own (*Writing
+  the catalog back into the files*, `library.md`), so the scan lists the song under each; the album
+  owner and the folder it lands in are the lead's, and the `Identity` asked carries the joined line,
+  whose `lead_artist` is the lead
+  (`a_song_kept_from_a_service_naming_two_artists_is_tagged_with_each_and_listed_under_both`).
 - **A keep is pinned to the video pressed.** `keep_pending` builds an `Identity` carrying the video's
   link and asks that source's provider alone (`Providers::only`), one song at a time, filing through
   `filed` with the same length check, so no other service can answer with a same-named file. It lands
@@ -1616,8 +1668,9 @@ service offers it.
 
 ### Songs offered by Explore
 
-An Explore row has the service's song ID and its catalog namespace. A desktop keep remembers
-both through `A_KEEP_CAN_NAME_ITS_STREAMED_SONG` so a restarted pass can ask the original
+An Explore row has the service's song ID and its catalog namespace, and its artists are cached in
+`explore_songs.artists` as a keep's are. A desktop keep remembers the namespace and the ID
+through `A_KEEP_CAN_NAME_ITS_STREAMED_SONG` so a restarted pass can ask the original
 catalog directly. The file goes through the usual staging, validation, tagging and scan.
 The phones put the same namespace and ID into their exact served download offer, which goes
 through the usual document destination and indexing. Streaming from either Explore surface

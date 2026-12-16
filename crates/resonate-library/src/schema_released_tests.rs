@@ -58,6 +58,17 @@ const STAMPS_RELEASED: &[u32] = &[
     0xf3e2_fd58,
     0xaf77_78ba,
     0xa82d_c9c8,
+    0x01df_170b,
+    0xb22e_9af1,
+    0x670e_3056,
+    0x2ea6_dc8f,
+    0xf259_1d98,
+    0xa120_d7ae,
+    0xdc37_5e2c,
+    0xafe8_4c48,
+    0x7aa0_e70e,
+    0xa429_9c47,
+    0x8636_8e1e,
 ];
 
 const TIMED_GROUP: &str = "11111111-1111-4111-8111-111111111111";
@@ -280,9 +291,11 @@ fn laid_in(connection: &Connection, steps: usize) {
     connection
         .execute_batch(V1)
         .expect("the first release's schema");
+
     for step in &MIGRATIONS[..steps] {
         connection.execute_batch(step).expect("a released step");
     }
+
     connection
         .pragma_update(None, "user_version", as_signed(STAMPS_RELEASED[steps]))
         .expect("the stamp a release wrote");

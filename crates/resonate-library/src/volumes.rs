@@ -100,6 +100,7 @@ fn unescaped_mount(field: &str) -> String {
         let digits: String = (0..3).filter_map(|_| characters.next()).collect();
         match u8::from_str_radix(&digits, 8) {
             Ok(byte) => written.push(char::from(byte)),
+
             Err(_) => {
                 written.push(character);
                 written.push_str(&digits);
@@ -148,9 +149,11 @@ fn under_a_mount_point_not_there_below(path: &Path, base: &Path, deepest: usize)
 
     for component in below.components().take(deepest) {
         candidate.push(component);
+
         if !candidate.exists() {
             return true;
         }
+
         if is_mounted(&candidate) {
             return false;
         }
@@ -186,6 +189,7 @@ impl OutOfReach {
     pub(crate) fn has_gone(&mut self, path: &Path) -> bool {
         match fs::metadata(path) {
             Ok(metadata) => !metadata.is_file(),
+
             Err(error)
                 if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) =>
             {
@@ -195,6 +199,7 @@ impl OutOfReach {
                         folder.is_dir() || self.nearest_standing_folder_holds_something(folder)
                     })
             }
+
             Err(error) => {
                 tracing::debug!(%error, path = %path.display(), "a file that could not be asked about is not taken as gone");
                 false
@@ -231,6 +236,7 @@ pub fn under(paths: impl IntoIterator<Item = impl AsRef<Path>>) -> Vec<PathBuf> 
         let point = by_folder
             .entry(folder.to_path_buf())
             .or_insert_with(|| mount_point_above(folder, device));
+
         if let Some(point) = point {
             found.insert(point.clone());
         }
@@ -249,6 +255,7 @@ fn mount_point_above(folder: &Path, device: impl Fn(&Path) -> Option<u64>) -> Op
         if device(parent)? != inner {
             return Some(point.to_path_buf());
         }
+
         point = parent;
     }
 }
@@ -304,6 +311,7 @@ pub fn settle(tx: &Transaction<'_>, walked: &[PathBuf], mounted: &[PathBuf]) -> 
         {
             continue;
         }
+
         forget(tx, &volume)?;
     }
     Ok(())
@@ -337,6 +345,7 @@ pub fn retire_at_or_under(tx: &Transaction<'_>, folder: &Path) -> Result<()> {
         if !volume.starts_with(folder) || holds_a_track(tx, &volume)? {
             continue;
         }
+
         forget(tx, &volume)?;
     }
     Ok(())

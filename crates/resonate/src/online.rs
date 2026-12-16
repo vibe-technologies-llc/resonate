@@ -79,6 +79,7 @@ fn client(config: &Config) -> Arc<Client> {
 fn client_for(config: &Config, asking: Asking) -> Arc<Client> {
     match asking {
         Asking::ForTheListener => client(config),
+
         Asking::InTheBackground => {
             Arc::clone(YIELDING.get_or_init(|| Arc::new(client(config).yielding())))
         }
@@ -89,6 +90,7 @@ fn client_for(config: &Config, asking: Asking) -> Arc<Client> {
 pub fn reach(config: &Config, on: bool) {
     REACHING.store(on, Ordering::Relaxed);
     crate::musicbrainz::reached(config, on);
+
     if let Some(client) = CLIENT.get() {
         client.reach(on);
     }
@@ -101,6 +103,18 @@ pub fn reference(config: &Config, asking: Asking) -> Option<Arc<dyn Reference>> 
             as Arc<dyn Reference>
     });
     crate::musicbrainz::layered(config, online)
+}
+
+#[cfg(feature = "online")]
+pub fn musicbrainz_itself(config: &Config, asking: Asking) -> Option<Arc<dyn Reference>> {
+    config
+        .is_on(Switch::Online)
+        .then(|| Arc::new(Online::with_client(client_for(config, asking))) as Arc<dyn Reference>)
+}
+
+#[cfg(feature = "online")]
+pub fn musicbrainz_itself_asked_for(config: &Config, asking: Asking) -> Result<Arc<dyn Reference>> {
+    musicbrainz_itself(config, asking).ok_or(Error::OnlineOff)
 }
 
 #[cfg(feature = "online")]
@@ -183,6 +197,7 @@ impl SpotifyGrants for KeptInTheSettings {
                         }),
                     );
                 }
+
                 Err(error) => tracing::warn!(%error, "the Spotify account could not be read"),
             }
         }
@@ -194,6 +209,7 @@ impl SpotifyGrants for KeptInTheSettings {
             tracing::error!("Spotify rotated the refresh token and no settings file can keep it");
             return;
         };
+
         if let Err(error) = config::store(settings, ConfigKey::SpotifyRefreshToken, token) {
             tracing::error!(%error, "the refresh token Spotify rotated could not be kept");
         }
@@ -378,6 +394,7 @@ pub fn history(
                 user,
             )))
         }
+
         ListeningService::LastFm => {
             let (Some(key), Some(secret)) =
                 (config.lastfm_key.clone(), config.lastfm_secret.clone())
@@ -579,6 +596,19 @@ pub fn lyricists(
 #[cfg(not(feature = "online"))]
 pub fn reference(_config: &Config, _asking: Asking) -> Option<Arc<dyn Reference>> {
     None
+}
+
+#[cfg(all(not(feature = "online"), feature = "ui"))]
+pub fn musicbrainz_itself(_config: &Config, _asking: Asking) -> Option<Arc<dyn Reference>> {
+    None
+}
+
+#[cfg(not(feature = "online"))]
+pub fn musicbrainz_itself_asked_for(
+    _config: &Config,
+    _asking: Asking,
+) -> Result<Arc<dyn Reference>> {
+    Err(Error::NoReference)
 }
 
 #[cfg(not(feature = "online"))]

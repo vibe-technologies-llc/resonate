@@ -4,9 +4,12 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import urllib.request
+
+import building
 
 LATEST_RELEASE = "https://api.github.com/repos/xtool-org/xtool/releases/latest"
 CHUNK = 1 << 20
@@ -14,7 +17,8 @@ CHUNK = 1 << 20
 parser = argparse.ArgumentParser(
     description="Fetch the latest xtool AppImage, build Resonate for iOS and install it on the attached iPhone"
 )
-parser.add_argument("-c", "--configuration", choices=("debug", "release"), default="release")
+parser.add_argument("-c", "--configuration", choices=("debug", "release"), help="release, or debug with --lab")
+parser.add_argument("--lab", metavar="SCENE", help="build the lab's scenes into a debug app, install it and launch it on SCENE")
 parser.add_argument("-u", "--udid", help="the iPhone to install on, where more than one is attached")
 parser.add_argument(
     "--xtool-dir",
@@ -22,7 +26,11 @@ parser.add_argument(
     default=Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "resonate",
     help="where the xtool AppImage is kept between runs",
 )
+parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
 args = parser.parse_args()
+if args.lab and args.configuration == "release":
+    parser.error(str(building.LabInRelease()))
+configuration = args.configuration or ("debug" if args.lab else "release")
 sys.stdout.reconfigure(line_buffering=True)
 ios = Path(__file__).resolve().parent
 
@@ -93,19 +101,30 @@ def ready(xtool):
         raise SystemExit(f"install.py: the darwin Swift SDK is missing; run `{xtool} setup` with Xcode's .xip, then this again")
 
 
+step("Sweeping the build folders")
+cargo = shutil.which("cargo") or str(Path.home() / ".cargo/bin/cargo")
+building.swept_before_building("install.py", cargo, ios.parent, args.free_space_floor)
+
 step("Fetching the latest xtool")
 xtool = latest_xtool()
 run([xtool, "--version"])
 ready(xtool)
 
-step(f"Building the native library ({args.configuration})")
-run([sys.executable, ios / "build-native.py", "--profile", args.configuration])
+step(f"Building the native library ({configuration}{', with the lab' if args.lab else ''})")
+floor = ["--free-space-floor", args.free_space_floor] if args.free_space_floor else []
+lab = ["--lab"] if args.lab else []
+run([sys.executable, ios / "build-native.py", "--profile", configuration, *lab, *floor])
 
-step(f"Building the app ({args.configuration})")
-run([xtool, "dev", "build", "-c", args.configuration])
+step(f"Building the app ({configuration})")
+run([xtool, "dev", "build", "-c", configuration])
 
 step("Writing the App Intents metadata")
-run([sys.executable, ios / "app-intents.py", "-c", args.configuration])
+run([sys.executable, ios / "app-intents.py", "-c", configuration])
 
+device = ["--udid", args.udid] if args.udid else []
 step("Installing on the iPhone")
-run([xtool, "install", *(["--udid", args.udid] if args.udid else []), ios / "xtool/Resonate.app"])
+run([xtool, "install", *device, ios / "xtool/Resonate.app"])
+
+if args.lab:
+    step(f"Launching the lab scene {args.lab}")
+    run([xtool, "launch", *device, "org.resonate.ios", "--", *building.lab_arguments(args.lab)])

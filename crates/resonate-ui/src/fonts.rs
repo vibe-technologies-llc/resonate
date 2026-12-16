@@ -86,6 +86,7 @@ fn fonts_in(folder: &Path) -> Vec<Cow<'static, [u8]>> {
         .iter()
         .filter_map(|file| match fs::read(file) {
             Ok(bytes) => Some(Cow::Owned(bytes)),
+
             Err(error) => {
                 tracing::warn!(file = %file.display(), %error, "a font the application carries could not be read");
                 None

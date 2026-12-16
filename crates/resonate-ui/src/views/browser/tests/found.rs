@@ -1,21 +1,32 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
-use gpui::{Point, TestAppContext};
+use gpui::{Point, TestAppContext, px, size};
 use parking_lot::Mutex;
-use resonate_core::{SourceId, ZoneId};
-use resonate_library::Library;
+use resonate_core::{ArtistsDrawn, MediaLocation, SourceId, TrackId, ZoneId};
+use resonate_library::{ARRIVING, ArtistProfile, Genre, Library, LifeSpan, Link};
 use resonate_providers::Providers;
 
 use super::{
-    fixtures::{Delivers, LANTERN_TONIGHT, LANTERN_TONIGHT_GROUP, LIGHTS_GROUP, MusicBrainz, mbid},
+    fixtures::{
+        Delivers, LANTERN_TONIGHT, LANTERN_TONIGHT_GROUP, LANTERN_TONIGHT_RELEASE, LIGHTS_GROUP,
+        MARLOW_FENN, MusicBrainz, Streams, Then, marlow_fenn, mbid,
+    },
     searching::typed,
 };
 use crate::{
     Supplying,
+    downloads::{Download, Fetching, LANDED_STAYS_FOR},
     driven::{Driven, Folder, Reaching},
     icons::Icon,
     models::Selection,
-    views::{menu::Menu, root::Pane, search::SearchShows},
+    motion,
+    views::{
+        browser::{ArtistShows, DiscographyFilter},
+        menu::Menu,
+        root::Pane,
+        search::SearchShows,
+    },
+    words,
 };
 
 fn a_reach_for_an_album_not_held(cx: &mut TestAppContext) -> Driven {
@@ -226,6 +237,201 @@ fn a_found_song_pressed_lands_once_as_the_held_track_and_plays(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let music = Folder::new();
+    let file = folder.tone("delivered.wav", 1);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new()),
+        register: Arc::new(move |_: &Supplying<'_>| {
+            Providers::none().and(Arc::new(Delivers {
+                source: SourceId::new("shop").expect("a source name"),
+                file: file.clone(),
+                positions: Arc::default(),
+            }))
+        }),
+    };
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let music_folder = music.path().to_path_buf();
+
+    driven.cx.update(|_, cx| {
+        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+            global.music_folder = Some(music_folder);
+        });
+    });
+
+    typed(&mut driven, "Lantern Tonight");
+    driven.until(|root, cx| !root.library.read(cx).found().is_empty());
+    driven.click("unheld-title-0");
+    driven.until(|root, cx| {
+        let library = root.library.read(cx);
+        library
+            .downloads()
+            .first()
+            .is_some_and(|download| library.fetching(download) == Fetching::Downloaded)
+    });
+    driven.click("downloads");
+    driven.settle();
+
+    let shown_once_landed = driven.cx.debug_bounds("download-0").is_some();
+
+    driven.cx.executor().advance_clock(LANDED_STAYS_FOR);
+    driven.settle();
+
+    let leaving = driven.read(|root, cx| {
+        root.library
+            .read(cx)
+            .downloads()
+            .first()
+            .is_some_and(Download::is_leaving)
+    });
+    let drawn_as_it_leaves = driven.cx.debug_bounds("download-0").is_some();
+
+    driven.cx.executor().advance_clock(motion::LEAVES_OVER);
+    driven.settle();
+
+    let (left, kept) = driven.read(|root, cx| {
+        let library = root.library.read(cx);
+        (library.downloads().is_empty(), library.listing().len())
+    });
+
+    assert!(shown_once_landed, "a landed download was gone at once");
+    assert!(leaving, "a landed download stayed past its moment");
+    assert!(drawn_as_it_leaves, "a leaving download was not drawn out");
+    assert!(left, "a landed download never left the list");
+    assert!(driven.cx.debug_bounds("download-0").is_none());
+    assert!(
+        driven.cx.debug_bounds("downloads").is_none(),
+        "the sidebar's row stood with nothing left to follow"
+    );
+    assert_eq!(kept, 1, "the song that left the list was not kept");
+}
+
+fn a_found_song_streamed_by(cx: &mut TestAppContext, then: Then) -> (Driven, Streams, Folder) {
+    let folder = Folder::new();
+    let music = Folder::new();
+    let streams = Streams::of(&folder.tone("delivered.wav", 4), then);
+    let offered = streams.clone();
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new()),
+        register: Arc::new(move |_: &Supplying<'_>| {
+            Providers::none().and(Arc::new(offered.clone()))
+        }),
+    };
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let music_folder = music.path().to_path_buf();
+
+    driven.cx.update(|_, cx| {
+        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+            global.music_folder = Some(music_folder);
+        });
+    });
+
+    typed(&mut driven, "Lantern Tonight");
+    driven.until(|root, cx| !root.library.read(cx).found().is_empty());
+    (driven, streams, music)
+}
+
+fn queued_first(driven: &mut Driven) -> Option<(TrackId, MediaLocation)> {
+    driven.read(|root, cx| {
+        root.player
+            .read(cx)
+            .queue()
+            .first()
+            .map(|item| (item.id, item.location.clone()))
+    })
+}
+
+#[gpui::test]
+fn a_found_song_pressed_plays_from_what_has_arrived_and_its_row_becomes_the_kept_track_as_it_lands(
+    cx: &mut TestAppContext,
+) {
+    let (mut driven, streams, _music) = a_found_song_streamed_by(cx, Then::Arrives);
+
+    driven.click("unheld-title-0");
+    driven.until(|root, cx| root.player.read(cx).state().current.is_some());
+
+    let (arriving, from) = queued_first(&mut driven).expect("the song queued as it arrives");
+    let read = from.clone();
+
+    driven.until(move |root, cx| root.player.read(cx).media(&read, None).is_some());
+
+    let named = driven.read(|root, cx| {
+        root.player
+            .read(cx)
+            .media(&from, None)
+            .and_then(|info| info.tags.title.clone())
+    });
+    let (underway, awaited) = driven.read(|root, cx| {
+        let library = root.library.read(cx);
+        (
+            library.is_downloading(),
+            library.is_awaited(&mbid(LANTERN_TONIGHT)),
+        )
+    });
+
+    assert_eq!(from.source().as_str(), ARRIVING);
+    assert!(!streams.has_ended(), "the download had finished first");
+    assert!(underway, "the song played and its download was not shown");
+    assert!(
+        !awaited,
+        "a song heard as it arrives would play again once landed"
+    );
+    assert_eq!(named.as_deref(), Some("Lantern Tonight"));
+
+    streams.release();
+    driven.until(|root, cx| {
+        root.player
+            .read(cx)
+            .queue()
+            .first()
+            .is_some_and(|item| item.location.as_path().is_some())
+    });
+    driven.until(|root, cx| !root.library.read(cx).listing().is_empty());
+
+    let (landed, at) = queued_first(&mut driven).expect("the song still queued");
+    let (kept, queued) = driven.read(|root, cx| {
+        (
+            root.library.read(cx).listing().first().cloned(),
+            root.player.read(cx).queue().len(),
+        )
+    });
+
+    assert_eq!(landed, arriving, "the song was queued again as it landed");
+    assert_eq!(queued, 1);
+    assert_eq!(kept.map(|track| track.location), Some(at));
+}
+
+#[gpui::test]
+fn a_download_failing_under_a_song_being_heard_takes_it_out_of_the_queue_and_says_so(
+    cx: &mut TestAppContext,
+) {
+    let (mut driven, streams, _music) = a_found_song_streamed_by(cx, Then::Fails);
+
+    driven.click("unheld-title-0");
+    driven.until(|root, cx| root.player.read(cx).state().current.is_some());
+
+    let (_, from) = queued_first(&mut driven).expect("the song queued as it arrives");
+
+    assert_eq!(from.source().as_str(), ARRIVING);
+
+    streams.release();
+    driven.until(|root, cx| root.player.read(cx).queue().is_empty());
+    driven.until_said(|said| said == words::toast::stopped_arriving("Lantern Tonight"));
+
+    assert!(
+        driven.read(|root, cx| root.library.read(cx).listing().is_empty()),
+        "a song whose download failed was kept"
+    );
+}
+
+#[gpui::test]
 fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_lands(
     cx: &mut TestAppContext,
 ) {
@@ -255,9 +461,9 @@ fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_
     driven
         .root
         .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
-    driven.until(|root, _| root.zones.len() == 2);
+    driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-    let second = driven.read(|root, _| root.switcher.selected());
+    let second = driven.read(|root, cx| root.zone_shown(cx));
 
     driven.root.update(&mut driven.cx, |root, cx| {
         root.show_zone(ZoneId::FIRST, cx);
@@ -274,7 +480,7 @@ fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_
             .first()
             .cloned()
             .expect("a song found on MusicBrainz");
-        let zone = root.zone_acted_on();
+        let zone = root.zone_acted_on(cx);
 
         root.library
             .update(cx, |library, cx| library.fetch_and_play(found, zone, cx));
@@ -282,20 +488,21 @@ fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_
     });
     driven.until(|root, cx| {
         root.zones
-            .iter()
-            .any(|shown| !shown.player.read(cx).queue().is_empty())
+            .read(cx)
+            .players()
+            .any(|player| !player.read(cx).queue().is_empty())
     });
 
     let queued_on = |driven: &mut Driven, zone: ZoneId| {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
-                .map_or(0, |shown| shown.player.read(cx).queue().len())
+                .read(cx)
+                .player_of(zone)
+                .map_or(0, |player| player.read(cx).queue().len())
         })
     };
 
-    assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+    assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), second);
     assert_eq!(queued_on(&mut driven, ZoneId::FIRST), 1);
     assert_eq!(
         queued_on(&mut driven, second),
@@ -533,5 +740,560 @@ fn an_album_found_elsewhere_stands_under_the_albums_held_and_in_the_top_results(
         driven.read(|root, cx| root.library.read(cx).albums().len()),
         1,
         "the album held is still the grid"
+    );
+}
+
+#[gpui::test]
+fn the_album_a_found_song_is_on_opens_from_its_title_beside_the_song(cx: &mut TestAppContext) {
+    let mut driven = a_reach_for_an_album_not_held(cx);
+
+    driven.until(|root, cx| !root.library.read(cx).found().is_empty());
+    driven.until_drawn("found-release-0");
+
+    let found = driven.read(|root, cx| root.library.read(cx).found()[0].clone());
+
+    driven.click("found-release-0");
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Album(_)));
+
+    let opened = driven.read(|root, cx| {
+        let library = root.library.read(cx);
+        (
+            root.pane,
+            library
+                .release_tracks()
+                .iter()
+                .map(|row| row.title.clone())
+                .collect::<Vec<_>>(),
+            library.fetching_found(&found).is_some(),
+        )
+    });
+
+    assert_eq!(
+        opened,
+        (Pane::Tracks, vec!["Lantern Tonight".to_owned()], false),
+        "the album title beside a found song did not open {LANTERN_TONIGHT_RELEASE} alone"
+    );
+}
+
+#[gpui::test]
+fn the_albums_not_held_stand_right_under_the_albums_held_rather_than_at_the_foot_of_the_pane(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "lantern.wav",
+        1,
+        &[
+            (b"IART", "Another Band"),
+            (b"INAM", "Lantern Again"),
+            (b"IPRD", "Lantern"),
+        ],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new()),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str =
+        Box::leak(format!("album-found-{LANTERN_TONIGHT_GROUP}").into_boxed_str());
+
+    typed(&mut driven, "lantern");
+    driven.until(|root, cx| !root.library.read(cx).albums_found().is_empty());
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Albums, cx);
+    });
+
+    let held = driven.read(|root, cx| root.library.read(cx).albums()[0].id);
+    let held: &'static str = Box::leak(format!("album-{}", held.get()).into_boxed_str());
+    let row = driven.read(|root, _| root.grid_row());
+
+    let gap = driven.bounds_of(found).top() - driven.bounds_of(held).bottom();
+
+    assert!(
+        gap < px(row),
+        "the albums not held stood {gap:?} under the albums held"
+    );
+}
+
+#[gpui::test]
+fn the_artists_not_held_stand_right_under_the_artists_held_rather_than_at_the_foot_of_the_pane(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "marlow.wav",
+        1,
+        &[(b"IART", "Marlow Quay"), (b"INAM", "Harbour")],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new().knowing(vec![marlow_fenn()])),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str = Box::leak(format!("artist-found-{MARLOW_FENN}").into_boxed_str());
+
+    typed(&mut driven, "marlow");
+    driven.until(|root, cx| {
+        !root.library.read(cx).artists_found().is_empty()
+            && !root.library.read(cx).artists().is_empty()
+    });
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Artists, cx);
+    });
+
+    let held = driven.read(|root, cx| root.library.read(cx).artists()[0].id);
+    let held: &'static str = Box::leak(format!("artist-{}", held.get()).into_boxed_str());
+
+    let gap = driven.bounds_of(found).top() - driven.bounds_of(held).bottom();
+
+    assert!(
+        gap < px(crate::theme::grid_row()),
+        "the artists not held stood {gap:?} under the artists held"
+    );
+}
+
+#[gpui::test]
+fn top_results_draws_a_top_result_card_with_a_context_menu_and_opens_the_match(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "ida.wav",
+        1,
+        &[
+            (b"IART", "Ida Fenn"),
+            (b"INAM", "Quiet Water"),
+            (b"IPRD", "Harbour"),
+        ],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::opened_in(cx, library, &folder);
+
+    typed(&mut driven, "Ida Fenn");
+    driven.until(|root, cx| !root.library.read(cx).artists().is_empty());
+
+    assert!(
+        driven.cx.debug_bounds("top-result-card").is_some(),
+        "top results did not draw the top result spotlight card"
+    );
+
+    driven.right_click("top-result-card");
+
+    let labels = driven
+        .read(|root, cx| root.menu.read(cx).opened().map(Menu::labels))
+        .expect("right-clicking the top result card opened no menu");
+
+    assert!(labels.contains(&words::menu::play().to_owned()));
+    assert!(labels.contains(&words::menu::shuffle().to_owned()));
+    assert!(labels.contains(&words::menu::add_to_playlist().to_owned()));
+    assert!(labels.contains(&words::menu::copy_artist().to_owned()));
+
+    driven.cx.simulate_keystrokes("escape");
+    driven.settle();
+
+    driven.click("top-result-card");
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Artist(_)));
+}
+
+#[gpui::test]
+fn searching_artists_toggles_between_grid_and_list_with_unheld_artists_and_menus_in_both(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "marlow.wav",
+        1,
+        &[(b"IART", "Marlow Quay"), (b"INAM", "Harbour")],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new().knowing(vec![marlow_fenn()])),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str = Box::leak(format!("artist-found-{MARLOW_FENN}").into_boxed_str());
+
+    typed(&mut driven, "marlow");
+    driven.until(|root, cx| {
+        !root.library.read(cx).artists_found().is_empty()
+            && !root.library.read(cx).artists().is_empty()
+    });
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Artists, cx);
+    });
+    driven.settle();
+
+    assert!(
+        driven.cx.debug_bounds(found).is_some(),
+        "found artist missing in Grid mode"
+    );
+
+    driven.right_click(found);
+
+    let labels = driven
+        .read(|root, cx| root.menu.read(cx).opened().map(Menu::labels))
+        .expect("found artist right click opened no menu");
+
+    assert!(labels.contains(&words::menu::open_artist().to_owned()));
+    assert!(labels.contains(&words::menu::copy_artist().to_owned()));
+
+    driven.cx.simulate_keystrokes("escape");
+    driven.settle();
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.draw_the_artists_as(ArtistsDrawn::List, cx);
+    });
+    driven.settle();
+
+    assert_eq!(
+        driven.read(|root, _| root.shows.artists),
+        ArtistsDrawn::List
+    );
+    assert!(
+        driven.cx.debug_bounds(found).is_some(),
+        "found artist missing after switching Artists search to List mode"
+    );
+}
+
+#[gpui::test]
+fn a_found_album_menu_opens_its_unheld_album_page_with_a_download_album_action(
+    cx: &mut TestAppContext,
+) {
+    let mut driven = a_reach_for_an_album_not_held(cx);
+    let found: &'static str =
+        Box::leak(format!("album-found-{LANTERN_TONIGHT_GROUP}").into_boxed_str());
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Albums, cx);
+    });
+    driven.settle();
+
+    driven.right_click(found);
+
+    let labels = driven
+        .read(|root, cx| root.menu.read(cx).opened().map(Menu::labels))
+        .expect("found album right click opened no menu");
+
+    let opening = labels
+        .iter()
+        .position(|label| label == words::menu::open_album())
+        .expect("the menu offers to open the album");
+    let downloading = labels
+        .iter()
+        .position(|label| label == words::menu::download_album())
+        .expect("the menu offers to download the album");
+
+    assert!(downloading < opening);
+    assert!(labels.contains(&words::menu::copy_album().to_owned()));
+
+    driven.click(Box::leak(format!("menu-entry-{opening}").into_boxed_str()));
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Album(_)));
+    driven.until(|root, cx| {
+        let Selection::Album(id) = root.library.read(cx).selection() else {
+            return false;
+        };
+        root.library
+            .read(cx)
+            .album_of(id)
+            .is_some_and(|album| album.missing > 0)
+    });
+
+    assert!(
+        driven.cx.debug_bounds("download-album-missing").is_some(),
+        "an unheld album page did not render its primary Download album CTA"
+    );
+}
+
+#[gpui::test]
+fn an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_discography_filters(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    for (index, title) in ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"]
+        .into_iter()
+        .enumerate()
+    {
+        folder.tagged(
+            &format!("ida-{index}.wav"),
+            1,
+            &[
+                (b"IART", "Ida Fenn"),
+                (b"INAM", title),
+                (b"IPRD", "Harbour"),
+            ],
+        );
+    }
+
+    folder.tagged(
+        "omar.wav",
+        1,
+        &[
+            (b"IART", "Omar Pike"),
+            (b"INAM", "Estuary"),
+            (b"IPRD", "Tides"),
+        ],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let artists = library
+        .artists(&resonate_library::ArtistQuery::default())
+        .expect("artists read");
+    let ida = artists
+        .iter()
+        .find(|artist| artist.name == "Ida Fenn")
+        .expect("Ida Fenn scanned")
+        .id;
+    let omar = artists
+        .iter()
+        .find(|artist| artist.name == "Omar Pike")
+        .expect("Omar Pike scanned")
+        .id;
+
+    let third = MediaLocation::local(folder.path().join("ida-2.wav"));
+
+    library
+        .track_played(&third, None, Duration::from_secs(120))
+        .expect("play recorded");
+    library
+        .track_played(&third, None, Duration::from_secs(120))
+        .expect("play recorded");
+
+    let profile = |id_hex: &str, name: &str, links: Vec<Link>| ArtistProfile {
+        mbid: mbid(id_hex),
+        name: name.to_owned(),
+        sort_name: Some(name.to_owned()),
+        kind: Some("Person".to_owned()),
+        gender: None,
+        country: None,
+        area: Some("Bristol".to_owned()),
+        began_in: None,
+        span: LifeSpan::default(),
+        disambiguation: None,
+        aliases: Vec::new(),
+        genres: vec![Genre {
+            name: "ambient".to_owned(),
+            weight: 5,
+        }],
+        links,
+    };
+
+    library
+        .land_artist(
+            ida,
+            &profile(
+                "11111111-1111-4111-8111-111111111111",
+                "Ida Fenn",
+                vec![Link::new(
+                    "wikipedia",
+                    "https://en.wikipedia.org/wiki/Ida_Fenn".to_owned(),
+                )],
+            ),
+        )
+        .expect("Ida profile landed");
+    library
+        .land_artist(
+            omar,
+            &profile("22222222-2222-4222-8222-222222222222", "Omar Pike", vec![]),
+        )
+        .expect("Omar profile landed");
+
+    let reaching = Reaching {
+        reference: Arc::new(
+            MusicBrainz::new().with_biography("Ida Fenn is an ambient composer from Bristol."),
+        ),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.opened(Selection::Artist(ida), cx);
+    });
+    driven.until(|root, cx| {
+        let around = root.around_the_rows(cx);
+        !around.top_tracks.is_empty() && !around.similar.is_empty()
+    });
+    driven.settle();
+
+    assert_eq!(
+        driven.read(|root, _| root.shows.artist),
+        ArtistShows::Overview
+    );
+    assert_eq!(
+        driven.read(|root, cx| root.around_the_rows(cx).top_tracks[0].track.title.clone()),
+        "Third"
+    );
+
+    let first_row = driven.bounds_of("artist-top-track-0");
+    let second_row = driven.bounds_of("artist-top-track-1");
+
+    assert!(
+        first_row.size.height >= px(crate::theme::tall_row_height()),
+        "most listened track row was too cramped for two lines: {:?}",
+        first_row.size.height
+    );
+    assert!(
+        second_row.top() - first_row.bottom() > px(0.0),
+        "most listened track rows had no spacing between hover highlights"
+    );
+    assert!(driven.cx.debug_bounds("artist-top-track-4").is_some());
+    assert!(driven.cx.debug_bounds("artist-top-track-5").is_none());
+
+    driven.click("artist-top-toggle");
+    driven.settle();
+
+    assert!(driven.cx.debug_bounds("artist-top-track-5").is_some());
+
+    driven.until(|root, cx| root.library.read(cx).cached_biography(ida).is_some());
+    driven.settle();
+
+    let about_card = driven.bounds_of("artist-about-card");
+    let listening_card = driven.bounds_of("artist-listening-card");
+
+    assert_ne!(
+        about_card.size.height, listening_card.size.height,
+        "about and listening cards stretched to match heights instead of hugging their own content"
+    );
+    assert!(
+        listening_card.size.height < px(280.0),
+        "listening card kept excessive empty space at the bottom: {:?}",
+        listening_card.size.height
+    );
+
+    assert_eq!(
+        driven
+            .read(|root, cx| root.library.read(cx).cached_biography(ida))
+            .as_deref(),
+        Some("Ida Fenn is an ambient composer from Bristol.")
+    );
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.shows.artist = ArtistShows::Records;
+        root.shows.discography = DiscographyFilter::Albums;
+        cx.notify();
+    });
+    driven.settle();
+
+    assert_eq!(
+        driven.read(|root, _| root.shows.artist),
+        ArtistShows::Records
+    );
+    assert_eq!(
+        driven.read(|root, _| root.shows.discography),
+        DiscographyFilter::Albums
+    );
+}
+
+#[gpui::test]
+fn an_unheld_artist_opened_from_search_hides_play_and_shuffle_controls(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new().knowing(vec![marlow_fenn()])),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str = Box::leak(format!("artist-found-{MARLOW_FENN}").into_boxed_str());
+
+    typed(&mut driven, "Marlow Fenn");
+    driven.until(|root, cx| !root.library.read(cx).artists_found().is_empty());
+
+    driven.click(found);
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Artist(_)));
+    driven.settle();
+
+    assert!(
+        driven.cx.debug_bounds("play-listed").is_none(),
+        "an unheld artist with zero held tracks should not show Play"
+    );
+    assert!(
+        driven.cx.debug_bounds("shuffle-listed").is_none(),
+        "an unheld artist with zero held tracks should not show Shuffle"
+    );
+}
+
+#[gpui::test]
+fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_strip(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    for index in 0..12 {
+        folder.tagged(
+            &format!("record-{index}.wav"),
+            1,
+            &[
+                (b"IART", "Ida Fenn"),
+                (b"INAM", "Opening"),
+                (b"IPRD", &format!("Record {index}")),
+            ],
+        );
+    }
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let ida = library
+        .artists(&resonate_library::ArtistQuery::default())
+        .expect("artists read")
+        .iter()
+        .find(|artist| artist.name == "Ida Fenn")
+        .expect("Ida Fenn scanned")
+        .id;
+    let mut driven = Driven::open(cx, library);
+
+    driven.cx.simulate_resize(size(px(900.0), px(900.0)));
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.opened(Selection::Artist(ida), cx);
+    });
+    driven.until(|root, cx| root.around_the_rows(cx).records.len() == 12);
+    driven.settle();
+
+    driven.scroll("artist-overview-discography", 120.0);
+
+    let strip = driven.read(|root, cx| {
+        root.browsing
+            .read(cx)
+            .shelf("artist-overview-discography")
+            .offset()
+    });
+    let page = driven.read(|root, cx| root.scrolls(cx).artist_overview.offset());
+
+    assert_eq!(
+        strip.x,
+        px(0.0),
+        "a wheel turned over the discography moved the strip sideways"
+    );
+    assert!(
+        page.y < px(0.0),
+        "a wheel turned over the discography left the artist page where it stood: {:?}",
+        page.y
     );
 }

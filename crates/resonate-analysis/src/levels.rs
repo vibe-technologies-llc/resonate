@@ -83,23 +83,28 @@ impl Leveling {
             Some(native) => self.note_the_bits(native),
             None => self.turned = true,
         }
+
         self.note_the_levels(normalised);
     }
 
     fn note_the_bits(&mut self, native: &SampleData) {
         match native {
             SampleData::S16(samples) => self.note_integers(samples, i32::from),
+
             SampleData::S24(samples) | SampleData::S32(samples) => {
                 self.note_integers(samples, |sample| sample);
             }
+
             SampleData::F32(samples) => {
                 for sample in samples {
                     if *sample != 0.0 {
                         self.sounded = true;
                     }
+
                     self.on_sixteen &= on_the_grid(*sample, SIXTEEN_BIT_GRID);
                     self.on_twenty_four &= on_the_grid(*sample, TWENTY_FOUR_BIT_GRID);
                 }
+
                 if let Some(pairing) = &mut self.pairing {
                     pairing.identical &= samples
                         .as_chunks::<2>()
@@ -116,6 +121,7 @@ impl Leveling {
             for sample in samples {
                 self.ored |= widened(*sample).cast_unsigned();
             }
+
             return;
         };
 
@@ -128,20 +134,24 @@ impl Leveling {
             self.ored |= (left | right).cast_unsigned();
             identical &= left == right;
         }
+
         for sample in unpaired {
             self.ored |= widened(*sample).cast_unsigned();
         }
+
         pairing.identical = identical;
     }
 
     fn note_the_levels(&mut self, normalised: &[f32]) {
         let width = self.channels.len();
+
         for frame in normalised.chunks_exact(width) {
             for (channel, sample) in self.channels.iter_mut().zip(frame) {
                 let size = sample.abs();
 
                 channel.peak = channel.peak.max(size);
                 channel.sum += f64::from(*sample);
+
                 if size >= WITHIN_A_SIXTEEN_BIT_STEP_OF_FULL_SCALE {
                     channel.run += 1;
                     if channel.run == CLIPPED_RUN {
@@ -153,8 +163,10 @@ impl Leveling {
                 } else {
                     channel.run = 0;
                 }
+
                 self.squares += f64::from(*sample) * f64::from(*sample);
             }
+
             if let (Some(pairing), [left, right]) = (&mut self.pairing, frame) {
                 let (left, right) = (f64::from(*left), f64::from(*right));
 
@@ -162,6 +174,7 @@ impl Leveling {
                 pairing.left_left += left * left;
                 pairing.right_right += right * right;
             }
+
             self.samples += width as u64;
         }
     }
@@ -170,10 +183,12 @@ impl Leveling {
         if self.turned {
             return None;
         }
+
         if self.format.is_float() {
             if !self.sounded {
                 return None;
             }
+
             return if self.on_sixteen {
                 Some(16)
             } else if self.on_twenty_four {
@@ -182,6 +197,7 @@ impl Leveling {
                 None
             };
         }
+
         if self.ored == 0 {
             return None;
         }
@@ -241,9 +257,11 @@ mod tests {
         let scale = data.format().full_scale();
         match data {
             SampleData::S16(samples) => samples.iter().map(|s| f32::from(*s) / scale).collect(),
+
             SampleData::S24(samples) | SampleData::S32(samples) => {
                 samples.iter().map(|s| *s as f32 / scale).collect()
             }
+
             SampleData::F32(samples) => samples.clone(),
         }
     }

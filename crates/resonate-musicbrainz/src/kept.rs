@@ -152,11 +152,13 @@ impl Kept {
         if laid > MIGRATIONS.len() {
             return Err(Error::KeptVersion { found: version });
         }
+
         for step in &MIGRATIONS[laid..] {
             transaction
                 .execute_batch(step)
                 .map_err(Error::store(Store::Kept, StoreOp::LayOut))?;
         }
+
         transaction
             .pragma_update(
                 None,
@@ -335,6 +337,7 @@ impl Kept {
                 Asked::decoded(&told.key).and_then(|asked| Ok((asked, answer_of(&told.packed)?)));
             let (asked, answer) = match read {
                 Ok(read) => read,
+
                 Err(error) => {
                     tracing::debug!(%error, "an answer another device kept could not be read");
                     continue;
@@ -345,10 +348,12 @@ impl Kept {
                 tracing::debug!("an answer another device kept does not answer what it names");
                 continue;
             }
+
             if written(&transaction, &told.key, at, Some(device), &told.packed)? {
                 taken += 1;
             }
         }
+
         transaction
             .execute(
                 "INSERT INTO marks (device, mark) VALUES (?1, ?2) \
@@ -491,6 +496,7 @@ mod tests {
 
         assert_eq!(usize::try_from(version).expect("a count"), MIGRATIONS.len());
         assert_eq!(held, 1, "the fresh answer was lost or the stale one kept");
+
         for statement in [FORGET_THE_STALE, BRING_THE_FUTURE_BACK_TO_NOW] {
             let plan = plan_of(&connection, statement);
 
@@ -522,6 +528,7 @@ mod tests {
         for step in &MIGRATIONS[..3] {
             indexed.execute_batch(step).expect("a released step");
         }
+
         indexed
             .pragma_update(None, "user_version", 3)
             .expect("the third shape's stamp");

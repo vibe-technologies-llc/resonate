@@ -6,7 +6,9 @@ use windows::Networking::Connectivity::{
     ConnectionProfile, NetworkInformation, NetworkStatusChangedEventHandler,
 };
 
-use crate::{Error, Result, WindowsOp, apartment::Apartment, cost::meter_of_network_cost};
+use crate::{
+    Error, Result, WindowsOp, apartment::enter_the_apartment, cost::meter_of_network_cost,
+};
 
 const SETTLES_WITHIN: Duration = Duration::from_secs(5);
 
@@ -16,12 +18,13 @@ pub fn watch_the_meter(metering: Metering) -> Result<()> {
     thread::Builder::new()
         .name("resonate-metered".to_owned())
         .spawn(move || match following(&metering) {
-            Ok(_held) => {
+            Ok(_registration) => {
                 let _ = settled.send(Ok(()));
                 loop {
                     thread::park();
                 }
             }
+
             Err(error) => {
                 let _ = settled.send(Err(error));
             }
@@ -33,8 +36,9 @@ pub fn watch_the_meter(metering: Metering) -> Result<()> {
         .map_err(|_| Error::ThreadStopped)?
 }
 
-fn following(metering: &Metering) -> Result<(Apartment, i64)> {
-    let apartment = Apartment::enter()?;
+fn following(metering: &Metering) -> Result<i64> {
+    enter_the_apartment()?;
+
     let reporting = metering.clone();
     let handler = NetworkStatusChangedEventHandler::new(move |_| {
         report(&reporting);
@@ -45,12 +49,13 @@ fn following(metering: &Metering) -> Result<(Apartment, i64)> {
 
     report(metering);
 
-    Ok((apartment, registration))
+    Ok(registration)
 }
 
 fn report(metering: &Metering) {
     match read() {
         Ok(meter) => metering.report(meter),
+
         Err(error) => {
             tracing::debug!(%error, "Windows did not say whether the connection is metered, so it is taken as not");
             metering.report(Meter::Unknown);

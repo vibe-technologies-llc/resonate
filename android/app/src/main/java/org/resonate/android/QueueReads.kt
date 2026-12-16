@@ -21,7 +21,7 @@ data class QueueShown(val heard: Int = HEARD_AT_MOST, val ahead: Int = AHEAD_AT_
 }
 
 class QueueReads(private val catalogRereadAfterMs: Long = CATALOG_REREAD_AFTER_MS) {
-    private var last: Reading? = null
+    @Volatile private var last: Reading? = null
 
     fun due(asked: QueueAsk, shown: QueueShown, nowMs: Long): Boolean {
         val read = last ?: return true

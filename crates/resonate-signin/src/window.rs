@@ -61,17 +61,20 @@ pub fn sign_in(jar: PathBuf, profile: PathBuf) -> Result<Infallible> {
         let _held = (&window, &context);
         match event {
             Event::NewEvents(StartCause::Init) => *flow = looked_at_again(),
+
             Event::NewEvents(StartCause::ResumeTimeReached { .. })
             | Event::UserEvent(Woken::Loaded) => {
                 *flow = match looked(&webview, &jar) {
                     Ok(Looked::Waiting) => looked_at_again(),
                     Ok(Looked::Kept) => ControlFlow::ExitWithCode(SIGNED_IN),
+
                     Err(error) => {
                         tracing::error!(%error, "the sign-in could not be kept");
                         ControlFlow::ExitWithCode(FAILED)
                     }
                 };
             }
+
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
@@ -136,6 +139,7 @@ fn looked(webview: &WebView, jar: &std::path::Path) -> Result<Looked> {
     if !signed_in(&cookies) {
         return Ok(Looked::Waiting);
     }
+
     written(jar, &cookies)?;
     Ok(Looked::Kept)
 }

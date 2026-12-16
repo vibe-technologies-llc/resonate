@@ -12,6 +12,10 @@ pub const HANDED_ON_WITHIN: Duration = Duration::from_secs(2);
 
 const PAUSES_SEEN_BEFORE_SITTING_OUT: u32 = 3;
 
+pub const TAKEN_UP_AGAIN_AFTER: Duration = Duration::from_secs(3);
+
+pub const TAKEN_UP_AT_MOST: u32 = 5;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mine {
     Playing,
@@ -58,10 +62,28 @@ pub enum Standing {
     InStep,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct NotStarted {
+    row: u64,
+    tries: u32,
+    last_at_nanos: u64,
+}
+
+impl NotStarted {
+    fn may_try_again(self, row: u64, now_nanos: u64) -> bool {
+        let after = u64::try_from(TAKEN_UP_AGAIN_AFTER.as_nanos()).unwrap_or(u64::MAX);
+
+        self.row == row
+            && self.tries < TAKEN_UP_AT_MOST
+            && now_nanos.saturating_sub(self.last_at_nanos) >= after
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Follow {
     finding: Option<u64>,
     out_for: Option<(u64, SittingOut)>,
+    not_started: Option<NotStarted>,
     asked_out: bool,
     pauses_seen: u32,
     meant_to_play: bool,
@@ -83,6 +105,7 @@ impl Follow {
         if self.finding == Some(row) {
             self.finding = None;
         }
+
         if !held {
             self.out_for = Some((row, SittingOut::NotHeld));
         }
@@ -90,17 +113,29 @@ impl Follow {
 
     pub fn loaded(&mut self, row: u64, sounding: bool, now_nanos: u64) {
         self.meant_to_play = sounding;
+        self.not_started = None;
         self.over = 0;
         self.aligned_row = Some(row);
         self.last_moved_at = Some(now_nanos);
     }
 
-    pub fn cannot_start_mid_song(&mut self, row: u64) {
+    pub fn cannot_start_mid_song(&mut self, row: u64, now_nanos: u64) {
+        let tries = self
+            .not_started
+            .filter(|not_started| not_started.row == row)
+            .map_or(1, |not_started| not_started.tries.saturating_add(1));
+
         self.out_for = Some((row, SittingOut::CannotStartMidSong));
+        self.not_started = Some(NotStarted {
+            row,
+            tries,
+            last_at_nanos: now_nanos,
+        });
     }
 
     fn stood(&mut self, standing: Standing, doing: Doing) -> Doing {
         self.standing = Some(standing);
+
         if doing == Doing::Pause {
             self.meant_to_play = false;
         }
@@ -127,19 +162,23 @@ impl Follow {
     pub fn step(&mut self, seen: &Seen<'_>) -> Doing {
         if self.meant_to_play && seen.mine == Mine::Paused {
             self.pauses_seen = self.pauses_seen.saturating_add(1);
+
             if self.pauses_seen < PAUSES_SEEN_BEFORE_SITTING_OUT {
                 return Doing::Nothing;
             }
+
             self.pauses_seen = 0;
             self.asked_out = true;
             self.meant_to_play = false;
         } else {
             self.pauses_seen = 0;
         }
+
         if self.asked_out {
             if seen.mine != Mine::Playing {
                 return self.stood(Standing::SittingOut(SittingOut::AskedTo), Doing::Nothing);
             }
+
             self.asked_out = false;
             self.over = SAMPLES_BEFORE_A_NUDGE;
             self.last_moved_at = None;
@@ -161,6 +200,17 @@ impl Follow {
 
     fn step_with_a_song(&mut self, seen: &Seen<'_>, host_row: u64) -> Doing {
         if let Some((row, why)) = self.out_for {
+            if row == host_row
+                && why == SittingOut::CannotStartMidSong
+                && self
+                    .not_started
+                    .is_some_and(|not_started| not_started.may_try_again(row, seen.now_nanos))
+            {
+                self.out_for = None;
+                self.finding = Some(row);
+                return self.stood(Standing::Finding, Doing::Find { row });
+            }
+
             if row == host_row {
                 let doing = if seen.mine == Mine::Playing {
                     Doing::Pause
@@ -170,6 +220,7 @@ impl Follow {
 
                 return self.stood(Standing::SittingOut(why), doing);
             }
+
             self.out_for = None;
         }
 
@@ -177,12 +228,15 @@ impl Follow {
             if self.handing_on(seen, host_row) {
                 return self.stood(Standing::InStep, Doing::Nothing);
             }
+
             if self.finding == Some(host_row) {
                 return self.stood(Standing::Finding, Doing::Nothing);
             }
+
             self.finding = Some(host_row);
             return self.stood(Standing::Finding, Doing::Find { row: host_row });
         }
+
         self.handing_on_since = None;
 
         if !seen.host_playing {
@@ -194,6 +248,7 @@ impl Follow {
 
             return self.stood(Standing::HostPaused, doing);
         }
+
         if seen.mine != Mine::Playing {
             self.meant_to_play = true;
             self.over = SAMPLES_BEFORE_A_NUDGE;
@@ -219,6 +274,7 @@ impl Follow {
         }
 
         self.over = self.over.saturating_add(1);
+
         if self.over < SAMPLES_BEFORE_A_NUDGE {
             return Doing::Nothing;
         }
@@ -231,6 +287,7 @@ impl Follow {
         {
             return Doing::Nothing;
         }
+
         if seen.coarse && self.aligned_row == Some(host_row) {
             return Doing::Nothing;
         }
@@ -408,6 +465,7 @@ mod tests {
         );
 
         at += 200 * MS;
+
         for _ in 0..SAMPLES_BEFORE_A_NUDGE - 1 {
             assert_eq!(follow.step(&off(at)), Doing::Nothing);
 
@@ -417,6 +475,7 @@ mod tests {
         assert_eq!(follow.step(&off(at)), Doing::Nudge);
 
         at += 200 * MS;
+
         for _ in 0..SAMPLES_BEFORE_A_NUDGE * 2 {
             assert_eq!(follow.step(&off(at)), Doing::Nothing);
 
@@ -455,6 +514,7 @@ mod tests {
         follow.loaded(1, true, 0);
 
         let mut at = 6 * SECOND;
+
         for _ in 0..SAMPLES_BEFORE_A_NUDGE * 4 {
             let doing = follow.step(&Seen {
                 coarse: true,
@@ -469,17 +529,74 @@ mod tests {
     }
 
     #[test]
-    fn a_song_that_will_not_start_mid_way_sits_out_until_the_next() {
+    fn a_song_that_will_not_start_mid_way_sits_out_until_it_is_tried_again() {
         let mut follow = Follow::default();
 
         follow.step(&seen(0, Mine::Stopped, None));
         follow.found(1, true);
-        follow.cannot_start_mid_song(1);
+        follow.cannot_start_mid_song(1, 0);
         follow.step(&seen(1, Mine::Stopped, None));
 
         assert_eq!(
             follow.standing(),
             Standing::SittingOut(SittingOut::CannotStartMidSong)
         );
+    }
+
+    #[test]
+    fn a_song_that_would_not_start_mid_way_is_taken_up_again_a_few_times_then_sat_out() {
+        let again = u64::try_from(TAKEN_UP_AGAIN_AFTER.as_nanos()).unwrap();
+        let mut follow = Follow::default();
+        let mut at = 0;
+
+        follow.step(&seen(at, Mine::Stopped, None));
+        follow.found(1, true);
+        follow.cannot_start_mid_song(1, at);
+
+        for _ in 1..TAKEN_UP_AT_MOST {
+            assert_eq!(
+                follow.step(&seen(at + again - 1, Mine::Stopped, None)),
+                Doing::Nothing
+            );
+
+            at += again;
+
+            assert_eq!(
+                follow.step(&seen(at, Mine::Stopped, None)),
+                Doing::Find { row: 1 }
+            );
+            assert_eq!(follow.standing(), Standing::Finding);
+
+            follow.found(1, true);
+            follow.cannot_start_mid_song(1, at);
+        }
+
+        at += 10 * again;
+
+        assert_eq!(follow.step(&seen(at, Mine::Stopped, None)), Doing::Nothing);
+        assert_eq!(
+            follow.standing(),
+            Standing::SittingOut(SittingOut::CannotStartMidSong)
+        );
+    }
+
+    #[test]
+    fn a_song_taken_up_at_last_forgets_the_tries_it_took() {
+        let again = u64::try_from(TAKEN_UP_AGAIN_AFTER.as_nanos()).unwrap();
+        let mut follow = Follow::default();
+
+        follow.step(&seen(0, Mine::Stopped, None));
+        follow.found(1, true);
+        follow.cannot_start_mid_song(1, 0);
+
+        assert_eq!(
+            follow.step(&seen(again, Mine::Stopped, None)),
+            Doing::Find { row: 1 }
+        );
+
+        follow.found(1, true);
+        follow.loaded(1, true, again);
+
+        assert_eq!(follow.not_started, None);
     }
 }

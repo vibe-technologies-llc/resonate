@@ -11,7 +11,11 @@ use crate::{
     ResonateApp, RootView,
     icons::{self, Icon},
     theme,
-    views::{hint::Names, spoken::Spoken},
+    views::{
+        hint::Names,
+        kit::{Reading as _, Side},
+        spoken::Spoken,
+    },
     words,
 };
 
@@ -142,11 +146,11 @@ impl RootView {
         };
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_1()
-            .mr(-theme::width(mark_inset()))
+            .margin_on(Side::end(), -theme::width(mark_inset()))
             .when(offered.minimize && shown.minimise, |row| {
                 row.child(window_control(Control::Minimise))
             })
@@ -161,7 +165,7 @@ fn window_control(control: Control) -> Stateful<Div> {
     div()
         .id(control.id())
         .group(CONTROL_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -220,6 +224,7 @@ pub(crate) fn closed_by_the_system(_: &mut Window, cx: &mut App) -> bool {
             cx.hide();
             false
         }
+
         Closing::LeavesTheWindow => true,
     }
 }
@@ -237,6 +242,7 @@ fn moved_as_a_mac_moves_it(bar: Div) -> Div {
         let twice = event.click_count == A_DOUBLE_PRESS;
 
         PRESSED_ON_THE_BAR.set(!twice);
+
         if twice {
             window.titlebar_double_click();
         }
@@ -258,6 +264,7 @@ pub(crate) fn titlebar(bar: Div) -> Div {
     if THE_SYSTEM_PRESSES_THE_CAPTION {
         return bar.window_control_area(WindowControlArea::Drag);
     }
+
     if THE_SYSTEM_DRAWS_THE_CONTROLS {
         return moved_as_a_mac_moves_it(bar);
     }
@@ -327,6 +334,7 @@ pub(crate) fn frame(window: &mut Window, content: Div) -> Div {
         .on_mouse_move(move |event: &MouseMoveEvent, window, _| {
             let size = window.window_bounds().get_bounds().size;
             let edge = grabbed_edge(event.position, border, size, held);
+
             if EDGE_UNDER_THE_POINTER.replace(edge) != edge {
                 window.refresh();
             }
@@ -335,6 +343,7 @@ pub(crate) fn frame(window: &mut Window, content: Div) -> Div {
             MouseButton::Left,
             move |event: &MouseDownEvent, window, _| {
                 let size = window.window_bounds().get_bounds().size;
+
                 if let Some(edge) = grabbed_edge(event.position, border, size, held) {
                     window.start_window_resize(edge);
                 }

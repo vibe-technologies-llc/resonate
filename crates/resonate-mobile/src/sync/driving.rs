@@ -166,6 +166,7 @@ impl NamedByTheCatalog {
                     Some(row) => {
                         named.insert(uri, row.clone());
                     }
+
                     None => unread.push(uri),
                 }
             }
@@ -178,6 +179,7 @@ impl NamedByTheCatalog {
             kept.rows
                 .extend(read.iter().map(|(uri, row)| (uri.clone(), row.clone())));
         }
+
         named.extend(read);
         named
     }
@@ -442,6 +444,7 @@ impl MobilePlayer {
 
     pub fn sync_unwatch(&self, device: String) {
         let running = self.syncing.running.lock();
+
         if let Some(running) = running.as_ref()
             && let Some(device) = the_device(&running.sync, &device)
         {
@@ -503,6 +506,7 @@ pub(super) mod tests {
 
     pub(in crate::sync) fn eventually(what: &str, done: impl Fn() -> bool) {
         let deadline = Instant::now() + SETTLES_WITHIN;
+
         while !done() {
             assert!(Instant::now() < deadline, "{what} never happened");
 

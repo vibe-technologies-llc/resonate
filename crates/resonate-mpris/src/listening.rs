@@ -100,13 +100,16 @@ pub(crate) fn accepting<S: Read + Write + Send + 'static>(
                 failures = 0;
                 stream
             }
+
             Err(error) => {
                 failures += 1;
                 tracing::debug!(%error, "a client of the pipe was not accepted");
+
                 if failures >= ACCEPT_FAILURES_AT_MOST {
                     tracing::warn!("the pipe has stopped accepting clients");
                     return;
                 }
+
                 thread::sleep(ACCEPT_RETRY_AFTER);
                 continue;
             }
@@ -129,15 +132,19 @@ pub(crate) fn accepting<S: Read + Write + Send + 'static>(
                 if let Err(error) = serve_while_held(stream, &held) {
                     tracing::debug!(%error, "a client of the pipe was let go");
                 }
+
                 if let Some(id) = severing {
                     released.lock().severs.remove(&id);
                 }
+
                 counted.fetch_sub(1, Ordering::AcqRel);
             });
+
         if spawned.is_err() {
             if let Some(id) = severing {
                 connected.lock().severs.remove(&id);
             }
+
             open.fetch_sub(1, Ordering::AcqRel);
             tracing::warn!("a client of the pipe could not be given a thread");
         }
@@ -197,6 +204,7 @@ mod tests {
             write_frame(&mut far, &[byte]).expect("a frame sent");
             ends.push(far);
             offered.push_back(Ok(near));
+
             if byte == 1 {
                 offered.push_back(Err(refused()));
             }
@@ -266,6 +274,7 @@ mod tests {
             accepting(
                 move || match offered.pop_front() {
                     Some(stream) => Ok(stream),
+
                     None => {
                         let _ = waiting.recv_timeout(Duration::from_secs(5));
 

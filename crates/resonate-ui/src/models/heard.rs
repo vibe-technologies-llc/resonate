@@ -28,9 +28,12 @@ impl LibraryModel {
                         cx,
                     );
                 }
+
                 Ok(None) => {}
+
                 Ok(Some(counted)) => {
                     this.counted = Some(counted.listen);
+
                     if let Some(track) = counted.track {
                         this.revision = this.revision.wrapping_add(1);
                         this.naming.named.insert(track.id, Named::of(&track));
@@ -56,6 +59,7 @@ impl LibraryModel {
                 .background_executor()
                 .spawn(async move { library.listened(listen, heard) })
                 .await;
+
             if let Err(error) = kept {
                 tracing::warn!(%error, "how long a play has been heard for was not kept");
                 tell_of_listen_time(&this, &error, cx);
@@ -74,6 +78,7 @@ impl LibraryModel {
                 .background_executor()
                 .spawn(async move { library.passed(heard) })
                 .await;
+
             if let Err(error) = kept {
                 tracing::warn!(%error, "how long a passing listen lasted was not kept");
                 tell_of_listen_time(&this, &error, cx);
@@ -95,6 +100,7 @@ impl LibraryModel {
                 .background_executor()
                 .spawn(async move { library.listened(listen, heard) })
                 .await;
+
             if let Err(error) = kept {
                 tracing::warn!(%error, "how long a play was heard for was not kept");
                 tell_of_listen_time(&this, &error, cx);

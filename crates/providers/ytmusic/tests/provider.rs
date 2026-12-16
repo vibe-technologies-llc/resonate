@@ -83,6 +83,7 @@ fn request_of(stream: &TcpStream) -> Option<Asked> {
         if header.is_empty() {
             break;
         }
+
         headers.push(header);
     }
 
@@ -350,6 +351,7 @@ fn a_search_is_signed_out_of_the_songs_filter_as_the_web_client_read_from_the_se
         searches[0].header("origin"),
         Some("https://music.youtube.com")
     );
+
     for asked in music.asked() {
         assert_eq!(asked.header("cookie"), None);
         assert_eq!(asked.header("user-agent"), Some("resonate"));

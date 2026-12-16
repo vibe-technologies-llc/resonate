@@ -2,15 +2,21 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("io.github.takahirom.roborazzi")
 }
 
 fun signingValue(property: String, environment: String): String? =
-    (findProperty(property) as String?)?.takeIf { it.isNotBlank() }
-        ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
+    providers.gradleProperty(property).orNull?.takeIf { it.isNotBlank() }
+    ?: providers.environmentVariable(environment).orNull?.takeIf { it.isNotBlank() }
 
 val releaseVersion: String =
     Regex("""^version = "([^"]+)"""", RegexOption.MULTILINE)
-        .find(rootDir.resolve("../Cargo.toml").readText())!!.groupValues[1]
+    .find(
+        providers
+            .fileContents(rootProject.layout.projectDirectory.file("../Cargo.toml"))
+            .asText
+            .get()
+    )!!.groupValues[1]
 
 fun versionCodeOf(version: String): Int {
     val (core, preRelease) = version.substringBefore('+').split('-', limit = 2).let { it[0] to it.getOrNull(1) }
@@ -19,12 +25,21 @@ fun versionCodeOf(version: String): Int {
     return ((major * 100 + minor) * 100 + patch) * 10 + candidate
 }
 
+val shippedAbis = listOf("arm64-v8a", "x86_64")
+
+fun abisListed(property: String): List<String> =
+    providers
+    .gradleProperty(property)
+    .orNull
+    ?.split(',')
+    ?.map(String::trim)
+    ?.filter(String::isNotEmpty)
+    .orEmpty()
+
 val debugAbis: List<String> =
-    (findProperty("resonate.debugAbis") as String?)
-        ?.split(',')
-        ?.map(String::trim)
-        ?.filter(String::isNotEmpty)
-        ?.takeIf { it.isNotEmpty() } ?: listOf("arm64-v8a", "x86_64")
+    abisListed("android.injected.build.abi").firstOrNull { it in shippedAbis }?.let(::listOf)
+    ?: abisListed("resonate.debugAbis").takeIf { it.isNotEmpty() }
+    ?: shippedAbis
 
 val releaseKeystore = signingValue("resonate.signing.storeFile", "RESONATE_SIGNING_STORE_FILE")
 
@@ -36,11 +51,11 @@ android {
     ndkVersion = "30.0.16248370"
     defaultConfig {
         applicationId = "org.resonate.android"
-        minSdk = 33
+        minSdk = 34
         targetSdk = 36
         versionCode = versionCodeOf(releaseVersion)
         versionName = releaseVersion
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "org.resonate.android.WelcomedRunner"
     }
     signingConfigs {
         if (releaseKeystore != null) {
@@ -95,7 +110,16 @@ android {
     buildFeatures { compose = true }
     androidResources { generateLocaleConfig = true }
     packaging { jniLibs.useLegacyPackaging = false }
+    sourceSets { getByName("debug") { assets.directories.add("src/test/resources") } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.maxHeapSize = "2g" }
+        }
+    }
 }
+
+roborazzi { outputDir.set(file("src/testDebug/screenshots")) }
 
 kotlin {
     compilerOptions {
@@ -113,6 +137,7 @@ abstract class RustBuild : DefaultTask() {
     @get:Internal abstract val sdkDirectory: DirectoryProperty
     @get:Internal abstract val repository: DirectoryProperty
     @get:Input abstract val profile: Property<String>
+    @get:Input abstract val lab: Property<Boolean>
     @get:Input abstract val abis: ListProperty<String>
     @get:Inject abstract val execution: ExecOperations
 
@@ -132,8 +157,9 @@ abstract class RustBuild : DefaultTask() {
                     profile.get(),
                     "--output",
                     kotlinDirectory.get().asFile.parentFile.absolutePath,
-                    "--abis",
                 )
+            if (lab.get()) command.add("--lab")
+            command.add("--abis")
             command.addAll(requestedAbis)
             commandLine(command)
         }
@@ -148,6 +174,7 @@ androidComponents.onVariants { variant ->
             repository.set(rootProject.layout.projectDirectory.dir(".."))
             sdkDirectory.set(androidComponents.sdkComponents.sdkDirectory)
             profile.set(if (release) "release" else "debug")
+            lab.set(!release)
             abis.set(if (release) listOf("arm64-v8a") else debugAbis)
             inputs.files(
                 fileTree(repository.dir("crates")) {
@@ -188,6 +215,10 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.19.1@aar")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")

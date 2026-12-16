@@ -30,11 +30,11 @@ struct ArtistRows: View {
                     ShelfStanding(none: said("library.artists.none"), detail: said("library.artists.none.detail"), symbol: "music.mic")
                         .listRowSeparator(.hidden)
                 } else if library.artistRuns.isEmpty {
-                    ForEach(artists, id: \.name) { link($0) }
+                    ForEach(artists, id: \.name) { ArtistRow(artist: $0) }
                 } else {
                     ForEach(library.artistRuns) { run in
                         Section {
-                            ForEach(artists[artists.clamped(run.rows)], id: \.name) { link($0) }
+                            ForEach(artists[artists.clamped(run.rows)], id: \.name) { ArtistRow(artist: $0) }
                         } header: {
                             Text(run.letter)
                         }
@@ -48,8 +48,13 @@ struct ArtistRows: View {
         .revealsLibrarySearch()
         .listSectionIndexVisibility(.visible)
     }
+}
 
-    private func link(_ artist: ArtistHit) -> some View {
+private struct ArtistRow: View {
+    @Environment(Library.self) private var library
+    let artist: ArtistHit
+
+    var body: some View {
         NavigationLink(value: artist.destination) {
             CollectionRow(track: library.artworkTrack(artist.artworkTrack), title: artist.shownName, detail: artist.detail, circle: true)
         }

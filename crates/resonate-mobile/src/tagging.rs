@@ -180,6 +180,7 @@ impl Tagging {
         let mut steps = self.steps.lock();
 
         steps.push(step);
+
         if steps.len() > UNDO_STEPS_KEPT {
             steps.remove(0);
         }
@@ -224,13 +225,16 @@ impl MobilePlayer {
                         before,
                     });
                 }
+
                 Ok(None) => told.unchanged += 1,
+
                 Err(error) => {
                     told.failed += 1;
                     told.failure.get_or_insert_with(|| error.to_string());
                 }
             }
         }
+
         self.tagging.keep(step);
         Ok(told)
     }
@@ -260,6 +264,7 @@ impl MobilePlayer {
             match self.retag(song, &undone.before) {
                 Ok(Some(_)) => told.written += 1,
                 Ok(None) => told.unchanged += 1,
+
                 Err(error) => {
                     told.failed += 1;
                     told.failure.get_or_insert_with(|| error.to_string());
@@ -267,6 +272,7 @@ impl MobilePlayer {
                 }
             }
         }
+
         self.tagging.keep(unfinished);
         Ok(told)
     }
@@ -362,10 +368,12 @@ impl MobilePlayer {
     ) -> Result<()> {
         let failure = match put_back(rewriting, uri, &stage.working()) {
             Err(error) => error,
+
             Ok(()) if self.whole_crc(uri) == Some(edited) => {
                 stage.settled();
                 return Ok(());
             }
+
             Ok(()) => Error::TagsUnconfirmed,
         };
 
@@ -468,12 +476,14 @@ fn planned(held: &TagSet, change: &Change) -> Result<Option<Planned>> {
         let Some(wanted) = change.tags.wanted(field) else {
             continue;
         };
+
         if let Some(was) =
             planned_field(held, field, spelled(field, wanted)?, &mut edits, &mut taken)
         {
             *before.tags.slot(field) = Some(was);
         }
     }
+
     if let Some(wanted) = &change.lyrics {
         let wanted = Some(wanted.trim()).filter(|wanted| !wanted.is_empty());
 
@@ -504,9 +514,11 @@ fn planned_field(
 
     match wanted {
         None if current.is_some() => taken.push(field),
+
         Some(value) if current.as_deref() != Some(value.as_str()) => {
             edits.push(TagEdit { field, value });
         }
+
         _ => return None,
     }
     Some(current.unwrap_or_default())
@@ -518,6 +530,7 @@ fn spelled(field: TagField, wanted: &str) -> Result<Option<String>> {
     if wanted.is_empty() {
         return Ok(None);
     }
+
     if NUMBERED.contains(&field) {
         let number: u32 = wanted
             .parse()
@@ -639,6 +652,7 @@ mod tests {
         bytes.extend_from_slice(&16u16.to_le_bytes());
         bytes.extend_from_slice(b"data");
         bytes.extend_from_slice(&data.to_le_bytes());
+
         for sample in samples {
             bytes.extend_from_slice(&sample.to_le_bytes());
         }
@@ -871,22 +885,27 @@ mod tests {
                     .truncate(true)
                     .open(self.0.path_of(&uri))
                     .map_or(DOCUMENT_REFUSED, IntoRawFd::into_raw_fd),
+
                 Reply::TruncatedThenFull => {
                     self.0.truncated(&uri);
                     Directory::device("/dev/full")
                 }
+
                 Reply::TruncatedThenNowhere => {
                     self.0.truncated(&uri);
                     Directory::device("/dev/null")
                 }
+
                 Reply::TruncatedThenRefused => {
                     self.0.truncated(&uri);
                     DOCUMENT_REFUSED
                 }
+
                 Reply::TruncatedThenEnded => {
                     self.0.truncated(&uri);
                     process::exit(ENDED_MID_WRITE)
                 }
+
                 Reply::Refused => DOCUMENT_REFUSED,
             }
         }

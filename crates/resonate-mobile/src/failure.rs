@@ -1,5 +1,5 @@
 use resonate_core::{
-    ChannelCount, SampleRate, Trim,
+    ChannelCount, LONGEST_SETUP_NAME, SETUPS_AT_MOST, SampleRate, Trim,
     abx::TRIALS_AT_MOST,
     eq::{BandGain, Frequency, HeadYaw, MAX_BANDS, Q, SpeakerAngle, SpeakerElevation},
     wrapped::{FIRST_YEAR_HELD, LAST_YEAR_HELD},
@@ -27,14 +27,13 @@ impl MobilePlayer {
         waiting.clone()
     }
 
-    pub(crate) fn failure_told(&self, rows: &QueueRows, event: Event) -> Option<String> {
+    pub(crate) fn failure_told(&self, rows: Option<&QueueRows>, event: Event) -> Option<String> {
         match event {
             Event::Failed { track, error } => {
                 tracing::error!(%error, %track, "playback failed");
 
                 let title = rows
-                    .iter()
-                    .find(|item| item.id == track)
+                    .and_then(|rows| rows.iter().find(|item| item.id == track))
                     .and_then(|item| document_uri(&item.location).ok())
                     .and_then(|uri| self.catalog.track_uri(&uri).ok())
                     .map(|found| found.title)
@@ -44,10 +43,12 @@ impl MobilePlayer {
                     None => would_not_do(CommandKind::Play, error.cause()),
                 })
             }
+
             Event::CommandFailed { command, error } => {
                 tracing::warn!(%error, ?command, "the engine refused a command");
                 Some(would_not_do(command, error.cause()))
             }
+
             _ => None,
         }
     }
@@ -203,6 +204,16 @@ pub(crate) fn of_a_domain(refusal: &resonate_core::Error) -> String {
             year,
         }
         .said(),
+        Core::SetupUnnamed => domain::setup_unnamed().to_owned(),
+        Core::SetupNameTooLong(letters) => domain::SetupNameTooLong {
+            letters,
+            most: LONGEST_SETUP_NAME,
+        }
+        .said(),
+        Core::SetupNameUnwritable => domain::setup_name_unwritable().to_owned(),
+        Core::SetupNameTaken => domain::setup_name_taken().to_owned(),
+        Core::NoSuchSetup => domain::no_such_setup().to_owned(),
+        Core::TooManySetups => domain::too_many_setups(SETUPS_AT_MOST),
     }
 }
 
@@ -294,9 +305,11 @@ pub(crate) fn of_a_measurement(file: MeasuredFile, source: &Eq) -> String {
             lowest: format!("{lowest_hertz:.0}"),
         }
         .said(),
+
         Eq::NothingToCorrect { off_by_db } => {
             said::measurement_nothing_to_correct(format!("{off_by_db:.1}"))
         }
+
         _ => said::measurement_unreadable(&file),
     }
 }
@@ -333,6 +346,8 @@ fn plainly(cause: Cause) -> &'static str {
         Cause::ZoneRefused => said::zone_refused(),
         Cause::NotHandedOver => said::not_handed_over(),
         Cause::NothingToCompare => said::nothing_to_compare(),
+        Cause::LoopTooShort => said::loop_too_short(),
+        Cause::NoLoop => said::no_loop(),
     }
 }
 

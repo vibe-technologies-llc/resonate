@@ -206,10 +206,12 @@ pub(crate) fn applied(tables: &Connection, change: &Change) -> Result<()> {
     if let Some(old) = &change.old {
         removed(tables, table, old)?;
     }
+
     if let Some(new) = &change.new {
         if table.identified() && change.old.is_none() {
             removed(tables, table, new)?;
         }
+
         inserted(tables, table, new)?;
     }
     Ok(())
@@ -310,6 +312,7 @@ mod tests {
             )
             .expect("inserted");
         }
+
         applied(
             &tables,
             &Change {

@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -60,7 +62,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.Track
@@ -215,8 +219,9 @@ fun TrackRow(
                             heart()
                             Spacer(Modifier.width(4.dp))
                         }
-                        Text(
+                        SuppliedText(
                             subtitle ?: AnnotatedString(supporting),
+                            modifier = Modifier.weight(1f),
                             maxLines = lines,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -240,8 +245,9 @@ fun TrackRow(
                 }
             },
     ) {
-        Text(
+        SuppliedText(
             title ?: AnnotatedString(track.shownTitle),
+            modifier = Modifier.fillMaxWidth(),
             maxLines = lines,
             overflow = TextOverflow.Ellipsis,
             fontWeight = if (playing) FontWeight.SemiBold else null,
@@ -257,24 +263,56 @@ fun CollectionRow(
     leading: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     titleText: AnnotatedString? = null,
+    supportingFollowsTitle: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val lines = rememberTitleMaxLines()
+    val headline = titleText ?: AnnotatedString(title)
+    val textAlign =
+        if (supportingFollowsTitle) {
+            val right =
+                Bidi.startsRightToLeft(headline.text) ?: (LocalLayoutDirection.current == LayoutDirection.Rtl)
+            if (right) TextAlign.Right else TextAlign.Left
+        } else {
+            TextAlign.Unspecified
+        }
     ListItem(
         onClick = onClick,
         modifier = modifier,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = leading,
         supportingContent =
-            supporting?.let { { Text(it, maxLines = lines, overflow = TextOverflow.Ellipsis) } },
+            supporting?.let {
+                {
+                    Text(
+                        it,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = textAlign,
+                        style = LocalTextStyle.current.let { if (supportingFollowsTitle) it else it.supplied() },
+                        maxLines = lines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
         trailingContent = trailing,
     ) {
-        Text(titleText ?: AnnotatedString(title), maxLines = lines, overflow = TextOverflow.Ellipsis)
+        SuppliedText(
+            headline,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = textAlign,
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-fun HandoffRow(handoff: HandedOff, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun HandoffRow(
+    handoff: HandedOff,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    supportingFollowsTitle: Boolean = false,
+) {
     CollectionRow(
         title = handoff.device,
         supporting =
@@ -286,6 +324,7 @@ fun HandoffRow(handoff: HandedOff, onClick: () -> Unit, modifier: Modifier = Mod
         onClick = onClick,
         leading = { IconTile(Icons.Rounded.Devices) },
         modifier = modifier,
+        supportingFollowsTitle = supportingFollowsTitle,
     )
 }
 

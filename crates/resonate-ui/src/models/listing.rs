@@ -101,6 +101,7 @@ impl LibraryModel {
         if held < self.browse.reach || drawn_to + LOOK_AHEAD < held {
             return;
         }
+
         self.browse.reach = reach_covering(self.browse.reach, drawn_to);
         self.read(Wanted::ThePage, cx);
     }
@@ -279,6 +280,7 @@ impl LibraryModel {
         if self.shelf.order == order {
             return;
         }
+
         self.shelf.order = order;
         self.shelf.reading = order.reads();
         self.reload_playlists(cx);
@@ -288,6 +290,7 @@ impl LibraryModel {
         if self.shelf.reading == reading {
             return;
         }
+
         self.shelf.reading = reading;
         self.reload_playlists(cx);
     }
@@ -300,6 +303,7 @@ impl LibraryModel {
         if self.sorting.tracks == sort {
             return;
         }
+
         self.sorting.tracks = sort;
         self.sorting.tracks_read = sort.reads();
         self.read_listings_again(cx);
@@ -309,6 +313,7 @@ impl LibraryModel {
         if self.sorting.tracks_read == reading {
             return;
         }
+
         self.sorting.tracks_read = reading;
         self.read_listings_again(cx);
     }
@@ -317,6 +322,7 @@ impl LibraryModel {
         if self.sorting.favourites == sort {
             return;
         }
+
         self.sorting.favourites = sort;
         self.sorting.favourites_read = sort.reads();
         self.read_listings_again(cx);
@@ -326,6 +332,7 @@ impl LibraryModel {
         if self.sorting.favourites_read == reading {
             return;
         }
+
         self.sorting.favourites_read = reading;
         self.read_listings_again(cx);
     }
@@ -334,6 +341,7 @@ impl LibraryModel {
         if self.sorting.albums == sort {
             return;
         }
+
         self.sorting.albums = sort;
         self.sorting.albums_read = sort.reads();
         self.read_listings_again(cx);
@@ -343,6 +351,7 @@ impl LibraryModel {
         if self.sorting.albums_read == reading {
             return;
         }
+
         self.sorting.albums_read = reading;
         self.read_listings_again(cx);
     }
@@ -351,6 +360,7 @@ impl LibraryModel {
         if self.sorting.artists == sort {
             return;
         }
+
         self.sorting.artists = sort;
         self.sorting.artists_read = sort.reads();
         self.read_listings_again(cx);
@@ -360,6 +370,7 @@ impl LibraryModel {
         if self.sorting.artists_read == reading {
             return;
         }
+
         self.sorting.artists_read = reading;
         self.read_listings_again(cx);
     }
@@ -401,6 +412,7 @@ impl LibraryModel {
         if self.selection == Selection::Everything || self.typed_on_the_scope == narrows {
             return;
         }
+
         self.typed_on_the_scope = narrows;
         self.restate_the_listing();
         self.browse.reach = PAGE;
@@ -436,6 +448,7 @@ impl LibraryModel {
         if self.query == query {
             return;
         }
+
         self.outreach.as_typed = false;
         self.search = Search::read(&query);
         self.query = query;
@@ -450,18 +463,22 @@ impl LibraryModel {
         if self.selection == selection {
             return;
         }
+
         match selection {
             Selection::Everything => {}
+
             Selection::Album(album) => {
                 let owner = self.album_owner(album);
 
                 self.ask_about(Some(album), owner);
             }
+
             Selection::Artist(artist) => {
                 self.ask_about(None, Some(artist));
                 self.learn_the_songs_of(artist, cx);
             }
         }
+
         self.selection = selection;
         self.typed_on_the_scope = false;
         self.unheld.songs = Arc::default();

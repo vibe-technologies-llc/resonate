@@ -33,6 +33,23 @@ struct MiniPlayer: View {
         }
     }
 
+    private func skipsAroundPlay(expanded: Bool) -> some View {
+        HStack(spacing: expanded ? 12 : 0) {
+            Button { skip(forward: false) } label: {
+                Label("player.previous", systemImage: "backward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
+            }
+            .accessibilityInputLabels([said("player.previous"), said("player.previous.input.song"), said("player.previous.input.back")])
+            .modifier(RidesWithThePlayButton(shown: expanded))
+            PlayButton(transport: library.transport)
+            Button { skip(forward: true) } label: {
+                Label("player.next", systemImage: "forward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
+            }
+            .accessibilityInputLabels([said("player.next"), said("player.next.input.song"), said("player.next.input.skip")])
+            .modifier(RidesWithThePlayButton(shown: expanded))
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
     var body: some View {
         let track = library.playingTrack
         let expanded = placement != .inline
@@ -57,19 +74,7 @@ struct MiniPlayer: View {
             } else {
                 Spacer(minLength: 0)
             }
-            HStack(spacing: expanded ? 12 : 0) {
-                Button { skip(forward: false) } label: {
-                    Label("player.previous", systemImage: "backward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
-                }
-                .accessibilityInputLabels([said("player.previous"), said("player.previous.input.song"), said("player.previous.input.back")])
-                .modifier(RidesWithThePlayButton(shown: expanded))
-                PlayButton(transport: library.transport)
-                Button { skip(forward: true) } label: {
-                    Label("player.next", systemImage: "forward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
-                }
-                .accessibilityInputLabels([said("player.next"), said("player.next.input.song"), said("player.next.input.skip")])
-                .modifier(RidesWithThePlayButton(shown: expanded))
-            }
+            skipsAroundPlay(expanded: expanded)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, expanded ? 14 : Self.inlineInset)
@@ -249,6 +254,7 @@ struct NowPlayingView: View {
             .modifier(SharingSheet(insidePlayer: true))
             .modifier(SleepTimerPresentation(insidePlayer: true))
             .modifier(ZonesPresentation(insidePlayer: true))
+            .modifier(MarksPresentation())
             .modifier(PairingOffer(insidePlayer: true))
             .modifier(PartyOffer(insidePlayer: true))
             .modifier(ListOfferAlert(insidePlayer: true))
@@ -339,6 +345,8 @@ struct NowPlayingView: View {
                 PlayerScrubber()
                 TransportRow()
                 SleepCountdown()
+                SpeedReading()
+                LoopReading()
                 VolumeRow()
                 PlayerModes(mode: mode, choose: choose)
             }
@@ -404,6 +412,8 @@ struct NowPlayingView: View {
                 .modifier(ControlsTucked(tuck: tuck, applies: tucked))
             if large {
                 SleepCountdown()
+                SpeedReading()
+                LoopReading()
                 VolumeRow()
             }
             PlayerModes(mode: mode, choose: choose)
@@ -763,7 +773,6 @@ struct PlayerScrubber: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var phase
-    private static let nearEnoughMs: Double = 1500
     private static let holdAtMost: Duration = .seconds(4)
     private static let restingHeight: CGFloat = 7
     private static let grabbedHeight: CGFloat = 14
@@ -776,24 +785,28 @@ struct PlayerScrubber: View {
     @State private var dragging: Double?
     @State private var grabbedAt: Double?
     @State private var held: Double?
+    @State private var committed = 0
     @State private var grabs = 0
-    @State private var course = ScrubberCourse(to: 0, pace: .snap)
-    @State private var lastReading = LastReading()
     @State private var heading = SliderDrag.undecided
     @GestureState private var touching = false
 
-    private final class LastReading {
-        var at: CFTimeInterval = 0
-        var song: String?
-    }
-
     var body: some View {
         let timing = library.clock
-        let duration = Double(max(timing.durationMs, 1))
-        let live = Double(timing.positionMs)
-        let shown = min(dragging ?? held ?? live, duration)
-        let drawn = min(dragging ?? held ?? course.to, duration)
+        let durationMs = timing.durationMs
+        let duration = Double(max(durationMs, 1))
         let grabbed = dragging != nil
+        let overrideMs = dragging ?? held
+        let setting = ScrubberSetting(
+            clock: timing,
+            durationMs: durationMs,
+            song: library.playingTrack?.pictureKey,
+            transport: library.transport,
+            dragging: dragging,
+            held: held,
+            committed: committed,
+            reduceMotion: reduceMotion,
+            sceneActive: phase == .active
+        )
 
         VStack(spacing: 6) {
             GeometryReader { space in
@@ -802,13 +815,18 @@ struct PlayerScrubber: View {
                     .fill(.primary.opacity(0.16))
                     .overlay {
                         ScrubberFill(
-                            fraction: drawn / duration,
-                            course: course,
+                            setting: setting,
                             ink: NowPlayingInk.shown(grabbed ? 0.95 : 0.7, contrast: contrast, reduceTransparency: reduceTransparency),
                             dark: scheme == .dark,
-                            turnsInk: !reduceMotion
+                            turnsInk: !reduceMotion,
+                            reachedHeld: { held = nil }
                         )
                         .accessibilityHidden(true)
+                    }
+                    .overlay {
+                        if let band = Looping.band(library.looped, durationMs: durationMs) {
+                            LoopMarks(band: band)
+                        }
                     }
                     .clipShape(Capsule())
                     .trackOutline()
@@ -818,28 +836,26 @@ struct PlayerScrubber: View {
                         Color.clear
                             .frame(height: Self.touchHeight)
                             .contentShape(Rectangle())
-                            .simultaneousGesture(drag(across: width, of: duration, from: shown))
+                            .simultaneousGesture(drag(across: width, of: duration))
                     }
             }
             .frame(height: Self.grabbedHeight)
             .motion(.spring(duration: 0.3, bounce: 0.3), value: grabbed)
             .accessibilityElement()
             .accessibilityLabel("player.position")
-            .accessibilityValue(said("player.position.value", clock(UInt64(shown)), clock(timing.durationMs)))
+            .modifier(ScrubberAccessibility(overrideMs: overrideMs, durationMs: durationMs))
             .accessibilityAdjustableAction { direction in
                 let step = direction == .increment ? Self.stepMs : -Self.stepMs
-                commit(min(max(shown + step, 0), duration))
+                commit(min(max(currentPosition(within: duration) + step, 0), duration))
             }
-            .background { seekKeys(from: shown, of: duration) }
+            .background { seekKeys(of: duration) }
             VStack(spacing: 4) {
                 HStack {
-                    Text(clock(UInt64(shown)))
-                        .accessibilityHidden(true)
+                    ScrubberElapsed(overrideMs: overrideMs, duration: duration)
                     Spacer()
                     if !typeSize.isAccessibilitySize { outputLine }
                     Spacer()
-                    Text("-" + clock(UInt64(max(duration - shown, 0))))
-                        .accessibilityHidden(true)
+                    ScrubberRemaining(overrideMs: overrideMs, duration: duration)
                 }
                 if typeSize.isAccessibilitySize { outputLine }
             }
@@ -855,24 +871,11 @@ struct PlayerScrubber: View {
             grabbedAt = nil
             dragging = nil
         }
-        .onChange(of: timing.positionMs, initial: true) { old, now in
-            if let target = held, abs(Double(now) - target) < Self.nearEnoughMs { held = nil }
-            flow(from: Double(old), to: Double(now))
-        }
         .onChange(of: grabbed) {
             if !reduceMotion { FrameRateBoost.shared.boost(for: Self.grabSettles) }
         }
         .onChange(of: library.playingTrack?.pictureKey) {
             held = nil
-            course = ScrubberCourse(to: Double(library.clock.positionMs), pace: .snap)
-        }
-        .onChange(of: library.transport) {
-            let settles = MotionRendering.of(.flip, reduceMotion: reduceMotion, sceneActive: phase == .active) == .animated
-            course = ScrubberCourse(to: held ?? Double(library.clock.positionMs), pace: settles ? .settle(over: MotionSpan.flipsOver) : .snap)
-        }
-        .onChange(of: phase) {
-            course = ScrubberCourse(to: held ?? Double(library.clock.positionMs), pace: .snap)
-            lastReading.at = 0
         }
         .task(id: held) {
             guard held != nil else { return }
@@ -890,11 +893,15 @@ struct PlayerScrubber: View {
         }
     }
 
-    private func seekKeys(from shown: Double, of duration: Double) -> some View {
+    private func currentPosition(within duration: Double) -> Double {
+        min(dragging ?? held ?? Double(library.clock.positionMs), duration)
+    }
+
+    private func seekKeys(of duration: Double) -> some View {
         HStack {
-            Button("player.seek.back") { commit(min(max(shown - Self.stepMs, 0), duration)) }
+            Button("player.seek.back") { commit(min(max(currentPosition(within: duration) - Self.stepMs, 0), duration)) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-            Button("player.seek.forward") { commit(min(max(shown + Self.stepMs, 0), duration)) }
+            Button("player.seek.forward") { commit(min(max(currentPosition(within: duration) + Self.stepMs, 0), duration)) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .opacity(0)
@@ -902,7 +909,7 @@ struct PlayerScrubber: View {
         .accessibilityHidden(true)
     }
 
-    private func drag(across width: CGFloat, of duration: Double, from shown: Double) -> some Gesture {
+    private func drag(across width: CGFloat, of duration: Double) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($touching) { _, held, _ in held = true }
             .onChanged { change in
@@ -912,7 +919,7 @@ struct PlayerScrubber: View {
                     return
                 }
 
-                let start = grabbedAt ?? shown
+                let start = grabbedAt ?? currentPosition(within: duration)
                 if grabbedAt == nil {
                     grabbedAt = start
                     grabs += 1
@@ -933,30 +940,44 @@ struct PlayerScrubber: View {
 
     private func commit(_ target: Double) {
         held = target
-        course = ScrubberCourse(to: target, pace: .snap)
+        committed += 1
         library.seek(to: UInt64(target))
     }
+}
 
-    private func flow(from old: Double, to now: Double) {
-        let at = CACurrentMediaTime()
-        let song = library.playingTrack?.pictureKey
-        let reading = ProgressFlow.Reading(old: old, now: now, sinceLast: lastReading.at == 0 ? nil : at - lastReading.at)
-        let conditions = ProgressFlow.Conditions(
-            playing: library.transport == .playing,
-            touched: dragging != nil,
-            held: held,
-            reduceMotion: reduceMotion,
-            songChanged: SongChange(from: lastReading.song, to: song).handsOver,
-            sceneActive: phase == .active
-        )
-        lastReading.at = at
-        lastReading.song = song
-        switch ProgressFlow.step(reading, conditions) {
-        case .snap(let target):
-            course = ScrubberCourse(to: target, pace: .snap)
-        case .flow(let target, let over):
-            course = ScrubberCourse(to: target, pace: .flow(over: over))
-        }
+private struct ScrubberElapsed: View {
+    @Environment(Library.self) private var library
+    let overrideMs: Double?
+    let duration: Double
+
+    var body: some View {
+        let shownMs = overrideMs.map { UInt64(min(max($0, 0), duration)) } ?? (library.clock.elapsedSeconds * 1000)
+        Text(clock(shownMs))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct ScrubberRemaining: View {
+    @Environment(Library.self) private var library
+    let overrideMs: Double?
+    let duration: Double
+
+    var body: some View {
+        let remainingMs = overrideMs.map { UInt64(max(duration - min(max($0, 0), duration), 0)) } ?? (library.clock.remainingSeconds * 1000)
+        Text("-" + clock(remainingMs))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct ScrubberAccessibility: ViewModifier {
+    @Environment(Library.self) private var library
+    let overrideMs: Double?
+    let durationMs: UInt64
+
+    func body(content: Content) -> some View {
+        let duration = Double(max(durationMs, 1))
+        let shownMs = overrideMs.map { UInt64(min(max($0, 0), duration)) } ?? (library.clock.elapsedSeconds * 1000)
+        content.accessibilityValue(said("player.position.value", clock(shownMs), clock(durationMs)))
     }
 }
 
@@ -980,24 +1001,34 @@ struct QualityLine: View {
     @Environment(Library.self) private var library
     let track: Track?
     @State private var lastOutput: UInt32 = 0
+    @State private var tracing = false
 
     var body: some View {
         let reading = library.clock.outputRate
         let output = reading > 0 ? reading : lastOutput
-        let line = Self.line(track, output: output)
-        if !line.trimmingCharacters(in: .whitespaces).isEmpty {
-            Text(line)
-                .font(.caption2.weight(.semibold))
-                .nowPlayingInk()
-                .titleLines()
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(.quaternary, in: .capsule)
-                .onChange(of: reading, initial: true) { _, now in
-                    if now > 0 { lastOutput = now }
-                }
+        if let path = library.signalPath {
+            Button {
+                tracing = true
+            } label: {
+                Label(SignalWords.compact(path), systemImage: SignalWords.symbol(path.route))
+                    .labelStyle(.titleAndIcon)
+                    .qualityCapsule()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(SignalWords.described(path))
+            .accessibilityHint("signal.open")
+            .sheet(isPresented: $tracing) {
+                SignalPathSheet().sheetSized().presentationDetents([.medium, .large])
+            }
+        } else {
+            let line = Self.line(track, output: output)
+            if !line.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(line)
+                    .qualityCapsule()
+                    .onChange(of: reading, initial: true) { _, now in
+                        if now > 0 { lastOutput = now }
+                    }
+            }
         }
     }
 
@@ -1012,6 +1043,26 @@ struct QualityLine: View {
 
     private static func kilohertz(_ rate: UInt32) -> String {
         said("player.quality.rate", String(format: "%g", Double(rate) / 1000))
+    }
+}
+
+private struct QualityCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.caption2.weight(.semibold))
+            .nowPlayingInk()
+            .titleLines()
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(.quaternary, in: .capsule)
+    }
+}
+
+extension View {
+    fileprivate func qualityCapsule() -> some View {
+        modifier(QualityCapsule())
     }
 }
 
@@ -1170,6 +1221,7 @@ struct TransportRow: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
+            .environment(\.layoutDirection, .leftToRight)
         }
         .disabled(!library.loaded)
         .sensoryFeedback(.impact(weight: .light), trigger: skipped)
@@ -1202,6 +1254,71 @@ struct SleepCountdown: View {
         case .endOfTrack: said("player.sleep.end-of-song.pauses")
         case .endOfQueue: said("player.sleep.end-of-queue.pauses")
         case nil: nil
+        }
+    }
+}
+
+struct SpeedChoices: View {
+    static let steps = speedSteps()
+
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let pace = library.pace
+        if let because = pace.heldBecause {
+            Text(because)
+        }
+        Picker(
+            "player.speed",
+            selection: Binding(get: { pace.chosen }, set: { library.setSpeed($0) })
+        ) {
+            ForEach(Self.steps, id: \.self) { step in
+                Text(Pacing.reading(step)).tag(step)
+            }
+        }
+        .pickerStyle(.inline)
+        Toggle(
+            "player.speed.pitch-follows",
+            isOn: Binding(get: { pace.pitchFollows }, set: { library.setPitchFollowsSpeed($0) })
+        )
+    }
+}
+
+struct SpeedMenu: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        Menu {
+            SpeedChoices()
+        } label: {
+            Label {
+                Text("player.speed")
+                Text(Pacing.reading(library.pace.chosen))
+            } icon: {
+                Image(systemName: "gauge.with.dots.needle.67percent")
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+struct SpeedReading: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let pace = library.pace
+        if pace.moved {
+            Menu {
+                SpeedChoices()
+            } label: {
+                Label(Pacing.reading(pace.chosen), systemImage: "gauge.with.dots.needle.67percent")
+                    .font(.footnote.monospacedDigit())
+                    .nowPlayingInk()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("player.speed")
+            .accessibilityValue(pace.heldBecause ?? Pacing.reading(pace.chosen))
+            .accessibilityHint("player.speed.hint")
         }
     }
 }
@@ -1671,7 +1788,7 @@ struct NowPlayingField: View {
     }
 
     private var sheetRaised: Bool {
-        navigation.sleepTimer || navigation.zones || navigation.addingToPlaylist != nil || library.features.sharing != nil
+        navigation.sleepTimer || navigation.zones || navigation.marks || navigation.addingToPlaylist != nil || library.features.sharing != nil
             || asks.picked != nil
     }
 }
@@ -1713,6 +1830,9 @@ struct PlayerMoreMenu: View {
                 Button("player.sleep-timer", systemImage: library.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill") {
                     navigation.sleepTimer = true
                 }
+                SpeedMenu()
+                Button("player.marks", systemImage: library.looped == nil ? "bookmark" : "repeat") { navigation.marks = true }
+                    .disabled(!library.loaded)
                 Button("player.zones", systemImage: "hifispeaker.2") { navigation.zones = true }
                 Button("player.equaliser", systemImage: "slider.vertical.3") {
                     navigation.tab = .settings

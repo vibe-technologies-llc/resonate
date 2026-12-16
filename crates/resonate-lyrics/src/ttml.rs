@@ -53,6 +53,7 @@ pub fn read_ttml(source: SourceId, text: &str) -> Result<Lyricsfile, Unread> {
     if !root.has_tag_name((TTML, "tt")) {
         return Err(Unread::NotADocument);
     }
+
     if nests_deeper_than(root, MOST_DEPTH) {
         return Err(Unread::TooDeep);
     }
@@ -178,9 +179,11 @@ impl Paragraph {
         };
 
         read.take_children_of(paragraph, clocks);
+
         if let Some(last) = read.words.last_mut() {
             last.text.truncate(last.text.trim_end().len());
         }
+
         read.lead.truncate(read.lead.trim_end().len());
 
         read
@@ -192,6 +195,7 @@ impl Paragraph {
                 self.spoken(text);
                 continue;
             }
+
             if !child.is_element() || is_beside_the_words(child) {
                 continue;
             }
@@ -203,11 +207,14 @@ impl Paragraph {
                     let mut word = SungWord::sung(at, String::new());
 
                     spaced(&mut word.text, &spoken_within(child));
+
                     if let Some(until) = child.attribute("end").and_then(|end| clocks.moment(end)) {
                         word = word.ending(until);
                     }
+
                     self.words.push(word);
                 }
+
                 _ => self.take_children_of(child, clocks),
             }
         }
@@ -268,6 +275,7 @@ fn spoken_within(node: Node<'_, '_>) -> String {
             .ancestors()
             .take_while(|ancestor| *ancestor != node)
             .any(is_beside_the_words);
+
         if !aside {
             text.push_str(part.text().unwrap_or_default());
         }
@@ -294,7 +302,9 @@ fn nests_deeper_than(root: Node<'_, '_>, most: usize) -> bool {
         while open.last().is_some_and(|last| Some(*last) != node.parent()) {
             open.pop();
         }
+
         open.push(node);
+
         if open.len() > most {
             return true;
         }
@@ -446,6 +456,7 @@ fn fraction(digits: &str, places: usize) -> Option<u64> {
     if digits.is_empty() {
         return Some(0);
     }
+
     if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }

@@ -5,6 +5,7 @@ mod analysis_plot;
 mod app;
 mod app_menu;
 mod asking;
+mod backdrop;
 mod bus_heard;
 #[cfg(target_os = "linux")]
 mod clipboard;
@@ -23,19 +24,26 @@ mod fonts;
 mod format;
 mod held;
 mod icons;
+mod keymap;
 mod launcher;
 mod listening;
 mod lyrics;
 mod measure;
 mod models;
 mod motion;
+#[cfg(feature = "lab")]
+mod on_stage;
 mod pace;
 mod recent;
 mod serial;
 mod served;
 mod serving;
 mod settings;
+mod settling;
+mod setups;
 mod spectrum;
+#[cfg(any(test, feature = "lab"))]
+mod staged;
 mod stereo;
 mod system;
 mod theme;
@@ -49,6 +57,8 @@ mod wrapped_card;
 
 pub(crate) use resonate_core::ConfigKey;
 
+#[cfg(any(test, feature = "lab"))]
+pub use crate::staged::{Staged, lab_root, stage};
 pub use crate::{
     app::{Bus, Leaving, Lookups, PlayerModel, ResonateApp, run},
     connecting::{
@@ -57,13 +67,14 @@ pub use crate::{
     },
     equaliser::{Curve, EqualiserModel, Sounding},
     error::{Error, Result, WindowKind},
+    keymap::{ChordSpelling, KeyAction, KeyHolder, KeySpelling, Rebinding},
     launcher::{AppIcon, IconUndrawn, Launcher},
     listening::Listens,
     lyrics::{Look, LyricsModel},
     measure::{Measures, Unmeasured},
     models::{
         Beyond, Consulted, Drawn, Favourited, LibraryModel, ListedRow, MissingRow, Notice, Pass,
-        Planned, Portrayed, Pressings, Previewed, RootWaiting, Selection, Tone,
+        Planned, Portrayed, Pressings, Previewed, RootWaiting, Selection, TellsOfNew, Tone,
     },
     served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedSong, Serves, Serving},
     settings::{
@@ -77,10 +88,19 @@ pub use crate::{
         Synchronised, Syncing, Tabs, TidalSignIn, Unkept, UpdateStanding, UpdateStep, UpdateUnmade,
         Updates, WindowButtons, WindowSize, YoutubeMusicConnection, YoutubeMusicSignIn,
     },
+    setups::{OutputSetup, SetupsHeld, Standard},
     together::{
         PartyApartSeen, PartyHandingSeen, PartyLineSeen, PartyReached, PartyReaction,
         PartyRequestId, PartyRequestSeen, PartySaying, PartySeen, PartyStanding, SharedPerson,
         SharedReach, SharedSeen, Together,
     },
     views::{Pane, RootView},
+};
+#[cfg(feature = "lab")]
+pub use crate::{
+    on_stage::{
+        Placing, body_face, carry_the_fonts, lab_application, open_on_stage, settle_in, show_in,
+        speak_in, wear,
+    },
+    settling::{Settled, Unsettled, wait_until_settled},
 };

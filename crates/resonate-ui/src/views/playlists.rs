@@ -2,7 +2,7 @@ use std::{env, path::PathBuf, rc::Rc, sync::Arc, time::SystemTime};
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, MouseButton,
-    PathPromptOptions, Pixels, Point, Role, SharedString, Stateful, div, prelude::*, px, rgb,
+    PathPromptOptions, Pixels, Point, Role, SharedString, Stateful, div, prelude::*, px, rems, rgb,
     uniform_list,
 };
 use resonate_core::{AlbumId, FrameSpan, MediaLocation, PlaylistId, Span};
@@ -20,7 +20,7 @@ use crate::{
     views::{
         browser,
         hint::{self, Names},
-        kit::{self, Casts as _, EndsInAnEllipsis, Tone},
+        kit::{self, Casts as _, EndsInAnEllipsis, Reading as _, Tone},
         listing::{self, Pictured},
         menu::{self, Called, Menu, Offers},
         mosaic::{self, Mosaic},
@@ -340,7 +340,7 @@ impl RootView {
 
     fn first_playlist_offers(&self, cx: &mut Context<Self>) -> Div {
         div()
-            .flex()
+            .flex_in_reading_order()
             .gap_2()
             .child(self.in_the_pane_ring(
                 kit::button(
@@ -383,7 +383,7 @@ impl RootView {
 
         div()
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_h(px(0.0))
             .pt_5()
@@ -413,9 +413,10 @@ impl RootView {
                                             )
                                         });
                                     div()
-                                        .flex()
+                                        .flex_in_reading_order()
                                         .gap(px(theme::grid_gap()))
                                         .px_6()
+                                        .w_full()
                                         .h(px(tall))
                                         .children(cells)
                                 })
@@ -454,7 +455,11 @@ impl RootView {
     }
 
     fn playlists_heading(&self, any_saved: bool, cx: &mut Context<Self>) -> Div {
-        let naming = self.naming.filter(|naming| !naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| !naming.is_a_search());
         let library = self.library.read(cx);
         let reads = library.search().reads();
         let undoable = library.undoable();
@@ -561,7 +566,7 @@ impl RootView {
             .border_color(rgb(theme::border()))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_3()
                     .child(kit::eyebrow(label).w(theme::width(theme::field_label())))
@@ -698,7 +703,7 @@ impl RootView {
                 div()
                     .id("playlist-rows")
                     .relative()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_h(px(0.0)),
                 scroll,
@@ -726,7 +731,13 @@ impl RootView {
                     cx,
                 ))
             })
-            .child(div().flex().flex_1().min_h(px(0.0)).child(listed))
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .flex_1()
+                    .min_h(px(0.0))
+                    .child(listed),
+            )
             .into_any_element()
     }
 
@@ -791,7 +802,11 @@ impl RootView {
         let named = library.opened_playlist().cloned();
         let narrowed = library.narrowing().is_some();
         let reads = library.search().reads();
-        let naming = self.naming.filter(|naming| !naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| !naming.is_a_search());
 
         let rows = named
             .as_ref()
@@ -823,9 +838,11 @@ impl RootView {
                 Rows::Narrowed => parts.push(words::playlists::narrowed_by_the_search().to_owned()),
                 Rows::InHand => {}
             }
+
             if let Some(source) = named.source.as_ref() {
                 parts.push(came_from(source));
             }
+
             if named.plays > 0 {
                 parts.push(listing::times(named.plays).to_string());
             }
@@ -1047,7 +1064,7 @@ impl RootView {
 
         let name_selector = div()
             .group("playlist-title")
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .min_w(px(0.0))
@@ -1106,7 +1123,7 @@ impl RootView {
             .child(actions);
 
         kit::heading()
-            .child(div().flex().child(self.in_the_pane_ring(
+            .child(div().flex_in_reading_order().child(self.in_the_pane_ring(
                 kit::way_back(
                     words::playlists::all_playlists(),
                     words::playlists::playlists(),
@@ -1213,8 +1230,10 @@ impl RootView {
         let drawn = match entry.track.clone() {
             Some(track) => {
                 let favourite = self.library.read(cx).favours_track(&track);
-                listing::scanned(track, favourite)
+                let album = self.album_titled(track.album_id, cx);
+                listing::scanned(track, favourite, album)
             }
+
             None => self
                 .player
                 .read(cx)
@@ -1268,6 +1287,7 @@ impl RootView {
         };
 
         let menued = Arc::clone(&holding);
+        let queued_from_the_menu = Arc::clone(&queueing);
         let playing = held.clone();
         let album = drawn.album;
         let artist_id = drawn.artist_id;
@@ -1279,6 +1299,16 @@ impl RootView {
         let title = drawn.title.clone();
         let artist = drawn.artist.clone();
         let fitted = self.rooms.columns_fit.shown();
+        let album_cell = fitted.album.then(|| {
+            self.album_link(
+                "entry-album",
+                index,
+                drawn.album,
+                drawn.album_title.clone(),
+                Lit::new(),
+                cx,
+            )
+        });
         let entry_id = listing::keyed_by("entry", &(&entry.cut, index));
 
         let listed = row(current)
@@ -1311,11 +1341,9 @@ impl RootView {
                 .flex_shrink(1.0)
                 .ends_in_an_ellipsis(),
             ))
+            .when_some(album_cell, |row, cell| row.child(cell))
             .when(fitted.format, |row| {
                 row.child(listing::format_cell(drawn.shape))
-            })
-            .when(fitted.heard, |row| {
-                row.child(listing::heard(drawn.plays, drawn.played, self.drawn_at()))
             })
             .child(listing::length_cell(drawn.length))
             .child(
@@ -1388,8 +1416,10 @@ impl RootView {
                     if this.reach_by_click(shift, index, event.modifiers(), cx) {
                         return;
                     }
+
                     this.reach_at(shift, index, false, cx);
                 }
+
                 this.play_playlist(opened, &held, index, !narrowed, cx);
             }));
         let edited = rows.are_edited();
@@ -1426,8 +1456,10 @@ impl RootView {
                     },
                 };
 
+                let queued = Arc::clone(&queued_from_the_menu);
+
                 Menu::at(at)
-                    .under(Icon::Play, words::menu::play(), "enter", {
+                    .queues(move || Arc::clone(&queued), {
                         let rows = Arc::clone(&playing);
 
                         move |this, _, cx| {
@@ -1482,6 +1514,7 @@ impl RootView {
         let asked = holding.asked_as();
         let offered = Offered::beside(self.library.read(cx).lists(), holding.taken_from);
         let shown = offered.len().min(theme::PICKER_ROWS);
+        let picker_rows = self.sheets.read(cx).picker_rows().clone();
 
         let rows = uniform_list(
             "picker-rows",
@@ -1496,7 +1529,7 @@ impl RootView {
                     .collect()
             }),
         )
-        .track_scroll(&self.window_scrolls.picker_rows)
+        .track_scroll(&picker_rows)
         .w_full()
         .h(theme::width(theme::row_height() * shown as f32));
 
@@ -1518,7 +1551,7 @@ impl RootView {
                             div()
                                 .text_size(px(theme::text_lg()))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child(asked),
+                                .child(kit::paragraph(asked)),
                         ),
                 )
                 .when(shown > 0, |panel| {
@@ -1534,16 +1567,16 @@ impl RootView {
                                     .w_full()
                                     .h(theme::width(theme::row_height() * shown as f32))
                                     .child(rows)
-                                    .child(Scrollbars::of(cx).vertical(
-                                        "playlist-picker-scrollbar",
-                                        self.window_scrolls.picker_rows.clone(),
-                                    )),
+                                    .child(
+                                        Scrollbars::of(cx)
+                                            .vertical("playlist-picker-scrollbar", picker_rows),
+                                    ),
                             ),
                     )
                 })
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_3()
                         .child(kit::eyebrow(if shown > 0 {
@@ -1600,6 +1633,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
 
@@ -1643,6 +1677,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
 
@@ -1751,12 +1786,7 @@ impl RootView {
         let name = SharedString::from(playlist.name.clone());
         let pinned = playlist.pinned.is_some();
         let kind = kind_of(playlist);
-        let shared_as = self
-            .social
-            .shared_lists
-            .iter()
-            .find(|(shared, _)| *shared == playlist.id)
-            .map(|(_, editable)| *editable);
+        let shared_as = self.social.read(cx).shared_as(playlist.id);
         let albums = self.library.read(cx).pictured(id);
         let art = self.playlist_art(
             &playlist.name,
@@ -1781,7 +1811,7 @@ impl RootView {
                     .gap_0p5()
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .items_center()
                             .gap_2()
                             .child(
@@ -1913,6 +1943,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.show_playlist(Some(id), cx);
             }));
         let listed = match playlist.query {
@@ -1950,16 +1981,11 @@ impl RootView {
         let art = self.playlist_art(&playlist.name, searched, &albums, side, cx);
         let cell_id = ElementId::from(("playlist-cell", id.get() as usize));
         let pointed = pointed::is_pointed_at(&cell_id);
-        let about = match self
-            .social
-            .shared_lists
-            .iter()
-            .find(|(shared, _)| *shared == playlist.id)
-        {
-            Some((_, true)) => SharedString::from(words::playlists::shared_about(
+        let about = match self.social.read(cx).shared_as(playlist.id) {
+            Some(true) => SharedString::from(words::playlists::shared_about(
                 about_a_cell(playlist, now).as_ref(),
             )),
-            Some((_, false)) => SharedString::from(words::playlists::followed_about(
+            Some(false) => SharedString::from(words::playlists::followed_about(
                 about_a_cell(playlist, now).as_ref(),
             )),
             None => about_a_cell(playlist, now),
@@ -1994,7 +2020,7 @@ impl RootView {
                             })
                             .absolute()
                             .top_1()
-                            .right_1()
+                            .inset_at_the_end(rems(0.25))
                             .rounded_md()
                             .bg(kit::cover_veil()),
                     )
@@ -2003,7 +2029,7 @@ impl RootView {
                             self.play_on_the_art(id, cx)
                                 .absolute()
                                 .bottom_2()
-                                .right_2()
+                                .inset_at_the_end(rems(0.5))
                                 .opacity(0.0)
                                 .group_hover(PLAYLIST_CELL, |mark| mark.opacity(1.0)),
                         )
@@ -2017,7 +2043,7 @@ impl RootView {
                     .min_w(px(0.0))
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .items_center()
                             .gap_1p5()
                             .min_w(px(0.0))
@@ -2065,6 +2091,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.show_playlist(Some(id), cx);
             }));
         let cell = match playlist.query {
@@ -2282,7 +2309,10 @@ pub(crate) fn playlist_menu(
                 this.library
                     .update(cx, |library, cx| library.duplicate_playlist(id, cx));
             },
-        )
+        );
+
+    synced_entries(menu, id, this, cx)
+        .apart()
         .does(
             Icon::Search,
             words::replacing::replace_lossy_songs(),
@@ -2298,16 +2328,12 @@ pub(crate) fn playlist_menu(
         )
         .does(Icon::Export, words::menu::export(), move |this, _, cx| {
             this.export_playlist(id, cx);
-        });
-
-    synced_entries(menu, id, this, cx).apart().does(
-        Icon::Discard,
-        words::menu::discard(),
-        move |this, _, cx| {
+        })
+        .apart()
+        .does(Icon::Discard, words::menu::discard(), move |this, _, cx| {
             this.library
                 .update(cx, |library, cx| library.drop_playlist(id, cx));
-        },
-    )
+        })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -2343,12 +2369,7 @@ fn synced_entries(menu: Menu, id: PlaylistId, this: &RootView, cx: &App) -> Menu
     let Some(syncing) = cx.global::<ResonateApp>().syncing.clone() else {
         return menu;
     };
-    let Some(synced) = this
-        .synced_read
-        .as_ref()
-        .filter(|(read, _)| *read == id)
-        .map(|(_, synced)| synced.clone())
-    else {
+    let Some(synced) = this.menu.read(cx).synced_of(id) else {
         return menu.awaiting_what_is_synced_of(id);
     };
     let kept = synced.kept;
@@ -2442,9 +2463,11 @@ fn puts_back(undoable: &Undoable) -> SharedString {
         Edit::Revised => words::playlists::undo_revised(name),
         Edit::Discarded => words::playlists::undo_discarded(name),
         Edit::Added | Edit::Copied | Edit::Imported => words::playlists::undo_added(name),
+
         Edit::Removed | Edit::Dropped | Edit::Tidied | Edit::Folded => {
             words::playlists::undo_removed(name)
         }
+
         Edit::Moved | Edit::Ordered | Edit::Kept => words::playlists::undo_moved(name),
         Edit::Refreshed => words::playlists::undo_refreshed(name),
     };
@@ -2468,9 +2491,11 @@ fn does_again(redoable: &Undoable) -> SharedString {
         Edit::Revised => words::playlists::redo_revised(name),
         Edit::Discarded => words::playlists::redo_discarded(name),
         Edit::Added | Edit::Copied | Edit::Imported => words::playlists::redo_added(name),
+
         Edit::Removed | Edit::Dropped | Edit::Tidied | Edit::Folded => {
             words::playlists::redo_removed(name)
         }
+
         Edit::Moved | Edit::Ordered | Edit::Kept => words::playlists::redo_moved(name),
         Edit::Refreshed => words::playlists::redo_refreshed(name),
     };
@@ -2538,7 +2563,10 @@ fn picked(root: &RootView, playlist: &Playlist, cx: &mut Context<RootView>) -> A
     root.in_the_pane_ring(
         line,
         move |this, window, cx| {
-            let Some(holding) = this.adding.take() else {
+            let Some(holding) = this
+                .sheets
+                .update(cx, |sheets, cx| sheets.take_the_rows_held(cx))
+            else {
                 return;
             };
 
@@ -2674,6 +2702,7 @@ mod tests {
         let taken = moved.remove(3);
 
         moved.insert(0, taken);
+
         for (position, entry) in moved.iter_mut().enumerate() {
             entry.position = position;
         }

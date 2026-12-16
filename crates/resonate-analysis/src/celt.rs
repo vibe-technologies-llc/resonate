@@ -177,12 +177,14 @@ impl Opus {
                 let before = if nth > 0 { samples[nth - 1] } else { 0.0 };
                 sample - EMPHASIS * before
             }));
+
         match block {
             Block::Long => {
                 self.long
                     .coefficients(&self.emphasised[1..], 0, &mut self.coefficients);
                 add(&self.coefficients, SHORTS);
             }
+
             Block::Short => {
                 for nth in 0..SHORTS {
                     let from = 1 + QUIET + nth * OVERLAP;
@@ -202,6 +204,7 @@ impl Opus {
         if self.energies.len() >= ENERGIES_KEPT_AT_MOST {
             self.energies.clear();
         }
+
         self.energies.insert((lane, at, short), energies);
         energies
     }
@@ -380,12 +383,14 @@ impl PostFilter {
 fn own_share(sample: usize) -> f32 {
     match sample {
         sample if sample < OWN_FILTER_FROM => 0.0,
+
         sample if sample < OWN_FILTER_FROM + OVERLAP => {
             let inner =
                 (TAU / 4.0 * ((sample - OWN_FILTER_FROM) as f64 + 0.5) / OVERLAP as f64).sin();
             let rising = (TAU / 4.0 * inner * inner).sin() as f32;
             rising * rising
         }
+
         _ => 1.0,
     }
 }
@@ -470,6 +475,7 @@ impl Undoing {
                 0,
                 &mut self.plain[lane],
             );
+
             if self.old[lane].is_none() || self.before.gain > 0.0 {
                 long.coefficients(
                     &emphasised[FIRST_SAMPLE - FRAME..FIRST_SAMPLE + FRAME],
@@ -478,6 +484,7 @@ impl Undoing {
                 );
                 *plain_old = Some(Energies::of_lines(&self.combed));
             }
+
             if self.before.gain > 0.0 {
                 let before = self.before;
 
@@ -492,8 +499,10 @@ impl Undoing {
                                 * before.combed(emphasised, at)
                     };
                 }
+
                 long.coefficients(&self.taken, 0, &mut self.kept[lane]);
             }
+
             for (nth, shifted) in self.shifted[lane].iter_mut().enumerate() {
                 let lag = lowest_lag + nth;
 
@@ -504,6 +513,7 @@ impl Undoing {
                         own_share(sample) * emphasised[FIRST_SAMPLE + sample - lag]
                     };
                 }
+
                 long.coefficients(&self.taken, 0, shifted);
             }
         }
@@ -516,6 +526,7 @@ impl Undoing {
         });
 
         histories.push((self.before.gain > 0.0, chained));
+
         if self.before.gain > 0.0 {
             histories.push((
                 false,
@@ -527,6 +538,7 @@ impl Undoing {
 
         let mut consider = |tally: Tally, filter: PostFilter, news: [Energies; 2]| {
             let strength = tally.rayleigh();
+
             if best.as_ref().is_none_or(|(held, ..)| strength > *held) {
                 best = Some((strength, tally, filter, news));
             }
@@ -550,6 +562,7 @@ impl Undoing {
                 news[lane] = Energies::of(&own[lane]);
                 tally.add(weighed(phases, &olds[lane], &news[lane]));
             }
+
             consider(tally, NO_POST_FILTER, news);
 
             for offset in 0..=2 * PERIODS_EITHER_SIDE {
@@ -562,6 +575,7 @@ impl Undoing {
                 }
 
                 let centre = TAP_REACH + offset;
+
                 for (tapset, taps) in TAPSETS.iter().enumerate() {
                     let crossed: Vec<Crossed> = (0..lanes.len())
                         .map(|lane| {
@@ -587,6 +601,7 @@ impl Undoing {
                             }
                         })
                         .collect();
+
                     for step in 1..=GAINS.min(steps_at_most) {
                         let gain = GAIN_STEP * step as f32;
                         let filter = PostFilter {
@@ -608,6 +623,7 @@ impl Undoing {
                             news[lane] = Energies::of(&filtered);
                             tally.add(weighed(phases, &olds[lane], &news[lane]));
                         }
+
                         consider(tally, filter, news);
                     }
                 }
@@ -622,9 +638,11 @@ impl Undoing {
         ));
 
         self.before = filter;
+
         for (old, new) in self.old.iter_mut().zip(news).take(lanes.len()) {
             *old = Some(new);
         }
+
         self.pitch.heard(filter.gain);
         self.next = Some(at + FRAME as u64);
         tally
@@ -812,8 +830,10 @@ impl Coupling {
                 other += two * two;
                 shared += one * two;
             }
+
             return Cell::of(own, other, shared, self.noise[band], lines.len());
         }
+
         if clipped.len() as f64 > CLIPPED_SHARE_OF_A_BAND_AT_MOST * lines.len() as f64 {
             return None;
         }
@@ -905,9 +925,11 @@ impl Grid for Coupling {
             (REACHED_FROM..REACHED_PAST.min(samples.len()))
                 .filter(|at| samples[*at].abs() >= FULL_SCALE_FROM),
         );
+
         for (slot, pair) in self.emphasised.iter_mut().zip(samples.windows(2)) {
             *slot = pair[1] - EMPHASIS * pair[0];
         }
+
         self.mdct.coefficients(&self.emphasised, 0, into);
     }
 }
@@ -985,6 +1007,7 @@ mod tests {
                     levels[band] = predicted + step + fine;
                     running += step - INTER_DECAY * step;
                 }
+
                 old = levels;
 
                 let mut lines = vec![0.0_f64; FRAME];
@@ -994,6 +1017,7 @@ mod tests {
                     let shape: Vec<f64> = range.clone().map(|_| wandering.laplacian(1.0)).collect();
                     let norm = shape.iter().map(|value| value * value).sum::<f64>().sqrt();
                     let gain = (levels[band] + ENERGY_MEANS[band] + SCALE_OCTAVES).exp2();
+
                     for (line, value) in range.zip(&shape) {
                         lines[line] = value / norm * gain;
                     }
@@ -1028,8 +1052,10 @@ mod tests {
                     Moving::OnEachFrame => {
                         (0.3 + 1.4 * wandering.next(), band >= COUPLED_FROM_BAND)
                     }
+
                     Moving::Everywhere => (0.7, true),
                 };
+
                 for line in BAND_EDGES[band] * SHORTS..BAND_EDGES[band + 1] * SHORTS {
                     one[line] = gain * wandering.laplacian(1.0);
                     other[line] = if coupled {
@@ -1039,6 +1065,7 @@ mod tests {
                     };
                 }
             }
+
             left.push(one);
             right.push(other);
         }
@@ -1108,6 +1135,7 @@ mod tests {
     fn a_clipped_samples_lines_are_the_transform_of_its_impulse() {
         let mut mdct = Mdct::new(FRAME, vec![window(2 * FRAME, QUIET)]);
         let mut lines = vec![0.0; FRAME];
+
         for sample in [REACHED_FROM, 700, 1_000, REACHED_PAST - 1] {
             let mut samples = vec![0.0_f32; 2 * FRAME + 1];
 
@@ -1144,6 +1172,7 @@ mod tests {
             / (2 * left.len()) as f64;
 
         assert!(clipped > 0.01 && clipped < 0.04, "{clipped}");
+
         for skipped in [0, 300] {
             let steps = stepped::<Coupling>(&left, &right, skipped).expect("weighed");
 

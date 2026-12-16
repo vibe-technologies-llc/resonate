@@ -117,6 +117,7 @@ final class LyricLayerView: UIView {
     private var shown: LyricScene?
     private var lines: [LyricLineElement] = []
     private var watching = false
+    private var watchSerial = 0
     private var drewFor: TimeInterval = 0
 
     init(stage: LyricStage) {
@@ -154,8 +155,8 @@ final class LyricLayerView: UIView {
         if let held, held.foot != taken.foot || held.footClear != taken.footClear || held.measures != taken.measures {
             shapeFade(moving: !taken.still && held.foot == taken.foot)
         }
-        watchClock()
         wake()
+        watchClock()
     }
 
     private var aimedHeight: CGFloat {
@@ -184,6 +185,8 @@ final class LyricLayerView: UIView {
     func stop() {
         link?.invalidate()
         link = nil
+        watchSerial &+= 1
+        watching = false
     }
 
     override func didMoveToWindow() {
@@ -192,6 +195,7 @@ final class LyricLayerView: UIView {
             stop()
         } else {
             wake()
+            watchClock()
         }
     }
 
@@ -213,21 +217,24 @@ final class LyricLayerView: UIView {
     }
 
     private func watchClock() {
-        guard !watching, let clock = setting?.clock else { return }
+        guard !watching, window != nil, !ticking, setting?.awake == true, let clock = setting?.clock else { return }
         watching = true
+        watchSerial &+= 1
+        let expected = watchSerial
         withObservationTracking {
             _ = clock.positionMs
         } onChange: { [weak self] in
             let view = self
-            Task { @MainActor in view?.clockMoved() }
+            Task { @MainActor in view?.clockMoved(expected) }
         }
     }
 
-    private func clockMoved() {
+    private func clockMoved(_ serial: Int) {
+        guard serial == watchSerial else { return }
         watching = false
-        watchClock()
-        guard !ticking, setting?.awake == true else { return }
+        guard window != nil, !ticking, setting?.awake == true else { return }
         wake()
+        watchClock()
     }
 
     private var ticking: Bool {
@@ -324,6 +331,7 @@ final class LyricLayerView: UIView {
         link?.isPaused = wanted == .resting
         if wanted == .resting {
             for row in rows.values { row.rest() }
+            watchClock()
         }
     }
 

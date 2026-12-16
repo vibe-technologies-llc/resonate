@@ -1,2 +1,2 @@
 kilohertz = { $kilohertz } kHz
-decade = { NUMBER($decade, useGrouping: "false") }s
+decade = années { NUMBER($decade, useGrouping: "false") }

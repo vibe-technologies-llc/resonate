@@ -7,6 +7,9 @@ use super::{
 };
 use crate::{Selection, Tabs, models::Notice};
 
+mod rails;
+mod setups;
+
 const A_SERVICE: bool = true;
 const NO_SERVICE: bool = false;
 
@@ -309,6 +312,7 @@ fn every_pane_is_listed_once_and_read_back_from_the_name_it_is_stored_under() {
         assert_eq!(Pane::parse(pane.as_str()), Some(pane));
         assert_eq!(Pane::ALL.iter().filter(|other| **other == pane).count(), 1);
     }
+
     for pane in Pane::BROWSE
         .into_iter()
         .chain([Pane::Queue, Pane::Settings])
@@ -359,6 +363,122 @@ fn the_missing_tab_is_hidden_until_it_is_asked_for() {
     assert!(Pane::Missing.is_shown(EVERY_TAB));
 }
 
+mod held {
+    use std::{fs, path::PathBuf};
+
+    const ROOT_FIELDS_AT_MOST: usize = 77;
+    const ROOT_MADE_IN_LINES_AT_MOST: usize = 407;
+
+    fn views() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/views")
+    }
+
+    fn sources_beside_the_root() -> Vec<String> {
+        let mut beside: Vec<PathBuf> = fs::read_dir(views().join("root"))
+            .expect("the root's folder")
+            .map(|entry| entry.expect("an entry of the root's folder").path())
+            .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+            .collect();
+
+        beside.sort();
+        beside.insert(0, views().join("root.rs"));
+        beside
+            .iter()
+            .map(|path| fs::read_to_string(path).expect("a source beside the root"))
+            .collect()
+    }
+
+    fn declared_as<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+        let unseen = ["pub(crate) ", "pub(super) ", "pub "]
+            .iter()
+            .find_map(|visibility| line.strip_prefix(visibility))
+            .unwrap_or(line);
+
+        unseen
+            .strip_prefix("struct ")
+            .and_then(|rest| rest.strip_prefix(name))
+            .filter(|rest| *rest == " {")
+    }
+
+    fn body_of<'a>(source: &'a str, name: &str) -> Option<Vec<&'a str>> {
+        let mut lines = source.lines();
+
+        lines.find(|line| declared_as(line, name).is_some())?;
+        Some(lines.take_while(|line| *line != "}").collect())
+    }
+
+    fn fields_of<'a>(body: &[&'a str]) -> Vec<&'a str> {
+        body.iter()
+            .filter_map(|line| line.strip_prefix("    "))
+            .filter(|line| !line.starts_with([' ', '#']))
+            .map(|line| {
+                ["pub(crate) ", "pub(super) ", "pub "]
+                    .iter()
+                    .find_map(|visibility| line.strip_prefix(visibility))
+                    .unwrap_or(line)
+            })
+            .filter_map(|line| line.split_once(": "))
+            .map(|(_, held)| held.trim_end_matches(','))
+            .collect()
+    }
+
+    #[test]
+    fn the_root_holds_no_more_fields_than_the_last_move_out_of_it_left() {
+        let sources = sources_beside_the_root();
+        let defined = |name: &str| sources.iter().find_map(|source| body_of(source, name));
+
+        let own = fields_of(&defined("RootView").expect("RootView's fields"));
+        let held_whole: Vec<(&str, usize)> = own
+            .iter()
+            .filter_map(|held| defined(held).map(|body| (*held, fields_of(&body).len())))
+            .collect();
+
+        let holds = own.len() + held_whole.iter().map(|(_, count)| count).sum::<usize>();
+
+        assert!(
+            holds <= ROOT_FIELDS_AT_MOST,
+            "RootView holds {holds} fields ({} of its own, the rest in {held_whole:?}), more than \
+             the {ROOT_FIELDS_AT_MOST} the last move out of it left: give the new state an entity \
+             of its own (ui.md), never a field on the root or one of its groups",
+            own.len()
+        );
+        assert!(
+            holds >= ROOT_FIELDS_AT_MOST,
+            "RootView holds {holds} fields, fewer than the {ROOT_FIELDS_AT_MOST} recorded: lower \
+             ROOT_FIELDS_AT_MOST to {holds} after the move, so the root cannot grow back"
+        );
+    }
+
+    #[test]
+    fn the_root_is_made_in_no_more_lines_than_the_last_move_out_of_it_left() {
+        let made =
+            fs::read_to_string(views().join("root/made.rs")).expect("RootView::new's source");
+        let lines: Vec<&str> = made.lines().collect();
+
+        let begins = lines
+            .iter()
+            .position(|line| line.starts_with("    pub fn new("))
+            .expect("RootView::new");
+        let runs = lines[begins..]
+            .iter()
+            .position(|line| *line == "    }")
+            .expect("RootView::new's end")
+            + 1;
+
+        assert!(
+            runs <= ROOT_MADE_IN_LINES_AT_MOST,
+            "RootView::new runs {runs} lines, more than the {ROOT_MADE_IN_LINES_AT_MOST} the last \
+             move out of it left: give the new state, and the subscriptions on it, an entity of its \
+             own (ui.md), made in one line here"
+        );
+        assert!(
+            runs >= ROOT_MADE_IN_LINES_AT_MOST,
+            "RootView::new runs {runs} lines, fewer than the {ROOT_MADE_IN_LINES_AT_MOST} recorded: \
+             lower ROOT_MADE_IN_LINES_AT_MOST to {runs} after the move, so the root cannot grow back"
+        );
+    }
+}
+
 mod driven {
     use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
@@ -375,10 +495,12 @@ mod driven {
             menu::Menu,
             part::Region,
             party_offer,
-            playlists::Held,
+            playlists::{Held, Naming},
             reorder::{Reach, Shift},
+            replacing::ReplacingSheet,
             root::{Deleting, Magnified, Pane, RootView},
             sharing::Seen,
+            sheets::{self, Sheet},
         },
     };
 
@@ -427,7 +549,7 @@ mod driven {
             });
             self.settle();
 
-            assert!(self.read(|root, _| root.typing.ahead.typed().is_none()));
+            assert!(self.read(|root, cx| root.typed_ahead.read(cx).typed().is_none()));
         }
     }
 
@@ -596,6 +718,50 @@ mod driven {
         driven.until(|root, cx| root.player.read(cx).queue().len() == 2);
     }
 
+    #[gpui::test]
+    fn letters_typed_at_the_queue_lapse_on_their_own_once_nothing_more_is_typed(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let mut driven = queue_open(cx, &folder, &["alpha", "bravo", "charlie"]);
+
+        driven.cx.simulate_keystrokes("c->c");
+        driven.until(|root, cx| root.reach(cx).cloned() == Some(Reach::at(Shift::Queue, 2)));
+
+        let pill_while_typed = driven.read(|root, cx| root.type_ahead_pill(cx).is_some());
+
+        std::thread::sleep(crate::views::typing::HELD_FOR);
+        driven
+            .cx
+            .executor()
+            .advance_clock(crate::views::typing::HELD_FOR);
+        driven.settle();
+
+        let pill_once_lapsed = driven.read(|root, cx| root.type_ahead_pill(cx).is_some());
+
+        assert!(pill_while_typed, "a letter typed at the queue drew no pill");
+        assert!(
+            !pill_once_lapsed,
+            "the letters stood after nothing more was typed"
+        );
+        assert_eq!(reach(&mut driven), Some(Reach::at(Shift::Queue, 2)));
+    }
+
+    #[gpui::test]
+    fn a_space_typed_straight_after_a_letter_joins_the_letters_rather_than_pausing(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let mut driven = queue_open(cx, &folder, &["alpha", "bravo", "charlie"]);
+
+        driven.cx.simulate_keystrokes("c->c space");
+        driven.settle();
+
+        let typed = driven.read(|root, cx| root.typed_ahead.read(cx).typed().map(str::to_owned));
+
+        assert_eq!(typed.as_deref(), Some("c "));
+    }
+
     fn nothing_behind_the_sheet_answers(driven: &mut Driven, rows: usize) {
         nothing_behind_the_sheet_answers_to(
             driven,
@@ -615,7 +781,8 @@ mod driven {
         assert_eq!(queue.len(), rows);
         assert_eq!(reach(driven), Some(Reach::at(Shift::Queue, 1)));
         assert!(driven.read(|root, cx| {
-            root.typing.ahead.typed().is_none() && root.typed.search.read(cx).text().is_empty()
+            root.typed_ahead.read(cx).typed().is_none()
+                && root.typed.search.read(cx).text().is_empty()
         }));
     }
 
@@ -626,15 +793,15 @@ mod driven {
 
         driven.cx.simulate_keystrokes("down down");
 
+        let location = driven.read(|root, cx| root.player.read(cx).queue()[0].location.clone());
         let root = driven.root.clone();
 
         driven.cx.update(|window, cx| {
             root.update(cx, |root, cx| {
-                let rows: Arc<[Cut]> = Arc::from(Vec::new());
+                let rows: Arc<[Cut]> = Arc::from(vec![Cut::whole(location)]);
 
-                root.adding = Some(Held::of(rows));
+                root.hold_for_a_playlist(Held::of(rows), window, cx);
                 window.focus(&root.focus, cx);
-                cx.notify();
             });
         });
         driven.settle();
@@ -642,7 +809,7 @@ mod driven {
 
         driven.cx.simulate_keystrokes("escape");
 
-        assert!(driven.read(|root, _| root.adding.is_none()));
+        assert_eq!(driven.read(rows_held_for_a_playlist), None);
     }
 
     #[gpui::test]
@@ -666,6 +833,39 @@ mod driven {
     }
 
     #[gpui::test]
+    fn a_cover_magnified_stands_in_front_until_a_press_on_it_or_escape_shrinks_it(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let mut driven = queue_open(cx, &folder, &["one", "two"]);
+
+        let location = driven.read(|root, cx| root.player.read(cx).queue()[0].location.clone());
+        let magnify = |driven: &mut Driven| {
+            driven.root.update(&mut driven.cx, |root, cx| {
+                root.magnify(Magnified::File(location.clone()), cx);
+            });
+            driven.settle();
+        };
+        let standing = |driven: &mut Driven| driven.read(|root, cx| root.sheet_in_front(cx));
+
+        magnify(&mut driven);
+
+        assert_eq!(standing(&mut driven), Some(Sheet::Magnifying));
+
+        let viewport = driven.cx.update(|window, _| window.viewport_size());
+
+        driven.click_at(gpui::point(viewport.width / 2.0, viewport.height / 2.0));
+
+        assert_eq!(standing(&mut driven), None);
+
+        magnify(&mut driven);
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert_eq!(standing(&mut driven), None);
+    }
+
+    #[gpui::test]
     fn the_listen_sheet_holds_the_keys_back_from_the_queue_behind(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let mut driven = queue_open(cx, &folder, &["one", "two", "three"]);
@@ -676,7 +876,7 @@ mod driven {
 
         driven.cx.update(|window, cx| {
             root.update(cx, |root, cx| {
-                root.listening_open = true;
+                root.listen.update(cx, |listen, _| listen.open());
                 window.focus(&root.focus, cx);
                 cx.notify();
             });
@@ -701,15 +901,17 @@ mod driven {
 
         driven.cx.update(|window, cx| {
             root.update(cx, |root, cx| {
-                root.deleting = Some(Deleting {
-                    tracks: vec![track],
-                    title: "one".to_owned(),
-                    artist: None,
-                    a_cut: false,
-                    everywhere: false,
-                });
+                root.ask_to_delete(
+                    Deleting {
+                        tracks: vec![track],
+                        title: "one".to_owned(),
+                        artist: None,
+                        a_cut: false,
+                        everywhere: false,
+                    },
+                    cx,
+                );
                 window.focus(&root.focus, cx);
-                cx.notify();
             });
         });
         driven.settle();
@@ -721,7 +923,7 @@ mod driven {
 
         driven.cx.simulate_keystrokes("escape");
 
-        assert!(driven.read(|root, _| root.deleting.is_none()));
+        assert!(!driven.read(deletion_asked));
     }
 
     fn asking_to_delete(driven: &mut Driven) {
@@ -730,14 +932,16 @@ mod driven {
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
-                root.deleting = Some(Deleting {
-                    tracks: vec![track],
-                    title: "one".to_owned(),
-                    artist: None,
-                    a_cut: false,
-                    everywhere: false,
-                });
-                cx.notify();
+                root.ask_to_delete(
+                    Deleting {
+                        tracks: vec![track],
+                        title: "one".to_owned(),
+                        artist: None,
+                        a_cut: false,
+                        everywhere: false,
+                    },
+                    cx,
+                );
             });
         });
         driven.settle();
@@ -767,7 +971,7 @@ mod driven {
         driven.cx.simulate_keystrokes("enter");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.deleting.is_none()));
+        assert!(!driven.read(deletion_asked));
         assert_eq!(
             driven.queue().len(),
             2,
@@ -794,11 +998,10 @@ mod driven {
             driven.cx.simulate_keystrokes(keys);
             driven.settle();
 
-            let inside = driven.read(|root, _| root.front_panel().is_some());
+            let inside = driven.read(|root, cx| the_front_panel(root, cx).is_some());
             let root = driven.root.clone();
             let within = driven.cx.update(|window, cx| {
-                root.read(cx)
-                    .front_panel()
+                the_front_panel(root.read(cx), cx)
                     .is_some_and(|panel| panel.contains_focused(window, cx))
             });
 
@@ -836,7 +1039,7 @@ mod driven {
         driven.settle();
         driven.settle();
 
-        assert!(driven.read(|root, _| root.deleting.is_none()));
+        assert!(!driven.read(deletion_asked));
         assert!(driven.cx.update(|window, _| opener.is_focused(window)));
     }
 
@@ -944,7 +1147,8 @@ mod driven {
                 .cx
                 .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
         }
-        driven.until(|root, _| root.zones.len() == 3);
+
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 3);
         *joining.at.lock() = Some(a_party_seated_on(third));
         driven
             .cx
@@ -1092,7 +1296,7 @@ mod driven {
 
         offering_a_party(&mut driven);
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_some()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_some()));
         assert!(focused_is(&mut driven, "not-joining-the-party"));
         assert!(!focused_is(&mut driven, "join-the-party"));
         assert!(joining.joined.lock().is_empty(), "nothing joins unasked");
@@ -1100,7 +1304,7 @@ mod driven {
         driven.cx.simulate_keystrokes("enter");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_none()));
         assert!(
             joining.joined.lock().is_empty(),
             "no key confirms a join, enter included"
@@ -1123,7 +1327,7 @@ mod driven {
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_none()));
         assert!(joining.joined.lock().is_empty());
     }
 
@@ -1137,14 +1341,14 @@ mod driven {
 
         together_over(&mut driven, joining.clone());
 
-        let zone = driven.read(|root, _| root.switcher.selected());
+        let zone = driven.read(|root, cx| root.zone_shown(cx));
 
         offering_a_party(&mut driven);
         driven.click("join-the-party");
         driven.settle();
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_none()));
         assert_eq!(
             *joining.joined.lock(),
             vec![(A_PARTY_LINK.to_owned(), zone)]
@@ -1185,7 +1389,7 @@ mod driven {
 
         offering_a_list(&mut driven);
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_some()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_some()));
         assert!(focused_is(&mut driven, "not-joining-the-list"));
         assert!(!focused_is(&mut driven, "join-the-list"));
         assert!(joining.accepted.lock().is_empty(), "nothing joins unasked");
@@ -1193,7 +1397,7 @@ mod driven {
         driven.cx.simulate_keystrokes("enter");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_none()));
         assert!(
             joining.accepted.lock().is_empty(),
             "no key confirms a join, enter included"
@@ -1218,7 +1422,7 @@ mod driven {
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_none()));
         assert!(joining.accepted.lock().is_empty());
     }
 
@@ -1235,7 +1439,7 @@ mod driven {
         driven.settle();
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_none()));
         assert_eq!(*joining.accepted.lock(), vec![A_LIST_LINK.to_owned()]);
     }
 
@@ -1283,6 +1487,7 @@ mod driven {
         );
 
         driven.hover(gpui::point(gpui::px(2.0), gpui::px(2.0)));
+
         for _ in 0..12 {
             driven
                 .cx
@@ -1304,15 +1509,21 @@ mod driven {
         driven.cx.update(|_, cx| {
             toast::tell(Notice::Done("Queued".to_owned()), cx);
             root.update(cx, |root, cx| {
-                root.menu = Some(Menu::at(gpui::point(gpui::px(40.0), gpui::px(40.0))));
-                cx.notify();
+                root.open_a_menu(
+                    Menu::at(gpui::point(gpui::px(40.0), gpui::px(40.0))).does(
+                        crate::icons::Icon::Play,
+                        "Play",
+                        |_, _, _| {},
+                    ),
+                    cx,
+                );
             });
         });
         driven.settle();
 
         driven.cx.simulate_keystrokes("escape");
 
-        assert!(driven.read(|root, cx| root.menu.is_none() && RootView::noticed(cx)));
+        assert!(driven.read(|root, cx| !root.menu_is_open(cx) && RootView::noticed(cx)));
 
         driven.cx.simulate_keystrokes("escape");
 
@@ -1448,6 +1659,7 @@ mod driven {
         assert!(driven.read(|root, cx| root.party.read(cx).is_redrawing()));
 
         driven.click("tab-albums");
+
         for _ in 0..3 {
             driven.cx.executor().advance_clock(beat);
             driven.settle();
@@ -1533,8 +1745,9 @@ mod driven {
         driven.cx.run_until_parked();
 
         let on_opening = asked();
-        let seen_on_opening = driven.read(|root, _| {
+        let seen_on_opening = driven.read(|root, cx| {
             root.social
+                .read(cx)
                 .sharing
                 .as_ref()
                 .map(|sharing| sharing.seen.clone())
@@ -1556,7 +1769,7 @@ mod driven {
         assert_eq!(seen_on_opening, Some(Seen::Shared(shared)));
         assert_eq!(while_drawn, 1);
         assert_eq!(a_second_on, 2);
-        assert!(driven.read(|root, _| root.social.reading_the_shares.is_some()));
+        assert!(driven.read(|root, cx| root.social.read(cx).reading_the_shares.is_some()));
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| root.close_sharing(cx));
@@ -1565,7 +1778,7 @@ mod driven {
         driven.cx.run_until_parked();
 
         assert_eq!(asked(), 2);
-        assert!(driven.read(|root, _| root.social.reading_the_shares.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).reading_the_shares.is_none()));
     }
 
     #[gpui::test]
@@ -1594,9 +1807,10 @@ mod driven {
     }
 
     fn the_menu_offers(driven: &mut Driven, label: &str) -> Option<usize> {
-        driven.read(|root, _| {
+        driven.read(|root, cx| {
             root.menu
-                .as_ref()
+                .read(cx)
+                .opened()
                 .and_then(|menu| menu.labels().iter().position(|offered| offered == label))
         })
     }
@@ -1608,10 +1822,8 @@ mod driven {
             .expect("the menu offers to replace the lossy songs");
 
         driven.click(Box::leak(format!("menu-entry-{at}").into_boxed_str()));
-        driven.until(|root, _| {
-            root.replacing
-                .as_ref()
-                .is_some_and(|sheet| sheet.rows.is_some())
+        driven.until(|root, cx| {
+            the_lossy_songs_sheet(root, cx).is_some_and(|sheet| sheet.rows.is_some())
         });
     }
 
@@ -1944,14 +2156,12 @@ mod driven {
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| root.open_replacing(road_trip, cx));
         });
-        driven.until(|root, _| {
-            root.replacing
-                .as_ref()
-                .is_some_and(|sheet| sheet.rows.is_some())
+        driven.until(|root, cx| {
+            the_lossy_songs_sheet(root, cx).is_some_and(|sheet| sheet.rows.is_some())
         });
 
         assert_eq!(
-            driven.read(|root, _| root.replacing.as_ref().map(|sheet| sheet.name.clone())),
+            driven.read(|root, cx| the_lossy_songs_sheet(root, cx).map(|sheet| sheet.name.clone())),
             Some("Road trip".to_owned())
         );
     }
@@ -1988,17 +2198,14 @@ mod driven {
         driven.until(|root, cx| root.library.read(cx).playlist_name(road_trip).is_some());
         opened_the_sheet_for(&mut driven, road_trip);
 
-        let ticked_before = driven.read(|root, _| {
-            root.replacing
-                .as_ref()
-                .map_or(0, |sheet| sheet.ticked.len())
-        });
+        let ticked_before = driven
+            .read(|root, cx| the_lossy_songs_sheet(root, cx).map_or(0, |sheet| sheet.ticked.len()));
 
         assert_eq!(ticked_before, 1, "the matched song starts ticked");
 
         driven.click("look-for-lossless-copies");
-        driven.until(|root, _| {
-            root.replacing.as_ref().is_some_and(|sheet| {
+        driven.until(|root, cx| {
+            the_lossy_songs_sheet(root, cx).is_some_and(|sheet| {
                 !sheet.is_looking()
                     && sheet
                         .rows
@@ -2009,9 +2216,7 @@ mod driven {
         });
 
         assert!(
-            driven.read(|root, _| root
-                .replacing
-                .as_ref()
+            driven.read(|root, cx| the_lossy_songs_sheet(root, cx)
                 .is_some_and(|sheet| sheet.ticked.is_empty())),
             "a song no service holds stayed ticked"
         );
@@ -2025,14 +2230,16 @@ mod driven {
         opened_the_sheet_for(&mut driven, road_trip);
 
         assert!(
-            driven.read(|root, _| root.replacing.as_ref().is_some_and(|sheet| {
-                sheet.ticked.is_empty()
-                    && sheet
-                        .rows
-                        .iter()
-                        .flatten()
-                        .all(resonate_library::Replaceable::is_offered_nowhere)
-            })),
+            driven.read(
+                |root, cx| the_lossy_songs_sheet(root, cx).is_some_and(|sheet| {
+                    sheet.ticked.is_empty()
+                        && sheet
+                            .rows
+                            .iter()
+                            .flatten()
+                            .all(resonate_library::Replaceable::is_offered_nowhere)
+                })
+            ),
             "what the services answered was not kept"
         );
     }
@@ -2069,22 +2276,20 @@ mod driven {
         opened_the_sheet_for(&mut driven, road_trip);
 
         assert!(
-            driven.read(|root, _| root
-                .replacing
-                .as_ref()
+            driven.read(|root, cx| the_lossy_songs_sheet(root, cx)
                 .is_some_and(|sheet| sheet.ticked.is_empty())),
             "a song matched nowhere started ticked before anything was found"
         );
 
         driven.click("look-for-lossless-copies");
-        driven.until(|root, _| {
-            root.replacing.as_ref().is_some_and(|sheet| {
+        driven.until(|root, cx| {
+            the_lossy_songs_sheet(root, cx).is_some_and(|sheet| {
                 !sheet.is_looking() && sheet.rows.iter().flatten().all(|row| row.offer().is_some())
             })
         });
 
         assert_eq!(
-            driven.read(|root, _| root.replacing.as_ref().map(|sheet| sheet.ticked.len())),
+            driven.read(|root, cx| the_lossy_songs_sheet(root, cx).map(|sheet| sheet.ticked.len())),
             Some(1),
             "the song found lossless was not ticked"
         );
@@ -2129,9 +2334,8 @@ mod driven {
         driven.until(|root, cx| root.library.read(cx).playlist_name(road_trip).is_some());
         opened_the_sheet_for(&mut driven, road_trip);
 
-        let first = driven.read(|root, _| {
-            root.replacing
-                .as_ref()
+        let first = driven.read(|root, cx| {
+            the_lossy_songs_sheet(root, cx)
                 .and_then(|sheet| sheet.rows.as_ref())
                 .and_then(|rows| rows.first())
                 .map(|row| row.track.id)
@@ -2156,10 +2360,8 @@ mod driven {
         );
 
         driven.click("look-for-lossless-copies");
-        driven.until(|root, _| {
-            root.replacing
-                .as_ref()
-                .is_some_and(|sheet| !sheet.is_looking())
+        driven.until(|root, cx| {
+            the_lossy_songs_sheet(root, cx).is_some_and(|sheet| !sheet.is_looking())
         });
 
         let sheet = driven.bounds_of("replacing-sheet");
@@ -2216,8 +2418,8 @@ mod driven {
         opened_the_sheet_for(&mut driven, road_trip);
         driven.bounds_of("replacing-sheet");
 
-        let (listed, ticked) = driven.read(|root, _| {
-            let sheet = root.replacing.as_ref().expect("the sheet stands");
+        let (listed, ticked) = driven.read(|root, cx| {
+            let sheet = the_lossy_songs_sheet(root, cx).expect("the sheet stands");
             let rows = sheet.rows.clone().unwrap_or_default();
             (
                 rows.iter()
@@ -2233,7 +2435,7 @@ mod driven {
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.replacing.is_none()));
+        assert!(driven.read(|root, cx| the_lossy_songs_sheet(root, cx).is_none()));
         assert_eq!(
             library
                 .songs_to_better_in(road_trip)
@@ -2253,16 +2455,16 @@ mod driven {
         });
         driven.until_said(|told| told.contains("1 song plays a higher quality version"));
 
-        assert!(driven.read(|root, _| root.replacing.is_none()));
+        assert!(driven.read(|root, cx| the_lossy_songs_sheet(root, cx).is_none()));
         assert!(opus.exists() && flac.exists(), "a file went");
     }
 
     fn queued_on(driven: &mut Driven, zone: resonate_core::ZoneId) -> usize {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
-                .map_or(0, |shown| shown.player.read(cx).queue().len())
+                .read(cx)
+                .player_of(zone)
+                .map_or(0, |player| player.read(cx).queue().len())
         })
     }
 
@@ -2272,9 +2474,9 @@ mod driven {
         driven
             .cx
             .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-        let second = driven.read(|root, _| root.switcher.selected());
+        let second = driven.read(|root, cx| root.zone_shown(cx));
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
@@ -2314,11 +2516,12 @@ mod driven {
         });
         driven.until(|root, cx| {
             root.zones
-                .iter()
-                .any(|shown| !shown.player.read(cx).queue().is_empty())
+                .read(cx)
+                .players()
+                .any(|player| !player.read(cx).queue().is_empty())
         });
 
-        assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+        assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), second);
         assert_eq!(queued_on(&mut driven, resonate_core::ZoneId::FIRST), 3);
         assert_eq!(
             queued_on(&mut driven, second),
@@ -2367,8 +2570,9 @@ mod driven {
         });
         driven.until(|root, cx| {
             root.zones
-                .iter()
-                .any(|shown| !shown.player.read(cx).queue().is_empty())
+                .read(cx)
+                .players()
+                .any(|player| !player.read(cx).queue().is_empty())
         });
 
         assert_eq!(queued_on(&mut driven, resonate_core::ZoneId::FIRST), 2);
@@ -2377,5 +2581,347 @@ mod driven {
             0,
             "the zone turned to took the rows"
         );
+    }
+
+    fn sheet_standing(root: &RootView, cx: &gpui::App) -> Option<Sheet> {
+        root.sheet_in_front(cx)
+    }
+
+    fn lossy_songs_read(root: &RootView, cx: &gpui::App) -> bool {
+        the_lossy_songs_sheet(root, cx).is_some_and(|sheet| sheet.rows.is_some())
+    }
+
+    fn the_lossy_songs_sheet<'a>(
+        root: &'a RootView,
+        cx: &'a gpui::App,
+    ) -> Option<&'a ReplacingSheet> {
+        root.sheets.read(cx).replacing()
+    }
+
+    fn the_front_panel(root: &RootView, cx: &gpui::App) -> Option<gpui::FocusHandle> {
+        root.front_panel(cx)
+    }
+
+    fn deletion_asked(root: &RootView, cx: &gpui::App) -> bool {
+        root.sheets.read(cx).deleting().is_some()
+    }
+
+    fn playlist_being_named(root: &RootView, cx: &gpui::App) -> Option<Naming> {
+        root.sheets.read(cx).naming()
+    }
+
+    fn rows_held_for_a_playlist(root: &RootView, cx: &gpui::App) -> Option<usize> {
+        root.sheets.read(cx).adding().map(|held| held.rows.len())
+    }
+
+    fn name_typed(root: &RootView, cx: &gpui::App) -> String {
+        root.typed.name.read(cx).text().to_owned()
+    }
+
+    fn the_name_field_holds_the_caret(driven: &mut Driven) -> bool {
+        let root = driven.root.clone();
+
+        driven
+            .cx
+            .update(|window, cx| root.read(cx).typed.name.read(cx).is_focused(window))
+    }
+
+    fn playlists_named(library: &Library) -> Vec<String> {
+        let mut named: Vec<String> = library
+            .playlists(PlaylistOrder::default(), Direction::default(), None)
+            .expect("the playlists read")
+            .into_iter()
+            .map(|playlist| playlist.name)
+            .collect();
+
+        named.sort_unstable();
+        named
+    }
+
+    fn the_only_song(library: &Library) -> resonate_library::Track {
+        library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the tracks read")
+            .into_iter()
+            .next()
+            .expect("the song was scanned")
+    }
+
+    fn with_a_playlist(
+        cx: &mut TestAppContext,
+        folder: &Folder,
+    ) -> (Driven, Arc<Library>, resonate_core::PlaylistId) {
+        folder.tone("Slow Water.wav", 1);
+
+        let library = catalog();
+
+        Driven::scanned(&library, folder);
+
+        let playlist = library.create_playlist("Road trip").expect("a playlist");
+
+        let mut driven = Driven::opened_in(cx, Arc::clone(&library), folder);
+
+        driven.click("tab-playlists");
+        driven.until(|root, cx| root.library.read(cx).playlist_name(playlist).is_some());
+        (driven, library, playlist)
+    }
+
+    fn lossy_songs_asked_of(driven: &mut Driven, playlist: resonate_core::PlaylistId) {
+        driven.right_click(playlist_row(playlist));
+
+        let at = the_menu_offers(driven, crate::words::replacing::replace_lossy_songs())
+            .expect("the menu offers to replace the lossy songs");
+
+        driven.click(Box::leak(format!("menu-entry-{at}").into_boxed_str()));
+        driven.until(lossy_songs_read);
+        driven.settle();
+        driven.settle();
+    }
+
+    fn held_for_a_playlist(driven: &mut Driven, track: &resonate_library::Track) {
+        let root = driven.root.clone();
+        let rows: Arc<[Cut]> = Arc::from(vec![Cut::whole(track.location.clone())]);
+
+        driven.cx.update(|window, cx| {
+            root.update(cx, |root, cx| {
+                root.hold_for_a_playlist(Held::of(rows), window, cx);
+            });
+        });
+        driven.settle();
+    }
+
+    fn named_as(driven: &mut Driven, naming: Naming) {
+        let root = driven.root.clone();
+
+        driven.cx.update(|window, cx| {
+            root.update(cx, |root, cx| root.name_a_playlist(naming, window, cx));
+        });
+        driven.settle();
+    }
+
+    #[gpui::test]
+    fn the_lossy_songs_sheet_lands_on_keeping_the_songs_and_escape_leaves_them_as_they_are(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (mut driven, _library, playlist) = with_a_playlist(cx, &folder);
+
+        lossy_songs_asked_of(&mut driven, playlist);
+
+        let standing = driven.read(sheet_standing);
+        let landed = focused_is(&mut driven, sheets::KEEP_THE_LOSSY_SONGS);
+        let replacing = focused_is(&mut driven, "replace-the-lossy-songs");
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+        driven.settle();
+
+        let left = (driven.read(sheet_standing), driven.read(lossy_songs_read));
+
+        assert_eq!(standing, Some(Sheet::Replacing));
+        assert!(landed, "the focus did not land on keeping the songs");
+        assert!(!replacing);
+        assert_eq!(left, (None, false));
+    }
+
+    #[gpui::test]
+    fn a_deletion_asked_over_the_lossy_songs_sheet_stands_in_front_and_escape_declines_one_at_a_time(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (mut driven, library, playlist) = with_a_playlist(cx, &folder);
+        let track = the_only_song(&library);
+
+        lossy_songs_asked_of(&mut driven, playlist);
+
+        let root = driven.root.clone();
+        let deleting = Deleting::of(&track);
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| root.ask_to_delete(deleting, cx));
+        });
+        driven.settle();
+        driven.settle();
+
+        let both = (
+            driven.read(sheet_standing),
+            focused_is(&mut driven, sheets::KEEP_THE_TRACK),
+            driven.read(lossy_songs_read),
+        );
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+        driven.settle();
+
+        let behind = (
+            driven.read(sheet_standing),
+            focused_is(&mut driven, sheets::KEEP_THE_LOSSY_SONGS),
+            driven.read(deletion_asked),
+        );
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+        driven.settle();
+
+        let none = (
+            driven.read(sheet_standing),
+            driven.read(deletion_asked),
+            driven.read(lossy_songs_read),
+        );
+
+        assert_eq!(both, (Some(Sheet::Deleting), true, true));
+        assert_eq!(behind, (Some(Sheet::Replacing), true, false));
+        assert_eq!(none, (None, false, false));
+        assert!(
+            library.track(track.id).expect("the track reads").is_some(),
+            "escape deleted the song"
+        );
+    }
+
+    #[gpui::test]
+    fn the_playlist_picker_makes_a_playlist_of_the_name_typed_and_escape_keeps_nothing(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (mut driven, library, _) = with_a_playlist(cx, &folder);
+        let track = the_only_song(&library);
+
+        held_for_a_playlist(&mut driven, &track);
+
+        let opened = (
+            driven.read(sheet_standing),
+            driven.read(rows_held_for_a_playlist),
+            the_name_field_holds_the_caret(&mut driven),
+        );
+
+        driven.cx.simulate_input("Night drive");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until(|_, _| playlists_named(&library).len() == 2);
+
+        let made = (
+            driven.read(sheet_standing),
+            driven.read(rows_held_for_a_playlist),
+            playlists_named(&library),
+        );
+        let night_drive = library
+            .playlists(PlaylistOrder::default(), Direction::default(), None)
+            .expect("the playlists read")
+            .into_iter()
+            .find(|playlist| playlist.name == "Night drive")
+            .expect("the playlist was made");
+
+        held_for_a_playlist(&mut driven, &track);
+        driven.cx.simulate_input("Unkept");
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        let declined = (
+            driven.read(sheet_standing),
+            driven.read(rows_held_for_a_playlist),
+            driven.read(name_typed),
+        );
+
+        assert_eq!(opened, (Some(Sheet::Naming), Some(1), true));
+        assert_eq!(
+            made,
+            (
+                None,
+                None,
+                vec!["Night drive".to_owned(), "Road trip".to_owned()]
+            )
+        );
+        assert_eq!(night_drive.entries, 1);
+        assert_eq!(declined, (None, None, String::new()));
+        assert_eq!(
+            playlists_named(&library),
+            ["Night drive", "Road trip"],
+            "escape made a playlist"
+        );
+    }
+
+    #[gpui::test]
+    fn a_playlist_named_from_the_heading_is_made_and_escape_stops_naming_without_making_one(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (mut driven, library, _) = with_a_playlist(cx, &folder);
+
+        driven.click("new-playlist");
+
+        let opened = (
+            driven.read(playlist_being_named),
+            driven.read(sheet_standing),
+            the_name_field_holds_the_caret(&mut driven),
+        );
+
+        driven.cx.simulate_input("Morning");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until(|_, _| playlists_named(&library).len() == 2);
+
+        let made = driven.read(playlist_being_named);
+
+        driven.click("new-playlist");
+        driven.cx.simulate_input("Evening");
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        let left = (driven.read(playlist_being_named), driven.read(name_typed));
+
+        assert_eq!(opened, (Some(Naming::New), None, true));
+        assert_eq!(made, None);
+        assert_eq!(left, (None, String::new()));
+        assert_eq!(
+            playlists_named(&library),
+            ["Morning", "Road trip"],
+            "escape made a playlist"
+        );
+    }
+
+    #[gpui::test]
+    fn the_picker_and_the_naming_row_share_one_name_so_opening_one_puts_the_other_away(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (mut driven, library, playlist) = with_a_playlist(cx, &folder);
+        let track = the_only_song(&library);
+
+        named_as(&mut driven, Naming::New);
+        driven.cx.simulate_input("Half typed");
+        held_for_a_playlist(&mut driven, &track);
+
+        let picking = (
+            driven.read(playlist_being_named),
+            driven.read(rows_held_for_a_playlist),
+            driven.read(sheet_standing),
+            driven.read(name_typed),
+        );
+
+        named_as(&mut driven, Naming::Rename(playlist));
+
+        let renaming = (
+            driven.read(playlist_being_named),
+            driven.read(rows_held_for_a_playlist),
+            driven.read(sheet_standing),
+            driven.read(name_typed),
+        );
+
+        driven.cx.simulate_keystrokes("secondary-a");
+        driven.cx.simulate_input("Long road");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until(|_, _| playlists_named(&library) == ["Long road"]);
+
+        let renamed = driven.read(playlist_being_named);
+
+        assert_eq!(picking, (None, Some(1), Some(Sheet::Naming), String::new()));
+        assert_eq!(
+            renaming,
+            (
+                Some(Naming::Rename(playlist)),
+                None,
+                None,
+                "Road trip".to_owned()
+            )
+        );
+        assert_eq!(renamed, None);
     }
 }

@@ -101,8 +101,10 @@ impl<T: PartialEq> Choosing<T> {
             if apart.is_none_or(|apart| apart <= LENGTHS_AGREE_WITHIN) {
                 self.coded.push((rating, apart.unwrap_or_default(), item));
             }
+
             return;
         }
+
         if identity.named_alike(listed) {
             let uncoded = !listed
                 .isrcs

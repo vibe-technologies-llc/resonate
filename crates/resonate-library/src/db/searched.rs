@@ -1,22 +1,25 @@
 use std::{
+    borrow::Cow,
     cmp::Reverse,
+    iter,
+    ops::Range,
     sync::LazyLock,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use ahash::{AHashMap, AHashSet};
 use resonate_codec::Likeness;
-use resonate_core::{AUDIO_EXTENSIONS, AlbumId, SampleFormat, TrackId};
+use resonate_core::{AUDIO_EXTENSIONS, AlbumId, Energy, MusicalKey, SampleFormat, Tempo, TrackId};
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter, types::Value};
 
 use super::{
     Inner,
-    ordered::order_by,
+    ordered::{order_by, seeded, track_order},
     rows::{RawTrack, limit, read_rows, rows},
     statements::{
         A_FAVOURITE_TRACK, A_HIDDEN_TRACK, A_SHOWN_TRACK, CD_SAMPLE_DEPTH, CD_SAMPLE_RATE,
         IDS_READ_AT_ONCE, INDEX_LOOKUP, LISTENS_SINCE, NOTHING_MATCHES, THE_BEST_COPY,
-        TRACK_COLUMNS, artist_tracks, holds_a_best_copy, studied_as,
+        TRACK_COLUMNS, artist_tracks, felt_as, holds_a_best_copy, studied_as,
     },
 };
 use crate::{
@@ -154,7 +157,7 @@ pub(crate) fn servable_of_counted(
 struct ListedThenServed {
     from: String,
     binds: Vec<Value>,
-    order: &'static str,
+    order: Cow<'static, str>,
 }
 
 fn listed_then_served(
@@ -163,7 +166,7 @@ fn listed_then_served(
     filters: MusicFilters,
 ) -> Option<ListedThenServed> {
     let scoped = scoped(query, narrowing, filters)?;
-    let order = order_by(query.sort, query.reading, scoped.ranked);
+    let order = track_order(query, scoped.ranked);
     let rank = if scoped.ranked { "ranked.rank" } else { "NULL" };
 
     Some(ListedThenServed {
@@ -198,7 +201,7 @@ pub(crate) fn tracks_counted(inner: &Inner, query: &TrackQuery) -> Result<u32> {
 }
 
 fn is_read_by_key(query: &TrackQuery, matching: &Matching) -> bool {
-    !matching.ranked && SortOrder::HELD_BY_AN_INDEX.contains(&query.sort)
+    !matching.ranked && SortOrder::HELD_BY_AN_INDEX.contains(&query.sort) && seeded(query).is_none()
 }
 
 fn read_from(
@@ -261,7 +264,11 @@ fn read_from(
 pub(crate) fn reads_listening(query: &TrackQuery) -> bool {
     let ordered_by_listening = matches!(
         query.sort,
-        SortOrder::Plays | SortOrder::Played | SortOrder::Favourited | SortOrder::PlaysThisMonth
+        SortOrder::Plays
+            | SortOrder::Played
+            | SortOrder::Favourited
+            | SortOrder::PlaysThisMonth
+            | SortOrder::InTune
     );
     query.text.is_some() || (ordered_by_listening && (query.limit.is_some() || query.offset > 0))
 }
@@ -300,7 +307,7 @@ pub(super) fn listing(
     let sql = format!(
         "SELECT {TRACK_COLUMNS}{} ORDER BY {} LIMIT ? OFFSET ?",
         scoped.from,
-        order_by(query.sort, query.reading, scoped.ranked)
+        track_order(query, scoped.ranked)
     );
 
     Some((sql, paged(scoped.binds, query)))
@@ -340,7 +347,7 @@ pub(crate) fn measured_narrowed(
                   ORDER BY {} LIMIT ? OFFSET ?)",
                 lossless_codes(),
                 scoped.from,
-                order_by(query.sort, query.reading, scoped.ranked)
+                track_order(query, scoped.ranked)
             ),
             paged(scoped.binds, query),
         ),
@@ -479,14 +486,18 @@ pub(crate) fn distinct_pictures(
             if !seen.insert(picture.clone()) {
                 continue;
             }
+
             if let Some(likeness) = likeness::of(inner, album, &picture)? {
                 if looked_like.iter().any(|held| held.resembles(&likeness)) {
                     continue;
                 }
+
                 looked_like.push(likeness);
             }
         }
+
         pictured.push(album);
+
         if pictured.len() == at_most {
             break;
         }
@@ -611,6 +622,7 @@ impl Infix {
                 self.owner, self.index
             ));
         }
+
         held.extend(
             scanned
                 .iter()
@@ -639,6 +651,7 @@ impl Infix {
 
         for trigram in trigrams_of(folded) {
             let documents = self.documents_holding(connection, &trigram)?;
+
             if documents == 0 || documents.saturating_mul(Self::SCANNED_FROM_ONE_ROW_IN) < rows {
                 return Ok(true);
             }
@@ -750,9 +763,11 @@ pub(super) fn scoped_albums(
         scoped.binds.push(Value::Integer(owned_or_played_on));
         scoped.binds.push(Value::Integer(owned_or_played_on));
     }
+
     if query.by_an_artist {
         conditions.push(BY_OR_HOLDING_AN_ARTIST.to_owned());
     }
+
     conditions.extend(only.map(str::to_owned));
     scoped.from.push_str(&clause(&conditions));
 
@@ -785,6 +800,8 @@ pub(crate) static SHOWN_AND_SERVABLE: LazyLock<String> =
 const BY_AN_ARTIST: &str = "(tracks.artist_id IS NOT NULL
       OR tracks.id IN (SELECT track_id FROM track_credits))";
 
+const NOT_A_COLLABORATION: &str = "r.id NOT IN (SELECT artist_id FROM collaborations)";
+
 pub(super) fn scoped_artists(
     query: &ArtistQuery,
     only: Option<&str>,
@@ -799,9 +816,12 @@ pub(super) fn scoped_artists(
     )?;
     let mut conditions: Vec<String> = only.map(str::to_owned).into_iter().collect();
 
+    conditions.push(NOT_A_COLLABORATION.to_owned());
+
     if filters != MusicFilters::default() {
         conditions.push(format!("{} > 0", artist_tracks(filters)));
     }
+
     scoped.from.push_str(&clause(&conditions));
 
     Some(scoped)
@@ -828,6 +848,7 @@ fn narrowed_onto(
 
     matching.filters.extend(filters.predicate("tracks"));
     matching.filters.push(THE_BEST_COPY.to_owned());
+
     if !matching.insists_on_hidden {
         matching.filters.push(A_SHOWN_TRACK.to_owned());
     }
@@ -870,6 +891,7 @@ pub(super) fn matching_tracks(
 
     matching.filters.extend(filters.predicate("tracks"));
     matching.filters.push(THE_BEST_COPY.to_owned());
+
     if !matching.insists_on_hidden {
         matching.filters.push(A_SHOWN_TRACK.to_owned());
     }
@@ -878,6 +900,7 @@ pub(super) fn matching_tracks(
         matching.filters.push("tracks.album_id = ?".to_owned());
         matching.binds.push(Value::Integer(album.get() as i64));
     }
+
     if let Some(artist) = query.artist {
         matching.filters.push(
             "(tracks.artist_id = ?
@@ -887,12 +910,15 @@ pub(super) fn matching_tracks(
         matching.binds.push(Value::Integer(artist.get() as i64));
         matching.binds.push(Value::Integer(artist.get() as i64));
     }
+
     if query.on_an_album {
         matching.filters.push(ON_AN_ALBUM.to_owned());
     }
+
     if query.by_an_artist {
         matching.filters.push(BY_AN_ARTIST.to_owned());
     }
+
     if query.servable {
         matching.filters.push(SERVABLE.clone());
     }
@@ -943,6 +969,7 @@ pub(super) fn matching(texts: &[Option<&str>]) -> Option<Matching> {
             .push(Value::Text(Sought::of(&ranked).written()));
         matching.binds.push(Value::Text(query));
     }
+
     for narrowed in narrowing {
         matching.filters.push(narrowed.sql);
         matching.binds.extend(narrowed.binds);
@@ -1029,6 +1056,7 @@ pub(super) fn narrowed(condition: &Condition) -> Option<Narrowing> {
             sql: INDEX_LOOKUP.to_owned(),
             binds: vec![Value::Text(indexed(&[word])?)],
         }),
+
         Condition::Term(term) => {
             let mut binds = Vec::new();
 
@@ -1109,6 +1137,7 @@ pub(super) fn indexed(words: &[&Word]) -> Option<String> {
             matched.push(format!("{scoped}\"{}\"", pieces.join(" ")));
             continue;
         }
+
         for piece in pieces {
             matched.push(format!("{scoped}\"{piece}\"*"));
         }
@@ -1133,6 +1162,7 @@ fn filtered(term: Term, binds: &mut Vec<Value>) -> String {
             )));
             format!("tracks.added {} ?", compare.flipped().operator())
         }
+
         Term::Plays {
             compare,
             plays,
@@ -1145,12 +1175,14 @@ fn filtered(term: Term, binds: &mut Vec<Value>) -> String {
                     )));
                     LISTENS_SINCE
                 }
+
                 None => "tracks.plays",
             };
 
             binds.push(Value::Integer(i64::from(plays)));
             format!("{counted} {} ?", compare.operator())
         }
+
         Term::Played { compare, age } => {
             binds.push(Value::Integer(store::to_nanos(
                 SystemTime::now().checked_sub(age).unwrap_or(UNIX_EPOCH),
@@ -1160,6 +1192,7 @@ fn filtered(term: Term, binds: &mut Vec<Value>) -> String {
                 compare.flipped().operator()
             )
         }
+
         Term::Year { compare, year } => {
             binds.push(Value::Integer(i64::from(year)));
             format!(
@@ -1168,22 +1201,95 @@ fn filtered(term: Term, binds: &mut Vec<Value>) -> String {
                 compare.operator()
             )
         }
+
         Term::Length {
             compare,
             length,
             grain,
         } => lengths(compare, length, grain, binds),
+
         Term::Rate { compare, hertz } => {
             binds.push(Value::Integer(i64::from(hertz)));
             format!("tracks.sample_rate {} ?", compare.operator())
         }
+
         Term::Depth { compare, bits } => depths(compare, bits),
+
         Term::Codec(codec) => {
             binds.push(Value::Integer(store::codec_code(codec)));
             "tracks.codec = ?".to_owned()
         }
+
         Term::Shape(shape) => shaped(shape),
+        Term::Tempo { compare, bpm } => felt_as(&within_bounds(
+            TEMPO,
+            compare,
+            Tempo::read_as(u32::from(bpm)),
+            binds,
+        )),
+        Term::TempoBeside { bpm } => felt_as(&tempos_beside(bpm, binds)),
+        Term::Key { key, .. } => felt_as(&coded(MUSICAL_KEY, iter::once(key_code(key)))),
+        Term::KeyBeside { key, .. } => felt_as(&coded(
+            MUSICAL_KEY,
+            iter::once(key).chain(key.neighbours()).map(key_code),
+        )),
+        Term::Energy { compare, level } => felt_as(&within_bounds(
+            ENERGY,
+            compare,
+            Energy::read_as(level),
+            binds,
+        )),
     }
+}
+
+const TEMPO: &str = "s.tempo";
+
+const MUSICAL_KEY: &str = "s.musical_key";
+
+const ENERGY: &str = "s.energy";
+
+fn key_code(key: MusicalKey) -> i64 {
+    i64::from(key.code())
+}
+
+fn within_bounds(
+    column: &str,
+    compare: Compare,
+    read_as: Range<f32>,
+    binds: &mut Vec<Value>,
+) -> String {
+    let (from, past) = (f64::from(read_as.start), f64::from(read_as.end));
+
+    let bounds: &[(&str, f64)] = match compare {
+        Compare::Below => &[("<", from)],
+        Compare::AtMost => &[("<", past)],
+        Compare::Exactly => &[(">=", from), ("<", past)],
+        Compare::AtLeast => &[(">=", from)],
+        Compare::Above => &[(">=", past)],
+    };
+
+    let held: Vec<String> = bounds
+        .iter()
+        .map(|(operator, bound)| {
+            binds.push(Value::Real(*bound));
+            format!("{column} {operator} ?")
+        })
+        .collect();
+
+    held.join(" AND ")
+}
+
+fn tempos_beside(bpm: u16, binds: &mut Vec<Value>) -> String {
+    let near: Vec<String> = Tempo::beside(u32::from(bpm))
+        .into_iter()
+        .map(|range| {
+            binds.push(Value::Real(f64::from(range.start)));
+            binds.push(Value::Real(f64::from(range.end)));
+            format!("({TEMPO} >= ? AND {TEMPO} < ?)")
+        })
+        .collect();
+
+    format!("({})", near.join(" OR "))
 }
 
 fn lengths(
@@ -1209,6 +1315,7 @@ fn lengths(
         sql.push_str(&format!(" AND {SECONDS_LONG} {operator} ?"));
         binds.push(Value::Real(*bound));
     }
+
     sql.push(')');
     sql
 }

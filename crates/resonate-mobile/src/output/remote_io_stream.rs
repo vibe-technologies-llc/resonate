@@ -61,6 +61,7 @@ fn reshaper(
                 because: Unreshapable::AnotherFormat,
             };
         }
+
         if !handing.has_room() {
             return Reshaped::Refused {
                 source,
@@ -76,14 +77,17 @@ fn reshaper(
                 because: Unreshapable::NoStream,
             };
         }
+
         match answered.recv_timeout(within) {
             Ok(0) => {}
+
             Ok(_) => {
                 return Reshaped::Refused {
                     source,
                     because: Unreshapable::FormatUnwritten,
                 };
             }
+
             Err(_) => {
                 return Reshaped::Refused {
                     source,
@@ -143,6 +147,7 @@ where
             let rendering = Box::new(rendering);
             let hardware = match make(rate, rendering) {
                 Ok(hardware) => hardware,
+
                 Err(refused) => {
                     let _ = ready.send(Err(refused));
 
@@ -172,14 +177,17 @@ where
             op: Operation::Open,
             source,
         })?;
+
     match started.recv_timeout(within) {
         Ok(opened) => opened?,
+
         Err(RecvTimeoutError::Timeout) => {
             return Err(Error::Backend {
                 op: Operation::Open,
                 source: io::ErrorKind::TimedOut.into(),
             });
         }
+
         Err(RecvTimeoutError::Disconnected) => return Err(Error::LoopStopped),
     }
     Ok(SinkStream::new(
@@ -191,6 +199,7 @@ where
             commands
                 .send(Order::Command(command))
                 .map_err(|_| Error::Disconnected)?;
+
             if closing {
                 closed.recv_timeout(within).map_err(|_| Error::Backend {
                     op: Operation::Close,
@@ -249,6 +258,7 @@ fn serve<H: Hardware>(
         match command {
             Some(Ok(Order::Command(StreamCommand::Close)) | Err(_)) => break,
             Some(Ok(Order::Command(StreamCommand::Drain))) => drain.request(),
+
             Some(Ok(Order::Reshape {
                 rate: wanted,
                 answer,
@@ -269,6 +279,7 @@ fn serve<H: Hardware>(
                         spec: shape_of(rate),
                         words: Words::Whole,
                     });
+
                     if state != StreamState::Paused {
                         let _ = announced.send(StreamEvent::StateChanged {
                             from: state,
@@ -281,6 +292,7 @@ fn serve<H: Hardware>(
 
                 let _ = answer.send(status);
             }
+
             Some(Ok(Order::Command(StreamCommand::SetActive(active)))) => {
                 let status = if active {
                     hardware.start()
@@ -316,6 +328,7 @@ fn serve<H: Hardware>(
 
                 state = next;
             }
+
             None => {}
         }
     }

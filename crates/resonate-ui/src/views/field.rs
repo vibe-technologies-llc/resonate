@@ -16,7 +16,10 @@ use crate::{
     clipboard,
     edit::{Anchor, Edit, Motion, Removal},
     theme,
-    views::spoken::{self, Spoken, Typing},
+    views::{
+        kit::{Reading as _, Side},
+        spoken::{self, Spoken, Typing},
+    },
 };
 
 actions!(
@@ -73,6 +76,7 @@ impl Shown {
     fn drawn_at(self, content: &str, offset: usize) -> usize {
         match self {
             Self::Plainly => offset,
+
             Self::Masked => {
                 content
                     .get(..offset)
@@ -192,7 +196,7 @@ const STEADY_LOOKS_AGAIN_AFTER: Duration = Duration::from_secs(1);
 struct Painted {
     line: ShapedLine,
     bounds: Bounds<Pixels>,
-    scrolled_by: Pixels,
+    drawn_from: Pixels,
 }
 
 pub(crate) struct Field {
@@ -231,6 +235,7 @@ impl Field {
             .detach();
         cx.observe_window_activation(window, |this, window, cx| {
             this.window_active = window.is_window_active();
+
             if this.holds_focus {
                 this.touched(cx);
             }
@@ -282,6 +287,7 @@ impl Field {
             Shown::Plainly if spoken::listening() => {
                 Some(SharedString::from(self.text().to_owned()))
             }
+
             Shown::Plainly | Shown::Masked => None,
         }
     }
@@ -322,6 +328,7 @@ impl Field {
     fn touched(&mut self, cx: &mut Context<Self>) {
         self.lit = true;
         self.blink = Task::ready(());
+
         if self.holds_focus && self.window_active {
             self.blink = cx.spawn(async move |this, cx| {
                 loop {
@@ -339,12 +346,14 @@ impl Field {
                             cx.notify();
                         }
                     });
+
                     if shown.is_err() {
                         return;
                     }
                 }
             });
         }
+
         cx.notify();
     }
 
@@ -447,10 +456,13 @@ impl Field {
 
                     self.edit.go(toward, Anchor::Extend);
                 }
+
                 self.edit.remove(Removal::Backward);
             }
+
             _ => self.edit.remove(removal),
         }
+
         self.marked = None;
         self.touched(cx);
     }
@@ -468,6 +480,7 @@ impl Field {
         if !self.put_on_clipboard(cx) {
             return;
         }
+
         self.edit.delete_selection();
         self.touched(cx);
     }
@@ -481,6 +494,7 @@ impl Field {
             cx.emit(Caught(text.trim().to_owned()));
             return;
         }
+
         self.edit.paste(&one_line(&text));
         self.marked = None;
         self.touched(cx);
@@ -510,6 +524,7 @@ impl Field {
         if selected.is_empty() || self.shown == Shown::Masked {
             return false;
         }
+
         clipboard::copy(selected.to_owned(), cx);
         true
     }
@@ -534,6 +549,7 @@ impl Field {
         if !self.dragging {
             return;
         }
+
         if held != Some(MouseButton::Left) {
             self.dragging = false;
             return;
@@ -544,6 +560,7 @@ impl Field {
         if to == self.edit.cursor() {
             return;
         }
+
         self.edit.select_to(to);
         self.touched(cx);
     }
@@ -560,7 +577,7 @@ impl Field {
         let Some(painted) = self.painted.as_ref() else {
             return 0;
         };
-        let x = position.x - painted.bounds.left() + painted.scrolled_by;
+        let x = position.x - painted.bounds.left() - painted.drawn_from;
         self.shown
             .content_at(self.edit.content(), painted.line.closest_index_for_x(x))
     }
@@ -602,6 +619,7 @@ fn offset_of(text: &str, utf16: usize) -> usize {
         if counted >= utf16 {
             break;
         }
+
         counted += character.len_utf16();
         at += character.len_utf8();
     }
@@ -616,6 +634,7 @@ fn utf16_of(text: &str, offset: usize) -> usize {
         if counted >= offset {
             break;
         }
+
         counted += character.len_utf8();
         at += character.len_utf16();
     }
@@ -649,7 +668,7 @@ impl Render for Field {
             })
             .track_focus(&self.focus)
             .key_context(SEARCH_CONTEXT)
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .cursor(CursorStyle::IBeam)
@@ -772,6 +791,7 @@ impl EntityInputHandler for Field {
         } else {
             self.edit.type_over(target, &text);
         }
+
         self.marked = None;
         self.touched(cx);
     }
@@ -794,12 +814,14 @@ impl EntityInputHandler for Field {
         let placed = self.edit.replace(target, &text);
 
         self.marked = (!placed.is_empty()).then(|| placed.clone());
+
         if let Some(selected) = selected {
             let within = |utf16| (placed.start + offset_of(&text, utf16)).min(placed.end);
 
             self.edit
                 .select(within(selected.start)..within(selected.end));
         }
+
         self.touched(cx);
     }
 
@@ -812,7 +834,7 @@ impl EntityInputHandler for Field {
     ) -> Option<Bounds<Pixels>> {
         let painted = self.painted.as_ref()?;
         let range = self.range_from_utf16(&range);
-        let left = element_bounds.left() - painted.scrolled_by;
+        let left = element_bounds.left() + painted.drawn_from;
         let drawn = |offset| {
             painted
                 .line
@@ -895,6 +917,7 @@ impl InputHandler for Composing {
         if !self.is_composing(cx) {
             return;
         }
+
         self.search.update(cx, |field, cx| {
             field.take_focus(window, cx);
             field.replace_text_in_range(replacement_range, text, window, cx);
@@ -912,11 +935,14 @@ impl InputHandler for Composing {
         if !self.welcomed && !self.is_composing(cx) {
             return;
         }
+
         self.search.update(cx, |field, cx| {
             field.take_focus(window, cx);
+
             if field.marked.is_none() {
                 field.edit.go(Motion::End, Anchor::Collapse);
             }
+
             field.replace_and_mark_text_in_range(
                 range_utf16,
                 new_text,
@@ -1027,6 +1053,11 @@ impl Element for Line {
             (SharedString::from(field.shown.text(content)), style.color)
         };
 
+        let reads_from = if empty {
+            Side::start()
+        } else {
+            Side::reading_from(&text)
+        };
         let runs = runs_for(&text, colour, marked.as_ref(), &style.font());
 
         let line = window
@@ -1035,7 +1066,13 @@ impl Element for Line {
 
         let caret_at = line.x_for_index(cursor);
         let scrolled_by = scrolled_to_show(caret_at, line.width, bounds.size.width, held);
-        let origin = point(bounds.left() - scrolled_by, bounds.top());
+        let room = (bounds.size.width - line.width).max(px(0.0));
+
+        let inset = match reads_from {
+            Side::Left => px(0.0),
+            Side::Right => room,
+        };
+        let origin = point(bounds.left() + inset - scrolled_by, bounds.top());
 
         let caret = fill(
             Bounds::new(
@@ -1101,6 +1138,7 @@ impl Element for Line {
             for selection in drawing.selection {
                 window.paint_quad(selection);
             }
+
             if let Err(error) = drawing.line.paint(
                 drawing.origin,
                 line_height,
@@ -1111,6 +1149,7 @@ impl Element for Line {
             ) {
                 tracing::warn!(%error, "the search field's text could not be painted");
             }
+
             if let Some(caret) = drawing.caret.filter(|_| focused) {
                 window.paint_quad(caret);
             }
@@ -1121,7 +1160,7 @@ impl Element for Line {
             field.painted = Some(Painted {
                 line: drawing.line,
                 bounds,
-                scrolled_by: drawing.scrolled_by,
+                drawn_from: drawing.origin.x - bounds.left(),
             });
         });
     }

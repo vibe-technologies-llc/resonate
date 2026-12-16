@@ -4,11 +4,12 @@ use lofty::{
     aac::AacFile,
     ape::{ApeFile, ApeItem, ApeTag},
     config::{ParseOptions, WriteOptions},
+    dsf::DsfFile,
     error::{FileEncodingError, FileParseError},
     file::{AudioFile, FileType},
     flac::FlacFile,
     id3::v2::{Id3v2Tag, Id3v2Version},
-    iff::{aiff::AiffFile, wav::WavFile},
+    iff::{aiff::AiffFile, dff::DffFile, wav::WavFile},
     io::FileLike,
     mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4File},
     mpeg::MpegFile,
@@ -105,6 +106,14 @@ impl Counted {
                 .id3v2()
                 .cloned()
                 .map(Self::Framed),
+            FileType::Dsf => DsfFile::read_from(file, options)?
+                .id3v2()
+                .cloned()
+                .map(Self::Framed),
+            FileType::Dff => DffFile::read_from(file, options)?
+                .id3v2()
+                .cloned()
+                .map(Self::Framed),
             _ => None,
         })
     }
@@ -112,7 +121,12 @@ impl Counted {
     pub(crate) fn holds_id3v2_3(file: &mut File, kind: FileType) -> bool {
         let framed = matches!(
             kind,
-            FileType::Mpeg | FileType::Aac | FileType::Aiff | FileType::Wav
+            FileType::Mpeg
+                | FileType::Aac
+                | FileType::Aiff
+                | FileType::Wav
+                | FileType::Dsf
+                | FileType::Dff
         );
         framed
             && matches!(
@@ -135,12 +149,15 @@ impl Counted {
         match self {
             Self::Commented(comments) => {
                 comments.remove(COMMENTED_PLAYS).for_each(drop);
+
                 if plays > 0 {
                     comments.insert(COMMENTED_PLAYS.to_owned(), plays.to_string());
                 }
             }
+
             Self::Ape(tag) => {
                 tag.remove(COMMENTED_PLAYS);
+
                 if plays > 0
                     && let Ok(item) = ApeItem::new(
                         COMMENTED_PLAYS.to_owned(),
@@ -150,14 +167,18 @@ impl Counted {
                     tag.insert(item);
                 }
             }
+
             Self::Atoms(atoms) => {
                 atoms.remove(&plays_atom()).for_each(drop);
+
                 if plays > 0 {
                     atoms.insert(Atom::new(plays_atom(), AtomData::UTF8(plays.to_string())));
                 }
             }
+
             Self::Framed(frames) => {
                 frames.remove_user_text(FRAMED_PLAYS);
+
                 if plays > 0 {
                     frames.insert_user_text(FRAMED_PLAYS.to_owned(), plays.to_string());
                 }
@@ -181,8 +202,10 @@ impl Counted {
         if self.favoured_in_ape() == Some(favourite) {
             return;
         }
+
         if let Self::Ape(tag) = self {
             tag.remove(APE_RATING);
+
             if favourite
                 && let Ok(item) = ApeItem::new(
                     APE_RATING.to_owned(),

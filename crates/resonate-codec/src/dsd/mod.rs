@@ -1,6 +1,6 @@
-mod dff;
+pub(crate) mod dff;
 mod dop;
-mod dsf;
+pub(crate) mod dsf;
 mod dst;
 mod pcm;
 mod rate;
@@ -65,6 +65,12 @@ pub(crate) struct Layout {
     pub(crate) metadata_at: Option<u64>,
     pub(crate) edited: Edited,
     pub(crate) packed: Option<Compressed>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TagRoom {
+    pub(crate) lands_at: u64,
+    pub(crate) held_to: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,6 +196,7 @@ pub(crate) fn in_order(named: impl IntoIterator<Item = Position>) -> Option<Posi
         if position.bits() <= placed.bits() || placed.intersects(position) {
             return None;
         }
+
         placed |= position;
     }
     Some(placed)
@@ -299,6 +306,7 @@ impl Planes {
             Interleave::Blocked(block) => self.read_blocked(block, taking)?,
             Interleave::PerByte => self.read_per_byte(taking)?,
         }
+
         self.at = self.at.saturating_add(taking);
         Ok(())
     }
@@ -333,6 +341,7 @@ impl Planes {
                 read_at(self.bytes.as_mut(), offset, step as usize, into)
                     .map_err(|source| self.unread(source))?;
             }
+
             done = done.saturating_add(step);
         }
         Ok(())
@@ -356,6 +365,7 @@ impl Planes {
             .and_then(|_| fill(self.bytes.as_mut(), held));
         let read = match read {
             Ok(read) => read,
+
             Err(source) => {
                 return Err(Error::Io {
                     location: self.location.clone(),
@@ -439,6 +449,7 @@ pub(crate) fn info(layout: &Layout, is_seekable: bool, tags: crate::TagSet) -> M
         tags,
         cue: None,
         walked: None,
+        declared_lowpass: None,
     }
 }
 
@@ -601,6 +612,7 @@ impl Stream {
         self.planes
             .seek_to_byte(to.get().saturating_mul(BYTES_PER_DOP_FRAME))?;
         self.frame = to.get();
+
         if let Some(decimator) = self.decimator.as_mut() {
             decimator.prime();
         }
@@ -640,6 +652,7 @@ impl Stream {
         if taking == 0 {
             return Ok(0);
         }
+
         out.set_frames(taking as usize);
 
         let lanes = self.lanes;
@@ -648,6 +661,7 @@ impl Stream {
 
         match self.packing {
             Packing::DopMarked(_) => pack(held, self.dop, lanes, first, out),
+
             Packing::Samples => {
                 if let Some(decimator) = self.decimator.as_mut() {
                     self.decimated.clear();
@@ -747,6 +761,7 @@ mod tests {
                 self.interrupted = true;
                 return Err(io::ErrorKind::Interrupted.into());
             }
+
             if self.held.position() >= self.fails_past {
                 return Err(io::Error::other("the disc went away"));
             }

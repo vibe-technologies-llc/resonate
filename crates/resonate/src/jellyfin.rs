@@ -29,6 +29,7 @@ pub fn sign_in(config: &Config, settings: &Path, forgetting: bool) -> Result<()>
         said!("{}", words::jellyfin::forgotten());
         return Ok(());
     }
+
     if !config.is_on(Switch::Online) {
         return Err(Error::OnlineOff);
     }
@@ -108,9 +109,11 @@ pub fn keep(settings: &Path, signed: &SignedIn) -> Result<()> {
         editing.store(ConfigKey::JellyfinToken, signed.session.token.as_str());
         editing.store(ConfigKey::JellyfinUserId, signed.session.user.as_str());
         editing.store(ConfigKey::JellyfinDevice, signed.session.device.as_str());
+
         if !signed.name.trim().is_empty() {
             editing.store(ConfigKey::JellyfinUser, signed.name.as_str());
         }
+
         editing.clear(ConfigKey::JellyfinPassword);
         Ok(())
     })

@@ -35,6 +35,7 @@ pub(crate) struct TrashedByTheDesktop {
 impl Trashes for TrashedByTheDesktop {
     fn trash(&self, file: &Path) -> Removal {
         self.asked.lock().push(file.to_path_buf());
+
         if self.answer == Removal::Removed {
             fs::remove_file(file).expect("the desktop takes the file");
         }
@@ -107,6 +108,7 @@ impl Scrobbler for Told {
                 source: io::Error::from(io::ErrorKind::ConnectionRefused),
             });
         }
+
         self.batches.lock().push(listens.to_vec());
         match self.malformed {
             Some(title) if listens.iter().any(|told| told.billed.title == title) => {
@@ -115,6 +117,7 @@ impl Scrobbler for Told {
                     status: 400,
                 })
             }
+
             _ => Ok(()),
         }
     }
@@ -129,6 +132,7 @@ impl Scrobbler for Told {
                 op: LookupOp::Love,
                 status,
             }),
+
             _ => {
                 self.loves.lock().push((loved.recording.clone(), love));
                 self.named.lock().push(loved.named.clone());
@@ -338,6 +342,7 @@ impl Fake {
                 Some(gate) if gate.op.is_none_or(|wanted| wanted == op) && gate.at == nth => {
                     held.take()
                 }
+
                 Some(_) | None => None,
             }
         };
@@ -504,6 +509,7 @@ impl Reference for Fake {
         const FIRST_READ: u32 = 1_000;
 
         self.note(Called::ReleaseGroupsOf(artist.clone()))?;
+
         if from > 0 {
             return Ok(Discography {
                 releases: self.canned.further_releases.clone(),
@@ -553,6 +559,7 @@ impl Reference for Fake {
     fn portrait(&self, links: &[Link]) -> Result<Option<CoverArt>> {
         for url in resonate_library::portrait_urls(links) {
             self.note(Called::Portrait(url.to_owned()))?;
+
             if let Some(art) = self
                 .canned
                 .portraits
@@ -806,6 +813,7 @@ impl Provider for Offering {
                     began: false,
                 })),
             }),
+
             Delivering::Unopenable => {
                 let provider = self.source.clone();
                 Obtained::Found(Delivery::Stream {
@@ -820,11 +828,13 @@ impl Provider for Offering {
                     })),
                 })
             }
+
             Delivering::GoneWhenOpened => Obtained::Found(Delivery::Stream {
                 key: "gone".into(),
                 extension: Extension::new("wav")?,
                 opening: self.counted(Opening::new(|| Ok(Opened::Gone))),
             }),
+
             Delivering::GoneUntilTold { bytes } => {
                 let linked = MediaLocation::new(self.source.clone(), "track/linked");
                 if identity.finds_gone(&linked) {

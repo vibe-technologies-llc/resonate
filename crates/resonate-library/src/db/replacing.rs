@@ -8,11 +8,13 @@ use std::{
 
 use ahash::{AHashMap, AHashSet};
 use parking_lot::Mutex;
+use resonate_codec::LISTED_APART_BY;
 use resonate_core::{
     Locator, MediaLocation, PlaylistId, ReleaseTrackId, ShareHosts, SourceId, TrackId, WantId,
 };
 use resonate_providers::{
-    Asking, Away, Delivered, Identity, Providers, TURNED_TO_APART, WAITED_ON_AFTER_AN_OFFER,
+    ArtistNames, Asking, Away, Delivered, Identity, Providers, TURNED_TO_APART,
+    WAITED_ON_AFTER_AN_OFFER,
 };
 use resonate_vault::Vault;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params, types::Value};
@@ -156,7 +158,7 @@ const A_KEEP_WAITS_FOR_THE_SONG: &str = "SELECT EXISTS (
              WHERE rk.track_id = ?1 AND k.landed IS NULL AND k.gone = 0)";
 
 const A_SONG_IS_KEPT_FOR_A_LOSSY_ONE: &str = concat!(
-    "INSERT INTO kept_songs (source, video, title, artist, album, length, asked)
+    "INSERT INTO kept_songs (source, video, title, artists, album, length, asked)
      VALUES (?1, ?2, ?3, ?4, (SELECT ",
     album_title!(),
     " FROM albums a WHERE a.id = ?5), ?6, ?7)
@@ -332,6 +334,7 @@ impl Library {
             if evidence.weigh(track, row, vault, present) == Standing::Gone {
                 continue;
             }
+
             if let Some((copy, row)) = held {
                 evidence.weigh(copy, row, vault, present);
             }
@@ -343,6 +346,7 @@ impl Library {
         if !self.inner.read(any_replacement_waits)? {
             return Ok(Replaced::default());
         }
+
         self.rejoin_the_replacements()?;
 
         let beside = self.settled_beside()? + self.settle_the_versions_kept()?;
@@ -531,6 +535,7 @@ impl Library {
                 match self.looked_for(&providers, row, &forgotten, &away, looking.cancelled) {
                     Ok(Some(looked)) => (looking.told)(row.track.id, looked),
                     Ok(None) => {}
+
                     Err(error) => {
                         tracing::warn!(%error, "where a lossless copy might be found was not kept");
                         (looking.told)(row.track.id, Looked::Unheard);
@@ -541,10 +546,12 @@ impl Library {
 
         thread::scope(|scope| {
             let lanes = WANTS_ASKED_AT_ONCE.get().min(asked.len());
+
             for _ in 0..lanes {
                 let started = thread::Builder::new()
                     .name("resonate-looking".to_owned())
                     .spawn_scoped(scope, lane);
+
                 if let Err(error) = started {
                     tracing::warn!(%error, "a lane looking for lossless copies did not start");
                 }
@@ -572,6 +579,7 @@ impl Library {
                 };
                 asked
             }
+
             None => RowAsked {
                 identity: identity_of(&lossy.track),
                 want: None,
@@ -606,6 +614,7 @@ impl Library {
         );
 
         away.lock().join(&held_away);
+
         if answer.cancelled {
             return Ok(None);
         }
@@ -632,6 +641,7 @@ impl Library {
                 }
                 looked
             }
+
             None if heard_from_everyone => Looked::Unoffered,
             None => return Ok(Some(Looked::Unheard)),
         };
@@ -687,10 +697,12 @@ impl Library {
                 && copy.codec.is_lossless()
                 && Quality::of(&copy).is_above(Quality::of(lossy))
                 && (song.names(SongHeard::of(&copy)) || related.sharing.contains(&copy.id));
+
             if fits {
                 offered.push(copy);
             }
         }
+
         offered.sort_by_key(|copy| Quality::of(copy).best_first());
         Ok((!offered.is_empty()).then(|| offered.swap_remove(0)))
     }
@@ -727,6 +739,7 @@ fn related_ids(connection: &Connection, track: TrackId) -> Result<Related> {
         let id = TrackId::new(id.cast_unsigned())?;
 
         related.ids.push(id);
+
         if shares {
             related.sharing.insert(id);
         }
@@ -788,6 +801,7 @@ fn what_a_look_found(
                 at,
             })
         }
+
         Some((None, _)) => Some(Looked::Unoffered),
         Some((Some(_), None)) | None => None,
     })
@@ -828,7 +842,11 @@ fn kept_for(
                 by.as_str(),
                 key,
                 lossy.title,
-                lossy.artist,
+                lossy
+                    .artist
+                    .as_deref()
+                    .and_then(|artist| ArtistNames::of(artist.split(LISTED_APART_BY)))
+                    .map(|artists| artists.kept()),
                 lossy.album_id.map(|album| album.get() as i64),
                 length,
                 store::to_nanos(now)
@@ -973,6 +991,7 @@ fn settled(
             {
                 Some(copy.id)
             }
+
             Some(_) | None => None,
         };
 
@@ -1009,6 +1028,7 @@ fn settled(
                 replacing.unfiled += 1;
                 continue;
             }
+
             transaction
                 .execute(
                     A_LOSSY_SONG_WAITS,
@@ -1231,6 +1251,7 @@ fn kept_beside_on(
         if !may_be_kept_beside(transaction, evidence, lossy, kept)? {
             continue;
         }
+
         replacing::kept_beside(transaction, lossy, kept, now)?;
         beside += 1;
     }

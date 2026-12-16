@@ -28,6 +28,7 @@ impl Engine {
                 self.fail(error);
                 Ok(())
             }
+
             started => started,
         }
     }
@@ -39,36 +40,48 @@ impl Engine {
         if nothing_to_start {
             return Err(Error::QueueEmpty);
         }
+
         self.playing = true;
+
         if self.opening.is_some() {
             return Ok(());
         }
+
         if self.track.is_none() {
             let started = self.start(Frames::ZERO);
 
             return self.past_what_will_not_open(started);
         }
+
         if let Some(at) = self.unbound {
             self.rebind(Some(at), None)?;
+
             if self.output.is_some() {
                 self.unbound = None;
             }
+
             return Ok(());
         }
+
         if self.transport == TransportState::Paused {
             self.transport = TransportState::Playing;
         }
+
         if let Some(output) = self.output.as_mut() {
             output.producer.fade_in(output.fade());
             output.quietening_since = None;
+
             if output.sleep_fading {
                 output.sleep_lifted = Some(Instant::now());
             }
+
             output.sleep_fading = false;
+
             if output.awake_since.take().is_some() {
                 return Ok(());
             }
         }
+
         self.wake_the_link();
         self.set_active(true)
     }
@@ -78,13 +91,16 @@ impl Engine {
             self.playing = false;
             return Ok(());
         }
+
         if self.track.is_none() {
             return Err(Error::InvalidTransition {
                 state: self.transport,
                 attempted: CommandKind::Pause,
             });
         }
+
         self.playing = false;
+
         if matches!(
             self.transport,
             TransportState::Playing | TransportState::Draining
@@ -101,14 +117,18 @@ impl Engine {
         };
 
         output.note_the_pulls();
+
         if output.holds_seconds_downstream() {
             return output.activate(false);
         }
+
         output.producer.fade_out(output.fade());
+
         if keeps_the_link_awake {
             output.awake_since = Some(Instant::now());
             return Ok(());
         }
+
         if output.is_sounding() {
             output.quietening_since = Some(Instant::now());
             return Ok(());
@@ -157,8 +177,10 @@ impl Engine {
             } else {
                 output.close();
             }
+
             return;
         }
+
         output.producer.fade_out(output.fade());
         self.retiring = Some(Retiring {
             output,
@@ -218,7 +240,9 @@ impl Engine {
         if !quiet {
             return;
         }
+
         output.quietening_since = None;
+
         if let Err(error) = output.activate(false) {
             tracing::warn!(%error, "the stream would not stand down once it had faded out");
         }

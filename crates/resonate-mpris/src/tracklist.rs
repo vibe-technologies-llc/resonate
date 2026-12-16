@@ -62,6 +62,7 @@ pub(crate) fn change(before: &[Arc<QueueItem>], after: &[Arc<QueueItem>]) -> Cha
     if kept.iter().any(|&(at, was)| before[was] != after[at]) {
         return Change::Replaced;
     }
+
     if kept.is_empty() && !before.is_empty() && !after.is_empty() {
         return Change::Replaced;
     }
@@ -133,6 +134,7 @@ fn longest_rising(values: &[usize]) -> Vec<usize> {
         rising.push(at);
         next = beneath[at];
     }
+
     rising.reverse();
     rising
 }

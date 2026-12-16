@@ -1,10 +1,12 @@
-use std::mem;
-
 use gpui::{App, Context, Point, Window};
 use resonate_core::Span;
 use resonate_engine::Command;
 
-use super::{Landing, Leaving, Pane, RootView, Wayback, in_front_of, landing, stepped_pane};
+use super::{
+    Landing, Pane, RootView,
+    footsteps::{Leaving, Wayback},
+    in_front_of, landing, stepped_pane,
+};
 use crate::{
     ResonateApp,
     views::{
@@ -41,6 +43,7 @@ impl RootView {
         {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -61,14 +64,16 @@ impl RootView {
 
         match landing {
             Landing::On(pane) => self.set_pane(pane, cx),
-            Landing::Unscoped(pane) => {
-                let came_from = mem::take(&mut self.came_from);
 
-                self.show_everything(cx);
-                self.came_from = came_from;
+            Landing::Unscoped(pane) => {
+                self.footsteps
+                    .update(cx, |footsteps, _| footsteps.forget_the_way_forward());
+                self.leave_the_scope(cx);
                 self.set_pane(pane, cx);
             }
+
             Landing::Scoped => self.set_pane(Pane::Tracks, cx),
+
             Landing::EveryPlaylist => {
                 self.show_playlist(None, cx);
                 self.set_pane(Pane::Playlists, cx);
@@ -76,14 +81,15 @@ impl RootView {
         }
 
         let arrived = (self.pane, self.library.read(cx).selection());
+
         if arrived != (leaving.pane, leaving.selection) {
             let leaving = Wayback {
                 left_by: Leaving::ByATab,
                 ..leaving
             };
 
-            Self::keep_wayback(&mut self.came_from, leaving);
-            self.goes_forward.clear();
+            self.footsteps
+                .update(cx, |footsteps, _| footsteps.stepped_from(leaving));
         }
     }
 
@@ -91,10 +97,12 @@ impl RootView {
         if let Some(pane) = shows.pane() {
             self.set_pane(pane, cx);
         }
+
         if self.shows.search != shows {
             self.change_the_orders(cx, |orders| orders.ordering = None);
             self.set_reach(None, cx);
         }
+
         self.shows.search = shows;
         cx.notify();
     }
@@ -110,25 +118,30 @@ impl RootView {
         if pane != Pane::Tracks {
             self.adding_songs_to = None;
         }
+
+        self.close_the_listening_view(cx);
         pointed::forget();
         self.attention.moved();
-        self.record = None;
+        self.close_the_record(cx);
         self.stop_typing(cx);
 
         let opens_the_queue = pane == Pane::Queue && self.pane != Pane::Queue;
 
         if self.pane != pane {
             self.change_the_orders(cx, |orders| orders.ordering = None);
+
             if let Some(shows) = SearchShows::in_place_of(pane) {
                 self.shows.search = shows;
             }
         }
+
         self.pane = pane;
         self.server
             .update(cx, |server, cx| server.shown(pane == Pane::Server, cx));
         self.library.update(cx, |library, cx| {
-            library.statistics_shown(pane == Pane::Statistics, cx);
+            library.panes_shown(pane == Pane::Statistics, pane == Pane::Albums, cx);
         });
+
         if opens_the_queue {
             self.queue.update(cx, |queue, _| queue.follow_afresh());
 
@@ -136,6 +149,7 @@ impl RootView {
 
             self.follow_the_playing_row(&player, cx);
         }
+
         self.landing_on = None;
         self.remember_current_tab(cx);
         cx.notify();
@@ -150,6 +164,7 @@ impl RootView {
     ) {
         match shift {
             Shift::Listing(_) => {}
+
             Shift::Queue => {
                 let drawn_at = self.player.read(cx).queued().revision;
 
@@ -157,6 +172,7 @@ impl RootView {
                     .update(cx, |browsing, _| browsing.queue_moved_at(drawn_at));
                 self.send_by_position(Command::Move { rows, to }, cx);
             }
+
             Shift::Playlist(playlist) => self.library.update(cx, |library, cx| {
                 let drawn = library.playlist_as_drawn();
 
@@ -188,6 +204,7 @@ impl RootView {
             (&CarriedOver::Queue { drawn_at }, Some(rows)) => {
                 self.move_queue_rows_at(drawn_at, rows, to, cx);
             }
+
             _ => self.shift_chosen(shift, chosen, to, cx),
         }
     }
@@ -223,13 +240,16 @@ impl RootView {
 
             library.gather_in_playlist(playlist, runs, to, drawn, cx);
         });
+
         if let Some(landed) = landed {
             self.set_reach(
                 Some(Reach::spanning(shift, landed.first(), landed.last())),
                 cx,
             );
         }
-        self.typing.landed_by_a_jump = None;
+
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         cx.notify();
     }
 
@@ -264,6 +284,7 @@ impl RootView {
         if moved {
             self.remember_current_settings_category(cx);
         }
+
         if moved || left_a_page {
             self.settings_pane
                 .read(cx)
@@ -271,6 +292,7 @@ impl RootView {
                 .scroll
                 .set_offset(Point::default());
         }
+
         self.disarm(cx);
         cx.notify();
     }

@@ -37,7 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -124,25 +124,28 @@ private fun Modifier.fadedTowardTheEnd(more: Boolean): Modifier =
         this
     } else {
         graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
+            .drawWithCache {
                 val fade = CHIPS_FADE_OVER.toPx().coerceAtMost(size.width)
-                if (fade == 0f) return@drawWithContent
-                val (from, to) =
-                    if (layoutDirection == LayoutDirection.Ltr) {
-                        size.width - fade to size.width
-                    } else {
-                        fade to 0f
+                val brush =
+                    if (fade == 0f) null
+                    else {
+                        val (from, to) =
+                            if (layoutDirection == LayoutDirection.Ltr) {
+                                size.width - fade to size.width
+                            } else {
+                                fade to 0f
+                            }
+                        Brush.horizontalGradient(
+                            0f to Color.Black,
+                            1f to Color.Transparent,
+                            startX = from,
+                            endX = to,
+                        )
                     }
-                drawRect(
-                    Brush.horizontalGradient(
-                        0f to Color.Black,
-                        1f to Color.Transparent,
-                        startX = from,
-                        endX = to,
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
+                onDrawWithContent {
+                    drawContent()
+                    if (brush != null) drawRect(brush, blendMode = BlendMode.DstIn)
+                }
             }
     }
 

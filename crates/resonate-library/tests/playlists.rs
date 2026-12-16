@@ -3,8 +3,6 @@ use std::{
     env, fs,
     num::NonZeroUsize,
     path::{Path, PathBuf},
-    process,
-    sync::atomic::{AtomicU64, Ordering},
     thread,
 };
 
@@ -34,20 +32,8 @@ struct Tree {
 
 impl Tree {
     fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-
-        let root = env::temp_dir().join(format!(
-            "resonate-playlists-{}-{}",
-            process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-
-        fs::create_dir_all(&root).expect("a writable temporary directory");
-
         Self {
-            root: root
-                .canonicalize()
-                .expect("the temporary directory has a canonical path"),
+            root: crate::support::fresh_folder_in(&env::temp_dir(), "resonate-playlists"),
         }
     }
 
@@ -57,6 +43,7 @@ impl Tree {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         fs::write(&path, bytes).expect("a writable temporary file");
         path
     }
@@ -101,6 +88,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -338,6 +326,7 @@ fn an_edit_near_the_top_of_a_long_playlist_holds_only_the_rows_it_crossed() -> R
 
         assert_eq!(library.playlist_cuts(id)?, *standing);
     }
+
     for standing in [&removed, &moved, &raised, &dropped] {
         library.redo()?;
 
@@ -711,6 +700,7 @@ fn a_sheet_naming_a_file_through_a_link_the_scan_followed_lands_on_the_catalog_r
 
     tree.write("root/home.wav", &wav(4_410));
     elsewhere.write("far.wav", &wav(4_410));
+
     if !link_to_directory(elsewhere.path(), &root.join("linked"))
         || !link_to_directory(&root, &tree.path().join("alias"))
     {

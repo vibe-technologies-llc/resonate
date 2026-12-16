@@ -34,16 +34,27 @@ class OrganiseSentencesTest {
                 "primary%3AMusic%2FDownloads%2F100%25%20Sure.flac"
 
         assertEquals(
-            "from Downloads / 100% Sure.flac",
+            "from ${Bidi.leftToRight("Downloads / 100% Sure.flac")}",
             OrganiseSentences.shown(English, uri, "primary:Music"),
         )
         assertEquals(
-            "from primary:Other/x.flac",
+            "from ${Bidi.leftToRight("primary:Other/x.flac")}",
             OrganiseSentences.shown(
                 English,
                 "tree/a/document/primary%3AOther%2Fx.flac",
                 "primary:Music",
             ),
         )
+    }
+
+    @Test
+    fun aMixedScriptSourceKeepsItsSeparatorsAndExtensionOutsideTheNames() {
+        val uri = "tree/a/document/Music%2Fשירים%2FAlbum%2F01%20-%20שיר.flac"
+        val folder = Bidi.leftToRight("שירים")
+        val stem = Bidi.leftToRight("01 - שיר")
+        val extension = Bidi.leftToRight("flac")
+        val path = Bidi.leftToRight("$folder / Album / $stem.$extension")
+
+        assertEquals("מתוך $path", OrganiseSentences.shown(Hebrew, uri, "Music"))
     }
 }

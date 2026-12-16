@@ -32,12 +32,17 @@ with tempfile.TemporaryDirectory(prefix="resonate-release-") as temporary:
         for entry in libraries:
             library = root / entry
             library.parent.mkdir(parents=True, exist_ok=True)
-            library.write_bytes(archive.read(entry))
+            data = archive.read(entry)
+            library.write_bytes(data)
+            if entry.endswith("/libresonate_mobile.so") and b"resonate.lab" in data:
+                raise SystemExit(f"{entry} carries lab scenes in a release APK")
             headers = subprocess.check_output([str(readelf), "-lW", str(library)], text=True)
             loads = [line.split() for line in headers.splitlines() if line.strip().startswith("LOAD ")]
             if not loads or any(int(parts[-1], 16) < 16384 for parts in loads):
                 raise SystemExit(f"{entry} is not aligned for 16 KB pages")
             print(f"{entry}: 16 KB page alignment passed")
+            if entry.endswith("/libresonate_mobile.so"):
+                print(f"{entry}: no lab scenes in release binary")
         dumps = []
         for entry in entries:
             if entry.startswith("classes") and entry.endswith(".dex"):
@@ -46,11 +51,17 @@ with tempfile.TemporaryDirectory(prefix="resonate-release-") as temporary:
                 dumps.append(subprocess.check_output([str(build_tools / f"dexdump{executable}"), str(dex)], text=True))
 
 classes = {}
+lab_classes = []
 for dump in dumps:
     for block in dump.split("\nClass #")[1:]:
         descriptor = next((line.split(":", 1)[1].strip().strip("'") for line in block.splitlines() if "Class descriptor" in line), None)
+        if descriptor is not None and descriptor.startswith("Lorg/resonate/android/lab/"):
+            lab_classes.append(descriptor)
         if descriptor in kept_classes:
             classes[descriptor] = block
+if lab_classes:
+    raise SystemExit(f"the release APK carries debug lab classes: {', '.join(lab_classes)}")
+print("org.resonate.android.lab: absent from release DEX")
 for descriptor, field in kept_classes.items():
     block = classes.get(descriptor)
     if block is None:

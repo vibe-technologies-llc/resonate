@@ -12,14 +12,14 @@ use resonate_core::{
 use crate::{
     Notice, RemoteKey, RemoteRowShown, RemoteShown, RemoteZoneShown, ResonateApp, Setting,
     SyncShown, SyncStanding, SyncedDevice, SyncedPlatform, Synchronised,
-    app::{CONTROL_CONTEXT, RAIL_CONTEXT, RailBack, RailOn},
+    app::{CONTROL_CONTEXT, RAIL_CONTEXT, RailBack, RailLeft, RailOn, RailRight},
     clipboard,
     icons::{self, Icon},
     theme,
     views::{
         focus,
         hint::Names,
-        kit::{self, EndsInAnEllipsis, Found, Press, Tone},
+        kit::{self, EndsInAnEllipsis, Found, Press, Reading as _, Tone},
         root::RootView,
         settings::{Armed, Rows, SettingsPane, note, switch_row},
         spoken::{self, Reading, Spoken},
@@ -127,6 +127,7 @@ fn on_their_way(downloading: usize, waiting: usize) -> Option<String> {
     if downloading > 0 {
         parts.push(words::settings_sync::downloading_count(downloading));
     }
+
     if waiting > 0 {
         parts.push(words::settings_sync::waiting_count(waiting));
     }
@@ -242,8 +243,10 @@ pub(crate) fn scanned(link: &str) -> Div {
                     let drawn = module * across;
                     let left = f32::from(bounds.origin.x) + (wide - drawn) / 2.0;
                     let top = f32::from(bounds.origin.y) + (tall - drawn) / 2.0;
+
                     for row in 0..*width {
                         let mut column = 0;
+
                         while column < *width {
                             if !dark[row * width + column] {
                                 column += 1;
@@ -255,6 +258,7 @@ pub(crate) fn scanned(link: &str) -> Div {
                             while column < *width && dark[row * width + column] {
                                 column += 1;
                             }
+
                             window.paint_quad(fill(
                                 Bounds::new(
                                     point(
@@ -287,7 +291,7 @@ fn device_mark(platform: SyncedPlatform, online: bool) -> Div {
         theme::faint()
     };
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -322,12 +326,12 @@ impl RootView {
         let colour = said.mood.colour();
 
         let mut standing = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .justify_center()
@@ -423,7 +427,7 @@ impl RootView {
                         div()
                             .text_size(px(theme::text_sm()))
                             .text_color(rgb(theme::muted()))
-                            .child(words::settings_sync::click_to_show()),
+                            .child(kit::paragraph(words::settings_sync::click_to_show())),
                     )
                     .on_click(cx.listener(|this, _, _, cx| this.show_the_pairing(true, cx)))
             };
@@ -451,7 +455,7 @@ impl RootView {
                 )
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_wrap()
                         .items_center()
                         .gap_2()
@@ -503,7 +507,7 @@ impl RootView {
             body = body
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_6()
                         .py_1()
@@ -559,9 +563,11 @@ impl RootView {
         for device in &devices {
             body = body.child(self.device_row(device, cx));
         }
+
         if devices.iter().all(|device| device.this) {
             body = body.child(note(words::settings_sync::no_other_device()));
         }
+
         if let Some((id, name)) = self.settings_pane.read(cx).remotely.driving.clone() {
             let listed = devices.iter().any(|device| device.id == id);
 
@@ -585,6 +591,7 @@ impl RootView {
             if let Some(syncing) = syncing.as_ref() {
                 syncing.unwatch(&held);
             }
+
             cx.notify();
         }
     }
@@ -604,11 +611,13 @@ impl RootView {
             if let Some(syncing) = syncing.as_ref() {
                 syncing.unwatch(&held);
             }
+
             if held == id {
                 cx.notify();
                 return;
             }
         }
+
         if syncing.is_none() {
             self.report(
                 Notice::Trouble(words::settings_sync::not_syncing().to_owned()),
@@ -616,6 +625,7 @@ impl RootView {
             );
             return;
         }
+
         self.settings_pane.update(cx, |pane, _| {
             pane.remotely.driving = Some((id.to_owned(), name.to_owned()));
             pane.remotely.driving_rows = DRIVEN_ROWS_AT_FIRST;
@@ -666,17 +676,21 @@ impl RootView {
         match shown {
             RemoteShown::Waiting => panel.child(note(words::settings_sync::driving_waits())),
             RemoteShown::Refused => panel.child(note(words::settings_sync::driving_refused())),
+
             RemoteShown::Zones(zones) if zones.is_empty() => {
                 panel.child(note(words::settings_sync::driving_waits()))
             }
+
             RemoteShown::Zones(zones) => {
                 for zone in zones {
                     panel = panel.child(self.driven_zone(id, &zone, Press::Takes, cx));
                 }
                 panel
             }
+
             RemoteShown::Expired(zones) => {
                 panel = panel.child(note(words::settings_sync::driving_expired(name)));
+
                 for zone in zones {
                     panel = panel.child(self.driven_zone(id, &zone, Press::Greyed, cx));
                 }
@@ -749,7 +763,7 @@ impl RootView {
                 RemoteKey::Volume(louder),
             ),
         ];
-        let mut transport = div().flex().items_center().gap_1();
+        let mut transport = div().flex_in_reading_order().items_center().gap_1();
 
         for (which, icon, saying, key) in keys {
             let control = format!("sync-drive-{which}-{}", zone.zone);
@@ -770,7 +784,7 @@ impl RootView {
         }
 
         let heading = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .child(
@@ -862,12 +876,30 @@ impl RootView {
                     KeyContext::parse(&format!("{CONTROL_CONTEXT} {RAIL_CONTEXT}"))
                         .unwrap_or_default(),
                 )
-                .on_action(cx.listener(move |this, _: &RailOn, _, cx| {
+                .on_action(cx.listener({
+                    let forward = forward.clone();
+
+                    move |this, _: &RailOn, _, cx| {
+                        let to = stepped_on(position, length);
+
+                        this.press_on_the_device(&forward, at, RemoteKey::Seek(to), None, cx);
+                    }
+                }))
+                .on_action(cx.listener(move |this, _: &RailRight, _, cx| {
                     let to = stepped_on(position, length);
 
                     this.press_on_the_device(&forward, at, RemoteKey::Seek(to), None, cx);
                 }))
-                .on_action(cx.listener(move |this, _: &RailBack, _, cx| {
+                .on_action(cx.listener({
+                    let back = back.clone();
+
+                    move |this, _: &RailBack, _, cx| {
+                        let to = position.saturating_sub(DRIVEN_SEEK_STEP);
+
+                        this.press_on_the_device(&back, at, RemoteKey::Seek(to), None, cx);
+                    }
+                }))
+                .on_action(cx.listener(move |this, _: &RailLeft, _, cx| {
                     let to = position.saturating_sub(DRIVEN_SEEK_STEP);
 
                     this.press_on_the_device(&back, at, RemoteKey::Seek(to), None, cx);
@@ -932,6 +964,7 @@ impl RootView {
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                         cx.stop_propagation();
                         window.prevent_default();
+
                         if let Some(fraction) = rail.fraction_at(event.position) {
                             let to = length.mul_f32(fraction);
 
@@ -978,6 +1011,7 @@ impl RootView {
                 Press::Greyed => greyed_driven_row(zone, row, song),
             });
         }
+
         if more > 0 {
             let control = format!("sync-drive-more-{}", zone.zone);
 
@@ -1024,7 +1058,7 @@ impl RootView {
             .found_as(&named)
             .named_as(Role::Button, &saying, words::settings_sync::jump_hint())
             .names(words::settings_sync::jump_hint())
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .px_2()
@@ -1033,18 +1067,19 @@ impl RootView {
             .cursor_pointer()
             .hover(|row| row.bg(rgb(theme::hover())))
             .child(driven_song(song, playing));
-        let mut line = div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .child(self.in_the_ring_at(
-                jump,
-                pressed,
-                move |this, _, cx| {
-                    this.press_on_the_device(&device, at, RemoteKey::Jump(row), drawn, cx);
-                },
-                cx,
-            ));
+        let mut line =
+            div()
+                .flex_in_reading_order()
+                .items_center()
+                .gap_1()
+                .child(self.in_the_ring_at(
+                    jump,
+                    pressed,
+                    move |this, _, cx| {
+                        this.press_on_the_device(&device, at, RemoteKey::Jump(row), drawn, cx);
+                    },
+                    cx,
+                ));
         let moves = [
             (
                 "up",
@@ -1143,7 +1178,7 @@ impl RootView {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(div().flex().child(routes))
+                .child(div().flex_in_reading_order().child(routes))
                 .child(note(chosen.meaning())),
         );
 
@@ -1266,7 +1301,7 @@ impl RootView {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(div().flex().child(choices))
+                    .child(div().flex_in_reading_order().child(choices))
                     .child(note(chosen.meaning())),
             ))
             .note(remote_trust_told())
@@ -1364,7 +1399,7 @@ impl RootView {
             |platform| format!("{platform} · {state}"),
         );
         let row = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .child(device_mark(device.platform, device.online))
@@ -1520,6 +1555,7 @@ impl RootView {
                 cx,
             );
         }
+
         cx.notify();
     }
 
@@ -1623,9 +1659,11 @@ impl RootView {
             &Setting::SharedName(typed.clone()),
             cx,
         );
+
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.named(&typed);
         }
+
         window.focus(&self.focus, cx);
     }
 
@@ -1682,6 +1720,7 @@ impl RootView {
             );
             return;
         }
+
         self.settings_fields
             .read(cx)
             .sync_code
@@ -1708,6 +1747,7 @@ impl RootView {
         if !focused {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -1758,7 +1798,7 @@ fn song_billed(song: &RemoteRowShown) -> String {
 
 fn driven_song(song: &RemoteRowShown, playing: bool) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .items_center()
@@ -1784,9 +1824,9 @@ fn driven_song(song: &RemoteRowShown, playing: bool) -> Div {
 }
 
 fn greyed_driven_row(zone: &RemoteZoneShown, row: usize, song: &RemoteRowShown) -> Div {
-    div().flex().items_center().gap_1().child(
+    div().flex_in_reading_order().items_center().gap_1().child(
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .px_2()
@@ -1826,7 +1866,11 @@ mod tests {
     use resonate_library::Library;
 
     use super::*;
-    use crate::{Continuing, HandedOff, Syncing, driven::Driven};
+    use crate::{
+        Continuing, HandedOff, Syncing,
+        driven::Driven,
+        views::remote::{READ_EVERY, RemoteSong},
+    };
 
     type Pressed = (String, u32, RemoteKey, Option<u64>);
 
@@ -1936,9 +1980,11 @@ mod tests {
             let mut zone = a_zone();
 
             zone.sounding = !self.paused.load(Ordering::Relaxed);
+
             if device == "phone" {
                 zone.zone = 7;
             }
+
             if self.expired.load(Ordering::Relaxed) {
                 return RemoteShown::Expired(vec![zone]);
             }
@@ -1953,6 +1999,7 @@ mod tests {
             self.pressed
                 .lock()
                 .push((device.to_owned(), zone, key, drawn));
+
             if key == RemoteKey::Toggle {
                 self.paused.fetch_xor(true, Ordering::Relaxed);
             }
@@ -1977,6 +2024,10 @@ mod tests {
 
     fn in_memory() -> Library {
         Library::open_in_memory().expect("a catalog")
+    }
+
+    fn gone_quiet(songs: &[RemoteSong]) -> bool {
+        !songs.is_empty() && songs.iter().all(RemoteSong::is_quiet)
     }
 
     #[gpui::test]
@@ -2040,7 +2091,18 @@ mod tests {
         assert!(driven.cx.debug_bounds("remote-phone-7-toggle").is_none());
 
         stage.away.store(true, Ordering::Relaxed);
-        driven.until(|root, cx| root.settings_pane.read(cx).remotely.songs.is_empty());
+        driven.until_ticking(READ_EVERY, |root, cx| {
+            gone_quiet(&root.settings_pane.read(cx).remotely.songs)
+        });
+        driven.click("remote-desk-1-toggle");
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("remote-desk-1-toggle").is_some());
+        assert_eq!(stage.pressed.lock().len(), 3);
+
+        driven.until_ticking(READ_EVERY, |root, cx| {
+            root.settings_pane.read(cx).remotely.songs.is_empty()
+        });
 
         assert!(
             stage
@@ -2099,9 +2161,10 @@ mod tests {
 
         driven.click("sync-drive-desk");
         driven.until_drawn("sync-drive-seek-1");
+        driven.until(|root, cx| !root.settings_pane.read(cx).remotely.songs.is_empty());
         stage.expired.store(true, Ordering::Relaxed);
         driven.until_ticking(DRIVEN_REDRAWN_EVERY, |root, cx| {
-            root.settings_pane.read(cx).remotely.songs.is_empty()
+            gone_quiet(&root.settings_pane.read(cx).remotely.songs)
         });
         driven.click("sync-drive-toggle-1");
         driven.click("sync-drive-next-1");
@@ -2142,6 +2205,7 @@ mod tests {
         }));
 
         driven.click("tab-albums");
+
         for _ in 0..3 {
             driven.cx.executor().advance_clock(DRIVEN_REDRAWN_EVERY);
             driven.settle();

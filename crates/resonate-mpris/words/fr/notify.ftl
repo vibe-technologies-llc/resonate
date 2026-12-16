@@ -1,3 +1,3 @@
 previous = Précédent
-play-pause = Jouer/Pause
+play-pause = Lecture/Pause
 next = Suivant

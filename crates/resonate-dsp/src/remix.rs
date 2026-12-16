@@ -27,6 +27,22 @@ impl Remix {
         }
     }
 
+    pub fn through(input: ChannelLayout, folded: ChannelLayout, output: ChannelLayout) -> Self {
+        let rows = composed(
+            &matrix(input, folded),
+            &matrix(folded, output),
+            input,
+            folded,
+        );
+        let transparent = is_identity(&rows, input, output);
+        Self {
+            input,
+            output,
+            rows,
+            transparent,
+        }
+    }
+
     pub const fn input(&self) -> ChannelLayout {
         self.input
     }
@@ -82,6 +98,7 @@ impl Processor for Remix {
             let taken = input
                 .get(frame * inputs..frame * inputs + inputs)
                 .unwrap_or_default();
+
             for channel in 0..outputs {
                 let row = self
                     .rows
@@ -92,6 +109,7 @@ impl Processor for Remix {
                     .zip(taken)
                     .map(|(gain, sample)| gain * sample)
                     .sum();
+
                 if let Some(slot) = output.get_mut(frame * outputs + channel) {
                     *slot = mixed;
                 }
@@ -130,6 +148,27 @@ fn matrix(input: ChannelLayout, output: ChannelLayout) -> Vec<f64> {
         }
     }
     within_full_scale(rows, inputs)
+}
+
+fn composed(first: &[f64], then: &[f64], input: ChannelLayout, folded: ChannelLayout) -> Vec<f64> {
+    let inputs = input.count().get() as usize;
+    let between = folded.count().get() as usize;
+
+    then.chunks(between)
+        .flat_map(|row| {
+            (0..inputs).map(move |column| {
+                row.iter()
+                    .enumerate()
+                    .map(|(middle, gain)| {
+                        gain * first
+                            .get(middle * inputs + column)
+                            .copied()
+                            .unwrap_or_default()
+                    })
+                    .sum::<f64>()
+            })
+        })
+        .collect()
 }
 
 fn in_turn(inputs: usize, outputs: usize) -> Vec<f64> {
@@ -199,6 +238,7 @@ fn folded_into(source: ChannelPosition, targets: &[ChannelPosition]) -> Vec<Chan
 fn within_full_scale(mut rows: Vec<f64>, inputs: usize) -> Vec<f64> {
     for row in rows.chunks_mut(inputs) {
         let carried: f64 = row.iter().map(|gain| gain.abs()).sum();
+
         if carried > FULL_SCALE {
             for gain in row.iter_mut() {
                 *gain /= carried;
@@ -329,6 +369,7 @@ mod tests {
         }
 
         assert_eq!(seven.gain(3, 3), Some(0.0), "a 7.0 fed the LFE");
+
         for (into, from) in [(4, 3), (5, 4), (6, 5), (7, 6)] {
             assert_eq!(
                 seven.gain(into, from),
@@ -386,6 +427,83 @@ mod tests {
     }
 
     #[test]
+    fn surround_folded_to_stereo_on_a_six_channel_sink_plays_the_pair_and_leaves_the_rest_silent() {
+        let folded = Remix::through(
+            ChannelLayout::Surround51,
+            ChannelLayout::Stereo,
+            ChannelLayout::Surround51,
+        );
+        let direct = Remix::new(ChannelLayout::Surround51, ChannelLayout::Stereo);
+
+        assert!(!folded.is_transparent());
+
+        for into in 0..2 {
+            for from in 0..6 {
+                assert_eq!(folded.gain(into, from), direct.gain(into, from));
+            }
+        }
+
+        for into in 2..6 {
+            for from in 0..6 {
+                assert_eq!(folded.gain(into, from), Some(0.0), "channel {into} was fed");
+            }
+        }
+    }
+
+    #[test]
+    fn a_fold_through_the_layout_it_ends_in_is_the_plain_matrix() {
+        let through = Remix::through(
+            ChannelLayout::Surround71,
+            ChannelLayout::Stereo,
+            ChannelLayout::Stereo,
+        );
+        let direct = Remix::new(ChannelLayout::Surround71, ChannelLayout::Stereo);
+
+        for into in 0..2 {
+            for from in 0..8 {
+                let (one, other) = (
+                    through.gain(into, from).unwrap_or_default(),
+                    direct.gain(into, from).unwrap_or_default(),
+                );
+
+                assert!(
+                    close(one, other),
+                    "{into} from {from}: {one} against {other}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_fold_through_a_narrower_layout_can_clip_a_full_scale_source() {
+        for input in [ChannelLayout::Surround51, ChannelLayout::Surround71] {
+            for folded in [ChannelLayout::Mono, ChannelLayout::Stereo] {
+                for output in [
+                    ChannelLayout::Stereo,
+                    ChannelLayout::Surround51,
+                    ChannelLayout::Surround71,
+                ] {
+                    let mut stage = Remix::through(input, folded, output);
+                    let frame = vec![1.0; input.count().get() as usize];
+                    let mut produced = vec![0.0; output.count().get() as usize];
+
+                    stage
+                        .prepare(spec(input), 1)
+                        .expect("the stage takes its input");
+                    stage.process(&frame, &mut produced);
+
+                    for sample in produced {
+                        assert!(
+                            sample <= FULL_SCALE + 1e-6,
+                            "{input} through {folded} into {output} reached {sample}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_low_frequency_channel_is_dropped_rather_than_folded() {
         let stage = Remix::new(ChannelLayout::Surround51, ChannelLayout::Stereo);
 
@@ -410,6 +528,7 @@ mod tests {
                 ChannelLayout::Surround51,
             ] {
                 let frame = vec![1.0; input.count().get() as usize];
+
                 for sample in run(input, output, &frame) {
                     assert!(
                         sample <= FULL_SCALE + 1e-6,
@@ -436,6 +555,7 @@ mod tests {
         let spread = run(ChannelLayout::Mono, ChannelLayout::Stereo, &[1.0]);
 
         assert_eq!(spread.len(), 2);
+
         for sample in spread {
             assert!(close(sample, MINUS_3_DB), "got {sample}");
         }
@@ -451,6 +571,7 @@ mod tests {
 
         assert_eq!(spread.first().copied(), Some(1.0));
         assert_eq!(spread.get(1).copied(), Some(-1.0));
+
         for silent in spread.get(2..).unwrap_or_default() {
             assert_eq!(*silent, 0.0);
         }

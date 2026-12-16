@@ -39,6 +39,7 @@ final class RoomCorrectionState {
     }
 
     func restore(_ native: MobilePlayer) {
+        if let worn = library.roomWorn { on = worn }
         let on = on
         let heldAngle = UInt8(clamping: angle)
         let heldElevation = Int16(clamping: elevation)
@@ -53,6 +54,21 @@ final class RoomCorrectionState {
                     let applied = try await Work.aside { try native.applyRoomCorrection(on: true) }
                     if applied == nil { gone() }
                 }
+            } catch {
+                library.report(error)
+            }
+        }
+    }
+
+    func wear(_ worn: Bool?) {
+        let wanted = worn ?? settings.bool(forKey: Self.onKey)
+        guard wanted != on else { return }
+        queue { [self] in
+            do {
+                let native = try await library.player()
+                let applied = try await Work.aside { try native.applyRoomCorrection(on: wanted) }
+                kept = applied ?? kept
+                on = wanted && applied != nil
             } catch {
                 library.report(error)
             }
@@ -196,7 +212,13 @@ final class RoomCorrectionState {
             let native = try await library.player()
             let applied = try await Work.aside { try native.applyRoomCorrection(on: wanted) }
             kept = applied ?? kept
-            remember(on: wanted && applied != nil)
+            let route = library.route
+            let applies = wanted && applied != nil
+            if try await Work.aside({ try Library.roomKeptInSetup(applies, by: native, on: route) }) {
+                on = applies
+            } else {
+                remember(on: applies)
+            }
             if wanted, applied == nil { gone() }
         } catch {
             library.report(error)

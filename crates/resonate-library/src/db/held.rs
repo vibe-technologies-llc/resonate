@@ -13,8 +13,8 @@ use super::{
 };
 use crate::{
     ALBUMS_FOUND_ELSEWHERE_AT_MOST, ARTISTS_FOUND_ELSEWHERE_AT_MOST, AlbumFound, AlbumMatch,
-    ArtistDetail, ArtistFound, ArtistRelease, Error, Found, Genre, MissingTrack, RecordingMatch,
-    Reference, Result, Search, StoreOp, Sung, TrackQuery, elsewhere, enrich, store,
+    ArtistDetail, ArtistFound, ArtistMatch, ArtistRelease, Error, Found, Genre, MissingTrack,
+    RecordingMatch, Reference, Result, Search, StoreOp, Sung, TrackQuery, elsewhere, enrich, store,
 };
 
 impl Library {
@@ -103,6 +103,7 @@ impl Library {
                     )?);
                 }
             }
+
             sql.push_str(UNHELD_MATCHING_IN_ORDER);
             binds.push(Value::Integer(limit(at_most)));
             rows(connection, &sql, binds, |row| {
@@ -140,12 +141,13 @@ impl Library {
 
     pub fn unheld_artists_among(
         &self,
-        matches: &[RecordingMatch],
+        named: &[ArtistMatch],
+        credited: &[RecordingMatch],
         text: &str,
     ) -> Result<Vec<ArtistFound>> {
         let mut unheld = Vec::new();
 
-        for named in elsewhere::artists_named_by(matches, text) {
+        for named in elsewhere::artists_named_by(named, credited, text) {
             if unheld.len() == ARTISTS_FOUND_ELSEWHERE_AT_MOST {
                 break;
             }
@@ -161,6 +163,7 @@ impl Library {
                     )
                     .map_err(|source| Error::store(StoreOp::Query, source))
             })?;
+
             if !held {
                 unheld.push(named);
             }
@@ -199,6 +202,7 @@ impl Library {
                     )
                     .map_err(|source| Error::store(StoreOp::Query, source))
             })?;
+
             if !held {
                 unheld.push(named);
             }

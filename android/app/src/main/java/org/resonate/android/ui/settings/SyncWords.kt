@@ -1,6 +1,7 @@
 package org.resonate.android.ui.settings
 
 import java.util.Locale
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.MusicbrainzCopy
@@ -11,6 +12,7 @@ import org.resonate.android.nativecore.SyncStatus
 import org.resonate.android.nativecore.SyncTransfer
 import org.resonate.android.nativecore.SyncTransferState
 import org.resonate.android.nativecore.SyncedDevice
+import org.resonate.android.ui.gigabytesReading
 
 private fun SyncStatus?.others(): List<SyncedDevice> = this?.devices.orEmpty().filter { !it.thisDevice }
 
@@ -108,12 +110,14 @@ fun transferLine(words: Words, transfer: SyncTransfer): String =
                         words.string(
                             R.string.sync_transfer_megabytes,
                             megabytes(minOf(transfer.received, transfer.size)),
-                            megabytes(transfer.size),
+                            Bidi.leftToRight(
+                                words.string(R.string.unit_megabytes, megabytes(transfer.size))
+                            ),
                         )
                     else null
             },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun transfersHeader(words: Words, downloading: UInt, waiting: UInt): String =
     listOfNotNull(
@@ -125,7 +129,7 @@ fun transfersHeader(words: Words, downloading: UInt, waiting: UInt): String =
                 .plural(R.plurals.sync_transfers_waiting, waiting.toInt(), waiting.toInt())
                 .takeIf { waiting > 0u },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun transferProgress(transfer: SyncTransfer): Float? =
     if (transfer.size == 0uL) null
@@ -138,6 +142,13 @@ fun codeLines(code: String, groupsPerLine: Int = 3): String =
     code.split('-').chunked(groupsPerLine).joinToString("-\n") { it.joinToString("-") }
 
 private const val BYTES_A_GIGABYTE = 1_000_000_000.0
+private const val MUSICBRAINZ_COPY_NEEDS_GIGABYTES = "12"
+
+fun musicbrainzCopyNoRoom(words: Words): String =
+    words.string(
+        R.string.sync_musicbrainz_copy_no_room,
+        gigabytesReading(words, MUSICBRAINZ_COPY_NEEDS_GIGABYTES),
+    )
 
 fun gigabytes(bytes: ULong): String = String.format(Locale.ROOT, "%.1f", bytes.toDouble() / BYTES_A_GIGABYTE)
 
@@ -175,9 +186,9 @@ fun musicbrainzCopyLine(words: Words, copy: MusicbrainzCopy?, keeping: Boolean):
             words.string(
                 R.string.sync_musicbrainz_copy_receiving,
                 gigabytes(copy?.received ?: 0uL),
-                gigabytes(copy?.of ?: 0uL),
+                gigabytesReading(words, gigabytes(copy?.of ?: 0uL)),
             )
-        MusicbrainzCopyState.NO_ROOM -> words.string(R.string.sync_musicbrainz_copy_no_room)
+        MusicbrainzCopyState.NO_ROOM -> musicbrainzCopyNoRoom(words)
         MusicbrainzCopyState.WAITING -> words.string(R.string.sync_musicbrainz_copy_waiting)
         MusicbrainzCopyState.NO_DEVICE -> words.string(R.string.sync_musicbrainz_copy_none_held)
         MusicbrainzCopyState.LOOKING -> words.string(R.string.sync_musicbrainz_copy_looking)
@@ -186,7 +197,7 @@ fun musicbrainzCopyLine(words: Words, copy: MusicbrainzCopy?, keeping: Boolean):
 }
 
 private fun heldLine(words: Words, copy: MusicbrainzCopy?, dump: String): String {
-    val size = gigabytes(copy?.bytes ?: 0uL)
+    val size = gigabytesReading(words, gigabytes(copy?.bytes ?: 0uL))
     val packet = copy?.amendedTo
     return if (packet == null) words.string(R.string.sync_musicbrainz_copy_held, dump, size)
     else words.string(R.string.sync_musicbrainz_copy_followed, dump, size, packet.toString())

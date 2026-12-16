@@ -58,6 +58,7 @@ impl OneAtATime {
                 return None;
             }
         }
+
         *taken = true;
         Some(Turn(Arc::clone(self)))
     }
@@ -119,10 +120,12 @@ impl Account {
             if let Some(checked) = looked.checked.filter(|checked| checked.still_stands()) {
                 return Standing::Known(checked.premium);
             }
+
             if !looked.looking {
                 looked.looking = true;
                 return Standing::Ours(Looking(Arc::clone(self)));
             }
+
             self.done.wait(&mut looked);
         }
     }
@@ -242,6 +245,7 @@ impl YtMusic {
             for row in self.songs(words)? {
                 row.weigh(identity, &mut choosing);
             }
+
             if choosing.holds_a_taken_listing() {
                 break;
             }
@@ -262,6 +266,7 @@ impl YtMusic {
                 );
                 Ok(Some(row))
             }
+
             None => {
                 tracing::debug!(
                     title = identity.title,
@@ -296,6 +301,7 @@ impl YtMusic {
         if tier.is_premium() || !self.tool.holds_cookies() {
             return Ok(());
         }
+
         if !self.account_still_premium()? {
             return Err(Error::Unwelcome {
                 provider: self.source.clone(),
@@ -303,6 +309,7 @@ impl YtMusic {
                 code: THE_SUBSCRIPTION_LAPSED,
             });
         }
+
         tracing::warn!(
             video = video.as_str(),
             ?tier,

@@ -1,5 +1,6 @@
 mod alternatives;
 mod answers;
+mod arriving;
 mod batched;
 mod chosen;
 mod copies;
@@ -40,6 +41,7 @@ mod m3u;
 mod meant;
 mod model;
 mod moves;
+mod new_releases;
 mod numerals;
 mod offered;
 mod organise;
@@ -86,6 +88,7 @@ mod take_in;
 mod traded;
 #[cfg(unix)]
 mod trash;
+mod tuning;
 mod undo;
 mod unreplacing;
 mod vaulted;
@@ -131,11 +134,13 @@ pub use explore::{
 };
 
 pub use crate::{
+    arriving::{ARRIVING, Arrived, HEARD_IF_ARRIVING_WITHIN},
     chosen::{Chosen, ChosenVersion, Played, Variants},
     copies::{Copies, IdenticalCopy},
+    credits::KnownArtists,
     db::{
-        CatalogStamp, HiddenTracks, Library, ReaderShare, SizedAfter, SizedFile, Turn,
-        WrittenElsewhere,
+        Bookmark, BookmarkId, CatalogStamp, HiddenTracks, Library, ReaderShare, SizedAfter,
+        SizedFile, SyncedBookmark, Turn, WrittenElsewhere,
     },
     deleted::{Deleted, Removal, Trashes},
     elsewhere::{
@@ -148,9 +153,9 @@ pub use crate::{
         Breadth, Certainty, EnrichOptions, EnrichProgress, EnrichStats, EnrichSummary, Fit,
         Fruitless, Identified, Pace, RECOGNITIONS_REFUSED_BEFORE_GIVING_UP, REFRESH_AFTER,
         REFRESH_SPREAD, REFUSALS_THAT_END_A_PASS, REFUSED_AGAIN_AFTER, RETRY_AFTER, Sought,
-        Stopped, WAITS, Waits, agreement, best_recording, best_release, closest_release,
-        group_asked, needs_its_releases_told, recording_asked, release_asked, the_strict_recording,
-        top_group, top_release, worth_keeping,
+        Stopped, VARIOUS_ARTISTS, WAITS, Waits, agreement, best_recording, best_release,
+        closest_release, group_asked, needs_its_releases_told, recording_asked, release_asked,
+        the_strict_recording, top_group, top_release, worth_keeping,
     },
     enriched::{COVERS_ASKED_AGAIN_AFTER, PORTRAITS_ASKED_AGAIN_AFTER, due_again, due_parameters},
     error::{
@@ -186,11 +191,17 @@ pub use crate::{
     listen_lines::{ListenFault, heard_in_lines, line_of},
     meant::{ByArtist, Meant},
     model::{
-        Album, AlbumToAsk, Artist, ArtistDetail, ArtistToAsk, ArtistTotals, AsDrawn, Compacted,
-        Counted, CoverSource, Cut, Exported, Favoured, HeldMedium, HeldReleaseTrack, Imported,
-        KeptCorrection, KeptIndex, KeptLyrics, Listen, Measured, Missing, MissingTrack,
-        NamedPlaylist, Playing, Playlist, PlaylistEntry, PlaylistFormat, PortraitWanted, Pruned,
-        ReleaseDetail, Released, Track, TrackToAsk, Unfinished, UnheldRelease, VaultObject, Want,
+        Album, AlbumToAsk, Artist, ArtistDetail, ArtistToAsk, ArtistTopTrack, ArtistTotals,
+        AsDrawn, Compacted, Counted, CoverSource, Cut, Exported, Favoured, HeldMedium,
+        HeldReleaseTrack, Imported, KeptCorrection, KeptIndex, KeptLyrics, Listen, Measured,
+        Missing, MissingTrack, NamedPlaylist, Playing, Playlist, PlaylistEntry, PlaylistFormat,
+        PortraitWanted, Pruned, ReleaseDetail, Released, Track, TrackToAsk, Unfinished,
+        UnheldRelease, VaultObject, Want,
+    },
+    new_releases::{
+        A_LATE_ENTRY_STAYS_NEW_FOR, NEW_RELEASES_ASKED_AGAIN_AFTER, NEW_RELEASES_LISTED_AT_MOST,
+        NewFrom, NewRelease, NewReleasesHandle, NewReleasesOptions, NewReleasesProgress,
+        NewReleasesStats, NewReleasesSummary, is_new, new_since, released_on,
     },
     organise::{
         Companion, DEFAULT_LAYOUT, Field, Layout, Move, Named, Naming, OrganiseOptions,
@@ -204,8 +215,8 @@ pub use crate::{
     played_in_place::PlayedInPlace,
     playlist::{Filled, MOST_PLAYLIST_NAME_CHARS, Mirrored, cuts_listed_in},
     query::{
-        AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, Direction, Kept, PlaylistOrder, RowOrder,
-        SavedQuery, SearchResults, SortOrder, TrackQuery,
+        AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, Direction, Kept, LaterOrder,
+        PlaylistOrder, RowOrder, SavedQuery, SearchResults, SortOrder, TrackQuery,
     },
     recompress::{
         Ceiling, KeptOriginal, RecompressStage, Recompressed, Shrunk, SoundShape, recompress_into,
@@ -240,8 +251,8 @@ pub use crate::{
         TokenHeld, refused_for_good, told_chunk,
     },
     search::{
-        Asked, Clause, ClockUnit, Column, Compare, Condition, Grain, Lit, Reach, Search, Shape,
-        Term, Word, codec_named,
+        Asked, Clause, ClockUnit, Column, Compare, Condition, Grain, KeySpelling, Lit, Reach,
+        Search, Shape, Term, Word, codec_named,
     },
     services::{
         HostedServices, Hosting, JellyfinLogin, JellyfinSession, Key, Reachable, ServiceAccount,
@@ -265,9 +276,10 @@ pub use crate::{
         weighed_again,
     },
     suggest::{
-        ARTISTS_OF_LATE_AT_MOST, ArtistHeard, Candidate, Filing, HALF_A_YEAR,
-        Kind as SuggestionKind, Kinship, OF_LATE, PICTURED_BY_AT_MOST, Reason, Suggestion, Weighed,
-        artists_as_heard, artists_heard_lately, genres_ranked_by, lists_to_offer, worth_offering,
+        ARTISTS_OF_LATE_AT_MOST, ArtistHeard, Candidate, FeltSong, Filing, HALF_A_YEAR,
+        Kind as SuggestionKind, Kinship, OF_LATE, PICTURED_BY_AT_MOST, Reason,
+        SONGS_FELT_OF_LATE_AT_MOST, Suggestion, Weighed, artists_as_heard, artists_heard_lately,
+        genres_ranked_by, lists_to_offer, worth_offering,
     },
     sung::{BETTERED_AFTER, LyricsAhead, MISSED_AGAIN_AFTER},
     supply::{
@@ -286,6 +298,7 @@ pub use crate::{
         BroughtIn, HeardElsewhere, HeardOnce, HeardPage, History, HistoryFrom, HistoryRead,
         SAME_LISTEN_WITHIN,
     },
+    tuning::{HeardFigures, KeyStep, Tuning},
     undo::{Edit, Maker, Undoable},
     versions::{Quality, SongHeard, TheSong, VersionSought, better_held, rated_held, rating_of},
     walk::{

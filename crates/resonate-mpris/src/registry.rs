@@ -117,11 +117,13 @@ pub(crate) fn listed(folder: &Path) -> io::Result<Vec<String>> {
         }
         match writer_of(&path, NO_STAMP) {
             Writer::Living => living.push(name.to_owned()),
+
             Writer::Gone => {
                 let _ = fs::remove_file(&path);
             }
         }
     }
+
     living.sort_unstable();
 
     Ok(living)

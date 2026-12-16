@@ -34,6 +34,7 @@ fn counted(read: resonate_eq::Result<Option<Profile>>) -> (String, String) {
                 format!("{}", profile.preamp()),
             )
         }
+
         Err(error) => {
             tracing::warn!(%error, "a kept curve could not be read for the list");
             (
@@ -61,30 +62,39 @@ fn performed(cli: &Cli, config: &Config, wanted: &EqArgs, settings: &Path) -> Re
 
         return find(config, text, measurer_of(config, wanted, sink.as_ref()));
     }
+
     if wanted.suggest {
         return suggested(cli, config, wanted);
     }
+
     if wanted.list {
         return list(&store, config);
     }
+
     if let Some(name) = wanted.forget.as_deref() {
         return forget(&store, settings, config, name);
     }
+
     if wanted.forget_own {
         return forget_own(&store, settings, config, bound.as_ref());
     }
+
     if let Some(from) = wanted.import.as_deref() {
         return import(&store, settings, bound.as_ref(), wanted, from);
     }
+
     if let Some(from) = wanted.fit_measurement.as_deref() {
         return fit_measurement(&store, settings, bound.as_ref(), wanted, from);
     }
+
     if let Some(device) = wanted.fetch.as_deref() {
         return fetch(&store, settings, config, bound.as_ref(), wanted, device);
     }
+
     if let Some(text) = wanted.fetch_every.as_deref() {
         return fetch_every(&store, config, wanted, text);
     }
+
     if wanted.measure {
         let through = crate::sinks::wanted_sink(cli, config);
 
@@ -97,18 +107,23 @@ fn performed(cli: &Cli, config: &Config, wanted: &EqArgs, settings: &Path) -> Re
             wanted,
         );
     }
+
     if let Some(to) = wanted.export.as_deref() {
         return export(&store, config, bound.as_ref(), wanted, to);
     }
+
     if wanted.unbind {
         return unbind(settings, bound.as_ref());
     }
+
     if let Some(name) = wanted.profile.as_deref() {
         return bind(&store, settings, bound.as_ref(), name);
     }
+
     if wanted.own {
         return bound_as(settings, bound.as_ref(), &Binding::Own);
     }
+
     if wanted.on || wanted.off {
         config::store(settings, ConfigKey::Equaliser, wanted.on)?;
         said!("{}", words::equaliser::switched(switched(wanted.on)));
@@ -172,8 +187,10 @@ fn bound_as(settings: &Path, sink: Option<&NodeName>, binding: &Binding) -> Resu
         Some(sink) => {
             config::store_in_table(settings, ConfigKey::EqualiserFor, sink.as_str(), written)?;
         }
+
         None => config::store(settings, ConfigKey::EqualiserProfile, written)?,
     }
+
     config::store(settings, ConfigKey::Equaliser, true)?;
 
     said!(
@@ -254,6 +271,7 @@ fn import(
             .said()
         );
     }
+
     passed_over(&kept);
 
     if wanted.r#for.is_some() {
@@ -502,7 +520,9 @@ fn fetch_every(store: &Store, config: &Config, wanted: &EqArgs, text: &str) -> R
                 );
                 kept += 1;
             }
+
             Ok(None) => said!("{}", words::equaliser::no_correction(device.shown())),
+
             Err(error) => {
                 tracing::warn!(%error, device = %fetched.device, "a correction could not be fetched");
                 said!("{}", words::equaliser::not_fetched(device.shown()));
@@ -553,12 +573,14 @@ fn passed_over(kept: &Kept) {
     if kept.passed_over > 0 {
         said!("{}", words::equaliser::lines_passed_over(kept.passed_over));
     }
+
     if kept.approximated > 0 {
         said!(
             "{}",
             words::equaliser::filters_approximated(kept.approximated)
         );
     }
+
     if kept.clamped > 0 {
         said!("{}", words::equaliser::values_clamped(kept.clamped));
     }
@@ -577,6 +599,7 @@ fn export(
             let standing_in = store.path_of(&name);
             (name.to_string(), store.read(&name)?, standing_in)
         }
+
         None if wanted.own => {
             let owner = sink.map(NodeName::as_str);
             (
@@ -585,6 +608,7 @@ fn export(
                 store.own_path(owner)?,
             )
         }
+
         None => {
             let (owner, binding) =
                 bound_to(config, sink).ok_or(Error::Eq(resonate_eq::Error::NoSuchProfile))?;
@@ -622,6 +646,7 @@ fn forget(store: &Store, settings: &Path, config: &Config, name: &str) -> Result
         if bindings.fallback() == Some(&forgotten) {
             config::clear(settings, ConfigKey::EqualiserProfile)?;
         }
+
         for (sink, bound) in bindings.by_sink() {
             if *bound == forgotten {
                 config::clear_in_table(settings, ConfigKey::EqualiserFor, sink.as_str())?;
@@ -645,6 +670,7 @@ fn forget_own(
     if !held && !bound {
         return Err(Error::Eq(resonate_eq::Error::NoOwnCurve));
     }
+
     if bound {
         unbound_from(settings, sink)?;
     }
@@ -686,10 +712,12 @@ fn list(store: &Store, config: &Config) -> Result<()> {
     if !names.is_empty() {
         profiles(store, config, &names);
     }
+
     if !owners.is_empty() {
         if !names.is_empty() {
             said!();
         }
+
         own_curves(store, config, &owners);
     }
     Ok(())
@@ -720,6 +748,7 @@ fn own_curves(store: &Store, config: &Config, owners: &[Option<String>]) {
             .to_owned(),
         ]);
     }
+
     said_on!("{}", table.render());
 }
 
@@ -756,6 +785,7 @@ fn profiles(store: &Store, config: &Config, names: &[ProfileName]) {
             },
         ]);
     }
+
     said_on!("{}", table.render());
 }
 
@@ -782,11 +812,14 @@ fn print(store: &Store, config: &Config, sink: Option<&NodeName>) -> Result<()> 
                     spoken_binding(fallback),
                 ]);
             }
+
             for (device, binding) in bindings.by_sink() {
                 table.push(vec![device.as_str().to_owned(), spoken_binding(binding)]);
             }
+
             said_on!("{}", table.render());
         }
+
         None => said!("{}", words::equaliser::nothing_bound()),
     }
 
@@ -800,10 +833,12 @@ fn print(store: &Store, config: &Config, sink: Option<&NodeName>) -> Result<()> 
     };
     let profile = match curve_of(store, owner, binding) {
         Ok(Some(profile)) => profile,
+
         Ok(None) => {
             said!("\n{}", words::equaliser::bound_but_not_kept(spoken));
             return Ok(());
         }
+
         Err(error) => {
             tracing::warn!(%error, binding = %spoken, "a bound curve could not be read");
             said!("\n{}", words::equaliser::bound_but_unreadable(spoken));
@@ -820,6 +855,7 @@ fn print(store: &Store, config: &Config, sink: Option<&NodeName>) -> Result<()> 
         .said()
     );
     said!("{}", words::equaliser::preamp(profile.preamp().to_string()));
+
     if let Some(target) = profile.target() {
         said!(
             "{}",
@@ -830,6 +866,7 @@ fn print(store: &Store, config: &Config, sink: Option<&NodeName>) -> Result<()> 
             .said()
         );
     }
+
     if profile.bands().is_empty() {
         said!("{}", words::equaliser::holds_no_bands());
         return Ok(());
@@ -858,6 +895,7 @@ fn print(store: &Store, config: &Config, sink: Option<&NodeName>) -> Result<()> 
             },
         ]);
     }
+
     said_on!("{}", table.render());
     said!(
         "{}",
@@ -915,6 +953,7 @@ fn find(config: &Config, text: &str, measurer: Option<&str>) -> Result<()> {
             device.id.as_str().to_owned(),
         ]);
     }
+
     said_on!("{}", table.render());
     Ok(())
 }
@@ -954,9 +993,11 @@ fn suggested(cli: &Cli, config: &Config, wanted: &EqArgs) -> Result<()> {
     {
         Some(device) => {
             said!("{}", words::equaliser::looks_like(device.shown()));
+
             if let Some(told) = measurer_missed(measurer, &device.measured_by) {
                 said!("{told}");
             }
+
             said!(
                 "{}",
                 words::equaliser::FetchIt {
@@ -966,6 +1007,7 @@ fn suggested(cli: &Cli, config: &Config, wanted: &EqArgs) -> Result<()> {
                 .said()
             );
         }
+
         None => {
             said!("{}", words::equaliser::not_clear_enough())
         }
@@ -1053,7 +1095,8 @@ pub fn resolved(config: &Config) -> resonate_engine::Equalisation {
 }
 
 fn resolved_in(store: &Store, config: &Config) -> resonate_engine::Equalisation {
-    let Some(bindings) = config.equaliser_for.as_ref() else {
+    let in_force = config.bindings_in_force();
+    let Some(bindings) = in_force.as_ref() else {
         return resonate_engine::Equalisation {
             enabled: config.is_on(Switch::Equaliser),
             ..resonate_engine::Equalisation::default()
@@ -1063,6 +1106,7 @@ fn resolved_in(store: &Store, config: &Config) -> resonate_engine::Equalisation 
     let held = |owner: Option<&NodeName>, binding: &Binding| -> Arc<Profile> {
         match curve_of(store, owner, binding) {
             Ok(Some(profile)) => Arc::new(profile),
+
             Ok(None) => {
                 tracing::warn!(
                     binding = %spoken_binding(binding),
@@ -1070,6 +1114,7 @@ fn resolved_in(store: &Store, config: &Config) -> resonate_engine::Equalisation 
                 );
                 Arc::new(Profile::flat())
             }
+
             Err(error) => {
                 tracing::warn!(
                     %error,
@@ -1714,6 +1759,7 @@ mod tests {
         let curve = resolved.for_name(&other).expect("the fallback binds it");
 
         assert!(!curve.is_transparent());
+
         for sink in [&gone, &unreadable] {
             let held = resolved.for_name(sink).expect("its own binding binds it");
 

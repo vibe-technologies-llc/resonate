@@ -19,9 +19,11 @@ impl Pulse {
         cx: &mut Context<T>,
     ) {
         self.drawn = true;
+
         if self.beating.is_some() {
             return;
         }
+
         self.beating = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(every).await;
@@ -33,9 +35,11 @@ impl Pulse {
                         cx.emit(Beat);
                         return true;
                     }
+
                     pulse.beating = None;
                     false
                 });
+
                 if !matches!(kept, Ok(true)) {
                     return;
                 }

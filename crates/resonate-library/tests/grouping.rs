@@ -1,8 +1,9 @@
-use std::{collections::BTreeSet, fs, sync::Arc};
+use std::{collections::BTreeSet, fs, sync::Arc, time::Duration};
 
+use resonate_core::MediaLocation;
 use resonate_library::{
     AlbumOrder, AlbumQuery, ArtistMatch, ArtistOrder, ArtistProfile, ArtistQuery, Direction,
-    Library, LookupOp, Result, SortOrder, TrackQuery,
+    Favoured, Genre, Library, LookupOp, Result, SortOrder, TrackQuery,
 };
 
 use crate::support::{
@@ -98,6 +99,7 @@ fn an_artist_is_listed_under_the_name_its_files_sort_it_by() -> Result<()> {
             .text(ALBUM, "Dispersal")
             .build(),
     );
+
     for (file, artist) in [
         ("acme.wav", "ACME"),
         ("brambles.wav", "Brambles"),
@@ -1205,6 +1207,135 @@ fn a_name_whose_halves_name_nobody_held_is_one_artist() -> Result<()> {
     Ok(())
 }
 
+fn scanned_singles(files: &[(&str, &str, &str)]) -> Result<(Tree, Library)> {
+    let tree = Tree::new();
+
+    for (file, title, artist) in files {
+        tree.write(
+            file,
+            &Wav::new()
+                .text(TITLE, title)
+                .text(ARTIST, artist)
+                .text(ALBUM, title)
+                .build(),
+        );
+    }
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+    Ok((tree, library))
+}
+
+fn names_listed(library: &Library) -> Result<Vec<String>> {
+    Ok(library
+        .artists(&ArtistQuery::default())?
+        .into_iter()
+        .map(|artist| artist.name)
+        .collect())
+}
+
+#[test]
+fn a_collaboration_naming_one_held_artist_is_credited_to_both_however_it_is_joined() -> Result<()> {
+    let (_tree, library) = scanned_singles(&[
+        ("two.wav", "Two", "bbno$"),
+        ("and.wav", "And", "bbno$ & Ironmouse"),
+        ("comma.wav", "Comma", "bbno$, Ironmouse"),
+        ("cross.wav", "Cross", "bbno$ x Ironmouse"),
+        ("guest.wav", "Guest", "Ironmouse feat. bbno$"),
+    ])?;
+
+    assert_eq!(names_listed(&library)?, vec!["bbno$", "Ironmouse"]);
+
+    let bbno = artist_named(&library, "bbno$")?;
+    let ironmouse = artist_named(&library, "Ironmouse")?;
+
+    assert_eq!(
+        titles_by(&library, bbno.id)?,
+        vec!["And", "Comma", "Cross", "Guest", "Two"]
+    );
+    assert_eq!(
+        titles_by(&library, ironmouse.id)?,
+        vec!["And", "Comma", "Cross", "Guest"]
+    );
+    assert_eq!(ironmouse.album_count, 4);
+
+    let credited: BTreeSet<String> = library
+        .tracks(&TrackQuery::default())?
+        .into_iter()
+        .filter_map(|track| track.artist)
+        .collect();
+
+    assert!(credited.contains("bbno$ & Ironmouse"));
+    assert!(credited.contains("Ironmouse feat. bbno$"));
+
+    let albums = library.albums(&AlbumQuery {
+        artist: Some(ironmouse.id),
+        ..AlbumQuery::default()
+    })?;
+
+    assert_eq!(albums.len(), 4);
+    Ok(())
+}
+
+#[test]
+fn a_band_whose_name_holds_a_join_stays_one_artist() -> Result<()> {
+    let bands = [
+        "Crosby, Stills, Nash & Young",
+        "Earth, Wind & Fire",
+        "Florence + the Machine",
+        "Hall & Oates",
+        "Simon & Garfunkel",
+    ];
+    let files: Vec<(String, &str)> = bands
+        .iter()
+        .enumerate()
+        .map(|(at, band)| (format!("{at}.wav"), *band))
+        .collect();
+    let (_tree, library) = scanned_singles(
+        &files
+            .iter()
+            .map(|(file, band)| (file.as_str(), "Song", *band))
+            .collect::<Vec<_>>(),
+    )?;
+
+    assert_eq!(names_listed(&library)?, bands);
+    Ok(())
+}
+
+#[test]
+fn a_guest_on_an_album_artists_record_is_listed_under_both() -> Result<()> {
+    let tree = Tree::new();
+
+    for (file, title, artist) in [
+        ("one.wav", "One", "The Orbiters"),
+        ("two.wav", "Two", "Ada feat. Bea"),
+    ] {
+        tree.write(
+            file,
+            &Wav::new()
+                .text(TITLE, title)
+                .text(ARTIST, artist)
+                .text(ALBUM, "Orbits")
+                .text(ALBUM_ARTIST, "The Orbiters")
+                .build(),
+        );
+    }
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let orbiters = artist_named(&library, "The Orbiters")?;
+    let ada = artist_named(&library, "Ada")?;
+    let bea = artist_named(&library, "Bea")?;
+
+    assert_eq!(titles_by(&library, orbiters.id)?, vec!["One", "Two"]);
+    assert_eq!(titles_by(&library, ada.id)?, vec!["Two"]);
+    assert_eq!(titles_by(&library, bea.id)?, vec!["Two"]);
+    Ok(())
+}
+
 #[test]
 fn a_collaboration_the_reference_cannot_name_is_asked_about_one_member_at_a_time() -> Result<()> {
     let (_tree, library) = scanned_credits(&[("both.wav", "Both", "Ada & The Orbiters")])?;
@@ -1254,5 +1385,151 @@ fn a_collaboration_the_reference_cannot_name_is_asked_about_one_member_at_a_time
         fake.calls().contains(&Called::Artist(mbid(ORBITERS))),
         "a member billed in the pass was not asked about in it"
     );
+    Ok(())
+}
+
+#[test]
+fn an_artists_top_tracks_and_totals_reflect_listens_and_favourites() -> Result<()> {
+    let tree = Tree::new();
+
+    for (file, title, album) in [
+        ("a.wav", "Quiet Water", "Harbour"),
+        ("b.wav", "Most Heard", "Estuary"),
+        ("c.wav", "Second Heard", "Harbour"),
+    ] {
+        tree.write(
+            file,
+            &Wav::new()
+                .text(TITLE, title)
+                .text(ALBUM, album)
+                .text(ARTIST, "Ida Fenn")
+                .text(ALBUM_ARTIST, "Ida Fenn")
+                .build(),
+        );
+    }
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let ida = artist_named(&library, "Ida Fenn")?;
+    let b = MediaLocation::local(tree.path().join("b.wav"));
+    let c = MediaLocation::local(tree.path().join("c.wav"));
+
+    for (location, heard) in [
+        (&b, Duration::from_secs(90)),
+        (&b, Duration::from_secs(90)),
+        (&b, Duration::from_secs(90)),
+        (&c, Duration::from_secs(45)),
+    ] {
+        let counted = library
+            .track_played(location, None, heard)?
+            .expect("the play counted");
+
+        library.listened(counted.listen, heard)?;
+    }
+
+    let b_track = library
+        .track_at(tree.path().join("b.wav").as_path(), None)?
+        .expect("b scanned");
+
+    library.favour(Favoured::Track(b_track.id), true)?;
+
+    let top = library.artist_top_tracks(ida.id, 2)?;
+
+    assert_eq!(top.len(), 2);
+    assert_eq!(top[0].track.title, "Most Heard");
+    assert_eq!(top[0].track.plays, 3);
+    assert_eq!(top[0].album_title.as_deref(), Some("Estuary"));
+    assert_eq!(top[1].track.title, "Second Heard");
+    assert_eq!(top[1].track.plays, 1);
+    assert_eq!(top[1].album_title.as_deref(), Some("Harbour"));
+
+    let totals = library.artist_totals(ida.id)?;
+
+    assert_eq!(totals.plays, 4);
+    assert_eq!(totals.favourites, 1);
+    assert_eq!(totals.listened, Duration::from_secs(315));
+    Ok(())
+}
+
+#[test]
+fn similar_artists_rank_by_shared_genres_and_exclude_the_artist() -> Result<()> {
+    let tree = Tree::new();
+
+    for (file, title, artist) in [
+        ("a.wav", "One", "Ida Fenn"),
+        ("b.wav", "Two", "Omar Pike"),
+        ("c.wav", "Three", "Wanda Zephyr"),
+        ("d.wav", "Four", "Unrelated"),
+    ] {
+        tree.write(
+            file,
+            &Wav::new()
+                .text(TITLE, title)
+                .text(ALBUM, title)
+                .text(ARTIST, artist)
+                .text(ALBUM_ARTIST, artist)
+                .build(),
+        );
+    }
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let ida = artist_named(&library, "Ida Fenn")?;
+    let omar = artist_named(&library, "Omar Pike")?;
+    let wanda = artist_named(&library, "Wanda Zephyr")?;
+    let unrelated = artist_named(&library, "Unrelated")?;
+
+    let genre = |name: &str, weight: u32| Genre {
+        name: name.to_owned(),
+        weight,
+    };
+    let profile = |id_hex: &str, name: &str, genres: Vec<Genre>| ArtistProfile {
+        mbid: mbid(id_hex),
+        name: name.to_owned(),
+        genres,
+        ..orbiters()
+    };
+
+    library.land_artist(
+        ida.id,
+        &profile(
+            "11111111-1111-4111-8111-111111111111",
+            "Ida Fenn",
+            vec![genre("ambient", 5), genre("dream pop", 4)],
+        ),
+    )?;
+    library.land_artist(
+        omar.id,
+        &profile(
+            "22222222-2222-4222-8222-222222222222",
+            "Omar Pike",
+            vec![genre("ambient", 3), genre("dream pop", 2)],
+        ),
+    )?;
+    library.land_artist(
+        wanda.id,
+        &profile(
+            "33333333-3333-4333-8333-333333333333",
+            "Wanda Zephyr",
+            vec![genre("ambient", 1)],
+        ),
+    )?;
+    library.land_artist(
+        unrelated.id,
+        &profile(
+            "44444444-4444-4444-8444-444444444444",
+            "Unrelated",
+            vec![genre("metal", 9)],
+        ),
+    )?;
+
+    let similar = library.similar_artists(ida.id, 8)?;
+    let names: Vec<&str> = similar.iter().map(|artist| artist.name.as_str()).collect();
+
+    assert_eq!(names, vec!["Omar Pike", "Wanda Zephyr"]);
     Ok(())
 }

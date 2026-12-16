@@ -137,6 +137,7 @@ const fn spelling(field: TagField) -> Spelling {
         F::Producer => spelled(Album, "PRODUCER", &[]),
         F::Comment => spelled(Album, "COMMENT", &[]),
         F::BeatsPerMinute => spelled(Album, "BPM", &[]),
+        F::InitialKey => spelled(Album, "INITIAL_KEY", &[]),
         F::Compilation => spelled(Album, "COMPILATION", &[]),
         F::Grouping => spelled(Album, "CONTENTGROUP", &["GROUPING"]),
         F::Copyright => spelled(Album, "COPYRIGHT", &[]),
@@ -272,6 +273,7 @@ fn laid_out<S: Read + Seek + ?Sized>(source: &mut S) -> Refusable<Layout> {
     if !names_a_matroska(source, header_end) {
         return Err(Refused::NotMatroska);
     }
+
     source
         .seek(SeekFrom::Start(header_end))
         .map_err(|_| Refused::NotMatroska)?;
@@ -300,6 +302,7 @@ fn laid_out<S: Read + Seek + ?Sized>(source: &mut S) -> Refusable<Layout> {
         if child.id == CHECKSUM {
             return Err(Refused::SegmentChecksummed);
         }
+
         at = child.end;
         children.push(child);
     }
@@ -331,6 +334,7 @@ fn names_a_matroska<S: Read + Seek + ?Sized>(source: &mut S, end: u64) -> bool {
 
             return DOC_TYPES.contains(&named);
         }
+
         at = child.end;
     }
     false
@@ -364,6 +368,7 @@ fn held_body<S: Read + Seek + ?Sized>(source: &mut S, child: &Child) -> Refusabl
     if bytes > TAGS_BYTES_AT_MOST {
         return Err(Refused::TagsTooLarge);
     }
+
     source
         .seek(SeekFrom::Start(child.body))
         .map_err(|_| Refused::UnreadableElement)?;
@@ -532,6 +537,7 @@ fn filling(id: u32, body: &[u8], room: u64, standing: u64) -> Option<Filled> {
     match left {
         0 => Some(whole(laid)),
         1 => with_width(id, body, width + 1).map(whole),
+
         left => {
             let zeroed = void_after(&mut laid, void_of(left)?, standing);
             Some(Filled {
@@ -625,20 +631,25 @@ fn held_tag_of<'a>(tag: &Within<'a>) -> Refusable<HeldTag<'a>> {
             TARGETS => {
                 held.targets = Some(child.whole);
                 held.level = Some(Level::Album.value());
+
                 for target in within(child.body)? {
                     match target.id {
                         TARGET_TYPE_VALUE => {
                             held.level = number_in(target.body).or(held.level);
                         }
+
                         TARGET_TYPE => {}
+
                         TAG_EDITION_UID | TAG_CHAPTER_UID | TAG_ATTACHMENT_UID => {
                             held.aimed_elsewhere = true;
                             held.bare = false;
                         }
+
                         _ => held.bare = false,
                     }
                 }
             }
+
             SIMPLE_TAG => held.simple.push(simple_tag_of(&child)?),
             _ => {}
         }
@@ -768,12 +779,14 @@ fn said_in(tags: &[HeldTag<'_>]) -> Vec<Said> {
 
     for tag in tags.iter().filter(|tag| !tag.aimed_elsewhere) {
         let reading = naming.at(tag);
+
         for simple in &tag.simple {
             let given = simple.value.is_some_and(|value| !value.trim().is_empty());
 
             if let (true, Some(field)) = (given, reading.field_of(&simple.name)) {
                 said.push((field, DateStanding::of(&simple.name)));
             }
+
             if let (Some(_), Some(field)) = (simple.sort, reading.sort_field_of(&simple.name)) {
                 said.push((field, DateStanding::Recorded));
             }
@@ -799,6 +812,7 @@ fn merged(held: &[Vec<u8>], asked: &Asked<'_>) -> Refusable<Vec<u8>> {
             asked,
             said_later: &said_later,
         };
+
         for tag in tags {
             kept.extend(kept_of(tag, naming.at(tag), &gone, &mut carried));
         }
@@ -807,6 +821,7 @@ fn merged(held: &[Vec<u8>], asked: &Asked<'_>) -> Refusable<Vec<u8>> {
     for (field, value) in asked.edits {
         carried.push((*field, value.clone()));
     }
+
     for level in [Level::Track, Level::Album] {
         let simple: Vec<Vec<u8>> = carried
             .iter()
@@ -827,6 +842,7 @@ fn merged(held: &[Vec<u8>], asked: &Asked<'_>) -> Refusable<Vec<u8>> {
                 home.whole = None;
                 home.simple.extend(simple);
             }
+
             None => kept.push(Kept {
                 targets: Some(targets_at(level)),
                 level: Some(level.value()),
@@ -864,9 +880,11 @@ fn kept_of(
 
         if replaced || turned.is_some() {
             touched = true;
+
             if let (false, Some((field, value))) = (replaced, turned) {
                 carried.push((field, value.to_owned()));
             }
+
             if let Some((value, field)) = sort.filter(|(_, field)| !gone.takes(*field, "")) {
                 carried.push((field, value.to_owned()));
             }
@@ -877,6 +895,7 @@ fn kept_of(
             simple.push(held.whole.to_vec());
         }
     }
+
     if touched && simple.is_empty() {
         return None;
     }
@@ -946,6 +965,7 @@ fn entries_with_the_element_at(
             wanted.push(entry.clone());
             continue;
         }
+
         if let (false, Some(position)) = (placed, position) {
             placed = true;
             wanted.push(Entry {
@@ -954,6 +974,7 @@ fn entries_with_the_element_at(
             });
         }
     }
+
     if let (false, true, Some(position)) = (placed, indexed, position) {
         wanted.push(Entry {
             id: element_id,
@@ -1001,6 +1022,7 @@ impl Laid {
 
             into[from..to].copy_from_slice(&self.bytes[skipped..skipped + (to - from)]);
         }
+
         if let Some((from, to)) = overlap(written_to, written_to + self.zeroed) {
             into[from..to].fill(0);
         }
@@ -1046,10 +1068,13 @@ impl<S: Read + Seek + ?Sized> Read for Patched<'_, S> {
             self.source.seek(SeekFrom::Start(self.at))?;
             self.source.read_exact(&mut into[..from_the_source])?;
         }
+
         into[from_the_source..].fill(0);
+
         for laid in self.laid {
             laid.shown_in(self.at, into);
         }
+
         self.at += wanted as u64;
         Ok(wanted)
     }
@@ -1100,6 +1125,7 @@ impl Rewrite {
             file.write_all(&laid.bytes)?;
             zeroed(file, laid.zeroed)?;
         }
+
         file.flush()?;
         self.confirmed_on(file)
     }
@@ -1170,6 +1196,7 @@ pub(crate) fn rewritten<S: Read + Seek + ?Sized>(
         placing.at,
         placing.home,
     )?);
+
     if placing.end > layout.end {
         let size = placing.end - layout.body;
 
@@ -1227,9 +1254,11 @@ pub(crate) fn attached<S: Read + Seek + ?Sized>(
 
     let laid = match layout.all(ATTACHMENTS).as_slice() {
         [] => attachments_appended(source, &layout, &element)?,
+
         [standing] if layout.is_the_tail(*standing) => {
             attachments_grown(source, &layout, *standing, &element)?
         }
+
         _ => return Err(Refused::AttachmentsStand),
     };
 
@@ -1280,6 +1309,7 @@ fn attachments_grown<S: Read + Seek + ?Sized>(
                 .chain(segment_grown_to(layout, end)?)
                 .collect::<Vec<_>>()
         }
+
         None => {
             let mut body =
                 held_body(source, &standing).map_err(|_| Refused::AttachmentsSizeTooNarrow)?;
@@ -1318,12 +1348,14 @@ fn laid_at_the_tail(
 
     let end = match (layout.end - at).checked_sub(length) {
         Some(0) => layout.end,
+
         Some(left) if left >= SMALLEST_VOID_BYTES => {
             let void = void_of(left).ok_or(Refused::UnreadableElement)?;
 
             zeroed = void_after(&mut bytes, void, standing);
             layout.end
         }
+
         Some(left) => {
             let padding = left + PADDING_LEFT_FOR_THE_NEXT_EDIT;
             let void = void_of(padding).ok_or(Refused::UnreadableElement)?;
@@ -1332,6 +1364,7 @@ fn laid_at_the_tail(
             bytes.extend_from_slice(&void.header);
             at + length + padding
         }
+
         None => at + length,
     };
     Ok((Filled { bytes, zeroed }, end))
@@ -1355,6 +1388,7 @@ fn holds_a_cover_or_the_picture<S: Read + Seek + ?Sized>(
         if file.id != ATTACHED_FILE {
             continue;
         }
+
         for part in children_of(source, &file)? {
             if part.end - part.body > FILE_NAMES_READ_AT_MOST {
                 continue;
@@ -1365,6 +1399,7 @@ fn holds_a_cover_or_the_picture<S: Read + Seek + ?Sized>(
                 FILE_UID => number_in(&held_body(source, &part)?) == Some(THE_PICTURE_UID),
                 _ => false,
             };
+
             if said {
                 return Ok(true);
             }
@@ -1480,6 +1515,7 @@ fn indexed<S: Read + Seek + ?Sized>(
     if past_the_clusters && !read_by_a_reader {
         return Err(Refused::Unindexed);
     }
+
     if heads.len() > 1 && moved {
         return Err(Refused::SecondSeekHead);
     }
@@ -1581,6 +1617,7 @@ mod tests {
             if file.len() < end {
                 file.resize(end, 0);
             }
+
             file[at..at + laid.bytes.len()].copy_from_slice(&laid.bytes);
         }
         file

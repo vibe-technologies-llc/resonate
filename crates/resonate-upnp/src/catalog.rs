@@ -84,17 +84,20 @@ impl Object {
             ALBUMS => Some(Self::Shelf(Shelf::Albums)),
             SONGS => Some(Self::Shelf(Shelf::Songs)),
             PLAYLISTS => Some(Self::Shelf(Shelf::Playlists)),
+
             _ => {
                 if let Some(raw) = numbered(ARTIST) {
                     return ArtistId::new(raw)
                         .ok()
                         .map(|id| Self::Shelf(Shelf::Artist(id)));
                 }
+
                 if let Some(raw) = numbered(ALBUM) {
                     return AlbumId::new(raw)
                         .ok()
                         .map(|id| Self::Shelf(Shelf::Album(id)));
                 }
+
                 if let Some(raw) = numbered(PLAYLIST) {
                     return PlaylistId::new(raw)
                         .ok()
@@ -430,6 +433,7 @@ mod tests {
                 "{extension} names no kind"
             );
         }
+
         for kind in AudioKind::ALL {
             assert_eq!(AudioKind::of_extension(kind.extension()), Some(kind));
         }
@@ -452,6 +456,7 @@ mod tests {
         for object in objects {
             assert_eq!(Object::read(&object.to_string()), Some(object));
         }
+
         for unread in [
             "",
             "1",

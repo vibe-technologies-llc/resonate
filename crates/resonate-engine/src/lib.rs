@@ -8,6 +8,7 @@ mod impulse;
 mod kept;
 mod lending;
 mod lockstep;
+mod looping;
 mod measure;
 mod pipeline;
 mod player;
@@ -15,8 +16,10 @@ mod queue;
 mod ring;
 mod seat;
 mod seed;
+mod setups;
 mod shuffling;
 mod sleep;
+mod stages;
 mod state;
 mod streaming;
 mod surveying;
@@ -46,7 +49,8 @@ pub use resonate_codec::{
     StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
 };
 pub use resonate_core::{
-    KeptZone, Locator, MediaLocation, Resumable, Resumption, SourceId, Span, ZoneId, ZoneName,
+    ChannelFold, KeptZone, Locator, MediaLocation, PlaybackSpeed, Resumable, Resumption, SetupName,
+    Setups, SourceId, Span, Speed, SpeedPitch, ZoneId, ZoneName,
     eq::{
         Band, BandGain, BandKind, Biquad, Frequency, MAX_BANDS, Preamp, Profile, Q,
         RESPONSE_POINTS, sweep,
@@ -70,19 +74,24 @@ pub use crate::{
     impulse::{LONGEST_IMPULSE, PairedReadError, binaural_wave, read_binaural_pair, read_impulse},
     kept::{KEPT_EVERY, Keep, Keeping, resumption_of},
     lockstep::{HeardAt, HeardClock, Stepping},
+    looping::{
+        LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop, LoopEdit, LoopEnd, Nudged, SHORTEST_LOOP,
+    },
     pipeline::{
         BluetoothWake, Decoded, EngineConfig, Equalisation, Levelling, OutputMode, OutputPlan,
-        plan_for, plan_output, resolve_replay_gain,
+        Paced, Remixing, SingAlongRefused, plan_for, plan_output, resolve_replay_gain,
     },
     player::{Player, cuts_to_fit},
     queue::{Placement, QueueItem, QueueRows, Queued, Unclaimed, stamp_of, unclaimed_id},
     ring::{Entering, FADED_OVER, RingConsumer, RingMonitor, RingProducer, RingStamp, ring},
     seat::{Seat, SeatHeard, Sounding, TakenUp},
+    setups::{OutputSetups, Processing, Room, Setup},
     shuffling::{Kin, KinSource, Kinship, ShuffleStyle, SmartShuffle},
     sleep::{Asleep, Until},
+    stages::{Stage, Stages},
     state::{
         Event, FirstSurvey, MovesTold, OutputSettings, OutputStatus, PlaybackState, PlayerState,
-        Published, Seeks, StreamDigest, TrackState, TransportState,
+        Published, Seeks, SingAlongState, SpeedState, StreamDigest, TrackState, TransportState,
     },
     tap::{Caught, Tap, Tapped},
     watched::Watched,

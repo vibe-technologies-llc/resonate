@@ -137,6 +137,7 @@ impl Library {
         if let Some(after) = after {
             binds.push(Value::Text(store::path_text(after).into_owned()));
         }
+
         binds.push(Value::Integer(i64::try_from(at_most).unwrap_or(i64::MAX)));
         self.filed_rows(&sql, binds, discs)
     }
@@ -160,10 +161,12 @@ impl Library {
                 vec!["?"; binds.len()].join(", ")
             ));
         }
+
         clauses.push(format!(
             "tracks.path IN ({})",
             vec!["?"; files.len()].join(", ")
         ));
+
         for file in files {
             binds.push(Value::Text(store::path_text(file).into_owned()));
         }

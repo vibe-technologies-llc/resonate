@@ -47,6 +47,7 @@ impl Scripted {
                     let Ok(mut session) = accepted(stream, None).await else {
                         return;
                     };
+
                     while let Ok(Some(frame)) = session.incoming.read().await {
                         let Ok(frame) = ToServer::decoded(&frame) else {
                             return;
@@ -55,11 +56,13 @@ impl Scripted {
                         let answered_once = matches!(frame, ToServer::View { .. });
 
                         heard.lock().push(frame);
+
                         for answered in answers {
                             if session.outgoing.send(&answered.encoded()).await.is_err() {
                                 return;
                             }
                         }
+
                         if answered_once {
                             session.outgoing.finish().await;
                             return;

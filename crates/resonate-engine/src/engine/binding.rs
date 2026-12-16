@@ -8,7 +8,7 @@ use super::{
     ring_capacity,
 };
 use crate::{
-    Error, Event, OutputPlan, Result, TransportState,
+    Error, OutputPlan, Result, TransportState,
     pipeline::{Attenuator, plan_for, plan_output},
     ring::Entering,
 };
@@ -121,6 +121,7 @@ impl Engine {
                 self.carry_on_past_a_lost_output(error);
                 Ok(())
             }
+
             bound => bound,
         }
     }
@@ -148,6 +149,7 @@ impl Engine {
         }
 
         self.note_sink_changes();
+
         if self.the_survey_will_answer_for_a_list_known_wrong() {
             self.wait_for_the_survey(at);
             return Ok(());
@@ -194,8 +196,6 @@ impl Engine {
             self.take_the_devices_volume(&sink);
         }
 
-        let status = output.status;
-
         self.outputs_made = self.outputs_made.wrapping_add(1);
         self.downstream_restart_due = None;
         self.output = Some(Output {
@@ -203,7 +203,6 @@ impl Engine {
             ..output
         });
         self.transport = TransportState::Loading;
-        self.emit(Event::OutputChanged(status));
         Ok(())
     }
 
@@ -256,6 +255,7 @@ impl Engine {
         if Instant::now() < due || !self.boundaries.is_empty() {
             return;
         }
+
         self.downstream_restart_due = None;
 
         let holds_seconds = self
@@ -266,6 +266,7 @@ impl Engine {
         if !holds_seconds {
             return;
         }
+
         if let Err(error) = self.rebind_where_it_stands() {
             tracing::warn!(%error, "a renderer's buffer could not be restarted for the change made");
         }

@@ -12,6 +12,11 @@ paths:
   in `crates/<name>/`, listed in `workspace.members`.
 - **Edition 2024, resolver 3** in the workspace; members inherit `edition.workspace`,
   `version.workspace`.
+- **rustls stays on `ring`, though 0.23.48 deprecates its provider** for lacking post-quantum key
+  exchange: the only provider that has it is `aws-lc-rs`, a C library, and a provider's pieces are
+  private, so it cannot be rebuilt by hand. Each crate reaching rustls (`resonate-fetch`,
+  `resonate-sync`, `resonate-server`, `resonate-cast`) takes it through one `ring_provider` under
+  `#[expect(deprecated)]`, so the deprecation is allowed in one place a crate and nowhere else.
 - **Every member: `[lints] workspace = true`**, else `unsafe_code = "forbid"` and
   `result_large_err = "deny"` do not apply. `forbid` is never downgraded locally; a binding needing
   `unsafe` is raised (it ruled out `pipewire::thread_loop`, whose constructors are `unsafe fn`).
@@ -114,9 +119,10 @@ where the file held offsets, in the same record layout. Its output was compared 
 
 ## gpui
 
-- **gpui and `gpui_platform` are git dependencies of Zed's `main`, pinned by `rev`**, since the
-  published 0.2.2 is long stale. `gpui_platform` carries the platform backends (`wayland` only on
-  Linux; on macOS `resonate-ui` adds `font-kit`, without which `gpui_macos` draws no text, and
+- **gpui and `gpui_platform` are git dependencies of gpui's own repository
+  (`github.com/zed-industries/gpui`, split out of Zed's), its `main` pinned by `rev`**, never Zed's
+  repository, whose copy no longer moves. `gpui_platform` carries the platform backends (`wayland` only on
+  Linux; on macOS `resonate-ui` adds `font-kit`, without which `gpui_platform_macos` draws no text, and
   `runtime_shaders`, which compiles the Metal shaders as the window opens so a build needs no Metal
   toolchain);
   `resonate-ui` builds its `Application` through `gpui_platform::application()`. A bump moves both
@@ -189,6 +195,12 @@ here, add it there.
   reached it) for the resampler and dither a FLAC re-compressed under a ceiling goes through
   (`library.md`'s *Re-compressing a FLAC*). `resonate-mobile` takes `resonate-vault` as a
   dev-dependency alone, writing the FLAC its re-compression tests read through `FlacWriter`.
+- `resonate-lab`: core, `resonate-audio`, `resonate-codec` and `resonate-words` alone, with `png`
+  (a cover painted and encoded, as the binary's own `png` is), `ahash`, `parking_lot`,
+  `crossbeam-channel` and `thiserror`; no gpui, engine, PipeWire, library or network crate. A
+  dev-dependency of `resonate-ui` and `resonate-mobile`, and an optional dependency of each behind
+  its `lab` feature, so neither ships it (`lab.md`). `resonate-mobile` takes `serde_json` and
+  `base64` as dev-dependencies alone, writing the scenes' JSON for Android's JVM tests.
 - `resonate-musicbrainz`: core and `resonate-library` among workspace crates, with `resonate-fetch`
   and `ureq` only under its `download` feature (the binary's `online` turns it on, the phones
   leave it off); no gpui, engine, `resonate-online`, `resonate-sync`, serde, quinn or tokio;
@@ -281,16 +293,18 @@ here, add it there.
   (`resonate-lyrics` on Unix: a sidecar opened without blocking, kept only as a regular file).
 - **`unicode-width`**: `Table` and the readout (CJK = two columns). `unicode-segmentation` is
   `resonate-ui`'s, text editing.
+- **`unicode-bidi`** (`hardcoded-data` alone; already in the tree under gpui's text system):
+  `resonate-ui`'s, the first strong direction a line or a field's text reads in (`ui.md`'s
+  *Right to left*).
 - **`jxl-encoder`** (`std`, `jpeg-reencoding`; no `butteraugli-loop`): `resonate-vault`'s alone, the
   JPEG-to-JXL transcode with its `jbrd` reconstruction data (`vault.md`). Pure Rust (`zenjpeg`,
   `brotli`, `archmage`); licensed AGPL-3.0-only OR commercial, taken under the AGPL, which this project
   is. `jxl-oxide` reads it back and reconstructs the JPEG, so no second JXL decoder joins.
 - **`image`**: the workspace asks for exactly the five formats `CoverArt` names (`bmp`, `gif`, `jpeg`,
-  `png`, `webp`). `resonate-codec`, `-vault`, `-ui`; `-library` dev-only; `-analysis` never. The
-  build holds more: gpui's workspace turns on `dds`, `exr`, `ff`, `hdr`, `ico`, `pnm`, `qoi`, `tga`,
-  `tiff` and `rayon` for `image` (`cargo tree -e features -i image`), so `exr`, `qoi`, `tiff` and
-  `rayon` are compiled in wherever gpui is, and no manifest of ours can switch them off. They draw
-  nothing of ours: a picture is read with the format `ImageFormat` fixed from its magic bytes, else
+  `png`, `webp`). `resonate-codec`, `-vault`; `-ui` and `-library` dev-only (gpui takes a
+  `RenderImage` from BGRA frames, `ImageFrame::from_bgra`); `-analysis` never. gpui no longer
+  reaches `image`, so the build holds those five alone (`cargo tree --target all -e features -i
+  image`). A picture is read with the format `ImageFormat` fixed from its magic bytes, else
   its media type (`ImageReader::with_format` and `set_format`, `read_as`;
   `CoverArt::format_of_its_bytes`, so PNG bytes labelled `image/jpeg` still draw:
   `a_picture_is_read_by_its_bytes_before_the_type_it_declares`), never guessed (`with_guessed_format`,
@@ -312,14 +326,16 @@ here, add it there.
   `serde_json::from_slice`, so nothing uncapped is parsed. `gzip` only reads, so `flate2`
   (`rust_backend`) is `resonate-online`'s for AcoustID's packed request body and `resonate-sync`'s
   for a sealed record's deflate (`seal.rs`).
-- **`serde`** (`std`, `derive`), **`serde_json`** (`std`): `resonate-online`, `-mcp`, `-discord` and
+- **`serde`** (`std`, `derive`), **`serde_json`** (`std`, `preserve_order`): `resonate-online`, `-mcp`, `-discord` and
   the Subsonic, Jellyfin, TIDAL, Monochrome and YouTube Music providers alone (`serde_json` also a
-  dev-dependency of `resonate-cast`); `serde` alone in `resonate-lyrics`. Every struct
+  dev-dependency of `resonate-cast` and `resonate-mobile`); `serde` alone in `resonate-lyrics`. Every struct
   deriving `Deserialize` is private (online: a `...Doc` mapped by hand; mcp: an argument struct made
   a domain value before a tool runs; discord: a frame doc; mcp's unit enums `Action`, `Pass` are the
   only public derives), so a renamed field breaks one mapping in one crate. The layering job refuses
   `serde_json` beside gpui and `ureq` in `cargo tree -p resonate --no-default-features`; `serde` is
-  there via `zbus`.
+  there via `zbus`. `preserve_order` is the root manifest's, not gpui's, so a map's order in a
+  crate's own build is the order of a workspace build that unifies gpui in (`build.md`'s *One resolve
+  or the other*).
 - **`serde-saphyr`**: `resonate-lyrics`' (`deserialize` only), reads a Lyricsfile, so a build
   without `online` still reads a sidecar `.lyricsfile.yaml`. Its node, depth and document budgets
   make a network document parseable at all. **`roxmltree`** (`std`) is `resonate-lyrics`' for TTML
@@ -328,7 +344,7 @@ here, add it there.
   (derived from SQLite's `update_hook`, so no later write path leaves a stale spelling suggestion);
   `functions` lets `schema::configure` register the `words_of` fold.
 - **`lofty`**: tag *writer*, `resonate-codec`'s alone; `id3v2_compression_support` required (0.25.4
-  does not compile without it). Reading stays symphonia's: two disagreeing readers are worse.
+  did not compile without it, and it stays on). Reading stays symphonia's: two disagreeing readers are worse.
 - **`opus-rs`**: `resonate-codec`'s; `std`, `heap`. Pure Rust: `forbid` rules out bindings and a C
   dependency is one more thing a package must link.
 - **`imbl`** (no default features): the engine's queue alone. `order`, `next` and
@@ -351,7 +367,7 @@ here, add it there.
   generated device id, `resonate-online`'s and Subsonic's token salt. `md-5`: Subsonic's token (and Last.fm signing in
   online). TIDAL: `base64` (`alloc`), `roxmltree` (`std`; DASH MPD), at 0.21 against gpui's 0.20:
   a second copy of a small crate, not a held-back pin.
-- **`resvg`** (`text`, `system-fonts`): `resonate-ui`'s, for the Wrapped card (`wrapped_card.rs`), at gpui's 0.49 so one SVG stack (`usvg`, `fontdb`, `tiny-skia`, `rustybuzz`) is built and one system font database loaded; a newer `resvg` would build a second stack beside gpui's (`cargo tree -d -p resonate-ui` names none). Bump it with gpui.
+- **`resvg`** (`text`, `system-fonts`): `resonate-ui`'s, for the Wrapped card (`wrapped_card.rs`), at gpui's `usvg` line (0.51) so one SVG stack (`usvg`, `fontdb` 0.24, `tiny-skia`, `harfrust`) is built; a newer `resvg` would build a second stack beside gpui's (`cargo tree -i usvg` names one version). The card's fonts are a `FontdbResolver::system()` handed to `usvg::Tree::from_str` in `Resolvers`, loaded when text first needs one. gpui's own text system (`cosmic-text`) keeps an older `fontdb`, `skrifa` and `harfrust` beside them; those are gpui's to move. Bump it with gpui.
 - **`futures-channel`**: `resonate-ui`'s; the oneshot `Drawer::draw` returns a cover by.
 - **`hdf5-reader`** (no default features, so no `rayon` and no `lz4`): `resonate-codec`'s SOFA reader alone (`eq.md`). Pure Rust, read only; its `memmap2` and `libc` are not used for a set (`from_vec`). **`hdf5-writer`**: dev-dependency of `resonate-codec`, `-engine` and `-mobile`, building the tests' sets. Both are versions of one family (`hdf5-core`), moved together.
 - **`rustfft`**: `resonate-dsp`'s, `-analysis`', `-codec`'s (`sofa.rs`), library dev; at symphonia's `opt-simd` version.
@@ -371,7 +387,9 @@ here, add it there.
   it is `tokio-rustls` on `ring`, and neither pulls serde into `resonate-sync`.
   `resonate-server` takes `tokio-tungstenite` as a dev-dependency alone, for the test that speaks
   WebSocket itself, and `serde_json` as one alone, for the Marionette client its Firefox test drives
-  the shared-list page with.
+  the shared-list page with. `resonate-mobile` takes `resonate-server` and `tokio` (`net`,
+  `rt-multi-thread`) as dev-dependencies alone, to run a server on loopback for its two phones at one
+  party (`mobile.md`), so neither reaches a phone's library.
 - **`ring`** (direct): sealing (ChaCha20-Poly1305), HKDF, SHA-256, randomness and the peer
   signature check in `resonate-sync`; the crate rustls already links. **`x25519-dalek`**
   (`static_secrets`, `precomputed-tables`, pure Rust) is `resonate-sync`'s Diffie-Hellman for sealing a removal's new
@@ -428,16 +446,15 @@ here, add it there.
   `wgpu-sync`, `crossterm` and `hdf5-reader` (under `resonate-codec`'s SOFA reader) take 0.12, and
   `resonate-ui`'s `RecursiveRwLock` (`theme.rs`) exists from 0.13, so the workspace cannot come down
   to share one copy.
-- **`base64` 0.22** beside the workspace's 0.23: `usvg` (under gpui) takes 0.22 while `ureq`,
-  `ureq-proto` and `wry` take 0.23, so the workspace could not come down to 0.22 without still
-  building 0.23 for the HTTP client every provider crate reaches. **`sha2` 0.10** beside 0.11 (with
-  `digest`, `block-buffer` and `crypto-common`): `oo7` (gpui) takes 0.10 and `wry` too; the
-  workspace's `sha2` and `md-5` are 0.11, and moving both to 0.10 would still build `digest` 0.11
-  for the `sha1` `tungstenite` (under `resonate-sync`) takes, so a held-back pair would remove two
-  crates and keep the third.
-- **`md-5` 0.10** beside the workspace's 0.11: `ape-decoder`, `flacenc` and `oo7` take it; **`miniz_oxide`
-  0.8** beside 0.9: `png` and `exr` (under `image`, and `gpui`'s) take it while `flate2` takes 0.9.
-  None is ours to move; each goes when its dependent moves.
+- **`md-5` 0.10** (with `digest`, `block-buffer` and `crypto-common` 0.10) beside the workspace's
+  0.11: `ape-decoder` and `flacenc` take it; **`miniz_oxide` 0.8** beside 0.9: `png`
+  (under `image`) takes it while `flate2` takes 0.9. None is ours to move; each goes
+  when its dependent moves.
+- **gpui's rev brings its own older lines**: `rand` 0.9 and `getrandom` 0.3 beside the newer ones;
+  they go when gpui moves. Its `jiff` and `ashpd` are the workspace's lines (1.1 and 0.14).
+- **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.23.0, the latest, takes 0.15, and
+  `resonate-sync` and `resonate-upnp` use nothing 0.16 added, so a 0.16 of ours would build a second
+  copy for nothing; it moves with `mdns-sd`.
 - **`wide` 0.7 and `safe_arch` 0.7** beside the workspace's 1.7 (`resonate-dsp`'s sum, and `zenjpeg`'s
   under `jxl-encoder`): `imbl` 7.0.2, the latest published, takes `wide` 0.7 unconditionally for its HAMT's
   `u8x16` group, with no feature to drop it. It is in the engine's tree, so on every target the engine

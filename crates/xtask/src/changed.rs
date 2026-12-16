@@ -34,7 +34,7 @@ struct Reading {
     readers: &'static [&'static str],
 }
 
-const READINGS: [Reading; 26] = [
+const READINGS: [Reading; 27] = [
     Reading {
         prefix: "packaging",
         readers: &[
@@ -92,6 +92,10 @@ const READINGS: [Reading; 26] = [
     Reading {
         prefix: "android",
         readers: &[RULES_AND_COMMENTS],
+    },
+    Reading {
+        prefix: "android/app/src/test/resources/lab",
+        readers: &[RESONATE_MOBILE, RULES_AND_COMMENTS],
     },
     Reading {
         prefix: "ios",
@@ -184,7 +188,7 @@ pub fn files(root: &Path, since: &str) -> Result<BTreeSet<String>, Error> {
         .collect())
 }
 
-fn git(root: &Path) -> Command {
+pub fn git(root: &Path) -> Command {
     let mut command = Command::new("git");
 
     command.current_dir(root);
@@ -327,6 +331,7 @@ fn workspace_dependents(
         "--format",
         "{p}",
     ]);
+
     for package in touched {
         command.args(["--invert", package]);
     }

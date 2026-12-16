@@ -176,6 +176,7 @@ impl Chain {
         let held = self
             .frames_it_holds()
             .saturating_sub(self.frames_held_after_the_gain());
+
         for stage in &mut self.stages {
             stage.set_gain_after(volume, replay_gain, held);
         }
@@ -269,6 +270,7 @@ impl Chain {
             if let Some(recall) = recall {
                 recall.enter(output.get(..frames * output_channels).unwrap_or_default());
             }
+
             return ProcessCount {
                 frames_in: frames,
                 frames_out: frames,
@@ -293,6 +295,7 @@ impl Chain {
             {
                 recall.enter(taken.get(..count.frames_in * channels).unwrap_or_default());
             }
+
             frames_in.get_or_insert(count.frames_in);
             frames = count.frames_out;
             channels = *width;
@@ -361,6 +364,7 @@ impl Chain {
             {
                 recall.enter(output.get(..drained * output_channels).unwrap_or_default());
             }
+
             return drained;
         };
 
@@ -380,6 +384,7 @@ impl Chain {
             {
                 recall.enter(taken);
             }
+
             frames = Self::drained_through(stage.as_mut(), taken, destination, *width);
             channels = *width;
             mem::swap(&mut source, &mut destination);
@@ -497,6 +502,7 @@ fn assembled(
         if at == back_from {
             back = Some(measure.back_from_here(at));
         }
+
         measure.through(stage.as_ref(), *next);
     }
 
@@ -570,6 +576,7 @@ impl ChainBuilder {
             if self.back_from == Some(at) {
                 back_from = Some(stages.len());
             }
+
             if stage.is_transparent() {
                 continue;
             }
@@ -1029,6 +1036,7 @@ mod tests {
             restoration: Restoration::Repair,
             tuning: Tuning::Mp3,
             wall: None,
+            declared: None,
         }))
     }
 
@@ -1172,6 +1180,7 @@ mod tests {
         );
 
         let settled = output.get(..produced * 2).expect("produced frames fit");
+
         for sample in settled {
             assert!((sample - 0.125).abs() < 1e-3, "got {sample}");
         }
@@ -1232,6 +1241,7 @@ mod tests {
             consumed += count.frames_in;
             produced += count.frames_out;
         }
+
         produced += chain
             .flush(&mut output)
             .expect("the chain's own bound fits");
@@ -1276,6 +1286,7 @@ mod tests {
         let settled = output
             .get(..produced * 2)
             .expect("the produced frames are two channels wide");
+
         for sample in settled {
             assert!((sample - 0.125).abs() < 1e-2, "got {sample}");
         }
@@ -1430,6 +1441,7 @@ mod tests {
             .expect("the chain was heard at all");
         let (windows, _) = heard[first_heard / 2 * 2..].as_chunks::<{ HEARD_IN_WINDOWS_OF * 2 }>();
         let settled = &windows[1..windows.len() - 1];
+
         for (at, window) in settled.iter().enumerate() {
             for channel in 0..2 {
                 let loudest = window

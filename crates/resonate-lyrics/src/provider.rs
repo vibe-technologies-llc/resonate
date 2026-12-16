@@ -169,6 +169,7 @@ impl Lyricists {
                     {
                         richest = Some(lyrics);
                     }
+
                     if richest
                         .as_ref()
                         .is_some_and(|held| held.detail() == Detail::Words)
@@ -176,7 +177,9 @@ impl Lyricists {
                         break;
                     }
                 }
+
                 Ok(_) => {}
+
                 Err(error) => {
                     tracing::debug!(%error, source = %provider.source(), "a lyric provider refused");
                     refused = refused.or(Some(error));

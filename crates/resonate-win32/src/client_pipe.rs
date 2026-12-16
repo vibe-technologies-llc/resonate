@@ -97,9 +97,11 @@ impl<T: Connecting> Connected<T> {
         {
             Ok(Transfer::Done(0) | Transfer::Expired) => Ok(Received::Nothing),
             Ok(Transfer::Done(read)) => Ok(Received::Bytes(read as usize)),
+
             Err(HResult::BROKEN_PIPE | HResult::PIPE_NOT_CONNECTED | HResult::HANDLE_EOF) => {
                 Ok(Received::Ended)
             }
+
             Err(code) => Err(code.as_io()),
         }
     }
@@ -206,9 +208,11 @@ mod real {
 
         match unsafe { GetOverlappedResult(pipe, &raw const overlapped, &raw mut moved, true) } {
             Ok(()) => Ok(Transfer::Done(moved)),
+
             Err(error) if !in_time && error.code() == ERROR_OPERATION_ABORTED.to_hresult() => {
                 Ok(Transfer::Expired)
             }
+
             Err(error) => Err(hresult(error)),
         }
     }

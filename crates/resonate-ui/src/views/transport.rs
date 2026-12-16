@@ -6,15 +6,15 @@ use std::{
 
 use gpui::{
     Animation, AnimationElement, AnimationExt as _, AnyElement, App, Context, Corners, Div,
-    ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Role, ScrollDelta, ScrollEvent,
-    SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rgb,
+    ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Rems, Role, ScrollDelta,
+    ScrollEvent, SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rems, rgb,
 };
 use resonate_core::{
-    AlbumId, ArtistId, Frames, MediaLocation, QueueStamp, SampleRate, StreamSpec, TrackId,
+    AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, SampleRate, Speed, SpeedPitch, TrackId,
 };
 use resonate_engine::{
     Asleep, Command, Placement, PlaybackState, PlayerState, QueueItem, RepeatMode, ShuffleStyle,
-    SmartShuffle, StreamDigest, Until,
+    SmartShuffle, SpeedState, StreamDigest, Until,
 };
 use resonate_library::{Codec, Favoured};
 
@@ -25,18 +25,23 @@ use crate::{
     connecting::ConnectSong,
     format,
     icons::{self, Icon},
-    models::{Notice, Picture},
-    motion::{self, HANDS_OVER, Handover},
-    theme, toast,
+    keymap::{self, KeyAction},
+    models::Notice,
+    motion::{self, HANDS_OVER},
+    settling,
+    theme::{self, Inks},
+    toast,
     views::{
         Pane,
         gives_way::{SignalWidths, StatusWidths, signal_kept, status_kept},
         hint::Names,
-        kit::{self, KeepsItsWidth, Press},
+        kit::{self, Found as _, KeepsItsWidth, Press, Reading as _},
         listing::Pictured,
+        looping::LoopDrawn,
         menu::{self, Called, Menu},
+        now_playing::{Face, Handing, Kept, Resolving, Signal},
         reorder::{self, LiftedTo},
-        root::{Magnified, cover_rounding},
+        root::{Magnified, cover_rounding, share_of, speed_along},
         slider::{Handle, Pointed},
         spoken::{self, Reading, Spoken},
     },
@@ -69,6 +74,8 @@ const BY_LINE_SEPARATOR_PADDING: f32 = 6.0;
 
 const VOLUME_A_NOTCH: f32 = 0.05;
 
+const VOLUME_STANDS_OFF: Rems = rems(0.5);
+
 const PIXELS_A_NOTCH: f32 = 24.0;
 
 const LINES_A_WHEEL_NOTCH: f32 = 3.0;
@@ -97,99 +104,65 @@ pub(crate) struct Playing {
     pub(crate) title: SharedString,
     pub(crate) artist: SharedString,
     pub(crate) artist_id: Option<ArtistId>,
-    album: Option<SharedString>,
+    pub(crate) album: Option<SharedString>,
     codec: Option<Codec>,
     pub(crate) cover: Cover,
     pub(crate) heard: Option<Heard>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Resolving {
-    track: TrackId,
-    row: Option<usize>,
-    queue: QueueStamp,
-    reads: u64,
-    catalog: u64,
-    tagged: bool,
-}
-
-pub(crate) struct Resolved {
-    at: Resolving,
-    named: Option<u64>,
-    playing: Rc<Playing>,
-}
-
-impl Resolving {
-    fn differs_only_in_the_catalog_from(self, now: Self) -> bool {
-        Self {
-            catalog: now.catalog,
-            ..self
-        } == now
-    }
-}
-
-pub(crate) struct ShownCover {
-    art: Picture,
-    magnified: Magnified,
-    waiting_since: Option<Instant>,
-}
-
-const COVER_HELD_FOR: Duration = Duration::from_millis(400);
-
-fn between_songs(state: &PlayerState) -> bool {
-    state.current.is_none()
-        && matches!(
-            state.playback,
-            PlaybackState::Buffering | PlaybackState::Paused
-        )
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Clocks {
+    Beside,
+    Under,
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Signal {
-    source: Option<StreamSpec>,
+enum VolumeBar {
+    Beside { rail: bool, reading: bool },
+    Centred,
 }
 
-#[derive(PartialEq)]
-struct ShownSong {
-    title: SharedString,
-    artist: SharedString,
-    album: Option<SharedString>,
+#[derive(Clone, Copy)]
+struct Stands {
+    position: Frames,
+    duration: Option<Frames>,
+    rate: SampleRate,
+    looped: Option<LoopDrawn>,
+    playing: bool,
 }
 
-impl ShownSong {
-    fn of(playing: &Playing) -> Self {
-        Self {
-            title: playing.title.clone(),
-            artist: playing.artist.clone(),
-            album: playing.album.clone(),
-        }
-    }
-}
-
-type Face = Option<(Picture, Magnified)>;
-
-#[derive(Default)]
-pub(crate) struct Handovers {
-    song: Handover<ShownSong, (Rc<Playing>, bool)>,
-    cover: Handover<Option<Magnified>, Face>,
-    signal: Option<Signal>,
-}
-
-fn handed_over<E: IntoElement + Styled + 'static>(
+pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
     element: E,
     key: (&'static str, u64),
     handing: bool,
     opacity: fn(f32) -> f32,
 ) -> AnimationElement<E> {
+    let animation = if handing {
+        Animation::new(HANDS_OVER).with_easing(settling::tracked(motion::linear))
+    } else {
+        Animation::new(HANDS_OVER)
+    };
     element.with_animation(
         ElementId::NamedInteger(key.0.into(), key.1),
-        Animation::new(HANDS_OVER),
+        animation,
         move |faded, share| faded.opacity(if handing { opacity(share) } else { 1.0 }),
     )
 }
 
+pub(crate) const fn sounds(playback: PlaybackState) -> bool {
+    matches!(playback, PlaybackState::Playing | PlaybackState::Buffering)
+}
+
+fn a_shield_over_the_presses() -> Div {
+    div().absolute().inset_0().block_mouse_except_scroll()
+}
+
 fn face(face: Face) -> Div {
-    let drawn = div().size_full().flex().items_center().justify_center();
+    let drawn = div()
+        .size_full()
+        .flex_in_reading_order()
+        .items_center()
+        .justify_center();
     match face {
         Some((art, _)) => drawn.child(
             img(art)
@@ -225,7 +198,7 @@ pub(crate) struct Cover {
 }
 
 impl Cover {
-    fn pictured(&self) -> Option<Pictured<'_>> {
+    pub(crate) fn pictured(&self) -> Option<Pictured<'_>> {
         match (self.album, self.file.as_ref()) {
             (album, Some(file)) => Some(Pictured::Track { album, file }),
             (Some(album), None) => Some(Pictured::Album(album)),
@@ -236,7 +209,7 @@ impl Cover {
 
 impl RootView {
     pub(crate) fn seek_by(&self, seconds: i64, cx: &mut Context<Self>) {
-        if self.switcher.spotify_chosen() {
+        if self.spotify_shown(cx) {
             self.spotify_seek_by(seconds, cx);
             return;
         }
@@ -249,7 +222,7 @@ impl RootView {
     }
 
     pub(crate) fn seek_to(&self, fraction: f32, cx: &mut Context<Self>) {
-        if self.switcher.spotify_chosen() {
+        if self.spotify_shown(cx) {
             self.spotify_seek_to(fraction, cx);
             return;
         }
@@ -268,7 +241,7 @@ impl RootView {
     }
 
     pub(crate) fn seek_to_moment(&self, at: Duration, cx: &mut Context<Self>) {
-        if self.switcher.spotify_chosen() {
+        if self.spotify_shown(cx) {
             self.spotify_seek_to_moment(at, cx);
             return;
         }
@@ -286,7 +259,10 @@ impl RootView {
     }
 
     pub(crate) fn grain(&self, window: &Window, cx: &App) -> Grain {
-        if self.pane == Pane::Visualiser || self.grabbed_fraction(Handle::Seek).is_some() {
+        if self.pane == Pane::Visualiser
+            || self.listening_view.read(cx).is_open() && self.lyrics.read(cx).is_synced()
+            || self.grabbed_fraction(Handle::Seek, cx).is_some()
+        {
             return Grain::EveryPoll;
         }
 
@@ -297,7 +273,7 @@ impl RootView {
             .current
             .and_then(|track| Some(track.duration?.to_duration(track.source.rate)));
         Grain::across(
-            f32::from(self.rails.seek.width()) * window.scale_factor(),
+            f32::from(self.rails.read(cx).rail(Handle::Seek).width()) * window.scale_factor(),
             duration,
         )
     }
@@ -307,7 +283,7 @@ impl RootView {
         corners: Corners<Pixels>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if self.switcher.spotify_chosen() {
+        if self.spotify_shown(cx) {
             return self.spotify_transport(corners, cx);
         }
 
@@ -322,22 +298,8 @@ impl RootView {
             .map(|sink| SharedString::from(sink.description.clone()));
 
         let now_playing = self.now_playing_panel(&state, digest.as_deref(), sink, cx);
-        let (played, duration, rate) = match state.current {
-            Some(track) => (
-                shown_position.unwrap_or(track.position),
-                track.duration,
-                track.source.rate,
-            ),
-            None => (Frames::ZERO, None, SampleRate::HZ_44100),
-        };
-        let position = match (self.grabbed_fraction(Handle::Seek), duration) {
-            (Some(fraction), Some(duration)) => along(duration, fraction),
-            _ => played,
-        };
-        let playing = matches!(
-            state.playback,
-            PlaybackState::Playing | PlaybackState::Buffering
-        );
+        let stands = self.where_the_song_stands(&state, shown_position, cx);
+        let inks = Inks::of_the_theme();
 
         div()
             .id("playback-bar")
@@ -352,7 +314,7 @@ impl RootView {
             .bg(rgb(theme::surface()))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_6()
                     .h(px(theme::transport_height()))
@@ -368,15 +330,72 @@ impl RootView {
                             .items_center()
                             .gap_1()
                             .pt(px(RAIL_ROOM_UNDER_THE_TRACK))
-                            .child(self.controls(playing, cx))
-                            .child(self.seek_bar(position, duration, rate, cx)),
+                            .child(self.controls(stands.playing, inks, cx))
+                            .child(self.seek_bar(stands, Clocks::Beside, inks, cx)),
                     )
-                    .child(self.status(&state, cx)),
+                    .child(self.status(&state, inks, cx)),
             )
             .into_any_element()
     }
 
-    fn controls(&self, playing: bool, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn listening_controls(&self, inks: Inks, cx: &mut Context<Self>) -> Stateful<Div> {
+        let model = self.player.read(cx);
+        let state = model.state().clone();
+
+        let stands = self.where_the_song_stands(&state, model.shown_position(), cx);
+
+        div()
+            .id("listening-controls")
+            .debug_selector(|| "listening-controls".to_owned())
+            .named_as(Role::Group, words::transport::playback(), "")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w_full()
+            .gap_3()
+            .child(self.seek_bar(stands, Clocks::Under, inks, cx))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap_6()
+                    .child(self.shuffle_button(state.shuffle, state.smart_shuffle, inks, cx))
+                    .child(self.controls(stands.playing, inks, cx))
+                    .child(self.repeat_button(state.repeat, inks, cx)),
+            )
+            .child(self.volume_bar(state.volume.get(), VolumeBar::Centred, inks, cx))
+    }
+
+    fn where_the_song_stands(
+        &self,
+        state: &PlayerState,
+        shown: Option<Frames>,
+        cx: &App,
+    ) -> Stands {
+        let (played, duration, rate) = match state.current {
+            Some(track) => (
+                shown.unwrap_or(track.position),
+                track.duration,
+                track.source.rate,
+            ),
+            None => (Frames::ZERO, None, SampleRate::HZ_44100),
+        };
+        let position = match (self.grabbed_fraction(Handle::Seek, cx), duration) {
+            (Some(fraction), Some(duration)) => along(duration, fraction),
+            _ => played,
+        };
+
+        Stands {
+            position,
+            duration,
+            rate,
+            looped: state.current.as_ref().and_then(LoopDrawn::of),
+            playing: sounds(state.playback),
+        }
+    }
+
+    fn controls(&self, playing: bool, inks: Inks, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_none()
@@ -385,81 +404,107 @@ impl RootView {
             .child(self.step(
                 "previous",
                 Icon::Previous,
-                words::transport::previous_hint(key!(previous)),
+                words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                 Command::Previous,
+                inks,
                 cx,
             ))
-            .child(self.play_button(playing, cx))
+            .child(self.play_button(playing, inks, cx))
             .child(self.step(
                 "next",
                 Icon::Next,
-                words::transport::next_hint(key!(next)),
+                words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                 Command::Next,
+                inks,
                 cx,
             ))
     }
 
-    fn status(&self, state: &PlayerState, cx: &mut Context<Self>) -> Div {
-        let repeat = match state.repeat {
-            RepeatMode::Off | RepeatMode::Queue => Icon::Repeat,
-            RepeatMode::Track => Icon::RepeatTrack,
-        };
+    fn status(&self, state: &PlayerState, inks: Inks, cx: &mut Context<Self>) -> Div {
         let shuffle = state.shuffle;
-        let cycled = match state.repeat {
-            RepeatMode::Off => RepeatMode::Queue,
-            RepeatMode::Queue => RepeatMode::Track,
-            RepeatMode::Track => RepeatMode::Off,
-        };
         let kept = status_kept(
             f32::from(self.rooms.status.get()),
             StatusWidths {
                 toggle: theme::toggle_control(),
                 icon: theme::toggle_icon(),
                 sleep_reading: state.sleeping.map(|_| theme::sleep_reading()),
+                speed_reading: (!state.speed.chosen.is_normal()).then(theme::speed_reading),
                 rail: theme::volume_width() + theme::RAIL_THUMB,
                 reading: theme::volume_reading(),
             },
         );
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .relative()
             .flex_1()
             .flex_basis(px(0.0))
             .min_w(px(SIDE_AT_LEAST))
             .overflow_hidden()
             .items_center()
-            .justify_end()
+            .justify_at_the_end()
             .gap_1()
             .child(kit::measures_its_width(self.rooms.status.clone()))
             .child(self.queue_button(cx))
             .when(kept.shuffle, |cluster| {
-                cluster.child(self.shuffle_button(shuffle, state.smart_shuffle, cx))
+                cluster.child(self.shuffle_button(shuffle, state.smart_shuffle, inks, cx))
             })
             .when(kept.repeat, |cluster| {
-                cluster.child(self.in_the_standing_ring(
-                    "repeat",
-                    self.toggle(
-                        "repeat",
-                        words::transport::repeat(),
-                        repeat,
-                        repeating(state.repeat),
-                        state.repeat != RepeatMode::Off,
-                    ),
-                    move |this, _, cx| this.send(Command::SetRepeat(cycled), cx),
-                    cx,
-                ))
+                cluster.child(self.repeat_button(state.repeat, inks, cx))
             })
             .when(kept.sleep, |cluster| {
                 cluster.child(self.sleep_button(state.sleeping, cx))
             })
-            .child(self.volume_bar(state.volume.get(), kept.rail, kept.reading, cx))
+            .when(kept.speed, |cluster| {
+                cluster.child(self.speed_button(state.speed, cx))
+            })
+            .child(self.volume_bar(
+                state.volume.get(),
+                VolumeBar::Beside {
+                    rail: kept.rail,
+                    reading: kept.reading,
+                },
+                inks,
+                cx,
+            ))
+    }
+
+    fn repeat_button(
+        &self,
+        repeat: RepeatMode,
+        inks: Inks,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let glyph = match repeat {
+            RepeatMode::Off | RepeatMode::Queue => Icon::Repeat,
+            RepeatMode::Track => Icon::RepeatTrack,
+        };
+        let cycled = match repeat {
+            RepeatMode::Off => RepeatMode::Queue,
+            RepeatMode::Queue => RepeatMode::Track,
+            RepeatMode::Track => RepeatMode::Off,
+        };
+
+        self.in_the_standing_ring(
+            "repeat",
+            self.toggle(
+                "repeat",
+                words::transport::repeat(),
+                glyph,
+                repeating(repeat),
+                repeat != RepeatMode::Off,
+                inks,
+            ),
+            move |this, _, cx| this.send(Command::SetRepeat(cycled), cx),
+            cx,
+        )
     }
 
     fn shuffle_button(
         &self,
         shuffle: bool,
         smart: SmartShuffle,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let control = self.in_the_standing_ring(
@@ -470,6 +515,7 @@ impl RootView {
                 Icon::Shuffle,
                 shuffling(shuffle),
                 shuffle,
+                inks,
             ),
             move |this, window, cx| {
                 if window.modifiers().shift {
@@ -479,6 +525,7 @@ impl RootView {
                     this.open_a_menu(menu, cx);
                     return;
                 }
+
                 this.send(Command::SetShuffle(!shuffle), cx);
             },
             cx,
@@ -499,7 +546,7 @@ impl RootView {
         let control = div()
             .id("sleep")
             .group(CONTROL_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -532,6 +579,98 @@ impl RootView {
         menu::opens_a_menu(control, move |_, at, _| sleep_menu(at, sleeping), cx)
     }
 
+    fn speed_button(&self, speed: SpeedState, cx: &mut Context<Self>) -> Stateful<Div> {
+        let chosen = speed.chosen;
+        let paced = !chosen.speed.is_normal();
+        let colour = match (speed.held, paced) {
+            (true, _) => theme::faint(),
+            (false, true) => theme::accent(),
+            (false, false) => theme::muted(),
+        };
+        let says = speed_says(speed);
+
+        let control = div()
+            .id("speed")
+            .group(CONTROL_GROUP)
+            .flex_in_reading_order()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .gap_1p5()
+            .h(px(theme::toggle_control()))
+            .min_w(px(theme::toggle_control()))
+            .px_2()
+            .rounded_md()
+            .child(lit(
+                Icon::for_speed(chosen.speed),
+                colour,
+                paced && !speed.held,
+            ))
+            .when(paced, |button| {
+                button.child(
+                    kit::figure(format::speed(chosen.speed))
+                        .w(px(theme::speed_reading()))
+                        .text_center()
+                        .text_color(rgb(colour)),
+                )
+            })
+            .said_as(Role::Button, &says)
+            .names(says);
+
+        if speed.held {
+            return control;
+        }
+
+        let control = self.in_the_standing_ring_at(
+            "speed",
+            control
+                .cursor_pointer()
+                .hover(|button| button.bg(rgb(theme::hover()))),
+            move |this, at, cx| this.open_a_menu(speed_menu(at, chosen), cx),
+            cx,
+        );
+
+        menu::opens_a_menu(control, move |_, at, _| speed_menu(at, chosen), cx)
+    }
+
+    pub(crate) fn custom_speed(&self, label: &SharedString, cx: &mut Context<Self>) -> AnyElement {
+        let chosen = self.speed_now(cx).chosen.speed;
+        let shown = self
+            .grabbed_fraction(Handle::Speed, cx)
+            .map_or(chosen, speed_along);
+        let reading = format::speed(shown);
+
+        let said = spoken::listening().then(|| Reading {
+            share: share_of(shown),
+            said: SharedString::from(reading.clone()),
+        });
+
+        div()
+            .flex()
+            .flex_col()
+            .px_2()
+            .pt_1()
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .items_center()
+                    .justify_between()
+                    .text_size(px(theme::text_sm()))
+                    .text_color(rgb(theme::muted()))
+                    .child(label.clone())
+                    .child(kit::figure(reading).text_color(rgb(theme::text()))),
+            )
+            .child(div().flex_in_reading_order().w_full().child(self.rail(
+                Handle::Speed,
+                share_of(shown),
+                None,
+                None,
+                said,
+                cx,
+            )))
+            .into_any_element()
+    }
+
     pub(crate) fn queued_row(
         &self,
         state: &PlayerState,
@@ -554,22 +693,13 @@ impl RootView {
         let now = Instant::now();
 
         let cover = self.now_playing_cover(&playing.cover, now, cx);
-        let idle = state.current.is_none() && !between_songs(state);
-        let signal = self.held_signal(state);
-        let (serial, leaving) = {
-            let mut handovers = self.handovers.borrow_mut();
-
-            handovers
-                .song
-                .show(ShownSong::of(&playing), (Rc::clone(&playing), idle), now);
+        let idle = self.shows_nothing(state, cx);
+        let (signal, Handing { serial, leaving }) = self.now_playing.update(cx, |panel, _| {
             (
-                handovers.song.serial(),
-                handovers
-                    .song
-                    .leaving()
-                    .map(|leaving| (Rc::clone(&leaving.what.0), leaving.what.1)),
+                panel.held_signal(state, idle),
+                panel.hand_over_the_song(&playing, idle, now),
             )
-        };
+        });
         let handing = leaving.is_some();
 
         let words = div()
@@ -581,11 +711,13 @@ impl RootView {
                 words.child(handed_over(
                     div()
                         .id("now-playing-leaving")
+                        .debug_selector(|| "now-playing-leaving".to_owned())
                         .absolute()
                         .top_0()
                         .left_0()
                         .right_0()
-                        .child(self.now_playing_words(&left, was_idle, cx)),
+                        .child(self.now_playing_words(&left, was_idle, cx))
+                        .child(a_shield_over_the_presses()),
                     ("now-playing-leaving", serial),
                     true,
                     motion::leaving_opacity,
@@ -606,10 +738,11 @@ impl RootView {
 
         div()
             .id("now-playing")
+            .debug_selector(|| "now-playing".to_owned())
             .when_some(spoken_as, |panel, said| {
                 panel.named_as(Role::Group, &said, "")
             })
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .flex_basis(px(0.0))
             .min_w(px(SIDE_AT_LEAST))
@@ -649,22 +782,6 @@ impl RootView {
             ))
     }
 
-    fn held_signal(&self, state: &PlayerState) -> Option<Signal> {
-        let mut handovers = self.handovers.borrow_mut();
-
-        match state.current {
-            Some(track) => {
-                handovers.signal = Some(Signal {
-                    source: Some(track.source),
-                });
-            }
-            None if between_songs(state) => {}
-            None => handovers.signal = None,
-        }
-
-        handovers.signal
-    }
-
     fn played_title(&self, playing: &Playing, idle: bool, cx: &mut Context<Self>) -> Div {
         let favouring = playing.track.map(Favoured::Track);
         let explored = playing
@@ -681,9 +798,10 @@ impl RootView {
         let explored_queued = explored
             .as_ref()
             .is_some_and(|offer| self.library.read(cx).is_explored_queued(&offer.location));
+        let beside = if idle { 1.0 } else { 2.0 };
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap(px(TITLE_GAP))
             .min_w(px(0.0))
@@ -696,7 +814,8 @@ impl RootView {
                         "playing-title",
                         kit::cut_to_fit(
                             playing.title.clone(),
-                            self.rooms.playing.get() - px(theme::row_control() + TITLE_GAP),
+                            self.rooms.playing.get()
+                                - px(beside * (theme::row_control() + TITLE_GAP)),
                             theme::ui(FontWeight::MEDIUM),
                             px(theme::text_base()),
                             cx,
@@ -704,7 +823,8 @@ impl RootView {
                         words::browser::open_album_hint(),
                         playing.cover.album.map(Selection::Album),
                         cx,
-                    ),
+                    )
+                    .found_as(&ElementId::from("playing-title")),
                     cx,
                 )
                 .keeps_its_width(),
@@ -734,6 +854,7 @@ impl RootView {
                     )
                 })
             })
+            .when(!idle, |line| line.child(self.listening_view_button(cx)))
     }
 
     pub(crate) fn playing_heading(
@@ -795,7 +916,7 @@ impl RootView {
         let font = theme::ui(FontWeight::NORMAL);
 
         let line = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .min_w(px(0.0))
             .text_size(size)
@@ -877,8 +998,8 @@ impl RootView {
             .id("signal-path")
             .debug_selector(|| "signal-path".to_owned())
             .group(SIGNAL_GROUP)
-            .flex()
-            .self_start()
+            .flex_in_reading_order()
+            .self_at_the_start()
             .items_center()
             .gap_1p5()
             .mt_0p5()
@@ -935,10 +1056,12 @@ impl RootView {
         match (playing.codec, quality) {
             (Some(codec), quality) => {
                 path = path.child(kit::codec_badge(codec));
+
                 if let Some(quality) = quality.filter(|_| kept.quality) {
                     path = path.child(signal_quality(quality));
                 }
             }
+
             (None, Some(quality)) => path = path.child(signal_quality(quality)),
             (None, None) => {}
         }
@@ -960,7 +1083,7 @@ impl RootView {
     fn now_playing_cover(&self, cover: &Cover, now: Instant, cx: &mut Context<Self>) -> AnyElement {
         let frame = div()
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .size(px(theme::now_playing_cover()))
             .rounded(px(cover_rounding(theme::now_playing_cover())))
@@ -976,23 +1099,12 @@ impl RootView {
             .pictured()
             .is_some_and(|pictured| !self.is_pictureless(pictured, Drawn::NowPlaying, cx));
 
-        let drawn = self.held_through_a_change(drawn, expected);
-        let (serial, leaving) = {
-            let mut handovers = self.handovers.borrow_mut();
+        let (drawn, Handing { serial, leaving }) = self.now_playing.update(cx, |panel, _| {
+            let drawn = panel.held_through_a_change(drawn, expected);
+            let handed = panel.hand_over_the_cover(drawn.clone(), now);
 
-            handovers.cover.show(
-                drawn.as_ref().map(|(_, magnified)| magnified.clone()),
-                drawn.clone(),
-                now,
-            );
-            (
-                handovers.cover.serial(),
-                handovers
-                    .cover
-                    .leaving()
-                    .map(|leaving| leaving.what.clone()),
-            )
-        };
+            (drawn, handed)
+        });
         let handing = leaving.is_some();
 
         let faces = |frame: Div| {
@@ -1032,36 +1144,6 @@ impl RootView {
         .into_any_element()
     }
 
-    fn held_through_a_change(
-        &self,
-        drawn: Option<(Picture, Magnified)>,
-        expected: bool,
-    ) -> Option<(Picture, Magnified)> {
-        let mut shown = self.shown_cover.borrow_mut();
-
-        if let Some((art, magnified)) = drawn {
-            *shown = Some(ShownCover {
-                art: art.clone(),
-                magnified: magnified.clone(),
-                waiting_since: None,
-            });
-            return Some((art, magnified));
-        }
-        if !expected {
-            *shown = None;
-            return None;
-        }
-
-        let held = shown.as_mut()?;
-        let waiting_since = *held.waiting_since.get_or_insert_with(Instant::now);
-
-        if waiting_since.elapsed() < COVER_HELD_FOR {
-            return Some((held.art.clone(), held.magnified.clone()));
-        }
-        *shown = None;
-        None
-    }
-
     pub(crate) fn playing_now(&self, cx: &mut Context<Self>) -> PlayingNow {
         let model = self.player.read(cx);
         let state = model.state().clone();
@@ -1099,18 +1181,14 @@ impl RootView {
         let model = self.player.read(cx);
         let state = model.state().clone();
 
-        if between_songs(&state) {
-            return;
-        }
-
         let digest = model.digest();
-        let title = match state.current {
-            Some(_) => {
-                let playing = self.playing(&state, digest.as_deref(), cx);
-                titled_by(&playing.title, &playing.artist)
-            }
-            None => SharedString::new_static(crate::app::WINDOW_TITLE),
+        let title = if self.shows_nothing(&state, cx) {
+            SharedString::new_static(crate::app::WINDOW_TITLE)
+        } else {
+            let playing = self.playing(&state, digest.as_deref(), cx);
+            titled_by(&playing.title, &playing.artist)
         };
+
         if self.titled.as_ref() != Some(&title) {
             window.set_window_title(&title);
             self.titled = Some(title);
@@ -1124,12 +1202,10 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Rc<Playing> {
         let Some(current) = state.current else {
-            if between_songs(state)
-                && let Some(held) = self.resolved.borrow().as_ref()
-            {
-                return Rc::clone(&held.playing);
-            }
-            return Rc::new(nothing_playing());
+            return self
+                .now_playing
+                .update(cx, |panel, _| panel.held_or_let_go(state))
+                .unwrap_or_else(|| Rc::new(nothing_playing()));
         };
         let at = Resolving {
             track: current.id,
@@ -1140,32 +1216,35 @@ impl RootView {
             tagged: digest.is_some_and(|digest| digest.track == current.id),
         };
 
-        let moved = match self.resolved.borrow().as_ref() {
-            Some(resolved) if resolved.at == at => return Rc::clone(&resolved.playing),
-            Some(resolved) => resolved
-                .named
-                .filter(|_| resolved.at.differs_only_in_the_catalog_from(at)),
-            None => None,
+        let moved = match self.now_playing.read(cx).kept(at) {
+            Kept::Standing(playing) => return playing,
+            Kept::NamedAs(named) => Some(named),
+            Kept::Nothing => None,
         };
         let named = self.named_stamp(state, cx);
 
         if let Some(named) = named
             && moved == Some(named)
-            && let Some(resolved) = self.resolved.borrow_mut().as_mut()
+            && let Some(playing) = self.now_playing.update(cx, |panel, _| panel.restamped(at))
         {
-            resolved.at = at;
-            return Rc::clone(&resolved.playing);
+            return playing;
         }
 
         let playing = Rc::new(self.resolve(state, digest, cx));
+        let kept = Rc::clone(&playing);
 
-        *self.resolved.borrow_mut() = Some(Resolved {
-            at,
-            named,
-            playing: Rc::clone(&playing),
-        });
-
+        self.now_playing
+            .update(cx, |panel, _| panel.resolved(at, named, kept));
         playing
+    }
+
+    pub(crate) fn shows_nothing(&self, state: &PlayerState, cx: &App) -> bool {
+        state.current.is_none()
+            && self
+                .now_playing
+                .read(cx)
+                .held_between_songs(state)
+                .is_none()
     }
 
     fn named_stamp(&self, state: &PlayerState, cx: &mut Context<Self>) -> Option<u64> {
@@ -1240,7 +1319,7 @@ impl RootView {
             ),
             artist: SharedString::from(
                 offered
-                    .and_then(|song| song.artist.clone())
+                    .and_then(|song| song.artist_line())
                     .or_else(|| tags.and_then(|tags| tags.artist.clone()))
                     .unwrap_or_else(|| words::transport::unknown_artist().to_owned()),
             ),
@@ -1258,35 +1337,80 @@ impl RootView {
     fn volume_bar(
         &self,
         level: f32,
-        rail: bool,
-        reading: bool,
+        shown: VolumeBar,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let level = self.grabbed_fraction(Handle::Volume).unwrap_or(level);
+        let level = self.grabbed_fraction(Handle::Volume, cx).unwrap_or(level);
         let wheeled = cx.global::<ResonateApp>().scroll_volume;
         let muted = self.is_muted(cx);
 
         let hint = match (muted, wheeled) {
             (true, _) => words::transport::UnmuteHint {
-                louder: key!(louder),
-                mute: key!(mute),
+                louder: keymap::hinted(KeyAction::Louder),
+                mute: keymap::hinted(KeyAction::Mute),
             }
             .said(),
             (false, true) => words::transport::VolumeHintWheeled {
-                louder: key!(louder),
-                mute: key!(mute),
-                quieter: key!(quieter),
+                louder: keymap::hinted(KeyAction::Louder),
+                mute: keymap::hinted(KeyAction::Mute),
+                quieter: keymap::hinted(KeyAction::Quieter),
             }
             .said(),
             (false, false) => words::transport::VolumeHint {
-                louder: key!(louder),
-                mute: key!(mute),
-                quieter: key!(quieter),
+                louder: keymap::hinted(KeyAction::Louder),
+                mute: keymap::hinted(KeyAction::Mute),
+                quieter: keymap::hinted(KeyAction::Quieter),
             }
             .said(),
         };
 
-        div()
+        let icon = self.in_the_standing_ring(
+            "volume-icon",
+            div()
+                .id("volume-icon")
+                .debug_selector(|| "volume-icon".to_owned())
+                .flex_in_reading_order()
+                .items_center()
+                .cursor_pointer()
+                .group(VOLUME_ICON_GROUP)
+                .child(motion::popped(
+                    icons::lit_on_hover(
+                        icons::icon(
+                            if muted { Icon::Muted } else { Icon::Volume },
+                            theme::toggle_icon(),
+                            if muted { theme::accent() } else { inks.quiet },
+                        ),
+                        VOLUME_ICON_GROUP,
+                    ),
+                    "glyph",
+                    muted,
+                ))
+                .named_as(Role::Button, words::transport::mute(), &hint)
+                .thrown(muted)
+                .names(hint),
+            |this, _, cx| {
+                cx.stop_propagation();
+                this.toggle_mute(cx);
+            },
+            cx,
+        );
+
+        let rail = |this: &Self, cx: &mut Context<Self>| {
+            this.rail(
+                Handle::Volume,
+                level,
+                None,
+                None,
+                spoken::listening().then(|| Reading {
+                    share: level,
+                    said: volume_reading(level, muted),
+                }),
+                cx,
+            )
+        };
+
+        let bar = div()
             .id("volume-bar")
             .when(wheeled, |bar| {
                 bar.on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
@@ -1294,95 +1418,67 @@ impl RootView {
                     this.volume_by(notches_turned(event.delta) * VOLUME_A_NOTCH, cx);
                 }))
             })
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap_2()
-            .ml_2()
-            .child(
-                self.in_the_standing_ring(
-                    "volume-icon",
-                    div()
-                        .id("volume-icon")
-                        .flex()
-                        .items_center()
-                        .cursor_pointer()
-                        .group(VOLUME_ICON_GROUP)
-                        .child(motion::popped(
-                            icons::lit_on_hover(
-                                icons::icon(
-                                    if muted { Icon::Muted } else { Icon::Volume },
-                                    theme::toggle_icon(),
-                                    if muted {
-                                        theme::accent()
-                                    } else {
-                                        theme::muted()
-                                    },
-                                ),
-                                VOLUME_ICON_GROUP,
-                            ),
-                            "glyph",
-                            muted,
-                        ))
-                        .named_as(Role::Button, words::transport::mute(), &hint)
-                        .thrown(muted)
-                        .names(hint),
-                    |this, _, cx| {
-                        cx.stop_propagation();
-                        this.toggle_mute(cx);
-                    },
-                    cx,
-                ),
-            )
-            .when(rail, |bar| {
-                bar.child(self.rail(
-                    Handle::Volume,
-                    level,
-                    None,
-                    spoken::listening().then(|| Reading {
-                        share: level,
-                        said: volume_reading(level, muted),
-                    }),
-                    cx,
-                ))
-            })
-            .when(reading, |bar| {
-                bar.child(
-                    kit::figure(volume_reading(level, muted))
-                        .w(px(theme::volume_reading()))
-                        .text_right(),
-                )
-            })
+            .flex_in_reading_order()
+            .items_center();
+
+        match shown {
+            VolumeBar::Beside {
+                rail: with_rail,
+                reading,
+            } => bar
+                .flex_none()
+                .gap_2()
+                .start_margin(VOLUME_STANDS_OFF)
+                .child(icon)
+                .when(with_rail, |bar| bar.child(rail(self, cx)))
+                .when(reading, |bar| {
+                    bar.child(
+                        kit::figure(volume_reading(level, muted))
+                            .w(px(theme::volume_reading()))
+                            .text_at_the_end(),
+                    )
+                }),
+            VolumeBar::Centred => bar
+                .w_full()
+                .flex_col()
+                .gap_1()
+                .child(rail(self, cx))
+                .child(icon),
+        }
     }
 
     fn pointed_on_the_seek_rail(
         &self,
         duration: Option<Frames>,
         rate: SampleRate,
+        cx: &App,
     ) -> Option<Pointed> {
         let duration = duration?;
         let fraction = self
-            .grabbed_fraction(Handle::Seek)
-            .or(self.rails.seek_pointed)?;
+            .grabbed_fraction(Handle::Seek, cx)
+            .or(self.rails.read(cx).seek_pointed())?;
         Some(Pointed {
             fraction,
             reading: format::clock(along(duration, fraction), rate).into(),
         })
     }
 
-    fn seek_bar(
-        &self,
-        position: Frames,
-        duration: Option<Frames>,
-        rate: SampleRate,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn seek_bar(&self, stands: Stands, clocks: Clocks, inks: Inks, cx: &mut Context<Self>) -> Div {
+        let Stands {
+            position,
+            duration,
+            rate,
+            looped,
+            ..
+        } = stands;
+
         let elapsed = format::clock(position, rate);
         let showing_left = self.shows.time_left && duration.is_some();
         let far_end = match duration {
             Some(duration) if showing_left => {
                 format!("{MINUS}{}", format::left(position, duration, rate))
             }
+
             Some(duration) => format::clock(duration, rate),
             None => "–:––".to_owned(),
         };
@@ -1392,40 +1488,62 @@ impl RootView {
             said: spoken_position(&elapsed, duration.map(|whole| format::clock(whole, rate))),
         });
 
-        div()
-            .flex()
-            .w_full()
-            .items_center()
-            .gap_3()
-            .child(clock(elapsed).text_right())
-            .child(self.rail(
-                Handle::Seek,
-                format::progress(position, duration),
-                self.pointed_on_the_seek_rail(duration, rate),
-                reading,
-                cx,
-            ))
-            .child(
-                clock(far_end)
-                    .id("seek-far-end")
-                    .when(duration.is_some(), |end| {
-                        let hint = if showing_left {
-                            words::transport::show_length_hint()
-                        } else {
-                            words::transport::show_time_left_hint()
-                        };
+        let rail = self.rail(
+            Handle::Seek,
+            format::progress(position, duration),
+            self.pointed_on_the_seek_rail(duration, rate, cx),
+            looped,
+            reading,
+            cx,
+        );
+        let far_end = clock(far_end, inks)
+            .id("seek-far-end")
+            .when(duration.is_some(), |end| {
+                let hint = if showing_left {
+                    words::transport::show_length_hint()
+                } else {
+                    words::transport::show_time_left_hint()
+                };
 
-                        self.in_the_standing_ring(
-                            "seek-far-end",
-                            end.cursor_pointer().said_as(Role::Button, hint).names(hint),
-                            |this, _, cx| {
-                                this.shows.time_left = !this.shows.time_left;
-                                cx.notify();
-                            },
-                            cx,
-                        )
-                    }),
-            )
+                self.in_the_standing_ring(
+                    "seek-far-end",
+                    end.cursor_pointer().said_as(Role::Button, hint).names(hint),
+                    |this, _, cx| {
+                        this.shows.time_left = !this.shows.time_left;
+                        cx.notify();
+                    },
+                    cx,
+                )
+            });
+
+        match clocks {
+            Clocks::Beside => div()
+                .flex()
+                .w_full()
+                .items_center()
+                .gap_3()
+                .child(clock(elapsed, inks).text_right())
+                .child(rail)
+                .child(far_end),
+            Clocks::Under => div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .child(
+                    div()
+                        .flex()
+                        .mx(-theme::width(theme::RAIL_THUMB / 2.0))
+                        .child(rail),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .w_full()
+                        .justify_between()
+                        .child(clock(elapsed, inks).text_left())
+                        .child(far_end.text_right()),
+                ),
+        }
     }
 
     fn step(
@@ -1434,12 +1552,14 @@ impl RootView {
         glyph: Icon,
         saying: String,
         command: Command,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let stepped = div()
             .id(id)
+            .debug_selector(move || id.to_owned())
             .group(CONTROL_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -1447,7 +1567,7 @@ impl RootView {
             .rounded_full()
             .cursor_pointer()
             .child(icons::lit_on_hover(
-                icons::icon(glyph, theme::transport_step_icon(), theme::muted()),
+                icons::icon(glyph, theme::transport_step_icon(), inks.quiet),
                 CONTROL_GROUP,
             ))
             .said_as(Role::Button, &saying)
@@ -1460,24 +1580,29 @@ impl RootView {
         )
     }
 
-    pub(super) fn play_button(&self, playing: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn play_button(
+        &self,
+        playing: bool,
+        inks: Inks,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let glyph = if playing { Icon::Pause } else { Icon::Play };
         let saying = if playing {
-            words::transport::pause_hint(key!(play_pause))
+            words::transport::pause_hint(keymap::hinted(KeyAction::PlayPause))
         } else {
-            words::transport::play_hint(key!(play_pause))
+            words::transport::play_hint(keymap::hinted(KeyAction::PlayPause))
         };
 
         let button = div()
             .id("play")
             .debug_selector(|| "play".to_owned())
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
             .size(px(theme::transport_play()))
             .rounded_full()
-            .bg(rgb(theme::text()))
+            .bg(rgb(inks.loud))
             .cursor_pointer()
             .hover(|button| button.opacity(kit::LIT))
             .child(motion::popped(
@@ -1503,11 +1628,12 @@ impl RootView {
             words::transport::queue(),
             Icon::Queue,
             if open {
-                words::transport::queue_open_hint(key!(queue))
+                words::transport::queue_open_hint(keymap::hinted(KeyAction::Queue))
             } else {
-                words::transport::queue_hint(key!(queue))
+                words::transport::queue_hint(keymap::hinted(KeyAction::Queue))
             },
             open,
+            Inks::of_the_theme(),
         );
         let toggle = reorder::takes_a_lift(toggle, LiftedTo::Queue(Placement::Queued), cx);
         self.in_the_standing_ring("queue", toggle, |this, _, cx| this.toggle_queue(cx), cx)
@@ -1520,18 +1646,15 @@ impl RootView {
         glyph: Icon,
         saying: String,
         active: bool,
+        inks: Inks,
     ) -> Stateful<Div> {
-        let colour = if active {
-            theme::accent()
-        } else {
-            theme::muted()
-        };
+        let colour = if active { theme::accent() } else { inks.quiet };
 
         div()
             .id(id)
             .debug_selector(move || id.to_owned())
             .group(CONTROL_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -1546,7 +1669,7 @@ impl RootView {
                     .left_0()
                     .right_0()
                     .bottom(px(TOGGLE_DOT_INSET))
-                    .flex()
+                    .flex_in_reading_order()
                     .justify_center()
                     .child(
                         div()
@@ -1592,6 +1715,7 @@ fn shuffle_menu(at: Point<Pixels>, shuffle: bool, smart: SmartShuffle) -> Menu {
     );
 
     menu = menu.apart();
+
     for style in ShuffleStyle::ALL {
         menu = menu.chooses(
             shuffled_as(style),
@@ -1709,11 +1833,56 @@ fn sleep_menu(at: Point<Pixels>, sleeping: Option<Asleep>) -> Menu {
         })
 }
 
+pub(crate) fn speed_menu(at: Point<Pixels>, chosen: PlaybackSpeed) -> Menu {
+    let mut menu = Menu::at(at);
+
+    for preset in Speed::PRESETS {
+        menu = menu.chooses(
+            format::speed(preset),
+            chosen.speed == preset,
+            move |this, _, cx| this.set_speed(preset, cx),
+        );
+    }
+
+    menu = menu
+        .apart()
+        .slides_the_speed(words::transport::custom_speed())
+        .apart();
+
+    for pitch in SpeedPitch::ALL {
+        menu = menu.chooses(pitched(pitch), chosen.pitch == pitch, move |this, _, cx| {
+            this.set_speed_pitch(pitch, cx);
+        });
+    }
+    menu
+}
+
+fn pitched(pitch: SpeedPitch) -> &'static str {
+    match pitch {
+        SpeedPitch::Kept => words::transport::pitch_kept(),
+        SpeedPitch::Tape => words::transport::pitch_tape(),
+    }
+}
+
+fn speed_says(speed: SpeedState) -> SharedString {
+    if speed.held {
+        return SharedString::new_static(words::transport::speed_held());
+    }
+
+    if speed.chosen.speed.is_normal() {
+        return SharedString::new_static(words::transport::speed_normal());
+    }
+    SharedString::from(words::transport::speed_at(format::speed(
+        speed.chosen.speed,
+    )))
+}
+
 fn sleep_reading(asleep: Asleep) -> SharedString {
     match asleep.until {
         Until::After(_) => {
             SharedString::from(format::counting_down(asleep.left.unwrap_or_default()))
         }
+
         Until::EndOfTrack => SharedString::new_static(words::transport::end_of_track_reading()),
         Until::EndOfQueue => SharedString::new_static(words::transport::end_of_queue_reading()),
     }
@@ -1739,17 +1908,23 @@ fn sleeping_says(sleeping: Option<Asleep>) -> &'static str {
 
 pub(super) fn shuffling(shuffle: bool) -> String {
     if shuffle {
-        words::transport::shuffle_is_on(key!(shuffle))
+        words::transport::shuffle_is_on(keymap::hinted(KeyAction::Shuffle))
     } else {
-        words::transport::shuffle_is_off(key!(shuffle))
+        words::transport::shuffle_is_off(keymap::hinted(KeyAction::Shuffle))
     }
 }
 
 pub(super) fn repeating(repeat: RepeatMode) -> String {
     match repeat {
-        RepeatMode::Off => words::transport::repeat_is_off(key!(repeat)),
-        RepeatMode::Queue => words::transport::repeating_the_queue(key!(repeat)),
-        RepeatMode::Track => words::transport::repeating_the_track(key!(repeat)),
+        RepeatMode::Off => words::transport::repeat_is_off(keymap::hinted(KeyAction::Repeat)),
+
+        RepeatMode::Queue => {
+            words::transport::repeating_the_queue(keymap::hinted(KeyAction::Repeat))
+        }
+
+        RepeatMode::Track => {
+            words::transport::repeating_the_track(keymap::hinted(KeyAction::Repeat))
+        }
     }
 }
 
@@ -1762,11 +1937,11 @@ fn lit(glyph: Icon, colour: u32, active: bool) -> Svg {
     }
 }
 
-pub(super) fn clock(reading: String) -> Div {
+pub(super) fn clock(reading: String, inks: Inks) -> Div {
     kit::figure(reading)
         .flex_none()
         .min_w(px(theme::clock_width()))
-        .text_color(rgb(theme::faint()))
+        .text_color(rgb(inks.faint))
 }
 
 pub(super) fn bar_inset() -> f32 {
@@ -1781,7 +1956,7 @@ fn signal_quality(quality: String) -> Div {
         })
 }
 
-fn along(duration: Frames, fraction: f32) -> Frames {
+pub(crate) fn along(duration: Frames, fraction: f32) -> Frames {
     let reached = (duration.get() as f64 * f64::from(fraction.clamp(0.0, 1.0))) as u64;
     Frames(reached.min(duration.get()))
 }
@@ -1838,6 +2013,14 @@ fn what_plays_menu(
         favourite,
     } = root.playing_now(cx);
     let file = root.playing_file(cx);
+    let row = root.player.read(cx).state().current;
+    let marks = match track {
+        None => None,
+        Some(track) => match root.marks_held(track, cx) {
+            Some(marks) => Some((track, marks)),
+            None => return Menu::at(at).awaiting_the_marks_of(track),
+        },
+    };
 
     let explored = track
         .is_none()
@@ -1868,6 +2051,9 @@ fn what_plays_menu(
         .apart()
         .when_some(track, |menu, track| {
             menu.favours(Favoured::Track(track), favourite)
+        })
+        .when_some(marks.zip(row), |menu, ((track, marks), row)| {
+            menu.apart().marks(track, &marks, &row)
         })
         .reaches(track, album, artist)
         .apart()
@@ -1901,11 +2087,19 @@ pub(crate) fn copied_on_a_right_click(named: Stateful<Div>, name: SharedString) 
 
 #[cfg(test)]
 mod tests {
+    use std::{path::PathBuf, thread};
+
     use gpui::TestAppContext;
-    use resonate_library::Library;
+    use resonate_core::{ChannelLayout, SampleFormat, StreamSpec, ZoneId};
+    use resonate_engine::TrackState;
+    use resonate_library::{Library, Raster};
 
     use super::*;
-    use crate::{driven::Driven, views::spoken::node_of};
+    use crate::{
+        driven::{Driven, Folder},
+        models::picture_of,
+        views::{now_playing::COVER_HELD_FOR, spoken::node_of},
+    };
 
     #[test]
     fn one_wheel_notch_is_one_step_of_the_volume_though_gpui_hands_it_over_as_three_lines() {
@@ -1936,17 +2130,19 @@ mod tests {
                     node_of(&root.step(
                         "previous",
                         Icon::Previous,
-                        words::transport::previous_hint(key!(previous)),
+                        words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                         Command::Previous,
+                        Inks::of_the_theme(),
                         cx,
                     )),
-                    node_of(&root.play_button(false, cx)),
-                    node_of(&root.play_button(true, cx)),
+                    node_of(&root.play_button(false, Inks::of_the_theme(), cx)),
+                    node_of(&root.play_button(true, Inks::of_the_theme(), cx)),
                     node_of(&root.step(
                         "next",
                         Icon::Next,
-                        words::transport::next_hint(key!(next)),
+                        words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                         Command::Next,
+                        Inks::of_the_theme(),
                         cx,
                     )),
                     node_of(&root.toggle(
@@ -1955,6 +2151,7 @@ mod tests {
                         Icon::Shuffle,
                         shuffling(true),
                         true,
+                        Inks::of_the_theme(),
                     )),
                     node_of(&root.queue_button(cx)),
                     node_of(&root.sleep_button(None, cx)),
@@ -1991,6 +2188,436 @@ mod tests {
         assert_eq!(
             spoken[5].as_ref().and_then(|queue| queue.toggled()),
             Some(gpui::Toggled::False)
+        );
+    }
+
+    fn opening(playback: PlaybackState) -> PlayerState {
+        PlayerState {
+            playback,
+            queue_position: Some(0),
+            queue_len: 2,
+            ..PlayerState::default()
+        }
+    }
+
+    fn sounding(id: u64) -> PlayerState {
+        let rate = SampleRate::HZ_44100;
+
+        PlayerState {
+            playback: PlaybackState::Playing,
+            current: Some(TrackState {
+                id: TrackId::new(id).expect("a track id is not zero"),
+                source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
+                position: Frames::ZERO,
+                duration: None,
+                looped: None,
+            }),
+            ..opening(PlaybackState::Playing)
+        }
+    }
+
+    struct Panel {
+        shown: Option<(String, bool)>,
+        leaving: Option<(String, bool)>,
+        handed_over: u64,
+        signal_held: bool,
+    }
+
+    impl Panel {
+        fn title(&self) -> Option<&str> {
+            self.shown.as_ref().map(|(title, _)| title.as_str())
+        }
+
+        fn leaving_title(&self) -> Option<&str> {
+            self.leaving.as_ref().map(|(title, _)| title.as_str())
+        }
+
+        fn is_idle(&self) -> bool {
+            self.shown.as_ref().is_some_and(|(_, idle)| *idle)
+        }
+    }
+
+    fn the_panel(root: &RootView, cx: &App) -> Panel {
+        let panel = root.now_playing.read(cx);
+        let said = |(playing, idle): &(Rc<Playing>, bool)| (playing.title.to_string(), *idle);
+
+        Panel {
+            shown: panel.song_shown().map(said),
+            leaving: panel.song_leaving().map(said),
+            handed_over: panel.songs_handed_over(),
+            signal_held: panel.holds_a_signal(),
+        }
+    }
+
+    fn cover_held(driven: &mut Driven, drawn: Face, expected: bool) -> Option<Magnified> {
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.read(cx)
+                .now_playing
+                .clone()
+                .update(cx, |panel, _| panel.held_through_a_change(drawn, expected))
+                .map(|(_, magnified)| magnified)
+        })
+    }
+
+    fn panels_over(driven: &mut Driven, states: &[PlayerState]) -> Vec<Panel> {
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                states
+                    .iter()
+                    .map(|state| {
+                        root.now_playing_panel(state, None, None, cx);
+                        the_panel(root, cx)
+                    })
+                    .collect()
+            })
+        })
+    }
+
+    fn panel_drawn_over(driven: &mut Driven, states: &[PlayerState]) -> Vec<(bool, Option<bool>)> {
+        panels_over(driven, states)
+            .iter()
+            .map(|panel| {
+                (
+                    panel.is_idle(),
+                    panel.leaving.as_ref().map(|(_, idle)| *idle),
+                )
+            })
+            .collect()
+    }
+
+    fn an_album_by_a_band(folder: &Folder) -> Vec<PathBuf> {
+        ["Slow Water", "Paper Boats", "Harbour Lights"]
+            .into_iter()
+            .map(|title| {
+                folder.tagged(
+                    &format!("{title}.wav"),
+                    4,
+                    &[
+                        (b"INAM", title),
+                        (b"IART", "Example Band"),
+                        (b"IPRD", "Low Tide"),
+                    ],
+                )
+            })
+            .collect()
+    }
+
+    fn opened_over(cx: &mut TestAppContext, folder: &Folder) -> Driven {
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, folder);
+        Driven::opened_in(cx, library, folder)
+    }
+
+    fn resolved_now(driven: &mut Driven) -> Rc<Playing> {
+        driven.root.update(&mut driven.cx, |root, cx| {
+            let model = root.player.read(cx);
+            let state = model.state().clone();
+            let digest = model.digest();
+
+            root.playing(&state, digest.as_deref(), cx)
+        })
+    }
+
+    #[gpui::test]
+    fn a_skip_hands_the_panel_over_from_the_song_left_and_lets_it_go_once_the_handover_is_out(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let album = an_album_by_a_band(&folder);
+
+        let mut driven = opened_over(cx, &folder);
+
+        driven.play(&album);
+        driven.until(|root, cx| the_panel(root, cx).title() == Some("Slow Water"));
+
+        let before = driven.read(the_panel);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(Command::Next, cx);
+        });
+        driven.until(|root, cx| {
+            let panel = the_panel(root, cx);
+            panel.title() == Some("Paper Boats") && panel.leaving_title() == Some("Slow Water")
+        });
+
+        let during = driven.read(the_panel);
+
+        driven.until(|root, cx| the_panel(root, cx).leaving.is_none());
+
+        let after = driven.read(the_panel);
+
+        assert_eq!(
+            during.handed_over,
+            before.handed_over + 1,
+            "the skip was not one song change"
+        );
+        assert_eq!(during.leaving, Some(("Slow Water".to_owned(), false)));
+        assert_eq!(after.shown, Some(("Paper Boats".to_owned(), false)));
+        assert_eq!(after.handed_over, during.handed_over);
+        assert!(after.signal_held);
+        assert_eq!(
+            driven.cx.window_title().as_deref(),
+            Some("Paper Boats — Example Band · Resonate")
+        );
+    }
+
+    #[gpui::test]
+    fn a_zone_switch_hands_the_panel_over_and_titles_the_window_by_the_zone_shown(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let album = an_album_by_a_band(&folder);
+
+        let mut driven = opened_over(cx, &folder);
+
+        driven.play(&album);
+        driven.until(|root, cx| the_panel(root, cx).title() == Some("Slow Water"));
+
+        let playing = driven.read(the_panel);
+        let titled_playing = driven.cx.window_title();
+
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
+        driven.until(|root, cx| {
+            root.zones.read(cx).switcher().shown().len() == 2 && the_panel(root, cx).is_idle()
+        });
+
+        let elsewhere = driven.read(the_panel);
+        let titled_elsewhere = driven.cx.window_title();
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.show_zone(ZoneId::FIRST, cx);
+        });
+        driven.until(|root, cx| !the_panel(root, cx).is_idle());
+
+        let back = driven.read(the_panel);
+        let titled_back = driven.cx.window_title();
+
+        assert_eq!(elsewhere.handed_over, playing.handed_over + 1);
+        assert_eq!(
+            elsewhere.leaving_title(),
+            Some("Slow Water"),
+            "the song shown before the switch did not leave the panel"
+        );
+        assert!(!elsewhere.signal_held);
+        assert_eq!(back.handed_over, elsewhere.handed_over + 1);
+        assert_eq!(back.title(), Some("Slow Water"));
+        assert!(back.signal_held);
+        assert_eq!(
+            titled_playing.as_deref(),
+            Some("Slow Water — Example Band · Resonate")
+        );
+        assert_eq!(titled_elsewhere.as_deref(), Some("Resonate"));
+        assert_eq!(titled_back, titled_playing);
+    }
+
+    #[gpui::test]
+    fn the_song_and_its_signal_path_are_held_while_the_next_opens_and_let_go_at_a_stop(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let panels = panels_over(
+            &mut driven,
+            &[
+                opening(PlaybackState::Buffering),
+                sounding(1),
+                opening(PlaybackState::Buffering),
+                opening(PlaybackState::Paused),
+                opening(PlaybackState::Stopped),
+            ],
+        );
+        let sounded = panels[1].shown.clone();
+
+        assert!(panels[0].is_idle());
+        assert!(
+            !panels[0].signal_held,
+            "a signal path was drawn before any song sounded"
+        );
+        assert!(sounded.as_ref().is_some_and(|(_, idle)| !idle));
+        assert!(panels[1..4].iter().all(|panel| panel.signal_held));
+        assert!(
+            panels[2..4].iter().all(|panel| panel.shown == sounded),
+            "the song was not held while the next opened"
+        );
+        assert_eq!(panels[3].handed_over, panels[1].handed_over);
+        assert!(panels[4].is_idle());
+        assert!(!panels[4].signal_held, "the signal path outlived the stop");
+    }
+
+    #[gpui::test]
+    fn the_last_cover_is_held_while_the_next_is_unknown_until_it_is_known_absent_or_the_hold_is_out(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let art = picture_of(Raster {
+            width: 1,
+            height: 1,
+            bgra: vec![0; 4],
+        })
+        .expect("a pixel is a picture");
+        let album = Magnified::Album(AlbumId::new(1).expect("an album id is not zero"));
+
+        let drawn = || Some((Arc::clone(&art), album.clone()));
+
+        let shown = cover_held(&mut driven, drawn(), true);
+        let unknown = cover_held(&mut driven, None, true);
+        let absent = cover_held(&mut driven, None, false);
+        let after_absent = cover_held(&mut driven, None, true);
+
+        assert_eq!(shown, Some(album.clone()));
+        assert_eq!(unknown, Some(album.clone()), "the cover was let go at once");
+        assert_eq!(absent, None, "a cover known absent was still held");
+        assert_eq!(after_absent, None);
+
+        cover_held(&mut driven, drawn(), true);
+        cover_held(&mut driven, None, true);
+        thread::sleep(COVER_HELD_FOR);
+
+        assert_eq!(
+            cover_held(&mut driven, None, true),
+            None,
+            "the cover was held past its hold"
+        );
+    }
+
+    #[gpui::test]
+    fn the_song_resolved_stands_across_a_read_that_left_it_and_is_resolved_again_once_favoured(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+
+        an_album_by_a_band(&folder);
+
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, &folder);
+
+        let slow_water: Vec<_> = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the tracks read")
+            .into_iter()
+            .filter(|track| track.title == "Slow Water")
+            .map(|track| QueueItem {
+                id: track.id,
+                location: track.location,
+                span: track.span,
+            })
+            .collect();
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(
+                Command::Insert {
+                    items: slow_water,
+                    at: Placement::Queued,
+                    play: true,
+                },
+                cx,
+            );
+        });
+        driven.until(|root, cx| the_panel(root, cx).title() == Some("Slow Water"));
+
+        let first = resolved_now(&mut driven);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.library
+                .update(cx, |library, cx| library.reload_playlists(cx));
+        });
+        driven.settle();
+
+        let again = resolved_now(&mut driven);
+        let track = again.track.expect("the song playing is a catalog's");
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.library.update(cx, |library, cx| {
+                library.favour(Favoured::Track(track), true, cx)
+            });
+        });
+        driven.settle();
+
+        let favoured = resolved_now(&mut driven);
+
+        assert!(
+            Rc::ptr_eq(&first, &again),
+            "a read that left the song resolved it again"
+        );
+        assert!(!first.favourite);
+        assert!(favoured.favourite, "a favourite was not shown");
+    }
+
+    #[gpui::test]
+    fn a_queues_first_song_opening_leaves_the_panel_idle_and_arrives_as_from_idle(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let drawn = panel_drawn_over(
+            &mut driven,
+            &[
+                opening(PlaybackState::Buffering),
+                opening(PlaybackState::Paused),
+                sounding(1),
+            ],
+        );
+
+        assert_eq!(
+            drawn[..2],
+            [(true, None), (true, None)],
+            "a first song opening drew the panel as a song"
+        );
+        assert_eq!(
+            drawn[2],
+            (false, Some(true)),
+            "the first song arrived as from a song named Nothing playing"
+        );
+    }
+
+    #[gpui::test]
+    fn a_song_opening_after_another_holds_the_last_and_after_a_stop_opens_idle(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let drawn = panel_drawn_over(
+            &mut driven,
+            &[
+                sounding(1),
+                opening(PlaybackState::Buffering),
+                sounding(2),
+                opening(PlaybackState::Stopped),
+                opening(PlaybackState::Buffering),
+            ],
+        );
+
+        assert!(
+            !drawn[1].0,
+            "the last song was let go while the next opened"
+        );
+        assert_eq!(drawn[2], (false, Some(false)));
+        assert!(drawn[3].0);
+        assert!(
+            drawn[4].0,
+            "a song played before the stop was held as the next queue opened"
         );
     }
 

@@ -73,6 +73,7 @@ impl Decimator {
         for plane in &mut self.history {
             *plane = History::silent(self.table.bytes);
         }
+
         for blocked in &mut self.blocked {
             blocked.forget();
         }
@@ -100,6 +101,7 @@ impl Decimator {
                 for byte in fresh {
                     history.took(ordered(*byte, self.bits));
                 }
+
                 into.push(blocked.next(convolved(&self.table, history)));
             }
         }
@@ -143,6 +145,7 @@ fn partial_sums(dsd_hz: u32) -> PartialSums {
 
                 sum += weight * if set { ONE_BIT_HIGH } else { ONE_BIT_LOW };
             }
+
             *slot = sum as f32;
         }
     }
@@ -228,6 +231,7 @@ mod tests {
                 PASSBAND_HZ / f64::from(dsd_hz),
                 beta_for(STOPBAND_DB),
             );
+
             for hz in [10_000.0, 20_000.0] {
                 let gain = gain_db(&kernel, hz, dsd_hz);
 
@@ -286,6 +290,7 @@ mod tests {
             for (step, byte) in held.iter().enumerate() {
                 sum += table.at(step, *byte);
             }
+
             out.push(blocked.next(sum));
         }
         out

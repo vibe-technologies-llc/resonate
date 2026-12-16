@@ -1,5 +1,7 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.ui.navigation.Navigator
+import org.resonate.android.nativecore.ProfileFollowed
 import org.resonate.android.ui.components.LocalSheets
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SignalCellularAlt
@@ -72,6 +75,7 @@ class LibraryToolsViewModel(private val resonate: Resonate) : ViewModel() {
     val automatic = enrichment.automatic
     val unmeteredOnly = enrichment.unmeteredOnly
     val enrichOnMetered = features.enrichOnMetered
+    val newReleases = features.newReleases.chosen
     val status = enrichment.status
     val coversAskedAgain = enrichment.coversAskedAgain
     val recognitionKey = features.recognitionKey
@@ -103,6 +107,8 @@ class LibraryToolsViewModel(private val resonate: Resonate) : ViewModel() {
     }
 
     fun setEnrichOnMetered(enabled: Boolean) = features.setEnrichOnMetered(enabled)
+
+    fun setNewReleases(enabled: Boolean) = features.newReleases.choose(enabled)
 
     fun refreshAll() {
         enrichment.refresh()
@@ -142,6 +148,101 @@ private fun stoppedIcon(status: EnrichmentStatus?): ImageVector =
         else -> Icons.Rounded.Info
     }
 
+data class LibraryToolsState(
+    val online: Boolean,
+    val automatic: Boolean,
+    val unmeteredOnly: Boolean,
+    val enrichOnMetered: Boolean,
+    val newReleases: Boolean,
+    val status: EnrichmentStatus?,
+    val coversAskedAgain: UInt?,
+    val recognitionKey: String,
+    val auddToken: String,
+    val rememberSearches: Boolean,
+    val tellsFindings: Boolean,
+    val scanning: Boolean,
+    val songs: Int,
+    val filesMayBePutBack: Boolean,
+    val organising: Boolean,
+    val tagsUndoable: Boolean,
+    val profilesFollowed: List<ProfileFollowed>,
+)
+
+interface LibraryToolsPresses {
+    fun open(screen: Screen)
+
+    fun setOnline(enabled: Boolean)
+
+    fun setAutomatic(enabled: Boolean)
+
+    fun setUnmeteredOnly(enabled: Boolean)
+
+    fun setEnrichOnMetered(enabled: Boolean)
+
+    fun setNewReleases(enabled: Boolean)
+
+    fun stopEnrichment()
+
+    fun refreshAll()
+
+    fun retryCovers()
+
+    fun rescan()
+
+    fun putFilesBack()
+
+    fun undoTags()
+
+    fun unfollow(link: String)
+
+    fun saveRecognitionKey(value: String)
+
+    fun saveAuddToken(value: String)
+
+    fun setRememberSearches(enabled: Boolean)
+
+    fun setTellsFindings(enabled: Boolean)
+}
+
+private class ModelLibraryToolsPresses(
+    private val model: LibraryToolsViewModel,
+    private val navigator: Navigator,
+) : LibraryToolsPresses {
+    override fun open(screen: Screen) = navigator.open(screen)
+
+    override fun setOnline(enabled: Boolean) = model.setOnline(enabled)
+
+    override fun setAutomatic(enabled: Boolean) = model.setAutomatic(enabled)
+
+    override fun setUnmeteredOnly(enabled: Boolean) = model.setUnmeteredOnly(enabled)
+
+    override fun setEnrichOnMetered(enabled: Boolean) = model.setEnrichOnMetered(enabled)
+
+    override fun setNewReleases(enabled: Boolean) = model.setNewReleases(enabled)
+
+    override fun stopEnrichment() = model.stop()
+
+    override fun refreshAll() = model.refreshAll()
+
+    override fun retryCovers() = model.retryCovers()
+
+    override fun rescan() = model.rescan()
+
+    override fun putFilesBack() = model.putFilesBack()
+
+    override fun undoTags() = model.undoTags()
+
+    override fun unfollow(link: String) = model.unfollow(link)
+
+    override fun saveRecognitionKey(value: String) = model.saveRecognitionKey(value)
+
+    override fun saveAuddToken(value: String) = model.saveAuddToken(value)
+
+    override fun setRememberSearches(enabled: Boolean) = model.setRememberSearches(enabled)
+
+    override fun setTellsFindings(enabled: Boolean) = model.setTellsFindings(enabled)
+}
+
 @Composable
 fun LibraryToolsScreen() {
     val model = resonateViewModel { LibraryToolsViewModel(it) }
@@ -150,6 +251,7 @@ fun LibraryToolsScreen() {
     val automatic by model.automatic.collectAsStateWithLifecycle()
     val unmeteredOnly by model.unmeteredOnly.collectAsStateWithLifecycle()
     val enrichOnMetered by model.enrichOnMetered.collectAsStateWithLifecycle()
+    val newReleases by model.newReleases.collectAsStateWithLifecycle()
     val status by model.status.collectAsStateWithLifecycle()
     val covers by model.coversAskedAgain.collectAsStateWithLifecycle()
     val storedKey by model.recognitionKey.collectAsStateWithLifecycle()
@@ -162,20 +264,47 @@ fun LibraryToolsScreen() {
     val organising by model.organising.collectAsStateWithLifecycle()
     val tagsUndoable by model.tagsUndoable.collectAsStateWithLifecycle()
     val profilesFollowed by model.profilesFollowed.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { model.read() }
+    val presses = remember(model, navigator) { ModelLibraryToolsPresses(model, navigator) }
+    LibraryToolsPage(
+        LibraryToolsState(
+            online = online,
+            automatic = automatic,
+            unmeteredOnly = unmeteredOnly,
+            enrichOnMetered = enrichOnMetered,
+            newReleases = newReleases,
+            status = status,
+            coversAskedAgain = covers,
+            recognitionKey = storedKey,
+            auddToken = auddToken,
+            rememberSearches = rememberSearches,
+            tellsFindings = tellsFindings,
+            scanning = scanning,
+            songs = songs.size,
+            filesMayBePutBack = organiseUndo != null,
+            organising = organising,
+            tagsUndoable = tagsUndoable,
+            profilesFollowed = profilesFollowed,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun LibraryToolsPage(state: LibraryToolsState, presses: LibraryToolsPresses) {
     var unfollowing by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmRefresh by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { model.read() }
-    val running = status?.running == true
+    val running = state.status?.running == true
     Page(stringResource(R.string.tools_title)) { padding ->
         SettingsList(padding, Modifier.testTag("tools-list")) {
             item(key = "artwork") { SectionHeader(stringResource(R.string.tools_artwork_header)) }
-            if (!online) {
+            if (!state.online) {
                 item(key = "offline") {
                     NoticeCard(
                         Icons.Rounded.CloudOff,
                         stringResource(R.string.tools_offline),
                         action = stringResource(R.string.tools_turn_on),
-                        onAction = { model.setOnline(true) },
+                        onAction = { presses.setOnline(true) },
                     )
                 }
             }
@@ -184,9 +313,9 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_automatic),
                     icon = Icons.Rounded.CloudDownload,
                     supporting = stringResource(R.string.tools_automatic_detail),
-                    checked = automatic,
-                    onCheckedChange = model::setAutomatic,
-                    enabled = online,
+                    checked = state.automatic,
+                    onCheckedChange = presses::setAutomatic,
+                    enabled = state.online,
                     modifier = Modifier.testTag("enrich-automatically"),
                 )
             }
@@ -195,9 +324,9 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_wifi),
                     icon = Icons.Rounded.Wifi,
                     supporting = stringResource(R.string.tools_wifi_detail),
-                    checked = unmeteredOnly,
-                    onCheckedChange = model::setUnmeteredOnly,
-                    enabled = online && automatic,
+                    checked = state.unmeteredOnly,
+                    onCheckedChange = presses::setUnmeteredOnly,
+                    enabled = state.online && state.automatic,
                 )
             }
             item(key = "metered") {
@@ -205,14 +334,25 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_metered),
                     icon = Icons.Rounded.SignalCellularAlt,
                     supporting = stringResource(R.string.tools_metered_detail),
-                    checked = enrichOnMetered,
-                    onCheckedChange = model::setEnrichOnMetered,
-                    enabled = online,
+                    checked = state.enrichOnMetered,
+                    onCheckedChange = presses::setEnrichOnMetered,
+                    enabled = state.online,
                     modifier = Modifier.testTag("setting-enrich-on-metered"),
                 )
             }
+            item(key = "new-releases") {
+                SwitchRow(
+                    title = stringResource(R.string.tools_new_releases),
+                    icon = Icons.Rounded.NewReleases,
+                    supporting = stringResource(R.string.tools_new_releases_detail),
+                    checked = state.newReleases,
+                    onCheckedChange = presses::setNewReleases,
+                    enabled = state.online,
+                    modifier = Modifier.testTag("setting-new-releases"),
+                )
+            }
             item(key = "status") {
-                EnrichmentState(status, running, onStop = model::stop)
+                EnrichmentState(state.status, running, onStop = presses::stopEnrichment)
             }
             item(key = "refresh") {
                 SettingRow(
@@ -221,10 +361,10 @@ fun LibraryToolsScreen() {
                     supporting =
                         pluralStringResource(
                             R.plurals.tools_refresh_detail,
-                            songs.size,
-                            songs.size,
+                            state.songs,
+                            state.songs,
                         ),
-                    enabled = online && songs.isNotEmpty(),
+                    enabled = state.online && state.songs > 0,
                     onClick = { confirmRefresh = true },
                     modifier = Modifier.testTag("refresh-enrichment"),
                 )
@@ -233,9 +373,9 @@ fun LibraryToolsScreen() {
                 SettingRow(
                     title = stringResource(R.string.tools_covers),
                     icon = Icons.Rounded.ImageSearch,
-                    supporting = coversLine(words(), covers),
-                    enabled = online,
-                    onClick = model::retryCovers,
+                    supporting = coversLine(words(), state.coversAskedAgain),
+                    enabled = state.online,
+                    onClick = presses::retryCovers,
                 )
             }
             item(key = "library") { SectionHeader(stringResource(R.string.tools_library_header)) }
@@ -245,19 +385,19 @@ fun LibraryToolsScreen() {
                     icon = Icons.Rounded.Sync,
                     supporting =
                         stringResource(
-                            if (scanning) R.string.tools_rescan_reading
+                            if (state.scanning) R.string.tools_rescan_reading
                             else R.string.tools_rescan_detail
                         ),
-                    enabled = !scanning,
-                    onClick = model::rescan,
-                    trailing = if (scanning) ({ SmallLoading() }) else null,
+                    enabled = !state.scanning,
+                    onClick = presses::rescan,
+                    trailing = if (state.scanning) ({ SmallLoading() }) else null,
                 )
             }
             item(key = "tell-findings") {
                 SwitchRow(
                     title = stringResource(R.string.tools_tell_findings),
-                    checked = tellsFindings,
-                    onCheckedChange = model::setTellsFindings,
+                    checked = state.tellsFindings,
+                    onCheckedChange = presses::setTellsFindings,
                     icon = Icons.Rounded.Info,
                     supporting = stringResource(R.string.tools_tell_findings_detail),
                     modifier = Modifier.testTag("tell-findings"),
@@ -268,17 +408,17 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_folders),
                     icon = Icons.Rounded.FolderOpen,
                     supporting = stringResource(R.string.tools_folders_detail),
-                    onClick = { navigator.open(Screen.Folders) },
+                    onClick = { presses.open(Screen.Folders) },
                 )
             }
-            if (organiseUndo != null) {
+            if (state.filesMayBePutBack) {
                 item(key = "put-back") {
                     SettingRow(
                         title = stringResource(R.string.tools_put_back),
                         icon = Icons.AutoMirrored.Rounded.Undo,
                         supporting = stringResource(R.string.tools_put_back_detail),
-                        enabled = !organising,
-                        onClick = model::putFilesBack,
+                        enabled = !state.organising,
+                        onClick = presses::putFilesBack,
                         modifier = Modifier.testTag("put-files-back"),
                     )
                 }
@@ -288,7 +428,7 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_statistics),
                     icon = Icons.Rounded.BarChart,
                     supporting = stringResource(R.string.tools_statistics_detail),
-                    onClick = { navigator.open(Screen.Statistics) },
+                    onClick = { presses.open(Screen.Statistics) },
                 )
             }
             item(key = "suggestions") {
@@ -296,7 +436,7 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_suggestions),
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
                     supporting = stringResource(R.string.tools_suggestions_detail),
-                    onClick = { navigator.open(Screen.Suggestions) },
+                    onClick = { presses.open(Screen.Suggestions) },
                 )
             }
             item(key = "identical") {
@@ -304,7 +444,7 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_identical),
                     icon = Icons.Rounded.ContentCopy,
                     supporting = stringResource(R.string.tools_identical_detail),
-                    onClick = { navigator.open(Screen.IdenticalSongs) },
+                    onClick = { presses.open(Screen.IdenticalSongs) },
                     modifier = Modifier.testTag("identical-songs"),
                 )
             }
@@ -313,17 +453,17 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.settings_storage_title),
                     icon = Icons.Rounded.Storage,
                     supporting = stringResource(R.string.settings_storage_detail),
-                    onClick = { navigator.open(Screen.Storage) },
+                    onClick = { presses.open(Screen.Storage) },
                     modifier = Modifier.testTag("manage-storage"),
                 )
             }
-            if (tagsUndoable) {
+            if (state.tagsUndoable) {
                 item(key = "undo-tags") {
                     SettingRow(
                         title = stringResource(R.string.tools_undo_tags),
                         icon = Icons.AutoMirrored.Rounded.Undo,
                         supporting = stringResource(R.string.tools_undo_tags_detail),
-                        onClick = model::undoTags,
+                        onClick = presses::undoTags,
                         modifier = Modifier.testTag("undo-tags"),
                     )
                 }
@@ -342,14 +482,14 @@ fun LibraryToolsScreen() {
                     title = stringResource(R.string.tools_wanted),
                     icon = Icons.Rounded.BookmarkBorder,
                     supporting = stringResource(R.string.tools_wanted_detail),
-                    onClick = { navigator.open(Screen.Wanted) },
+                    onClick = { presses.open(Screen.Wanted) },
                 )
             }
-            if (profilesFollowed.isNotEmpty()) {
+            if (state.profilesFollowed.isNotEmpty()) {
                 item(key = "profiles") {
                     SectionHeader(stringResource(R.string.tools_profiles_header))
                 }
-                items(profilesFollowed, key = { "profile-${it.link}" }) { profile ->
+                items(state.profilesFollowed, key = { "profile-${it.link}" }) { profile ->
                     SettingRow(
                         title = profile.name,
                         icon = Icons.Rounded.Person,
@@ -366,14 +506,14 @@ fun LibraryToolsScreen() {
             item(key = "recognition") {
                 SectionHeader(stringResource(R.string.tools_recognition_header))
             }
-            item(key = "acoustid") { RecognitionKey(storedKey, model::saveRecognitionKey) }
-            item(key = "audd") { AuddToken(auddToken, model::saveAuddToken) }
+            item(key = "acoustid") { RecognitionKey(state.recognitionKey, presses::saveRecognitionKey) }
+            item(key = "audd") { AuddToken(state.auddToken, presses::saveAuddToken) }
             item(key = "search") { SectionHeader(stringResource(R.string.tools_search_header)) }
             item(key = "remember-searches") {
                 SwitchRow(
                     title = stringResource(R.string.tools_remember_searches),
-                    checked = rememberSearches,
-                    onCheckedChange = model::setRememberSearches,
+                    checked = state.rememberSearches,
+                    onCheckedChange = presses::setRememberSearches,
                     icon = Icons.Rounded.History,
                     supporting = stringResource(R.string.tools_remember_searches_detail),
                     modifier = Modifier.testTag("remember-searches"),
@@ -387,21 +527,21 @@ fun LibraryToolsScreen() {
             text =
                 stringResource(
                     R.string.tools_unfollow_text,
-                    profilesFollowed.firstOrNull { it.link == link }?.name ?: link,
+                    state.profilesFollowed.firstOrNull { it.link == link }?.name ?: link,
                 ),
             confirm = stringResource(R.string.tools_stop_following),
             icon = Icons.Rounded.Person,
-            onConfirm = { model.unfollow(link) },
+            onConfirm = { presses.unfollow(link) },
             onDismiss = { unfollowing = null },
         )
     }
     if (confirmRefresh) {
         ConfirmDialog(
             title = stringResource(R.string.tools_refresh_title),
-            text = pluralStringResource(R.plurals.tools_refresh_text, songs.size, songs.size),
+            text = pluralStringResource(R.plurals.tools_refresh_text, state.songs, state.songs),
             confirm = stringResource(R.string.tools_refresh_confirm),
             icon = Icons.Rounded.Refresh,
-            onConfirm = model::refreshAll,
+            onConfirm = presses::refreshAll,
             onDismiss = { confirmRefresh = false },
         )
     }

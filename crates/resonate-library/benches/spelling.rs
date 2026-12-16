@@ -77,9 +77,11 @@ fn catalog() -> (Spellings, Vec<String>, Vec<String>) {
         spellings.taking(Column::Artist, &artists[noise.skewed(ARTISTS)]);
         spellings.taking(Column::Genre, &genres[noise.skewed(GENRES)]);
     }
+
     for artist in &artists {
         spellings.taking(Column::Artist, artist);
     }
+
     for album in &albums {
         spellings.taking(Column::Album, album);
     }
@@ -95,6 +97,7 @@ fn timed(what: &str, mut run: impl FnMut()) {
         run();
         best = best.min(started.elapsed());
     }
+
     println!("{what:<48} {:>10.3} ms", best.as_secs_f64() * 1e3);
 }
 
@@ -173,6 +176,7 @@ fn main() {
         }),
         ("completing: a word one swap away", typo),
     ];
+
     for (what, typed) in &prefixes {
         timed(what, || {
             black_box(spellings.completing(black_box(typed)));

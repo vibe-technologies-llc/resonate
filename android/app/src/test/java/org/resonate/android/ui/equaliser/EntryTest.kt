@@ -3,6 +3,7 @@ package org.resonate.android.ui.equaliser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.EqualiserBand
 import org.resonate.android.nativecore.EqualiserCurve
@@ -43,8 +44,14 @@ class EntryTest {
         assertNull(hertzMeasure(English, bounds).accepted("19"))
         assertEquals(0.1f, widthMeasure(English, bounds).accepted("0.1"))
         assertNull(widthMeasure(English, bounds).accepted("41"))
-        assertEquals("From -24.0 dB to +24.0 dB", gainMeasure(English, bounds).reach)
-        assertEquals("From 20.0 Hz to 20.0 kHz", hertzMeasure(English, bounds).reach)
+        assertEquals(
+            "From ${Bidi.leftToRight("-24.0 dB")} to ${Bidi.leftToRight("+24.0 dB")}",
+            gainMeasure(English, bounds).reach,
+        )
+        assertEquals(
+            "From ${Bidi.leftToRight("20.0 Hz")} to ${Bidi.leftToRight("20.0 kHz")}",
+            hertzMeasure(English, bounds).reach,
+        )
     }
 
     @Test

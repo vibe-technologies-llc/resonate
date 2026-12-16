@@ -249,7 +249,11 @@ final class NowPlaying {
         let rate = UInt32(reading.sampleRate.rounded())
         let latency = reading.latencyMs
         reportedRate = rate
-        library.request { try $0.outputRouteChanged(rate: rate, latencyMs: latency, rebind: rebind) }
+        let described = reading.described
+        library.request { player in
+            player.describeOutputDevices(devices: described)
+            try player.outputRouteChanged(rate: rate, latencyMs: latency, rebind: rebind)
+        }
     }
 
     private func interrupted(_ type: AVAudioSession.InterruptionType?, _ options: AVAudioSession.InterruptionOptions?) {
@@ -332,6 +336,13 @@ final class NowPlaying {
             let mode = Self.repeatMode(of: event.repeatType)
             return MainActor.assumeIsolated { self?.whenLoaded { $0.setRepeat(mode) } ?? .commandFailed }
         }
+        commands.changePlaybackRateCommand.supportedPlaybackRates = speedSteps().map { NSNumber(value: $0) }
+        commands.changePlaybackRateCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackRateCommandEvent,
+                let rate = Pacing.asked(event.playbackRate, steps: speedSteps())
+            else { return .commandFailed }
+            return MainActor.assumeIsolated { self?.whenLoaded { $0.setSpeed(rate) } ?? .commandFailed }
+        }
         commands.likeCommand.addTarget { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let library = self?.library, let track = library.snapshot?.current else { return .noSuchContent }
@@ -367,6 +378,7 @@ final class NowPlaying {
         for command in [
             commands.stopCommand, commands.previousTrackCommand, commands.changePlaybackPositionCommand,
             commands.changeShuffleModeCommand, commands.changeRepeatModeCommand, commands.likeCommand,
+            commands.changePlaybackRateCommand,
         ] {
             command.isEnabled = available.steers
         }
@@ -388,8 +400,8 @@ final class NowPlaying {
 
     private func rewrite() {
         guard native != nil, var state = library.snapshot else { return }
-        state.positionMs = library.clock.positionMs
-        state.durationMs = library.clock.durationMs
+        state.positionMs = library.clock.live.positionMs
+        state.durationMs = library.clock.live.durationMs
         update(state, forced: true)
     }
 
@@ -446,7 +458,8 @@ final class NowPlaying {
             repeatMode: elsewhere ? 0 : snapshot.repeat,
             artRevision: track.artRevision,
             artworkReady: artwork != nil,
-            zoneHeard: spoken.zoneHeard
+            zoneHeard: spoken.zoneHeard,
+            speedHeard: spoken.speedHeard
         )
         let now = ContinuousClock.now
         let drift = written.map { abs($0.expected(at: now) - Double(spoken.positionMs)) } ?? .infinity
@@ -461,7 +474,7 @@ final class NowPlaying {
 
     private func write(_ next: Shown, position: UInt64, at now: ContinuousClock.Instant) {
         let track = next.track
-        let rate = next.transport == .playing ? 1.0 : 0.0
+        let rate = next.playbackRate
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: track.shownTitle,
             MPMediaItemPropertyArtist: track.artist,

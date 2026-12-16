@@ -352,9 +352,11 @@ impl Tool {
                     "artists",
                 ],
             ),
+
             Self::Suggestions => {
                 object(vec![("suggestions", list(suggestion()))], &["suggestions"])
             }
+
             Self::Missing => object(
                 vec![("missing", whole()), ("tracks", list(missing_track()))],
                 &["missing", "tracks"],
@@ -367,9 +369,11 @@ impl Tool {
                 ],
                 &["favourite", "named", "changed"],
             ),
+
             Self::CreatePlaylist | Self::RenamePlaylist => {
                 object(vec![("playlist", playlist())], &["playlist"])
             }
+
             Self::AddToPlaylist => object(
                 vec![("playlist", playlist()), ("added", whole())],
                 &["playlist", "added"],

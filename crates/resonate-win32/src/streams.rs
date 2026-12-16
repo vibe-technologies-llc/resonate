@@ -49,6 +49,7 @@ fn alternate_streams(streaming: &impl Streaming, path: &Path) -> Result<Vec<OsSt
         if stream != OsStr::new(THE_FILES_OWN_DATA) {
             streams.push(stream);
         }
+
         found = match streaming.next(&search) {
             Ok(next) => next,
             Err(error) if has_ended(error) => return Ok(streams),
@@ -237,6 +238,7 @@ mod tests {
             let mut found = self.found.lock();
 
             *found += 1;
+
             if self.refusing_next == Some(*found) {
                 return Err(HResult(-31));
             }

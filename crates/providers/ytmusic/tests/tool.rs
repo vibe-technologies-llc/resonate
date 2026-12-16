@@ -143,6 +143,7 @@ fn a_tool_not_there_is_the_provider_away() {
             ..
         }
     ));
+
     for error in [listing, download, playlists] {
         assert!(error.is_the_provider_away());
         assert_eq!(error.why_away(), resonate_providers::WhyAway::ToolMissing);
@@ -339,9 +340,11 @@ mod faked {
         let calls = fake.calls();
 
         assert_eq!(calls.len(), 2);
+
         for call in calls {
             assert!(call.iter().any(|argument| argument == "--ignore-config"));
             assert!(call.iter().any(|argument| argument == "--no-playlist"));
+
             for converting in NO_ARGUMENT_MAY_CONVERT {
                 assert!(
                     !call.iter().any(|argument| argument == converting),

@@ -40,17 +40,22 @@ impl TakesOver {
 impl RootView {
     pub(crate) fn offer_a_party(&mut self, link: String, cx: &mut Context<Self>) {
         self.close_the_menu(cx);
-        self.social.party_offered = Some(link);
+        self.social
+            .update(cx, |social, _| social.party_offered = Some(link));
         cx.notify();
     }
 
     pub(crate) fn not_joining_the_party(&mut self, cx: &mut Context<Self>) {
-        self.social.party_offered = None;
+        self.social
+            .update(cx, |social, _| social.party_offered = None);
         cx.notify();
     }
 
     fn join_the_offered_party(&mut self, cx: &mut Context<Self>) {
-        let Some(link) = self.social.party_offered.take() else {
+        let Some(link) = self
+            .social
+            .update(cx, |social, _| social.party_offered.take())
+        else {
             return;
         };
 
@@ -63,7 +68,7 @@ impl RootView {
             );
             return;
         };
-        let zone = self.switcher.selected();
+        let zone = self.zone_shown(cx);
 
         let running = cx.background_spawn(async move { together.join_party(&link, zone) });
 
@@ -78,6 +83,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 cx.notify();
             });
             let _ = told;
@@ -86,7 +92,13 @@ impl RootView {
     }
 
     pub(crate) fn party_offer_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let takes = TakesOver::of(self.switcher.label().map(|zone| zone.to_string()));
+        let takes = TakesOver::of(
+            self.zones
+                .read(cx)
+                .switcher()
+                .label()
+                .map(|zone| zone.to_string()),
+        );
         let asking = takes.asking();
         let saying = takes.saying();
 
@@ -111,7 +123,7 @@ impl RootView {
                     })
                     .text_size(px(theme::text_sm()))
                     .text_color(rgb(theme::muted()))
-                    .child(SharedString::from(saying)),
+                    .child(kit::paragraph(SharedString::from(saying))),
             )
             .child(
                 kit::sheet_actions()

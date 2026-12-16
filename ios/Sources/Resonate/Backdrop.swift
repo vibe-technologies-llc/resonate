@@ -108,7 +108,7 @@ struct BackdropView: View {
     private var paletteRequest: String {
         let accent = "\(AppearanceState.shared.accent?.name ?? ""):\(scheme == .dark ? "dark" : "light")"
         guard let track else { return ":\(accent)" }
-        let generation = track.isServed ? library.features.servedGeneration : library.features.artGeneration(of: track.id)
+        let generation = track.isUncatalogued ? library.features.servedGeneration : library.features.artGeneration(of: track.id)
         return "\(Self.key(of: track)):\(generation):\(accent)"
     }
 
@@ -361,7 +361,10 @@ enum FieldPicture {
             encoded.commands.addCompletedHandler(resuming(continuation))
             encoded.commands.commit()
         }
-        guard encoded.commands.status == .completed else { return nil }
+        guard encoded.commands.status == .completed else {
+            FieldBuffers.shared.takeBack(encoded.lent)
+            return nil
+        }
         return image(of: encoded.lent)
     }
 
@@ -369,7 +372,10 @@ enum FieldPicture {
         guard let encoded = encoded(by: gpu, uniforms, size: size) else { return nil }
         encoded.commands.commit()
         encoded.commands.waitUntilCompleted()
-        guard encoded.commands.status == .completed else { return nil }
+        guard encoded.commands.status == .completed else {
+            FieldBuffers.shared.takeBack(encoded.lent)
+            return nil
+        }
         return image(of: encoded.lent)
     }
 
@@ -675,8 +681,9 @@ final class AmbientField: NSObject {
         link = nil
         lastStep = nil
         drawing = false
-        if motion != .frozen { owed = true }
+        owed = true
         schedule()
+        drawOwedAtRest()
     }
 
     func wear(_ look: AmbientLook, gpu: BackdropGPU) {
@@ -763,7 +770,15 @@ final class AmbientField: NSObject {
         )
     }
 
+    private var mayDraw: Bool {
+        UIApplication.shared.applicationState != .background
+    }
+
     private func drawNow() {
+        guard mayDraw else {
+            owed = true
+            return
+        }
         guard let gpu, let size = wanted, let uniforms = uniforms(at: CACurrentMediaTime(), size: size),
             let image = FieldPicture.renderedNow(by: gpu, uniforms, size: size)
         else { return }
@@ -771,7 +786,7 @@ final class AmbientField: NSObject {
     }
 
     private func draw(at now: CFTimeInterval) {
-        guard !drawing else {
+        guard mayDraw, !drawing else {
             owed = true
             return
         }
@@ -782,9 +797,20 @@ final class AmbientField: NSObject {
         Task {
             let image = await FieldPicture.rendered(by: gpu, uniforms, size: size)
             drawing = false
-            if let image { present(image, size: size) }
+            guard let image else {
+                owed = true
+                schedule()
+                return
+            }
+            present(image, size: size)
             schedule()
+            drawOwedAtRest()
         }
+    }
+
+    private func drawOwedAtRest() {
+        guard owed, link == nil else { return }
+        draw(at: CACurrentMediaTime())
     }
 
     private func present(_ image: CGImage, size: FieldSize) {
@@ -871,9 +897,13 @@ final class HeardLevel: Sendable {
         spread.withLock { $0 }
     }
 
-    func hear(_ rms: Float, bands: HeardBands) {
+    func hear(_ rms: Float, bands: HeardBands?) {
         bits.store(rms.bitPattern, ordering: .relaxed)
-        spread.withLock { $0 = bands }
+        if let bands { spread.withLock { $0 = bands } }
+    }
+
+    func clearBands() {
+        spread.withLock { $0 = .silence }
     }
 }
 
@@ -1032,9 +1062,12 @@ final class BackdropMetalView: UIView {
         metal.isOpaque = true
         metal.contentsScale = Self.drawingScale
         drawer = FieldDrawer(layer: metal, renderer: renderer) { [weak self] in self?.liveFrameDrawn() }
-        for coming in [UIApplication.willEnterForegroundNotification, UIApplication.didBecomeActiveNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(cameForward), name: coming, object: nil)
-        }
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(cameForward),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
     }
 
     @objc private func cameForward() {

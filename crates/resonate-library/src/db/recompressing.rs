@@ -51,9 +51,11 @@ impl RowToRecompress {
         if self.cut {
             return Some(KeptOriginal::CutBySheet);
         }
+
         if self.vaulted {
             return Some(KeptOriginal::Vaulted);
         }
+
         if self.codec != store::codec_code(Codec::Flac) {
             return Some(KeptOriginal::NotAFlac);
         }
@@ -134,6 +136,7 @@ impl Library {
                 None => by_root.push((&candidate.root, vec![candidate.path.clone()])),
             }
         }
+
         for (root, paths) in by_root {
             self.landed_read(walking, root, &paths);
         }
@@ -142,9 +145,11 @@ impl Library {
     fn landed_read(&self, walking: &Walk, root: &Path, paths: &[PathBuf]) {
         match scan::read_the_landed_while_walking(&self.inner, walking, root, paths) {
             Ok(LandedRead::Read) => {}
+
             Ok(LandedRead::OwesTheRootAWalk) => {
                 tracing::debug!(root = %root.display(), "a re-compressed file is read by the next walk of its root");
             }
+
             Err(error) => {
                 tracing::warn!(%error, root = %root.display(), "a re-compressed file is read by the next walk of its root");
             }

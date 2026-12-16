@@ -75,6 +75,7 @@ fn chosen_by(library: &Library, kind: Kind, name: &str, by: Option<&str>) -> Res
     match kind {
         Kind::Tracks => the_only(tracks_named(library, name, by)?, Named::Track, name),
         Kind::Albums => the_only(albums_named(library, name, by)?, Named::Album, name),
+
         Kind::Artists => {
             let id = library
                 .artist_named(name)?
@@ -159,6 +160,7 @@ fn print(library: &Library, wanted: &FavouritesArgs) -> Result<()> {
             tracks(&library.favourite_tracks(&asked())?),
         );
     }
+
     if wanted.albums || everything {
         draw(
             &mut drawn,
@@ -166,6 +168,7 @@ fn print(library: &Library, wanted: &FavouritesArgs) -> Result<()> {
             albums(&library.favourite_albums(&asked_of_albums())?),
         );
     }
+
     if wanted.artists || everything {
         draw(
             &mut drawn,
@@ -180,6 +183,7 @@ fn draw(drawn: &mut bool, heading: &'static str, table: Option<Table>) {
     if *drawn {
         said!();
     }
+
     *drawn = true;
     said!("{heading}");
 

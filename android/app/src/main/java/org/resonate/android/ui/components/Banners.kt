@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import org.resonate.android.LibraryRepository
 import org.resonate.android.R
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.SYNC_ASKED_SHOWS_FOR_MS
@@ -54,6 +55,21 @@ import org.resonate.android.ui.syncActivity
 
 private const val NOTICE_SHOWN_FOR_MS = 6_000L
 private const val PERCENT_STEP = 10
+
+data class BannersState(
+    val scanning: Boolean,
+    val activity: SyncActivity?,
+    val noticeShown: Boolean,
+    val notice: String?,
+)
+
+interface BannersPresses {
+    fun dismissNotice()
+}
+
+private class LibraryBannersPresses(private val library: LibraryRepository) : BannersPresses {
+    override fun dismissNotice() = library.dismissStatus()
+}
 
 @Composable
 fun Banners(modifier: Modifier = Modifier, showNotice: Boolean = true) {
@@ -72,17 +88,24 @@ fun Banners(modifier: Modifier = Modifier, showNotice: Boolean = true) {
             }
         }
     val activity = syncActivity(sync, asked, now)
-    val leavingActivity = heldWhileLeaving(activity)
+    val notice = if (showNotice) timedNotice() else null
+    val presses = remember(resonate.library) { LibraryBannersPresses(resonate.library) }
+    BannerStack(BannersState(scanning, activity, showNotice, notice), presses, modifier)
+}
+
+@Composable
+fun BannerStack(state: BannersState, presses: BannersPresses, modifier: Modifier = Modifier) {
+    val leavingActivity = heldWhileLeaving(state.activity)
     Column(modifier.fillMaxWidth()) {
         AnimatedVisibility(
-            scanning,
+            state.scanning,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
             ProgressBanner(Icons.Rounded.LibraryMusic, stringResource(R.string.banner_reading_folder), null)
         }
         AnimatedVisibility(
-            activity != null,
+            state.activity != null,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
@@ -97,12 +120,18 @@ fun Banners(modifier: Modifier = Modifier, showNotice: Boolean = true) {
                 else -> ProgressBanner(Icons.Rounded.Sync, stringResource(R.string.banner_syncing), null)
             }
         }
-        if (showNotice) StatusNotice()
+        if (state.noticeShown) NoticeSlot(state.notice, presses::dismissNotice)
     }
 }
 
 @Composable
 fun StatusNotice(modifier: Modifier = Modifier) {
+    val library = LocalResonate.current.library
+    NoticeSlot(timedNotice(), { library.dismissStatus() }, modifier)
+}
+
+@Composable
+private fun timedNotice(): String? {
     val library = LocalResonate.current.library
     val status by library.status.collectAsStateWithLifecycle()
     val failed by library.statusIsFailure.collectAsStateWithLifecycle(false)
@@ -112,14 +141,19 @@ fun StatusNotice(modifier: Modifier = Modifier) {
         delay(recommendedTimeoutMs(context, NOTICE_SHOWN_FOR_MS, withAction = true))
         library.dismissStatus(shown)
     }
-    val leavingStatus = heldWhileLeaving(status)
+    return status
+}
+
+@Composable
+private fun NoticeSlot(notice: String?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val leaving = heldWhileLeaving(notice)
     AnimatedVisibility(
-        status != null,
+        notice != null,
         modifier = modifier,
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
     ) {
-        NoticeBanner(leavingStatus.orEmpty(), onDismiss = { library.dismissStatus() })
+        NoticeBanner(leaving.orEmpty(), onDismiss = onDismiss)
     }
 }
 

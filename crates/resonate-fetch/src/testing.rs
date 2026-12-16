@@ -26,6 +26,7 @@ pub(crate) fn answering(status: &str, headers: &[&str], body: &[u8], declared: u
         answer.push_str(header);
         answer.push_str("\r\n");
     }
+
     answer.push_str("\r\n");
 
     let mut answer = answer.into_bytes();
@@ -159,6 +160,7 @@ pub(crate) fn coded_as_asked(head: &str, left_unsent: Option<usize>) -> Vec<u8> 
                 total - at,
             )
         }
+
         None => {
             let sent = total.saturating_sub(left_unsent.unwrap_or(0));
             let headers: Vec<&str> = coding.into_iter().collect();

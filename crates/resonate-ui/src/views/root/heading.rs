@@ -1,19 +1,19 @@
 use ahash::AHashSet;
 use gpui::{
     AnyElement, Context, Div, MouseButton, Role, SharedString, Stateful, Window, div, prelude::*,
-    px, rgb,
+    px, rems, rgb,
 };
 use resonate_core::PlaylistId;
 
 use super::{PINNED_INSET, Pane, RootView, Section, WORDMARK_CAPITALS_CENTRED_BY};
 use crate::{
-    ResonateApp,
+    KeyAction, ResonateApp,
     icons::{self, Icon},
-    theme,
+    keymap, theme,
     views::{
         chrome,
         hint::{self, Names},
-        kit::{self, EndsInAnEllipsis},
+        kit::{self, EndsInAnEllipsis, Reading as _},
         menu::{self, Menu},
         reorder::{self, LiftedTo},
         scrollbar::Scrollbars,
@@ -29,7 +29,7 @@ impl RootView {
         let corners = chrome::rounded_within_the_frame(window);
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_4()
@@ -44,7 +44,7 @@ impl RootView {
             .child(self.wordmark(window))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .items_center()
                     .justify_center()
@@ -67,32 +67,42 @@ impl RootView {
             )
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .gap_2()
                     .w(px(theme::sidebar_width() - 32.0))
-                    .justify_end()
-                    .child(self.zone_switcher(cx))
+                    .justify_at_the_end()
+                    .when(kit::right_to_left(), |bar| {
+                        bar.when_some(chrome::room_for_the_traffic_lights(window), |bar, room| {
+                            bar.pl(room)
+                        })
+                    })
+                    .child(match self.sheets.read(cx).naming_a_bookmark() {
+                        Some(_) => self.bookmark_naming_field(cx),
+                        None => self.zone_switcher(cx),
+                    })
                     .when(controls_are_ours, |bar| {
                         bar.child(self.window_controls(window, cx))
                     }),
             )
     }
 
-    pub(super) fn wordmark(&self, window: &Window) -> Div {
+    pub(crate) fn wordmark(&self, window: &Window) -> Div {
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
             .w(px(theme::sidebar_width() - 32.0))
-            .when_some(chrome::room_for_the_traffic_lights(window), |mark, room| {
-                mark.pl(room).overflow_hidden()
+            .when(!kit::right_to_left(), |mark| {
+                mark.when_some(chrome::room_for_the_traffic_lights(window), |mark, room| {
+                    mark.pl(room).overflow_hidden()
+                })
             })
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_center()
                     .size(px(theme::wordmark_mark()))
@@ -121,7 +131,7 @@ impl RootView {
 
         let box_of_words = div()
             .id("search")
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .max_w(px(theme::search_width()))
             .items_center()
@@ -222,7 +232,7 @@ impl RootView {
         div()
             .id("clear-search")
             .group("clear")
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -244,7 +254,6 @@ impl RootView {
     }
 
     pub(super) fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
-        let right_to_left = resonate_words::spoken().is_right_to_left();
         let library = self.library.read(cx);
         let albums = library.albums_counted() as usize;
         let artists = library.artists_counted() as usize;
@@ -291,10 +300,12 @@ impl RootView {
                 };
 
                 listed = listed.child(self.pane_row(pane, count.filter(|_| tabs.counts), cx));
+
                 if pane == Pane::Playlists {
                     listed = listed.children(self.pinned_rows(cx));
                 }
             }
+
             browse = browse.child(listed);
         }
 
@@ -320,7 +331,15 @@ impl RootView {
             .when_some(self.remote_playback(window, cx), |column, panel| {
                 column.child(panel)
             })
-            .child(self.pane_row(Pane::Settings, None, cx));
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .items_center()
+                    .gap_1()
+                    .child(self.pane_row(Pane::Settings, None, cx).flex_1())
+                    .child(self.command_palette_button(cx))
+                    .child(self.keyboard_shortcuts_button(cx)),
+            );
 
         div()
             .id("sidebar")
@@ -330,8 +349,7 @@ impl RootView {
             .flex_none()
             .flex_col()
             .w(px(theme::sidebar_width()))
-            .when(right_to_left, Styled::border_l_1)
-            .when(!right_to_left, Styled::border_r_1)
+            .end_border(px(1.0))
             .border_color(rgb(theme::border()))
             .bg(rgb(theme::surface()))
             .child(
@@ -344,6 +362,7 @@ impl RootView {
                     .child(
                         div()
                             .id("sidebar-scroll")
+                            .debug_selector(|| "sidebar-scroll".to_owned())
                             .flex()
                             .flex_col()
                             .flex_1()
@@ -358,7 +377,33 @@ impl RootView {
                     ),
             )
             .child(foot)
-            .child(self.float_remote_when_categories_scroll(window, cx))
+            .child(self.leave_the_categories_their_room(cx))
+    }
+
+    fn command_palette_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.in_the_standing_ring(
+            "open-the-palette",
+            kit::icon_button(
+                "open-the-palette",
+                Icon::Palette,
+                words::root::command_palette_hint(keymap::hinted(KeyAction::CommandPalette)),
+            ),
+            |this, window, cx| this.open_command_palette(window, cx),
+            cx,
+        )
+    }
+
+    fn keyboard_shortcuts_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.in_the_standing_ring(
+            "keyboard-shortcuts",
+            kit::icon_button(
+                "keyboard-shortcuts",
+                Icon::Keyboard,
+                words::root::keyboard_shortcuts_hint(keymap::hinted(KeyAction::Shortcuts)),
+            ),
+            |this, _, cx| this.open_the_shortcuts(cx),
+            cx,
+        )
     }
 
     pub(super) fn pinned_rows(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
@@ -385,11 +430,11 @@ impl RootView {
                 div()
                     .id(("pinned-playlist", id.get() as usize))
                     .debug_selector(move || format!("pinned-playlist-{}", id.get()))
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .h(px(theme::pinned_row()))
-                    .pl(px(PINNED_INSET + theme::pane_icon()))
-                    .pr_3()
+                    .start_padding(px(PINNED_INSET + theme::pane_icon()))
+                    .end_padding(rems(0.75))
                     .rounded_md()
                     .cursor_pointer()
                     .text_size(px(theme::text_xs()))

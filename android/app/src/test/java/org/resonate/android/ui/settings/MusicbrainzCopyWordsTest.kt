@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.MusicbrainzCopy
 import org.resonate.android.nativecore.MusicbrainzCopyStanding
@@ -70,7 +71,7 @@ class MusicbrainzCopyWordsTest {
 
         assertEquals(0.25f, progress?.fraction ?: -1f, 0.0001f)
         assertEquals(25, progress?.percent)
-        assertEquals("2.6 of 10.3 GB · 25%", progress?.line)
+        assertEquals("2.6 of ${Bidi.leftToRight("10.3 GB")} · 25%", progress?.line)
     }
 
     @Test
@@ -106,7 +107,7 @@ class MusicbrainzCopyWordsTest {
 
         assertEquals(listOf("Export", "Size", "Changes followed"), facts.map { it.label })
         assertEquals("Nov 11, 2026", facts[0].value)
-        assertEquals("10.3 GB", facts[1].value)
+        assertEquals(Bidi.leftToRight("10.3 GB"), facts[1].value)
         assertEquals("Up to packet 196412, applied Nov 6, 2026, 9:20 PM", said(facts[2].value))
     }
 
@@ -128,7 +129,7 @@ class MusicbrainzCopyWordsTest {
     @Test
     fun theSwitchSaysWhereACopyIsFetchedFromAndOverWhat() {
         assertEquals(
-            "Lookups are answered on this phone, with no internet. A copy takes about 10 GB here and is fetched only over Wi-Fi, from a desktop that keeps one.",
+            "Lookups are answered on this phone, with no internet. A copy takes about ${Bidi.leftToRight("10 GB")} here and is fetched only over Wi-Fi, from a desktop that keeps one.",
             musicbrainzCopyEffect(English, false),
         )
         assertTrue(musicbrainzCopyEffect(English, true).contains("mobile data"))

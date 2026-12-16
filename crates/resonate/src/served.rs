@@ -167,6 +167,7 @@ impl Served {
                     .map(|song| service.location_of(&Named::Song(song.id)))
                     .collect(),
             ),
+
             Err(error) => {
                 tracing::warn!(%error, %location, "the service did not list what was named");
                 Some(Vec::new())
@@ -317,7 +318,7 @@ impl ServedBy {
             rating: song.rating,
             location: self.0.location_of(&Named::Song(song.id)),
             title: song.title,
-            artist: song.artist,
+            artists: song.artists,
             album: song.album,
             track: song.track,
             length: song.length,
@@ -506,6 +507,7 @@ impl resonate_ui::Serves for ServedBy {
     ) -> resonate_providers::Result<Vec<u8>> {
         let cover = match known {
             Some(known) => Id::new(&known.0).ok_or_else(|| self.unreadable())?,
+
             None => {
                 let named = self.0.named_by(of).ok_or_else(|| self.unreadable())?;
                 self.0.cover_of(&named)?
@@ -600,6 +602,7 @@ fn tables(service: &dyn PlaysInPlace, wanted: &BrowsingArgs) -> Result<Vec<Table
 
         return Ok(vec![albums_table(service, &held.albums)]);
     }
+
     if let Some(id) = wanted.album.as_deref() {
         let album = server_id(service, id)?;
         let within = service.albums_within(&album)?;
@@ -609,11 +612,14 @@ fn tables(service: &dyn PlaysInPlace, wanted: &BrowsingArgs) -> Result<Vec<Table
         if !within.is_empty() {
             tables.push(albums_table(service, &within));
         }
+
         if !held.songs.is_empty() || tables.is_empty() {
             tables.push(songs_table(service, &held.songs));
         }
+
         return Ok(tables);
     }
+
     for (id, favoured) in [
         (wanted.favour.as_deref(), true),
         (wanted.unfavour.as_deref(), false),
@@ -625,6 +631,7 @@ fn tables(service: &dyn PlaysInPlace, wanted: &BrowsingArgs) -> Result<Vec<Table
             return Ok(vec![favoured_table(service, &song, favoured)]);
         }
     }
+
     if let Some(id) = wanted.mix.as_deref() {
         let held = service.mix(&server_id(service, id)?)?;
 
@@ -645,12 +652,15 @@ fn found_tables(service: &dyn PlaysInPlace, found: &Found) -> Vec<Table> {
     if !found.artists.is_empty() {
         tables.push(artists_table(service, &found.artists));
     }
+
     if !found.albums.is_empty() {
         tables.push(albums_table(service, &found.albums));
     }
+
     if !found.mixes.is_empty() {
         tables.push(mixes_table(service, &found.mixes));
     }
+
     if !found.songs.is_empty() || tables.is_empty() {
         tables.push(songs_table(service, &found.songs));
     }
@@ -760,7 +770,7 @@ fn songs_table(service: &dyn PlaysInPlace, songs: &[Song]) -> Table {
         table.push(vec![
             counted(song.track),
             song.title.clone(),
-            song.artist.clone().unwrap_or_else(|| "-".to_owned()),
+            song.artist_line().unwrap_or_else(|| "-".to_owned()),
             crate::playlist::played(song.length),
             song.suffix.clone().unwrap_or_else(|| "-".to_owned()),
             uri_of(service, Named::Song(song.id.clone())),
@@ -854,14 +864,17 @@ mod tests {
                 u8::try_from(nth).expect("a frame number under 128"),
             ]);
             frame.push(crc8(&frame));
+
             for channel in 0..CHANNELS {
                 frame.push(VERBATIM);
+
                 for at in 0..FRAMES_A_BLOCK {
                     frame.extend_from_slice(
                         &sample(nth * FRAMES_A_BLOCK + at, channel).to_be_bytes(),
                     );
                 }
             }
+
             frame.extend_from_slice(&crc16(&frame).to_be_bytes());
             file.extend_from_slice(&frame);
         }
@@ -915,11 +928,13 @@ mod tests {
                         .strip_prefix("bytes=")
                         .and_then(|from| from.trim_end_matches('-').parse().ok());
                 }
+
                 "authorization" => authorization = Some(value.to_owned()),
                 "content-length" => body_length = value.parse().unwrap_or(0),
                 _ => {}
             }
         }
+
         io::copy(&mut reader.by_ref().take(body_length), &mut io::sink()).ok()?;
         Some(Asked {
             line,
@@ -1569,10 +1584,12 @@ mod tests {
                     listed.join(",")
                 ))
             }
+
             "/rest/getAlbum" => {
                 counting.fetch_add(1, Ordering::SeqCst);
                 Answer::Json(ALBUM.to_owned())
             }
+
             _ => Answer::Missing,
         });
         (url, albums_asked)

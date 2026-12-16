@@ -55,6 +55,7 @@ impl Located {
         if reference.is_empty() || !is_writable_in_a_request(reference) {
             return Err(Error::UnreadableAddress);
         }
+
         if reference
             .get(..SCHEME.len())
             .is_some_and(|scheme| scheme.eq_ignore_ascii_case(SCHEME))
@@ -212,6 +213,7 @@ mod tests {
         ] {
             assert!(Located::parse(hostile).is_err(), "{hostile:?} was read");
         }
+
         for hostile in ["/ctl\r\nX-Injected: 1", "ctl\nX: 1", "/a b", "/a\0b"] {
             assert!(base.join(hostile).is_err(), "{hostile:?} was joined");
         }

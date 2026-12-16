@@ -12,15 +12,17 @@ use gpui::{App, AsyncApp, WeakEntity};
 use resonate_core::{AlbumId, ArtistId, PlaylistId};
 use resonate_library::{
     AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, ArtistTotals, FromTheLink, Library, Missing,
-    Playlist, Reference, RootsWatch, ScanHandle, ScanOptions, TrackQuery, Upkeep, Window,
+    NEW_RELEASES_LISTED_AT_MOST, Playlist, Reference, RootsWatch, ScanHandle, ScanOptions,
+    TrackQuery, Upkeep, Window,
 };
 
 use super::{
-    ARTIST_ALBUMS, Asked, Browsed, FAVOURITES_AT_MOST, GONE_QUIET_FOR, Grew, Grown,
-    HIDDEN_LISTED_AT_MOST, Heard, LOOK_AHEAD, LibraryModel, Loaded, MISSING_AT_MOST, MOST_LISTENED,
-    PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, Paged, Prompted, ROOTS_LOOKED_AT_EVERY_UNSEEN,
-    ROOTS_QUIET_FOR, ROOTS_READ_EVERY, Reached, Reading, Selection, Shelves, Standing,
-    UNCOVERED_ROOTS_TRIED_AGAIN_AFTER, Wanted, WantsRead,
+    ARTIST_ALBUMS, ARTIST_TOP_TRACKS, Asked, Browsed, FAVOURITES_AT_MOST, GONE_QUIET_FOR, Grew,
+    Grown, HIDDEN_LISTED_AT_MOST, Heard, LOOK_AHEAD, LibraryModel, Loaded, MISSING_AT_MOST,
+    MOST_LISTENED, PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, Paged, Prompted,
+    ROOTS_LOOKED_AT_EVERY_UNSEEN, ROOTS_QUIET_FOR, ROOTS_READ_EVERY, Reached, Reading,
+    SIMILAR_ARTISTS, Selection, Shelves, Standing, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER, Wanted,
+    WantsRead,
     pictures::{Picture, drawn_square, drawn_within, magnified_of},
     put_it_back, unnamed_playlist,
 };
@@ -45,12 +47,20 @@ impl Watching {
             .is_none_or(|at| at.elapsed() >= ROOTS_READ_EVERY)
     }
 
+    pub(super) fn needs_a_turn(&self) -> bool {
+        self.is_due_to_read_the_roots()
+            || !self.gone.is_empty()
+            || !self.returned.is_empty()
+            || self.watch.as_ref().is_some_and(RootsWatch::has_pending)
+    }
+
     pub(super) fn following(mut self, library: &Library) -> Self {
         self.read_at = Some(Instant::now());
 
         let read_before = self.there.is_some();
         let roots = match library.roots() {
             Ok(roots) => roots,
+
             Err(error) => {
                 tracing::debug!(%error, "the roots to watch could not be read");
                 return self;
@@ -76,6 +86,7 @@ impl Watching {
                 self.uncovered_wait =
                     watch.tried_again_after(self.uncovered_wait, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER);
             }
+
             return self;
         }
 
@@ -93,6 +104,7 @@ impl Watching {
 
             self.returned.extend(returned.cloned());
         }
+
         self.absent = absent;
         self.uncovered_wait =
             laid.tried_again_after(Duration::ZERO, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER);
@@ -129,6 +141,7 @@ impl Watching {
                 }
             }
         }
+
         if self.gone.is_empty() {
             return 0;
         }
@@ -138,7 +151,9 @@ impl Watching {
                 self.gone.clear();
                 forgotten
             }
+
             Err(resonate_library::Error::AlreadyWalking) => 0,
+
             Err(error) => {
                 tracing::warn!(%error, "the files taken away under the roots could not be forgotten yet");
                 0
@@ -303,6 +318,7 @@ pub(super) fn picture_or_trouble(
 ) -> Option<Picture> {
     match read? {
         Ok(picture) => picture,
+
         Err(error) => {
             tracing::warn!(%error, doing, "a picture could not be read");
             toast::tell(toast::could_not(doing, &error), cx);
@@ -446,22 +462,27 @@ pub(super) fn refreshed_where_due(
                             .into_iter()
                             .map(|from| (from.playlist, Ok(Some(from)))),
                     ),
+
                     Ok(None) => {
                         tracing::info!(profile = %profile.page(), "a followed profile names nothing now");
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, profile = %profile.page(), "a followed profile went unread");
                     }
                 }
             }
         }
+
         Err(error) => tracing::warn!(%error, "the profiles followed went unread"),
     }
+
     match library.playlists_due_a_refresh(SystemTime::now()) {
         Ok(due) => read.extend(
             due.into_iter()
                 .map(|playlist| (playlist, library.refresh_playlist(reference, playlist))),
         ),
+
         Err(error) => {
             tracing::warn!(%error, "the playlists kept in step with a link went unread");
         }
@@ -535,6 +556,7 @@ pub(super) fn grew<T: PartialEq>(held: &mut Rows<T>, from: usize, read: Vec<T>) 
             false => Grew::Same,
         };
     }
+
     if held.len() != from {
         return Grew::Moved;
     }
@@ -554,6 +576,7 @@ pub(super) fn grew<T: PartialEq>(held: &mut Rows<T>, from: usize, read: Vec<T>) 
     if after.is_empty() {
         return Grew::Same;
     }
+
     *held = held.appended(after);
     Grew::Renewed
 }
@@ -562,6 +585,7 @@ pub(super) fn rows_renewed<T: PartialEq>(held: &mut Rows<T>, read: Vec<T>) -> bo
     if *held == *read {
         return false;
     }
+
     *held = Rows::from(read);
     true
 }
@@ -591,6 +615,9 @@ pub(super) fn standing(
             false => None,
         },
         suggestions: library.suggestions()?,
+        new_releases: library
+            .new_releases(Some(NEW_RELEASES_LISTED_AT_MOST))?
+            .into(),
         roots: library.roots()?,
         hidden: library.hidden_tracks(HIDDEN_LISTED_AT_MOST)?,
     })
@@ -712,6 +739,14 @@ pub(super) fn browsed(
                 limit: Some(ARTIST_ALBUMS),
                 offset: 0,
             })?,
+            None => Vec::new(),
+        },
+        artist_top_tracks: match artist {
+            Some(artist) => library.artist_top_tracks(artist, ARTIST_TOP_TRACKS)?,
+            None => Vec::new(),
+        },
+        similar_artists: match artist {
+            Some(artist) => library.similar_artists(artist, SIMILAR_ARTISTS)?,
             None => Vec::new(),
         },
         artist_totals: match artist {

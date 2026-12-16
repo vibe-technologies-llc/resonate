@@ -202,6 +202,24 @@ class MeasurementViewModel(private val resonate: Resonate) : ViewModel() {
     }
 }
 
+interface MeasurementPresses {
+    fun aimAtTarget(name: String)
+
+    fun pickTargetFile()
+
+    fun pickMeasurementFile()
+
+    fun pickCalibrationFile()
+
+    fun forgetCalibrationFile()
+
+    fun startMeasuring()
+
+    fun stopMeasuring()
+
+    fun openMicrophoneSettings()
+}
+
 @Composable
 fun MeasurementScreen() {
     val model = resonateViewModel { MeasurementViewModel(it) }
@@ -209,7 +227,6 @@ fun MeasurementScreen() {
     val context = LocalContext.current
     val resolver = context.contentResolver
     val resonate = LocalResonate.current
-    var choosing by rememberSaveable { mutableStateOf(false) }
     val measurementPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) model.fitFrom(resolver, uri)
@@ -222,11 +239,35 @@ fun MeasurementScreen() {
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) model.aimAtDocument(resolver, uri)
         }
+    val presses =
+        object : MeasurementPresses {
+            override fun aimAtTarget(name: String) = model.aimAt(Aim.BuiltIn(name))
+
+            override fun pickTargetFile() = targetPicker.launch(arrayOf(ANY_DOCUMENT))
+
+            override fun pickMeasurementFile() = measurementPicker.launch(arrayOf(ANY_DOCUMENT))
+
+            override fun pickCalibrationFile() = calibrationPicker.launch(arrayOf(ANY_DOCUMENT))
+
+            override fun forgetCalibrationFile() = model.forgetCalibration()
+
+            override fun startMeasuring() = model.measure(context)
+
+            override fun stopMeasuring() = model.stop()
+
+            override fun openMicrophoneSettings() = resonate.host.openAppSettings()
+        }
+    MeasurementPage(view, presses)
+}
+
+@Composable
+fun MeasurementPage(view: MeasurementView, presses: MeasurementPresses) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
     val offers = view.offers
     val aim = view.aim
     val ready = offers != null && aim != null && !view.fitting
     Page(stringResource(R.string.equaliser_measure)) { padding ->
-        SettingsList(padding, Modifier.testTag("measurement-list")) {
+        SettingsList(padding) {
             item(key = "target") {
                 SectionHeader(stringResource(R.string.equaliser_measure_target))
                 SettingRow(
@@ -255,7 +296,7 @@ fun MeasurementScreen() {
                         ),
                     icon = Icons.AutoMirrored.Rounded.ShowChart,
                     supporting = stringResource(R.string.equaliser_measure_file_note),
-                    onClick = { measurementPicker.launch(arrayOf(ANY_DOCUMENT)) },
+                    onClick = presses::pickMeasurementFile,
                     enabled = ready,
                     modifier = Modifier.testTag("measurement-fit"),
                 )
@@ -270,7 +311,7 @@ fun MeasurementScreen() {
                         ),
                     icon = Icons.Rounded.Mic,
                     supporting = stringResource(R.string.equaliser_measure_microphone_note),
-                    onClick = { model.measure(context) },
+                    onClick = presses::startMeasuring,
                     enabled = ready,
                     modifier = Modifier.testTag("measurement-measure"),
                 )
@@ -278,7 +319,7 @@ fun MeasurementScreen() {
                     SettingRow(
                         title = stringResource(R.string.equaliser_measure_stop),
                         icon = Icons.Rounded.Stop,
-                        onClick = model::stop,
+                        onClick = presses::stopMeasuring,
                         modifier = Modifier.testTag("measurement-stop"),
                     )
                 }
@@ -290,13 +331,13 @@ fun MeasurementScreen() {
                         calibration?.name
                             ?: stringResource(R.string.equaliser_measure_calibration_none),
                     enabled = offers != null && !view.fitting,
-                    onClick = { calibrationPicker.launch(arrayOf(ANY_DOCUMENT)) },
+                    onClick = presses::pickCalibrationFile,
                     trailing =
                         if (calibration == null) null
                         else {
                             {
                                 IconButton(
-                                    onClick = model::forgetCalibration,
+                                    onClick = presses::forgetCalibrationFile,
                                     enabled = !view.fitting,
                                 ) {
                                     Icon(
@@ -317,7 +358,7 @@ fun MeasurementScreen() {
                         Icons.Rounded.MicOff,
                         stringResource(R.string.equaliser_measure_denied),
                         action = stringResource(R.string.equaliser_open_settings),
-                        onAction = resonate.host::openAppSettings,
+                        onAction = presses::openMicrophoneSettings,
                         modifier = Modifier.testTag("measurement-denied"),
                     )
                 }
@@ -339,8 +380,8 @@ fun MeasurementScreen() {
             selected = aim.choice(),
             onChoose = { chosen ->
                 when (chosen) {
-                    is TargetChoice.BuiltIn -> model.aimAt(Aim.BuiltIn(chosen.name))
-                    TargetChoice.File -> targetPicker.launch(arrayOf(ANY_DOCUMENT))
+                    is TargetChoice.BuiltIn -> presses.aimAtTarget(chosen.name)
+                    TargetChoice.File -> presses.pickTargetFile()
                     null -> Unit
                 }
             },

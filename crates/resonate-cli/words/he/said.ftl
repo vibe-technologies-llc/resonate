@@ -1,0 +1,12 @@
+usage = שימוש:
+arguments = ארגומנטים:
+options = אפשרויות:
+commands = פקודות:
+print-help = הצגת העזרה
+print-version = הצגת הגרסה
+man-name = שם
+man-synopsis = תקציר
+man-description = תיאור
+man-options = אפשרויות
+man-subcommands = פקודות משנה
+man-version = גרסה

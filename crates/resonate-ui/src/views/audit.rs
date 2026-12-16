@@ -60,7 +60,7 @@ mod tests {
         "settings/library.rs | control | .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {",
         "settings/mod.rs | control | .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {",
         "settings/mod.rs | control | .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {",
-        "settings/mod.rs | kit::framed_field(\"find-a-setting\", self.finding_holds_the_caret) | .on_click(cx.listener(|this, _, window, cx| {",
+        "settings/mod.rs | kit::framed_field(\"find-a-setting\", lit) | .on_click(cx.listener(|this, _, window, cx| {",
         "settings/mod.rs | kit::framed_field(id, false) | .on_click(cx.listener(move |_, _: &ClickEvent, window, cx| {",
         "settings/mod.rs | let clicked = press.clone(); | Self::ringed_for_keys(handle, control, press, cx).on_click(cx.listener(",
         "settings/output.rs | row.track_focus(&self.controls.at(reached, cx)) | .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {",
@@ -127,6 +127,7 @@ mod tests {
             if !continues {
                 break;
             }
+
             start -= 1;
         }
 
@@ -152,17 +153,20 @@ mod tests {
 
         for (name, source) in sources() {
             let lines = built_part(&source);
+
             for (at, line) in lines.iter().enumerate() {
                 if !line.contains(CLICKED) {
                     continue;
                 }
 
                 let chain = chain_before(&lines, at);
+
                 if lacks_what_a_reader_needs(&chain) {
                     found.push(format!("{name} | {} | {}", chain[0].trim(), line.trim()));
                 }
             }
         }
+
         found.sort();
         found
     }
@@ -195,6 +199,7 @@ mod tests {
                  reach it: {site}"
             );
         }
+
         for (site, count) in &allowed_counts {
             assert!(
                 found_counts.get(site).is_some_and(|found| found >= count),
@@ -254,9 +259,12 @@ mod words {
         "views/browser/tests/enriching.rs",
         "views/browser/tests/fixtures.rs",
         "views/browser/tests/found.rs",
+        "views/browser/tests/new_releases.rs",
         "views/browser/tests/searching.rs",
         "views/browser/tests/wanting.rs",
         "views/root/tests.rs",
+        "views/root/tests/rails.rs",
+        "views/root/tests/setups.rs",
     ];
 
     const STILL_TO_MOVE: &[&str] = &[];

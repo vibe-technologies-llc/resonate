@@ -1,6 +1,12 @@
-use std::{fs, num::NonZeroU32, path::Path, sync::Arc, time::SystemTime};
+use std::{
+    fs,
+    num::NonZeroU32,
+    path::Path,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
-use gpui::{App, Context, Image, Pixels, RenderImage, px};
+use gpui::{App, Context, Image, ImageFrame, Pixels, RenderImage, px};
 use resonate_core::{AlbumId, ArtistId};
 use resonate_library::{CoverArt, Drawing, Mbid, Raster};
 
@@ -8,7 +14,7 @@ use super::{
     DECODES_KEPT_FOR_WHAT_IS_SHOWN, LibraryModel, side,
     watched::{drawn_cover, drawn_portrait, picture_or_trouble, whole_cover_of},
 };
-use crate::{drawing::Drawer, recent::Leaving, theme, words};
+use crate::{drawing::Drawer, recent::Leaving, settling, theme, words};
 
 impl LibraryModel {
     pub fn scaled_by(&mut self, scale: Scale) {
@@ -45,6 +51,9 @@ impl LibraryModel {
         if let Some(held) = self.pictures.covers.get(&wanted) {
             return held.clone();
         }
+
+        settling::picture_pending();
+
         if !self.pictures.decoding.may_ask(&wanted) {
             return None;
         }
@@ -64,7 +73,13 @@ impl LibraryModel {
                 let decoded = picture_or_trouble(read, words::models::read_a_cover(), cx);
 
                 this.pictures.decoding.answered(&wanted, ask);
-                this.pictures.covers.insert(wanted, decoded).forget(cx);
+
+                let bytes = picture_bytes(&decoded);
+
+                this.pictures
+                    .covers
+                    .insert_sized(wanted, decoded, bytes)
+                    .forget(cx);
                 cx.notify();
             });
             let _ = landed;
@@ -77,8 +92,16 @@ impl LibraryModel {
         if let Some(magnified) = &self.pictures.magnified
             && magnified.names(&id)
         {
-            return magnified.whole();
+            let whole = magnified.whole();
+
+            if matches!(magnified, Magnifying::Reading(_)) {
+                settling::picture_pending();
+            }
+
+            return whole;
         }
+
+        settling::picture_pending();
         self.pictures
             .magnified
             .replace(Magnifying::Reading(id))
@@ -141,6 +164,11 @@ impl LibraryModel {
 
         let reference = self.reference.clone().filter(|_| self.choices.online);
 
+        #[cfg(any(test, feature = "lab"))]
+        if !self.pictures.fetching_covers.has_failed(release) {
+            settling::picture_pending();
+        }
+
         if !self.pictures.fetching_covers.may_ask(release) {
             return None;
         }
@@ -156,14 +184,17 @@ impl LibraryModel {
                 match library.unheld_cover(group) {
                     Ok(Some(kept)) => return (Ok(Some(kept)), true),
                     Ok(None) => {}
+
                     Err(error) => {
                         tracing::warn!(%error, "a kept cover for a release not held could not be read");
                     }
                 }
             }
+
             match library.found_cover(&asked) {
                 Ok(Some(kept)) => return (Ok(Some(kept)), true),
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::warn!(%error, "a kept cover for a song found beyond the library could not be read");
                 }
@@ -179,6 +210,7 @@ impl LibraryModel {
                     }
                     (fetched, true)
                 }
+
                 None => (Ok(None), false),
             }
         });
@@ -188,6 +220,7 @@ impl LibraryModel {
             let (art, answered) = fetched.await;
             let (art, answered) = match art {
                 Ok(art) => (art, answered),
+
                 Err(error) => {
                     tracing::warn!(%error, "a found song's cover could not be fetched");
                     (None, false)
@@ -205,9 +238,12 @@ impl LibraryModel {
             let landed = this.update(cx, |this, cx| {
                 if answered || decoded.is_some() {
                     this.pictures.fetching_covers.answered(&wanted.key, ask);
+
+                    let bytes = picture_bytes(&decoded);
+
                     this.pictures
                         .released_covers
-                        .insert(wanted, decoded)
+                        .insert_sized(wanted, decoded, bytes)
                         .forget(cx);
                     cx.notify();
                 } else {
@@ -234,6 +270,9 @@ impl LibraryModel {
         if let Some(held) = self.pictures.portraits.get(&wanted) {
             return held.clone();
         }
+
+        settling::picture_pending();
+
         if !self.pictures.decoding_portraits.may_ask(&wanted) {
             return None;
         }
@@ -253,7 +292,13 @@ impl LibraryModel {
                 let decoded = picture_or_trouble(read, words::models::read_a_portrait(), cx);
 
                 this.pictures.decoding_portraits.answered(&wanted, ask);
-                this.pictures.portraits.insert(wanted, decoded).forget(cx);
+
+                let bytes = picture_bytes(&decoded);
+
+                this.pictures
+                    .portraits
+                    .insert_sized(wanted, decoded, bytes)
+                    .forget(cx);
                 cx.notify();
             });
             let _ = landed;
@@ -339,6 +384,13 @@ impl Portrayed {
 
 pub(crate) type Picture = Arc<RenderImage>;
 
+pub(crate) fn picture_bytes(picture: &Option<Picture>) -> usize {
+    picture
+        .as_ref()
+        .and_then(|image| image.as_bytes(0))
+        .map_or(0, <[u8]>::len)
+}
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub(crate) struct AtSide<K> {
     pub(crate) key: K,
@@ -349,6 +401,7 @@ pub(crate) fn renewed<T: PartialEq>(held: &mut Arc<[T]>, read: Vec<T>) -> bool {
     if **held == *read {
         return false;
     }
+
     *held = read.into();
     true
 }
@@ -360,8 +413,8 @@ pub(crate) fn picture_of(raster: Raster) -> Option<Picture> {
         bgra,
     } = raster;
 
-    let held = image::RgbaImage::from_raw(width, height, bgra)?;
-    Some(Arc::new(RenderImage::new(vec![image::Frame::new(held)])))
+    let held = ImageFrame::from_bgra(width, height, bgra, Duration::ZERO).ok()?;
+    Some(Arc::new(RenderImage::from_frames([held])))
 }
 
 pub(crate) fn drawn_within(art: &CoverArt, side: NonZeroU32) -> Option<Picture> {

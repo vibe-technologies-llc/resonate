@@ -30,6 +30,7 @@ impl Headsets {
         }
         match Self::new(shared) {
             Ok(headsets) => Some(headsets),
+
             Err(error) => {
                 tracing::debug!(%error, "a headset's own controls reach the player only where the desktop hands them on");
                 None
@@ -109,6 +110,7 @@ fn register_with_every_adapter(
                     }
                 }
             }
+
             Err(source) => {
                 let error = Error::bus(BusOp::Find, source.into());
 
@@ -118,10 +120,12 @@ fn register_with_every_adapter(
     }
 
     let mut arriving = ManuallyDrop::new(arriving);
+
     for arrived in arriving.by_ref() {
         let Ok(args) = arrived.args() else {
             continue;
         };
+
         if args
             .interfaces_and_properties()
             .keys()
@@ -163,6 +167,7 @@ fn register(
         Ok(_) => {
             tracing::info!(%adapter, "a headset's own controls reach the player through BlueZ")
         }
+
         Err(source) => {
             let error = Error::bus(BusOp::Register, source);
 

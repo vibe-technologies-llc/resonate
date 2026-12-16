@@ -13,6 +13,7 @@ interface HeldLock {
 
 class MulticastHearing<E : Any>(private val lock: () -> HeldLock?) {
     private var hearingFor: E? = null
+    private var held = false
 
     @Synchronized
     fun begin(engine: E) {
@@ -20,18 +21,25 @@ class MulticastHearing<E : Any>(private val lock: () -> HeldLock?) {
     }
 
     @Synchronized
+    fun needsChange(wanted: Boolean): Boolean = hearingFor != null && held != wanted
+
+    @Synchronized
     fun hear(engine: E, wanted: Boolean) {
         if (engine !== hearingFor) return
-        val held = lock() ?: return
-        if (wanted && !held.isHeld) held.acquire()
-        if (!wanted && held.isHeld) held.release()
+        if (!wanted && !held) return
+        val current = lock() ?: return
+        if (wanted && !current.isHeld) current.acquire()
+        if (!wanted && current.isHeld) current.release()
+        held = current.isHeld
     }
 
     @Synchronized
     fun stop() {
         hearingFor = null
-        val held = lock() ?: return
-        if (held.isHeld) held.release()
+        if (!held) return
+        held = false
+        val current = lock() ?: return
+        if (current.isHeld) current.release()
     }
 }
 

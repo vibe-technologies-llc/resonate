@@ -109,6 +109,7 @@ fn device_reaching(
 
 fn eventually(what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + SETTLES_WITHIN;
+
     while !done() {
         assert!(Instant::now() < deadline, "{what} never happened");
 
@@ -311,6 +312,7 @@ fn saved_queries_compacted_away_by_a_build_without_them_are_told_to_the_server_a
 
                     break;
                 }
+
                 FromServer::Refused(refusal) => panic!("compaction was refused: {refusal:?}"),
                 _ => {}
             }
@@ -357,6 +359,7 @@ async fn welcomed_over_the_web(hosted: &Hosted, key: &SyncKey) -> (Outgoing, Inc
     outgoing.send(&hello(key)).await.expect("said hello");
     loop {
         let heard = incoming.read().await.expect("read").expect("a frame");
+
         if matches!(
             FromServer::decoded(&heard).expect("a frame"),
             FromServer::Welcome { .. }
@@ -531,9 +534,11 @@ fn a_message_still_arriving_on_one_web_socket_holds_its_bytes_from_every_other_s
                 drop(holding);
                 break refused;
             }
+
             if holding.turned_away() {
                 holding = Holding::part_of_a_message(&hosted, &holder).await;
             }
+
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
     });
@@ -592,9 +597,11 @@ fn a_full_space(heard: &ToServer) -> Vec<FromServer> {
         ToServer::Append { blobs } => vec![FromServer::Appended {
             count: u32::try_from(blobs.len()).expect("a count"),
         }],
+
         ToServer::Compact { .. } | ToServer::Stage => {
             vec![FromServer::Refused(Refusal::SpaceFull)]
         }
+
         _ => Vec::new(),
     }
 }
@@ -640,6 +647,7 @@ fn a_server_before_incarnations(heard: &ToServer) -> Vec<FromServer> {
         ToServer::Hello { version, .. } if *version != PROTOCOL_VERSION => {
             vec![FromServer::Refused(Refusal::Version)]
         }
+
         ToServer::Hello { .. } => vec![FromServer::Welcome {
             online: Vec::new(),
             seen_at: SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
@@ -724,6 +732,7 @@ async fn welcomed_after_pausing(hosted: &Hosted, key: &SyncKey, pause: Duration)
         if stream.read_exact(&mut byte).await.is_err() {
             return false;
         }
+
         answer.push(byte[0]);
     }
 
@@ -745,6 +754,7 @@ async fn welcomed_after_pausing(hosted: &Hosted, key: &SyncKey, pause: Duration)
             Ok(Ok(read)) if read > 0 => heard.extend_from_slice(&chunk[..read]),
             _ => return false,
         }
+
         if framed_by_the_server(&heard)
             .into_iter()
             .any(|(_, payload)| {

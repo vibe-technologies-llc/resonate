@@ -304,6 +304,7 @@ pub(crate) fn submit(inner: &Inner, scrobbler: &dyn Scrobbler) -> Result<Submitt
     let mut submitted = Submitted::default();
 
     told_in_batches(inner, scrobbler, through, Cursor::Since, &mut submitted)?;
+
     if let Some((through, until)) = earlier_mark(inner, service)? {
         let since = submitted.submitted;
 
@@ -323,6 +324,7 @@ pub(crate) fn submit(inner: &Inner, scrobbler: &dyn Scrobbler) -> Result<Submitt
 pub(crate) fn tell_earlier(inner: &Inner, service: ListeningService) -> Result<()> {
     let until = match first_mark(inner, service)? {
         Some(began) => began,
+
         None => {
             let last = inner.read(last_listen)?;
 
@@ -368,11 +370,13 @@ fn told_in_batches(
         for chunk in pending.chunks(at_once) {
             told_chunk(scrobbler, chunk, &marked, submitted)
                 .map_err(|halted| halted.into_error(|error| error))?;
+
             if let Some(last) = chunk.last() {
                 through = last.listen.get();
                 marked(through)?;
             }
         }
+
         if pending.len() < SUBMITTED_AT_ONCE {
             return Ok(());
         }
@@ -395,10 +399,12 @@ pub fn told_chunk<E>(
     match submitted_whole(scrobbler, &named) {
         Ok(()) => submitted.submitted += named.len(),
         Err(error) if !refused_as_malformed(&error) => return Err(Halted::Submitting(error)),
+
         Err(_) => {
             for one in &named {
                 match scrobbler.submit(std::slice::from_ref(one)) {
                     Ok(()) => submitted.submitted += 1,
+
                     Err(error) if refused_as_malformed(&error) => {
                         tracing::warn!(
                             listen = one.listen.get(),
@@ -407,6 +413,7 @@ pub fn told_chunk<E>(
                         );
                         submitted.refused += 1;
                     }
+
                     Err(error) => {
                         marked(one.listen.get() - 1).map_err(Halted::Marking)?;
                         return Err(Halted::Submitting(error));
@@ -460,6 +467,7 @@ pub(crate) fn tell_loves(inner: &Inner, scrobbler: &dyn Scrobbler) -> Result<Lov
                 Love::Loved => said.loved += 1,
                 Love::TakenBack => said.taken_back += 1,
             },
+
             Err(error) if refused_for_good(&error) => {
                 tracing::warn!(
                     %recording,
@@ -469,8 +477,10 @@ pub(crate) fn tell_loves(inner: &Inner, scrobbler: &dyn Scrobbler) -> Result<Lov
                 );
                 said.refused += 1;
             }
+
             Err(error) => return Err(error),
         }
+
         note_told(inner, service, recording, love)?;
     }
     Ok(said)
@@ -544,6 +554,7 @@ pub fn refused_for_good(error: &Error) -> bool {
                 && !REFUSED_FOR_THE_TOKEN.contains(status)
                 && !REFUSED_FOR_NOW.contains(status)
         }
+
         _ => false,
     }
 }

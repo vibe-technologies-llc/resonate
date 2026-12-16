@@ -217,6 +217,13 @@ pub enum RepeatArg {
     Queue,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum PitchArg {
+    #[default]
+    Kept,
+    Tape,
+}
+
 #[derive(Debug, Default, Args)]
 pub struct TransportArgs {
     #[arg(
@@ -240,6 +247,22 @@ pub struct TransportArgs {
         help = words::grammar::transport_args_volume()
     )]
     pub volume: Option<u8>,
+
+    #[arg(
+        long,
+        value_name = "PERCENT",
+        value_parser = clap::value_parser!(u16).range(50..=200),
+        help = words::grammar::transport_args_speed()
+    )]
+    pub speed: Option<u16>,
+
+    #[arg(
+        long,
+        value_enum,
+        value_name = "PITCH",
+        help = words::grammar::transport_args_pitch()
+    )]
+    pub pitch: Option<PitchArg>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -503,13 +526,17 @@ pub enum SortArg {
     #[default]
     Relevance,
     AlbumThenTrack,
+    Album,
     Title,
     Artist,
     DateAdded,
     Duration,
     Plays,
     Played,
+    Favourited,
     PlaysThisMonth,
+    Format,
+    InTune,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
@@ -595,7 +622,7 @@ pub enum PlaylistOrderArg {
 #[command(group(ArgGroup::new("ordered").args(["order", "query"]).multiple(true)))]
 #[command(group(
     ArgGroup::new("transport")
-        .args(["shuffle", "repeat", "volume"])
+        .args(["shuffle", "repeat", "volume", "speed", "pitch"])
         .multiple(true)
         .conflicts_with_all([
             "add", "export", "tidy", "fold", "drop", "into", "order", "by_hand", "query",
@@ -1212,6 +1239,46 @@ pub struct WantsArgs {
 }
 
 #[derive(Debug, Args)]
+#[command(group(ArgGroup::new("acting").args(["want", "dismiss"])))]
+pub struct NewArgs {
+    #[arg(
+        long,
+        conflicts_with = "acting",
+        help = words::grammar::new_args_look()
+    )]
+    pub look: bool,
+
+    #[arg(
+        long,
+        requires = "look",
+        help = words::grammar::new_args_favourites()
+    )]
+    pub favourites: bool,
+
+    #[arg(
+        long,
+        value_name = "TITLE",
+        help = words::grammar::new_args_want()
+    )]
+    pub want: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "TITLE",
+        help = words::grammar::new_args_dismiss()
+    )]
+    pub dismiss: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "NAME",
+        requires = "acting",
+        help = words::grammar::new_args_artist()
+    )]
+    pub artist: Option<String>,
+}
+
+#[derive(Debug, Args)]
 #[command(group(ArgGroup::new("browsing").args(["artist", "album", "mix", "search", "favour", "unfavour"])))]
 pub struct BrowsingArgs {
     #[arg(
@@ -1392,6 +1459,11 @@ pub enum Sub {
         subcommand
     )]
     Party(PartyWanted),
+
+    #[command(
+        about = words::grammar::sub_new()
+    )]
+    New(NewArgs),
 
     #[command(
         about = words::grammar::sub_missing()
@@ -1579,6 +1651,15 @@ pub enum Sub {
             help = words::grammar::sub_tag_into_tags()
         )]
         into_tags: bool,
+
+        #[arg(
+            long,
+            value_name = "FILE",
+            num_args = 1..,
+            conflicts_with_all = ["root", "undo", "lyrics"],
+            help = words::grammar::sub_tag_tempo_and_key()
+        )]
+        tempo_and_key: Vec<PathBuf>,
     },
 
     #[command(

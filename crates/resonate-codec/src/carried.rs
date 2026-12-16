@@ -57,6 +57,7 @@ impl Carrier {
 
         if let Err(error) = spawned {
             tracing::warn!(%error, "no thread could be started to read a stream's head, so it is read here");
+
             if let Some(inner) = handed.lock().take() {
                 return Self(Carrying::Inline(inner));
             }
@@ -105,9 +106,11 @@ impl Carrier {
                 *spare = buffer;
                 Some(read)
             }
+
             Ok(Answered::Returned(_)) | Err(mpsc::RecvTimeoutError::Disconnected) => {
                 Some(Err(gone()))
             }
+
             Err(mpsc::RecvTimeoutError::Timeout) => None,
         }
     }
@@ -171,6 +174,7 @@ impl Read for Carried {
                 self.at += taken;
                 return Ok(taken);
             }
+
             if let Some(inner) = self.inner.as_mut() {
                 return inner.read(into);
             }
@@ -182,10 +186,12 @@ impl Read for Carried {
                     if read == 0 {
                         return Ok(0);
                     }
+
                     buffer.truncate(read);
                     self.landed = buffer;
                     self.at = 0;
                 }
+
                 Ok(Answered::Returned(inner)) => self.inner = Some(inner),
                 Err(mpsc::RecvError) => return Err(gone()),
             }

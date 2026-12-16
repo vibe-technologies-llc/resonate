@@ -46,6 +46,8 @@ impl Opens for Opener {
         let config = EngineConfig {
             sink: opening.sink.clone(),
             volume: opening.volume,
+            speed: opening.speed,
+            sing_along: opening.sing_along,
             ..alongside.output_settings().applied_to(self.base.clone())
         };
 
@@ -62,6 +64,7 @@ impl Opens for Opener {
 
     fn closed(&self, zone: &Zone) {
         let served = self.services.lock().remove(&zone.id);
+
         if let Some(served) = served {
             served.shutdown();
         }
@@ -74,6 +77,7 @@ pub(crate) fn kept_zones(library: &Library, resumes: bool) -> Vec<KeptZone> {
     }
     match library.zones() {
         Ok(kept) => kept,
+
         Err(error) => {
             tracing::warn!(%error, "the zones kept from the last run could not be read");
             Vec::new()
@@ -94,6 +98,8 @@ pub(crate) fn opening_of(kept: &KeptZone) -> Opening {
         name: kept.name.clone(),
         sink: kept.device.as_deref().map(NodeName::new),
         volume: kept.volume.unwrap_or(Volume::MAX),
+        speed: kept.speed.unwrap_or_default(),
+        sing_along: kept.sing_along.unwrap_or_default(),
     }
 }
 
@@ -101,6 +107,7 @@ pub(crate) fn restore(zones: &Arc<Zones>, library: &Library, kept: &[KeptZone]) 
     for kept in kept.iter().filter(|zone| !zone.id.is_first()) {
         let zone = match zones.open(&opening_of(kept)) {
             Ok(zone) => zone,
+
             Err(error) => {
                 tracing::warn!(%error, zone = %kept.id, "a zone kept from the last run did not open");
                 continue;
@@ -108,11 +115,13 @@ pub(crate) fn restore(zones: &Arc<Zones>, library: &Library, kept: &[KeptZone]) 
         };
         let resumed = match library.resumption_of(zone.id) {
             Ok(resumed) => resumed,
+
             Err(error) => {
                 tracing::warn!(%error, zone = %zone.id, "a zone's queue kept from the last run could not be read");
                 None
             }
         };
+
         if let Some(resumption) = resumed
             && let Err(error) = zone.player.send(Command::Resume(resumption))
         {
@@ -123,12 +132,19 @@ pub(crate) fn restore(zones: &Arc<Zones>, library: &Library, kept: &[KeptZone]) 
 
 #[cfg(test)]
 mod tests {
+    use resonate_core::{PlaybackSpeed, Speed, SpeedPitch};
+
     use super::*;
 
     #[test]
-    fn a_zone_kept_is_opened_on_its_own_device_at_its_own_volume_and_the_first_keeps_its_name() {
+    fn a_zone_kept_is_opened_on_its_own_device_volume_speed_and_sing_along_and_the_first_keeps_its_name()
+     {
         let second = ZoneId::new(2).expect("a second zone");
         let half = Volume::new(0.5).expect("half way");
+        let quicker = PlaybackSpeed {
+            speed: Speed::from_hundredths(125).expect("a speed in range"),
+            pitch: SpeedPitch::Tape,
+        };
 
         let kept = vec![
             KeptZone {
@@ -136,12 +152,16 @@ mod tests {
                 name: ZoneName::given("Kitchen").expect("a name"),
                 device: None,
                 volume: None,
+                speed: None,
+                sing_along: None,
             },
             KeptZone {
                 id: second,
                 name: ZoneName::given("Study").expect("a name"),
                 device: Some("alsa_output.usb".into()),
                 volume: Some(half),
+                speed: Some(quicker),
+                sing_along: Some(true),
             },
         ];
 
@@ -154,16 +174,21 @@ mod tests {
                 name: ZoneName::given("Study").expect("a name"),
                 sink: Some(NodeName::new("alsa_output.usb")),
                 volume: half,
+                speed: quicker,
+                sing_along: true,
             }
         );
-        assert_eq!(
-            opening_of(&KeptZone {
-                volume: None,
-                device: None,
-                ..kept[1].clone()
-            })
-            .volume,
-            Volume::MAX
-        );
+
+        let unkept = opening_of(&KeptZone {
+            volume: None,
+            device: None,
+            speed: None,
+            sing_along: None,
+            ..kept[1].clone()
+        });
+
+        assert_eq!(unkept.volume, Volume::MAX);
+        assert_eq!(unkept.speed, PlaybackSpeed::NORMAL);
+        assert!(!unkept.sing_along);
     }
 }

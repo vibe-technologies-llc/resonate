@@ -72,7 +72,9 @@ impl Surveying {
                 self.asked = false;
                 Some(found)
             }
+
             Err(TryRecvError::Empty) => None,
+
             Err(TryRecvError::Disconnected) => {
                 self.asked = false;
                 self.asks = None;
@@ -87,9 +89,11 @@ impl Surveying {
 
     pub(crate) fn stop(&mut self) {
         self.asks = None;
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+
         while self.answers.try_recv().is_ok() {}
     }
 }
@@ -135,6 +139,7 @@ mod tests {
             match doing {
                 Doing::Answer => Ok(Vec::new()),
                 Doing::Panic => panic!("the surveyor failed"),
+
                 Doing::Wait(released) => {
                     let _ = released.recv();
                     Err(Error::NoSink)
@@ -148,9 +153,11 @@ mod tests {
             if let Some(found) = surveying.answered() {
                 return Some(found);
             }
+
             if !surveying.is_running() {
                 return None;
             }
+
             thread::yield_now();
         }
     }

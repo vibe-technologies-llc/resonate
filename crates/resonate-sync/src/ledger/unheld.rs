@@ -146,12 +146,14 @@ impl Ledger {
                     }
                 }
             }
+
             mark = if whole_page {
                 HeldMark::past(last)
             } else {
                 HeldMark::from_the_second_of(last)
             };
             self.keep_held_mark(mark)?;
+
             if !whole_page || !moved_on {
                 break;
             }
@@ -170,6 +172,7 @@ impl Ledger {
                 rows.extend(self.rows_where(query, &key)?);
             }
         }
+
         if let Some(file) = song.file {
             rows.extend(self.rows_where(
                 "SELECT rowid FROM answers WHERE file = ?1 AND here = 0",
@@ -220,9 +223,11 @@ impl Ledger {
             for unheld in &page {
                 settled += usize::from(self.offered(catalog, unheld)?);
             }
+
             if page.len() < UNHELD_OFFERED_AT_ONCE {
                 break;
             }
+
             after = last;
         }
         Ok(settled)
@@ -266,6 +271,7 @@ impl Ledger {
         {
             return Ok(false);
         }
+
         self.connection
             .execute(
                 "UPDATE answers SET here = 1 WHERE rowid = ?1",
@@ -312,6 +318,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device) VALUES (1, ?1)",
@@ -383,6 +390,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device, held_mark) VALUES (1, ?1, 1700000000)",

@@ -55,6 +55,7 @@ impl Watched {
             watch.used = used;
             return;
         }
+
         if held.watches.len() >= WATCHED_AT_MOST
             && let Some(least) = held
                 .watches
@@ -65,6 +66,7 @@ impl Watched {
         {
             held.watches.swap_remove(least);
         }
+
         held.watches.push((
             object,
             Watch {
@@ -84,6 +86,7 @@ impl Watched {
             .filter(|(_, watch)| watch.print.is_none() && watch.seen == revision)
             .map(|(object, _)| *object)
             .collect();
+
         for object in unprinted {
             let Some(print) = print_of(catalog, object) else {
                 continue;
@@ -92,6 +95,7 @@ impl Watched {
             if catalog.revision() != revision {
                 return;
             }
+
             if let Some((_, watch)) = self
                 .held
                 .lock()
@@ -142,6 +146,7 @@ impl Watched {
                     watch.seen = revision;
                     watch.print = Some(print);
                 }
+
                 None => {
                     held.watches.swap_remove(at);
                 }
@@ -164,6 +169,7 @@ impl Watched {
 fn print_of<C: Catalog>(catalog: &C, object: Object) -> Option<Print> {
     match printed(catalog, object) {
         Ok(print) => print,
+
         Err(error) => {
             tracing::debug!(%error, %object, "a container watched for changes could not be read, so it is told as changed");
             Some(Print::Unprinted)
@@ -183,6 +189,7 @@ fn printed<C: Catalog>(catalog: &C, object: Object) -> Result<Option<Print>, C::
                     .hash(&mut hasher);
             }
         }
+
         Object::Shelf(shelf) => {
             if !shelf.is_top() {
                 let Some(held) = catalog.shelf(shelf)? else {
@@ -199,8 +206,10 @@ fn printed<C: Catalog>(catalog: &C, object: Object) -> Result<Option<Print>, C::
             if shelved.held.len() < shelved.total as usize {
                 return Ok(Some(Print::Unprinted));
             }
+
             shelved.hash(&mut hasher);
         }
+
         Object::Song(_) => return Ok(Some(Print::Unprinted)),
     }
     Ok(Some(Print::Whole(hasher.finish())))
@@ -404,6 +413,7 @@ mod tests {
         let first = Object::Shelf(Shelf::Playlist(playlist()));
 
         watched.watch(first, 1);
+
         for raw in 1..=WATCHED_AT_MOST as u64 {
             watched.watch(
                 Object::Shelf(Shelf::Album(AlbumId::new(raw).expect("an id"))),

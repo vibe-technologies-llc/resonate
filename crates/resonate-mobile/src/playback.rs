@@ -57,6 +57,24 @@ impl From<CrossfeedLevel> for Crossfeed {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum ChannelFold {
+    #[default]
+    Source,
+    Stereo,
+    Mono,
+}
+
+impl From<ChannelFold> for resonate_engine::ChannelFold {
+    fn from(fold: ChannelFold) -> Self {
+        match fold {
+            ChannelFold::Source => Self::Source,
+            ChannelFold::Stereo => Self::Stereo,
+            ChannelFold::Mono => Self::Mono,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
 pub enum LossyRestoration {
     #[default]
     Off,
@@ -94,6 +112,7 @@ pub struct PlaybackPreferences {
     pub buffer_ms: u32,
     pub dsd_like_pcm: bool,
     pub crossfeed: CrossfeedLevel,
+    pub channel_fold: ChannelFold,
     pub carries_the_queue_over: bool,
     pub skip_repeats_the_queue: bool,
     pub previous_restarts: bool,
@@ -116,6 +135,7 @@ impl Default for PlaybackPreferences {
             buffer_ms: 500,
             dsd_like_pcm: false,
             crossfeed: CrossfeedLevel::Off,
+            channel_fold: ChannelFold::Source,
             carries_the_queue_over: true,
             skip_repeats_the_queue: true,
             previous_restarts: true,
@@ -175,6 +195,7 @@ impl PlaybackPreferences {
         if self.equaliser.sounds_unlike(&previous.equaliser) {
             lifts_within_the_bound(&profile)?;
         }
+
         if !(50..=2000).contains(&self.buffer_ms) {
             return Err(Error::BufferRange {
                 milliseconds: self.buffer_ms,
@@ -190,6 +211,7 @@ impl PlaybackPreferences {
                 self.equalisation(profile),
             )));
         }
+
         if self.replay_gain != previous.replay_gain {
             commands.push(Command::SetReplayGain(match self.replay_gain {
                 GainMode::Off => ReplayGainMode::Off,
@@ -197,6 +219,7 @@ impl PlaybackPreferences {
                 GainMode::Album => ReplayGainMode::Album,
             }));
         }
+
         if self.quality != previous.quality {
             commands.push(Command::SetQuality(match self.quality {
                 ResamplingQuality::LowLatency => Quality::LowLatency,
@@ -205,6 +228,7 @@ impl PlaybackPreferences {
                 ResamplingQuality::VeryHigh => Quality::VeryHigh,
             }));
         }
+
         if self.phase != previous.phase {
             commands.push(Command::SetFilterPhase(match self.phase {
                 ResamplingPhase::Linear => FilterPhase::Linear,
@@ -212,9 +236,11 @@ impl PlaybackPreferences {
                 ResamplingPhase::Minimum => FilterPhase::Minimum,
             }));
         }
+
         if self.true_peak != previous.true_peak {
             commands.push(Command::SetTruePeak(self.true_peak));
         }
+
         if self.restoration != previous.restoration {
             commands.push(Command::SetRestoration(match self.restoration {
                 LossyRestoration::Off => Restoration::Off,
@@ -222,23 +248,33 @@ impl PlaybackPreferences {
                 LossyRestoration::Extend => Restoration::Extend,
             }));
         }
+
         if self.buffer_ms != previous.buffer_ms {
             commands.push(Command::SetBuffer(Duration::from_millis(u64::from(
                 self.buffer_ms,
             ))));
         }
+
         if self.dsd_like_pcm != previous.dsd_like_pcm {
             commands.push(Command::SetDsdLikePcm(self.dsd_like_pcm));
         }
+
         if self.crossfeed != previous.crossfeed {
             commands.push(Command::SetCrossfeed(self.crossfeed.into()));
         }
+
+        if self.channel_fold != previous.channel_fold {
+            commands.push(Command::SetChannelFold(self.channel_fold.into()));
+        }
+
         if self.skip_repeats_the_queue != previous.skip_repeats_the_queue {
             commands.push(Command::SetSkipUnderRepeat(self.skip_under_repeat()));
         }
+
         if self.previous_restarts != previous.previous_restarts {
             commands.push(Command::SetPreviousRestarts(self.previous()));
         }
+
         if self.smart_shuffle() != previous.smart_shuffle() {
             commands.push(Command::SetSmartShuffle(self.smart_shuffle()));
         }
@@ -403,6 +439,37 @@ mod tests {
             commands.as_slice(),
             [Command::SetCrossfeed(Crossfeed::Off)]
         ));
+    }
+
+    #[test]
+    fn a_channel_fold_is_sent_where_it_moved_and_reads_as_the_files_own_channels_until_chosen() {
+        let previous = PlaybackPreferences::default();
+
+        let unmoved = previous.commands(&previous).expect("no commands");
+
+        assert_eq!(previous.channel_fold, ChannelFold::Source);
+        assert!(unmoved.is_empty());
+
+        for (fold, engine) in [
+            (ChannelFold::Stereo, resonate_engine::ChannelFold::Stereo),
+            (ChannelFold::Mono, resonate_engine::ChannelFold::Mono),
+        ] {
+            let preferences = PlaybackPreferences {
+                channel_fold: fold,
+                ..previous.clone()
+            };
+
+            let there = preferences.commands(&previous).expect("a fold");
+            let back = previous.commands(&preferences).expect("unfolded");
+
+            assert_eq!(there, [Command::SetChannelFold(engine)]);
+            assert_eq!(
+                back,
+                [Command::SetChannelFold(
+                    resonate_engine::ChannelFold::Source
+                )]
+            );
+        }
     }
 
     #[test]

@@ -1,6 +1,7 @@
 use std::{fmt, io, path::PathBuf, result, time::Duration};
 
 use resonate_core::{
+    Speed,
     abx::TRIALS_AT_MOST,
     eq::{BOOST_AT_MOST_DB, MAX_BANDS},
 };
@@ -340,6 +341,12 @@ pub enum Error {
     CatalogVersion { found: u32 },
     #[error("{}", words::errors::unknown_track())]
     UnknownTrack,
+    #[error("{}", words::errors::no_lab_scenes())]
+    NoLabScenes,
+    #[error("{}", words::errors::no_such_scene(asked.as_str()))]
+    NoSuchScene { asked: String },
+    #[error("{}", words::errors::scene_unbuilt(scene.as_str()))]
+    SceneUnbuilt { scene: String },
     #[error("{}", words::errors::TooManyBands { found: *found, most: MAX_BANDS }.said())]
     TooManyBands { found: u32 },
     #[error("{}", words::errors::BandFrequency { band: band + 1, hertz: hertz.to_string(), highest: (HIGHEST_HZ / 1000.0).to_string(), lowest: LOWEST_HZ.to_string() }.said())]
@@ -372,6 +379,8 @@ pub enum Error {
     ZoneUnnamed,
     #[error("{}", words::errors::first_zone_stays())]
     FirstZoneStays,
+    #[error("{}", words::errors::SpeedOutOfRange { rate: format!("{rate:.2}"), slowest: Speed::SLOWEST.rate().to_string(), fastest: Speed::FASTEST.rate().to_string() }.said())]
+    SpeedOutOfRange { rate: f64 },
     #[error("{}", words::errors::unknown_queue_row(*queue_id))]
     UnknownQueueRow { queue_id: u64 },
     #[error("{}", words::errors::QueueRowOutOfRange { row: *row, rows: *rows }.said())]
@@ -644,6 +653,12 @@ mod tests {
             Core::NotAnIsrc,
             Core::NotAChromaprint,
             Core::YearNotHeld(-10_000),
+            Core::SetupUnnamed,
+            Core::SetupNameTooLong(80),
+            Core::SetupNameUnwritable,
+            Core::SetupNameTaken,
+            Core::NoSuchSetup,
+            Core::TooManySetups,
         ];
 
         for language in [

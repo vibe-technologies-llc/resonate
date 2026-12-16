@@ -39,7 +39,7 @@ private struct SongsToolbar: ToolbarContent {
                 Button("selection.all") { selected.selectAll(library.tracks) }
             }
         } else {
-            if !library.tracks.isEmpty {
+            if library.hasTracks {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("common.select", systemImage: "checkmark.circle") { selected.begin() }
                         .disabled(searching)

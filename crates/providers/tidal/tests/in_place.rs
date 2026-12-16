@@ -206,11 +206,13 @@ fn answer(
             "authorization" => authorization = Some(value.to_owned()),
             "accept-encoding" => accept_encoding = Some(value.to_owned()),
             "content-length" => body_length = value.parse().unwrap_or_default(),
+
             "range" => {
                 range = value
                     .strip_prefix("bytes=")
                     .and_then(|from| from.trim_end_matches('-').parse().ok());
             }
+
             _ => {}
         }
     }
@@ -258,6 +260,7 @@ fn answer(
                 format!("Content-Range: bytes {from}-{}/{total}\r\n", total - 1),
             )
         }
+
         _ => (canned.status, representation, String::new()),
     };
     let mut stream = reader.into_inner();
@@ -304,6 +307,7 @@ fn tidal_server() -> Fake {
         "/api/users/42/favorites/albums" => Canned::json(
             r#"{"items":[{"item":{"id":7,"title":"Low Tide","artist":{"name":"Example Band"},"cover":"aa-bb"}}]}"#,
         ),
+
         "/api/users/42/favorites/tracks" if asked.method == "POST" => {
             if asked.body.starts_with("trackIds=11&") {
                 Canned::json(r#"{"lastModifiedAt":"now"}"#)
@@ -311,6 +315,7 @@ fn tidal_server() -> Fake {
                 Canned::missing()
             }
         }
+
         "/api/users/42/favorites/tracks/11" if asked.method == "DELETE" => Canned::json("{}"),
         "/api/users/42/favorites/tracks" => Canned::json(
             r#"{"items":[{"item":{"id":12,"title":"Small Mercies","duration":310,"artist":{"name":"Example Band"},"album":{"title":"Low Tide","cover":"aa-bb"}}}]}"#,
@@ -578,9 +583,11 @@ fn a_tidal_song_in_one_flac_file_is_streamed_and_a_seek_far_ahead_asks_from_ther
 fn a_tidal_song_offered_only_in_part_is_not_streamed() {
     let fake = Fake::serving(|asked, own| match asked.path.as_str() {
         "/auth/token" => Canned::json(r#"{"access_token":"fresh","user":{"countryCode":"GB"}}"#),
+
         "/api/tracks/11/playbackinfopostpaywall" => {
             Canned::json(&playback(own).replace("\"FULL\"", "\"PREVIEW\""))
         }
+
         _ => Canned::missing(),
     });
 
@@ -601,6 +608,7 @@ fn hifi_server() -> Fake {
             ("/search/", query) if query.starts_with("s=") => {
                 Canned::wrapped(&ALBUM_TRACKS.replace("\"items\"", "\"limit\":20,\"items\""))
             }
+
             ("/search/", query) if query.starts_with("a=") => Canned::wrapped(SEARCHED),
             ("/search/", query) if query.starts_with("al=") => Canned::wrapped(
                 r#"{"albums":{"items":[{"id":7,"title":"Low Tide","cover":"aa-bb"}]}}"#,
@@ -610,16 +618,20 @@ fn hifi_server() -> Fake {
                 {"item":{"id":11,"title":"Paper Boats","trackNumber":1},"type":"track"},
                 {"item":{"id":12,"title":"Small Mercies","trackNumber":2},"type":"track"}]}"#,
             ),
+
             ("/artist/", "f=3") => {
                 Canned::json(&format!(r#"{{"albums":{ARTIST_ALBUMS},"tracks":[]}}"#))
             }
+
             ("/info/", "id=11") => Canned::wrapped(
                 r#"{"id":11,"title":"Paper Boats","album":{"title":"Low Tide","cover":"aa-bb"}}"#,
             ),
             ("/track/", query) if query.starts_with("id=11") => Canned::wrapped(&playback(own)),
+
             ("/file/", "id=11") if asked.authorization.as_deref() == Some("Bearer hush") => {
                 Canned::song()
             }
+
             ("/media/whole.flac", _) => Canned::song(),
             ("/images/aa/bb/160x160.jpg", _) => Canned::cover(),
             _ => Canned::missing(),
@@ -764,15 +776,19 @@ fn the_hosted_hifi_service_is_browsed_through_tidals_web_api_and_streamed_throug
     let fake = Fake::serving(|asked, own| match asked.path.as_str() {
         "/tidal/token" => Canned::json(r#"{"access_token":"tidal-granted","expires_in":3600}"#),
         "/hifi/token" => Canned::json(r#"{"access_token":"hifi-granted","expires_in":3600}"#),
+
         "/v1/search" if asked.authorization.as_deref() == Some("Bearer tidal-granted") => {
             Canned::json(SEARCHED)
         }
+
         "/v1/albums/7/tracks" => Canned::json(ALBUM_TRACKS),
+
         "/manifests" if asked.authorization.as_deref() == Some("Bearer hifi-granted") => {
             Canned::json(&format!(
                 r#"{{"data":{{"attributes":{{"uri":"{own}/manifest/document","trackPresentation":"FULL"}}}}}}"#
             ))
         }
+
         "/manifest/document" => Canned {
             media_type: "application/vnd.tidal.bts",
             body: STANDARD.decode(one_flac_manifest(own)).expect("a manifest"),

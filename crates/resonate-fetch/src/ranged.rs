@@ -58,6 +58,7 @@ impl Unfetched {
             Self::Refused(NOT_FOUND) => io::Error::from(ErrorKind::NotFound),
             Self::Changed | Self::Misranged => io::Error::from(ErrorKind::InvalidData),
             Self::Redirected(redirect) => io::Error::new(ErrorKind::PermissionDenied, redirect),
+
             Self::Refused(_) | Self::AskedLater { .. } => {
                 io::Error::from(ErrorKind::ConnectionAborted)
             }
@@ -215,8 +216,10 @@ fn asked(
         if let Some(bearer) = bearer {
             request = request.header(AUTHORIZATION, bearer);
         }
+
         if from > 0 {
             request = request.header(RANGE, format!("bytes={from}-"));
+
             if let Some(tag) = expecting.validators.strong_tag() {
                 request = request.header(IF_RANGE, tag.as_str());
             }
@@ -234,13 +237,16 @@ fn asked(
                 .ok_or(Unfetched::Misranged)?;
             (0, interval.complete, interval.bytes())
         }
+
         WHOLE => (from, length, UNBOUNDED),
+
         status if ASKED_LATER.contains(&status) => {
             return Err(Unfetched::AskedLater {
                 status,
                 asked_for: retry_after_of(&response),
             });
         }
+
         status => return Err(Unfetched::Refused(status)),
     };
 
@@ -258,6 +264,7 @@ fn asked(
     if skipped > 0 {
         let passed =
             io::copy(&mut (&mut reader).take(skipped), &mut io::sink()).map_err(Unfetched::Io)?;
+
         if passed < skipped {
             return Err(Unfetched::Io(io::Error::from(ErrorKind::UnexpectedEof)));
         }
@@ -322,6 +329,7 @@ impl Ranged {
     ) -> Option<Self> {
         match response.status().as_u16() {
             WHOLE => Some(Self::continuing(agent, url, response, resumed_after)),
+
             PARTIAL => {
                 let interval = Interval::of(&response)?;
                 let answered = validators_of(&response);
@@ -349,6 +357,7 @@ impl Ranged {
                     resumed_after,
                 })
             }
+
             _ => None,
         }
     }
@@ -380,6 +389,7 @@ impl Ranged {
         let answered = loop {
             match asked(&agent, &url, from, bearer.as_deref(), expecting) {
                 Ok(answered) => break answered,
+
                 Err(Unfetched::AskedLater { asked_for, .. }) if tried < RESUMES_AT_MOST => {
                     tried += 1;
 
@@ -393,6 +403,7 @@ impl Ranged {
                     );
                     thread::sleep(wait);
                 }
+
                 Err(unfetched) => return Err(unfetched),
             }
         };
@@ -482,6 +493,7 @@ impl Ranged {
                     self.validators = mem::take(&mut self.validators).joined(answered.validators);
                     return Ok(());
                 }
+
                 Err(
                     stopped @ (Unfetched::Refused(_)
                     | Unfetched::Changed
@@ -490,6 +502,7 @@ impl Ranged {
                 ) => {
                     return Err(stopped.into_io());
                 }
+
                 Err(Unfetched::AskedLater {
                     status,
                     asked_for: named,
@@ -501,6 +514,7 @@ impl Ranged {
                     }
                     .into_io();
                 }
+
                 Err(unfetched @ Unfetched::Io(_)) => last = unfetched.into_io(),
             }
         }
@@ -515,13 +529,16 @@ impl Read for Ranged {
                 Ok(0) if self.ended_short(buf) => {
                     self.resumed_after(io::Error::from(ErrorKind::UnexpectedEof))?;
                 }
+
                 Ok(read) => {
                     if read > 0 {
                         self.read += read as u64;
                         self.broken = 0;
                     }
+
                     return Ok(read);
                 }
+
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
                 Err(error) => self.resumed_after(error)?,
             }
@@ -830,6 +847,7 @@ mod tests {
     #[test]
     fn a_resume_whose_interval_disagrees_with_its_body_or_its_whole_is_refused() {
         let whole = WHOLE_BODY.len();
+
         for (range, declared) in [
             (
                 format!("Content-Range: bytes {CUT_AT}-{}/{whole}", whole - 1),
@@ -1010,6 +1028,7 @@ mod tests {
         ranged.read_to_end(&mut read).expect("the whole is read");
 
         assert_eq!(read, WHOLE_BODY);
+
         for head in heads.lock().iter() {
             assert!(lower(head).contains("accept-encoding: identity"), "{head}");
         }

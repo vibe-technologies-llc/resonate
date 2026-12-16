@@ -57,6 +57,14 @@ String: off, light, moderate or strong. Feed a lowpassed, slightly delayed copy 
 into the other, as a loudspeaker mix reaches both ears, so hard-panned recordings sit less far apart on
 headphones. Level is kept so it never clips more than the source. Stereo output only. Default: off.
 .TP
+.B channels
+String: source, stereo or mono. The channels asked of the device. source plays the file's own
+layout as far as the device takes it; stereo folds a source of more than two channels to a pair,
+and mono folds a source of two or more to one, by the matrix the device's own narrower layout would
+use. A device offering nothing as narrow is handed the fold where it stands (a pair in its front
+left and right, mono between them), its other channels silent. A source no wider than the fold
+plays as it is. Default: source.
+.TP
 .B dither
 String: none, rectangular or triangular. The dither covering a word length the output is too short
 to hold. Default: triangular.
@@ -95,6 +103,22 @@ the renderer holds. Default: false.
 .TP
 .B volume
 Number from 0 to 1. The volume playback starts at. Default: 1.
+.TP
+.B speed
+Number from 0.5 to 2. The speed the first zone plays at, against the song's own; another zone keeps
+its own speed with its device and volume. A stream that must reach the device untouched (DSD over
+DoP) and a listening party play at 1 whatever this says. Default: 1.
+.TP
+.B speed-pitch
+String: kept or tape. At another speed, kept holds the pitch and stretches the time; tape lets the
+pitch move with the speed. Default: kept.
+.TP
+.B sing-along
+Boolean. Whether the first zone sings along: the centre of a stereo song, where the voice usually
+sits, is cancelled above 150 Hz and the bass under it is kept; another zone keeps its own with its
+device and volume. A mono or surround song, an output that is not stereo and a stream that must
+reach the device untouched (DSD over DoP) play as they are. Switched from the lyrics pane.
+Default: false.
 .TP
 .B buffer-ms
 Integer of milliseconds. How much audio is kept buffered ahead of the device. Default: 500.
@@ -155,6 +179,16 @@ own curve. Default: none.
 .B equaliser-for
 Table. Maps a sink's node.name to the profile it uses, or to true for its own curve. A binding that
 names neither is ignored with a warning. Default: empty.
+.TP
+.B output-setups
+Table. Maps a sink's node.name to the named setups kept for it: chosen, the name of the setup in
+force (absent for the standard one, which is the keys above), and setups, a table of setups by name.
+Each setup holds equaliser\-profile (a profile name, true for the device's own curve, or empty for
+the curve every other device uses), quality, filter\-phase, dither, noise\-shaping, restore\-lossy,
+crossfeed, channels, replay\-gain, replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (empty for
+none), speaker\-angle, speaker\-elevation and head\-yaw, spelled as the keys of those names; one
+it leaves out is the standard setup's, and one that will not read is ignored with a warning.
+Default: empty.
 .TP
 .B equaliser-measurer
 String. The measurer whose AutoEq correction is preferred where several measured a device, for
@@ -286,6 +320,13 @@ Boolean. Study each track a lookup finds: its spectrum, loudness and print. Defa
 .TP
 .B fetch-lyrics
 Boolean. Ask LRCLIB for the lyrics of a track as it plays. Default: true.
+.TP
+.B new-releases
+Boolean. Ask MusicBrainz once a day, an artist at a time, for the release groups first released since
+the last asking by each held artist it names, and show them under New releases. Default: true.
+.TP
+.B new-releases-favourites-only
+Boolean. Ask only for the new releases of favourite artists. Default: false.
 .TP
 .B lyrics-language-from-locale
 Boolean. Choose among lyric sheets named by language by the locale. Default: false.
@@ -515,7 +556,7 @@ String: mauve, blue, teal, green, amber, peach or red. The accent colour. Defaul
 String: small, medium, large, larger or largest. The size used when the desktop's own text scale is not followed or is not said. Default: medium.
 .TP
 .B language
-String: system, en or fr. The language the window, the terminal and the notifications speak; system takes the first language the system lists that Resonate speaks, else English. Read at start. Default: system.
+String: system, en, fr or he. The language the window, the terminal and the notifications speak; system takes the first language the system lists that Resonate speaks, else English. Read at start. Default: system.
 .TP
 .B region
 String: system or a language tag naming a region, such as en-GB, de-DE or de-CH. How counts are grouped and in which order dates are written, in the words of the language spoken; system takes what LC_ALL, LC_NUMERIC, LC_TIME or LANG names (on Windows and macOS, the system's region). A tag naming no region is refused. Read at start. Default: system.
@@ -544,6 +585,17 @@ is false, and a build that names no repository asks nothing. Default: true.
 String. The version whose notice was dismissed in the window, so it is not shown again; a later
 release is still told. Written by the window. Default: none.
 .TP
+.B wrapped-reminded
+Integer. The last year whose Resonate Wrapped the window recalled in December, so the reminder
+is shown once a year; a later year is recalled again. Written by the window. Default: none.
+.TP
+.B welcomed
+Boolean. Whether the welcome tour has been finished or skipped: false while it waits to be shown at
+the window's next start, true once it is done. Absent, the window decides at its first start: a
+settings file already holding settings, or a catalog holding a folder or a song, is an install
+from before the tour and is written true; anything else is a fresh install and is written false.
+Written by the window. Default: none.
+.TP
 .B minimise-button
 Boolean. Draw the window's minimise button. Default: true.
 .TP
@@ -567,6 +619,10 @@ Default: auto-hide.
 .TP
 .B artists-drawn
 String: grid or list. Default: grid.
+.TP
+.B other-devices-folded
+Boolean. Fold the Other devices cards at the foot of the sidebar. Written by the window.
+Default: false.
 .TP
 .B spectrum-tilt
 String: flat, pink or steep. The spectrum's slope in decibels per octave. Default: pink.
@@ -610,6 +666,26 @@ Default: true.
 String: output, processing, equaliser, playback, library, filters, online, recognition,
 accounts, sync, desktop, appearance, window or about. Written by the window. The spellings
 enrichment and scrobbling, which earlier builds wrote, still read, as library and accounts.
+.TP
+.B keys
+Table. Binds the window's keys to its actions, each named by its spelling: play-pause, stop,
+next, previous, shuffle, repeat, mute, louder, quieter, seek-forward, seek-back,
+seek-further-forward, seek-further-back, loop-start, loop-end, loop-start-earlier,
+loop-start-later, loop-end-earlier, loop-end-later, clear-loop, bookmark, queue, clear-queue,
+search, listen, settings, full-screen, command-palette, shortcuts, listening-view, show-albums,
+show-artists, show-tracks, show-statistics, show-favourites, show-playlists, show-suggestions,
+show-party, show-missing, show-services, show-lyrics, show-inspector, show-visualiser,
+show-analysis, equaliser, theme, sleep-timer or scan. The actions from seek-forward to bookmark,
+clear-queue, the show- actions, equaliser, theme, sleep-timer and scan have no key as built.
+The window's Keys page, under Window in the settings, writes this table as keys are pressed
+into it and binds them at once.
+Its value is a string naming one key and the keys held with it (ctrl-n, shift-f5, ?), secondary
+standing for Command on macOS and Control elsewhere, or an array of them; none, or an empty
+array, takes the action's keys away. The keys named replace those the action has as built. A key
+held with Control or Command answers wherever the caret is, any other only away from a text
+field. An action no key can be bound to, a key that does not read and a key bound to two actions
+that answer in one place are refused, naming what was refused, and every key stays as built.
+Press ? in the window for every key in force. Default: empty.
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/resonate/config.toml

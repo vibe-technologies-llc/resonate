@@ -82,23 +82,28 @@ impl RemoteCommand {
             Self::Toggle => writer.byte(2),
             Self::Next => writer.byte(3),
             Self::Previous => writer.byte(4),
+
             Self::Seek(at) => {
                 writer.byte(5);
                 writer.duration(at);
             }
+
             Self::Volume(volume) => {
                 writer.byte(6);
                 writer.number(u64::from(volume.get()));
             }
+
             Self::Move { from, to } => {
                 writer.byte(7);
                 writer.length(from);
                 writer.length(to);
             }
+
             Self::Remove(row) => {
                 writer.byte(8);
                 writer.length(row);
             }
+
             Self::Jump(row) => {
                 writer.byte(9);
                 writer.length(row);
@@ -264,17 +269,20 @@ impl RemoteZone {
         let rows = &self.rows[..self.rows.len().min(ROWS_MIRRORED_AT_MOST)];
 
         writer.length(rows.len());
+
         for row in rows {
             writer.text(&row.title);
             writer.text(&row.artist);
             written_length(writer, row.length);
         }
+
         if revisions == Revisions::Carried {
             match self.queue_revision {
                 Some(revision) => {
                     writer.flag(true);
                     writer.number(revision);
                 }
+
                 None => writer.flag(false),
             }
         }
@@ -337,6 +345,7 @@ fn written_length(writer: &mut Writer, length: Option<Duration>) {
             writer.flag(true);
             writer.duration(length);
         }
+
         None => writer.flag(false),
     }
 }
@@ -359,6 +368,7 @@ pub(crate) fn write_zones(writer: &mut Writer, zones: &[RemoteZone], revisions: 
     let zones = &zones[..zones.len().min(ZONES_MIRRORED_AT_MOST)];
 
     writer.length(zones.len());
+
     for zone in zones {
         zone.write(writer, revisions);
     }
@@ -438,6 +448,7 @@ impl Watched {
 
                 Self::Expired { mirror, expired_at }
             }
+
             held => held,
         }
     }
@@ -538,6 +549,7 @@ mod tests {
                 assert_eq!(ToPeer::decoded(&asked.encoded()).expect("decoded"), asked);
             }
         }
+
         for revisions in [Revisions::Unsaid, Revisions::Carried] {
             let watch = ToPeer::Watch { revisions };
 
@@ -607,6 +619,7 @@ mod tests {
             FromPeer::decoded(&mirrored.encoded()).expect("decoded"),
             mirrored
         );
+
         for answer in answers {
             let answered = FromPeer::Controlled(answer);
 

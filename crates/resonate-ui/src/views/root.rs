@@ -1,52 +1,60 @@
 mod acting;
+mod bound;
 mod deletion;
 mod downloading;
 mod entered;
+mod footsteps;
+mod gathering;
 mod heading;
 mod keys;
 mod landing;
 mod loudness;
 mod made;
 mod magnifying;
+mod pacing;
 mod panes;
 mod playlist_actions;
 mod pointer;
 mod reaching;
 mod regions;
+mod remembered;
+mod searched;
 mod searching;
+mod singing;
 mod started;
+mod streamed;
 #[cfg(test)]
 mod tests;
 mod told;
+mod typed_ahead;
 mod typing_ahead;
 mod wayback;
+mod wearing;
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::Arc,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use futures_channel::oneshot;
 use gpui::{
     AnyElement, App, Context, Div, DragMoveEvent, Entity, ExternalPaths, FocusHandle, Focusable,
     KeyDownEvent, MouseButton, MouseDownEvent, NavigationDirection, ObjectFit, Pixels, Point,
-    Render, ScrollHandle, SharedString, Task, UniformListScrollHandle, Window, div, img,
-    prelude::*, px, rgb,
+    Render, ScrollHandle, SharedString, Window, div, img, prelude::*, px, rgb,
 };
-use resonate_core::{
-    AlbumId, ArtistsDrawn, MediaLocation, PlaylistId, QueueStamp, TrackId, Volume, ZoneId,
-};
+use resonate_core::{AlbumId, ArtistsDrawn, MediaLocation, PlaylistId, QueueStamp, TrackId};
 use resonate_engine::{Command, Placement, PlayerState, RepeatMode};
-use resonate_library::{
-    Cut, Direction, Library, PlaylistEntry, PlaylistOrder, RowOrder, SortOrder, TokenHeld, Track,
-    TrackQuery,
-};
+use resonate_library::{Cut, Library, PlaylistEntry, SortOrder, TokenHeld, Track, TrackQuery};
 
+pub(crate) use self::pacing::{Pace, share_of, speed_along, speed_stepped};
+use self::{
+    downloading::DownloadsPanel, footsteps::Footsteps, gathering::Gathering, magnifying::Magnifier,
+    remembered::Remembered, searched::Searched, typed_ahead::TypedAhead,
+};
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
-    WindowSize,
     analysis::AnalysisModel,
     app::{
         About, ChooseReached, CloseTheWindow, CycleRepeat, DropReached, FocusFilter, FocusSearch,
@@ -56,56 +64,55 @@ use crate::{
         PlayReached, Previous, PreviousPane, Quit, RaiseRow, ReachAbove, ReachBelow,
         ReachEverything, ReachFirst, ReachLast, ReachNext, ReachPageAbove, ReachPageBelow,
         ReachPrevious, RedoEdit, SeekBackward, SeekForward, SeekFurtherBackward,
-        SeekFurtherForward, Stop, TabOnward, ToggleFullScreen, ToggleMute, TogglePlayPause,
-        ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp, WINDOW_CONTEXT, WidenAbove,
-        WidenBelow, Zoom, seek_further, seek_step,
+        SeekFurtherForward, ShowShortcuts, ShowTheWelcome, Stop, TabOnward, ToggleFullScreen,
+        ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, UndoEdit,
+        VolumeDown, VolumeUp, WINDOW_CONTEXT, WidenAbove, WidenBelow, Zoom, seek_further,
+        seek_step,
     },
     icons::Icon,
+    keymap::Pressed,
     listening::ListenModel,
-    models::{Picture, Scale, Sorting},
+    models::{Picture, Scale},
     motion,
     serial::Serial,
     serving::ServerModel,
-    settings::{ListOffered, SettingsWriter},
+    settings::SettingsWriter,
     theme,
     toast::{self},
     views::{
-        announcing,
-        browser::{ArtistShows, OpenedRecord},
+        announcing::Announcer,
+        browser::{ArtistShows, DiscographyFilter},
         browsing::BrowsePanes,
         chrome,
         command_palette::CommandPalette,
-        dropping::{Incoming, TakingIn},
+        dropping::Dropping,
         field::{self, Field},
         focus::Controls,
         hint::{self},
         inspector::InspectorPane,
-        kit::{self},
+        kit::{self, Arrow, Reading as _},
+        listening_view::ListeningView,
         listing::{self},
-        matching::Matching,
-        menu::{self, Menu},
+        matching::MatchSheet,
+        menu::{self, ContextMenu},
         missing::MissingPane,
+        now_playing::NowPlaying,
         part::Parts,
         party::PartyPane,
-        playlists::{Held, Naming, PlaylistSynced, PlaylistsDrawn},
+        playlists::PlaylistsDrawn,
         queue::QueuePane,
-        reorder::{Creeping, Reach, Step},
-        replacing::ReplacingSheet,
+        reorder::{Creep, Step},
         search::SearchShows,
         served::ServicesPane,
-        settings::{HeldBand, Plotted, SettingsFields, SettingsPane},
-        sharing,
-        sheets::{self},
-        slider::{Grab, Rail},
+        settings::{CurveGrip, SettingsFields, SettingsPane},
+        sheets::Sheets,
+        slider::Rails,
+        social::Social,
         spoken::{self},
-        spotifying::Spotifying,
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
-        transport::{Handovers, Resolved, ShownCover},
-        typing::TypeAhead,
         visualiser::Visualiser,
-        wrapped,
-        zones::{Switcher, ZoneShown},
+        zones::ZoneSwitcher,
     },
     words,
 };
@@ -113,8 +120,6 @@ use crate::{
 pub(crate) const VOLUME_STEP: f32 = 0.05;
 
 const VOLUME_SETTLE: Duration = Duration::from_millis(400);
-
-const WINDOW_SIZE_SETTLE: Duration = Duration::from_millis(400);
 
 pub(crate) fn somewhere_in(rows: usize) -> usize {
     let now = SystemTime::now()
@@ -130,10 +135,12 @@ const WORDMARK_CAPITALS_CENTRED_BY: f32 = 1.0;
 fn unsaved(written: Result<crate::Result<()>, oneshot::Canceled>) -> Option<Notice> {
     match written {
         Ok(Ok(())) => None,
+
         Ok(Err(error)) => {
             tracing::error!(%error, "a setting could not be saved");
             Some(Notice::Trouble(words::root::setting_unsaved().to_owned()))
         }
+
         Err(oneshot::Canceled) => {
             tracing::error!("the thread writing the settings dropped a batch unanswered");
             Some(Notice::Trouble(
@@ -153,7 +160,7 @@ const DOWNLOADS_PANEL_GAP: f32 = 8.0;
 
 const DOWNLOADS_TOGGLE_PRESS: Duration = Duration::from_millis(600);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub(crate) enum Magnified {
     Album(AlbumId),
     File(MediaLocation),
@@ -179,33 +186,6 @@ pub enum Pane {
     Visualiser,
     Analysis,
     Settings,
-}
-
-const WAYS_BACK: usize = 16;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Wayback {
-    pane: Pane,
-    selection: Selection,
-    at: LeftAt,
-    named: SharedString,
-    left_by: Leaving,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Arrangement {
-    selection: Selection,
-    sorting: Sorting,
-    playlists: (PlaylistOrder, Direction),
-    opened_rows: (RowOrder, Direction),
-    search: (SortOrder, Direction),
-    shelves: (usize, usize),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Leaving {
-    ByALink,
-    ByATab,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -524,11 +504,17 @@ impl Pane {
 
 pub(crate) struct WindowScrolls {
     pub(crate) sidebar: ScrollHandle,
-    pub(crate) downloads: ScrollHandle,
     pub(crate) heard_earlier: ScrollHandle,
-    pub(crate) likely: ScrollHandle,
-    pub(crate) replacing: ScrollHandle,
-    pub(crate) picker_rows: UniformListScrollHandle,
+}
+
+impl WindowScrolls {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![
+            ("sidebar-scroll", self.sidebar.clone()),
+            ("listen-earlier-rows", self.heard_earlier.clone()),
+        ]
+    }
 }
 
 pub(crate) struct Rooms {
@@ -541,71 +527,20 @@ pub(crate) struct Rooms {
     pub(crate) reached_unseen: Rc<Cell<bool>>,
 }
 
-pub(crate) struct Rails {
-    pub(crate) seek: Rail,
-    pub(crate) seek_pointed: Option<f32>,
-    pub(crate) volume: Rail,
-    pub(crate) grabbed: Option<Grab>,
-    pub(crate) volume_settled: Task<()>,
-    pub(crate) volume_unkept: Option<(ZoneId, Volume)>,
-    pub(crate) volume_aimed: Option<f32>,
-    pub(crate) muted_from: Option<Volume>,
-    pub(crate) band_retuning: Task<()>,
-    pub(crate) band_untold: Option<bool>,
-    pub(crate) held_band: Option<HeldBand>,
-    pub(crate) curve_plotted: Rc<Cell<Plotted>>,
-}
-
-pub(crate) struct Remembered {
-    pub(crate) tab: bool,
-    pub(crate) window_size: bool,
-    pub(crate) settings_category: bool,
-    pub(crate) last_window_size: Option<WindowSize>,
-    pub(crate) window_size_unkept: Option<WindowSize>,
-    pub(crate) _window_size_settled: Task<()>,
-}
-
-pub(crate) struct Dropped {
-    pub(crate) incoming: Option<Incoming>,
-    pub(crate) taking_in: Option<TakingIn>,
-    pub(crate) watching_the_drag: Task<()>,
-    pub(crate) weighing_the_drag: Task<()>,
-    pub(crate) _taking_in: Task<()>,
-}
-
 pub(crate) struct Typed {
-    pub(crate) words: Entity<Field>,
-    pub(crate) isrc: Entity<Field>,
     pub(crate) name: Entity<Field>,
-    pub(crate) zone_name: Entity<Field>,
+    pub(crate) bookmark_name: Entity<Field>,
     pub(crate) search: Entity<Field>,
-}
-
-pub(crate) struct Social {
-    pub(crate) wrapped: Option<wrapped::Deck>,
-    pub(crate) reading_wrapped: Option<Task<()>>,
-    pub(crate) sharing: Option<sharing::Sharing>,
-    pub(crate) shared_lists: Vec<(PlaylistId, bool)>,
-    pub(crate) reading_the_shares: Option<Task<()>>,
-    pub(crate) party_offered: Option<String>,
-    pub(crate) list_offered: Option<ListOffered>,
 }
 
 pub(crate) struct Shows {
     pub(crate) artist: ArtistShows,
+    pub(crate) discography: DiscographyFilter,
+    pub(crate) artist_top_expanded: bool,
     pub(crate) search: SearchShows,
     pub(crate) artists: ArtistsDrawn,
     pub(crate) playlists: PlaylistsDrawn,
     pub(crate) time_left: bool,
-}
-
-pub(crate) struct TypedAhead {
-    pub(crate) ahead: TypeAhead,
-    pub(crate) _stops: Task<()>,
-    pub(crate) last_typed: Option<Instant>,
-    pub(crate) landed_by_a_jump: Option<Reach>,
-    pub(crate) waiting_for_the_results: bool,
-    pub(crate) left_for_the_search: Option<(Pane, LeftAt)>,
 }
 
 pub struct RootView {
@@ -626,73 +561,54 @@ pub struct RootView {
     pub(crate) settings_pane: Entity<SettingsPane>,
     pub(crate) browsing: Entity<BrowsePanes>,
     pub(crate) command_palette: Entity<CommandPalette>,
-    pub(crate) listening_open: bool,
-    downloads_open: bool,
-    downloads_pressed_off: Option<Instant>,
-    pub(crate) deleting: Option<Deleting>,
-    pub(crate) replacing: Option<ReplacingSheet>,
-    pub(crate) matching: Option<Matching>,
-    pub(crate) likely_asked: Serial,
+    pub(crate) listening_view: Entity<ListeningView>,
+    pub(crate) downloads_panel: Entity<DownloadsPanel>,
+    pub(crate) matching: Entity<MatchSheet>,
     pub(crate) attention: Serial,
     pub(crate) settings_written: SettingsWriter,
     pub(crate) pane: Pane,
     behind_queue: Pane,
-    pub(crate) naming: Option<Naming>,
-    pub(crate) adding: Option<Held>,
     pub(crate) adding_songs_to: Option<PlaylistId>,
-    pub(crate) finding_holds_the_caret: bool,
+    pub(crate) searched: Entity<Searched>,
     pub(crate) server: Entity<ServerModel>,
     pub(crate) equaliser: Entity<EqualiserModel>,
     pub(crate) controls: Controls,
     pub(crate) standing_controls: Controls,
     pub(crate) sheet_panels: Controls,
-    pub(crate) sheets: sheets::Standing,
-    pub(crate) announced: announcing::Announcer,
-    pub(crate) announcing_again: announcing::Waking,
-    pub(crate) earlier_plays_asked: bool,
-    came_from: Vec<Wayback>,
-    goes_forward: Vec<Wayback>,
+    pub(crate) sheets: Entity<Sheets>,
+    pub(crate) announcer: Entity<Announcer>,
+    pub(crate) footsteps: Entity<Footsteps>,
     pub(crate) titled: Option<SharedString>,
     pub(crate) landing_on: Option<LeftAt>,
     under_the_pointer: Option<UnderThePointer>,
-    pub(crate) menu: Option<Menu>,
-    pub(crate) record: Option<OpenedRecord>,
-    arranged_as: Arrangement,
-    pub(crate) creeping: Option<Creeping>,
-    pub(crate) creeping_on: Task<()>,
-    listing_whole: Task<()>,
-    pub(crate) zones: Vec<ZoneShown>,
-    pub(crate) switcher: Switcher,
-    pub(crate) spotifying: Spotifying,
-    acting_on: Option<ZoneId>,
-    pub(crate) naming_the_zone: Option<ZoneId>,
-    pub(crate) magnified: Option<Magnified>,
+    pub(crate) menu: Entity<ContextMenu>,
+    pub(crate) creep: Entity<Creep>,
+    gathering: Entity<Gathering>,
+    pub(crate) zones: Entity<ZoneSwitcher>,
+    pub(crate) magnifier: Entity<Magnifier>,
     pointer_inside: bool,
-    pub(crate) beneath_closes: Task<()>,
     drawn_at: SystemTime,
     scale: Scale,
-    pub(crate) resolved: RefCell<Option<Resolved>>,
-    pub(crate) shown_cover: RefCell<Option<ShownCover>>,
-    pub(crate) handovers: RefCell<Handovers>,
+    pub(crate) now_playing: Entity<NowPlaying>,
     pub(crate) focus: FocusHandle,
-    pub(crate) menu_focus: FocusHandle,
     pub(crate) parts: Parts,
     pub(crate) window_scrolls: WindowScrolls,
     pub(crate) rooms: Rooms,
-    pub(crate) rails: Rails,
-    pub(crate) remembered: Remembered,
-    pub(crate) dropped: Dropped,
+    pub(crate) rails: Entity<Rails>,
+    pub(crate) curve_grip: Entity<CurveGrip>,
+    pub(crate) remembered: Entity<Remembered>,
+    pub(crate) dropping: Entity<Dropping>,
     pub(crate) typed: Typed,
-    pub(crate) social: Social,
-    pub(crate) synced_read: Option<(PlaylistId, PlaylistSynced)>,
+    pub(crate) social: Entity<Social>,
     pub(crate) shows: Shows,
-    pub(crate) typing: TypedAhead,
+    pub(crate) typed_ahead: Entity<TypedAhead>,
 }
 
 fn token_notice(held: resonate_library::Result<TokenHeld>) -> Notice {
     match held {
         Ok(TokenHeld::By(user)) => Notice::Done(words::root::token_held_by(user)),
         Ok(TokenHeld::Unknown) => Notice::Trouble(words::root::token_unknown().to_owned()),
+
         Err(error) => {
             tracing::warn!(%error, "ListenBrainz could not be asked about the token");
             Notice::Trouble(words::root::token_unchecked().to_owned())
@@ -702,7 +618,7 @@ fn token_notice(held: resonate_library::Result<TokenHeld>) -> Notice {
 
 pub(crate) fn framed_cover(art: Option<Picture>, side: f32) -> Div {
     let frame = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -741,12 +657,38 @@ impl Focusable for RootView {
 }
 
 impl RootView {
+    fn arrowed(&mut self, arrow: Arrow, cx: &mut Context<Self>) {
+        let moved_in_the_menu = if arrow.onward() {
+            self.step_into_the_menu(cx)
+        } else {
+            self.back_out_of_the_menu(cx)
+        };
+
+        if moved_in_the_menu
+            || self.turn_the_welcome(arrow.step(), cx)
+            || self.turn_the_slide(arrow.step() as isize, cx)
+            || self.something_stands_in_front(cx)
+        {
+            return;
+        }
+
+        let (along_the_strip, seconds) = match arrow {
+            Arrow::Right => (Step::Below, seek_step()),
+            Arrow::Left => (Step::Above, -seek_step()),
+        };
+
+        if !self.reach_along_the_strip(along_the_strip, cx) {
+            self.seek_by(seconds, cx);
+        }
+    }
+
     fn follow_the_scale(&mut self, window: &Window, cx: &mut Context<Self>) {
         let scale = Scale::of(window.scale_factor());
 
         if scale == self.scale {
             return;
         }
+
         self.scale = scale;
         self.library
             .update(cx, |library, _| library.scaled_by(scale));
@@ -758,8 +700,6 @@ impl RootView {
 
 impl Render for RootView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let right_to_left = resonate_words::spoken().is_right_to_left();
-
         spoken::listened_to(window.is_a11y_active());
         self.hand_the_reader_the_menu(window, cx);
         self.keep_the_focus_with_the_sheets(window, cx);
@@ -769,11 +709,17 @@ impl Render for RootView {
 
         hint::asking(self.hints_are_wanted(cx) && !moved);
 
-        let opened = menu::Opened(self.menu.as_ref().and_then(|menu| menu.owner().cloned()));
+        let opened = menu::Opened(
+            self.menu
+                .read(cx)
+                .opened()
+                .and_then(|menu| menu.owner().cloned()),
+        );
 
         if cx.try_global::<menu::Opened>() != Some(&opened) {
             cx.set_global(opened);
         }
+
         self.drawn_at = SystemTime::now();
         self.follow_the_scale(window, cx);
 
@@ -782,6 +728,13 @@ impl Render for RootView {
 
         self.player.update(cx, |player, _| player.draw_at(grain));
         self.name_the_window(window, cx);
+        self.settle_the_screen(window, cx);
+
+        let listening = self.listening_view.read(cx).is_open();
+        let welcoming = self.sheets.read(cx).welcome().cloned();
+        let welcomed = welcoming
+            .as_ref()
+            .map(|tour| self.welcome_drawn(tour, window, cx));
 
         let app = div()
             .track_focus(&self.focus)
@@ -794,7 +747,7 @@ impl Render for RootView {
             .font_family(theme::ui_face())
             .text_size(px(theme::text_base()))
             .text_color(rgb(theme::text()))
-            .when(right_to_left, |app| app.text_right())
+            .text_at_the_start()
             .when(mouse_navigation, |app| {
                 app.on_mouse_down(
                     MouseButton::Navigate(NavigationDirection::Back),
@@ -816,26 +769,10 @@ impl Render for RootView {
             .on_action(cx.listener(|this, _: &Next, _, cx| this.send(Command::Next, cx)))
             .on_action(cx.listener(|this, _: &Previous, _, cx| this.send(Command::Previous, cx)))
             .on_action(cx.listener(|this, _: &SeekForward, _, cx| {
-                if this.step_into_the_menu(cx)
-                    || this.turn_the_slide(1, cx)
-                    || this.something_stands_over_the_pane(cx)
-                {
-                    return;
-                }
-                if !this.reach_along_the_strip(Step::Below, cx) {
-                    this.seek_by(seek_step(), cx);
-                }
+                this.arrowed(Arrow::Right, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekBackward, _, cx| {
-                if this.back_out_of_the_menu(cx)
-                    || this.turn_the_slide(-1, cx)
-                    || this.something_stands_over_the_pane(cx)
-                {
-                    return;
-                }
-                if !this.reach_along_the_strip(Step::Above, cx) {
-                    this.seek_by(-seek_step(), cx);
-                }
+                this.arrowed(Arrow::Left, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekFurtherForward, _, cx| {
                 this.seek_by(seek_further(), cx);
@@ -955,6 +892,16 @@ impl Render for RootView {
                 this.focus_filter(window, cx);
             }))
             .on_action(cx.listener(|this, _: &Listen, _, cx| this.open_the_listener(cx)))
+            .on_action(cx.listener(|this, _: &ShowShortcuts, _, cx| {
+                this.show_the_shortcuts(cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleListeningView, _, cx| {
+                this.toggle_the_listening_view(cx);
+            }))
+            .map(|app| Self::answering_what_the_palette_offers(app, cx))
+            .on_action(|pressed: &Pressed, window: &mut Window, cx: &mut App| {
+                window.dispatch_action(pressed.0.action(), cx);
+            })
             .on_action(cx.listener(|this, _: &ReachNext, window, cx| {
                 this.tab_past_the_search(window, cx);
             }))
@@ -982,12 +929,13 @@ impl Render for RootView {
                 window.toggle_fullscreen();
             })
             .on_action(cx.listener(|this, _: &About, _, cx| this.say_what_this_is(cx)))
+            .on_action(cx.listener(|this, _: &ShowTheWelcome, _, cx| this.welcome(cx)))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.typed(event, window, cx);
             }))
             .on_drag_move::<ExternalPaths>(cx.listener(
                 |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                    if this.is_already_weighing(event.drag(cx).paths()) {
+                    if this.is_already_weighing(event.drag(cx).paths(), cx) {
                         return;
                     }
 
@@ -996,60 +944,77 @@ impl Render for RootView {
                     this.dragged_over(&paths, cx);
                 },
             ))
-            .child(self.parts.header())
-            .child(
-                div()
-                    .flex()
-                    .when(right_to_left, Styled::flex_row_reverse)
-                    .flex_1()
-                    .min_h(px(0.0))
-                    .child(self.parts.sidebar())
-                    .child(self.parts.pane()),
-            )
-            .child(self.parts.transport())
+            .when_some(welcomed, ParentElement::child)
+            .when(listening && welcoming.is_none(), |app| {
+                app.child(self.listening_view_drawn())
+            })
+            .when(!listening && welcoming.is_none(), |app| {
+                app.child(self.parts.header())
+                    .child(
+                        div()
+                            .flex_in_reading_order()
+                            .flex_1()
+                            .min_h(px(0.0))
+                            .child(self.parts.sidebar())
+                            .child(self.parts.pane()),
+                    )
+                    .child(self.parts.transport())
+            })
             .child(self.drag_surface(cx))
             .child(self.pointer_watch(cx))
             .child(self.composition_watch(cx))
-            .when_some(self.announcement(), ParentElement::child)
+            .when_some(self.announcement(cx), ParentElement::child)
             .when_some(
-                toast::drawn(self, self.typing.ahead.typed().is_some(), window, cx),
+                toast::drawn(
+                    self,
+                    self.typed_ahead.read(cx).typed().is_some(),
+                    window,
+                    cx,
+                ),
                 ParentElement::child,
             )
             .when_some(self.focused_control_named(window, cx), |app, name| {
                 app.child(hint::caption(name))
             })
-            .when_some(self.type_ahead_pill(), ParentElement::child)
+            .when_some(self.type_ahead_pill(cx), ParentElement::child)
             .when_some(self.downloads_over_the_app(cx), ParentElement::child)
             .when_some(
                 self.menu_over_the_app(window.viewport_size(), cx),
                 ParentElement::child,
             )
             .when_some(self.record_over_the_app(cx), ParentElement::child)
-            .when_some(self.adding.clone(), |app, holding| {
+            .when_some(self.sheets.read(cx).adding().cloned(), |app, holding| {
                 app.child(self.playlist_picker(&holding, cx))
             })
-            .when_some(self.magnified.clone(), |app, magnified| {
+            .when_some(self.magnified(cx), |app, magnified| {
                 app.child(motion::faded_in(
                     self.magnifier(&magnified, window, cx),
                     "magnifier-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.listening_open, |app| {
+            .when(self.listen.read(cx).is_open(), |app| {
                 app.child(motion::faded_in(
                     self.listen_sheet(cx),
                     "listen-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.sharing.is_some(), |app| {
+            .when(self.social.read(cx).sharing.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.sharing_sheet(cx),
                     "sharing-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.wrapped.is_some(), |app| {
+            .when(self.sheets.read(cx).shortcuts_open(), |app| {
+                app.child(motion::faded_in(
+                    self.shortcuts_sheet(cx),
+                    "shortcuts-scrim",
+                    motion::ARRIVES_OVER,
+                ))
+            })
+            .when(self.social.read(cx).wrapped.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.wrapped_sheet(cx),
                     "wrapped-scrim",
@@ -1066,35 +1031,35 @@ impl Render for RootView {
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.party_offered.is_some(), |app| {
+            .when(self.social.read(cx).party_offered.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.party_offer_sheet(cx),
                     "party-offer-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.list_offered.is_some(), |app| {
+            .when(self.social.read(cx).list_offered.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.list_offer_sheet(cx),
                     "list-offer-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.matching.is_some(), |app| {
+            .when(self.matching.read(cx).is_open(), |app| {
                 app.child(motion::faded_in(
                     self.matching_sheet(cx),
                     "matching-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.replacing.is_some(), |app| {
+            .when(self.sheets.read(cx).replacing().is_some(), |app| {
                 app.child(motion::faded_in(
                     self.replacing_sheet(cx),
                     "replacing-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when_some(self.deleting.clone(), |app, deleting| {
+            .when_some(self.sheets.read(cx).deleting().cloned(), |app, deleting| {
                 app.child(motion::faded_in(
                     self.deletion_sheet(&deleting, cx),
                     "delete-scrim",
@@ -1274,7 +1239,7 @@ fn stepped_pane(from: Pane, step: Step, tabs: Tabs, serving: bool) -> Pane {
 
 pub(crate) fn row(selected: bool) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .items_center()
         .gap(px(listing::COLUMN_GAP))
@@ -1293,7 +1258,6 @@ pub(crate) fn empty(icon: Icon, message: &'static str, more: Option<&'static str
 }
 
 fn chosen_ground(chosen: bool) -> impl IntoElement {
-    let right_to_left = resonate_words::spoken().is_right_to_left();
     motion::flips(
         div()
             .absolute()
@@ -1309,8 +1273,7 @@ fn chosen_ground(chosen: bool) -> impl IntoElement {
             ground.opacity(at).child(
                 div()
                     .absolute()
-                    .when(right_to_left, Styled::right_0)
-                    .when(!right_to_left, Styled::left_0)
+                    .inset_at_the_start(px(0.0))
                     .top(px((theme::sidebar_row() - grown) / 2.0))
                     .w(px(2.0))
                     .h(px(grown))

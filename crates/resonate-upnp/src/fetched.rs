@@ -110,6 +110,7 @@ impl Fetched {
             if let Some(at) = head_end(&held) {
                 break at;
             }
+
             if held.len() > HEAD_BYTES_AT_MOST
                 || read_more(&mut stream, &mut held).map_err(failed)? == 0
             {
@@ -143,16 +144,21 @@ impl Fetched {
                     self.length = Some(total);
                 }
             }
+
             (206, _) => return Err(Error::RangeMisanswered),
+
             (200, _) => {
                 if let Some(length) = head.length {
                     self.length = Some(length);
                 }
+
                 if from > PASSED_OVER_AT_MOST {
                     return Err(Error::RangeMisanswered);
                 }
+
                 answer.pass_over(from).map_err(failed)?;
             }
+
             (status, _) => {
                 return Err(Error::Status {
                     asked: Asked::Media,
@@ -177,6 +183,7 @@ impl Answer {
             if read == 0 {
                 return Err(io::ErrorKind::UnexpectedEof.into());
             }
+
             bytes -= read as u64;
         }
         Ok(())
@@ -191,21 +198,26 @@ impl Answer {
             };
             match *chunk {
                 Chunk::Ended => return Ok(0),
+
                 Chunk::SizeNext => {
                     *chunk = match chunk_size(&mut self.body)? {
                         0 => Chunk::Ended,
                         left => Chunk::Within { left },
                     };
                 }
+
                 Chunk::Within { left: 0 } => {
                     let mut end = [0; LINE_END.len()];
 
                     self.body.read_exact(&mut end)?;
+
                     if end != LINE_END {
                         return Err(io::ErrorKind::InvalidData.into());
                     }
+
                     *chunk = Chunk::SizeNext;
                 }
+
                 Chunk::Within { left } => {
                     let room = usize::try_from(left).unwrap_or(usize::MAX).min(buf.len());
                     let read = self.body.read(&mut buf[..room])?;
@@ -213,6 +225,7 @@ impl Answer {
                     if read == 0 {
                         return Err(io::ErrorKind::UnexpectedEof.into());
                     }
+
                     *chunk = Chunk::Within {
                         left: left - read as u64,
                     };
@@ -256,6 +269,7 @@ impl Read for Answer {
             Framing::Chunked(_) => self.read_chunked(buf),
             Framing::UntilClosed => self.body.read(buf),
             Framing::Declared { left: 0 } => Ok(0),
+
             Framing::Declared { left } => {
                 let room = usize::try_from(left).unwrap_or(usize::MAX).min(buf.len());
                 let read = self.body.read(&mut buf[..room])?;
@@ -293,9 +307,11 @@ impl Read for Fetched {
                 self.position += read as u64;
                 return Ok(read);
             }
+
             if asked_without_a_byte == ASKED_AGAIN_AT_MOST {
                 return Err(io::ErrorKind::UnexpectedEof.into());
             }
+
             asked_without_a_byte += 1;
             self.answer = None;
         }

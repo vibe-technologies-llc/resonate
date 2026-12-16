@@ -18,24 +18,28 @@ use std::{
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use parking_lot::Mutex;
 use resonate_audio::Downstream;
-use resonate_codec::{Error as CodecError, Placement as SpeakerPlacement, Result as CodecResult};
+use resonate_codec::{
+    Arriving, Error as CodecError, Placement as SpeakerPlacement, Result as CodecResult,
+};
 use resonate_core::{
-    ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation, Ratio,
-    SampleFormat, SampleRate, Span, StreamSpec, TrackHints, TrackId, Volume, abx::Arm,
+    ChannelFold, ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation,
+    PlaybackSpeed, Ratio, SampleFormat, SampleRate, Span, Speed, StreamSpec, TrackHints, TrackId,
+    Volume, abx::Arm,
 };
 use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
     DeviceTime, DitherKind, Dithering, EngineConfig, Equalisation, Error as EngineError, Event,
     FADED_OVER, FilterPhase, Frequency, GraphTime, HardwareVolume, HeardAt, HeardClock, Held,
-    Hinting, Impulse, Kin, KinSource, Kinship, LoudnessMeter, Lowered, Media, MediaProvider,
-    MediaStream, Moment, NodeName, NoiseShaping, Opener, Opening, Opens, OutputMode, Placement,
-    PlaybackState, Player, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem,
-    QueueRows, Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration,
-    Result, Resumable, Resumption, Seat, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo,
-    SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding, SourceId, Sources,
-    Stepping, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume,
-    Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones,
-    stamp_of,
+    Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop,
+    LoopEdit, LoopEnd, LoudnessMeter, Lowered, Media, MediaProvider, MediaStream, Moment, NodeName,
+    NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player,
+    PlayerState, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows,
+    Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result,
+    Resumable, Resumption, Seat, Seeks, SingAlongRefused, SinkChange, SinkError, SinkFormats,
+    SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding,
+    SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, StreamClock, StreamCommand,
+    StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable,
+    Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -186,6 +190,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -369,6 +374,7 @@ impl Surveyor for Surveyed {
         if breaks {
             panic!("the fake surveyor breaks as it was told to");
         }
+
         if let Some(gate) = gate {
             let _ = gate.recv();
         }
@@ -396,14 +402,17 @@ impl Opener for FakeSink {
             if graph.away {
                 return Err(SinkError::Disconnected);
             }
+
             if graph.unanswering {
                 return Err(SinkError::OpenUnanswered);
             }
+
             if graph.gone_at_open {
                 return Err(request
                     .target
                     .map_or(SinkError::NoSink, |node| SinkError::SinkGone { node }));
             }
+
             graph.opens += 1;
 
             let played = graph.played.len();
@@ -435,12 +444,15 @@ impl Opener for FakeSink {
 
                 match command {
                     StreamCommand::SetActive(active) => graph.active = active,
+
                     StreamCommand::Drain => {
                         graph.drains += 1;
+
                         if answers_drain && let Some(events) = graph.events.as_ref() {
                             let _ = events.try_send(StreamEvent::Drained);
                         }
                     }
+
                     StreamCommand::Close => {
                         graph.closes += 1;
                         graph.active = false;
@@ -481,6 +493,7 @@ fn reshaper(graph: Arc<Mutex<Graph>>, settles: bool) -> Reshaper {
                 because: Unreshapable::NoStream,
             };
         }
+
         if request.target != open.target {
             return Reshaped::Refused {
                 source,
@@ -608,6 +621,7 @@ fn dsf_tone_short_by(dop_frames: usize) -> Vec<u8> {
             let within = n % 8;
 
             byte |= u8::from(high) << within;
+
             if within == 7 {
                 plane.push(byte);
                 byte = 0;
@@ -800,6 +814,7 @@ impl MediaProvider for Gated {
         while !self.open.load(Ordering::Acquire) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(1));
         }
+
         if location.locator().as_key() == Some("refused") {
             return Err(CodecError::LocatorNotUsable {
                 location: location.clone(),
@@ -1003,6 +1018,7 @@ impl std::io::Read for Broken {
         if self.broken.load(Ordering::Acquire) || self.reads_allowed == 0 {
             return Err(std::io::ErrorKind::InvalidData.into());
         }
+
         self.reads_allowed -= 1;
 
         let read = into.len().min(self.bytes.len() - self.at);
@@ -1123,8 +1139,10 @@ fn wait_for(player: &Player, mut ready: impl FnMut(&Player) -> bool, what: &str)
         if ready(player) {
             return;
         }
+
         thread::sleep(Duration::from_millis(1));
     }
+
     panic!("timed out waiting for {what}; {}", transport(player));
 }
 
@@ -1237,8 +1255,10 @@ fn play_paced_within(
         if settled {
             return;
         }
+
         thread::sleep(pause);
     }
+
     panic!(
         "timed out waiting for {what}; {}, {}",
         transport(player),
@@ -1288,6 +1308,36 @@ fn stand_still(player: &Player) {
 
 fn unshared(rows: &QueueRows) -> Vec<QueueItem> {
     rows.iter().map(|row| QueueItem::clone(row)).collect()
+}
+
+#[test]
+fn a_new_player_answers_with_the_state_it_was_opened_under_before_its_first_pass() -> Result<()> {
+    let half = Volume::new(0.5).expect("half is a volume");
+    let config = EngineConfig {
+        volume: half,
+        speed: PlaybackSpeed {
+            speed: Speed::FASTEST,
+            pitch: SpeedPitch::Tape,
+        },
+        sing_along: true,
+        ..config()
+    };
+    let (backend, _graph) =
+        FakeSink::new(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])]);
+
+    let player = Player::with_backend(config, move |_| Ok(Box::new(backend)))?;
+
+    let opened = player.state();
+
+    player.request(Command::SetVolume(half))?.wait()?;
+
+    let published = player.state();
+
+    assert_eq!(opened.volume, half);
+    assert_eq!(opened.speed.chosen.speed, Speed::FASTEST);
+    assert!(opened.sing_along.chosen);
+    assert_eq!(opened, published);
+    Ok(())
 }
 
 #[test]
@@ -1442,6 +1492,221 @@ fn a_surround_sink_is_handed_every_channel_the_file_carries() -> Result<()> {
         "a sink that takes 5.1 was handed something else"
     );
     Ok(())
+}
+
+#[test]
+fn a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back() -> Result<()> {
+    const SURROUND: u16 = 6;
+
+    let tree = Tree::new();
+    let source = pcm_of(16, SURROUND, FRAMES * 4);
+
+    let path = tree.write("surround.wav", &source.file);
+
+    let (player, graph) = player(vec![surround(
+        &[SampleRate::HZ_44100],
+        &[SampleFormat::S16],
+    )])?;
+    let block = BLOCK_FRAMES * usize::from(SURROUND) * 2;
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| published_once_opened(player, graph, ChannelLayout::Surround51, 1),
+        "the surround stream to open",
+    );
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Stereo))?;
+
+    assert_eq!(player.output_settings().channel_fold, ChannelFold::Stereo);
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| published_once_opened(player, graph, ChannelLayout::Stereo, 2),
+        "the stream to fold to stereo",
+    );
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Source))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| published_once_opened(player, graph, ChannelLayout::Surround51, 3),
+        "the stream to carry every channel again",
+    );
+
+    let graph = graph.lock();
+
+    assert_eq!(
+        graph
+            .requests
+            .iter()
+            .map(|request| request.spec.channels)
+            .collect::<Vec<_>>(),
+        [
+            ChannelLayout::Surround51,
+            ChannelLayout::Stereo,
+            ChannelLayout::Surround51
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_mono_fold_of_a_stereo_song_publishes_its_remix_through_mono_and_the_source_choice_none()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES * 4);
+
+    let path = tree.write("stereo.wav", &source.file);
+
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let published = |player: &Player| player.state().output.map(|output| output.stages);
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| published(player).is_some(),
+        "the stereo stream to open",
+    );
+
+    let opened = published(&player);
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Mono))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| published(player).is_some_and(|stages| stages.runs(Stage::Remix)),
+        "the remix through mono to be published",
+    );
+
+    let folded = published(&player);
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Source))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| published(player).is_some_and(|stages| !stages.runs(Stage::Remix)),
+        "the remix to be dropped again",
+    );
+
+    let unfolded = published(&player);
+
+    assert_eq!(opened.and_then(Stages::folded_through), None);
+    assert_eq!(
+        folded.and_then(Stages::folded_through),
+        Some(ChannelLayout::Mono)
+    );
+    assert_eq!(unfolded.and_then(Stages::folded_through), None);
+    Ok(())
+}
+
+#[test]
+fn an_output_is_told_changed_once_the_graph_has_opened_its_stream() -> Result<()> {
+    const SURROUND: u16 = 6;
+
+    let tree = Tree::new();
+    let source = pcm_of(16, SURROUND, FRAMES * 4);
+
+    let path = tree.write("surround.wav", &source.file);
+
+    let (player, graph) = player(vec![surround(
+        &[SampleRate::HZ_44100],
+        &[SampleFormat::S16],
+    )])?;
+    let block = BLOCK_FRAMES * usize::from(SURROUND) * 2;
+    let events = player.events().clone();
+    let mut told = Vec::new();
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| {
+            hear_the_outputs_told(&events, graph, &mut told);
+            told.last() == Some(&ChannelLayout::Surround51)
+        },
+        "the surround stream to be told",
+    );
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Stereo))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| {
+            hear_the_outputs_told(&events, graph, &mut told);
+            told.last() == Some(&ChannelLayout::Stereo)
+        },
+        "the stereo stream to be told",
+    );
+
+    assert_eq!(
+        told.first(),
+        Some(&ChannelLayout::Surround51),
+        "the surround output was told before its stream opened, or never"
+    );
+    Ok(())
+}
+
+fn hear_the_outputs_told(events: &Receiver<Event>, graph: &Graph, told: &mut Vec<ChannelLayout>) {
+    for event in events.try_iter() {
+        let Event::OutputChanged(status) = event else {
+            continue;
+        };
+        let opened = graph.requests.last().map(|request| request.spec);
+
+        assert_eq!(
+            opened,
+            Some(status.negotiated),
+            "an output was told changed before the graph opened its stream: {}",
+            pulls(graph)
+        );
+
+        told.push(status.negotiated.channels);
+    }
+}
+
+fn published_once_opened(
+    player: &Player,
+    graph: &Graph,
+    layout: ChannelLayout,
+    opens: usize,
+) -> bool {
+    let published = player
+        .state()
+        .output
+        .map(|output| output.negotiated.channels);
+    let reads = published == Some(layout);
+
+    assert!(
+        !reads || graph.requests.len() >= opens,
+        "the status published {layout:?} before the graph was asked to open it: {}",
+        pulls(graph)
+    );
+    reads
 }
 
 const FRONT_THREE_AND_REAR_PAIR: u32 = 0x37;
@@ -2438,19 +2703,24 @@ impl Clocked {
                 .collect();
 
             late.sort_by_key(|(lateness, _)| *lateness);
+
             for (lateness, device) in late {
                 let called = due.after(lateness);
 
                 while Moment::now() < called {
                     thread::sleep(Duration::from_micros(100));
                 }
+
                 device.pull(due);
             }
+
             self.ticks += 1;
+
             if done() {
                 return;
             }
         }
+
         panic!("timed out waiting for {what}");
     }
 }
@@ -2604,6 +2874,7 @@ fn nudged_towards(frames_ahead: i64) -> Result<(i64, bool)> {
         if !measured.ran_dry {
             break;
         }
+
         measured = nudged_once(&first, &device, &mut clocked, frames_ahead)?;
     }
 
@@ -2742,6 +3013,7 @@ fn a_seat_takes_up_a_song_part_way_through_in_step_with_the_clock_and_puts_the_q
         frame: Frames(2 * u64::from(RATE)),
         at: Moment::now(),
         rate: SampleRate::HZ_44100,
+        speed: Speed::NORMAL,
     };
 
     clocked.run_until(
@@ -4207,6 +4479,7 @@ fn a_skip_while_the_graph_is_away_waits_for_it_rather_than_failing_every_row() -
         held.away = true;
         held.source = None;
     }
+
     wait_for(
         &player,
         |player| player.state().playback == PlaybackState::Buffering,
@@ -4338,6 +4611,7 @@ fn a_device_unplugged_between_the_survey_and_the_open_leaves_the_row_waiting_for
         unplugged.sinks.clear();
         unplugged.gone_at_open = true;
     }
+
     player.send(Command::Load {
         items: vec![track(&first, 1)],
         start_at: 0,
@@ -4911,6 +5185,175 @@ fn a_stream_that_cannot_seek_refuses_a_seek_and_keeps_its_stream_until_it_can() 
         |_| graph.lock().opens == 2,
         "the stream owed a rebuild to be rebuilt once it could seek",
     );
+    Ok(())
+}
+
+struct StillArriving {
+    source: SourceId,
+    arriving: Arc<Arriving>,
+}
+
+impl MediaProvider for StillArriving {
+    fn source(&self) -> &SourceId {
+        &self.source
+    }
+
+    fn open(&self, _: &MediaLocation) -> CodecResult<Media> {
+        Ok(self.arriving.media())
+    }
+}
+
+const ARRIVING_FRAMES: usize = 8 * FRAMES;
+
+fn a_song_arriving() -> (Arc<Arriving>, Arc<Sources>, MediaLocation) {
+    let named = SourceId::new("arriving").expect("a lowercase name");
+    let arriving = Arc::new(Arriving::begin(None, None).expect("a temporary folder with room"));
+
+    let sources = Sources::local().and(Arc::new(StillArriving {
+        source: named.clone(),
+        arriving: Arc::clone(&arriving),
+    }));
+
+    (arriving, Arc::new(sources), MediaLocation::new(named, "1"))
+}
+
+#[test]
+fn a_song_still_arriving_plays_on_byte_for_byte_as_it_lands_and_its_row_follows_where_it_is_kept()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, ARRIVING_FRAMES);
+    let header = source.file.len() - source.stream.len();
+
+    let arrived = header + source.stream.len() / 2;
+    let (arriving, sources, from) = a_song_arriving();
+    let (player, graph) = player_over(
+        vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],
+        sources,
+    )?;
+
+    arriving
+        .take(&source.file[..arrived])
+        .expect("the first half is taken");
+    player.send(Command::Load {
+        items: vec![item_at(from.clone(), 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, playing, "what has arrived to play");
+
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let heard_before_it_landed = source.stream.len() / 4;
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| graph.played.len() >= heard_before_it_landed,
+        "the song to be heard while it arrives",
+    );
+
+    assert!(!arriving.is_whole());
+
+    let kept = MediaLocation::local(tree.write("kept.wav", &source.file));
+
+    arriving
+        .take(&source.file[arrived..])
+        .expect("the rest is taken");
+    arriving.ended();
+    player
+        .request(Command::Relocate(vec![(from, kept.clone())]))?
+        .wait_for(PATIENCE)?;
+
+    let wanted = source.stream.len();
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| graph.played.len() >= wanted,
+        "the whole song to reach the graph",
+    );
+
+    let graph = graph.lock();
+
+    assert!(
+        graph.played == source.stream,
+        "the song skipped, repeated or fell silent as it landed"
+    );
+    assert_eq!(
+        graph.opens, 1,
+        "the stream was opened again as the song landed"
+    );
+    assert_eq!(drawn(&player), vec![kept]);
+    assert!(
+        !player
+            .events()
+            .try_iter()
+            .any(|event| matches!(event, Event::Failed { .. })),
+        "a song that landed as it played was failed"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_song_whose_arrival_stops_as_it_plays_fails_as_unreadable_and_the_queue_plays_on() -> Result<()>
+{
+    let tree = Tree::new();
+    let source = pcm(16, ARRIVING_FRAMES);
+    let header = source.file.len() - source.stream.len();
+
+    let arrived = header + source.stream.len() / 2;
+    let next = tree.write("next.wav", &pcm(16, FRAMES).file);
+    let (arriving, sources, from) = a_song_arriving();
+    let (player, graph) = player_over(
+        vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],
+        sources,
+    )?;
+
+    arriving
+        .take(&source.file[..arrived])
+        .expect("the first half is taken");
+    player.send(Command::Load {
+        items: vec![item_at(from.clone(), 1), track(&next, 2)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, playing, "what has arrived to play");
+
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| graph.played.len() >= source.stream.len() / 4,
+        "the song to be heard while it arrives",
+    );
+    arriving.stopped(std::io::ErrorKind::ConnectionReset);
+
+    let mut failure = None;
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| {
+            failure = failure.take().or_else(|| {
+                player.events().try_iter().find_map(|event| match event {
+                    Event::Failed { track, error } => Some((track, error)),
+                    _ => None,
+                })
+            });
+            failure.is_some() && plays(player, 2)
+        },
+        "the song to fail and the next to play",
+    );
+
+    let (track, error) = failure.expect("the failure that was waited for");
+
+    assert_eq!(track.get(), 1);
+    assert_eq!(error.cause(), Cause::Unreadable);
+    assert_eq!(error.location(), Some(&from));
     Ok(())
 }
 
@@ -5587,6 +6030,7 @@ fn a_row_that_found_no_device_to_start_on_is_announced_once_it_plays() -> Result
 
         assert!(removed.is_some_and(|sent| sent.is_ok()));
     }
+
     wait_for(
         &player,
         |player| player.sinks().is_empty(),
@@ -6584,6 +7028,7 @@ fn choosing_the_bound_device_or_a_setting_the_plan_does_not_read_leaves_the_stre
     answered(&player, Command::SetRestoration(Restoration::Extend))?;
     answered(&player, Command::SetNoiseShaping(NoiseShaping::Lipshitz))?;
     answered(&player, Command::SetConvolution(None))?;
+    answered(&player, Command::SetChannelFold(ChannelFold::Stereo))?;
     thread::sleep(A_SHORT_DOZE);
 
     assert_eq!(
@@ -6952,13 +7397,16 @@ fn a_row_heard_on_without_a_gap_is_announced_as_the_graph_reaches_it_not_as_it_i
                     Event::TrackFinished(id) if id.get() == 1 => {
                         finished_at = Some(graph.played.len());
                     }
+
                     Event::TrackStarted(id) if id.get() == 2 => {
                         started_at = Some(graph.played.len());
                     }
+
                     Event::Failed { error, .. } => panic!("playback failed: {error}"),
                     _ => {}
                 }
             }
+
             if graph.played.len() < boundary && plays(player, 2) {
                 published_early = Some(graph.played.len());
             }
@@ -7034,14 +7482,17 @@ fn a_row_failing_just_after_a_gapless_handover_lets_the_leaving_tail_play_out_wh
             if graph.played.len() >= breaks_at {
                 broken.store(true, Ordering::Release);
             }
+
             for event in player.events().try_iter() {
                 match event {
                     Event::TrackFinished(id) if id.get() == 1 => {
                         finished_at = Some(graph.played.len());
                     }
+
                     Event::Failed { track, .. } if track.get() == 2 => {
                         failed_at = Some(graph.played.len());
                     }
+
                     _ => {}
                 }
             }
@@ -7293,12 +7744,15 @@ fn a_run_of_rows_each_shorter_than_the_ring_plays_on_without_a_gap_each_announce
 
             thread::sleep(SHORTEST_PAUSE_BETWEEN_PULLS);
         }
+
         for (row, boundary) in boundaries.iter().enumerate() {
             let entering = row as u64 + 2;
+
             if played < *boundary && plays(&player, entering) {
                 published_early.push((entering, played));
             }
         }
+
         if played >= heard.len() && started.last().is_some_and(|(id, _)| *id == SHORT_ROWS + 1) {
             break;
         }
@@ -7828,6 +8282,7 @@ fn the_leaving_tail_the_chain_holds_at_a_turn_prepared_after(
 
         player.request(command)?.wait_for(PATIENCE)?;
     }
+
     play_until(
         &player,
         &graph,
@@ -8162,6 +8617,7 @@ fn a_queue_that_runs_out_says_so_however_many_events_went_undrained_before_it() 
                 _ => {}
             }
         }
+
         thread::sleep(Duration::from_millis(10));
     }
 
@@ -8349,6 +8805,7 @@ fn a_rebind_mid_track_never_publishes_a_position_behind_one_already_published() 
             if now < furthest {
                 behind.push((furthest, now));
             }
+
             furthest = furthest.max(now);
             now >= Frames(u64::from(RATE) * 2)
         },
@@ -8365,13 +8822,30 @@ fn a_rebind_mid_track_never_publishes_a_position_behind_one_already_published() 
 #[test]
 fn a_lyric_line_lights_when_its_words_are_heard_past_the_chain_and_the_device_not_when_rendered()
 -> Result<()> {
+    lit_as_its_words_are_heard(PlaybackSpeed::NORMAL)
+}
+
+#[test]
+fn a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch() -> Result<()> {
+    for pitch in SpeedPitch::ALL {
+        lit_as_its_words_are_heard(PlaybackSpeed {
+            speed: Speed::FASTEST,
+            pitch,
+        })?;
+    }
+    Ok(())
+}
+
+fn lit_as_its_words_are_heard(speed: PlaybackSpeed) -> Result<()> {
     const DEVICE_HZ: usize = 48_000;
     const SILENT_FOR: usize = RATE as usize / 2;
     const SUNG_FOR: usize = RATE as usize;
     const SUNG_LEVEL: i16 = 8_000;
     const DEVICE_LATENCY: usize = DEVICE_HZ / 5;
     const PULLED_A_TIME: usize = DEVICE_HZ / 200;
-    const LIT_LATE_BY_AT_MOST: usize = DEVICE_HZ / 16;
+    const CHAIN_ERROR_AT_MOST: usize = DEVICE_HZ / 1_000;
+    const LATE_MARGIN: usize = DEVICE_HZ / 1_000;
+    const LIT_LATE_BY_AT_MOST: usize = PULLED_A_TIME + CHAIN_ERROR_AT_MOST + LATE_MARGIN;
     const LIT_EARLY_BY_AT_MOST: usize = DEVICE_HZ / 1_000;
 
     let tree = Tree::new();
@@ -8399,6 +8873,7 @@ fn a_lyric_line_lights_when_its_words_are_heard_past_the_chain_and_the_device_no
     let player = once_surveyed(Player::with_backend(
         EngineConfig {
             quality: Quality::VeryHigh,
+            speed,
             ..config()
         },
         move |_| Ok(Box::new(backend)),
@@ -8411,28 +8886,37 @@ fn a_lyric_line_lights_when_its_words_are_heard_past_the_chain_and_the_device_no
     })?;
 
     let frame = frame_bytes(SampleFormat::S16);
-    let mut lit_with = None;
+    let block = PULLED_A_TIME * frame;
+    let deadline = Instant::now() + PATIENCE;
 
-    play_paced_until(
-        &player,
-        &graph,
-        PULLED_A_TIME * frame,
-        1,
-        |player, graph| {
-            let heard = player.state().current.map_or(Duration::ZERO, |track| {
+    let played = loop {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for the line to light; {}",
+            transport(&player)
+        );
+
+        let (played, pause) = {
+            let mut held = graph.lock();
+
+            held.pull(block);
+            (
+                held.played.len() / frame,
+                held.pause_after_pulling(block, 1),
+            )
+        };
+        let heard = published_after_asking(&player)?
+            .current
+            .map_or(Duration::ZERO, |track| {
                 track.position.to_duration(track.source.rate)
             });
-            let lit = lyrics.voices_in_play(heard)[0].is_some();
 
-            if lit {
-                lit_with = Some(graph.played.len() / frame);
-            }
-            lit
-        },
-        "the line to light",
-    );
+        if lyrics.voices_in_play(heard)[0].is_some() {
+            break played;
+        }
 
-    let played = lit_with.expect("the line lit");
+        thread::sleep(pause);
+    };
     let heard_through = played.saturating_sub(DEVICE_LATENCY);
     let reached_the_device_at = left_words(&graph.lock().played)
         .iter()
@@ -8441,14 +8925,22 @@ fn a_lyric_line_lights_when_its_words_are_heard_past_the_chain_and_the_device_no
 
     assert!(
         reached_the_device_at <= heard_through + LIT_EARLY_BY_AT_MOST,
-        "the line lit at frame {heard_through} heard, before its words at {reached_the_device_at} were"
+        "{speed:?}: the line lit at frame {heard_through} heard, before its words at {reached_the_device_at} were"
     );
     assert!(
         heard_through.saturating_sub(reached_the_device_at) <= LIT_LATE_BY_AT_MOST,
-        "the line lit {} frames after its words were heard",
+        "{speed:?}: the line lit {} frames after its words were heard",
         heard_through.saturating_sub(reached_the_device_at)
     );
     Ok(())
+}
+
+fn published_after_asking(player: &Player) -> Result<PlayerState> {
+    answered(
+        player,
+        Command::SetSkipUnderRepeat(SkipUnderRepeat::default()),
+    )?;
+    Ok(player.state())
 }
 
 #[test]
@@ -9980,6 +10472,7 @@ fn a_boost_its_full_scale_peak_caps_at_unity_reaches_the_graph_byte_for_byte() -
                 if let Some(output) = player.state().output {
                     mode = Some(output.mode);
                 }
+
                 if let Some(digest) = player.digest() {
                     applied = Some(digest.replay_gain);
                 }
@@ -10150,6 +10643,7 @@ fn dop_rows_play_on_through_one_stream_with_no_drain_no_gap_and_the_marker_unbro
             "word {index} (frame {frame}, the boundary at {frames}) broke the marker sequence"
         );
     }
+
     for (index, (left, entered)) in leaving.iter().zip(entering).enumerate() {
         assert_eq!(
             [left[0], left[1]],
@@ -10291,21 +10785,23 @@ fn a_dop_stream_turned_down_and_back_up_is_marked_again_within_the_track() -> Re
     player
         .request(Command::SetVolume(Volume::new(0.5).expect("half volume")))?
         .wait_for(PATIENCE)?;
-
-    assert_eq!(
-        player.state().output.map(|output| output.mode),
-        Some(OutputMode::Converted),
-        "a DoP stream turned down was not decimated"
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, _| player.state().output.map(|output| output.mode) == Some(OutputMode::Converted),
+        "a DoP stream turned down to be decimated",
     );
 
     player
         .request(Command::SetVolume(Volume::MAX))?
         .wait_for(PATIENCE)?;
-
-    assert_eq!(
-        player.state().output.map(|output| output.mode),
-        Some(OutputMode::BitPerfect),
-        "a decimated stream brought back to full volume stayed decimated until the next track"
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, _| player.state().output.map(|output| output.mode) == Some(OutputMode::BitPerfect),
+        "a decimated stream brought back to full volume to be marked again within the track",
     );
 
     let marked_from = graph.lock().played.len();
@@ -11105,6 +11601,7 @@ fn a_volume_scrolled_up_fast_from_zero_is_never_heard_louder_than_where_it_lands
     for volume in scrolled {
         player.send(Command::SetVolume(volume))?;
     }
+
     player
         .request(Command::SetVolume(landed))?
         .wait_for(PATIENCE)?;
@@ -11218,6 +11715,7 @@ fn equaliser_changes_asked_for_faster_than_the_graph_reaches_them_end_on_the_las
     );
 
     player.events().try_iter().for_each(drop);
+
     for decibels in [-6.0, -12.0, -9.0, -3.0] {
         player
             .request(Command::SetEqualisation(preamped(decibels)))?
@@ -11315,10 +11813,12 @@ fn play_waiting_on_the_engine(
             .filter(|event| changed(event))
             .count();
         changes += player.events().try_iter().filter(changed).count();
+
         if done(frames, changes) {
             return frames;
         }
     }
+
     panic!(
         "timed out waiting for {what}; {}, {}",
         transport(player),
@@ -11788,6 +12288,7 @@ fn the_bytes_the_graph_is_handed_carry_the_correction() -> Result<()> {
                 .request(Command::SetEqualisation(equaliser))?
                 .wait_for(PATIENCE)?;
         }
+
         player.send(Command::Load {
             items: vec![track(&path, 1)],
             start_at: 0,
@@ -11931,7 +12432,11 @@ fn the_equaliser_survives_a_track_change() -> Result<()> {
     wait_for(&player, playing, "the first track to open");
 
     player.request(Command::Next)?.wait_for(PATIENCE)?;
-    wait_for(&player, |player| plays(player, 2), "the second track");
+    wait_for(
+        &player,
+        |player| plays(player, 2) && player.state().output.is_some(),
+        "the second track's stream to open",
+    );
 
     assert_eq!(player.output_settings().equaliser, wanted);
     assert_eq!(
@@ -11994,6 +12499,88 @@ fn a_queue_resumed_opens_paused_on_the_row_it_was_left_on_at_that_frame() -> Res
     assert_eq!(
         graph.opens, 0,
         "a queue resumed into opened a stream before anything asked it to"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_queue_resumed_over_another_as_long_names_its_song_by_an_id_the_old_one_never_held()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES);
+
+    let old = tree.write("old.wav", &source.file);
+    let new = tree.write("new.wav", &source.file);
+    let resumed_on = |path: &Path| Resumption {
+        rows: vec![kept(path)],
+        order: vec![0],
+        row: 0,
+        at: Frames::ZERO,
+        shuffle: false,
+        next: None,
+    };
+
+    let (player, _graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+    player
+        .request(Command::Resume(resumed_on(&old)))?
+        .wait_for(PATIENCE)?;
+
+    let before = player.state().current.expect("the old song open");
+
+    player
+        .request(Command::Resume(resumed_on(&new)))?
+        .wait_for(PATIENCE)?;
+    wait_for(
+        &player,
+        |player| playing_row(player) == Some(MediaLocation::local(&new)),
+        "the new song to be the one open",
+    );
+
+    let after = player.state().current.expect("the new song open");
+
+    assert_eq!(after.duration, before.duration);
+    assert_ne!(
+        after.id, before.id,
+        "the song of a queue that replaced another took the id the old song held"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_queue_loaded_over_another_gives_none_of_its_rows_an_id_the_old_one_held() -> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES);
+
+    let old = tree.write("old.wav", &source.file);
+    let new = tree.write("new.wav", &source.file);
+
+    let (player, _graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+    player
+        .request(Command::Load {
+            items: vec![track(&old, u64::MAX)],
+            start_at: 0,
+            autoplay: false,
+        })?
+        .wait_for(PATIENCE)?;
+
+    let before: Vec<TrackId> = player.queue().iter().map(|item| item.id).collect();
+
+    player
+        .request(Command::Load {
+            items: vec![track(&new, u64::MAX)],
+            start_at: 0,
+            autoplay: false,
+        })?
+        .wait_for(PATIENCE)?;
+
+    let after: Vec<TrackId> = player.queue().iter().map(|item| item.id).collect();
+
+    assert_eq!(drawn(&player), vec![MediaLocation::local(&new)]);
+    assert!(
+        after.iter().all(|id| !before.contains(id)),
+        "a row of the new queue took an id a row of the old one held"
     );
     Ok(())
 }
@@ -12076,6 +12663,7 @@ fn a_chain_reshaped_mid_song_behind_a_new_true_peak_guard_is_heard_at_the_frame_
             start.after_frames((pulled * PULLED) as f64, SampleRate::HZ_44100),
         );
     }
+
     wait_for(
         &player,
         |player| player.heard_at().is_some(),
@@ -12556,6 +13144,38 @@ fn a_stop_fades_the_level_out_before_the_stream_closes() -> Result<()> {
         "the stop stepped the level by {}",
         largest_step(&heard)
     );
+    Ok(())
+}
+
+#[test]
+fn shutting_down_a_playing_engine_fades_before_the_stream_closes() -> Result<()> {
+    let (player, graph, _tree) = a_steady_level_playing(16_000)?;
+    let pull = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let player = Arc::new(player);
+    let stopping = Arc::clone(&player);
+    let shutting_down = thread::spawn(move || stopping.stop_engine());
+    let deadline = Instant::now() + PATIENCE;
+
+    while !shutting_down.is_finished() && Instant::now() < deadline {
+        graph.lock().pull(pull);
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    assert!(shutting_down.is_finished(), "the engine did not shut down");
+
+    shutting_down.join().expect("the engine shuts down");
+
+    assert!(matches!(
+        player.send(Command::Play),
+        Err(EngineError::EngineStopped)
+    ));
+
+    let held = graph.lock();
+    let heard = left_channel(&held.played);
+
+    assert_eq!(held.closes, 1);
+    assert_eq!(heard.last().copied(), Some(0));
+    assert!(largest_step(&heard) < 64);
     Ok(())
 }
 
@@ -14178,6 +14798,7 @@ fn a_device_echoing_a_fast_drag_rounded_to_its_own_steps_leaves_the_slider_and_t
     for volume in &dragged {
         answered(&player, Command::SetVolume(*volume))?;
     }
+
     answered(&player, Command::SetVolume(Volume::MUTE))?;
     change_the_graph(&graph, SinkChange::Turned(SinkId::new(1)), |sinks| {
         sinks[0] = turning_its_own_volume(rounded_to_a_step(dragged[0]));
@@ -14826,6 +15447,7 @@ fn pull_to(graph: &Arc<Mutex<Graph>>, stride: usize, frame: usize, what: &str) {
 
         thread::sleep(pause);
     }
+
     panic!("timed out pulling {what}; {}", pulls(&graph.lock()));
 }
 
@@ -14839,12 +15461,14 @@ fn pull_until_reopened(graph: &Arc<Mutex<Graph>>, stride: usize, opens: usize) -
             if let Some(opened) = held.opened_after.get(opens) {
                 return opened / stride;
             }
+
             held.pull(BLOCK_FRAMES * stride);
             held.pause_after_pulling(BLOCK_FRAMES * stride, AUDITIONS_PULLED_TIMES_REAL_TIME)
         };
 
         thread::sleep(pause);
     }
+
     panic!(
         "timed out waiting for the audition's stream to open; {}",
         pulls(&graph.lock())
@@ -14858,8 +15482,10 @@ fn wait_for_the_ring_to_hold(player: &Player, graph: &Arc<Mutex<Graph>>, frames:
         if graph.lock().frames_ready() >= frames {
             return;
         }
+
         thread::sleep(SHORTEST_PAUSE_BETWEEN_PULLS);
     }
+
     panic!(
         "timed out waiting for the engine to write {frames} frames ahead of the graph; {}",
         transport(player)
@@ -15275,6 +15901,7 @@ fn band_power_db(samples: &[f32], frames: Range<usize>, hertz: Range<f64>) -> f6
                 f64::from(samples[(from + n) * 2]) * hann
             })
             .collect();
+
         for bin in bin_of(hertz.start)..bin_of(hertz.end) {
             let step = std::f64::consts::TAU * bin as f64 / WINDOW_FRAMES as f64;
             let (re, im) = left
@@ -15413,5 +16040,573 @@ fn a_survey_worker_that_ends_leaves_the_engine_answering_the_transport() -> Resu
         "{}",
         transport(&player)
     );
+    Ok(())
+}
+
+const LONGER: usize = FRAMES * 8;
+
+fn stopped(player: &Player) -> bool {
+    player.state().playback == PlaybackState::Stopped
+}
+
+#[test]
+fn a_zone_at_twice_or_half_the_speed_plays_a_song_in_half_or_twice_its_time_in_either_pitch()
+-> Result<()> {
+    let stride = frame_bytes(SampleFormat::S16);
+
+    for (hundredths, pitch) in [
+        (200, SpeedPitch::Kept),
+        (50, SpeedPitch::Kept),
+        (200, SpeedPitch::Tape),
+        (50, SpeedPitch::Tape),
+    ] {
+        let tree = Tree::new();
+        let source = pcm(16, LONGER);
+        let speed = Speed::from_hundredths(hundredths).expect("a speed in range");
+
+        let path = tree.write("track.wav", &source.file);
+
+        let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+        player
+            .request(Command::SetSpeed(speed))?
+            .wait_for(PATIENCE)?;
+        player
+            .request(Command::SetSpeedPitch(pitch))?
+            .wait_for(PATIENCE)?;
+        player.send(Command::Load {
+            items: vec![track(&path, 1)],
+            start_at: 0,
+            autoplay: true,
+        })?;
+
+        let lasts = (LONGER as f64 / speed.rate()).round() as usize;
+
+        play_until(
+            &player,
+            &graph,
+            BLOCK_FRAMES * stride,
+            |player, graph| {
+                graph.played.len() >= lasts / 4 * stride
+                    && player
+                        .state()
+                        .current
+                        .is_some_and(|track| track.position > Frames::ZERO)
+            },
+            "a quarter of the song at its speed to reach the graph",
+        );
+
+        let heard = graph.lock().played.len() / stride;
+        let media = heard as f64 * speed.rate();
+        let published_near = |player: &Player| {
+            player
+                .state()
+                .current
+                .is_some_and(|track| (track.position.get() as f64 - media).abs() <= 64.0)
+        };
+
+        wait_for(
+            &player,
+            published_near,
+            "the position published to be the song's own time heard",
+        );
+
+        let state = player.state();
+
+        assert_eq!(state.speed.heard, speed);
+        assert!(!state.speed.held);
+        assert_eq!(
+            state.output.map(|output| output.mode),
+            Some(OutputMode::Converted)
+        );
+
+        play_until(
+            &player,
+            &graph,
+            BLOCK_FRAMES * stride,
+            |player, _| stopped(player),
+            "the song to end",
+        );
+
+        let played = graph.lock().played.len() / stride;
+
+        assert!(
+            played.abs_diff(lasts) <= 2,
+            "{hundredths} {pitch:?}: {played} frames played, {lasts} wanted"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_back() -> Result<()>
+{
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES * 20);
+    let faster = Speed::from_hundredths(150).expect("a speed in range");
+
+    let path = tree.write("track.wav", &source.file);
+
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+    let mode = |player: &Player| player.state().output.map(|output| output.mode);
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let heard_on = |player: &Player, graph: &Graph, speed: Speed, mode: OutputMode, asked| {
+        let state = player.state();
+
+        heard_once_asked(graph, asked, state.speed.heard == speed)
+            && state.output.map(|output| output.mode) == Some(mode)
+    };
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| playing(player),
+        "the stream to open",
+    );
+
+    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
+
+    answered(&player, Command::SetSpeed(faster))?;
+
+    assert_eq!(player.state().speed.chosen.speed, faster);
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| heard_on(player, graph, faster, OutputMode::Converted, 2),
+        "the faster stream to open converted",
+    );
+
+    answered(&player, Command::HoldTheSpeed(true))?;
+
+    let held = player.state().speed;
+
+    assert!(held.held);
+    assert_eq!(held.chosen.speed, faster);
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| heard_on(player, graph, Speed::NORMAL, OutputMode::BitPerfect, 3),
+        "the held speed's stream to open bit-perfect",
+    );
+
+    answered(&player, Command::HoldTheSpeed(false))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| heard_on(player, graph, faster, OutputMode::Converted, 4),
+        "the freed speed's stream to open converted",
+    );
+
+    answered(&player, Command::SetSpeed(Speed::NORMAL))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| heard_on(player, graph, Speed::NORMAL, OutputMode::BitPerfect, 5),
+        "the normal speed's stream to open bit-perfect",
+    );
+    Ok(())
+}
+
+fn heard_once_asked(graph: &Graph, asked: usize, heard: bool) -> bool {
+    assert!(
+        !heard || graph.requests.len() >= asked,
+        "a change was published as heard before the graph was asked for the stream carrying it: {}",
+        pulls(graph)
+    );
+    heard
+}
+
+#[test]
+fn sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is() -> Result<()> {
+    let tree = Tree::new();
+    let stereo = pcm(16, FRAMES * 20);
+    let mono = pcm_of(16, 1, FRAMES * 20);
+
+    let stereo_path = tree.write("stereo.wav", &stereo.file);
+    let mono_path = tree.write("mono.wav", &mono.file);
+
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+    let mode = |player: &Player| player.state().output.map(|output| output.mode);
+
+    player.send(Command::Load {
+        items: vec![track(&stereo_path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |player, _| playing(player),
+        "the stream to open",
+    );
+
+    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
+    assert!(!player.state().sing_along.chosen);
+
+    answered(&player, Command::SetSingAlong(true))?;
+
+    let chosen = player.state().sing_along;
+
+    assert!(chosen.chosen);
+    assert_eq!(chosen.refused, None);
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |player, graph| {
+            heard_once_asked(graph, 2, player.state().sing_along.heard)
+                && mode(player) == Some(OutputMode::Converted)
+        },
+        "the sung stream to open converted",
+    );
+
+    player
+        .request(Command::Load {
+            items: vec![track(&mono_path, 2)],
+            start_at: 0,
+            autoplay: true,
+        })?
+        .wait_for(PATIENCE)?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |player, _| {
+            player
+                .state()
+                .current
+                .is_some_and(|current| current.source.channel_count().get() == 1)
+                && playing(player)
+        },
+        "the mono song to play",
+    );
+
+    let refused = player.state().sing_along;
+
+    assert!(refused.chosen && !refused.heard);
+    assert_eq!(refused.refused, Some(SingAlongRefused::MonoSource));
+
+    player
+        .request(Command::SetSingAlong(false))?
+        .wait_for(PATIENCE)?;
+
+    assert!(!player.state().sing_along.chosen);
+    Ok(())
+}
+
+const LOOPED_FROM: u64 = 10_000;
+const LOOPED_TO: u64 = 30_000;
+const LOOP_FRAMES: usize = (LOOPED_TO - LOOPED_FROM) as usize;
+const PASSES_HEARD: usize = 4;
+const SEAMS_MEASURED: usize = 3;
+const RAMP_RISES_A_FRAME: i32 = 16;
+const RAMP_CENTRED_ON: i32 = LONGER as i32 / 2;
+const DITHER_STEPS_THE_RAMP_BACK_BY_AT_MOST: f64 = 8.0;
+
+fn quiet_ramp(frames: usize) -> Vec<u8> {
+    let mut data = Vec::with_capacity(frames * usize::from(CHANNELS) * 3);
+
+    for frame in 0..frames as i32 {
+        let level = (frame - RAMP_CENTRED_ON) * RAMP_RISES_A_FRAME;
+
+        for _ in 0..CHANNELS {
+            data.extend_from_slice(&level.to_le_bytes()[..3]);
+        }
+    }
+    wave(24, CHANNELS, &data)
+}
+
+fn looping_player() -> Result<(Player, Arc<Mutex<Graph>>)> {
+    player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S24])])
+}
+
+fn loop_from_to(player: &Player, a: u64, b: u64) -> Result<()> {
+    player
+        .request(Command::Loop(LoopEdit::StartAt(Frames(a))))?
+        .wait_for(PATIENCE)?;
+    player
+        .request(Command::Loop(LoopEdit::EndAt(Frames(b))))?
+        .wait_for(PATIENCE)
+}
+
+fn looped(player: &Player) -> Option<Loop> {
+    player.state().current.and_then(|track| track.looped)
+}
+
+fn opened(player: &Player) -> bool {
+    player.state().current.is_some()
+}
+
+fn media_frame_in(played: &[u8], frame: usize) -> Option<f64> {
+    let at = frame * S24_STRIDE;
+    let left = i32::from_le_bytes(played.get(at..at + 4)?.try_into().ok()?);
+    Some(f64::from(left) / f64::from(RAMP_RISES_A_FRAME) + f64::from(RAMP_CENTRED_ON))
+}
+
+fn seams_crossed(played: &[u8], frames: usize) -> Vec<f64> {
+    let middle = (LOOPED_FROM + LOOPED_TO) as f64 / 2.0;
+    let mut crossed = Vec::new();
+
+    for frame in 1..frames {
+        let (Some(before), Some(after)) = (
+            media_frame_in(played, frame - 1),
+            media_frame_in(played, frame),
+        ) else {
+            break;
+        };
+
+        let falls_as_a_seam = before - after > DITHER_STEPS_THE_RAMP_BACK_BY_AT_MOST;
+
+        if before >= middle && after < middle && falls_as_a_seam {
+            crossed.push(frame as f64 - 1.0 + (before - middle) / (before - after));
+        }
+    }
+    crossed
+}
+
+#[test]
+fn a_loop_plays_its_passage_again_and_again_with_not_a_frame_lost_or_doubled_at_the_seam()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(24, LONGER);
+    let blended =
+        Frames::from_duration(LOOP_SEAM_BLENDED_OVER, SampleRate::HZ_44100).get() as usize;
+    let heard = LOOPED_TO as usize + PASSES_HEARD * LOOP_FRAMES;
+
+    let path = tree.write("track.wav", &source.file);
+    let (player, graph) = looping_player()?;
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, opened, "the song to open");
+    loop_from_to(&player, LOOPED_FROM, LOOPED_TO)?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * S24_STRIDE,
+        |_, graph| graph.played.len() >= heard * S24_STRIDE,
+        "four passes of the loop to reach the graph",
+    );
+
+    let played = graph.lock().played.clone();
+    let straight: Vec<usize> = (0..LOOPED_TO as usize)
+        .filter(|frame| track_frame_in(&played, *frame) != Some(*frame as i64))
+        .collect();
+    let looped_wrong: Vec<(usize, Option<i64>)> = (LOOPED_TO as usize..heard)
+        .filter_map(|frame| {
+            let into = (frame - LOOPED_TO as usize) % LOOP_FRAMES;
+            let wanted = LOOPED_FROM as i64 + into as i64;
+            let found = track_frame_in(&played, frame);
+
+            (into >= blended && found != Some(wanted)).then_some((frame, found))
+        })
+        .collect();
+    let blended_wrong: Vec<(usize, Option<i64>)> = (0..blended)
+        .filter_map(|into| {
+            let weight = (into + 1) as f64 / (blended + 1) as f64;
+            let wanted = (LOOPED_TO as f64 + into as f64) * (1.0 - weight)
+                + (LOOPED_FROM as f64 + into as f64) * weight;
+            let found = track_frame_in(&played, LOOPED_TO as usize + into);
+
+            found
+                .is_none_or(|found| (found as f64 - wanted).abs() > 1.0)
+                .then_some((into, found))
+        })
+        .collect();
+
+    assert!(
+        straight.is_empty(),
+        "the song before the loop strayed at {straight:?}"
+    );
+    assert!(
+        looped_wrong.is_empty(),
+        "a pass of the loop lost or doubled frames: {:?}",
+        &looped_wrong[..looped_wrong.len().min(8)]
+    );
+    assert!(
+        blended_wrong.is_empty(),
+        "the seam did not fade from where the passage ended into its start: {:?}",
+        &blended_wrong[..blended_wrong.len().min(8)]
+    );
+
+    wait_for(
+        &player,
+        |player| {
+            player.state().current.is_some_and(|track| {
+                track.position >= Frames(LOOPED_FROM) && track.position <= Frames(LOOPED_TO)
+            })
+        },
+        "the position published to stay inside the loop",
+    );
+
+    let state = player.state();
+
+    assert_ne!(state.seeks, Seeks::default(), "no seam was told as a seek");
+    assert_eq!(
+        looped(&player),
+        Some(Loop {
+            a: Frames(LOOPED_FROM),
+            b: Some(Frames(LOOPED_TO)),
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam()
+-> Result<()> {
+    let tree = Tree::new();
+    let half = Speed::from_hundredths(50).expect("a speed in range");
+    let each_pass = LOOP_FRAMES as f64 / half.rate();
+
+    let heard =
+        (LOOPED_TO as f64 / half.rate()) as usize + (SEAMS_MEASURED + 1) * each_pass as usize;
+
+    let path = tree.write("track.wav", &quiet_ramp(LONGER));
+    let (player, graph) = looping_player()?;
+
+    player
+        .request(Command::SetSpeed(half))?
+        .wait_for(PATIENCE)?;
+    player
+        .request(Command::SetSpeedPitch(SpeedPitch::Tape))?
+        .wait_for(PATIENCE)?;
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, opened, "the song to open");
+    loop_from_to(&player, LOOPED_FROM, LOOPED_TO)?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * S24_STRIDE,
+        |_, graph| graph.played.len() >= heard * S24_STRIDE,
+        "four passes of the loop at half the speed to reach the graph",
+    );
+
+    let played = graph.lock().played.clone();
+    let crossed = seams_crossed(&played, heard);
+    let apart: Vec<f64> = crossed.windows(2).map(|pair| pair[1] - pair[0]).collect();
+
+    assert!(
+        crossed.len() >= SEAMS_MEASURED,
+        "only {} seams were heard: {crossed:?}",
+        crossed.len()
+    );
+    assert!(
+        apart.iter().all(|frames| (frames - each_pass).abs() <= 1.0),
+        "a pass at half the speed lasted {apart:?} frames, not {each_pass}"
+    );
+
+    wait_for(
+        &player,
+        |player| {
+            player.state().current.is_some_and(|track| {
+                track.position >= Frames(LOOPED_FROM) && track.position <= Frames(LOOPED_TO)
+            })
+        },
+        "the position published at half the speed to stay inside the loop",
+    );
+    Ok(())
+}
+
+#[test]
+fn a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes() -> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(24, LONGER);
+    let step = Frames::from_duration(LOOP_NUDGED_BY, SampleRate::HZ_44100);
+    let heard = LOOPED_TO as usize + LOOP_FRAMES;
+
+    let first = tree.write("first.wav", &source.file);
+    let second = tree.write("second.wav", &source.file);
+    let (player, graph) = looping_player()?;
+
+    player.send(Command::Load {
+        items: vec![track(&first, 1), track(&second, 2)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, opened, "the song to open");
+    loop_from_to(&player, LOOPED_FROM, LOOPED_TO)?;
+    player
+        .request(Command::Loop(LoopEdit::Nudge(
+            LoopEnd::B,
+            resonate_engine::Nudged::Later,
+        )))?
+        .wait_for(PATIENCE)?;
+    player
+        .request(Command::Loop(LoopEdit::Nudge(
+            LoopEnd::A,
+            resonate_engine::Nudged::Earlier,
+        )))?
+        .wait_for(PATIENCE)?;
+
+    let nudged = looped(&player);
+    let too_short = player
+        .request(Command::Loop(LoopEdit::EndAt(Frames(LOOPED_FROM))))?
+        .wait_for(PATIENCE);
+
+    player
+        .request(Command::Loop(LoopEdit::Clear))?
+        .wait_for(PATIENCE)?;
+
+    let cleared = looped(&player);
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * S24_STRIDE,
+        |_, graph| graph.played.len() >= heard * S24_STRIDE,
+        "the song to play on past where the loop ended",
+    );
+
+    let played = graph.lock().played.clone();
+    let strayed = (0..heard).find(|frame| track_frame_in(&played, *frame) != Some(*frame as i64));
+
+    loop_from_to(&player, LOOPED_TO * 2, LOOPED_TO * 3)?;
+
+    let set_again = looped(&player);
+
+    player.request(Command::Next)?.wait_for(PATIENCE)?;
+    wait_for(
+        &player,
+        |player| plays(player, 2),
+        "the second song to play",
+    );
+
+    assert_eq!(
+        nudged,
+        Some(Loop {
+            a: Frames(LOOPED_FROM - step.get()),
+            b: Some(Frames(LOOPED_TO + step.get())),
+        })
+    );
+    assert!(matches!(too_short, Err(EngineError::LoopTooShort { .. })));
+    assert_eq!(cleared, None);
+    assert_eq!(
+        strayed, None,
+        "the song cleared of its loop did not play on straight"
+    );
+    assert!(set_again.is_some());
+    assert_eq!(looped(&player), None, "the loop outlived its song");
     Ok(())
 }

@@ -20,7 +20,9 @@ pub(crate) fn prices_of(heights: &Heights, together: Option<&[f64; WEIGHINGS]>) 
     for (price, height) in prices.iter_mut().zip(heights) {
         *price = height.max(0.0);
     }
+
     prices[LEVEL] = heights[WHOLE].max(0.0);
+
     if let Some(together) = together {
         for (index, figure) in together.iter().enumerate() {
             prices[FIRST_WEIGHING + index] = figure.max(0.0);
@@ -121,14 +123,17 @@ impl Tones {
         let mut passed = Vec::new();
 
         starts.push(0);
+
         for ((bounds, sides), group_sides) in edges
             .windows(2)
             .zip(at_edges.windows(2))
             .zip(groups_at_edges.windows(2))
         {
             spans.push((bounds[0], bounds[1]));
+
             for (index, (lower, upper)) in sides[0].iter().zip(&sides[1]).enumerate() {
                 let share = lower.min(*upper);
+
                 if share >= PASSED_AT_LEAST {
                     passed.push((index, share));
                 }
@@ -144,19 +149,25 @@ impl Tones {
                     .zip(&held)
                     .map(|(weight, held)| weight * held)
                     .sum();
+
                 if share >= PASSED_AT_LEAST {
                     passed.push((FIRST_WEIGHING + index, share));
                 }
             }
+
             starts.push(passed.len());
         }
+
         passed.push((LEVEL, 1.0));
+
         for index in 0..WEIGHINGS {
             let share = weighing(index).whole;
+
             if share > 0.0 {
                 passed.push((FIRST_WEIGHING + index, share));
             }
         }
+
         starts.push(passed.len());
 
         let reaches = Reach::of_each(&starts, &passed);
@@ -181,6 +192,7 @@ impl Tones {
             }
 
             let span = reach.first..reach.first + reach.shares.len();
+
             for (covered, share) in covered[span].iter_mut().zip(&reach.shares) {
                 *covered += weight * share;
             }
@@ -225,7 +237,7 @@ pub(crate) struct Paid {
 pub(crate) struct Solving<'a> {
     tones: &'a Tones,
     prices: Prices,
-    whole: f64,
+    steady: Prices,
     covering: [bool; COVERS],
     basis: [usize; COVERS],
     inverse: Box<[[f64; COVERS]; COVERS]>,
@@ -254,7 +266,7 @@ impl<'a> Solving<'a> {
         let mut solving = Self {
             tones,
             prices,
-            whole: prices[WHOLE],
+            steady: prices,
             covering,
             room,
             basis: [0; COVERS],
@@ -275,17 +287,23 @@ impl<'a> Solving<'a> {
             *held = [0.0; COVERS];
             held[row] = 1.0;
         }
+
         self.basis = std::array::from_fn(|node| points + node);
         self.values = self.prices;
     }
 
-    fn priced_whole_at(&mut self, transient: f64) {
-        let price = self.whole * transient;
+    fn priced_at(&mut self, transients: &Heights) {
+        let mut prices = self.steady;
 
-        if price == self.prices[WHOLE] {
+        for (price, transient) in prices.iter_mut().zip(transients) {
+            *price *= transient;
+        }
+
+        if prices == self.prices {
             return;
         }
-        self.prices[WHOLE] = price;
+
+        self.prices = prices;
 
         let largest = self.prices.iter().copied().fold(0.0, f64::max);
         let values: Prices = std::array::from_fn(|row| {
@@ -303,6 +321,7 @@ impl<'a> Solving<'a> {
             self.start_over();
             return;
         }
+
         self.values = values.map(|value| value.max(0.0));
     }
 
@@ -315,8 +334,8 @@ impl<'a> Solving<'a> {
             .unwrap_or(0.0)
     }
 
-    pub(crate) fn heard_alone(&self, apart: &[f64], transient: f64) -> f64 {
-        let price = self.whole * transient;
+    pub(crate) fn heard_alone(&self, apart: &[f64], transients: &Heights) -> f64 {
+        let price = self.steady[WHOLE] * transients[WHOLE];
         apart
             .iter()
             .zip(&self.room)
@@ -338,11 +357,11 @@ impl<'a> Solving<'a> {
     pub(crate) fn bound(
         &mut self,
         apart: &[f64],
-        transient: f64,
+        transients: &Heights,
         beaten_at: f64,
         enough_at: f64,
     ) -> Option<Paid> {
-        self.priced_whole_at(transient);
+        self.priced_at(transients);
 
         let mut paid_at_most = Paid {
             paid: f64::INFINITY,
@@ -356,6 +375,7 @@ impl<'a> Solving<'a> {
             if paid.paid < paid_at_most.paid {
                 paid_at_most = paid;
             }
+
             if paid_at_most.paid <= enough_at {
                 break;
             }
@@ -365,6 +385,7 @@ impl<'a> Solving<'a> {
             if paid_at_least >= beaten_at {
                 return None;
             }
+
             if paid_at_most.paid <= paid_at_least * (1.0 + SETTLED_WITHIN) {
                 break;
             }
@@ -372,6 +393,7 @@ impl<'a> Solving<'a> {
             let Some(entering) = entering else {
                 break;
             };
+
             if !self.pivot(entering) {
                 break;
             }
@@ -400,6 +422,7 @@ impl<'a> Solving<'a> {
 
         for (point, (wanted, covered)) in apart.iter().zip(&self.covered).enumerate().take(points) {
             let gained = wanted - covered;
+
             if gained > best.0 {
                 best = (gained, Some(point));
             }
@@ -442,6 +465,7 @@ impl<'a> Solving<'a> {
     fn cover(&mut self, weights: &Prices, kept: &Prices) {
         self.covered.fill(0.0);
         self.covered_kept.fill(0.0);
+
         for (node, reach) in self.tones.reaches.iter().enumerate() {
             let weight = weights[node];
 
@@ -460,6 +484,7 @@ impl<'a> Solving<'a> {
             if kept == 0.0 {
                 continue;
             }
+
             for (covered_kept, share) in self.covered_kept[span].iter_mut().zip(&reach.shares) {
                 *covered_kept += kept * share;
             }
@@ -476,6 +501,7 @@ impl<'a> Solving<'a> {
             }
 
             let gain = apart[*variable];
+
             for (weight, inverse) in weights.iter_mut().zip(&self.inverse[row]) {
                 *weight += gain * inverse;
             }
@@ -527,11 +553,14 @@ impl<'a> Solving<'a> {
             if row == leaving || factor == 0.0 {
                 continue;
             }
+
             for (entry, from) in self.inverse[row].iter_mut().zip(&pivoted) {
                 *entry -= factor * from;
             }
+
             self.values[row] = (self.values[row] - factor * value).max(0.0);
         }
+
         self.inverse[leaving] = pivoted;
         self.values[leaving] = value;
         self.basis[leaving] = entering;

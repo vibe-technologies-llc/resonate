@@ -22,6 +22,7 @@ impl LibraryModel {
             match asked {
                 Ok(Some(group)) => Pressings::Listed(in_the_order_they_came_out(group.releases)),
                 Ok(None) => Pressings::Unanswered,
+
                 Err(error) => {
                     tracing::warn!(%error, "a release group's pressings could not be read");
                     cx.update(|cx| {
@@ -69,6 +70,7 @@ impl LibraryModel {
                         .collect::<Vec<_>>(),
                 )),
                 Ok(_) => Pressings::Unanswered,
+
                 Err(error) => {
                     tracing::warn!(%error, "the releases an album might be could not be found");
                     Pressings::Unanswered

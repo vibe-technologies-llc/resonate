@@ -112,6 +112,7 @@ impl GainStage {
         let first = self.next_step()?;
 
         self.steps.rotate_left(1);
+
         if let Some(last) = self.steps.last_mut() {
             *last = None;
         }
@@ -143,6 +144,7 @@ impl GainStage {
                 past += u64::from(scaled.abs() > 1.0);
                 *slot = scaled.clamp(-1.0, 1.0);
             }
+
             self.clamped = self.clamped.saturating_add(past);
         } else if self.amplitude == 1.0 {
             made.copy_from_slice(taken);
@@ -178,6 +180,7 @@ impl Processor for GainStage {
                 last.volume = volume;
                 last.replay_gain = replay_gain;
             }
+
             None => self.take_the_step(Step {
                 at: self.passed,
                 volume,
@@ -198,14 +201,17 @@ impl Processor for GainStage {
                 *waiting = None;
             }
         }
+
         if self.steps.iter().all(Option::is_some)
             && let Some(oldest) = self.step_off_the_first()
         {
             self.take_the_step(oldest);
         }
+
         if let Some(free) = self.steps.iter_mut().find(|slot| slot.is_none()) {
             *free = Some(step);
         }
+
         self.take_the_steps_due();
     }
 

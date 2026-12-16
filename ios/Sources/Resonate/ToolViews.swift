@@ -11,7 +11,7 @@ struct LyricsView: View {
     var body: some View {
         let features = library.features
         let track = chosen ?? library.playingTrack
-        let sheet = features.lyrics?.trackId == track?.id ? features.lyrics : nil
+        let sheet = features.lyrics?.trackId == track?.lyricsKey ? features.lyrics : nil
         LyricsPane(track: track, compact: false, addLyrics: track.map { song in { writing = LyricWriting(track: song) } })
             .safeAreaInset(edge: .bottom) {
                 if let sheet, !sheet.lines.isEmpty {
@@ -30,12 +30,12 @@ struct LyricsView: View {
                 if let track {
                     Menu {
                         if features.online {
-                            Button("lyrics.refresh", systemImage: "arrow.clockwise") { features.loadLyrics(track.id, refresh: true) }
+                            Button("lyrics.refresh", systemImage: "arrow.clockwise") { features.loadLyrics(track.lyricsKey, refresh: true) }
                         }
                         Button("lyrics.add", systemImage: "text.badge.plus") {
                             writing = LyricWriting(track: track)
                         }
-                        if let sheet, !sheet.lines.isEmpty, !track.isServed {
+                        if let sheet, !sheet.lines.isEmpty, !track.isUncatalogued {
                             SaveLyricsMenu(track: track)
                         }
                     } label: {
@@ -151,13 +151,18 @@ struct SignalPlot: View {
 
     var body: some View {
         Canvas { context, size in
-            let levels = values.map { $0.isFinite ? CGFloat(abs($0)) : 0 }
-            guard levels.count > 1 else { return }
-            let peak = levels.max() ?? 1
+            guard values.count > 1 else { return }
+            var peak: CGFloat = 0
+            for value in values where value.isFinite {
+                let level = CGFloat(abs(value))
+                if level > peak { peak = level }
+            }
             let scale = fittedToPeak && peak > 0 ? 1 / peak : 1
-            let step = size.width / CGFloat(levels.count - 1)
+            let step = size.width / CGFloat(values.count - 1)
             var path = Path()
-            for (index, raw) in levels.enumerated() {
+            for index in values.indices {
+                let value = values[index]
+                let raw = value.isFinite ? CGFloat(abs(value)) : 0
                 let x = CGFloat(index) * step
                 let level = min(raw * scale, 1)
                 if mirrored {
@@ -278,6 +283,7 @@ struct AnalysisReportSections: View {
             LabeledContent("analysis.clipped", value: "\(report.clipped)")
             LabeledContent("analysis.bits-in-use", value: report.bitsInUse.map { "\($0)" } ?? said("common.unknown"))
         }
+        FeelSection(feel: report.feel)
     }
 
     private static func dbfs(_ linear: Float) -> String {
@@ -448,6 +454,7 @@ struct InspectorView: View {
             }
             InspectorTags(track: shown, inspector: inspector)
             InspectorAudio(track: shown, inspector: inspector)
+            FeelSection(feel: inspector?.feel)
             Section("inspector.document") {
                 Text(shown.uri)
                     .font(.footnote.monospaced())
@@ -544,6 +551,21 @@ struct InspectorAudio: View {
                 HStack(spacing: 12) {
                     ProgressView().accessibilityHidden(true)
                     Text("inspector.reading").foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+struct FeelSection: View {
+    let feel: SongFeel?
+
+    var body: some View {
+        let rows = FeelWords.rows(feel)
+        if !rows.isEmpty {
+            Section("feel.heading") {
+                ForEach(rows, id: \.label) { row in
+                    LabeledContent(row.label, value: row.value)
                 }
             }
         }

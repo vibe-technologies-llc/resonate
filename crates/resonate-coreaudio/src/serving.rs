@@ -71,15 +71,18 @@ fn reshaper(reshaping: Reshaping, orders: Sender<Order>) -> Reshaper {
         let mut handing = handing.lock();
 
         handing.let_go_of_the_spent();
+
         if let Some(because) = refusal_of(&reshaping.open, asked) {
             return Reshaped::Refused { source, because };
         }
+
         if !handing.has_room() {
             return Reshaped::Refused {
                 source,
                 because: Unreshapable::StillHandingOver,
             };
         }
+
         if orders.send(Order::Reshaped).is_err() {
             return Reshaped::Refused {
                 source,
@@ -91,6 +94,7 @@ fn reshaper(reshaping: Reshaping, orders: Sender<Order>) -> Reshaper {
                 reshaping.open = asked.clone();
                 Reshaped::Kept
             }
+
             Err(source) => Reshaped::Refused {
                 source,
                 because: Unreshapable::StillHandingOver,
@@ -154,6 +158,7 @@ where
         .spawn(move || {
             let hardware = match make(Box::new(rendering)) {
                 Ok(hardware) => hardware,
+
                 Err(refused) => {
                     let _ = ready.send(Err(refused));
 
@@ -175,6 +180,7 @@ where
             op: Operation::Open,
             source,
         })?;
+
     match started.recv_timeout(within) {
         Ok(opened) => opened?,
         Err(RecvTimeoutError::Timeout) => return Err(Error::OpenUnanswered),
@@ -229,6 +235,7 @@ fn serve<H: Hardware>(hardware: &H, served: &Served) {
                 }
                 Duration::ZERO
             }
+
             Standing::Here {
                 device_hz,
                 latencies,
@@ -259,11 +266,14 @@ fn serve<H: Hardware>(hardware: &H, served: &Served) {
         };
         match served.orders.recv_timeout(wait) {
             Err(RecvTimeoutError::Timeout) => {}
+
             Err(RecvTimeoutError::Disconnected) | Ok(Order::Command(StreamCommand::Close)) => {
                 return;
             }
+
             Ok(Order::Reshaped) => drain = Drain::new(),
             Ok(Order::Command(StreamCommand::Drain)) => drain.request(),
+
             Ok(Order::Command(StreamCommand::SetActive(active))) => {
                 let settled = active && state == StreamState::Streaming;
 
@@ -480,6 +490,7 @@ mod tests {
 
     fn wait_until(holds: impl Fn() -> bool) {
         let started = Instant::now();
+
         while !holds() {
             assert!(started.elapsed() < WAIT, "the stream never got there");
 

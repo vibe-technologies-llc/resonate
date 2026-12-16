@@ -5,7 +5,10 @@ use resonate_core::{AlbumId, TrackId};
 use resonate_library::{Found, Mbid, PollOptions};
 
 use super::LibraryModel;
-use crate::downloads::{Download, Fetched, Fetcher, Fetching, Polling};
+use crate::{
+    downloads::{Download, Fetched, Fetcher, Fetching, LANDED_STAYS_FOR, Polling},
+    motion,
+};
 
 impl LibraryModel {
     pub fn downloads(&self) -> &[Download] {
@@ -58,10 +61,14 @@ impl LibraryModel {
             return;
         };
 
+        self.library.let_go_of_what_arrives(recording);
+        self.read_what_arrived(cx);
+
         if self.asking_for().contains(&want) {
             self.stop_poll(cx);
             self.fetch_what_was_wanted(PollOptions::default(), cx);
         }
+
         self.delivered.downloads.dismiss(recording);
         self.unwant(want, cx);
         cx.notify();
@@ -71,9 +78,11 @@ impl LibraryModel {
         if self.fetched_by(cx) == Fetcher::Nobody {
             return;
         }
+
         if self.delivered.downloads.provided() {
             cx.notify();
         }
+
         self.fetch_what_was_wanted(PollOptions::ASKING_EVERY_WANT, cx);
     }
 
@@ -90,6 +99,46 @@ impl LibraryModel {
 
     pub fn downloaded_album(&self, download: &Download) -> Option<AlbumId> {
         self.wishes.standings.get(&download.want()?)?.album()
+    }
+
+    pub(super) fn let_what_landed_leave(&mut self, cx: &mut Context<Self>) {
+        let Some(landed) = self.delivered.downloads.last_landing() else {
+            return;
+        };
+
+        if self.delivered.leaving_up_to >= Some(landed) {
+            return;
+        }
+
+        self.delivered.leaving_up_to = Some(landed);
+
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(LANDED_STAYS_FOR).await;
+
+            let leaving = this.update(cx, |this, cx| {
+                let leaving = this.delivered.downloads.begin_leaving(landed);
+
+                if leaving {
+                    cx.notify();
+                }
+                leaving
+            });
+
+            if !matches!(leaving, Ok(true)) {
+                return;
+            }
+
+            if !cx.update(|cx| cx.reduce_motion()) {
+                cx.background_executor().timer(motion::LEAVES_OVER).await;
+            }
+
+            let _ = this.update(cx, |this, cx| {
+                if this.delivered.downloads.drop_what_left() {
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     pub fn clear_finished_downloads(&mut self, cx: &mut Context<Self>) {

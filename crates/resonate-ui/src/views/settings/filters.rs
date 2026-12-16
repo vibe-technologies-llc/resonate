@@ -9,6 +9,7 @@ use crate::{
     views::{
         hint::Names as _,
         kit,
+        kit::Reading as _,
         root::RootView,
         settings::{Rows, action, note},
     },
@@ -27,7 +28,11 @@ impl RootView {
             .music_filters()
             .extensions;
         let selected = extensions.selected().count();
-        let mut choices = div().flex().flex_wrap().gap_x_1().gap_y_0p5();
+        let mut choices = div()
+            .flex_in_reading_order()
+            .flex_wrap()
+            .gap_x_1()
+            .gap_y_0p5();
 
         for extension in AUDIO_EXTENSIONS {
             let extension = *extension;

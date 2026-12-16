@@ -73,7 +73,7 @@ impl CatalogFile {
     }
 
     fn path(&self) -> PathBuf {
-        self.0.join("documents.sqlite")
+        self.0.join(crate::launch::CATALOG_FILE)
     }
 }
 
@@ -91,6 +91,7 @@ pub(crate) struct Folder {
 impl Folder {
     fn wait_while_opens_are_held(&self) {
         let began = Instant::now();
+
         while self.opens_held.load(Ordering::Acquire) && began.elapsed() < SETTLED_WITHIN {
             thread::sleep(LOOKED_AGAIN_AFTER);
         }
@@ -161,12 +162,16 @@ struct Sounding {
     _announces: Sender<SinkChange>,
     changes: Receiver<SinkChange>,
     sink: SinkId,
+    rate: u32,
 }
 
-struct Heard(SinkId);
+struct Heard {
+    sink: SinkId,
+    rate: u32,
+}
 
-fn speakers(sink: SinkId) -> SinkInfo {
-    let rate = SampleRate::new(RATE).expect("a rate");
+fn speakers(sink: SinkId, rate: u32) -> SinkInfo {
+    let rate = SampleRate::new(rate).expect("a rate");
     SinkInfo {
         id: sink,
         name: NodeName::new("test.speakers"),
@@ -189,7 +194,7 @@ fn speakers(sink: SinkId) -> SinkInfo {
 
 impl Surveyor for Heard {
     fn enumerate_sinks(&self, _: Duration) -> SinkResult<Vec<SinkInfo>> {
-        Ok(vec![speakers(self.0)])
+        Ok(vec![speakers(self.sink, self.rate)])
     }
 }
 
@@ -208,17 +213,26 @@ impl Opener for Heard {
     }
 }
 
+impl Sounding {
+    const fn heard(&self) -> Heard {
+        Heard {
+            sink: self.sink,
+            rate: self.rate,
+        }
+    }
+}
+
 impl Backend for Sounding {
     fn subscribe_sinks(&self) -> Receiver<SinkChange> {
         self.changes.clone()
     }
 
     fn surveyor(&self) -> Arc<dyn Surveyor> {
-        Arc::new(Heard(self.sink))
+        Arc::new(self.heard())
     }
 
     fn opener(&self) -> Arc<dyn Opener> {
-        Arc::new(Heard(self.sink))
+        Arc::new(self.heard())
     }
 
     fn set_device_volume(&self, _: SinkId, _: Gain) -> SinkResult<()> {
@@ -282,7 +296,7 @@ impl Fixtures {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Device {
     None,
-    Speakers,
+    Speakers(u32),
 }
 
 pub(crate) struct Harness {
@@ -297,6 +311,7 @@ impl Drop for Harness {
     fn drop(&mut self) {
         self.let_opens_through();
         self.player.offered.leave();
+
         if let Some(zones) = self.player.playing.take() {
             let _ = crate::zoning::shut_down(zones);
         }
@@ -311,12 +326,16 @@ impl Harness {
     }
 
     pub(crate) fn sounding() -> Self {
-        Self::over(Device::Speakers)
+        Self::sounding_at(RATE)
+    }
+
+    pub(crate) fn sounding_at(rate: u32) -> Self {
+        Self::over(Device::Speakers(rate))
     }
 
     pub(crate) fn beside_renderers(searching: Searching) -> Self {
         Self::beside(
-            Device::Speakers,
+            Device::Speakers(RATE),
             Rendering::resting(searching, nothing_to_browse()),
             Path::new(IN_MEMORY),
         )
@@ -340,10 +359,14 @@ impl Harness {
         } = Fixtures::made();
         let served = crate::served::Served::default();
         let files = Arc::clone(&documents);
+        let together = crate::together::Together::default();
 
-        let sources = Arc::new(served.sources(Sources::local().and(Arc::new(
-            GrantedFiles::new(documents, "content").expect("a granted provider"),
-        ))));
+        let sources = Arc::new(together.playing_from(
+            served.sources(Sources::local().and(Arc::new(
+                GrantedFiles::new(documents, "content").expect("a granted provider"),
+            ))),
+            None,
+        ));
 
         let kinds = rendering.kinds();
         let engines: Box<Engines> = {
@@ -378,7 +401,7 @@ impl Harness {
             tagging: crate::tagging::Tagging::under(std::env::temp_dir()),
             history_spool: crate::history::Spool::under(std::env::temp_dir()),
             served: Arc::new(served),
-            together: crate::together::Together::default(),
+            together,
             rendering,
             offered: Offered::on(folder.clone(), offering),
             releases: resonate_online::KeptRelease::in_folder(&folder),
@@ -404,6 +427,8 @@ impl Harness {
             engine: Arc::new(move |zone, config, sources, _, kinds| {
                 engine_over(Device::None, zone, config, Arc::clone(sources), kinds)
             }),
+            catalog: file.path(),
+            beside: None,
         };
         let player = MobilePlayer::launched(
             file.0.to_str().expect("a folder named in text"),
@@ -597,10 +622,11 @@ fn engine_over(
                 _announces: announces,
                 changes,
             }),
-            Device::Speakers => Box::new(Sounding {
+            Device::Speakers(rate) => Box::new(Sounding {
                 _announces: announces,
                 changes,
                 sink: SinkId::new(zone.get()),
+                rate,
             }),
         };
         Ok(output::beside(backend, kinds))

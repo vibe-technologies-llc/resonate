@@ -32,6 +32,7 @@ pub(super) fn keep(folder: &Path, pem: &[u8]) -> Result<()> {
     if installed.is_err() {
         let _ = fs::remove_file(&staged);
     }
+
     drop(held);
     installed
 }

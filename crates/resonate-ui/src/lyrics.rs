@@ -649,6 +649,8 @@ pub struct LyricsModel {
     ahead: LyricsAhead,
     ahead_for: Option<Nudged>,
     reading_ahead: Task<()>,
+    #[cfg(any(test, feature = "lab"))]
+    reading_ahead_in_flight: bool,
     _find: Task<()>,
 }
 
@@ -683,8 +685,20 @@ impl LyricsModel {
             ahead: LyricsAhead::ZERO,
             ahead_for: None,
             reading_ahead: Task::ready(()),
+            #[cfg(any(test, feature = "lab"))]
+            reading_ahead_in_flight: false,
             _find: Task::ready(()),
         }
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) const fn is_reading_ahead(&self) -> bool {
+        self.reading_ahead_in_flight
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_moving(&self, now: Instant) -> bool {
+        self.glide.is_some_and(|glide| !glide.settled(now)) || self.is_turning(now)
     }
 
     pub const fn ahead(&self) -> LyricsAhead {
@@ -693,6 +707,12 @@ impl LyricsModel {
 
     pub fn hold_ahead(&mut self, ahead: LyricsAhead) {
         self.reading_ahead = Task::ready(());
+
+        #[cfg(any(test, feature = "lab"))]
+        {
+            self.reading_ahead_in_flight = false;
+        }
+
         self.ahead = ahead;
         self.ahead_for = self.looked_for.as_ref().map(Nudged::of);
     }
@@ -709,14 +729,26 @@ impl LyricsModel {
         if self.ahead_for == nudged {
             return;
         }
+
         self.ahead_for = nudged;
         self.ahead = LyricsAhead::ZERO;
 
         let Some(wanted) = wanted else {
             self.reading_ahead = Task::ready(());
+
+            #[cfg(any(test, feature = "lab"))]
+            {
+                self.reading_ahead_in_flight = false;
+            }
+
             return;
         };
         let asked = wanted.clone();
+
+        #[cfg(any(test, feature = "lab"))]
+        {
+            self.reading_ahead_in_flight = true;
+        }
 
         self.reading_ahead = cx.spawn(async move |this, cx| {
             let ahead = cx
@@ -732,6 +764,11 @@ impl LyricsModel {
                 .await;
             let landed = this.update(cx, |this, cx| {
                 if this.ahead_for == Some(Nudged::of(&wanted)) {
+                    #[cfg(any(test, feature = "lab"))]
+                    {
+                        this.reading_ahead_in_flight = false;
+                    }
+
                     this.ahead = ahead;
                     cx.notify();
                 }
@@ -933,8 +970,10 @@ impl LyricsModel {
                         started: now,
                     });
                 }
+
                 self.fading_breath = None;
             }
+
             None => {
                 self.fading_breath = self
                     .breathing_for
@@ -1101,6 +1140,7 @@ impl LyricsModel {
 
     pub fn keep_still(&mut self, stilled: bool) {
         self.stilled = stilled;
+
         if stilled {
             self.glide = None;
         }
@@ -1151,6 +1191,7 @@ impl LyricsModel {
                 };
                 Some(self.scale.snapped(self.centre_of(line)? - room / 2.0))
             }
+
             None if self.placed && !self.is_synced() => None,
             None => Some(px(0.0)),
         }
@@ -1161,6 +1202,7 @@ impl LyricsModel {
             self.scroll.set_offset(point(self.scroll.offset().x, lands));
             return;
         }
+
         self.glide = match self.glide {
             None => Some(Glide::from_rest(self.scroll.offset().y, lands, now)),
             Some(glide) if (glide.leg.lands - lands).abs() < SETTLED => return,
@@ -1224,6 +1266,7 @@ impl LyricsModel {
 
         self.reached = Some(index);
         self.led_by_hand(now);
+
         if moved != px(0.0) {
             self.scroll
                 .set_offset(point(offset.x, self.scale.snapped(offset.y + moved)));
@@ -1281,9 +1324,11 @@ impl LyricsModel {
             self.rewind();
             cx.notify();
         }
+
         if !self.worth_looking_again(moved_on, &wanted) {
             return;
         }
+
         self.looked_for = Some(wanted.clone());
 
         let lyricists = Arc::clone(&self.lyricists);
@@ -1298,6 +1343,7 @@ impl LyricsModel {
                 let look = match found {
                     Ok(Some(lyrics)) => Look::Found(Arc::new(lyrics)),
                     Ok(None) => Look::Missing,
+
                     Err(error) => {
                         tracing::warn!(%error, "no lyric provider answered");
                         Look::Refused
@@ -1307,6 +1353,7 @@ impl LyricsModel {
                 if moved_on || !this.already_shows(&look) {
                     this.rewind();
                 }
+
                 this.look = look;
                 this.hold();
                 cx.notify();
@@ -1749,6 +1796,7 @@ mod tests {
         assert!((launch_pace(0.0) - 1.0).abs() < f32::EPSILON);
 
         let mut was = 0.0;
+
         for step in 1..=1_000 {
             let through = landed(step as f32 / 1_000.0);
 
@@ -1761,6 +1809,7 @@ mod tests {
     #[test]
     fn a_glide_lands_on_a_whole_pixel_with_its_last_step_close_behind_the_one_before() {
         let start = Instant::now();
+
         for travel in [
             px(22.0),
             px(66.0),
@@ -1784,6 +1833,7 @@ mod tests {
                 if now != drawn {
                     stepped = [stepped[1], elapsed];
                 }
+
                 drawn = now;
             }
 
@@ -1825,6 +1875,7 @@ mod tests {
         );
 
         let near = first.redirected(first.at(turned) - px(3.0), turned);
+
         for elapsed in frames_through(GLIDE) {
             assert!(near.at(turned + elapsed) >= near.leg.lands - px(1e-3));
         }
@@ -1860,6 +1911,7 @@ mod tests {
             model.glide(now);
 
             let offset = model.scroll.offset().y;
+
             for (line, was) in drawn.iter_mut().enumerate() {
                 let at = offset + model.inset(line, now);
                 let pixels = f32::from(at) * factor;
@@ -1970,6 +2022,7 @@ mod tests {
         for factor in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25] {
             for growth in [1.0, 1.3, 1.77, GROWS_AT_MOST] {
                 let measures = Measures::at(Scale::of(factor), Growth(growth));
+
                 for length in [
                     measures.words,
                     measures.leading,
@@ -2147,6 +2200,7 @@ mod tests {
     fn the_clock_runs_smoothly_through_a_position_that_arrives_a_decoded_block_at_a_time() {
         let block = Duration::from_millis(93);
         let starts = at(10);
+
         for frame in [Duration::from_micros(16_667), FRAME_AT_240_HZ] {
             let mut model = model();
             let began = Instant::now();
@@ -2155,6 +2209,7 @@ mod tests {
             let mut was = model.keep_time(heard(starts, Seeks::default(), true), began);
 
             assert_eq!(was, starts);
+
             for step in 1..=frames {
                 let elapsed = frame * step;
                 let blocks = u32::try_from(elapsed.as_nanos() / block.as_nanos()).expect("few");

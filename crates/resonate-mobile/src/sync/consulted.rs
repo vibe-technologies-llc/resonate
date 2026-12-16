@@ -20,6 +20,7 @@ pub(crate) struct Layers {
 pub(super) fn kept_under(folder: &Path) -> Option<Arc<Kept>> {
     match Kept::open(&folder.join(FOLDER).join(KEPT_FILE)) {
         Ok(kept) => Some(Arc::new(kept)),
+
         Err(error) => {
             tracing::warn!(%error, "the kept lookup answers could not be opened");
             None
@@ -110,6 +111,7 @@ fn device_named(hex: &str) -> Option<DeviceId> {
     if hex.len() != DEVICE_BYTES * 2 {
         return None;
     }
+
     for (at, byte) in id.0.iter_mut().enumerate() {
         *byte = u8::from_str_radix(hex.get(at * 2..at * 2 + 2)?, 16).ok()?;
     }

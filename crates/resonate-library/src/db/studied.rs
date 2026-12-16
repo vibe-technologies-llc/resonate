@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use resonate_core::{Chromaprint, FrameSpan, MediaLocation, TrackId};
+use resonate_core::{Chromaprint, Feel, FrameSpan, MediaLocation, TrackId};
 
 use super::Library;
 use crate::{
@@ -37,8 +37,19 @@ impl Library {
         track: TrackId,
         figures: &resonate_analysis::BandFigures,
     ) -> Result<bool> {
+        self.inner.write(|transaction| {
+            studies::write_band_figures(transaction, track, figures, SystemTime::now())
+        })
+    }
+
+    pub fn feel_of(&self, track: TrackId) -> Result<Option<Feel>> {
         self.inner
-            .write(|transaction| studies::write_band_figures(transaction, track, figures))
+            .read(|connection| studies::feel_of(connection, track))
+    }
+
+    pub(crate) fn note_feel(&self, track: TrackId, feel: &Feel) -> Result<bool> {
+        self.inner
+            .write(|transaction| studies::write_feel(transaction, track, feel, SystemTime::now()))
     }
 
     pub fn loudest_kept(
