@@ -97,12 +97,12 @@ impl Spotify {
     pub(crate) fn kept(&self) -> Result<Found> {
         let op = ProviderOp::Browse;
 
-        let artists = self.followed(FAVOURITES_AT_MOST)?;
+        let artists = self.section(self.followed(FAVOURITES_AT_MOST))?;
 
         let saved_albums: Vec<SavedAlbum> =
-            self.paged(op, "me/albums", &[], A_PAGE, FAVOURITES_AT_MOST)?;
+            self.section(self.paged(op, "me/albums", &[], A_PAGE, FAVOURITES_AT_MOST))?;
         let saved_shows: Vec<SavedShow> =
-            self.paged(op, "me/shows", &[], A_PAGE, FAVOURITES_AT_MOST)?;
+            self.section(self.paged(op, "me/shows", &[], A_PAGE, FAVOURITES_AT_MOST))?;
 
         let mut albums: Vec<Album> = saved_albums
             .iter()
@@ -115,7 +115,7 @@ impl Spotify {
         );
 
         let saved_songs: Vec<SavedTrack> =
-            self.paged(op, "me/tracks", &[], A_PAGE, FAVOURITES_AT_MOST)?;
+            self.section(self.paged(op, "me/tracks", &[], A_PAGE, FAVOURITES_AT_MOST))?;
         let songs = saved_songs
             .iter()
             .filter_map(|saved| saved.track.as_ref()?.song(None))
@@ -126,7 +126,7 @@ impl Spotify {
             .collect();
 
         let playlists: Vec<PlaylistRead> =
-            self.paged(op, "me/playlists", &[], A_PAGE, PLAYLISTS_AT_MOST)?;
+            self.section(self.paged(op, "me/playlists", &[], A_PAGE, PLAYLISTS_AT_MOST))?;
         let mut mixes = self.shelves();
         mixes.extend(playlists.iter().filter_map(PlaylistRead::mix));
 
@@ -136,6 +136,20 @@ impl Spotify {
             songs,
             mixes,
         })
+    }
+
+    fn section<T>(&self, read: Result<Vec<T>>) -> Result<Vec<T>> {
+        match read {
+            Err(
+                error @ (Error::Refused { .. }
+                | Error::NotGranted { .. }
+                | Error::NotOffered { .. }),
+            ) => {
+                tracing::debug!(%error, "a section of the account could not be read");
+                Ok(Vec::new())
+            }
+            read => read,
+        }
     }
 
     pub(crate) fn held(&self, uris: &[String]) -> Result<Vec<bool>> {

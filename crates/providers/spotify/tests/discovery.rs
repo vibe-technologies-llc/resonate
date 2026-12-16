@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::support::api::{Asked, Canned, Fake, Tokens};
 
-const SCOPES: &str = "user-library-read user-follow-read user-top-read";
+const SCOPES: &str = "user-library-read user-follow-read user-top-read user-read-recently-played";
 
 fn today() -> CivilDate {
     CivilDate {

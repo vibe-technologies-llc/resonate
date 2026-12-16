@@ -17,6 +17,9 @@ const NEW_WITHIN_DAYS: i64 = 56;
 const NEW_SONGS_AT_MOST: usize = 300;
 const NEW_RELEASE_GROUPS: &str = "album,single";
 const DISCOVER_RELEASE_GROUPS: &str = "album";
+const TOP_SCOPE: &str = "user-top-read";
+const RECENT_SCOPE: &str = "user-read-recently-played";
+const FOLLOW_SCOPE: &str = "user-follow-read";
 const DISCOVER_TIME_RANGE: &str = "medium_term";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +57,14 @@ impl Shelf {
         Self::ALL
             .into_iter()
             .find(|shelf| shelf.id() == id.as_str())
+    }
+
+    fn scope(self) -> &'static str {
+        match self {
+            Self::TopShort | Self::TopMedium | Self::TopLong | Self::Discover => TOP_SCOPE,
+            Self::Recent => RECENT_SCOPE,
+            Self::New => FOLLOW_SCOPE,
+        }
     }
 
     fn time_range(self) -> &'static str {
@@ -119,10 +130,20 @@ struct Candidate {
 
 impl Spotify {
     pub(crate) fn shelves(&self) -> Vec<Mix> {
-        Shelf::ALL.into_iter().map(Shelf::mix).collect()
+        Shelf::ALL
+            .into_iter()
+            .filter(|shelf| {
+                self.asker
+                    .requiring(shelf.scope(), ProviderOp::Browse)
+                    .is_ok()
+            })
+            .map(Shelf::mix)
+            .collect()
     }
 
     pub(crate) fn shelf_songs(&self, shelf: Shelf) -> Result<MixSongs> {
+        self.asker.requiring(shelf.scope(), ProviderOp::Browse)?;
+
         let songs = match shelf {
             Shelf::TopShort | Shelf::TopMedium | Shelf::TopLong => self.top_songs(shelf)?,
             Shelf::Recent => self.recent_songs()?,
@@ -198,7 +219,15 @@ impl Spotify {
         let mut fresh: Vec<(i64, Album)> = Vec::new();
 
         for artist in artists.iter().take(ARTISTS_LOOKED_AT_FOR_NEW) {
-            for album in self.albums_of_artist(&artist.id, NEW_RELEASE_GROUPS)? {
+            let albums = match self.albums_of_artist(&artist.id, NEW_RELEASE_GROUPS) {
+                Ok(albums) => albums,
+                Err(error) => {
+                    tracing::debug!(%error, "an artist's releases could not be read");
+                    continue;
+                }
+            };
+
+            for album in albums {
                 let Some(day) = album.release_day() else {
                     continue;
                 };
