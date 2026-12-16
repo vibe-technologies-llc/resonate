@@ -22,3 +22,6 @@ unreadable-after = the server did not answer in a way that could be read
 sign-in-again = Spotify needs you to sign in again
 sign-in-again-advice = Sign in to Spotify again in Settings, under Online.
 sign-in-again-after = Spotify needs you to sign in again
+metered = The connection is metered
+metered-advice = Lookups are held back on a metered connection. Allow them in Settings, under Online, or try again on another connection.
+metered-after = the connection is metered
