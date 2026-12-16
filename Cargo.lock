@@ -7554,6 +7554,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "resonate-spotify"
+version = "0.20.0"
+dependencies = [
+ "parking_lot 0.13.0",
+ "resonate-core",
+ "resonate-fetch",
+ "resonate-providers",
+ "resonate-words",
+ "resonate-words-build",
+ "serde",
+ "serde_json",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
 name = "resonate-subsonic"
 version = "0.20.0"
 dependencies = [

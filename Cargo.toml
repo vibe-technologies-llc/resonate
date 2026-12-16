@@ -37,6 +37,7 @@ members = [
     "crates/providers/inbox",
     "crates/providers/jellyfin",
     "crates/providers/monochrome",
+    "crates/providers/spotify",
     "crates/providers/subsonic",
     "crates/providers/tidal",
     "crates/providers/ytmusic",

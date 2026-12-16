@@ -226,6 +226,7 @@ jobs:
           refuse resonate-subsonic gpui
           refuse resonate-tidal gpui
           refuse resonate-monochrome gpui
+          refuse resonate-spotify gpui
           refuse resonate-ytmusic gpui
           refuse resonate-dlna gpui
           only resonate-words
@@ -237,6 +238,7 @@ jobs:
           only resonate-subsonic resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-tidal resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-monochrome resonate-core resonate-providers resonate-fetch resonate-words
+          only resonate-spotify resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-ytmusic resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-dlna resonate-core resonate-providers resonate-upnp resonate-audio resonate-words
           held=$(held_by -p resonate-dlna -e normal)
