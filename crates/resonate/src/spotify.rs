@@ -541,7 +541,7 @@ mod tests {
         fs::create_dir_all(&folders.data).expect("a folder");
         fs::write(
             &program,
-            "#!/bin/sh\nif [ \"$1\" = --version ]; then\necho 'soloist 1.3.7.296 build 1786989713 (20260817) (gb24005ef46) (linux/x86_64)'\nexit 0\nfi\nsleep 60\n",
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then\necho 'soloist 1.3.7.296 build 1786989713 (20260817) (gb24005ef46) (linux/x86_64)'\nexit 0\nfi\nsleep 60 &\nchild=$!\ntrap 'kill $child; exit 0' TERM\nwait\n",
         )
         .expect("a program");
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("it runs");
@@ -566,7 +566,10 @@ mod tests {
         assert!(running.try_wait().expect("a status").is_none());
         assert!(folders.data.join("resonate.pid").exists());
 
-        running.kill().expect("ended");
+        Command::new("kill")
+            .args(["-TERM", &running.id().to_string()])
+            .status()
+            .expect("asked to end");
         running.wait().expect("reaped");
         let _ = fs::remove_dir_all(folders.bin.parent().expect("a folder"));
     }
