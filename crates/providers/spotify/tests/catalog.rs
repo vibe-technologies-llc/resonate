@@ -187,8 +187,14 @@ fn a_page_that_repeats_its_next_forever_ends_when_it_adds_nothing() {
 
     let album = spotify.album(&id(ALBUM_ID)).expect("an album");
 
+    let page_asks = fake
+        .heard()
+        .iter()
+        .filter(|asked| asked.path.ends_with("/tracks"))
+        .count();
+
     assert_eq!(album.songs.len(), 2);
-    assert_eq!(fake.heard().len(), 3);
+    assert_eq!(page_asks, 2);
 }
 
 #[test]

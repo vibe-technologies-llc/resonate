@@ -3,12 +3,11 @@ mod in_place;
 mod uri;
 mod web;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::SystemTime};
 
-use resonate_core::SourceId;
+use resonate_core::{CivilDate, SourceId};
 use resonate_providers::Bearer;
 
-#[allow(dead_code)]
 mod words {
     include!(concat!(env!("OUT_DIR"), "/words.rs"));
 }
@@ -22,6 +21,7 @@ pub use crate::{
 pub struct Spotify {
     source: SourceId,
     asker: WebAsker,
+    today: fn() -> CivilDate,
     #[allow(dead_code)]
     connect: Option<Arc<Connect>>,
 }
@@ -41,16 +41,31 @@ impl Spotify {
         Self {
             source: SourceId::new(SCHEME).expect("a source name that is usable"),
             asker: WebAsker::new(bearer, endpoints),
+            today: today_by_the_clock,
             connect,
         }
     }
+
+    #[must_use]
+    pub fn dated(self, today: fn() -> CivilDate) -> Self {
+        Self { today, ..self }
+    }
+}
+
+fn today_by_the_clock() -> CivilDate {
+    CivilDate::at(SystemTime::now())
 }
 
 #[cfg(test)]
 mod said_through_the_catalog {
     use std::{fs, path::Path};
 
-    const SAYS_WORDS: [&str; 2] = ["uri.rs", "web/asker.rs"];
+    const SAYS_WORDS: [&str; 4] = [
+        "uri.rs",
+        "web/asker.rs",
+        "web/library.rs",
+        "web/discovery.rs",
+    ];
 
     const PROPER: [&str; 3] = ["Spotify", "Soloist", "Bearer"];
 

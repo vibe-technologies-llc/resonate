@@ -22,7 +22,7 @@ const A_PAGE_OF_TRACKS: usize = 50;
 const A_PAGE_OF_PLAYLIST_ITEMS: usize = 100;
 const SEARCHED_KINDS: &str = "track,album,artist,playlist,show,episode";
 const ARTIST_ALBUM_GROUPS: &str = "album,single,compilation";
-const PAGES_AT_MOST: usize = 500;
+pub(crate) const PAGES_AT_MOST: usize = 500;
 
 impl Spotify {
     fn uri_of(&self, op: ProviderOp, named: &Named, kind: Kind) -> Result<SpotifyUri> {
@@ -37,14 +37,14 @@ impl Spotify {
             .ok_or_else(|| not_offered(&self.source, op))
     }
 
-    fn unreadable(&self, op: ProviderOp) -> Error {
+    pub(crate) fn unreadable(&self, op: ProviderOp) -> Error {
         Error::Unreadable {
             provider: self.source.clone(),
             op,
         }
     }
 
-    fn paged<T: DeserializeOwned>(
+    pub(crate) fn paged<T: DeserializeOwned>(
         &self,
         op: ProviderOp,
         path: &str,
