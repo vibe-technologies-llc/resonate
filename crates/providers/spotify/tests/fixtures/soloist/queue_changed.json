@@ -1,0 +1,1 @@
+{"type":"queue_changed","previous":[],"upcoming":[{"uid":"a","source":"context","item":{"uri":"spotify:track:4uLU6hMCjMI75M1A2tKUQC","entity_type":"track","decorations":{"identity":{"name":"Next"}}}},{"uid":"b","source":"queue","item":{"uri":"","entity_type":"ad"}}]}

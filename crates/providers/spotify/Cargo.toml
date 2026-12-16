@@ -19,6 +19,7 @@ serde.workspace = true
 serde_json.workspace = true
 tar.workspace = true
 tracing.workspace = true
+tungstenite.workspace = true
 ureq.workspace = true
 
 [target.'cfg(windows)'.dependencies]
