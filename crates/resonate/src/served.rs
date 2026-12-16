@@ -31,9 +31,6 @@ use crate::{
 };
 
 #[cfg(feature = "online")]
-const NO_SONG_IS_PLAYED_FROM: [&str; 1] = ["ytmusic"];
-
-#[cfg(feature = "online")]
 const PLAYED_IN_PLACE: [&str; 8] = [
     "subsonic",
     "jellyfin",
@@ -47,7 +44,7 @@ const PLAYED_IN_PLACE: [&str; 8] = [
 
 #[cfg(feature = "online")]
 pub fn is_played_in_place(scheme: &SourceId) -> bool {
-    !NO_SONG_IS_PLAYED_FROM.contains(&scheme.as_str())
+    *scheme == SourceId::local() || PLAYED_IN_PLACE.contains(&scheme.as_str())
 }
 
 #[cfg(not(feature = "online"))]
@@ -1556,7 +1553,16 @@ mod tests {
 
     fn kept_only(program: Option<std::path::PathBuf>) -> Served {
         let tool = resonate_ytmusic::Tool::new(program, resonate_ytmusic::Cookies::None);
-        Served::over(vec![Arc::new(resonate_ytmusic::YtMusic::new(tool))], false)
+        Served::over(
+            vec![Arc::new(resonate_providers::Roled::new(
+                Arc::new(resonate_ytmusic::YtMusic::new(tool)),
+                resonate_providers::Roles {
+                    stream: false,
+                    download: true,
+                },
+            ))],
+            false,
+        )
     }
 
     #[test]
@@ -1630,16 +1636,67 @@ mod tests {
     }
 
     #[test]
-    fn the_scheme_said_to_play_no_song_is_the_one_whose_service_says_so() {
-        let tool = resonate_ytmusic::Tool::new(None, resonate_ytmusic::Cookies::None);
-        let service = resonate_ytmusic::YtMusic::new(tool);
-
-        assert!(!service.plays_songs());
-        assert!(!is_played_in_place(service.scheme()));
-        assert!(is_played_in_place(
-            &SourceId::new("tidal").expect("a scheme")
-        ));
+    fn a_youtube_music_scheme_is_played_in_place_beside_the_others_and_an_unknown_one_is_not() {
+        for played in ["ytmusic", "tidal", "subsonic", "dlna"] {
+            assert!(
+                is_played_in_place(&SourceId::new(played).expect("a scheme")),
+                "{played}"
+            );
+        }
         assert!(is_played_in_place(&SourceId::local()));
+        assert!(!is_played_in_place(
+            &SourceId::new("elsewhere").expect("a scheme")
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let url = fake(|asked, _| match asked.path() {
+            "/media/song.m4a" => Answer::Song,
+            _ => Answer::Missing,
+        });
+        let folder =
+            std::env::temp_dir().join(format!("resonate-served-stream-{}", std::process::id()));
+
+        std::fs::create_dir_all(&folder).expect("a folder");
+
+        let program = folder.join("yt-dlp");
+
+        std::fs::write(
+            &program,
+            format!(
+                "#!/bin/sh\necho '{{\"requested_downloads\":[{{\"url\":\"{url}/media/song.m4a\",\"ext\":\"m4a\",\"http_headers\":{{}}}}]}}'\n"
+            ),
+        )
+        .expect("the fake tool");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("the fake tool made executable");
+
+        let music = resonate_ytmusic::YtMusic::new(resonate_ytmusic::Tool::new(
+            Some(program),
+            resonate_ytmusic::Cookies::None,
+        ))
+        .media_from(resonate_ytmusic::MediaHosts {
+            scheme: "http".to_owned(),
+            domain: "127.0.0.1".to_owned(),
+        });
+        let plays = music.plays_songs();
+        let keeps = music.keeps_songs();
+        let served = Served::over(vec![Arc::new(music)], false);
+
+        let queued =
+            crate::arguments::queue_items_served(&[OsString::from("ytmusic:track/abc")], &served);
+        let uris: Vec<_> = queued.iter().map(|item| item.location.to_uri()).collect();
+
+        decodes_bit_for_bit_and_seeks_back(&served, "ytmusic:track/abc");
+
+        std::fs::remove_dir_all(&folder).expect("the folder removed");
+
+        assert!(plays && keeps);
+        assert_eq!(uris, ["ytmusic:track/abc"]);
     }
 
     #[cfg(feature = "ui")]

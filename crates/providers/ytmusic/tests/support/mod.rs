@@ -73,6 +73,12 @@ impl Fake {
         ))
     }
 
+    pub fn locating(url: &str, ext: &str, size: u64) -> Self {
+        Self::answering(&format!(
+            "case \"$*\" in *bestaudio*) echo '{{\"id\":\"x\",\"requested_downloads\":[{{\"url\":\"{url}\",\"ext\":\"{ext}\",\"filesize\":{size},\"http_headers\":{{\"X-Test\":\"yes\"}}}}]}}';; *) echo '{{\"id\":\"x\",\"formats\":[]}}';; esac"
+        ))
+    }
+
     pub fn folder(&self) -> &Path {
         &self.folder
     }

@@ -826,10 +826,10 @@ of their own beside a provider, as Subsonic is: each implements the seam's `Play
 same order. A service that lists nothing without being asked (every one but Subsonic) answers
 `artists` empty; a browse its API does not offer is `Error::NotOffered` (never away, never the
 want's). **`PlaysInPlace::plays_songs` (true by default) says a service's songs can be queued**:
-YouTube Music's cannot, so `streamed` is `NotOffered` and every route honours it: the pane draws no
+a service that answers false, or a `Roled` whose stream role is off, has `streamed` as `NotOffered` and every route honours it: the pane draws no
 *Play*, *Play next* or *Add to queue* (`ServerModel::plays_songs`), `Served::songs_at` answers an
-argument with no rows, `served::is_played_in_place` keeps the scheme off the bus's list and
-`found_exactly` searches past it. `Streamed::seeking` is a reader a decoder may seek; `Streamed::onward` one it may not,
+argument with no rows and `found_exactly` searches past it. `served::is_played_in_place` is what the bus's list is
+filtered by (`PLAYED_IN_PLACE` and the local source). `Streamed::seeking` is a reader a decoder may seek; `Streamed::onward` one it may not,
 whose `Seek` is `Unsupported`; both are held under a `parking_lot::Mutex` so a stream holding a
 `Receiver` is still `Sync` (`a_stream_read_onward_refuses_a_seek_and_says_it_cannot_and_one_of_known_length_seeks`).
 
@@ -1216,6 +1216,28 @@ the listener's, by `Tool`; searching does not. It works with no cookies at the f
   (`a_video_refused_for_its_own_reason_opens_as_gone_and_lists_no_tier`,
   `trouble_of_the_account_or_the_network_is_no_verdict_on_the_video`,
   `a_tool_that_never_reached_the_video_is_the_tool_failed`).
+- **Its songs also play in place, so it offers both roles** (`Reachable::offers` is `Roles::BOTH`).
+  `PlaysInPlace::streamed` asks `Tool::located` (`yt-dlp -J --skip-download -f
+  bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio`, with the cookies when signed in), which reads
+  `requested_downloads[0]` (else the chosen `formats[]` entry) for `url`, `http_headers`, `filesize`
+  or `filesize_approx` and `ext`: `m4a` is `audio/mp4`, `webm` is `audio/webm` and any other `ext`
+  is `NotOffered` under `ProviderOp::Stream`, so the engine only ever meets AAC in MP4 or Opus in
+  WebM (`a_format_the_engine_cannot_decode_is_not_offered`). **The url is taken only over `https` on
+  `googlevideo.com` or under it**, no user-info, no lookalike (`MediaHosts::holds`, its own copy of
+  TIDAL's rule; `YtMusic::media_from` puts loopback in its place in tests:
+  `a_url_off_youtubes_media_hosts_is_never_fetched`,
+  `media_is_taken_only_from_googlevideo_over_https`). The bytes are `Lapsing`, a `Read + Seek` over
+  `Ranged` that sends `yt-dlp`'s `http_headers` (an agent middleware; the reader's own `Range` and
+  `Accept-Encoding` are never overridden) and is handed to `Streamed::seeking`. **A googlevideo url
+  lapses**: a range answered 403 or 410 asks `Tool::located` once more and reads on at the same offset
+  (`a_url_that_lapses_mid_song_is_asked_for_again_and_read_on_from_the_same_byte`); a second lapse
+  within `ASKED_AGAIN_WITHIN_AT_MOST` (60 s) ends the stream as `Refused { op: Stream, status }`, inside
+  an `io::Error`, never a decode loop (`a_url_lapsing_twice_in_a_minute_ends_the_stream_as_refused`).
+  The decode and seek of a queued song is proved in the binary
+  (`a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept`), the bytes, headers and re-asks
+  in the crate (`a_song_is_streamed_from_the_url_yt_dlp_names_with_its_headers_and_seeks`,
+  `an_opus_in_webm_song_streams_where_no_m4a_is_offered`). Playing is not keeping: a keep is still
+  `download` (*What lands is the stream as served*), and each role is turned off on its own.
 - **The live test is gated and by hand.** `tests/live.rs` runs only under `RESONATE_YTMUSIC_TESTS` (cookies from
   `RESONATE_YTMUSIC_COOKIES`, the song from `RESONATE_YTMUSIC_SONG`, a playlist from
   `RESONATE_YTMUSIC_PLAYLIST`): the album song's best tier read to the head of the container it names, the
