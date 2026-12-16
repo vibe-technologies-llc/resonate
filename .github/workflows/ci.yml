@@ -94,6 +94,7 @@ jobs:
       - run: cargo nextest run --locked --profile ci -p resonate -p resonate-ui -p resonate-ui-lab --features resonate-ui-lab/window
         env:
           RESONATE_TERMINAL_TESTS: required
+          RESONATE_YTMUSIC_FFMPEG_TESTS: required
 
   costs:
     name: DSP costs under their ceilings

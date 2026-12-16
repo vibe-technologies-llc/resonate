@@ -1223,18 +1223,31 @@ the listener's, by `Tool`; searching does not. It works with no cookies at the f
   or `filesize_approx` and `ext`: `m4a` is `audio/mp4`, `webm` is `audio/webm` and any other `ext`
   is `NotOffered` under `ProviderOp::Stream`, so the engine only ever meets AAC in MP4 or Opus in
   WebM (`a_format_the_engine_cannot_decode_is_not_offered`). **The url is taken only over `https` on
-  `googlevideo.com` or under it**, no user-info, no lookalike (`MediaHosts::holds`, its own copy of
-  TIDAL's rule; `YtMusic::media_from` puts loopback in its place in tests:
+  `googlevideo.com` or under it**, no user-info, no lookalike (`MediaHosts::holds`, the one rule
+  `resonate-fetch` keeps for TIDAL's media hosts too, `youtube_media` its values here;
+  `YtMusic::media_from` puts loopback in its place in tests:
   `a_url_off_youtubes_media_hosts_is_never_fetched`,
-  `media_is_taken_only_from_googlevideo_over_https`). The bytes are `Lapsing`, a `Read + Seek` over
+  `media_is_taken_only_from_the_audio_hosts_over_https`). The bytes are `Lapsing`, a `Read + Seek` over
   `Ranged` that sends `yt-dlp`'s `http_headers` (an agent middleware; the reader's own `Range` and
-  `Accept-Encoding` are never overridden) and is handed to `Streamed::seeking`. **A googlevideo url
+  `Accept-Encoding` are never overridden; googlevideo serves the stream for yt-dlp's own headers, its
+  User-Agent included, so the media requests carry those where every other request stays `resonate`)
+  and is handed to `Streamed::seeking`; a `Located`'s `Debug` withholds the url and every header
+  (`what_was_located_prints_neither_its_url_nor_its_headers`). **A googlevideo url
   lapses**: a range answered 403 or 410 asks `Tool::located` once more and reads on at the same offset
   (`a_url_that_lapses_mid_song_is_asked_for_again_and_read_on_from_the_same_byte`); a second lapse
   within `ASKED_AGAIN_WITHIN_AT_MOST` (60 s) ends the stream as `Refused { op: Stream, status }`, inside
-  an `io::Error`, never a decode loop (`a_url_lapsing_twice_in_a_minute_ends_the_stream_as_refused`).
+  an `io::Error`, never a decode loop (`a_url_lapsing_twice_in_a_minute_ends_the_stream_as_refused`). Lapses are
+  recovered on the reopen, mid-read (`a_connection_that_dies_mid_read_resumes_on_a_fresh_url_from_the_same_byte`)
+  and in a short forward skip, which drops the reader and reopens at the target
+  (`a_short_skip_over_a_lapsed_url_asks_again_and_lands_on_the_right_byte`); a url asked for again that
+  names another container or length is refused, not read from
+  (`a_url_asked_for_again_that_names_another_file_ends_the_stream_as_refused`).
   The decode and seek of a queued song is proved in the binary
-  (`a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept`), the bytes, headers and re-asks
+  (`a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept`), with real AAC in
+  fragmented MP4 and Opus in WebM made by ffmpeg (`RESONATE_YTMUSIC_FFMPEG_TESTS`:
+  `a_youtube_music_aac_in_fragmented_mp4_streams_decodes_and_seeks_back`,
+  `a_youtube_music_opus_in_webm_streams_decodes_and_seeks_back`; the decoder cannot seek a fragmented
+  MP4 once it has read to the end, mid-song seeks work), the bytes, headers and re-asks
   in the crate (`a_song_is_streamed_from_the_url_yt_dlp_names_with_its_headers_and_seeks`,
   `an_opus_in_webm_song_streams_where_no_m4a_is_offered`). Playing is not keeping: a keep is still
   `download` (*What lands is the stream as served*), and each role is turned off on its own.

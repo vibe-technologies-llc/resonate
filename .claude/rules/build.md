@@ -405,8 +405,8 @@ three hours.
   null sink into), `RESONATE_CODEC_ENCODED_TESTS` (ffmpeg, `flac`, `metaflac`, `wavpack`, `mac`,
   `lame`), `RESONATE_ANALYSIS_REFERENCES_TESTS` (ffmpeg with libvorbis, `fpcalc`, `lame`; `faac`,
   `fdkaac`, `twolame` and ffmpeg's libopus stay optional), `RESONATE_DSP_RESTORATION_TESTS`,
-  `RESONATE_LIBRARY_FFMPEG_TESTS`, `RESONATE_VAULT_TESTS` and `RESONATE_ENGINE_FFMPEG_TESTS`
-  (ffmpeg, and `flac` for the vault), `RESONATE_CAST_MULTICAST_TESTS` (mDNS answered over multicast),
+  `RESONATE_LIBRARY_FFMPEG_TESTS`, `RESONATE_VAULT_TESTS`, `RESONATE_ENGINE_FFMPEG_TESTS` and
+  `RESONATE_YTMUSIC_FFMPEG_TESTS` (ffmpeg with libopus, and `flac` for the vault), `RESONATE_CAST_MULTICAST_TESTS` (mDNS answered over multicast),
   `RESONATE_SERVER_PAGES_TESTS` (`node`, for the served pages' script), `RESONATE_SERVER_FIREFOX_TESTS`
   (`firefox` on the path; a snap Firefox stays a skip) and `RESONATE_SERVER_SYSTEMD_TESTS` (a host
   running systemd, for the DEB maintainer scripts),

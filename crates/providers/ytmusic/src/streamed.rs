@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    fmt,
     io::{self, ErrorKind, Read, Seek, SeekFrom},
     sync::Arc,
     time::{Duration, Instant},
@@ -7,7 +8,8 @@ use std::{
 
 use resonate_core::SourceId;
 use resonate_fetch::{
-    Patience, Ranged, SKIPPED_RATHER_THAN_ASKED, Trusted, Unfetched, configured, downloading_agent,
+    MediaHosts, Patience, Ranged, SKIPPED_RATHER_THAN_ASKED, Trusted, Unfetched, configured,
+    downloading_agent,
 };
 use resonate_providers::{Error, ProviderOp, Result, Streamed, not_offered};
 use serde::Deserialize;
@@ -31,47 +33,12 @@ const HEADERS_THE_READER_SETS: [&str; 5] = [
     "host",
     "content-length",
 ];
+const PASSED_OVER_IN: usize = 8 * 1024;
+const WITHHELD: &str = "<withheld>";
 const THE_STREAM: ProviderOp = ProviderOp::Stream;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MediaHosts {
-    pub scheme: String,
-    pub domain: String,
-}
-
-impl MediaHosts {
-    pub fn youtube() -> Self {
-        Self {
-            scheme: MEDIA_SCHEME.to_owned(),
-            domain: MEDIA_DOMAIN.to_owned(),
-        }
-    }
-
-    pub fn holds(&self, url: &str) -> bool {
-        let Some((scheme, rest)) = url.split_once("://") else {
-            return false;
-        };
-
-        if !scheme.eq_ignore_ascii_case(&self.scheme) {
-            return false;
-        }
-
-        let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-
-        if authority.contains(['@', '[', '\\']) {
-            return false;
-        }
-
-        let host = authority
-            .rsplit_once(':')
-            .map_or(authority, |(host, _)| host)
-            .to_ascii_lowercase();
-        let domain = self.domain.to_ascii_lowercase();
-        host == domain
-            || host
-                .strip_suffix(&domain)
-                .is_some_and(|below| below.ends_with('.') && below.len() > 1)
-    }
+pub fn youtube_media() -> MediaHosts {
+    MediaHosts::new(MEDIA_SCHEME, MEDIA_DOMAIN)
 }
 
 #[derive(Deserialize)]
@@ -110,12 +77,26 @@ impl Listing {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Located {
     url: String,
     headers: Vec<(HeaderName, HeaderValue)>,
     length: Option<u64>,
     media_type: &'static str,
+}
+
+impl fmt::Debug for Located {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Located")
+            .field("url", &WITHHELD)
+            .field(
+                "headers",
+                &format_args!("{WITHHELD} x{}", self.headers.len()),
+            )
+            .field("length", &self.length)
+            .field("media_type", &self.media_type)
+            .finish()
+    }
 }
 
 fn media_type_of(ext: &str) -> Option<&'static str> {
@@ -201,6 +182,7 @@ pub(crate) struct Lapsing {
     agent: Agent,
     url: String,
     length: Option<u64>,
+    media_type: &'static str,
     at: u64,
     reading: Option<Ranged>,
     asked_again: Option<Instant>,
@@ -239,6 +221,7 @@ pub(crate) fn opened(
         agent,
         url,
         length,
+        media_type,
         at: 0,
         reading: Some(first),
         asked_again: None,
@@ -295,6 +278,17 @@ impl Lapsing {
                 op: THE_STREAM,
             });
         }
+
+        let another_file = located.media_type != self.media_type
+            || located
+                .length
+                .zip(self.length)
+                .is_some_and(|(asked, held)| asked != held);
+
+        if another_file {
+            tracing::warn!("a url asked for again names another file than the one being read");
+            return Err(self.refused(status));
+        }
         self.agent = media_agent(located.headers, self.trusted);
         self.url = located.url;
         self.reading = None;
@@ -336,20 +330,28 @@ impl Lapsing {
         Ok(read)
     }
 
-    fn passed_over(&mut self, bytes: u64) -> io::Result<bool> {
+    fn passed_over(&mut self, bytes: u64) -> bool {
         let Some(reading) = self.reading.as_mut() else {
-            return Ok(false);
+            return false;
         };
-        match io::copy(&mut reading.take(bytes), &mut io::sink()) {
-            Ok(passed) => {
-                self.at += passed;
-                Ok(passed == bytes)
-            }
-            Err(error) => {
-                self.reading = None;
-                Err(error)
+        let mut sink = [0; PASSED_OVER_IN];
+        let mut left = bytes;
+
+        while left > 0 {
+            let wanted = sink.len().min(usize::try_from(left).unwrap_or(usize::MAX));
+
+            match reading.read(&mut sink[..wanted]) {
+                Ok(0) | Err(_) => {
+                    self.reading = None;
+                    return false;
+                }
+                Ok(read) => {
+                    self.at += read as u64;
+                    left -= read as u64;
+                }
             }
         }
+        true
     }
 }
 
@@ -390,11 +392,36 @@ impl Seek for Lapsing {
         let within_reach = ahead.is_some_and(|ahead| ahead <= SKIPPED_RATHER_THAN_ASKED);
         let still_reading = self.length.is_none_or(|length| target <= length);
 
-        if within_reach && still_reading && self.passed_over(ahead.unwrap_or_default())? {
+        if within_reach && still_reading && self.passed_over(ahead.unwrap_or_default()) {
             return Ok(target);
         }
         self.reading = None;
         self.at = target;
         Ok(target)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_located_prints_neither_its_url_nor_its_headers() {
+        let located = Located {
+            url: "https://rr1.googlevideo.com/videoplayback?sig=hush".to_owned(),
+            headers: vec![(
+                HeaderName::from_static("cookie"),
+                HeaderValue::from_static("sesame"),
+            )],
+            length: Some(7),
+            media_type: "audio/mp4",
+        };
+        let printed = format!("{located:?}");
+
+        assert!(printed.contains("audio/mp4"));
+        assert!(!printed.contains("googlevideo"));
+        assert!(!printed.contains("hush"));
+        assert!(!printed.contains("sesame"));
+        assert!(!printed.contains("cookie"));
     }
 }
