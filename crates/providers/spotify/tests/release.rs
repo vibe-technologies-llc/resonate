@@ -194,3 +194,45 @@ fn a_zip_holding_soloist_exe_is_unpacked() {
     assert_eq!(program, into.join("soloist.exe"));
     assert_eq!(fs::read(&program).expect("a program"), b"MZ");
 }
+
+#[test]
+fn a_partial_left_by_an_earlier_fetch_is_never_spliced_onto_a_new_archive() {
+    let body = archive_holding(&[("soloist_release/soloist", b"#!/bin/sh\n")]);
+    let cdn = Cdn::serving(TARGET.archive(), body);
+    let into = scratch("stale");
+
+    fs::write(
+        into.join(format!("{}.partial", TARGET.archive())),
+        b"left by a build long gone",
+    )
+    .expect("a partial seeded");
+
+    let program = fetched(&agent(), &cdn.url, TARGET, &into).expect("a program fetched");
+
+    assert_eq!(fs::read(&program).expect("a program"), b"#!/bin/sh\n");
+    assert!(!into.join(format!("{}.partial", TARGET.archive())).exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_second_fetch_while_one_holds_the_archive_is_refused_and_touches_nothing() {
+    use std::io::Write;
+
+    let body = archive_holding(&[("soloist_release/soloist", b"#!/bin/sh\n")]);
+    let cdn = Cdn::serving(TARGET.archive(), body);
+    let into = scratch("busy");
+    let partial = into.join(format!("{}.partial", TARGET.archive()));
+
+    let held = resonate_core::writer::Held::taken_over(&partial).expect("a partial held");
+
+    let mut file = held.file();
+
+    file.write_all(b"halfway").expect("a partial written");
+
+    assert!(matches!(
+        fetched(&agent(), &cdn.url, TARGET, &into),
+        Err(Error::Busy { .. })
+    ));
+    assert_eq!(fs::read(&partial).expect("a partial"), b"halfway");
+    assert!(!into.join("soloist").exists());
+}
