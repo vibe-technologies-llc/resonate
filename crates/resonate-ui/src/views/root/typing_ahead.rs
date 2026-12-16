@@ -344,6 +344,7 @@ impl RootView {
         [
             &self.party.read(cx).chat,
             &self.services.read(cx).search,
+            &self.services.read(cx).list_name,
             &self.command_palette.read(cx).query,
             &self.typed.search,
             &self.zones.read(cx).name,

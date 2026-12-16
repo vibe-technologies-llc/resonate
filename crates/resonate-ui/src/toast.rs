@@ -373,6 +373,7 @@ pub(crate) fn drawn(
         Tone::Noted => (Icon::Info, theme::accent(), Urgency::Told),
     };
     let said = SharedString::from(said_with_its_count(&toast.notice, toast.times));
+    let opens_the_spotify_settings = matches!(toast.notice, Notice::SignInAgain(_));
     let lift = if lifted { ABOVE_ANOTHER_PILL } else { 0.0 };
     let resting = px(theme::transport_height() + theme::type_ahead_lift() + lift);
 
@@ -408,7 +409,12 @@ pub(crate) fn drawn(
                 .border_color(rgb(theme::soft_edge()))
                 .casting(kit::Cast::Slight)
                 .cursor_pointer()
-                .on_click(cx.listener(|_, _, _, cx| dismiss(cx)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if opens_the_spotify_settings {
+                        this.open_the_spotify_settings(cx);
+                    }
+                    dismiss(cx);
+                }))
                 .child(icons::icon(icon, theme::row_control_icon(), ink))
                 .child(
                     div()
@@ -419,6 +425,15 @@ pub(crate) fn drawn(
                 )
                 .when_some(toast.offered, |pill, offered| {
                     pill.child(offer_drawn(offered, cx))
+                })
+                .when(opens_the_spotify_settings, |pill| {
+                    pill.child(
+                        div()
+                            .flex_none()
+                            .text_size(px(theme::text_sm()))
+                            .text_color(rgb(theme::accent()))
+                            .child(words::served::sign_in_again_action()),
+                    )
                 }),
         );
 

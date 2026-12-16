@@ -19,3 +19,6 @@ unreadable-on-the-network-advice = Its folders may have changed since it was fou
 unwelcome-after = the server turned the account away
 unreached-after = the server could not be reached
 unreadable-after = the server did not answer in a way that could be read
+sign-in-again = Spotify needs you to sign in again
+sign-in-again-advice = Sign in to Spotify again in Settings, under Online.
+sign-in-again-after = Spotify needs you to sign in again
