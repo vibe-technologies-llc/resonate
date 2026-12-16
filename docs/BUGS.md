@@ -40,6 +40,15 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.20.1] A *Load*, *Insert* or *Clear* of the queue still reaches the hidden zone while Spotify
   is shown, and a *Load* that autoplays starts that zone, which the watcher then answers by pausing
   Spotify
+- [S · 0.20.1] Spotify started from another app never pauses a zone: the watcher pauses Spotify for a
+  zone that begins, but nothing watches Soloist's mirror for Spotify beginning to sound on its own, so
+  only a play pressed in Resonate's window pauses the zones
+- [S · 0.20.1] A zone holding its device is never released when its pause returned early: `Release`
+  retires the output of a paused zone only, so a zone that was not yet paused when it arrived keeps its
+  bit-perfect device until the listener pauses it and Spotify plays over it
+- [S · 0.20.1] A desktop Play/Pause media key while Spotify is shown reaches the hidden zone's MPRIS
+  player and starts it, and the watcher then pauses Spotify, so the key switches the source instead of
+  pausing Spotify
 - [M · blocked: symphonia] A song of fragmented MP4 (YouTube Music's AAC) cannot be sought once its
   decoder has read to the end: isomp4 answers "no atom pending read"; a seek in mid-song works, and a
   seek back after the end does not
