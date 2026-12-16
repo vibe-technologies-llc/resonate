@@ -4,6 +4,9 @@ use resonate_library::LookupOp;
 use resonate_online::{Client, Error, SpotifyAccount};
 use resonate_providers::{Bearer, Bearing, Granted, Unbearing};
 
+const REFUSED_THE_GRANT: u16 = 400;
+const REFUSED_THE_TOKEN: u16 = 401;
+
 pub struct SpotifyBearer(Arc<SpotifyAccount>, Arc<Client>);
 
 impl SpotifyBearer {
@@ -39,6 +42,7 @@ fn unbearing_of(error: &Error) -> Unbearing {
     match error {
         Error::Refused {
             op: LookupOp::SpotifyAccount,
+            status: REFUSED_THE_GRANT | REFUSED_THE_TOKEN,
             ..
         } => Unbearing::Lapsed,
         _ => Unbearing::Unreached,
@@ -79,7 +83,14 @@ mod tests {
             status: 403,
         };
 
+        let rate_limited = Error::Refused {
+            host: Host::SpotifyAccounts,
+            op: LookupOp::SpotifyAccount,
+            status: 429,
+        };
+
         assert_eq!(unbearing_of(&refused), Unbearing::Lapsed);
+        assert_eq!(unbearing_of(&rate_limited), Unbearing::Unreached);
         assert_eq!(unbearing_of(&unreached), Unbearing::Unreached);
         assert_eq!(unbearing_of(&another_refusal), Unbearing::Unreached);
 

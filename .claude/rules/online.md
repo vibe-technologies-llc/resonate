@@ -405,6 +405,9 @@ nothing asked** (`no_account_asks_nothing_of_the_api_and_a_pasted_link_keeps_its
   logged (`a_refused_refresh_is_a_lapsed_bearer_and_no_client_is_none`); `Bearer::refused` is
   `SpotifyAccount::lapse`, which drops the access token only while it is the one refused, so a
   token renewed meanwhile is kept (`a_lapse_of_a_token_already_replaced_leaves_the_new_one`).
+  An answer that never names `scope` leaves the scopes empty, which means granted nothing, not unknown: reads never check scopes, so browsing works and a write says to sign in again
+  (`a_refresh_that_names_no_scope_still_hands_out_its_token_with_nothing_granted`). Only a `400` or
+  `401` of the token endpoint is `Lapsed`; a `429` or any other refusal is `Unreached`.
   `online::spotify_bearer` is `None` with no client ID. An account signed in before the scopes
   widened holds a refresh token granting the old three: its `Granted` lacks the new ones, and each
   caller says *sign in again* rather than meeting a bare 403.

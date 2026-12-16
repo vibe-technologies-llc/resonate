@@ -302,17 +302,7 @@ impl SpotifyAccount {
     }
 
     pub fn bearing(&self, client: &Client) -> Result<Option<(String, String)>> {
-        let Some(token) = self.access(client)? else {
-            return Ok(None);
-        };
-        let granted = self
-            .session
-            .lock()
-            .as_ref()
-            .map(|session| session.granted.clone())
-            .unwrap_or_default();
-
-        Ok(Some((token, granted)))
+        self.access_granted(client)
     }
 
     pub fn lapse(&self, token: &str) {
@@ -327,6 +317,10 @@ impl SpotifyAccount {
     }
 
     fn access(&self, client: &Client) -> Result<Option<String>> {
+        Ok(self.access_granted(client)?.map(|(token, _)| token))
+    }
+
+    fn access_granted(&self, client: &Client) -> Result<Option<(String, String)>> {
         let mut session = self.session.lock();
         let Some(grant) = self.grants.grant() else {
             *session = None;
@@ -351,7 +345,7 @@ impl SpotifyAccount {
             .as_ref()
             .filter(|access| access.until > Instant::now())
         {
-            return Ok(Some(access.token.clone()));
+            return Ok(Some((access.token.clone(), held.granted.clone())));
         }
         if client.is_held_by_the_meter(Host::SpotifyApi) {
             return Err(Error::Metered {
@@ -385,7 +379,7 @@ impl SpotifyAccount {
 
         held.access = Some(access);
 
-        Ok(Some(token))
+        Ok(Some((token, held.granted.clone())))
     }
 }
 
@@ -1687,6 +1681,22 @@ mod tests {
         assert_eq!(
             account.bearing(&plain_client()).expect("a bearing"),
             Some(("held".to_owned(), "user-library-read".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_refresh_that_names_no_scope_still_hands_out_its_token_with_nothing_granted() {
+        let fake = serving(Box::new(|_| {
+            (
+                200,
+                r#"{"access_token":"held","expires_in":3600}"#.to_owned(),
+            )
+        }));
+        let account = SpotifyAccount::at(Given::signed_in(), fake.endpoints.clone());
+
+        assert_eq!(
+            account.bearing(&plain_client()).expect("a bearing"),
+            Some(("held".to_owned(), String::new()))
         );
     }
 
