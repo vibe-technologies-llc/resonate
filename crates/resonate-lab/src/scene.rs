@@ -336,6 +336,7 @@ mod tests {
 
             assert_eq!(files.len(), scene.song_count(), "{name}");
             assert_eq!(keys.len(), scene.song_count(), "{name}");
+
             for placed in scene.songs() {
                 for piece in [
                     placed.album.artist.as_str(),
@@ -356,14 +357,17 @@ mod tests {
 
             if let Some(queue) = &scene.queue {
                 assert!(queue.row < queue.rows.len(), "{name}");
+
                 for row in &queue.rows {
                     assert!(scene.placed(*row).is_some(), "{name}");
                 }
             }
+
             if let Some(party) = &scene.party {
                 assert!(scene.placed(party.song).is_some(), "{name}");
                 assert_eq!(party.people.iter().filter(|person| person.me).count(), 1);
                 assert!(party.host().is_some_and(|host| !host.me));
+
                 for line in &party.chat {
                     assert!(line.from < party.people.len(), "{name}");
                 }
@@ -383,17 +387,21 @@ mod tests {
                     !playlist.name.is_empty() && !playlist.songs.is_empty(),
                     "{name}"
                 );
+
                 for song in &playlist.songs {
                     assert!(scene.placed(*song).is_some(), "{name}");
                 }
             }
+
             for listen in &scene.listens {
                 assert!(scene.placed(listen.song).is_some(), "{name}");
                 assert!(!listen.before.is_zero(), "{name}");
             }
+
             for bookmark in &scene.bookmarks {
                 assert!(within(bookmark.at), "{name}");
             }
+
             if let Some(passage) = scene.looped {
                 assert!(within(passage.from), "{name}");
                 assert!(

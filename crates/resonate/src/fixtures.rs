@@ -105,6 +105,7 @@ fn wave_holding(mut file: Vec<u8>, data: Vec<u8>) -> Vec<u8> {
         body.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         body.extend_from_slice(payload);
     }
+
     file.extend_from_slice(b"RIFF");
     file.extend_from_slice(&(body.len() as u32).to_le_bytes());
     file.extend_from_slice(&body);

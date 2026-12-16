@@ -410,6 +410,7 @@ impl Previewed {
         if held < self.asked || drawn_to + LOOK_AHEAD < held {
             return None;
         }
+
         self.asked = self.asked.saturating_add(PREVIEWED_AT_MOST);
 
         Some((self.query.clone(), self.asked))
@@ -1244,9 +1245,11 @@ fn keep_refused(error: &resonate_library::Error) -> Notice {
         resonate_library::Error::NoDeliveryFolder => {
             Notice::Trouble(words::models::no_music_folder().to_owned())
         }
+
         resonate_library::Error::KeptWithNoTitle => {
             Notice::Trouble(words::models::no_title_to_keep().to_owned())
         }
+
         error => toast::could_not(words::models::keep_the_song(), error),
     }
 }

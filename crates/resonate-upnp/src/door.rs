@@ -127,6 +127,7 @@ impl Answering {
         {
             return None;
         }
+
         held.taken += 1;
         *held.by_peer.entry(peer).or_insert(0) += 1;
         Some(Self {
@@ -141,8 +142,10 @@ impl Drop for Answering {
         let mut held = self.slots.lock();
 
         held.taken = held.taken.saturating_sub(1);
+
         if let Entry::Occupied(mut holding) = held.by_peer.entry(self.peer) {
             *holding.get_mut() = holding.get().saturating_sub(1);
+
             if *holding.get() == 0 {
                 holding.remove();
             }
@@ -189,12 +192,14 @@ impl Pending {
                     Judged::Taken(task) => Next::Taken(task),
                 };
             }
+
             if self.held.len() > HEAD_BYTES_AT_MOST {
                 return Next::Dropped;
             }
             match http::read_more(&mut self.stream, &mut self.held) {
                 Ok(0) => return Next::Dropped,
                 Ok(_) => {}
+
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                     return if self.waits_another(head_ends_within).is_zero() {
                         Next::Dropped
@@ -202,6 +207,7 @@ impl Pending {
                         Next::Waiting
                     };
                 }
+
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(_) => return Next::Dropped,
             }
@@ -252,6 +258,7 @@ impl Heads {
 
         let arrived_at = match stream.local_addr() {
             Ok(arrived_at) => arrived_at,
+
             Err(error) => {
                 tracing::debug!(%error, "a connection named no address it arrived at");
                 return None;
@@ -262,6 +269,7 @@ impl Heads {
             tracing::debug!(%error, "a connection could not be read");
             return None;
         }
+
         self.next = self.next.wrapping_add(1).max(FIRST_HEAD);
         self.waiting
             .insert(source, Pending::new(stream, peer, arrived_at));
@@ -323,18 +331,22 @@ fn admitted<D: Door>(
             {
                 sources.extend(heads.admit(registry, stream, peer.ip()));
             }
+
             Ok(_) => {}
+
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 return Admission {
                     sources,
                     starved: false,
                 };
             }
+
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => match accepted_after(&error) {
                 Accepted::Skipped => {
                     tracing::debug!(%error, "a connection ended before it was accepted");
                 }
+
                 Accepted::Starved => {
                     tracing::warn!(%error, "a server could not accept a connection, so it tries again shortly");
                     return Admission {
@@ -364,6 +376,7 @@ fn accept<D: Door>(mut poll: Poll, listener: &TcpListener, held: &Weak<D>, limit
         match poll.poll(&mut events, timeout) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+
             Err(error) => {
                 tracing::warn!(%error, "a server stopped waiting on connections");
                 return;
@@ -386,6 +399,7 @@ fn accept<D: Door>(mut poll: Poll, listener: &TcpListener, held: &Weak<D>, limit
                 source => ready.push(source),
             }
         }
+
         if accepting {
             let admission = admitted(
                 listener,
@@ -400,6 +414,7 @@ fn accept<D: Door>(mut poll: Poll, listener: &TcpListener, held: &Weak<D>, limit
                 .then(|| Instant::now() + ACCEPT_RETRIED_AFTER);
             ready.extend(admission.sources);
         }
+
         ready.extend(heads.expired(limits.head_ends_within));
         ready.sort_unstable();
         ready.dedup();
@@ -412,10 +427,13 @@ fn accept<D: Door>(mut poll: Poll, listener: &TcpListener, held: &Weak<D>, limit
                 Next::Waiting => {
                     heads.waiting.insert(source, asking);
                 }
+
                 Next::Dropped => asking.let_go(poll.registry()),
+
                 Next::Refused(refusal) => {
                     handed(asking, &poll, |stream, _| refuse(stream, refusal))
                 }
+
                 Next::Taken(task) => {
                     let peer = asking.peer;
 
@@ -443,6 +461,7 @@ pub(crate) fn refuse(mut stream: net::TcpStream, refusal: &[u8]) {
         .set_nonblocking(false)
         .and_then(|()| stream.set_write_timeout(Some(REFUSAL_WRITTEN_WITHIN)))
         .and_then(|()| stream.write_all(refusal));
+
     if let Err(error) = written {
         tracing::debug!(%error, "a refusal could not be written");
     }
@@ -461,10 +480,12 @@ fn begin_answer<D: Door>(stream: net::TcpStream, task: D::Task, held: Vec<u8>, s
                     let _ = kept.shutdown(Shutdown::Both);
                     answered
                 });
+
             if let Err(error) = answered {
                 tracing::debug!(%error, "an answer ended");
             }
         });
+
     if let Err(error) = spawned {
         tracing::warn!(%error, "a request could not be answered");
     }
@@ -508,6 +529,7 @@ mod tests {
         for kind in skipped {
             assert_eq!(accepted_after(&io::Error::from(kind)), Accepted::Skipped);
         }
+
         for kind in starved {
             assert_eq!(accepted_after(&io::Error::from(kind)), Accepted::Starved);
         }

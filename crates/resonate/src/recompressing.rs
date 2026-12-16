@@ -58,6 +58,7 @@ pub(crate) fn recompress(library: &Library, asked: Recompressing<'_>) -> Result<
         finished(PassKind::Recompress, summary.cancelled)?;
         return none_failed(PassKind::Recompress, summary.stats.failed);
     }
+
     if asked.all {
         let listed: Vec<Listed> = library
             .recompress_candidates()?
@@ -88,6 +89,7 @@ pub(crate) fn recompress(library: &Library, asked: Recompressing<'_>) -> Result<
             ),
         }
     }
+
     if !asked.apply {
         let listed: Vec<Listed> = held
             .into_iter()
@@ -121,6 +123,7 @@ pub(crate) fn recompress(library: &Library, asked: Recompressing<'_>) -> Result<
                 saved.heard(outcome);
                 said!("{}", said_of(file, outcome));
             }
+
             Err(error) => {
                 saved.failed += 1;
                 said!(
@@ -134,6 +137,7 @@ pub(crate) fn recompress(library: &Library, asked: Recompressing<'_>) -> Result<
             }
         }
     }
+
     said!("{}", saved.said());
     finished(PassKind::Recompress, halt.load(Ordering::Relaxed))?;
     none_failed(PassKind::Recompress, saved.failed)
@@ -157,6 +161,7 @@ pub(crate) fn storage(library: &Library, limit: usize) -> Result<()> {
             under_its_root(&file.path, &roots),
         ]);
     }
+
     said_on!("{}", table.render());
     Ok(())
 }
@@ -194,6 +199,7 @@ fn told_of(summary: &RecompressSummary, roots: &[PathBuf]) -> String {
         told.push_str(&said_of(under_its_root(&file.path, roots), file.outcome));
         told.push('\n');
     }
+
     told.push_str(
         &words::recompress::Saved {
             count: summary.stats.smaller,
@@ -202,6 +208,7 @@ fn told_of(summary: &RecompressSummary, roots: &[PathBuf]) -> String {
         .said(),
     );
     told.push('\n');
+
     if summary.cancelled {
         told.push_str(words::main::cancelled());
         told.push('\n');
@@ -237,9 +244,11 @@ fn kept_because(kept: KeptOriginal) -> String {
         KeptOriginal::OutsideTheLibrary => words::recompress::why_outside_the_library(),
         KeptOriginal::HeadUnread(_) => words::recompress::why_head_unread(),
         KeptOriginal::BeyondTheEncoder(shape) => return beyond_the_encoder(shape),
+
         KeptOriginal::TiedToTheSamples(block) => {
             return words::recompress::why_tied_to_the_samples(block_named(block));
         }
+
         KeptOriginal::DisagreesWithItsDigest => words::recompress::why_disagrees_with_its_digest(),
         KeptOriginal::WiderThanItsDepth => words::recompress::why_wider_than_its_depth(),
         KeptOriginal::TurnsPartway => words::recompress::why_turns_partway(),

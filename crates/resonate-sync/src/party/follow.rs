@@ -105,6 +105,7 @@ impl Follow {
         if self.finding == Some(row) {
             self.finding = None;
         }
+
         if !held {
             self.out_for = Some((row, SittingOut::NotHeld));
         }
@@ -134,6 +135,7 @@ impl Follow {
 
     fn stood(&mut self, standing: Standing, doing: Doing) -> Doing {
         self.standing = Some(standing);
+
         if doing == Doing::Pause {
             self.meant_to_play = false;
         }
@@ -160,19 +162,23 @@ impl Follow {
     pub fn step(&mut self, seen: &Seen<'_>) -> Doing {
         if self.meant_to_play && seen.mine == Mine::Paused {
             self.pauses_seen = self.pauses_seen.saturating_add(1);
+
             if self.pauses_seen < PAUSES_SEEN_BEFORE_SITTING_OUT {
                 return Doing::Nothing;
             }
+
             self.pauses_seen = 0;
             self.asked_out = true;
             self.meant_to_play = false;
         } else {
             self.pauses_seen = 0;
         }
+
         if self.asked_out {
             if seen.mine != Mine::Playing {
                 return self.stood(Standing::SittingOut(SittingOut::AskedTo), Doing::Nothing);
             }
+
             self.asked_out = false;
             self.over = SAMPLES_BEFORE_A_NUDGE;
             self.last_moved_at = None;
@@ -204,6 +210,7 @@ impl Follow {
                 self.finding = Some(row);
                 return self.stood(Standing::Finding, Doing::Find { row });
             }
+
             if row == host_row {
                 let doing = if seen.mine == Mine::Playing {
                     Doing::Pause
@@ -213,6 +220,7 @@ impl Follow {
 
                 return self.stood(Standing::SittingOut(why), doing);
             }
+
             self.out_for = None;
         }
 
@@ -220,12 +228,15 @@ impl Follow {
             if self.handing_on(seen, host_row) {
                 return self.stood(Standing::InStep, Doing::Nothing);
             }
+
             if self.finding == Some(host_row) {
                 return self.stood(Standing::Finding, Doing::Nothing);
             }
+
             self.finding = Some(host_row);
             return self.stood(Standing::Finding, Doing::Find { row: host_row });
         }
+
         self.handing_on_since = None;
 
         if !seen.host_playing {
@@ -237,6 +248,7 @@ impl Follow {
 
             return self.stood(Standing::HostPaused, doing);
         }
+
         if seen.mine != Mine::Playing {
             self.meant_to_play = true;
             self.over = SAMPLES_BEFORE_A_NUDGE;
@@ -262,6 +274,7 @@ impl Follow {
         }
 
         self.over = self.over.saturating_add(1);
+
         if self.over < SAMPLES_BEFORE_A_NUDGE {
             return Doing::Nothing;
         }
@@ -274,6 +287,7 @@ impl Follow {
         {
             return Doing::Nothing;
         }
+
         if seen.coarse && self.aligned_row == Some(host_row) {
             return Doing::Nothing;
         }
@@ -451,6 +465,7 @@ mod tests {
         );
 
         at += 200 * MS;
+
         for _ in 0..SAMPLES_BEFORE_A_NUDGE - 1 {
             assert_eq!(follow.step(&off(at)), Doing::Nothing);
 
@@ -460,6 +475,7 @@ mod tests {
         assert_eq!(follow.step(&off(at)), Doing::Nudge);
 
         at += 200 * MS;
+
         for _ in 0..SAMPLES_BEFORE_A_NUDGE * 2 {
             assert_eq!(follow.step(&off(at)), Doing::Nothing);
 
@@ -498,6 +514,7 @@ mod tests {
         follow.loaded(1, true, 0);
 
         let mut at = 6 * SECOND;
+
         for _ in 0..SAMPLES_BEFORE_A_NUDGE * 4 {
             let doing = follow.step(&Seen {
                 coarse: true,

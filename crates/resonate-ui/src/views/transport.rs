@@ -503,6 +503,7 @@ impl RootView {
                     this.open_a_menu(menu, cx);
                     return;
                 }
+
                 this.send(Command::SetShuffle(!shuffle), cx);
             },
             cx,
@@ -1033,10 +1034,12 @@ impl RootView {
         match (playing.codec, quality) {
             (Some(codec), quality) => {
                 path = path.child(kit::codec_badge(codec));
+
                 if let Some(quality) = quality.filter(|_| kept.quality) {
                     path = path.child(signal_quality(quality));
                 }
             }
+
             (None, Some(quality)) => path = path.child(signal_quality(quality)),
             (None, None) => {}
         }
@@ -1163,6 +1166,7 @@ impl RootView {
             let playing = self.playing(&state, digest.as_deref(), cx);
             titled_by(&playing.title, &playing.artist)
         };
+
         if self.titled.as_ref() != Some(&title) {
             window.set_window_title(&title);
             self.titled = Some(title);
@@ -1452,6 +1456,7 @@ impl RootView {
             Some(duration) if showing_left => {
                 format!("{MINUS}{}", format::left(position, duration, rate))
             }
+
             Some(duration) => format::clock(duration, rate),
             None => "–:––".to_owned(),
         };
@@ -1682,6 +1687,7 @@ fn shuffle_menu(at: Point<Pixels>, shuffle: bool, smart: SmartShuffle) -> Menu {
     );
 
     menu = menu.apart();
+
     for style in ShuffleStyle::ALL {
         menu = menu.chooses(
             shuffled_as(style),
@@ -1814,6 +1820,7 @@ pub(crate) fn speed_menu(at: Point<Pixels>, chosen: PlaybackSpeed) -> Menu {
         .apart()
         .slides_the_speed(words::transport::custom_speed())
         .apart();
+
     for pitch in SpeedPitch::ALL {
         menu = menu.chooses(pitched(pitch), chosen.pitch == pitch, move |this, _, cx| {
             this.set_speed_pitch(pitch, cx);
@@ -1833,6 +1840,7 @@ fn speed_says(speed: SpeedState) -> SharedString {
     if speed.held {
         return SharedString::new_static(words::transport::speed_held());
     }
+
     if speed.chosen.speed.is_normal() {
         return SharedString::new_static(words::transport::speed_normal());
     }
@@ -1846,6 +1854,7 @@ fn sleep_reading(asleep: Asleep) -> SharedString {
         Until::After(_) => {
             SharedString::from(format::counting_down(asleep.left.unwrap_or_default()))
         }
+
         Until::EndOfTrack => SharedString::new_static(words::transport::end_of_track_reading()),
         Until::EndOfQueue => SharedString::new_static(words::transport::end_of_queue_reading()),
     }
@@ -1880,9 +1889,11 @@ fn shuffling(shuffle: bool) -> String {
 fn repeating(repeat: RepeatMode) -> String {
     match repeat {
         RepeatMode::Off => words::transport::repeat_is_off(keymap::hinted(KeyAction::Repeat)),
+
         RepeatMode::Queue => {
             words::transport::repeating_the_queue(keymap::hinted(KeyAction::Repeat))
         }
+
         RepeatMode::Track => {
             words::transport::repeating_the_track(keymap::hinted(KeyAction::Repeat))
         }

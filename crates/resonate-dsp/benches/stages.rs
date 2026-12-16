@@ -100,11 +100,13 @@ impl Bench {
                 held = false;
                 continue;
             };
+
             if share > ceiling {
                 println!("{name} costs {share:.3} % of a core, over its ceiling of {ceiling:.3} %");
                 held = false;
             }
         }
+
         if self.wanted.is_empty() {
             for (_, name) in &ceilings {
                 if !measured.iter().any(|(measured, _)| measured == name) {
@@ -457,6 +459,7 @@ fn main() {
         bench.first_construction(&format!("design very high {named} phase"), || {
             black_box(Resampler::new(black_box(config)).expect("a benchmarked configuration"));
         });
+
         for (from, to) in [
             (SampleRate::HZ_44100, SampleRate::HZ_48000),
             (SampleRate::HZ_96000, SampleRate::HZ_48000),
@@ -597,6 +600,7 @@ fn main() {
             },
         );
     }
+
     bench.stage(
         "restore a lossy source",
         stereo(SampleRate::HZ_44100),
@@ -634,6 +638,7 @@ fn main() {
         stereo(SampleRate::HZ_192000),
         || dither(NoiseShaping::Threshold),
     );
+
     for designed_at in [SampleRate::HZ_44100, SampleRate::HZ_192000] {
         let name = format!("prepare threshold dither at {}", kilohertz(designed_at));
 
@@ -648,6 +653,7 @@ fn main() {
             black_box(stage);
         });
     }
+
     bench.stage("gain at half volume", stereo(rate), || {
         Box::new(GainStage::new(half_volume()))
     });

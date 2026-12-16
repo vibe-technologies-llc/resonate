@@ -331,6 +331,7 @@ fn workspace_dependents(
         "--format",
         "{p}",
     ]);
+
     for package in touched {
         command.args(["--invert", package]);
     }

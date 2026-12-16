@@ -371,6 +371,7 @@ fn no_release_recipe_builds_a_debug_package() {
             "{spec} would attach a debuginfo and a debugsource RPM to the release"
         );
     }
+
     for recipe in [
         "PKGBUILD",
         "release/PKGBUILD",
@@ -436,6 +437,7 @@ fn every_server_package_installs_the_unit_and_its_environment() {
 
     for recipe in SERVER_RECIPES {
         let text = packaging(recipe);
+
         for file in SERVER_FILES {
             assert!(text.contains(file), "{recipe} does not install {file}");
         }

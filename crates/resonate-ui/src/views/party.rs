@@ -69,6 +69,7 @@ fn line_said_by(line: &PartyLineSeen) -> SharedString {
     if line.me {
         return SharedString::new_static(words::party::you());
     }
+
     if line.name.is_empty() {
         return SharedString::new_static(words::party::a_nameless_person());
     }
@@ -224,6 +225,7 @@ fn person_said(person: &SharedPerson) -> SharedString {
     if person.me {
         return SharedString::new_static(words::party::you());
     }
+
     if person.name.is_empty() {
         return SharedString::new_static(words::party::a_nameless_person());
     }
@@ -236,6 +238,7 @@ fn standing_shade(standing: PartyStanding) -> u32 {
         PartyStanding::InStep => theme::done(),
         PartyStanding::Finding => theme::accent(),
         PartyStanding::NotHeld | PartyStanding::CannotStartMidSong => theme::dithered(),
+
         PartyStanding::WaitingForTheHost | PartyStanding::SatOut | PartyStanding::HostPaused => {
             theme::faint()
         }
@@ -388,9 +391,11 @@ impl PartyPane {
         if typed.is_empty() {
             return;
         }
+
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.say_in_party(&typed);
         }
+
         self.chat.update(cx, |field, cx| field.clear(cx));
         cx.notify();
     }
@@ -399,6 +404,7 @@ impl PartyPane {
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.react_in_party(reaction);
         }
+
         cx.notify();
     }
 
@@ -410,9 +416,11 @@ impl PartyPane {
         }
 
         self.handing_armed = None;
+
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.hand_over(person);
         }
+
         cx.notify();
     }
 }
@@ -996,6 +1004,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 cx.notify();
             });
             let _ = told;
@@ -1017,6 +1026,7 @@ impl RootView {
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.turn_out(person);
         }
+
         cx.notify();
     }
 
@@ -1035,6 +1045,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 cx.notify();
             });
             let _ = told;
@@ -1046,6 +1057,7 @@ impl RootView {
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.dismiss_request(request);
         }
+
         cx.notify();
     }
 }
@@ -1066,6 +1078,7 @@ mod tests {
     #[test]
     fn being_at_the_party_says_nothing_and_anything_else_says_why() {
         assert_eq!(reach_said(PartyReached::Here), None);
+
         for reach in [
             PartyReached::Connecting,
             PartyReached::Reconnecting,

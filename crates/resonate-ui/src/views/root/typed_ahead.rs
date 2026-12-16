@@ -80,6 +80,7 @@ impl TypedAhead {
         if !self.ahead.cleared() {
             return false;
         }
+
         self.stops = Task::ready(());
         true
     }

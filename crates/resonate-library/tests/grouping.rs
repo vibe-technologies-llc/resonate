@@ -99,6 +99,7 @@ fn an_artist_is_listed_under_the_name_its_files_sort_it_by() -> Result<()> {
             .text(ALBUM, "Dispersal")
             .build(),
     );
+
     for (file, artist) in [
         ("acme.wav", "ACME"),
         ("brambles.wav", "Brambles"),

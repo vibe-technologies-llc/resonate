@@ -242,6 +242,7 @@ fn failure(provider: &SourceId, op: ProviderOp, error: UpnpError) -> Error {
             op,
             source: io::Error::other(error),
         },
+
         error => {
             tracing::debug!(%error, "a media server's answer could not be read");
             Error::Unreadable { provider, op }
@@ -333,6 +334,7 @@ impl PlaysInPlace for Dlna {
                     ));
                     found.songs.extend(Self::songs_in(&udn, listing));
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, server = server.name(), "a media server did not answer a search");
                 }
@@ -378,6 +380,7 @@ impl PlaysInPlace for Dlna {
     fn cover_of(&self, named: &Named) -> Result<Id> {
         let id = match named {
             Named::Song(id) | Named::Album(id) => id,
+
             Named::Artist(_) | Named::Mix(_) => {
                 return Err(not_offered(&self.source, ProviderOp::Cover));
             }
@@ -401,11 +404,13 @@ impl PlaysInPlace for Dlna {
     fn songs_of(&self, named: &Named) -> Result<Vec<Song>> {
         match named {
             Named::Song(id) => Ok(vec![Song::only(id.clone())]),
+
             Named::Album(id) => {
                 let object = self.object(id, ProviderOp::Browse)?;
                 let held = self.children(&object)?;
                 Ok(Self::songs_in(&object.server, held))
             }
+
             Named::Artist(_) | Named::Mix(_) => Err(not_offered(&self.source, ProviderOp::Browse)),
         }
     }

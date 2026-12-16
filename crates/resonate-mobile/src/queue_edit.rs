@@ -337,6 +337,7 @@ mod tests {
         if let Some(last) = differing.last_mut() {
             *last ^= 1;
         }
+
         fs::write(harness.folder.join("d.wav"), differing).expect("a song differing by a byte");
 
         let found = harness
@@ -366,6 +367,7 @@ mod tests {
             if let Some(last) = differing.last_mut() {
                 *last ^= flipped;
             }
+
             fs::write(harness.folder.join(format!("{name}.wav")), differing)
                 .expect("a song differing by a byte");
         }
@@ -391,6 +393,7 @@ mod tests {
         if let Some(last) = differing.last_mut() {
             *last ^= 1;
         }
+
         fs::write(harness.folder.join("d.wav"), differing).expect("a song differing by a byte");
 
         let alias = harness
@@ -803,6 +806,7 @@ mod tests {
         let harness = Harness::new();
 
         harness.resumed("abcd", 2, 400);
+
         for name in ["b", "d"] {
             fs::remove_file(harness.folder.join(format!("{name}.wav"))).expect("a deletion");
         }
@@ -823,6 +827,7 @@ mod tests {
         let harness = Harness::new();
 
         harness.resumed("abcd", 2, 400);
+
         for name in ["b", "d"] {
             fs::remove_file(harness.folder.join(format!("{name}.wav"))).expect("a deletion");
         }
@@ -970,6 +975,7 @@ mod tests {
         let harness = Harness::new();
 
         harness.resumed("ab", 0, 0);
+
         if let Some(zones) = harness.player.playing.take() {
             crate::zoning::shut_down(zones).expect("a shutdown");
         }

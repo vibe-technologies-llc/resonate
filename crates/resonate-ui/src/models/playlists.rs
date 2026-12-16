@@ -41,6 +41,7 @@ impl LibraryModel {
         if self.shelf.opened == opened {
             return;
         }
+
         self.shelf.opened = opened;
         self.shelf.held = None;
         self.shelf.entries = Arc::default();
@@ -120,6 +121,7 @@ impl LibraryModel {
             self.shelf.held = None;
             self.shelf.entries = Arc::default();
         }
+
         self.edit(
             Change::Playlist,
             move |library| {
@@ -291,6 +293,7 @@ impl LibraryModel {
         if files.is_empty() {
             return;
         }
+
         self.edit(
             Change::Playlist,
             move |library| {

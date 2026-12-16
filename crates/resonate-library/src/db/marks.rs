@@ -118,6 +118,7 @@ fn copies_lasting(
             });
         }
     }
+
     copies.sort_by_key(|copy| (!copy.shown, copy.track));
     Ok(copies)
 }

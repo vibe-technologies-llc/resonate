@@ -67,6 +67,7 @@ impl Tuning {
                 Term::Key { key, .. } | Term::KeyBeside { key, .. } => {
                     tuning.key.get_or_insert(key);
                 }
+
                 Term::TempoBeside { bpm }
                 | Term::Tempo {
                     compare: Compare::Exactly,
@@ -74,6 +75,7 @@ impl Tuning {
                 } => {
                     tuning.bpm.get_or_insert(bpm);
                 }
+
                 _ => {}
             }
         }

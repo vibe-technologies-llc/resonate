@@ -42,6 +42,7 @@ impl Silence {
         if !self.would_write(frame) {
             return;
         }
+
         if let Self::Marked {
             word, alternate, ..
         } = self
@@ -72,6 +73,7 @@ impl Silence {
             for (slot, byte) in frame.iter_mut().zip(marked.iter().cycle()) {
                 *slot = *byte;
             }
+
             std::mem::swap(word, alternate);
             written = written.saturating_add(stride);
         }

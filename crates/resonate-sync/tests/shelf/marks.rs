@@ -100,6 +100,7 @@ impl Shelf {
         if let Some(mark) = inside.marks.iter_mut().find(|mark| mark.id == id) {
             mark.name = name.map(str::to_owned);
         }
+
         drop(inside);
         self.moved();
     }

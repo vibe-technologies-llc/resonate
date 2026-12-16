@@ -271,6 +271,7 @@ fn credited(
     if inserted == 0 {
         return Ok(Landed::HeldAlready);
     }
+
     transaction
         .execute(COUNTED, params![track, at])
         .map_err(|source| Error::store(StoreOp::Update, source))?;

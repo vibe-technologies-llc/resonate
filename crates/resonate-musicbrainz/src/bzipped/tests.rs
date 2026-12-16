@@ -91,6 +91,7 @@ fn text(len: usize, seeded: &mut Seeded) -> Vec<u8> {
     while text.len() < len {
         text.extend_from_slice(WORDS[seeded.below(WORDS.len())]);
     }
+
     text.truncate(len);
     text
 }
@@ -108,6 +109,7 @@ fn runs(len: usize, seeded: &mut Seeded) -> Vec<u8> {
 
         runs.extend(std::iter::repeat_n(byte, length));
     }
+
     runs.truncate(len);
     runs
 }
@@ -294,6 +296,7 @@ fn a_flipped_bit_is_refused_or_leaves_every_byte_as_it_was() {
                             "{case}, bit {bit} flipped: {reader} read other bytes"
                         );
                     }
+
                     Err(refusal) => assert!(
                         reference.is_err() || is_a_randomised_block(&refusal),
                         "{case}, bit {bit} flipped: {reader} refused what the reference reads: \

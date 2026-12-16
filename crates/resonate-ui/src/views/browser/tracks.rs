@@ -131,6 +131,7 @@ impl RootView {
                     ArtistShows::Tracks => None,
                 }
             }
+
             Selection::Everything | Selection::Album(_) => None,
         };
         let listing_shown = artist_view.is_none();
@@ -181,6 +182,7 @@ impl RootView {
                                                 disc_heading(disc, &media).into_any_element(),
                                             );
                                         }
+
                                         Some(ListedRow::Held(held)) => {
                                             let Some(track) = tracks.get(held) else {
                                                 drawn.push(row(false).into_any_element());
@@ -211,6 +213,7 @@ impl RootView {
                                                     .into_any_element(),
                                             );
                                         }
+
                                         Some(ListedRow::Missing(missing)) => {
                                             let Some(row) = release_tracks.get(missing) else {
                                                 continue;
@@ -223,12 +226,14 @@ impl RootView {
                                                     .into_any_element(),
                                             );
                                         }
+
                                         Some(ListedRow::NotHeld(songs)) => {
                                             drawn.push(
                                                 Self::songs_not_held_heading(songs)
                                                     .into_any_element(),
                                             );
                                         }
+
                                         Some(ListedRow::Found(at)) => {
                                             let Some(row) = found.get(at) else {
                                                 continue;
@@ -244,9 +249,11 @@ impl RootView {
                                                     .into_any_element(),
                                             );
                                         }
+
                                         None => {}
                                     }
                                 }
+
                                 if !in_an_album {
                                     let before =
                                         range.start.saturating_sub(COVERS_AHEAD)..range.start;
@@ -444,6 +451,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.play_the_row(plays, &played, index, window, cx);
             }));
         let lifted = match chooses.filter(|chooses| chooses.row == index && !in_an_album) {
@@ -475,6 +483,7 @@ impl RootView {
     ) -> Menu {
         if let Some(Chooses { shift, row }) = chooses {
             let chosen = self.choosable(shift, self.acting_on_chosen(shift, row, cx), cx);
+
             if chosen.count() > 1 {
                 let tracks = self.tracks_chosen(shift, &chosen, cx);
 

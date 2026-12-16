@@ -91,6 +91,7 @@ impl Read for Dripping {
             while !self.released.load(Ordering::SeqCst) {
                 thread::sleep(LOOKED_AGAIN_AFTER);
             }
+
             if self.then == Then::Fails {
                 self.ended.store(true, Ordering::SeqCst);
                 return Err(io::Error::other(ProvidedError::ToolFailed {
@@ -105,6 +106,7 @@ impl Read for Dripping {
 
         into[..taking].copy_from_slice(&self.bytes[self.at..self.at + taking]);
         self.at += taking;
+
         if taking == 0 {
             self.ended.store(true, Ordering::SeqCst);
         }
@@ -188,6 +190,7 @@ fn rest_of(decoder: &mut Decoder, block: &mut AudioBuffer) -> resonate_codec::Re
             DecodeStatus::Decoded | DecodeStatus::Reformatted(_) => {
                 heard.extend_from_slice(block.as_bytes());
             }
+
             DecodeStatus::EndOfStream => return Ok(heard),
         }
     }

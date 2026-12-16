@@ -383,6 +383,7 @@ impl resonate_providers::PlaysInPlace for ExploreCatalog {
 
     fn search(&self, words: &str) -> ProvidedResult<resonate_providers::Found> {
         self.searched.lock().push(words.to_owned());
+
         if self.away {
             return Err(ProvidedError::Busy {
                 provider: self.source.clone(),
@@ -773,6 +774,7 @@ fn weave_mix_interleaves_streamed_suggestions_and_avoids_adjacent_same_artist() 
         resonate_library::MixEntry::Suggested(offer) => {
             assert_eq!(offer.song.artist_line().as_deref(), Some("Nova"));
         }
+
         resonate_library::MixEntry::Local(_) => panic!("expected a suggested song after 3 locals"),
     }
 

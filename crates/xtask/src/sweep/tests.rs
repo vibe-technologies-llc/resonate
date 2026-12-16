@@ -31,6 +31,7 @@ impl Fixture {
         if root.exists() {
             fs::remove_dir_all(&root).expect("an earlier fixture is removed");
         }
+
         fs::create_dir_all(&root).expect("the fixture's folder is made");
 
         Self {
@@ -102,6 +103,7 @@ impl Fixture {
         ] {
             self.file(&format!("{unit}/fingerprint/{name}"), 1, age);
         }
+
         self.file(&format!("{unit}/out/lib{package}-{hash}.rlib"), bytes, age);
     }
 
@@ -184,6 +186,7 @@ fn past_the_budget_the_oldest_go_first_until_the_folder_fits() {
     let target = fixture.cargo_target("target");
 
     fixture.profile("target/debug");
+
     for (hash, days) in [("h1", 4), ("h2", 3), ("h3", 2), ("h4", 1)] {
         fixture.unit(
             "target/debug",
@@ -251,6 +254,7 @@ fn the_newest_output_of_each_target_and_profile_stays_whatever_the_budget() {
         fixture.unit(profile, "mobile", "old", "lib-mobile", KIB, 3 * DAY);
         fixture.unit(profile, "mobile", "new", "lib-mobile", KIB, DAY);
     }
+
     fixture.unit(
         "android/.cargo-target/debug",
         "mobile",
@@ -419,6 +423,7 @@ fn an_older_cargo_s_fingerprint_takes_its_artifacts_with_it() {
     let fresh = "fedcba9876543210";
 
     fixture.profile("target/debug");
+
     for (hash, age) in [(stale, 10 * DAY), (fresh, DAY)] {
         fixture.file(
             &format!("target/debug/.fingerprint/core-{hash}/lib-core"),

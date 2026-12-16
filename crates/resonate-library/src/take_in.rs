@@ -301,6 +301,7 @@ impl Renames {
         else {
             return;
         };
+
         if was != is {
             self.0
                 .entry(folder.to_path_buf())
@@ -347,6 +348,7 @@ impl Content {
                 fs::metadata(source).is_ok_and(|held| held.len() == standing.len())
                     && verified(source, candidate).is_ok()
             }
+
             Self::Rewritten(bytes) => {
                 bytes.len() as u64 == standing.len()
                     && fs::read(candidate).is_ok_and(|read| read == *bytes)
@@ -362,8 +364,10 @@ impl Content {
                 verified(source, staged).map_err(|_| Passing::Unverified)?;
                 Ok(bytes)
             }
+
             Self::Rewritten(bytes) => {
                 fs::write(staged, bytes).map_err(|error| unwritable(&error))?;
+
                 if !self.is_at(staged) {
                     return Err(Passing::Unverified);
                 }
@@ -411,25 +415,30 @@ fn run(options: &TakeInOptions, progress: &TakeInProgress) -> TakeInSummary {
                 if item.role == Role::Audio {
                     renames.note(&item.from, &landed.to);
                 }
+
                 progress.copied.fetch_add(1, Ordering::Relaxed);
                 progress.bytes.fetch_add(landed.bytes, Ordering::Relaxed);
                 summary.landed.push(landed);
             }
+
             Ok(Stood::Held(at)) => {
                 if item.role == Role::Audio {
                     renames.note(&item.from, &at);
                 }
+
                 progress.held.fetch_add(1, Ordering::Relaxed);
                 summary.passed.push(Passed {
                     from: item.from,
                     why: Passing::AlreadyHeld,
                 });
             }
+
             Err(why) => {
                 match why.is_a_refusal() {
                     true => progress.passed.fetch_add(1, Ordering::Relaxed),
                     false => progress.held.fetch_add(1, Ordering::Relaxed),
                 };
+
                 summary.passed.push(Passed {
                     from: item.from,
                     why,
@@ -454,6 +463,7 @@ fn aimed(item: &Item, renamed: &[Renamed]) -> (PathBuf, Content) {
         Role::Sheet if item.bytes <= LARGEST_SHEET_REWRITTEN => {
             sheet_naming(&item.from, renamed).map_or(whole, Content::Rewritten)
         }
+
         _ => whole,
     };
     (relative, content)
@@ -489,6 +499,7 @@ fn sheet_naming(sheet: &Path, renamed: &[Renamed]) -> Option<Vec<u8>> {
             continue;
         };
         let current = rewritten.as_ref().unwrap_or(&held);
+
         if let Some(named) = renamed_cue(current, from, to) {
             rewritten = Some(named);
         }
@@ -524,6 +535,7 @@ fn gather(paths: &[PathBuf], passed: &mut Vec<Passed>) -> Vec<Item> {
             Looks::Audio => Role::Audio,
             Looks::Sheet => Role::Sheet,
             Looks::Companion => Role::Companion,
+
             _ => {
                 if !walked_whole(&path, &name, &mut items, &mut seen) {
                     passed.push(Passed {
@@ -531,6 +543,7 @@ fn gather(paths: &[PathBuf], passed: &mut Vec<Passed>) -> Vec<Item> {
                         why: Passing::NothingInside,
                     });
                 }
+
                 continue;
             }
         };
@@ -560,6 +573,7 @@ fn keep(item: Item, items: &mut Vec<Item>, seen: &mut AHashSet<PathBuf>) {
         .from
         .canonicalize()
         .unwrap_or_else(|_| item.from.clone());
+
     if seen.insert(identity) {
         items.push(item);
     }
@@ -574,6 +588,7 @@ fn walked_whole(
     let mut found = Vec::new();
 
     walk(folder, name, 0, &mut found);
+
     if !found.iter().any(|item| item.role != Role::Companion) {
         return false;
     }
@@ -627,6 +642,7 @@ fn walk(folder: &Path, relative: &Path, depth: usize, found: &mut Vec<Item>) {
         .filter(|(path, ..)| names_audio(path))
         .map(|(path, ..)| path.clone())
         .collect();
+
     for (path, relative, bytes) in files {
         let role = if names_audio(&path) {
             Role::Audio
@@ -672,6 +688,7 @@ fn land(
     let folder = whole.parent().unwrap_or(into);
 
     fs::create_dir_all(folder).map_err(|error| unwritable(&error))?;
+
     if swept.insert(folder.to_path_buf()) {
         sweep_what_a_dead_drop_in_staged(folder);
     }
@@ -742,6 +759,7 @@ fn sweep_what_a_dead_drop_in_staged(folder: &Path) {
     let Ok(listed) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in listed.flatten() {
         let Some(stamp) = entry.file_name().to_str().and_then(stamp_of_staged) else {
             continue;
@@ -755,6 +773,7 @@ fn sweep_what_a_dead_drop_in_staged(folder: &Path) {
             Ok(()) => {
                 tracing::debug!(staged = %path.display(), "what a dead drop-in staged was taken away")
             }
+
             Err(error) => {
                 tracing::debug!(%error, staged = %path.display(), "what a dead drop-in staged is left")
             }
@@ -791,6 +810,7 @@ fn place(staged: &Path, content: &Content, whole: &Path) -> std::result::Result<
             if content.is_at(&candidate) {
                 return Ok(Placed::Held(candidate));
             }
+
             continue;
         }
         match fs::hard_link(staged, &candidate) {
@@ -800,6 +820,7 @@ fn place(staged: &Path, content: &Content, whole: &Path) -> std::result::Result<
                     renamed,
                 });
             }
+
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(_) => match unreplacing::renamed_over_nothing(staged, &candidate) {
                 Ok(()) => {
@@ -808,6 +829,7 @@ fn place(staged: &Path, content: &Content, whole: &Path) -> std::result::Result<
                         renamed,
                     });
                 }
+
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(unwritable(&error)),
             },
@@ -866,6 +888,7 @@ mod tests {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         fs::write(&path, bytes).expect("a writable temporary directory");
         path
     }

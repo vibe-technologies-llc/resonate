@@ -31,6 +31,7 @@ pub fn renamed_over_nothing(from: &Path, to: &Path) -> io::Result<()> {
 fn linked_over_nothing(from: &Path, to: &Path) -> io::Result<()> {
     match fs::hard_link(from, to) {
         Ok(()) => fs::remove_file(from).inspect_err(|_| link_taken_back(to)),
+
         Err(error)
             if matches!(
                 error.kind(),
@@ -41,6 +42,7 @@ fn linked_over_nothing(from: &Path, to: &Path) -> io::Result<()> {
         {
             Err(error)
         }
+
         Err(_) => renamed_onto_a_name_reserved(from, to),
     }
 }

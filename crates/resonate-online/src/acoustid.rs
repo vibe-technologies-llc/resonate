@@ -105,6 +105,7 @@ fn printed(answer: Option<Answer>) -> Printed {
 
     for found in answer.results {
         let score = (found.score * WHOLE_SCORE).round().clamp(0.0, WHOLE_SCORE) as u8;
+
         for heard in found.recordings {
             let Some(named) = heard_as(heard, score) else {
                 continue;
@@ -119,6 +120,7 @@ fn printed(answer: Option<Answer>) -> Printed {
             }
         }
     }
+
     matches.sort_by_key(|found| Reverse(found.score));
 
     if matches.is_empty() {

@@ -153,6 +153,7 @@ impl Session {
         if let Some(connection) = &self.bus {
             players.extend(BusPeer::serving(connection)?);
         }
+
         #[cfg(windows)]
         players.extend(crate::pipe::serving()?);
         #[cfg(target_os = "macos")]

@@ -44,9 +44,11 @@ pub(crate) fn scan(library: &Library, config: &Config, wanted: &ScanArgs) -> Res
         .said(),
         broken_down(stats.failed)
     );
+
     if summary.cancelled {
         said!("{}", words::main::cancelled());
     }
+
     finished(PassKind::Scan, summary.cancelled)?;
     organise_what_arrived(library, config, summary.arrived)?;
 
@@ -142,6 +144,7 @@ fn enriched(summary: &EnrichSummary) -> String {
         });
         told.push('\n');
     }
+
     if summary.cancelled {
         told.push_str(words::main::cancelled());
         told.push('\n');
@@ -165,6 +168,7 @@ fn counted_by_section(stats: &EnrichStats) -> String {
     for (section, counted) in stats.told_by_section() {
         told.push_str(section.title());
         told.push('\n');
+
         for (outcome, count) in counted {
             told.push_str(&format!("  {count:>widest$}  {}\n", outcome.label()));
         }

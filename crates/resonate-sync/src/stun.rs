@@ -71,6 +71,7 @@ impl Reflector {
             IpAddr::V4(ip) if self.local_is_ipv6() => {
                 SocketAddr::new(IpAddr::V6(ip.to_ipv6_mapped()), address.port())
             }
+
             _ => address,
         }
     }
@@ -97,10 +98,12 @@ impl Reflector {
             {
                 tracing::debug!(%error, "a STUN request could not be sent");
             }
+
             if let Ok(Ok(public)) = timeout(RETRY_AFTER, &mut answered).await {
                 return Ok(public);
             }
         }
+
         self.asked.lock().retain(|(asked, _)| *asked != transaction);
         Err(Error::StunSilent)
     }
@@ -154,14 +157,17 @@ impl AsyncUdpSocket for Reflector {
                 if self.taken(&bufs[index][..length]) {
                     continue;
                 }
+
                 if kept != index {
                     let (before, after) = bufs.split_at_mut(index);
 
                     before[kept][..length].copy_from_slice(&after[0][..length]);
                     meta[kept] = meta[index];
                 }
+
                 kept += 1;
             }
+
             if kept > 0 {
                 return Poll::Ready(Ok(kept));
             }
@@ -229,9 +235,11 @@ pub(crate) fn binding_answer(datagram: &[u8]) -> Option<(Transaction, SocketAddr
             XOR_MAPPED_ADDRESS => {
                 return address_of(value, Some(&transaction)).map(|a| (transaction, a));
             }
+
             MAPPED_ADDRESS => plain = address_of(value, None),
             _ => {}
         }
+
         attributes = attributes.get(ATTRIBUTE_HEADER_BYTES + padded..)?;
     }
     plain.map(|address| (transaction, address))
@@ -261,6 +269,7 @@ fn address_of(value: &[u8], xored_with: Option<&Transaction>) -> Option<SocketAd
             }
             IpAddr::V4(Ipv4Addr::from(octets))
         }
+
         FAMILY_V6 => {
             let mut octets: [u8; 16] = value.get(4..20)?.try_into().ok()?;
 
@@ -269,6 +278,7 @@ fn address_of(value: &[u8], xored_with: Option<&Transaction>) -> Option<SocketAd
             }
             IpAddr::V6(Ipv6Addr::from(octets))
         }
+
         _ => return None,
     };
     Some(SocketAddr::new(ip, port))
@@ -285,6 +295,7 @@ mod tests {
         let mut attribute = vec![0, FAMILY_V4];
 
         attribute.extend((public.port ^ 0x2112).to_be_bytes());
+
         for (octet, mask) in public.octets.iter().zip(MAGIC_COOKIE) {
             attribute.push(octet ^ mask);
         }

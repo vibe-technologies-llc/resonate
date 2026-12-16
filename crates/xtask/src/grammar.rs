@@ -149,6 +149,7 @@ pub fn parsed(words: impl IntoIterator<Item = String>) -> Result<Asked, Error> {
                 flags.passed_on.extend(words.by_ref());
                 break;
             }
+
             "--check" => flags.check = true,
             "--build" => flags.build = true,
             "--changed" => flags.changed = true,
@@ -245,9 +246,11 @@ fn sweeping(flags: &Flags) -> Result<Sweeping, Error> {
             value: days.clone(),
         })?;
     }
+
     if let Some(floor) = &flags.floor {
         sweeping.floor = size_for("--floor", floor)?;
     }
+
     for budget in &flags.budgets {
         let Some((word, size)) = budget.split_once('=') else {
             return Err(Error::InvalidSize {
@@ -259,6 +262,7 @@ fn sweeping(flags: &Flags) -> Result<Sweeping, Error> {
 
         sweeping.budgets.push((kind, size_for("--budget", size)?));
     }
+
     for word in &flags.left_alone {
         sweeping.left_alone.push(folder_named(word)?);
     }

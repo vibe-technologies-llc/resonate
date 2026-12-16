@@ -25,6 +25,7 @@ impl Form {
         {
             return Self::Kept;
         }
+
         if spec.format.is_float()
             || bits > WIDEST_FLAC_BITS
             || spec.rate.hz() > FASTEST_FLAC_RATE.hz()
@@ -46,6 +47,7 @@ impl Form {
             {
                 Self::Wave.placing(speakers, channels)
             }
+
             Self::Wave if speakers.wave_mask().is_none() => Self::Kept,
             placed => placed,
         }

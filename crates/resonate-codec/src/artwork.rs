@@ -54,6 +54,7 @@ static EIGHT_BIT_FROM_LINEAR: LazyLock<SrgbTable> = LazyLock::new(|| {
         while eight_bit(srgb_from_linear(boundary)) <= target {
             boundary = f32::from_bits(boundary.to_bits() + 1);
         }
+
         while boundary > 0.0 {
             let below = f32::from_bits(boundary.to_bits() - 1);
 
@@ -191,6 +192,7 @@ impl Drawing {
             plane.linear(y, &mut row);
 
             let down = (y * LIKENESS_SIDE / plane.height) as usize;
+
             for (x, pixel) in (0_u32..).zip(&row) {
                 let cell =
                     down * LIKENESS_SIDE as usize + (x * LIKENESS_SIDE / plane.width) as usize;
@@ -199,6 +201,7 @@ impl Drawing {
                 for (sum, channel) in summed[cell].iter_mut().zip(&pixel[..RGB]) {
                     *sum += channel * alpha;
                 }
+
                 counted[cell] += 1;
             }
         }
@@ -522,6 +525,7 @@ fn drawn_smaller_into<const BLUE_FIRST: bool>(
         if let Some((&w0, rest)) = y_weights.split_first() {
             held.ensure_through(&plane, first_y + y_weights.len() as u32 - 1);
             set_row(&mut column, held.row(first_y), w0);
+
             for (offset, &weight) in rest.iter().enumerate() {
                 accumulate_row(&mut column, held.row(first_y + 1 + offset as u32), weight);
             }
@@ -614,6 +618,7 @@ impl DecodeGate {
         while *running >= COVERS_DECODED_AT_ONCE {
             self.freed.wait(&mut running);
         }
+
         *running += 1;
         DecodePermit
     }
@@ -644,6 +649,7 @@ pub fn decode_cover(art: &CoverArt) -> image::ImageResult<DynamicImage> {
 fn read_art(art: &CoverArt) -> Option<DynamicImage> {
     match decode_cover(art) {
         Ok(read) => Some(read),
+
         Err(error) => {
             tracing::warn!(%error, "cover art could not be read for drawing");
             None
@@ -765,6 +771,7 @@ mod tests {
 
                 *drawn = eight_bit(srgb_from_linear(straight));
             }
+
             into[RGB] = eight_bit(alpha);
             Rgba(into)
         })
@@ -900,6 +907,7 @@ mod tests {
                 );
             }
         }
+
         for step in 0..=100_000u32 {
             let value = step as f32 / 100_000.0;
 

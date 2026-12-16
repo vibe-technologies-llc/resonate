@@ -55,6 +55,7 @@ impl Rendering {
         if let Err(error) = kinds.upnp.look(FirstSearch::Behind) {
             tracing::warn!(%error, "the network could not be searched for renderers");
         }
+
         if let Err(error) = kinds.cast.look(FirstSearch::Behind) {
             tracing::warn!(%error, "the network could not be browsed for Cast receivers");
         }
@@ -215,6 +216,7 @@ impl MobilePlayer {
             .upnp;
 
         network.unlocate(&Located::parse(&address).map_err(renderer_address)?);
+
         if network.located().is_empty() && !network.is_looking() {
             network.rest();
         }
@@ -259,6 +261,7 @@ impl MobilePlayer {
             .cast;
 
         casting.unlocate(receiver_given(&address)?);
+
         if casting.located().is_empty() && !casting.is_looking() {
             casting.rest();
         }
@@ -301,6 +304,7 @@ impl MobilePlayer {
             .name;
         let chosen = match renderer {
             None => None,
+
             Some(node) => {
                 let listed = self.rendering.named(&node).ok_or(Error::UnknownRenderer)?;
                 Some(KeptRenderer {
@@ -407,6 +411,7 @@ mod tests {
 
         fn until_heard(&self, action: &str, times: usize) {
             let began = Instant::now();
+
             while self.heard(action) < times {
                 assert!(
                     began.elapsed() < SETTLED_WITHIN,
@@ -421,12 +426,14 @@ mod tests {
 
     fn answer_searches(ssdp: &UdpSocket, described_at: SocketAddr, searched: &AtomicUsize) {
         let mut buffer = [0; 2048];
+
         while let Ok((read, from)) = ssdp.recv_from(&mut buffer) {
             let asked = String::from_utf8_lossy(&buffer[..read]).into_owned();
 
             if !asked.starts_with("M-SEARCH") {
                 continue;
             }
+
             searched.fetch_add(1, Ordering::SeqCst);
 
             let answer = format!(

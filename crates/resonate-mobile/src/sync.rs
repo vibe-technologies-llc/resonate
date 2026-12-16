@@ -499,6 +499,7 @@ impl MobilePlayer {
     pub fn sync_network(&self, unmetered: bool) {
         self.syncing.unmetered.store(unmetered, Ordering::Release);
         self.syncing.copied.wake();
+
         if let Some(running) = self.syncing.running.lock().as_ref() {
             running
                 .sync
@@ -535,6 +536,7 @@ impl MobilePlayer {
             match self.held_already(&song, &indexed) {
                 Ok(Some(track)) => self.settled(&song, track),
                 Ok(None) => still.push(song.received),
+
                 Err(error) => {
                     tracing::debug!(%error, "a waiting song could not be looked for among the songs held");
                     still.push(song.received);
@@ -731,6 +733,7 @@ impl MobilePlayer {
         };
         match running.sync.layouts() {
             Ok(layouts) => layouts.into_iter().map(|note| note.layout).collect(),
+
             Err(error) => {
                 tracing::debug!(%error, "the layouts other devices file by went unread");
                 Vec::new()
@@ -787,6 +790,7 @@ impl MobilePlayer {
         if let Err(error) = holding::swept(&self.catalog, &self.syncing.holding()) {
             tracing::warn!(%error, "the songs received from other devices could not be swept");
         }
+
         *self.syncing.resolving.lock() = Some(Arc::clone(&catalog));
         *self.syncing.server.lock() = (!config.nearby_only).then(|| config.server.clone());
 
@@ -811,9 +815,11 @@ impl MobilePlayer {
             Sync::start(settings, catalog).map_err(|source| Error::sync(SyncOp::Start, source))?;
 
         self.catalog.on_move(Some(sync.notifier()));
+
         if let Some(driven) = self.driven() {
             sync.control_with(Arc::new(driven), config.control.into());
         }
+
         sync.consult_with(consulted::ConsultedHere::of(
             Arc::clone(&self.syncing.copied.mirrored),
             self.syncing.kept(),
@@ -919,18 +925,22 @@ impl MobilePlayer {
 
         {
             let connection = self.catalog.0.lock();
+
             for key in &keys {
                 held.extend(received_under(&connection, key, false).map_err(read_error)?);
             }
         }
+
         if let Some(file) = waiting.file {
             held.extend(the_same_file(&self.catalog, &self.sources, file).unwrap_or_default());
         }
+
         held.extend(
             indexed
                 .visible
                 .resolved(&recording_of(&waiting.received.song)),
         );
+
         for id in held {
             if not_gone(&self.catalog, &self.sources, id).map_err(read_error)? {
                 return Ok(Some(id));
@@ -985,6 +995,7 @@ impl MobilePlayer {
                 .and_then(|()| transaction.commit())
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         holding::let_go(&self.catalog, &self.syncing.holding(), &waiting.path);
         Ok(())
     }
@@ -1037,6 +1048,7 @@ impl MobilePlayer {
                 .and_then(|()| transaction.commit())
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         holding::let_go(&self.catalog, &self.syncing.holding(), path);
         Ok(())
     }
@@ -1057,6 +1069,7 @@ impl MobilePlayer {
         {
             let connection = self.catalog.0.lock();
             let indexed = Indexed::read(&connection).map_err(read_error)?;
+
             for (row, recording) in handoff.rows.iter().enumerate().skip(first) {
                 if let Some(id) =
                     held_strictly(&indexed, &connection, recording).map_err(read_error)?
@@ -1066,6 +1079,7 @@ impl MobilePlayer {
                 }
             }
         }
+
         if tracks.is_empty() {
             return Err(Error::NothingHandedOff);
         }
@@ -1138,12 +1152,15 @@ impl DocumentCatalog {
         for id in indexed.visible.resolved(recording) {
             add(Found::Visible(id));
         }
+
         for id in received_as(&connection, recording, false).map_err(unavailable)? {
             add(Found::Visible(id));
         }
+
         for id in indexed.withdrawn.resolved(recording) {
             add(Found::Withdrawn(id));
         }
+
         for id in received_as(&connection, recording, true).map_err(unavailable)? {
             add(Found::Withdrawn(id));
         }
@@ -1179,6 +1196,7 @@ impl DocumentCatalog {
         };
         let media = match self.sources.open(&at) {
             Ok(media) => media,
+
             Err(error) => {
                 tracing::debug!(%error, "a song asked for by another device could not be opened");
                 return Ok(None);
@@ -1313,6 +1331,7 @@ impl Catalog for DocumentCatalog {
         };
         let id = match held {
             Some(id) => id,
+
             None => {
                 let named = a_free_name(&transaction, name, None).map_err(unavailable)?;
 
@@ -1434,6 +1453,7 @@ impl Catalog for DocumentCatalog {
 
         let id = match held {
             Some(id) => id,
+
             None => {
                 let named = a_free_name(&transaction, &body.name, None).map_err(unavailable)?;
 
@@ -1568,6 +1588,7 @@ impl Catalog for DocumentCatalog {
             if newest && began > settled_before {
                 break;
             }
+
             listens.push(LocalListen {
                 id: id as u64,
                 recording,
@@ -1655,6 +1676,7 @@ impl Catalog for DocumentCatalog {
         for found in self.candidates(recording)? {
             match found {
                 Found::Withdrawn(_) => return Ok(true),
+
                 Found::Visible(id) => {
                     if self.not_gone(id)? {
                         return Ok(true);
@@ -1785,6 +1807,7 @@ impl Catalog for DocumentCatalog {
         if !AUDIO_EXTENSIONS.contains(&extension.as_str()) {
             return Err(Refused::Unwritable);
         }
+
         if self.holds(recording)? {
             let _ = fs::remove_file(staged);
 
@@ -2032,6 +2055,7 @@ fn a_free_name(
         if holder.is_none_or(|holder| Some(holder) == keeping) {
             return Ok(candidate);
         }
+
         nth += 1;
     }
 }
@@ -2109,6 +2133,7 @@ fn not_gone(catalog: &catalog::Catalog, sources: &Sources, id: u64) -> rusqlite:
     match sources.open(&at) {
         Ok(_) => Ok(true),
         Err(error) if is_vanished(&error) => Ok(false),
+
         Err(error) => {
             tracing::debug!(%error, "a song held here is out of reach for now and counts as held");
             Ok(true)
@@ -2170,6 +2195,7 @@ fn bytes_alike(mut held: impl Read, mut received: impl Read) -> io::Result<bool>
         if filled(&mut received, &mut theirs)? != read || ours[..read] != theirs[..read] {
             return Ok(false);
         }
+
         if read == 0 {
             return Ok(true);
         }
@@ -3309,6 +3335,7 @@ mod tests {
             let path = within
                 .iter()
                 .fold(root.to_path_buf(), |at, part| at.join(part));
+
             for entry in fs::read_dir(path).expect("a folder").flatten() {
                 if entry.path().is_dir()
                     && let Ok(name) = entry.file_name().into_string()

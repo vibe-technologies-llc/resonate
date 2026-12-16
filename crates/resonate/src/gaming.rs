@@ -3,6 +3,7 @@ pub fn watch() {
     if let Err(error) = resonate_mpris::watch_game_mode() {
         tracing::debug!(%error, "GameMode is not watched");
     }
+
     #[cfg(windows)]
     if let Err(error) = std::thread::Builder::new()
         .name("resonate-game-mode".into())

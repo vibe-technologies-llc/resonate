@@ -838,9 +838,11 @@ impl RootView {
                 Rows::Narrowed => parts.push(words::playlists::narrowed_by_the_search().to_owned()),
                 Rows::InHand => {}
             }
+
             if let Some(source) = named.source.as_ref() {
                 parts.push(came_from(source));
             }
+
             if named.plays > 0 {
                 parts.push(listing::times(named.plays).to_string());
             }
@@ -1231,6 +1233,7 @@ impl RootView {
                 let album = self.album_titled(track.album_id, cx);
                 listing::scanned(track, favourite, album)
             }
+
             None => self
                 .player
                 .read(cx)
@@ -1413,8 +1416,10 @@ impl RootView {
                     if this.reach_by_click(shift, index, event.modifiers(), cx) {
                         return;
                     }
+
                     this.reach_at(shift, index, false, cx);
                 }
+
                 this.play_playlist(opened, &held, index, !narrowed, cx);
             }));
         let edited = rows.are_edited();
@@ -1628,6 +1633,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
 
@@ -1671,6 +1677,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
 
@@ -1936,6 +1943,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.show_playlist(Some(id), cx);
             }));
         let listed = match playlist.query {
@@ -2083,6 +2091,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.show_playlist(Some(id), cx);
             }));
         let cell = match playlist.query {
@@ -2454,9 +2463,11 @@ fn puts_back(undoable: &Undoable) -> SharedString {
         Edit::Revised => words::playlists::undo_revised(name),
         Edit::Discarded => words::playlists::undo_discarded(name),
         Edit::Added | Edit::Copied | Edit::Imported => words::playlists::undo_added(name),
+
         Edit::Removed | Edit::Dropped | Edit::Tidied | Edit::Folded => {
             words::playlists::undo_removed(name)
         }
+
         Edit::Moved | Edit::Ordered | Edit::Kept => words::playlists::undo_moved(name),
         Edit::Refreshed => words::playlists::undo_refreshed(name),
     };
@@ -2480,9 +2491,11 @@ fn does_again(redoable: &Undoable) -> SharedString {
         Edit::Revised => words::playlists::redo_revised(name),
         Edit::Discarded => words::playlists::redo_discarded(name),
         Edit::Added | Edit::Copied | Edit::Imported => words::playlists::redo_added(name),
+
         Edit::Removed | Edit::Dropped | Edit::Tidied | Edit::Folded => {
             words::playlists::redo_removed(name)
         }
+
         Edit::Moved | Edit::Ordered | Edit::Kept => words::playlists::redo_moved(name),
         Edit::Refreshed => words::playlists::redo_refreshed(name),
     };
@@ -2689,6 +2702,7 @@ mod tests {
         let taken = moved.remove(3);
 
         moved.insert(0, taken);
+
         for (position, entry) in moved.iter_mut().enumerate() {
             entry.position = position;
         }

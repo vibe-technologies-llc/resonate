@@ -40,6 +40,7 @@ impl Region {
             Self::Header | Self::Transport | Self::Pane | Self::Backdrop | Self::Stage => {
                 holder.flex().flex_col()
             }
+
             Self::Sidebar => holder.flex_in_reading_order(),
         }
         .child(drawn)
@@ -145,6 +146,7 @@ impl Parts {
 
     pub(crate) fn the_clock_moved(&self, pane_follows: bool, cx: &mut Context<RootView>) {
         self.transport.update(cx, |_, cx| cx.notify());
+
         if pane_follows {
             self.pane.update(cx, |_, cx| cx.notify());
         }

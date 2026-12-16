@@ -63,6 +63,7 @@ impl Worker {
                         block,
                         status,
                     };
+
                     if returning.send(returned).is_err() {
                         return;
                     }
@@ -70,6 +71,7 @@ impl Worker {
             });
         match started {
             Ok(_) => Some(Self { lending, returns }),
+
             Err(error) => {
                 tracing::warn!(%error, "no thread could be started to decode a source that can stall; it decodes in line");
                 None
@@ -177,10 +179,12 @@ impl Decoding {
         match mem::replace(&mut self.holding, Holding::Gone) {
             Holding::Home(decoder) if may_stall => self.lend(decoder, out),
             Holding::Home(decoder) => self.decoded_in_line(decoder, out),
+
             Holding::Lent => {
                 self.holding = Holding::Lent;
                 Ok(Block::Awaited)
             }
+
             Holding::Back(returned) => self.landed(returned, out),
             Holding::Gone => Err(Lost::WorkerStopped),
         }
@@ -204,6 +208,7 @@ impl Decoding {
                 self.holding = Holding::Lent;
                 Ok(Block::Awaited)
             }
+
             Err(refused) => {
                 let Lent { decoder, block } = refused.into_inner();
 
@@ -236,6 +241,7 @@ impl Decoding {
             decoder.deliver(delivery);
             block.retype(delivery.format);
         }
+
         *out = block;
         self.holding = Holding::Home(decoder);
         status.map(Block::from).map_err(Lost::Decode)
@@ -424,6 +430,7 @@ mod tests {
                 Block::Awaited => {
                     landed(&mut decoding);
                 }
+
                 Block::Decoded => blocks += 1,
                 other => break other,
             }

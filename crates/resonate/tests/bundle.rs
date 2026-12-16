@@ -400,6 +400,7 @@ fn the_icon_holds_each_size_macos_asks_for_as_a_png_of_that_side() {
             String::from_utf8_lossy(kind)
         );
     }
+
     for (kind, png) in images {
         let side = ICON_SIDES
             .iter()
@@ -478,12 +479,14 @@ fn nothing_the_bundle_is_made_of_names_a_maintainer_or_a_repository() {
         digests(&flatpak),
         "build.sh holds the faces to other digests than the Flatpak's"
     );
+
     for name in EVERY_FILE {
         let text = packaging(name);
 
         for address in addresses(&text) {
             assert!(fetched.contains(address), "{name} names {address}");
         }
+
         for placeholder in placeholders(&text) {
             assert_eq!(
                 placeholder, "VERSION",

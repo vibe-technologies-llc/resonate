@@ -107,6 +107,7 @@ impl Listening {
                 address,
                 token,
             }),
+
             Err(source) => {
                 NUDGES.lock().remove(&token);
                 Err(Error::Refused {
@@ -128,6 +129,7 @@ impl Drop for Listening {
                 ptr::without_provenance_mut(self.token),
             )
         };
+
         NUDGES.lock().remove(&self.token);
     }
 }

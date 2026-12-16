@@ -17,6 +17,7 @@ pub fn sign_out(library: &Library, settings: &Path) -> Result<()> {
     if let Err(error) = library.stop_telling(ListeningService::LastFm) {
         tracing::warn!(%error, "Last.fm's mark in the history could not be let go of");
     }
+
     said!("{}", words::lastfm::forgotten());
     Ok(())
 }
@@ -94,6 +95,7 @@ fn opened_in_a_browser(address: &str) {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn();
+
     if let Err(error) = opened {
         tracing::debug!(%error, "no browser could be opened on the Last.fm page");
     }

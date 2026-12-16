@@ -85,6 +85,7 @@ impl ReplacingSheet {
         if let Some(stop) = self.stop.take() {
             stop.store(true, Ordering::Release);
         }
+
         self.looking.clear();
     }
 
@@ -141,6 +142,7 @@ impl ReplacingSheet {
         if !self.tickable().any(|tickable| tickable == track) {
             return;
         }
+
         if !self.ticked.remove(&track) {
             self.ticked.insert(track);
         }
@@ -166,6 +168,7 @@ impl ReplacingSheet {
 fn name_held_for(catalog: &resonate_library::Library, playlist: PlaylistId) -> Option<String> {
     match catalog.playlist(playlist) {
         Ok(held) => held.map(|held| held.name),
+
         Err(error) => {
             tracing::warn!(%error, "the name of a playlist could not be read");
             None
@@ -177,9 +180,11 @@ fn standing_of(row: &Replaceable, looking: bool) -> String {
     if row.pending {
         return words::replacing::pending().to_owned();
     }
+
     if let Some(held) = &row.held {
         return words::replacing::held(held.codec.as_str());
     }
+
     if looking {
         return words::replacing::looking().to_owned();
     }
@@ -353,6 +358,7 @@ impl RootView {
             kit::Press::Takes => {
                 self.in_the_pane_ring(tick_all, |this, _, cx| this.tick_every_lossy_song(cx), cx)
             }
+
             kit::Press::Greyed => tick_all,
         }
     }
@@ -393,6 +399,7 @@ impl RootView {
             kit::Press::Takes => {
                 self.in_the_pane_ring(button, |this, _, cx| this.look_for_lossless_copies(cx), cx)
             }
+
             kit::Press::Greyed => button,
         }
     }
@@ -416,6 +423,7 @@ impl RootView {
             kit::Press::Takes => {
                 self.in_the_pane_ring(button, |this, _, cx| this.replace_the_ticked_songs(cx), cx)
             }
+
             kit::Press::Greyed => button,
         }
     }

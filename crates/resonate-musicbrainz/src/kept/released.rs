@@ -43,6 +43,7 @@ fn a_kept_store_counted_at_any_released_step_opens_and_is_carried_to_the_last() 
         for step in &MIGRATIONS[..counted] {
             connection.execute_batch(step).expect("a released step");
         }
+
         connection
             .pragma_update(
                 None,

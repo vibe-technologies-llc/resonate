@@ -162,6 +162,7 @@ impl RootView {
             ))
             .child(heard_card(heard.as_ref()))
             .children(felt.map(feel_card));
+
         if let Some(layout) = digest.layout.as_ref() {
             column = column.child(container(layout));
         }

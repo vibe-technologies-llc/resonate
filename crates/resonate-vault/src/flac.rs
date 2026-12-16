@@ -163,6 +163,7 @@ impl FlacWriter {
             )?;
             at += self.whole_block;
         }
+
         self.pending.drain(..at);
         Ok(())
     }
@@ -200,6 +201,7 @@ impl FlacWriter {
         if self.writing.outgrew() {
             return Ok(finished);
         }
+
         self.stream.stream_info_mut().set_md5_digest(&digest);
         self.stream.stream_info_mut().set_total_samples(total);
         unencodable(
@@ -233,6 +235,7 @@ impl FlacWriter {
                 written: header.len(),
             });
         }
+
         file.seek(SeekFrom::Start(starts_at))
             .map_err(|source| Error::io(VaultOp::Write, &path, source))?;
         file.write_all(&header)
@@ -311,9 +314,11 @@ pub(crate) fn encode(
         }
 
         pcm::widened(&block, &mut widened);
+
         if !narrowing.narrowed(&mut widened) {
             return Ok(Encode::Wider);
         }
+
         writer.push(&widened)?;
     }
 
@@ -353,6 +358,7 @@ fn emit(
         tracing::warn!(%source, "a block of samples could not be laid into a frame");
         Error::Encoding { op: FlacOp::Fill }
     })?;
+
     if writing.outgrew() {
         return Ok(());
     }

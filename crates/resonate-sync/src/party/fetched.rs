@@ -103,6 +103,7 @@ impl Fetching {
         };
 
         self.learnt.notify_all();
+
         if let Some(song) = song {
             song.give_up();
         }
@@ -123,6 +124,7 @@ impl Fetching {
     fn fetch(&self, opening: Opening) {
         let opened = match opening() {
             Ok(opened) => opened,
+
             Err(error) => {
                 tracing::debug!(%error, "a party's host could not open a song again to serve it");
                 self.refuse(PartyRefusal::ServiceRefused);
@@ -219,10 +221,13 @@ impl Fetching {
             };
 
             size += u64::try_from(read).unwrap_or(u64::MAX);
+
             if size > LARGEST_SONG_STREAMED {
                 return Err(PartyRefusal::TooLarge);
             }
+
             block.extend_from_slice(&chunk[..read]);
+
             if block.len() == block_bytes {
                 blocks.push(std::mem::replace(
                     &mut block,
@@ -230,6 +235,7 @@ impl Fetching {
                 ));
             }
         }
+
         if !block.is_empty() {
             blocks.push(block);
         }
@@ -242,6 +248,7 @@ impl Fetching {
                 &block,
             );
         }
+
         self.published(song);
         Ok(())
     }
@@ -295,9 +302,11 @@ impl PartyFetched {
             if let Some(refused) = known.refused {
                 return Err(refused);
             }
+
             if let Some(song) = &known.song {
                 return Ok(Arc::clone(song));
             }
+
             if self
                 .fetching
                 .learnt
@@ -342,6 +351,7 @@ impl PartyServed for PartyFetched {
             if let Some(found) = Song::block_of(&held, offset) {
                 break found;
             }
+
             if held.given_up {
                 drop(held);
                 return Err(self
@@ -350,7 +360,9 @@ impl PartyServed for PartyFetched {
                     .unwrap_or(PartyRefusal::BrokenOff)
                     .said());
             }
+
             held.cursor = offset;
+
             if song.arrived.wait_until(&mut held, deadline).timed_out() {
                 return Err(io::Error::from(io::ErrorKind::WouldBlock));
             }

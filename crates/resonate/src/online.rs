@@ -67,6 +67,7 @@ fn client(config: &Config) -> Arc<Client> {
 fn client_for(config: &Config, asking: Asking) -> Arc<Client> {
     match asking {
         Asking::ForTheListener => client(config),
+
         Asking::InTheBackground => {
             Arc::clone(YIELDING.get_or_init(|| Arc::new(client(config).yielding())))
         }
@@ -77,6 +78,7 @@ fn client_for(config: &Config, asking: Asking) -> Arc<Client> {
 pub fn reach(config: &Config, on: bool) {
     REACHING.store(on, Ordering::Relaxed);
     crate::musicbrainz::reached(config, on);
+
     if let Some(client) = CLIENT.get() {
         client.reach(on);
     }
@@ -154,6 +156,7 @@ impl SpotifyGrants for KeptInTheSettings {
                         }),
                     );
                 }
+
                 Err(error) => tracing::warn!(%error, "the Spotify account could not be read"),
             }
         }
@@ -165,6 +168,7 @@ impl SpotifyGrants for KeptInTheSettings {
             tracing::error!("Spotify rotated the refresh token and no settings file can keep it");
             return;
         };
+
         if let Err(error) = config::store(settings, ConfigKey::SpotifyRefreshToken, token) {
             tracing::error!(%error, "the refresh token Spotify rotated could not be kept");
         }
@@ -349,6 +353,7 @@ pub fn history(
                 user,
             )))
         }
+
         ListeningService::LastFm => {
             let (Some(key), Some(secret)) =
                 (config.lastfm_key.clone(), config.lastfm_secret.clone())

@@ -92,6 +92,7 @@ impl StandIn for Vaulted {
         });
         match found {
             Ok(found) => found,
+
             Err(error) => {
                 tracing::debug!(%error, %location, "the catalog could not say what stands in for a row");
                 None
@@ -138,6 +139,7 @@ fn fill_what_was_kept(connection: &Connection, track: i64, tags: &mut TagSet) ->
 
     for row in rows {
         let (field, value) = row.map_err(|source| Error::store(StoreOp::Query, source))?;
+
         if let Some(field) =
             TagField::named(&field).filter(|field| !FILLED_FROM_THE_CATALOG.contains(field))
         {

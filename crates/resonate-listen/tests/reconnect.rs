@@ -117,6 +117,7 @@ fn comes_to_hold_the_capture(folder: &Path) -> bool {
         if holds_the_capture(folder) {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false

@@ -109,12 +109,14 @@ pub async fn read_the_first(
     loop {
         match recv.read_heard(most, &across_sessions).await? {
             None => return Ok(None),
+
             Some(Heard::Frame { payload, held }) => {
                 return Ok(Some(First {
                     payload,
                     _across_sessions: held,
                 }));
             }
+
             Some(Heard::PassedOver) => {}
         }
     }
@@ -160,6 +162,7 @@ async fn read_frames(
             },
         };
         let failed = matches!(read, Read::Frame { frame: Err(_), .. });
+
         if frames.send(read).await.is_err() || failed {
             return;
         }

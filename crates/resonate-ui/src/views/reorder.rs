@@ -234,6 +234,7 @@ impl Chosen {
                 Some(last) if span.first() <= last.last().saturating_add(1) => {
                     *last = Span::between(last.first(), last.last().max(span.last()));
                 }
+
                 _ => merged.push(span),
             }
         }
@@ -249,9 +250,11 @@ impl Chosen {
                 left.push(span);
                 continue;
             }
+
             if let Some(before) = row.checked_sub(1).filter(|before| *before >= span.first()) {
                 left.push(Span::between(span.first(), before));
             }
+
             if row < span.last() {
                 left.push(Span::between(row + 1, span.last()));
             }
@@ -825,9 +828,11 @@ impl Creep {
                         this.creeping = None;
                         return false;
                     }
+
                     cx.notify();
                     true
                 });
+
                 if !matches!(carried_on, Ok(true)) {
                     return;
                 }
@@ -1160,6 +1165,7 @@ mod tests {
         ] {
             assert!(Shift::Listing(listed).chooses_apart(), "{listed:?}");
         }
+
         for listed in [Listed::Missing, Listed::Offered, Listed::Heard] {
             assert!(!Shift::Listing(listed).chooses_apart(), "{listed:?}");
         }

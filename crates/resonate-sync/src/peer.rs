@@ -79,11 +79,13 @@ pub async fn dialled_within(
             Ok(connecting) => {
                 attempts.spawn(async move { timeout(within, connecting).await });
             }
+
             Err(error) => {
                 tracing::debug!(%error, %candidate, "a peer candidate could not be dialled")
             }
         }
     }
+
     while let Some(attempt) = attempts.join_next().await {
         if let Ok(Ok(Ok(connection))) = attempt {
             attempts.abort_all();
@@ -125,6 +127,7 @@ pub async fn serve(connection: Connection, answering: Arc<Answering>, met: Optio
     loop {
         let (send, recv) = match connection.accept_bi().await {
             Ok(streams) => streams,
+
             Err(error) => {
                 tracing::debug!(%error, "a peer went away");
                 return;
@@ -166,6 +169,7 @@ async fn answer(mut send: SendStream, mut recv: RecvStream, asked: Asked) -> Res
                 records,
             });
         }
+
         ToPeer::Changes { whole, changes } => {
             if asked.met.lock().is_none() {
                 return Err(Error::Unintroduced);
@@ -184,6 +188,7 @@ async fn answer(mut send: SendStream, mut recv: RecvStream, asked: Asked) -> Res
 
             let _ = asked.answering.heard.send(Heard::Told { whole });
         }
+
         ToPeer::Holdings => {
             let holdings = blocking(move || catalog.holdings().map_err(Error::Catalog)).await?;
 
@@ -194,12 +199,15 @@ async fn answer(mut send: SendStream, mut recv: RecvStream, asked: Asked) -> Res
 
                 send_frame(&mut send, &frame.encoded()).await?;
             }
+
             send_frame(&mut send, &FromPeer::HeldEnd.encoded()).await?;
         }
+
         ToPeer::Tags { recording } => {
             let answer = if asked.answering.transfers_allowed() {
                 match blocking(move || catalog.tags(&recording).map_err(Error::Catalog)).await {
                     Ok(tags) => FromPeer::Tagged { tags },
+
                     Err(error) => {
                         tracing::debug!(%error, "the tags of a song could not be read to send");
                         FromPeer::Missing
@@ -211,24 +219,31 @@ async fn answer(mut send: SendStream, mut recv: RecvStream, asked: Asked) -> Res
 
             send_frame(&mut send, &answer.encoded()).await?;
         }
+
         ToPeer::Covers { releases } => {
             if asked.answering.transfers_allowed() {
                 send_covers(&mut send, catalog, releases).await?;
             }
+
             send_frame(&mut send, &FromPeer::CoversEnd.encoded()).await?;
         }
+
         ToPeer::Lyricsfiles { recordings } => {
             if asked.answering.transfers_allowed() {
                 send_lyricsfiles(&mut send, catalog, recordings).await?;
             }
+
             send_frame(&mut send, &FromPeer::LyricsfilesEnd.encoded()).await?;
         }
+
         ToPeer::Prints { files } => {
             if asked.answering.transfers_allowed() {
                 send_prints(&mut send, catalog, files).await?;
             }
+
             send_frame(&mut send, &FromPeer::PrintsEnd.encoded()).await?;
         }
+
         ToPeer::Control {
             zone,
             command,
@@ -240,11 +255,13 @@ async fn answer(mut send: SendStream, mut recv: RecvStream, asked: Asked) -> Res
                 send_frame(&mut send, &FromPeer::Controlled(answer).encoded()).await?;
             }
         }
+
         ToPeer::Watch { revisions } => {
             if asked.answering.transfers_allowed() {
                 send_mirror(&mut send, &asked.answering, revisions).await?
             }
         }
+
         ToPeer::Consult {
             asked: question,
             dates,
@@ -253,12 +270,15 @@ async fn answer(mut send: SendStream, mut recv: RecvStream, asked: Asked) -> Res
 
             send_frame(&mut send, &answer.encoded()).await?;
         }
+
         ToPeer::Kept { asker, after, most } => {
             send_kept(&mut send, &asked.answering, asker, after, most).await?
         }
+
         ToPeer::Export { part, offset } => {
             send_export(&mut send, &asked.answering, part, offset).await?;
         }
+
         ToPeer::Fetch {
             recording,
             offset,
@@ -302,6 +322,7 @@ async fn consulted_here(answering: &Answering, asked: Vec<u8>, dates: Dates) -> 
             at: (dates == Dates::Carried).then_some(told.at),
         },
         Ok(_) => FromPeer::Unconsulted,
+
         Err(error) => {
             tracing::debug!(%error, "another device's lookup could not be answered");
             FromPeer::Unconsulted
@@ -323,12 +344,14 @@ async fn send_kept(
                 .await
                 .unwrap_or_default()
         }
+
         None => Vec::new(),
     };
     let mut mark = after;
 
     for answer in kept {
         mark = mark.max(answer.seq);
+
         if answer.key.len() <= LARGEST_KEPT_KEY && answer.packed.len() <= LARGEST_KEPT_ANSWER {
             send_frame(send, &FromPeer::KeptAnswer(answer).encoded()).await?;
         }
@@ -341,10 +364,12 @@ pub async fn consult(connection: &Connection, asked: Vec<u8>) -> Consulting {
         match consulted_as(connection, asked.clone(), Dates::Carried).await {
             Ok(Some(consulting)) => return Ok::<_, Error>(consulting),
             Ok(None) => {}
+
             Err(error) => {
                 tracing::debug!(%error, "a device did not date its answer, so it is asked as before");
             }
         }
+
         if connection.close_reason().is_some() {
             return Ok(Consulting::Unanswered);
         }
@@ -355,10 +380,12 @@ pub async fn consult(connection: &Connection, asked: Vec<u8>) -> Consulting {
     .await;
     match asking {
         Ok(Ok(consulting)) => consulting,
+
         Ok(Err(error)) => {
             tracing::debug!(%error, "a device was not asked a lookup");
             Consulting::Unanswered
         }
+
         Err(_) => Consulting::Unanswered,
     }
 }
@@ -415,10 +442,12 @@ pub async fn kept_from(
         while let Some(frame) = quietly_short(read_frame(&mut recv)).await? {
             match FromPeer::decoded(&frame)? {
                 FromPeer::KeptAnswer(answer) => answers.push(answer),
+
                 FromPeer::KeptEnd { mark: told } => {
                     mark = Some(told);
                     break;
                 }
+
                 _ => {}
             }
         }
@@ -435,6 +464,7 @@ pub async fn kept_from(
         })
         .await?;
         taken += told;
+
         if told < KEPT_ASKED_AT_MOST || mark <= after {
             break;
         }
@@ -465,6 +495,7 @@ async fn controlled_here(
     match applied.await {
         Ok(Ok(())) => Controlling::Done,
         Ok(Err(uncontrolled)) => uncontrolled.into(),
+
         Err(error) => {
             tracing::debug!(%error, "a command from another device could not be applied");
             Controlling::Failed
@@ -482,6 +513,7 @@ async fn send_mirror(
     while answering.transfers_allowed() {
         let (controlled, trust) = match answering.controlled() {
             Some(held) => held,
+
             None => {
                 let refusal = FromPeer::Controlled(Controlling::Uncontrollable);
 
@@ -518,6 +550,7 @@ async fn send_mirror(
             .await?;
             told = Some((zones, now));
         }
+
         tokio::time::sleep(if any_playing {
             MIRROR_LOOKED_AT_EVERY
         } else {
@@ -558,10 +591,12 @@ pub async fn control(
     .await;
     match asked {
         Ok(Ok(controlling)) => controlling,
+
         Ok(Err(error)) => {
             tracing::debug!(%error, "a device was not told the command");
             Controlling::Unanswered
         }
+
         Err(_) => Controlling::Unanswered,
     }
 }
@@ -641,10 +676,12 @@ async fn watched_as(
                     .write()
                     .insert(device, Watched::Mirrored(Mirror { zones, heard_at }));
             }
+
             FromPeer::Controlled(refusal) => {
                 mirrors.write().insert(device, Watched::Refused(refusal));
                 return Ok(());
             }
+
             _ => {}
         }
     }
@@ -664,6 +701,7 @@ async fn send_covers(
 
         let picture = match blocking(move || reading.cover(&asked).map_err(Error::Catalog)).await {
             Ok(picture) => picture,
+
             Err(error) => {
                 tracing::debug!(%error, "a cover could not be read to send");
                 None
@@ -690,6 +728,7 @@ async fn send_lyricsfiles(
         let kept = match blocking(move || reading.lyricsfile(&asked).map_err(Error::Catalog)).await
         {
             Ok(kept) => kept,
+
             Err(error) => {
                 tracing::debug!(%error, "a lyricsfile could not be read to send");
                 None
@@ -746,11 +785,13 @@ pub async fn lyricsfiles_from(
                 match taken {
                     Ok(true) => landed += 1,
                     Ok(false) => {}
+
                     Err(error) => {
                         tracing::debug!(%error, "a lyricsfile from another device was refused")
                     }
                 }
             }
+
             FromPeer::LyricsfilesEnd => break,
             FromPeer::Held { .. }
             | FromPeer::HeldEnd
@@ -784,6 +825,7 @@ async fn send_prints(
         let reading = Arc::clone(&catalog);
         let kept = match blocking(move || reading.print(file).map_err(Error::Catalog)).await {
             Ok(kept) => kept,
+
             Err(error) => {
                 tracing::debug!(%error, "a print could not be read to send");
                 None
@@ -825,11 +867,13 @@ pub async fn prints_from(
                 match taken {
                     Ok(true) => landed += 1,
                     Ok(false) => {}
+
                     Err(error) => {
                         tracing::debug!(%error, "a print from another device was refused")
                     }
                 }
             }
+
             FromPeer::PrintsEnd => break,
             FromPeer::Held { .. }
             | FromPeer::HeldEnd
@@ -889,11 +933,13 @@ pub async fn covers_from(
                 match taken {
                     Ok(true) => landed += 1,
                     Ok(false) => {}
+
                     Err(error) => {
                         tracing::debug!(%error, "a cover from another device was refused")
                     }
                 }
             }
+
             FromPeer::CoversEnd => break,
             FromPeer::Held { .. }
             | FromPeer::HeldEnd
@@ -965,6 +1011,7 @@ async fn send_song(
 fn revised(mut reader: Box<dyn ReadSeek>, size: u64) -> Option<(Box<dyn ReadSeek>, Revision)> {
     match Revision::of(&mut *reader, size) {
         Ok(revision) => Some((reader, revision)),
+
         Err(error) => {
             tracing::debug!(%error, "the revision of a song asked for could not be read");
             None
@@ -994,6 +1041,7 @@ async fn send_export(
     };
 
     send_frame(send, &header.encoded()).await?;
+
     if offset >= offered.size {
         return Ok(());
     }
@@ -1016,13 +1064,17 @@ async fn streamed_from<R: Read + Seek + Send + 'static>(
             let mut chunk = vec![0; CHUNK_BYTES];
             match reader.read(&mut chunk) {
                 Ok(0) => return,
+
                 Ok(read) => {
                     chunk.truncate(read);
+
                     if chunks.blocking_send(Ok(chunk)).is_err() {
                         return;
                     }
                 }
+
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+
                 Err(error) => {
                     let _ = chunks.blocking_send(Err(error));
 
@@ -1223,6 +1275,7 @@ pub async fn fetch(
 async fn tags_from(connection: &Connection, recording: &Recording) -> SongTags {
     match asked_for_tags(connection, recording).await {
         Ok(tags) => tags,
+
         Err(error) => {
             tracing::debug!(%error, "a device did not say what tags a song carried");
             SongTags::default()
@@ -1317,6 +1370,7 @@ async fn bound_partial(staged: &Path, noted: &Path, device: DeviceId) -> Option<
             size,
             revision,
         }),
+
         _ => {
             started_over(staged, noted).await;
             None
@@ -1365,6 +1419,7 @@ impl<F: Fn(u64, u64)> Fetching<'_, F> {
                 extension,
                 revised,
             } => (size, extension, revised),
+
             FromPeer::Missing
             | FromPeer::Held { .. }
             | FromPeer::HeldEnd
@@ -1408,6 +1463,7 @@ impl<F: Fn(u64, u64)> Fetching<'_, F> {
             Some(revised) => fs::write(self.noted, song_note(self.device, size, revised.revision))
                 .await
                 .map_err(|source| file_failed(FileOp::Stage, self.noted, source))?,
+
             None => {
                 let _ = fs::remove_file(self.noted).await;
             }
@@ -1440,6 +1496,7 @@ impl<F: Fn(u64, u64)> Fetching<'_, F> {
                 std::io::Error::from(std::io::ErrorKind::UnexpectedEof),
             ));
         }
+
         if let Some(revised) = revised
             && !self.holds_revision(size, revised.revision).await?
         {
@@ -1480,6 +1537,7 @@ impl<F: Fn(u64, u64)> Fetching<'_, F> {
                 .map_err(|source| file_failed(FileOp::Write, self.staged, source))?;
             have += u64::try_from(read).unwrap_or(u64::MAX);
             (self.received)(have, size);
+
             if have > size {
                 return Ok(have);
             }
@@ -1503,11 +1561,13 @@ impl<F: Fn(u64, u64)> Fetching<'_, F> {
 fn resumed_from(asked: Asking, size: u64, revised: Option<Revised>) -> Option<u64> {
     match (asked, revised) {
         (Asking::Unrevised, None) | (Asking::Revised(_), Some(Revised { from: 0, .. })) => Some(0),
+
         (Asking::Revised(Some(partial)), Some(Revised { revision, from }))
             if from == partial.offset && revision == partial.revision && size == partial.size =>
         {
             Some(from)
         }
+
         (Asking::Unrevised, Some(_)) | (Asking::Revised(_), _) => None,
     }
 }
@@ -1596,11 +1656,13 @@ async fn export_once(
 
         return Ok(None);
     }
+
     if let Err(declined) = receiving.judged(&offered, size.saturating_sub(offset)) {
         let _ = recv.stop(0_u32.into());
 
         return Ok(Some(ExportFetched::Declined(declined)));
     }
+
     fs::write(asked.noted, &note)
         .await
         .map_err(|source| file_failed(FileOp::Stage, asked.noted, source))?;
@@ -1622,6 +1684,7 @@ async fn export_once(
 
         return Ok(Some(called_off(asked).await));
     }
+
     file.sync_all()
         .await
         .map_err(|source| file_failed(FileOp::Write, asked.staged, source))?;
@@ -2011,6 +2074,7 @@ mod tests {
             let Ok(connection) = incoming.await else {
                 return;
             };
+
             while let Ok((send, recv)) = connection.accept_bi().await {
                 tokio::spawn(handle(send, recv));
             }

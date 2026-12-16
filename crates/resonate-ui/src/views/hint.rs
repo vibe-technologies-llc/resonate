@@ -39,6 +39,7 @@ fn remember(id: Option<ElementId>, wording: Wording) {
         if named.len() >= NAMED_AT_MOST && !named.contains_key(&id) {
             named.clear();
         }
+
         named.insert(id, wording);
     });
 }
@@ -64,6 +65,7 @@ pub(crate) trait Names: StatefulInteractiveElement {
             self.interactivity().element_id.clone(),
             Rc::new(move || spoken.clone()),
         );
+
         if !asked() {
             return self;
         }
@@ -75,6 +77,7 @@ pub(crate) trait Names: StatefulInteractiveElement {
         let itself = Rc::new(itself);
 
         remember(self.interactivity().element_id.clone(), itself.clone());
+
         if !asked() {
             return self;
         }

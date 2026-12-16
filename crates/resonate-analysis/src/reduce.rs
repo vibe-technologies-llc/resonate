@@ -29,13 +29,16 @@ impl<T: Absorbs> Doubling<T> {
             Some(column) => column.absorb(&unit),
             None => self.filling = Some(unit),
         }
+
         self.filled += 1;
+
         if self.filled < self.per_column {
             return;
         }
 
         self.held.extend(self.filling.take());
         self.filled = 0;
+
         if self.held.len() >= self.cap {
             self.halve();
         }
@@ -96,6 +99,7 @@ mod tests {
             assert!(held.len() <= 64, "{units} units held in {}", held.len());
             assert!(per_column.is_power_of_two());
             assert_eq!(held.iter().map(|column| column.0).sum::<u64>(), units);
+
             if let Some((last, whole)) = held.split_last() {
                 assert!(whole.iter().all(|column| column.0 == per_column));
                 assert!(last.0 <= per_column);

@@ -130,15 +130,18 @@ impl Arrival {
                 self.reach(Stage::Reading, None);
                 self.fed_from(&mut *reader, gate, arrivals);
             }
+
             Ok(Opened::Gone) => {
                 self.reach(Stage::Gone, None);
                 self.arriving.stopped(io::ErrorKind::NotFound);
             }
+
             Err(refused) => {
                 self.reach(Stage::Refused, Some(refused));
                 self.arriving.stopped(io::ErrorKind::NotFound);
             }
         }
+
         self.pumping.store(false, Ordering::Release);
     }
 
@@ -150,21 +153,25 @@ impl Arrival {
             while gate.is_shut() && !self.let_go.load(Ordering::Acquire) {
                 gate.wait_while_shut(HEEDED_EVERY);
             }
+
             if self.let_go.load(Ordering::Acquire) {
                 return;
             }
             match reader.read(&mut chunk) {
                 Ok(0) => return self.arriving.ended(),
+
                 Ok(read) => {
                     if let Err(error) = self.arriving.take(&chunk[..read]) {
                         tracing::warn!(%error, from = %self.taken_from, "a song could not be held as it arrived");
                         return self.arriving.stopped(error.kind());
                     }
+
                     if !began {
                         began = true;
                         arrivals.began(self);
                     }
                 }
+
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return self.cut_off(error),
             }
@@ -184,6 +191,7 @@ impl Arrival {
         {
             self.reached.lock().refusal = Some(*refused);
         }
+
         self.arriving.stopped(kind);
     }
 
@@ -375,6 +383,7 @@ impl Arrivals {
         let hint = FormatHint::Extension(Box::from(extension.as_str()));
         let arriving = match Arriving::begin(Some(hint), None) {
             Ok(arriving) => arriving,
+
             Err(refusal) => {
                 tracing::debug!(%refusal, %taken_from, "a song is not heard as it arrives; it plays once it has landed");
                 return false;
@@ -427,6 +436,7 @@ impl Arrivals {
         if !standing.is_heard(&arrival.recording) || !arrival.is_live() {
             return;
         }
+
         standing.heard = None;
         standing.told.push(Arrived::Began {
             recording: arrival.recording.clone(),
@@ -501,6 +511,7 @@ impl Arrivals {
                 },
             });
         }
+
         arrival.stop(io::ErrorKind::ConnectionAborted);
         standing.told.push(arrival.stopped(false));
         None

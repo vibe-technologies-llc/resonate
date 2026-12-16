@@ -170,10 +170,12 @@ impl Ended for EnrichSummary {
                 told["stopped_by"] = json!("unreached");
                 told["stopped_asking_for"] = json!(format!("{op:?}"));
             }
+
             Some(Stopped::RefusedInARow(op)) => {
                 told["stopped_by"] = json!("refused_in_a_row");
                 told["stopped_asking_for"] = json!(format!("{op:?}"));
             }
+
             Some(Stopped::Offline) => told["stopped_by"] = json!("offline"),
             Some(Stopped::Metered) => told["stopped_by"] = json!("metered"),
             None => {}
@@ -201,6 +203,7 @@ enum Slot<Progress, Summary> {
 impl<Progress: Watched, Summary: Ended> Slot<Progress, Summary> {
     fn settled(&mut self) {
         let finished = matches!(self, Self::Running(handle) if handle.is_finished());
+
         if finished {
             self.joined();
         }
@@ -221,6 +224,7 @@ impl<Progress: Watched, Summary: Ended> Slot<Progress, Summary> {
                     whole: summary.ran_to_its_end(),
                 }
             }
+
             Err(error) => Self::Finished {
                 told: json!({ "state": "failed", "error": said(&error) }),
                 whole: false,
@@ -334,6 +338,7 @@ impl Passes {
         let roots = asked.roots.as_slice();
 
         self.free(Pass::Scan)?;
+
         if let Some(missing) = roots.iter().find(|root| !root.is_dir()) {
             return Err(Error::NoSuchFolder {
                 path: missing.clone(),
@@ -391,6 +396,7 @@ impl Passes {
         if !whole {
             return;
         }
+
         if let Err(error) = self.look_up(library, false) {
             tracing::warn!(error = %said(&error), "the lookup a scan hands over to did not start");
         }
@@ -408,10 +414,12 @@ impl Passes {
             if canonical.parent().is_none() {
                 return Err(Error::FilesystemRoot { path: canonical });
             }
+
             if !kept.contains(&canonical) {
                 kept.push(canonical);
             }
         }
+
         if kept.len() > MOST_ROOTS && kept.len() > held.len() {
             return Err(Error::TooManyRoots {
                 held: held.len(),

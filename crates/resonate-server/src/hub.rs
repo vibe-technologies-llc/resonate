@@ -45,9 +45,11 @@ pub fn notice_weight(notice: &Notice) -> usize {
     match notice {
         Notice::Replaced | Notice::FellBehind => 0,
         Notice::Relayed { datagram, .. } => relayed_weight(datagram.len()),
+
         Notice::Punched { sealed, .. } | Notice::Closed(sealed) => {
             sealed.len().max(A_NOTICE_WEIGHS_AT_LEAST)
         }
+
         Notice::Appended | Notice::Arrived(_) | Notice::Left(_) | Notice::Compacted(_) => {
             A_NOTICE_WEIGHS_AT_LEAST
         }
@@ -79,6 +81,7 @@ impl Present {
 
                 let _ = self.notices.send(Notice::FellBehind);
             }
+
             return false;
         }
 
@@ -177,10 +180,13 @@ impl Hub {
         {
             return;
         }
+
         present.remove(&device);
+
         for other in present.values_mut() {
             other.queue(Notice::Left(device));
         }
+
         if present.is_empty() {
             spaces.remove(&space);
         }

@@ -25,6 +25,7 @@ pub fn uri_rest_of(path: &[u8]) -> String {
         (Some(letter), Some(rest)) => {
             format!("/{}:{}", char::from(letter), uri_escaped(&forwards(rest)))
         }
+
         _ => uri_escaped(&forwards(path)),
     }
 }
@@ -62,6 +63,7 @@ pub(crate) fn verbatim(path: Vec<u8>) -> Vec<u8> {
             Cow::Borrowed(_) => path,
         };
     }
+
     if drive_of(&path).is_some() && path.get(2) == Some(&BACKSLASH) {
         return [VERBATIM, &drive_folded(&path)].concat();
     }
@@ -73,6 +75,7 @@ pub(crate) fn verbatim(path: Vec<u8>) -> Vec<u8> {
         {
             [VERBATIM_UNC, share].concat()
         }
+
         _ => path,
     }
 }
@@ -100,6 +103,7 @@ fn drive_folded(path: &[u8]) -> Cow<'_, [u8]> {
         (Some(letter), [_, rest @ ..]) => {
             Cow::Owned([&[letter.to_ascii_uppercase()], rest].concat())
         }
+
         _ => Cow::Borrowed(path),
     }
 }

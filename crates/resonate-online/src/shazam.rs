@@ -315,6 +315,7 @@ mod tests {
         let (heard, _) = heard_in(Some(answer), &service()).expect("a match");
 
         assert_eq!(heard.link, None);
+
         for url in [
             "file:///etc/passwd",
             "https://shazam.com.example.org/track/1",

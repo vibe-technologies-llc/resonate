@@ -127,9 +127,11 @@ impl<T> SheetsBeside<T> {
 
         Ok(match same {
             Some(same) if said => Placing::AlreadySaid(found.swap_remove(same).at),
+
             _ if standing == Standing::LeftAlone && !found.is_empty() => {
                 Placing::Stands(found.swap_remove(0).at)
             }
+
             _ => match found.iter().position(|sheet| sheet.ending < ending) {
                 Some(ahead) => Placing::Outranked(found.swap_remove(ahead).at),
                 None => same.map_or(Placing::Fresh, |same| {
@@ -183,6 +185,7 @@ impl<'a> Planned<'a> {
         let mut name = stem.to_os_string();
 
         name.push(sheet.ending());
+
         if name.len() > NAME_BYTES_AT_MOST {
             return Err(Error::SidecarNameTooLong {
                 track: track.to_path_buf(),
@@ -296,6 +299,7 @@ fn settled(
                     }
                 })
             }
+
             Standing::Replaced => fs::rename(&staged, target)
                 .map_err(|cause| unwritten(target, SidecarOp::Settle, cause)),
         });
@@ -303,6 +307,7 @@ fn settled(
     if landed.is_err() {
         let _ = fs::remove_file(&staged);
     }
+
     drop(held);
 
     landed
@@ -318,12 +323,14 @@ fn sweep_what_a_dead_writer_staged(folder: &Path, name: &OsString) {
         return;
     };
     let name = name.to_string_lossy();
+
     for entry in entries.flatten() {
         let held = entry.file_name();
         let Some(pid) = staged_for(&held.to_string_lossy(), &name) else {
             continue;
         };
         let path = entry.path();
+
         if writer::writer_of(&path, pid) == Writer::Gone {
             tracing::info!(
                 staged = %path.display(),

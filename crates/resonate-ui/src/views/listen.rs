@@ -114,9 +114,11 @@ impl Said {
             Self::Ready => words::listen::ready(),
             Self::NoMatch => words::listen::no_match(),
             Self::NothingHeard => words::listen::nothing_heard(),
+
             Self::DesktopUnrecorded | Self::MicrophoneUnrecorded => {
                 words::listen::could_not_record()
             }
+
             Self::Unreached => words::listen::unreached(),
             Self::Refused => words::listen::refused(),
             Self::Offline => words::listen::offline(),
@@ -551,6 +553,7 @@ impl RootView {
         if self.listen.read(cx).is_listening() {
             return;
         }
+
         self.store(&Setting::ListenFrom(from.clone()), cx);
         self.listen.update(cx, |listen, cx| listen.choose(from, cx));
     }
@@ -667,6 +670,7 @@ impl RootView {
                 cx,
             ))),
             Stage::Found(found) => Some(self.found_actions(actions, found, cx)),
+
             _ => {
                 let ending = ending_of(stage, from)?;
                 self.what_comes_next(ending.next, unheard, cx)
@@ -683,6 +687,7 @@ impl RootView {
     ) -> Option<Stateful<Div>> {
         let (label, saying) = match next {
             Next::Nothing => return None,
+
             Next::OpenTheSettings => {
                 return Some(self.in_the_pane_ring(
                     kit::button(
@@ -696,6 +701,7 @@ impl RootView {
                     cx,
                 ));
             }
+
             Next::Listen => (words::listen::listen(), words::listen::listen_hint()),
             Next::ListenAgain => (
                 words::listen::listen_again(),
@@ -1047,12 +1053,14 @@ fn listen_stage(
                 Urgency::Told,
             )
         }
+
         Stage::Asking => (asking(), words::listen::asking().to_owned(), Urgency::Told),
         Stage::Found(found) => (
             found_card(found),
             spoken::song(&found.heard.title, found.heard.artist.as_deref()).to_string(),
             Urgency::Told,
         ),
+
         _ => {
             let ending = ending_of(stage, from).unwrap_or(READY);
             (

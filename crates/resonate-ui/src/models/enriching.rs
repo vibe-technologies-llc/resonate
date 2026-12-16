@@ -80,6 +80,7 @@ impl LibraryModel {
                 progress.hurry();
                 cx.notify();
             }
+
             None => {
                 let asked = EnrichOptions {
                     refresh: false,
@@ -140,6 +141,7 @@ impl LibraryModel {
             );
             return;
         }
+
         if self.for_the_pass.lookups.is_shut() {
             toast::tell(
                 Notice::Noted(words::models::song_not_looked_up_metered(&song.title)),
@@ -147,6 +149,7 @@ impl LibraryModel {
             );
             return;
         }
+
         if self.enrichment.running.is_some() {
             toast::tell(
                 Notice::Noted(words::models::song_looked_up_next(&song.title)),
@@ -183,6 +186,7 @@ impl LibraryModel {
             );
             return;
         }
+
         if self.for_the_pass.lookups.is_shut() {
             toast::tell(
                 Notice::Noted(words::models::song_not_looked_up_metered(&title)),
@@ -190,6 +194,7 @@ impl LibraryModel {
             );
             return;
         }
+
         if self.enrichment.running.is_some() {
             toast::tell(
                 Notice::Noted(words::models::song_refreshed_next(&title)),
@@ -219,8 +224,10 @@ impl LibraryModel {
                             .take_where(|drawn| drawn.key == album)
                             .forget(cx);
                     }
+
                     this.look_up_the_song(track, title, cx);
                 }
+
                 Err(error) => {
                     tracing::error!(%error, %track, "what was fetched for a song could not be cleared");
                     toast::tell(
@@ -251,6 +258,7 @@ impl LibraryModel {
             asked,
         ) {
             Ok(handle) => handle,
+
             Err(error) => {
                 self.enrichment.song = None;
                 tracing::error!(%error, "the lookup could not be started");
@@ -268,10 +276,12 @@ impl LibraryModel {
             prompted,
             began: Instant::now(),
         });
+
         if self.enrichment.song.is_none() {
             self.enrichment.owed = false;
             self.enrichment.looked_up = None;
         }
+
         cx.notify();
 
         self.enrichment._task = cx.spawn(async move |this, cx| {
@@ -288,6 +298,7 @@ impl LibraryModel {
                         cx.notify();
                     }
                 });
+
                 if shown.is_err() {
                     return;
                 }
@@ -306,13 +317,16 @@ impl LibraryModel {
                         finished = !summary.cancelled && summary.stopped_by.is_none();
                         toast::tell(song_looked_up(&summary, &song.title), cx);
                     }
+
                     (Ok(summary), None) => {
                         finished = !summary.cancelled && summary.stopped_by.is_none();
                         this.enrichment.looked_up = Some(summary);
+
                         if let Some(notice) = looked_up(&summary, prompted) {
                             toast::tell(notice, cx);
                         }
                     }
+
                     (Err(error), Some(_)) => {
                         tracing::error!(%error, "the song could not be looked up");
                         toast::tell(
@@ -320,6 +334,7 @@ impl LibraryModel {
                             cx,
                         );
                     }
+
                     (Err(error), None) => {
                         tracing::error!(%error, "the lookup failed");
                         toast::tell(
@@ -328,13 +343,16 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 this.reload(cx);
+
                 if let Some(owed) = this.enrichment.song_owed.take() {
                     match owed.afresh {
                         true => this.refresh_the_song(owed.track, owed.title, cx),
                         false => this.look_up_the_song(owed.track, owed.title, cx),
                     }
                 }
+
                 if owed && finished {
                     this.enrich_new_songs(cx);
                 }
@@ -350,6 +368,7 @@ impl LibraryModel {
 
         let left = match self.library.unfinished_enrichment() {
             Ok(left) => left,
+
             Err(error) => {
                 tracing::warn!(%error, "what a lookup left unfinished could not be read back");
                 return;

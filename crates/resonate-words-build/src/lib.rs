@@ -138,11 +138,13 @@ pub fn generated(words: &Path) -> Result<String> {
             if tag != ENGLISH {
                 agrees_with(read, &read_area(path)?, path)?;
             }
+
             kept_in
                 .entry(area.clone())
                 .or_default()
                 .push((tag.clone(), path.clone()));
         }
+
         if let Some(path) = found
             .iter()
             .find(|(area, _)| !areas.iter().any(|(held, _)| held == *area))
@@ -211,6 +213,7 @@ fn listed(folder: &Path) -> Result<Vec<PathBuf>> {
     for entry in fs::read_dir(folder).map_err(unreadable)? {
         listed.push(entry.map_err(unreadable)?.path());
     }
+
     listed.sort();
     Ok(listed)
 }
@@ -247,18 +250,21 @@ fn read_area(path: &Path) -> Result<Vec<Message>> {
                         path: path.to_owned(),
                     });
                 }
+
                 if !message.attributes.is_empty() {
                     return Err(Error::Attributed {
                         path: path.to_owned(),
                         id,
                     });
                 }
+
                 if own.iter().any(|(held, ..)| *held == id) {
                     return Err(Error::Twice {
                         path: path.to_owned(),
                         id,
                     });
                 }
+
                 if !names_a_function(&id) {
                     return Err(Error::Unnamable {
                         path: path.to_owned(),
@@ -275,6 +281,7 @@ fn read_area(path: &Path) -> Result<Vec<Message>> {
                 let mut refers_to = BTreeSet::new();
 
                 walk_pattern(value, &mut takes, &mut refers_to);
+
                 for variable in &takes {
                     if !names_a_function(variable) {
                         return Err(Error::Unnamable {
@@ -283,8 +290,10 @@ fn read_area(path: &Path) -> Result<Vec<Message>> {
                         });
                     }
                 }
+
                 own.push((id, takes, refers_to));
             }
+
             Entry::Term(term) => {
                 if term.comment.is_some() {
                     return Err(Error::Commented {
@@ -292,11 +301,13 @@ fn read_area(path: &Path) -> Result<Vec<Message>> {
                     });
                 }
             }
+
             Entry::Comment(_) | Entry::GroupComment(_) | Entry::ResourceComment(_) => {
                 return Err(Error::Commented {
                     path: path.to_owned(),
                 });
             }
+
             Entry::Junk { .. } => {}
         }
     }
@@ -322,6 +333,7 @@ fn taken_through(
         if !seen.insert(next.clone()) {
             continue;
         }
+
         if let Some((_, variables, refers_to)) = own.iter().find(|(held, ..)| *held == next) {
             takes.extend(variables.iter().cloned());
             waiting.extend(refers_to.iter().cloned());
@@ -350,10 +362,12 @@ fn walk_expression(
     match expression {
         Expression::Select { selector, variants } => {
             walk_inline(selector, takes, refers_to);
+
             for variant in variants {
                 walk_pattern(&variant.value, takes, refers_to);
             }
         }
+
         Expression::Inline(inline) => walk_inline(inline, takes, refers_to),
     }
 }
@@ -367,17 +381,21 @@ fn walk_inline(
         InlineExpression::VariableReference { id } => {
             takes.insert(id.name.to_owned());
         }
+
         InlineExpression::MessageReference { id, .. } => {
             refers_to.insert(id.name.to_owned());
         }
+
         InlineExpression::FunctionReference { arguments, .. } => {
             for positional in &arguments.positional {
                 walk_inline(positional, takes, refers_to);
             }
+
             for named in &arguments.named {
                 walk_inline(&named.value, takes, refers_to);
             }
         }
+
         InlineExpression::TermReference {
             arguments: Some(arguments),
             ..
@@ -385,10 +403,12 @@ fn walk_inline(
             for positional in &arguments.positional {
                 walk_inline(positional, takes, refers_to);
             }
+
             for named in &arguments.named {
                 walk_inline(&named.value, takes, refers_to);
             }
         }
+
         InlineExpression::Placeable { expression } => walk_expression(expression, takes, refers_to),
         InlineExpression::TermReference {
             arguments: None, ..
@@ -408,6 +428,7 @@ fn agrees_with(english: &[Message], other: &[Message], path: &Path) -> Result<()
             id: stray.id.clone(),
         });
     }
+
     for held in english {
         let found = other
             .iter()
@@ -416,6 +437,7 @@ fn agrees_with(english: &[Message], other: &[Message], path: &Path) -> Result<()
                 path: path.to_owned(),
                 id: held.id.clone(),
             })?;
+
         if found.takes != held.takes {
             return Err(Error::Unlike {
                 path: path.to_owned(),
@@ -519,10 +541,12 @@ fn type_name(id: &str) -> String {
     for letter in id.chars() {
         match letter {
             '-' | '_' => raise = true,
+
             letter if raise => {
                 named.extend(letter.to_uppercase());
                 raise = false;
             }
+
             letter => named.push(letter),
         }
     }
@@ -559,6 +583,7 @@ fn module_of(area: &str, messages: &[Message], kept_in: &[(String, PathBuf)]) ->
                 raised(&message.id)
             )),
             1 => written.push_str(&function_of(message, index)),
+
             _ => {
                 let named = type_name(&message.id);
 
@@ -569,10 +594,12 @@ fn module_of(area: &str, messages: &[Message], kept_in: &[(String, PathBuf)]) ->
                         other: other.to_owned(),
                     });
                 }
+
                 written.push_str(&sentence_of(&named, message, index));
             }
         }
     }
+
     written.push_str("}\n");
     Ok(written)
 }

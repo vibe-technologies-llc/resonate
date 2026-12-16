@@ -127,10 +127,12 @@ fn tokens(text: &str) -> Result<Vec<Token<'_>>, Refusal> {
                 Some((_, '=')) => Token::Unequal,
                 _ => return Err(Refusal::Unreadable),
             },
+
             '<' | '>' => {
                 letters.next_if(|(_, letter)| *letter == '=');
                 Token::Ordered
             }
+
             _ => {
                 let mut ends = at + letter.len_utf8();
 
@@ -211,15 +213,18 @@ impl<'a> Reading<'a> {
                     _ => Err(Refusal::Unreadable),
                 }
             }
+
             Some(Token::Word(name)) => {
                 let name = *name;
 
                 self.relations += 1;
+
                 if self.relations > RELATIONS_AT_MOST {
                     return Err(Refusal::TooMany);
                 }
                 self.related(name)
             }
+
             _ => Err(Refusal::Unreadable),
         }
     }
@@ -232,6 +237,7 @@ impl<'a> Reading<'a> {
             Some(Token::Word(word)) if word.eq_ignore_ascii_case("contains") => Op::Contains,
             Some(Token::Word(word)) if word.eq_ignore_ascii_case("doesNotContain") => Op::Lacks,
             Some(Token::Word(word)) if word.eq_ignore_ascii_case("derivedfrom") => Op::DerivedFrom,
+
             Some(Token::Word(word)) if word.eq_ignore_ascii_case("exists") => {
                 let held = match self.take() {
                     Some(Token::Word(word)) if word.eq_ignore_ascii_case("true") => true,
@@ -242,6 +248,7 @@ impl<'a> Reading<'a> {
 
                 return Ok(Criterion::Exists { property, held });
             }
+
             Some(Token::Word(_)) => return Err(Refusal::UnknownOperator),
             _ => return Err(Refusal::Unreadable),
         };
@@ -266,6 +273,7 @@ pub(crate) fn read(text: &str) -> Result<Criterion, Refusal> {
     if text.len() > CRITERIA_BYTES_AT_MOST {
         return Err(Refusal::TooLong);
     }
+
     if text.trim() == EVERYTHING {
         return Ok(Criterion::Every);
     }
@@ -343,6 +351,7 @@ fn class_holds(class: &str, op: Op, value: &str) -> bool {
         Op::IsNot => class != value,
         Op::Contains => class.contains(&value),
         Op::Lacks => !class.contains(&value),
+
         Op::DerivedFrom => {
             class == value
                 || class
@@ -364,6 +373,7 @@ pub(crate) fn text_holds(held: &str, test: Test, asked: &str) -> bool {
 pub(crate) fn reduced(criterion: &Criterion, described: &Described<'_>) -> Reduced {
     match criterion {
         Criterion::Every => Reduced::Always,
+
         Criterion::All(all) => {
             let mut asked = Vec::new();
 
@@ -381,6 +391,7 @@ pub(crate) fn reduced(criterion: &Criterion, described: &Described<'_>) -> Reduc
                 _ => Reduced::Asks(Query::All(asked)),
             }
         }
+
         Criterion::Any(any) => {
             let mut asked = Vec::new();
 
@@ -398,6 +409,7 @@ pub(crate) fn reduced(criterion: &Criterion, described: &Described<'_>) -> Reduc
                 _ => Reduced::Asks(Query::Any(asked)),
             }
         }
+
         Criterion::Compared {
             property: Property::Class,
             op,
@@ -407,6 +419,7 @@ pub(crate) fn reduced(criterion: &Criterion, described: &Described<'_>) -> Reduc
             property: Property::Class | Property::Title,
             held,
         } => Reduced::held(*held),
+
         Criterion::Compared {
             property,
             op,
@@ -425,6 +438,7 @@ pub(crate) fn reduced(criterion: &Criterion, described: &Described<'_>) -> Reduc
                 }),
             }
         }
+
         Criterion::Exists { property, held } => match described.field_of(*property) {
             None => Reduced::held(!held),
             Some(field) => Reduced::Asks(Query::Present { field, held: *held }),

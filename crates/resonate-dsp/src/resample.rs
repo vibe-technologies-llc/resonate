@@ -285,6 +285,7 @@ pub(crate) fn bessel_i0(x: f64) -> f64 {
         let square = term * term;
 
         sum += square;
+
         if square < sum * 1e-18 {
             break;
         }
@@ -451,6 +452,7 @@ impl Kernel {
         }
 
         let gain: f64 = weights.iter().sum();
+
         if gain.is_normal() {
             for weight in weights {
                 *weight /= gain;
@@ -541,6 +543,7 @@ impl Tabulated {
             Shape::Linear(windowed) => {
                 Self::mirrored(weights, windowed, scale, reach.behind, phases, stride);
             }
+
             Shape::Shaped(_) => Self::walked(weights, shape, scale, reach, phases, stride),
         }
 
@@ -550,6 +553,7 @@ impl Tabulated {
                 .get_mut(LANES_PER_VECTOR..LANES_PER_VECTOR + taps)
                 .unwrap_or_default();
             let gain: f64 = row.iter().sum();
+
             if gain.is_normal() {
                 for weight in row {
                     *weight /= gain;
@@ -572,6 +576,7 @@ impl Tabulated {
         stride: usize,
     ) {
         let count = phases as usize;
+
         for phase in 0..count {
             let fraction = phase as f64 / f64::from(phases);
             let rising = usize::from(phase == 0);
@@ -584,6 +589,7 @@ impl Tabulated {
                 if let Some(slot) = weights.get_mut(behind - tap) {
                     *slot = weight;
                 }
+
                 if let Some(slot) = weights.get_mut(ahead + tap) {
                     *slot = weight;
                 }
@@ -606,6 +612,7 @@ impl Tabulated {
             let row = padded
                 .get_mut(LANES_PER_VECTOR..LANES_PER_VECTOR + reach.taps(rising))
                 .unwrap_or_default();
+
             for (tap, slot) in row.iter_mut().enumerate() {
                 *slot = shape.at((fraction + nearest - tap as f64) * scale);
             }
@@ -816,6 +823,7 @@ impl Stage {
 
         if kept > 0 {
             let start = run.start + skipped;
+
             for (channel, plane) in planes.chunks_exact_mut(stride).enumerate() {
                 if let Some(slots) = plane.get_mut(*filled..*filled + kept) {
                     self.spectral
@@ -823,6 +831,7 @@ impl Stage {
                 }
             }
         }
+
         *filled += kept;
         self.appended += kept;
         self.spectral.turn_when_full();
@@ -871,6 +880,7 @@ impl Whole {
             self.spectral
                 .interleaved_into(run.start..run.start + kept, room, channels);
         }
+
         *made += kept;
         self.emitted += kept;
         self.spectral.turn_when_full();
@@ -901,6 +911,7 @@ impl Whole {
             self.release(output, &mut made, left);
             taken += run;
         }
+
         self.taken += taken;
         ProcessCount {
             frames_in: taken,
@@ -970,6 +981,7 @@ impl Resampler {
                 max: u32::from(MAX_HALF_TAPS),
             });
         }
+
         if params.phases < MIN_PHASES {
             return Err(Error::TooFewPhases {
                 requested: params.phases,
@@ -1115,6 +1127,7 @@ impl Polyphase {
             stage.release(planes, stride, filled);
             rest = rest.get(run * channels..).unwrap_or_default();
         }
+
         stage.taken += frames;
         frames
     }
@@ -1141,6 +1154,7 @@ impl Polyphase {
             if run == 0 {
                 break;
             }
+
             stage.spectral.gather_silence(run);
             stage.release(planes, stride, filled);
             stepped += run;
@@ -1169,6 +1183,7 @@ impl Polyphase {
 
             produced += made;
             self.compact();
+
             if stepped == 0 && made == 0 {
                 return produced;
             }
@@ -1252,6 +1267,7 @@ impl Polyphase {
             width /= 2;
 
             let (low, high) = partial.split_at_mut(width);
+
             for (low, high) in low.iter_mut().zip(high.iter()) {
                 *low += *high;
             }
@@ -1283,6 +1299,7 @@ impl Polyphase {
     ) {
         for channel in 0..self.channels {
             let sums = dot(self.histories(firsts, channel, weights.len()), weights);
+
             for (frame, sum) in frames.iter_mut().zip(sums) {
                 if let Some(slot) = frame.get_mut(channel) {
                     *slot = Self::summed(sum);
@@ -1364,6 +1381,7 @@ impl Polyphase {
 
         match &self.taps {
             Taps::Tabulated(tabulated) => self.emit_by_phase(tabulated, start, count, output),
+
             Taps::Interpolated(kernel) => {
                 let mut weights = mem::take(&mut self.weights);
 
@@ -1383,6 +1401,7 @@ impl Polyphase {
         let cycle = self.whole_step * phases + self.phase_step as usize;
 
         let mut read = start;
+
         for group in 0..count.min(phases) {
             let weights = self.weights_of(read.phase, tabulated.row(read.phase));
             let first = self.first_of(read);
@@ -1419,6 +1438,7 @@ impl Polyphase {
                     taken += 1;
                 }
             }
+
             read = self.after(read);
         }
     }
@@ -1451,6 +1471,7 @@ impl Polyphase {
         let channels = self.channels;
 
         let mut read = start;
+
         for index in 0..count {
             let rising = usize::from(read.phase == 0);
             let taps_now = self.reach.taps(rising);
@@ -1460,14 +1481,17 @@ impl Polyphase {
                 .unwrap_or_default();
 
             kernel.taper(shaped, fraction, rising);
+
             if let Some(stale) = weights.get_mut(LANES_PER_VECTOR + taps_now) {
                 *stale = 0.0;
             }
+
             if let Some(frame) = output.get_mut(index * channels..(index + 1) * channels) {
                 let taken = self.weights_of(read.phase, weights);
 
                 self.convolve_one(frame, self.first_of(read), taken);
             }
+
             read = self.after(read);
         }
     }
@@ -1485,10 +1509,12 @@ impl Polyphase {
 
         for plane in self.history.planes_mut().chunks_exact_mut(stride) {
             plane.copy_within(drop_from..filled, 0);
+
             if let Some(vacated) = plane.get_mut(kept..filled) {
                 vacated.fill(0.0);
             }
         }
+
         self.filled -= drop_from;
         self.whole -= drop_from;
     }
@@ -1514,6 +1540,7 @@ impl Polyphase {
             let Some(destination) = plane.get_mut(filled..filled + frames) else {
                 continue;
             };
+
             for (slot, sample) in destination
                 .iter_mut()
                 .zip(input.iter().skip(channel).step_by(channels))
@@ -1569,6 +1596,7 @@ impl Polyphase {
         self.whole = self.reach.behind;
         self.phase = 0;
         self.silence_padded = 0;
+
         if let Some(stage) = self.stage.as_mut() {
             stage.reset();
         }
@@ -1581,6 +1609,7 @@ impl Polyphase {
         if frames_in > 0 {
             self.silence_padded = 0;
         }
+
         self.compact();
         ProcessCount {
             frames_in,
@@ -1602,6 +1631,7 @@ impl Polyphase {
 
             produced += made;
             self.compact();
+
             if self.silence_padded >= self.reach.ahead || (padded == 0 && made == 0) {
                 return produced;
             }
@@ -1619,6 +1649,7 @@ impl Polyphase {
                 tail.fill(0.0);
             }
         }
+
         self.filled += pad;
         self.silence_padded += pad;
         pad
@@ -1633,12 +1664,14 @@ impl Processor for Resampler {
                 actual: spec.rate,
             });
         }
+
         if spec.channel_count() != self.config.channels.count() {
             return Err(Error::ChannelMismatch {
                 expected: self.config.channels.count(),
                 actual: spec.channel_count(),
             });
         }
+
         if max_frames_in > self.config.max_frames_in {
             self.config.max_frames_in = max_frames_in;
             match &mut self.route {
@@ -1658,6 +1691,7 @@ impl Processor for Resampler {
             Route::Whole(whole) => {
                 whole.spectral.blocks().outputs_held() + FLUSHED_PAST_WHAT_IS_HELD
             }
+
             Route::Polyphase(polyphase) => polyphase.max_flush_frames(),
         }
     }
@@ -1950,6 +1984,7 @@ mod tests {
         let pieces = resampled_in_blocks_of(config, &input, 37);
 
         assert_eq!(whole.len(), pieces.len());
+
         for (at, (whole, pieces)) in whole.iter().zip(&pieces).enumerate() {
             assert!(
                 (whole - pieces).abs() < 1e-9,
@@ -2012,6 +2047,7 @@ mod tests {
                 for (from, to) in RATE_PAIRS {
                     let config = shaped(from, to, quality, phase);
                     let output = run(config, &vec![1.0; settling_frames(config)]);
+
                     for sample in settled(&output, spanned(config)) {
                         assert!(
                             (*sample - 1.0).abs() < UNITY_WITHIN,
@@ -2055,6 +2091,7 @@ mod tests {
     #[test]
     fn a_track_keeps_its_length_whatever_the_phase() {
         let input = oracle_signal(SampleRate::HZ_44100, 2, 3 * BLOCK + 417);
+
         for quality in [Quality::High, Quality::VeryHigh] {
             let lengths: Vec<usize> = EVERY_PHASE
                 .iter()
@@ -2110,6 +2147,7 @@ mod tests {
 
             for filled in [0, 1, ahead, ahead + 1, ahead + 2, ahead + 77, 1_024, 5_000] {
                 polyphase.filled = filled;
+
                 for (whole, phase) in [
                     (0, 0),
                     (0, 1 % phases),
@@ -2274,11 +2312,13 @@ mod tests {
                     let config = config(from, to, quality);
                     let resampler = match Resampler::new(config) {
                         Ok(resampler) => resampler,
+
                         Err(Error::RatioOutOfRange { .. })
                             if !within_the_steepest_ratio(from.hz(), to.hz()) =>
                         {
                             continue;
                         }
+
                         Err(refused) => panic!("{quality:?} at {from} -> {to} refused: {refused}"),
                     };
 
@@ -2294,6 +2334,7 @@ mod tests {
                         quality.params().converts_in_blocks(),
                         "{quality:?} at {from} -> {to}"
                     );
+
                     if polyphase_of(&resampler)
                         .is_some_and(|polyphase| matches!(polyphase.taps, Taps::Interpolated(_)))
                     {
@@ -2475,8 +2516,10 @@ mod tests {
             if flushed == 0 {
                 return;
             }
+
             output.extend_from_slice(&tail[..flushed * channels]);
         }
+
         panic!("still flushing after {FLUSHES_AT_MOST} flushes");
     }
 
@@ -2955,6 +2998,7 @@ mod tests {
         if order == 0 {
             return before;
         }
+
         for degree in 1..order {
             let degree = degree as f64;
             let next = ((2.0 * degree + 1.0) * along * at - degree * before) / (degree + 1.0);
@@ -3134,6 +3178,7 @@ mod tests {
 
             output.extend_from_slice(&scratch[..count.frames_out * channels]);
         }
+
         for _ in 0..2 {
             let mut tail = vec![0.0; resampler.max_flush_frames() * channels];
 
@@ -3220,8 +3265,10 @@ mod tests {
             let output = resampled_and_flushed(config, &input);
 
             let mut filtered: Vec<BTreeMap<i64, f64>> = vec![BTreeMap::new(); channels];
+
             for (index, frame) in output.chunks_exact(channels).enumerate() {
                 let (first, weights) = oracle.instant(index as i64);
+
                 for (channel, sample) in frame.iter().enumerate() {
                     let exact: f64 = match &prefiltered {
                         Some(stage) => weights
@@ -3281,6 +3328,7 @@ mod tests {
                 "{quality:?} tabulated 44.1 kHz onto 47.993 kHz"
             );
         }
+
         for (from, to) in [
             (SampleRate::HZ_44100, an_odd_rate()),
             (an_odd_rate(), SampleRate::HZ_44100),

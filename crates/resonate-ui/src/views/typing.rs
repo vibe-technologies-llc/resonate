@@ -25,6 +25,7 @@ impl TypeAhead {
         if self.letters.pop().is_none() {
             return false;
         }
+
         self.added_at = Some(at);
         true
     }
@@ -73,6 +74,7 @@ pub(crate) fn jumped(folded: &[impl AsRef<str>], from: usize, typed: &str) -> Op
         if row.starts_with(&wanted) {
             return Some(at);
         }
+
         if holding.is_none() && row.contains(&wanted) {
             holding = Some(at);
         }

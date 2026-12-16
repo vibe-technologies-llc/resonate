@@ -125,6 +125,7 @@ impl Impulse {
             if response.crossed {
                 return Err(Error::SpeakerAlreadyCrossed { speaker });
             }
+
             if response.taps.len() != 2 {
                 return Err(Error::SpeakerNotStereo {
                     speaker,
@@ -132,12 +133,14 @@ impl Impulse {
                 });
             }
         }
+
         if left.rate != right.rate {
             return Err(Error::SpeakerRatesDiffer {
                 left: left.rate,
                 right: right.rate,
             });
         }
+
         if left.frames() != right.frames() {
             return Err(Error::SpeakerLengthsDiffer {
                 left: left.frames(),
@@ -174,6 +177,7 @@ impl Impulse {
 
         for channel in &self.taps {
             window.fill(0.0);
+
             for (slot, tap) in window.iter_mut().zip(channel) {
                 *slot = *tap;
             }
@@ -186,6 +190,7 @@ impl Impulse {
             {
                 spectrum.fill(Complex::default());
             }
+
             spectra.push(spectrum);
         }
 
@@ -231,6 +236,7 @@ impl Impulse {
                     *centre = hertz[point];
                 }
             }
+
             reach *= 2.0 / (POINTS_A_ROUND - 1) as f64;
         }
         loudest
@@ -288,6 +294,7 @@ impl Impulse {
         if rate == self.rate {
             return Ok(Arc::from(self.taps.clone()));
         }
+
         if let Some((_, held)) = self.at_rates.lock().iter().find(|(held, _)| *held == rate) {
             return Ok(Arc::clone(held));
         }
@@ -438,6 +445,7 @@ fn summed_turns(taps: &[f64], steps: &[(f64, f64)]) -> Vec<(f64, f64)> {
             *real += tap * *turned_real;
             *imaginary += tap * *turned_imaginary;
         }
+
         for (((turned_real, turned_imaginary), step_real), step_imaginary) in turned_real
             .iter_mut()
             .zip(turned_imaginary.iter_mut())
@@ -519,6 +527,7 @@ impl Channel {
         for spectrum in &mut self.history {
             spectrum.fill(Complex::default());
         }
+
         self.head = 0;
         self.previous.fill(0.0);
         self.current.clear();
@@ -528,6 +537,7 @@ impl Channel {
 
     fn take(&mut self, sample: f64, convolving: &mut Convolving) {
         self.current.push(sample);
+
         if self.current.len() == self.partition {
             self.convolved(convolving);
         }
@@ -551,6 +561,7 @@ impl Channel {
                 *sum += input * tap;
             }
         }
+
         convolving.inverse_into(&mut self.ready, self.partition);
 
         std::mem::swap(&mut self.previous, &mut self.current);
@@ -603,9 +614,11 @@ impl Convolving {
 
     fn forward(&mut self, samples: impl Iterator<Item = f64>, spectrum: &mut [Complex<f64>]) {
         self.window.fill(0.0);
+
         for (slot, sample) in self.window.iter_mut().zip(samples) {
             *slot = sample;
         }
+
         if self
             .fft
             .process_with_scratch(&mut self.window, spectrum, &mut self.forward_scratch)
@@ -625,6 +638,7 @@ impl Convolving {
         {
             self.time.fill(0.0);
         }
+
         ready.extend(
             self.time
                 .iter()
@@ -687,6 +701,7 @@ impl Processor for Convolver {
             self.partition = partition;
             self.convolving = Convolving::planned(partition);
         }
+
         self.width = usize::from(spec.channel_count().get());
         self.crossed = self.crosses(spec);
 
@@ -727,6 +742,7 @@ impl Processor for Convolver {
         for channel in &mut self.channels {
             channel.primed();
         }
+
         self.tail_owed = self.tail;
     }
 
@@ -752,6 +768,7 @@ impl Processor for Convolver {
         if frames > 0 {
             self.tail_owed = self.tail;
         }
+
         for (frame, out) in input
             .chunks_exact(count)
             .zip(output.chunks_exact_mut(count))
@@ -786,6 +803,7 @@ impl Processor for Convolver {
                 }
             }
         }
+
         self.tail_owed -= frames;
         frames
     }
@@ -794,12 +812,14 @@ impl Processor for Convolver {
 impl Convolver {
     fn crossed_frame(&mut self, frame: &[f64], out: &mut [f64]) {
         out.fill(0.0);
+
         for (path, channel) in self.channels.iter_mut().enumerate() {
             let heard = frame.get(path / 2).copied().unwrap_or(0.0);
 
             channel.take(heard, &mut self.convolving);
 
             let produced = channel.ready.pop_front().unwrap_or(0.0);
+
             if let Some(slot) = out.get_mut(path % 2) {
                 *slot += produced;
             }
@@ -906,6 +926,7 @@ mod tests {
         let heard = impulse.heard_at(&hertz, RATE).expect("a response");
 
         assert_eq!(heard.len(), hertz.len());
+
         for (at, hertz) in hertz.iter().enumerate() {
             let angle = std::f64::consts::TAU * hertz / f64::from(RATE.hz());
             let direct =
@@ -935,6 +956,7 @@ mod tests {
 
         assert!(taps.len() * hertz.len() >= TURNS_WORTH_A_THREAD);
         assert_eq!(shared.len(), hertz.len());
+
         for at in [0, 127, 128, 500, 999] {
             let alone = response_of(&taps, &hertz[at..=at], RATE);
 
@@ -1227,6 +1249,7 @@ mod tests {
         let written = crossed([vec![1.0], vec![0.0], vec![0.0], vec![1.0]], &input, 700);
 
         let late = partition_frames_at(RATE) * 2;
+
         for (at, sample) in input.iter().enumerate() {
             assert!((written[late + at] - sample).abs() < 1e-9, "sample {at}");
         }
@@ -1304,6 +1327,7 @@ mod tests {
         let written = crossed([vec![0.0], vec![1.0], vec![1.0], vec![0.0]], &input, 700);
 
         let late = partition_frames_at(RATE) * 2;
+
         for frame in 0..5_000 {
             assert!((written[late + frame * 2] - input[frame * 2 + 1]).abs() < 1e-9);
             assert!((written[late + frame * 2 + 1] - input[frame * 2]).abs() < 1e-9);

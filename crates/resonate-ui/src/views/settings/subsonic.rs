@@ -66,9 +66,11 @@ impl Account {
             (Service::Subsonic, Self::Server) => {
                 words::settings_subsonic::the_servers_address_as_http_music()
             }
+
             (Service::Jellyfin, Self::Server) => {
                 words::settings_subsonic::the_servers_address_as_http_music_2()
             }
+
             (_, Self::User) => words::settings_subsonic::the_name_you_sign_in_with(),
             (_, Self::Password) => words::settings_subsonic::its_password_then_press_enter(),
         }
@@ -206,12 +208,15 @@ impl RootView {
         };
 
         self.store(&account.setting(service, given), cx);
+
         if lets_the_session_go {
             self.let_go_of_the_jellyfin_session(leaving, cx);
         }
+
         if service == Service::Jellyfin && account == Account::Server {
             self.stop_quick_connect(cx);
         }
+
         self.report(Notice::Done(said), cx);
         self.the_sources_moved(cx);
         window.focus(&self.focus, cx);
@@ -227,9 +232,11 @@ impl RootView {
         if !self.an_account_field_is_focused(window, cx) {
             return;
         }
+
         if self.give_what_is_typed_of_the_account(window, cx) {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -238,10 +245,12 @@ impl RootView {
         for (service, account) in Self::every_account() {
             let stored = account.held(service, &cx.global::<ResonateApp>().online);
             let field = self.account_field(service, account, cx).clone();
+
             if field.read(cx).is_focused(window) {
                 field.update(cx, |field, cx| field.hold(stored, cx));
             }
         }
+
         self.put_back_the_tidal_account(window, cx);
         self.put_back_the_lastfm_account(window, cx);
         self.put_back_the_spotify_client(window, cx);
@@ -258,6 +267,7 @@ impl RootView {
             let field = self.account_field(service, account, cx).read(cx);
             let typed_apart = field.is_focused(window)
                 && field.text().trim() != account.held(service, &cx.global::<ResonateApp>().online);
+
             if typed_apart {
                 self.account_given(service, account, window, cx);
                 return true;
@@ -302,6 +312,7 @@ impl RootView {
             });
             self.store(&account.setting(service, String::new()), cx);
         }
+
         if service == Service::Jellyfin {
             self.let_go_of_the_jellyfin_session(leaving, cx);
         }
@@ -321,6 +332,7 @@ impl RootView {
                 ),
             ));
         }
+
         if service == Service::Jellyfin {
             body = body.child(self.quick_connect_row(cx));
         }

@@ -82,6 +82,7 @@ impl Reach {
         Ok(match self {
             Self::Unmoved => Reached::Unmoved,
             Self::Whole => Reached::Whole,
+
             Self::Emptied(span) => {
                 let (first, holds) = clipped(span, playlist::tail(transaction, id)?);
                 Reached::Window {
@@ -90,6 +91,7 @@ impl Reach {
                     leaves: 0,
                 }
             }
+
             Self::Shuffled(span) => {
                 let (first, holds) = clipped(span, playlist::tail(transaction, id)?);
                 Reached::Window {
@@ -98,6 +100,7 @@ impl Reach {
                     leaves: holds,
                 }
             }
+
             Self::Appended => match playlist::kept_in(transaction, id)? {
                 Some(_) => Reached::Whole,
                 None => Reached::From(playlist::tail(transaction, id)?),
@@ -243,6 +246,7 @@ pub(crate) fn followed(inner: &Inner, landed: &[Move]) {
             let Standing::Was(held) = &mut step.standing else {
                 continue;
             };
+
             for row in held.rows.iter_mut().flatten() {
                 if let Some(to) = moved.get(&row.path) {
                     row.path.clone_from(to);
@@ -294,6 +298,7 @@ pub(crate) fn edited<T>(
                     .transpose()?;
                 (value, step)
             }
+
             Change::Nothing(value) => (value, None),
         })
     })?;
@@ -398,6 +403,7 @@ fn still_standing(transaction: &Transaction<'_>, newest_first: Vec<Step>) -> Res
     for step in newest_first {
         let at = match expected.iter().position(|(id, _)| *id == step.playlist) {
             Some(at) => at,
+
             None => {
                 let standing = modified_in(transaction, step.playlist)?;
 
@@ -470,12 +476,14 @@ fn walk(
                 }
                 Ok(inverse)
             }
+
             Walking::Again => offered::offered_if_asked(inner, transaction, inverse),
         }
     });
     let inverse = match put_back {
         Ok(inverse) => inverse,
         Err(error @ Error::PlaylistChanged(_)) => return Err(error),
+
         Err(error) => {
             from.lock().push(step);
             return Err(error);
@@ -489,6 +497,7 @@ fn walk(
     {
         inner.set_playing(None);
     }
+
     stacked(&mut onto.lock(), inverse);
     inner.playlists_changed();
     Ok(Some(step.asked(behind)))
@@ -503,6 +512,7 @@ fn stacked(steps: &mut Vec<Step>, step: Step) {
     steps.push(step);
 
     let mut rows: usize = steps.iter().map(Step::rows).sum();
+
     while steps.len() > STEPS_HELD || (steps.len() > 1 && rows > ROWS_HELD) {
         rows -= steps.remove(0).rows();
     }
@@ -534,10 +544,12 @@ fn restored(
     match reached {
         Reached::Unmoved => written_over(transaction, id, held),
         Reached::Whole => rewritten(transaction, id, held, rows),
+
         Reached::From(first) => {
             written_over(transaction, id, held)?;
             rewritten_from(transaction, id, first, rows)
         }
+
         Reached::Window { first, leaves, .. } => {
             written_over(transaction, id, held)?;
             rewritten_within(transaction, id, first, leaves, rows)
@@ -565,6 +577,7 @@ fn rewritten_within(
     if holds != leaves {
         playlist::closed_up(transaction, id, first + leaves, leaves - holds)?;
     }
+
     for (position, row) in (first..).zip(rows) {
         playlist::insert(transaction, id, position, row)?;
     }
@@ -614,6 +627,7 @@ fn written_over(transaction: &Transaction<'_>, id: PlaylistId, held: &Held) -> R
     if standing == 0 {
         return Err(Error::UnknownPlaylist(id));
     }
+
     transaction
         .execute(
             "DELETE FROM playlist_queries WHERE playlist_id = ?1",
@@ -673,6 +687,7 @@ fn rewritten(
     if let Some(query) = held.query.as_ref() {
         playlist::write_query(transaction, id, query)?;
     }
+
     for (position, row) in (0..).zip(rows) {
         playlist::insert(transaction, id, position, row)?;
     }
@@ -737,6 +752,7 @@ fn held_in(
             Reached::Unmoved => None,
             Reached::Whole => Some(playlist::rows(transaction, id)?),
             Reached::From(first) => Some(playlist::rows_from(transaction, id, first)?),
+
             Reached::Window { first, holds, .. } => {
                 Some(playlist::rows_within(transaction, id, first, holds)?)
             }

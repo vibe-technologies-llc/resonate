@@ -316,6 +316,7 @@ fn two_favourites_with_recordings() -> (Tree, Library) {
     let library = Library::open_in_memory().expect("an in-memory library opens");
 
     scan(&library, &options(&tree)).expect("the tree scans");
+
     for track in library
         .tracks(&TrackQuery::default())
         .expect("the tracks list")
@@ -789,9 +790,11 @@ fn the_tracks_most_played_this_month_are_ordered_by_what_the_month_heard() -> Re
     let library = Library::open(&database)?;
 
     scan(&library, &options(&tree))?;
+
     for _ in 0..3 {
         library.track_played(&cold, None, Duration::ZERO)?;
     }
+
     beside(&database)
         .execute_batch(&format!("UPDATE listens SET at = at - {TWO_MONTHS};"))
         .expect("the plays are moved back two months");
@@ -876,6 +879,7 @@ fn a_batch_a_service_takes_in_pieces_is_marked_a_piece_at_a_time() -> Result<()>
     let told = Told::taking(2, 1);
 
     library.submit_listens(&told)?;
+
     for track in [&cold, &heat, &cold, &heat, &cold] {
         library.track_played(track, None, Duration::ZERO)?;
     }
@@ -1874,6 +1878,7 @@ fn a_song_back_in_a_scan_cancelled_partway_is_credited_its_listens_once_by_an_un
     let library = Library::open_in_memory()?;
 
     scan(&library, &options(&tree))?;
+
     for _ in 0..2 {
         let counted = library
             .track_played(
@@ -1885,6 +1890,7 @@ fn a_song_back_in_a_scan_cancelled_partway_is_credited_its_listens_once_by_an_un
 
         library.listened(counted.listen, Duration::from_secs(2))?;
     }
+
     fs::remove_file(&slow_water).expect("the file goes");
     scan(&library, &options(&tree))?;
     tree.write("lantern.wav", &bytes);

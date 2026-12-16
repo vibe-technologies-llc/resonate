@@ -74,12 +74,15 @@ impl Stage {
 
         match switch {
             Switch::Pane => resonate_ui::show_in(&self.root, switches.pane, cx),
+
             Switch::Theme | Switch::Accent | Switch::TextSize => {
                 resonate_ui::wear(switches.appearance(), cx);
             }
+
             Switch::Language => {
                 resonate_ui::speak_in(&self.root, switches.spoken(self.in_the_scene), cx);
             }
+
             Switch::Region => resonate_ui::settle_in(&self.root, switches.region, cx),
         }
     }
@@ -100,9 +103,11 @@ impl Switchboard {
     fn stepped(&mut self, switch: Switch, step: Step, cx: &mut Context<Self>) {
         self.stage.opened.switches.step(switch, step);
         self.stage.apply(switch, cx);
+
         if let Err(error) = state::keep(&self.kept, &self.stage.opened) {
             tracing::warn!(%error, "the switches shown are not kept for the next run");
         }
+
         cx.notify();
     }
 
@@ -226,6 +231,7 @@ fn told_ready(ready: PathBuf, within: Duration, handle: WindowHandle<RootView>, 
                 tracing::error!(%error, "the shot will wait in vain");
             }
         }
+
         None => {
             tracing::error!("the window over the scene was gone before it settled");
         }
@@ -251,8 +257,10 @@ fn shown(
     };
 
     stage.apply_every_switch(cx);
+
     match shown {
         Shown::Shot { ready, within } => told_ready(ready, within, handle, cx),
+
         Shown::Switchable { kept } => {
             let options = switchboard_options(cx);
             let opening = cx.open_window(options, move |_, cx| {

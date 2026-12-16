@@ -254,6 +254,7 @@ fn waited(every: Duration, until: Instant, cancelled: &(dyn Fn() -> bool + Sync)
         if cancelled() {
             return false;
         }
+
         thread::sleep(LOOKED_AT_EVERY);
     }
     !cancelled()
@@ -309,6 +310,7 @@ impl SignsIn for TidalSignIn {
             if !waited(every, until, cancelled) {
                 return Ok(None);
             }
+
             if Instant::now() >= until {
                 return Err(Error::AuthorizationLapsed {
                     provider: self.source.clone(),
@@ -317,12 +319,15 @@ impl SignsIn for TidalSignIn {
             match self.asked(client, authorizing).map_err(Passing::of) {
                 Ok(Answered::Granted(token)) => return Ok(Some(token)),
                 Ok(Answered::Pending) => {}
+
                 Ok(Answered::SlowDown) | Err(Passing::SlowDown) => {
                     every = every.saturating_add(self.slowed_by)
                 }
+
                 Err(Passing::Again(error)) => {
                     tracing::debug!(%error, "TIDAL's sign-in did not answer this time; asking again");
                 }
+
                 Err(Passing::Ended(error)) => return Err(error),
             }
         }
@@ -350,6 +355,7 @@ mod tests {
         ] {
             assert!(verification_page(good).is_some(), "{good}");
         }
+
         for bad in [
             "file:///etc/passwd",
             "http://link.tidal.com/ABCDE",

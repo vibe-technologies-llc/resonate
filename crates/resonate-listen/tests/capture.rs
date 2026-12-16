@@ -29,6 +29,7 @@ impl AudioSource for Tone {
             for word in frame.as_chunks_mut::<4>().0 {
                 *word = sample.to_le_bytes();
             }
+
             self.at += 1;
         }
         dst.len() / 8 * 8
@@ -88,6 +89,7 @@ fn daemon(name: &str) -> Option<(PipeWire, SinkInfo, Output)> {
         {
             return Some((pipewire, sink, output));
         }
+
         thread::sleep(Duration::from_millis(50));
     }
     panic!("the isolated output was not advertised")

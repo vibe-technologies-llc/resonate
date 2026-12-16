@@ -317,9 +317,11 @@ pub(crate) fn take(inner: &Inner, recording: &Recording, answer: &Answer) -> Res
         Answer::Lyrics(lyrics) => {
             inner.write(|transaction| take_lyrics(transaction, recording, lyrics))
         }
+
         Answer::Study(study) => take_study(inner, study),
         Answer::BandPeaks(peaks) => take_band_peaks(inner, peaks),
         Answer::Feel(feel) => take_feel(inner, feel),
+
         Answer::Release(release) => {
             inner.write(|transaction| take_release(transaction, recording, release))
         }
@@ -350,6 +352,7 @@ fn take_lyrics(
     if held.is_some_and(|held| held.detail() >= told.detail()) {
         return Ok(true);
     }
+
     sung::keep(
         transaction,
         &path,
@@ -849,6 +852,7 @@ fn albums_holding(
     let mut albums = BTreeSet::new();
 
     albums.extend(album_holding_strictly(connection, recording)?);
+
     if albums.is_empty() {
         albums.extend(albums_holding_its_recordings(connection, release)?);
     }
@@ -1237,6 +1241,7 @@ pub(crate) fn take_print(inner: &Inner, file: WholeFile, shared: &SharedPrint) -
             if unprinted {
                 landed |= studies::write_print(transaction, track, &shared.print)?;
             }
+
             if let (true, Some(recognition)) = (unrecognised, &shared.recognition) {
                 landed |= take_recognition(transaction, track, recognition)?;
             }

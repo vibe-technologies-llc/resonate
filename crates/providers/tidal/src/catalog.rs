@@ -453,6 +453,7 @@ pub(crate) trait AsksV1 {
                 let track: V1Track = self.read(op, &bytes)?;
                 track.album_cover().ok_or_else(unheld)
             }
+
             Named::Album(id) => {
                 let album = track_id(self.provider(), op, id)?;
                 let bytes = self
@@ -464,7 +465,9 @@ pub(crate) trait AsksV1 {
                     .and_then(|album| album.cover)
                     .ok_or_else(unheld)
             }
+
             Named::Mix(_) => Err(unheld()),
+
             Named::Artist(id) => {
                 let artist = track_id(self.provider(), op, id)?;
                 let bytes = self

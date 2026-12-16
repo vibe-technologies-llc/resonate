@@ -109,6 +109,7 @@ impl Listener {
 
         let accompanying = match accompanied_by() {
             Ok(playback) => playback,
+
             Err(error) => {
                 let _ = opened.stop();
 

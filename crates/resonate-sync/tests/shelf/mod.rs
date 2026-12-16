@@ -47,6 +47,7 @@ impl Gate {
 
     fn pass(&self) {
         let mut shut = self.shut.lock();
+
         while *shut {
             self.moved.wait(&mut shut);
         }
@@ -178,6 +179,7 @@ impl Shelf {
         for (recording, answer) in answers {
             Self::answered_at(&mut inside, recording.clone(), answer.clone(), at);
         }
+
         drop(inside);
         self.moved();
     }
@@ -191,6 +193,7 @@ impl Shelf {
             inside.arrivals.push((recording.clone(), at, false));
             inside.songs.push((recording.clone(), bytes));
         }
+
         drop(inside);
         self.moved();
     }
@@ -393,9 +396,11 @@ impl Shelf {
         inside
             .favourites
             .retain(|recording| recording.title != title);
+
         if on {
             inside.favourites.push(song(title));
         }
+
         drop(inside);
         self.moved();
     }
@@ -541,6 +546,7 @@ impl Catalog for Shelf {
 
         let at = match at.filter(|at| inside.playlists.contains_key(&at.id)) {
             Some(at) => at,
+
             None => {
                 inside.next_id += 1;
 
@@ -624,6 +630,7 @@ impl Catalog for Shelf {
 
         let at = match at.filter(|at| inside.queries.contains_key(&at.id)) {
             Some(at) => at,
+
             None => {
                 inside.next_id += 1;
 
@@ -684,9 +691,11 @@ impl Catalog for Shelf {
         inside
             .favourites
             .retain(|held| !held.names_the_same_song_as(&own));
+
         if favoured {
             inside.favourites.push(own);
         }
+
         drop(inside);
         self.moved();
         Ok(true)
@@ -708,12 +717,15 @@ impl Catalog for Shelf {
         let mut inside = self.inside.lock();
 
         inside.credits_asked += 1;
+
         if inside.refuses_crediting {
             return Err(Refused::Unavailable);
         }
+
         if !Self::holds_song(&inside, &listen.recording) {
             return Ok(false);
         }
+
         if !inside
             .credited
             .iter()
@@ -721,6 +733,7 @@ impl Catalog for Shelf {
         {
             inside.credited.push(listen.clone());
         }
+
         if inside.dies_after_crediting {
             return Err(Refused::Unavailable);
         }
@@ -798,10 +811,13 @@ impl Catalog for Shelf {
         if inside.deletions_wait {
             return Err(Refused::Unavailable);
         }
+
         if inside.trash_refuses {
             return Ok(0);
         }
+
         inside.deletions_taken += 1;
+
         if inside.platform_removes {
             return Ok(Self::queued_for_removal(&mut inside, recording, before));
         }
@@ -813,6 +829,7 @@ impl Catalog for Shelf {
         if removed > 0 {
             inside.deleted_here.push(recording.title.clone());
         }
+
         drop(inside);
         self.moved();
         Ok(u64::try_from(removed).expect("a count"))
@@ -914,6 +931,7 @@ impl Catalog for Shelf {
         if self.inside.lock().refuses_landing {
             return Ok(false);
         }
+
         self.inside
             .lock()
             .landed_with
@@ -933,6 +951,7 @@ impl Catalog for Shelf {
             if *left == 0 {
                 return Err(Refused::Unavailable);
             }
+
             *left -= 1;
         }
 
@@ -954,10 +973,12 @@ impl Catalog for Shelf {
         if inside.arrivals_untracked {
             return Ok(SongsHeldAfter::Untracked);
         }
+
         if let Some(left) = inside.held_listings_before_refusing.as_mut() {
             if *left == 0 {
                 return Err(Refused::Unavailable);
             }
+
             *left -= 1;
         }
 
@@ -987,6 +1008,7 @@ impl Catalog for Shelf {
         let arriving = inside.arriving_after_the_last_page.take_if(|_| last_page);
 
         drop(inside);
+
         if let Some(arriving) = arriving {
             let bytes = arriving.title.as_bytes().repeat(1000);
 
@@ -1045,6 +1067,7 @@ impl Catalog for Shelf {
         if !inside.uncovered.contains(release) || inside.covers.contains_key(release.as_str()) {
             return Ok(false);
         }
+
         inside
             .covers
             .insert(release.as_str().to_owned(), picture.to_vec());
@@ -1097,6 +1120,7 @@ impl Catalog for Shelf {
         if !lacking || held {
             return Ok(false);
         }
+
         inside
             .lyricsfiles
             .push((recording.clone(), lyricsfile.clone()));
@@ -1134,6 +1158,7 @@ impl Catalog for Shelf {
         if !lacking || held {
             return Ok(false);
         }
+
         inside.prints.push((file, print.clone()));
         Ok(true)
     }

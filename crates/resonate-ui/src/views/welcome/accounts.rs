@@ -54,10 +54,12 @@ impl Account {
 
         match self {
             Self::Tidal => given(&online.tidal_refresh_token),
+
             Self::MediaServer => {
                 given(&online.jellyfin_token)
                     || (given(&online.subsonic) && given(&online.subsonic_user))
             }
+
             Self::YoutubeMusic => online.youtube_music && given(&online.youtube_music_cookies),
             Self::Spotify => given(&online.spotify_refresh_token),
             Self::Scrobbling => given(&online.lastfm_session) || given(&online.listenbrainz_token),

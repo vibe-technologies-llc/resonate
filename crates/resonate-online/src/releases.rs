@@ -143,6 +143,7 @@ fn identifier(part: &str) -> Option<Identifier> {
     {
         return None;
     }
+
     if part.bytes().all(|byte| byte.is_ascii_digit()) {
         return part.parse().ok().map(Identifier::Numeric);
     }
@@ -166,6 +167,7 @@ impl PartialOrd for Version {
 impl fmt::Display for Version {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.{}.{}", self.major, self.minor, self.patch)?;
+
         if let Standing::Candidate(identifiers) = &self.standing {
             for (at, identifier) in identifiers.iter().enumerate() {
                 f.write_str(if at == 0 { "-" } else { "." })?;
@@ -329,6 +331,7 @@ mod tests {
     #[test]
     fn a_repository_is_named_owner_and_name_and_nothing_else() {
         assert!(Repository::named("someone/resonate").is_some());
+
         for spelt in [
             "",
             "someone",

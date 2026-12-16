@@ -59,6 +59,7 @@ impl LibraryModel {
         if arrived.is_empty() {
             return;
         }
+
         for each in arrived {
             match each {
                 Arrived::Began { recording, at } => {
@@ -66,6 +67,7 @@ impl LibraryModel {
                         self.streamed.push(Streamed::Began { at, zone });
                     }
                 }
+
                 Arrived::Kept { from, at } => self.streamed.push(Streamed::Kept { from, at }),
                 Arrived::Stopped {
                     from,
@@ -78,6 +80,7 @@ impl LibraryModel {
                 }),
             }
         }
+
         cx.notify();
     }
 

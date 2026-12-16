@@ -188,6 +188,7 @@ impl Network {
 
     pub fn locate(&self, location: Located) -> Result<()> {
         self.shared.located.lock().insert(location.clone());
+
         if self.is_reaching() {
             self.shared.reach(&location)?;
         }
@@ -215,14 +216,17 @@ impl Network {
             Some(Looking {
                 multicast: true, ..
             }) => return Ok(()),
+
             Some(held) => {
                 held.multicast = true;
                 self.shared.multicasting.store(true, Ordering::Release);
                 drop(looking);
                 return self.search_once(first);
             }
+
             None => {}
         }
+
         self.start_server()?;
         self.shared.multicasting.store(true, Ordering::Release);
         *looking = Some(self.begin_rounds(first, true)?);
@@ -235,6 +239,7 @@ impl Network {
         if looking.is_some() {
             return Ok(());
         }
+
         self.start_server()?;
         self.shared.multicasting.store(false, Ordering::Release);
         *looking = Some(self.begin_rounds(first, false)?);
@@ -253,6 +258,7 @@ impl Network {
             self.rest();
             return;
         }
+
         held.multicast = false;
         self.shared.multicasting.store(false, Ordering::Release);
         drop(looking);
@@ -318,6 +324,7 @@ impl Network {
     fn search_once(&self, first: FirstSearch) -> Result<()> {
         match first {
             FirstSearch::Awaited => self.shared.round(),
+
             FirstSearch::Behind => {
                 let searched = Arc::clone(&self.shared);
                 thread::Builder::new()
@@ -434,6 +441,7 @@ impl Shared {
         if first == FirstSearch::Behind {
             self.round_or_warn();
         }
+
         while let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(self.searching.every) {
             self.round_or_warn();
         }
@@ -465,10 +473,12 @@ impl Shared {
         }) {
             None => None,
             Some(Ok(found)) => Some(found),
+
             Some(Err(error)) if !addresses.is_empty() => {
                 tracing::warn!(%error, "the network could not be searched, the renderers given by address are still reached");
                 None
             }
+
             Some(Err(error)) => return Err(error),
         };
         let heard: Vec<Located> = found
@@ -492,10 +502,12 @@ impl Shared {
                 seen.push((id, sighted));
                 continue;
             }
+
             if Instant::now() >= deadline {
                 tracing::debug!(%location, "a device was not described: the round has run out of time");
                 continue;
             }
+
             if sighted {
                 let held = self.known.lock().held.len();
 
@@ -503,10 +515,12 @@ impl Shared {
                     tracing::debug!(%location, "a device answering the search was not described: the round has described enough");
                     continue;
                 }
+
                 described_from_the_search += 1;
             }
             match self.described_before((*location).clone(), &vouched, deadline) {
                 Ok(renderer) => reached.push((renderer, sighted)),
+
                 Err(error) => {
                     tracing::debug!(%error, %location, "a device at an address is not a renderer this player can stream to");
                 }
@@ -572,6 +586,7 @@ impl Shared {
 
                     changes.push(SinkChange::Reformatted(admitted));
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, %location, sink = id.get(), "a renderer could not be described again after the vouching moved");
                 }
@@ -609,6 +624,7 @@ impl Shared {
             if held.renderer.plays() == plays.filter(|plays| !plays.is_empty()) {
                 continue;
             }
+
             held.renderer = Arc::new(held.renderer.taught(plays));
             changes.push(SinkChange::Reformatted(*id));
         }
@@ -641,6 +657,7 @@ impl Shared {
             let mut slot = self.turns.lock();
             match slot.as_ref() {
                 Some(sender) => sender.clone(),
+
                 None => {
                     let (turns, turned) = unbounded();
 
@@ -651,6 +668,7 @@ impl Shared {
                         tracing::warn!(%error, "a renderer's volume or mute could not be turned");
                         return;
                     }
+
                     *slot = Some(turns.clone());
                     turns
                 }
@@ -663,6 +681,7 @@ impl Shared {
         if changes.is_empty() {
             return;
         }
+
         self.listeners.lock().retain(|listener| {
             changes
                 .iter()
@@ -719,6 +738,7 @@ impl Known {
                     }
                     (id, None, aliases)
                 }
+
                 None => {
                     let id = SinkId::new(RENDERER_IDS_FROM.saturating_add(self.next));
 
@@ -756,18 +776,22 @@ impl Known {
                 }
             }
         }
+
         for (renderer, heard) in reached {
             let (id, change) = self.admit(renderer, heard);
 
             changes.extend(change);
             kept.push(id);
         }
+
         self.held.retain(|id, held| {
             if kept.contains(id) {
                 held.missed = 0;
                 return true;
             }
+
             held.missed = held.missed.saturating_add(1);
+
             if held.missed >= SEARCHES_MISSED_BEFORE_GONE {
                 changes.push(SinkChange::Removed(*id));
                 return false;
@@ -785,6 +809,7 @@ impl Known {
         if self.held.get(&id).is_some_and(|held| held.heard) {
             return Vec::new();
         }
+
         self.held.remove(&id);
         vec![SinkChange::Removed(id)]
     }
@@ -834,6 +859,7 @@ fn turn_when_told(turned: &Receiver<Turn>) {
             Turn::Volume(renderer, volume) => (renderer, renderer.set_volume(*volume)),
             Turn::Mute(renderer, muted) => (renderer, renderer.set_mute(*muted)),
         };
+
         if let Err(error) = turned {
             tracing::warn!(%error, renderer = %renderer.udn(), "a renderer's volume could not be turned");
         }

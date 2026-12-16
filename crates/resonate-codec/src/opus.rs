@@ -312,6 +312,7 @@ fn planes_of(channels: &Channels, count: usize) -> [usize; MOST_CHANNELS] {
     if order.iter().any(|position| !held.contains(*position)) {
         return planes;
     }
+
     for (plane, position) in planes.iter_mut().zip(order) {
         *plane = (held.bits() & (position.bits() - 1)).count_ones() as usize;
     }
@@ -324,6 +325,7 @@ impl AudioDecoder for Opus {
             Ok(streams) => self.streams = streams,
             Err(error) => tracing::warn!(%error, "an Opus decoder could not be built again"),
         }
+
         self.buffer.clear();
     }
 
@@ -342,6 +344,7 @@ impl AudioDecoder for Opus {
         let channels = self.channels();
         let frames = match self.streams.decode(packet.data, &mut self.interleaved) {
             Ok(frames) => frames,
+
             Err(reason) => {
                 self.buffer.clear();
                 return decode_error(reason);
@@ -358,6 +361,7 @@ impl AudioDecoder for Opus {
             let Some(plane) = self.buffer.plane_mut(*plane_at) else {
                 continue;
             };
+
             for (sample, frame) in plane.iter_mut().zip(decoded.chunks_exact(channels)) {
                 *sample = frame[channel] * amplitude;
             }

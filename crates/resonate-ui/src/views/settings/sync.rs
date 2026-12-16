@@ -127,6 +127,7 @@ fn on_their_way(downloading: usize, waiting: usize) -> Option<String> {
     if downloading > 0 {
         parts.push(words::settings_sync::downloading_count(downloading));
     }
+
     if waiting > 0 {
         parts.push(words::settings_sync::waiting_count(waiting));
     }
@@ -242,8 +243,10 @@ pub(crate) fn scanned(link: &str) -> Div {
                     let drawn = module * across;
                     let left = f32::from(bounds.origin.x) + (wide - drawn) / 2.0;
                     let top = f32::from(bounds.origin.y) + (tall - drawn) / 2.0;
+
                     for row in 0..*width {
                         let mut column = 0;
+
                         while column < *width {
                             if !dark[row * width + column] {
                                 column += 1;
@@ -255,6 +258,7 @@ pub(crate) fn scanned(link: &str) -> Div {
                             while column < *width && dark[row * width + column] {
                                 column += 1;
                             }
+
                             window.paint_quad(fill(
                                 Bounds::new(
                                     point(
@@ -559,9 +563,11 @@ impl RootView {
         for device in &devices {
             body = body.child(self.device_row(device, cx));
         }
+
         if devices.iter().all(|device| device.this) {
             body = body.child(note(words::settings_sync::no_other_device()));
         }
+
         if let Some((id, name)) = self.settings_pane.read(cx).remotely.driving.clone() {
             let listed = devices.iter().any(|device| device.id == id);
 
@@ -585,6 +591,7 @@ impl RootView {
             if let Some(syncing) = syncing.as_ref() {
                 syncing.unwatch(&held);
             }
+
             cx.notify();
         }
     }
@@ -604,11 +611,13 @@ impl RootView {
             if let Some(syncing) = syncing.as_ref() {
                 syncing.unwatch(&held);
             }
+
             if held == id {
                 cx.notify();
                 return;
             }
         }
+
         if syncing.is_none() {
             self.report(
                 Notice::Trouble(words::settings_sync::not_syncing().to_owned()),
@@ -616,6 +625,7 @@ impl RootView {
             );
             return;
         }
+
         self.settings_pane.update(cx, |pane, _| {
             pane.remotely.driving = Some((id.to_owned(), name.to_owned()));
             pane.remotely.driving_rows = DRIVEN_ROWS_AT_FIRST;
@@ -666,17 +676,21 @@ impl RootView {
         match shown {
             RemoteShown::Waiting => panel.child(note(words::settings_sync::driving_waits())),
             RemoteShown::Refused => panel.child(note(words::settings_sync::driving_refused())),
+
             RemoteShown::Zones(zones) if zones.is_empty() => {
                 panel.child(note(words::settings_sync::driving_waits()))
             }
+
             RemoteShown::Zones(zones) => {
                 for zone in zones {
                     panel = panel.child(self.driven_zone(id, &zone, Press::Takes, cx));
                 }
                 panel
             }
+
             RemoteShown::Expired(zones) => {
                 panel = panel.child(note(words::settings_sync::driving_expired(name)));
+
                 for zone in zones {
                     panel = panel.child(self.driven_zone(id, &zone, Press::Greyed, cx));
                 }
@@ -950,6 +964,7 @@ impl RootView {
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                         cx.stop_propagation();
                         window.prevent_default();
+
                         if let Some(fraction) = rail.fraction_at(event.position) {
                             let to = length.mul_f32(fraction);
 
@@ -996,6 +1011,7 @@ impl RootView {
                 Press::Greyed => greyed_driven_row(zone, row, song),
             });
         }
+
         if more > 0 {
             let control = format!("sync-drive-more-{}", zone.zone);
 
@@ -1539,6 +1555,7 @@ impl RootView {
                 cx,
             );
         }
+
         cx.notify();
     }
 
@@ -1642,9 +1659,11 @@ impl RootView {
             &Setting::SharedName(typed.clone()),
             cx,
         );
+
         if let Some(together) = cx.global::<ResonateApp>().together.clone() {
             together.named(&typed);
         }
+
         window.focus(&self.focus, cx);
     }
 
@@ -1701,6 +1720,7 @@ impl RootView {
             );
             return;
         }
+
         self.settings_fields
             .read(cx)
             .sync_code
@@ -1727,6 +1747,7 @@ impl RootView {
         if !focused {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -1959,9 +1980,11 @@ mod tests {
             let mut zone = a_zone();
 
             zone.sounding = !self.paused.load(Ordering::Relaxed);
+
             if device == "phone" {
                 zone.zone = 7;
             }
+
             if self.expired.load(Ordering::Relaxed) {
                 return RemoteShown::Expired(vec![zone]);
             }
@@ -1976,6 +1999,7 @@ mod tests {
             self.pressed
                 .lock()
                 .push((device.to_owned(), zone, key, drawn));
+
             if key == RemoteKey::Toggle {
                 self.paused.fetch_xor(true, Ordering::Relaxed);
             }
@@ -2181,6 +2205,7 @@ mod tests {
         }));
 
         driven.click("tab-albums");
+
         for _ in 0..3 {
             driven.cx.executor().advance_clock(DRIVEN_REDRAWN_EVERY);
             driven.settle();

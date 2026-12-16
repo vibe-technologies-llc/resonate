@@ -54,6 +54,7 @@ impl RootView {
             {
                 Some(*release_track)
             }
+
             _ => None,
         };
         let dismissed = match (&beside, &asks) {
@@ -64,12 +65,14 @@ impl RootView {
             Asks::Row(release_track) => {
                 ElementId::NamedInteger("unheld-row".into(), release_track.get())
             }
+
             Asks::Found(found) => listing::keyed_by("found", &found.recording),
         };
         let fetching = match (&beside, &asks) {
             (Beside::AnAlbum, Asks::Row(release_track)) => {
                 self.library.read(cx).fetching_want(*release_track)
             }
+
             _ => None,
         };
         let told = match &asks {
@@ -106,12 +109,14 @@ impl RootView {
                     artist: artist.clone(),
                 })
             }
+
             _ => None,
         };
         let mark = self.want_mark(asks, cx);
         let fitted = self.rooms.columns_fit.shown();
         let (title, lit_title, lit_artist) = match &beside {
             Beside::AnAlbum | Beside::ARun => (title, Lit::new(), Lit::new()),
+
             Beside::ASearch { .. } => {
                 let search = self.library.read(cx).search();
                 (
@@ -153,9 +158,11 @@ impl RootView {
                             Some(art) => {
                                 framed_cover(Some(art), theme::row_cover()).opacity(UNHELD_COVER)
                             }
+
                             None => unheld_cover(theme::row_cover()),
                         }
                     }
+
                     Sleeve::Unknown => unheld_cover(theme::row_cover()),
                 };
                 row.child(match spun {
@@ -342,9 +349,11 @@ impl RootView {
         );
         let hint = match fetching {
             None => words::browser::fetch_found_hint(),
+
             Some(fetching) if fetching.can_be_asked_again() => {
                 words::browser::fetch_found_again_hint()
             }
+
             Some(_) => return row,
         };
 
@@ -396,6 +405,7 @@ impl RootView {
                     cx,
                 ),
             },
+
             Asks::Found(found) => {
                 let fetching = self
                     .library

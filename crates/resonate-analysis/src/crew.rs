@@ -90,6 +90,7 @@ impl Crew {
 
         let rest = began.elapsed() * BACKGROUND_REST_PER_BUSY;
         let mut rested = Duration::ZERO;
+
         while let Some(left) = rest.checked_sub(rested).filter(|left| !left.is_zero()) {
             if stopped() {
                 break;
@@ -158,10 +159,13 @@ impl Crew {
                     if fan.panicked.load(Ordering::Acquire) {
                         return ControlFlow::Break(());
                     }
+
                     if self == Self::Background {
                         resonate_core::gaming::wait(stopped);
                     }
+
                     gathering.hold(samples);
+
                     if gathering.samples.len() >= samples_a_slab {
                         let next = Slab::gathering(Arc::clone(&fan.queued));
 
@@ -216,6 +220,7 @@ impl<'stages> Lane<'stages> {
         if fan.crew == Crew::Background {
             resonate_core::gaming::wait(fan.stopped);
         }
+
         if (fan.stopped)() {
             fan.cancelled.store(true, Ordering::Relaxed);
         }
@@ -236,8 +241,10 @@ impl<'stages> Lane<'stages> {
                     stage.note(piece);
                 }
             }
+
             fan.crew.rest(began, fan.stopped);
         }
+
         drop(stage);
 
         let mut waiting = self.waiting.lock();
@@ -287,14 +294,17 @@ impl<'stages> Fan<'stages> {
         if slab.ends.is_empty() {
             return;
         }
+
         self.queued.wait_for_room(slab.bytes());
         slab.charged = true;
 
         let slab = Arc::new(slab);
+
         for lane in &self.lanes {
             let mut waiting = lane.waiting.lock();
 
             waiting.slabs.push_back(Arc::clone(&slab));
+
             if !waiting.draining {
                 waiting.draining = true;
                 scope.spawn(move |scope| lane.drain(self, scope));
@@ -324,6 +334,7 @@ impl Queued {
         while *bytes > 0 && *bytes + more > BYTES_QUEUED_AT_MOST {
             self.freed.wait(&mut bytes);
         }
+
         *bytes += more;
     }
 
@@ -535,6 +546,7 @@ mod tests {
         impl Noting for Falls {
             fn note(&mut self, _: &[f32]) {
                 self.0 += 1;
+
                 if self.0 == 3 {
                     panic!("a stage fell over");
                 }
@@ -588,13 +600,16 @@ mod tests {
 
                     fed += 1;
                     thread::sleep(PACE);
+
                     if fell.load(Ordering::Acquire) {
                         if !waited {
                             thread::sleep(UNWINDING_ALLOWED);
                             waited = true;
                         }
+
                         fed_after += 1;
                     }
+
                     if flow.is_break() {
                         break;
                     }

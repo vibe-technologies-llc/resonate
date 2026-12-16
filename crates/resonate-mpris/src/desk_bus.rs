@@ -55,6 +55,7 @@ impl Desk {
                 );
                 reached = None;
             }
+
             if reached.is_none() && reopening.due(Instant::now()) {
                 reached = Self::open()
                     .inspect_err(|error| {
@@ -63,6 +64,7 @@ impl Desk {
                     .ok()
                     .map(|desk| Reached::over(desk.connection, shared));
             }
+
             if let Some(reached) = reached.as_mut() {
                 reached.attend(errand, wanted.load(Ordering::Acquire));
             }
@@ -116,11 +118,13 @@ impl Reached {
             (Some(Errand::Tell(shown)), Some(notifier)) => notifier.tell(&shown),
             _ => {}
         }
+
         match (self.gripping.toward(wanted), self.awake.as_mut()) {
             (Some(Grip::Take), Some(awake)) => awake.hold(),
             (Some(Grip::LetGo), Some(awake)) => awake.release(),
             _ => {}
         }
+
         if let Some(awake) = self.awake.as_mut() {
             awake.reconcile();
         }
@@ -130,6 +134,7 @@ impl Reached {
         if let Some(awake) = self.awake.as_mut() {
             awake.release();
         }
+
         if let Some(notifier) = self.notifier.as_ref() {
             notifier.hush();
         }

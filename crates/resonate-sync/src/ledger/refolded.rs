@@ -217,6 +217,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device) VALUES (1, ?1)",

@@ -357,9 +357,11 @@ mod tests {
             )
             .expect("the fold");
         refolding_on(&connection).expect("the refold");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO zones (id, name, route, volume) VALUES (2, 'Kitchen', 'v1:usb:dac', 0.5)",

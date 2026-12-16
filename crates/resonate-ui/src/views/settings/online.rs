@@ -50,12 +50,14 @@ fn step_standing(taken: MirrorStep, step: MirrorStep, done: Option<(u64, u64)>) 
     if place < at {
         return (words::settings_online::mirror_step_done().to_owned(), 1.0);
     }
+
     if place > at {
         return (
             words::settings_online::mirror_step_to_come().to_owned(),
             0.0,
         );
     }
+
     if step == MirrorStep::Waiting {
         return (words::settings_online::mirror_step_waits().to_owned(), 0.0);
     }
@@ -75,6 +77,7 @@ fn step_standing(taken: MirrorStep, step: MirrorStep, done: Option<(u64, u64)>) 
             };
             (said, share as f32)
         }
+
         _ => (
             words::settings_online::mirror_step_under_way().to_owned(),
             0.0,
@@ -101,9 +104,11 @@ fn mirror_steps(step: MirrorStep, done: Option<(u64, u64)>) -> gpui::Div {
 fn mirror_said(told: &MirrorTold) -> String {
     match told {
         MirrorTold::Absent => words::settings_online::mirror_absent().to_owned(),
+
         MirrorTold::Building { step, .. } => {
             words::settings_online::mirror_building(step_said(*step))
         }
+
         MirrorTold::Updating(standing) => updating_said(standing),
         MirrorTold::Held { dump, bytes, .. } => words::settings_online::MirrorHeld {
             dump: dump.to_string(),
@@ -126,9 +131,11 @@ fn followed_said(followed: Option<MirrorFollowed>, follows: MirrorFollows) -> St
             packet: followed.packet.to_string(),
         }
         .said(),
+
         (MirrorFollows::TheChanges, None) => {
             words::settings_online::mirror_follows_from_the_export().to_owned()
         }
+
         (MirrorFollows::NoToken, Some(followed)) => {
             words::settings_online::MirrorFollowedNoFurther {
                 ago: ago(followed.at),
@@ -136,9 +143,11 @@ fn followed_said(followed: Option<MirrorFollowed>, follows: MirrorFollows) -> St
             }
             .said()
         }
+
         (MirrorFollows::NoToken, None) => {
             words::settings_online::mirror_follows_without_a_token().to_owned()
         }
+
         (MirrorFollows::NoTables, _) => {
             words::settings_online::mirror_follows_without_its_tables().to_owned()
         }
@@ -478,6 +487,7 @@ impl RootView {
                                     {
                                         mirroring.build();
                                     }
+
                                     cx.notify();
                                 },
                                 self,
@@ -495,6 +505,7 @@ impl RootView {
                                         {
                                             mirroring.cancel();
                                         }
+
                                         cx.notify();
                                     },
                                     self,
@@ -513,6 +524,7 @@ impl RootView {
                                         {
                                             mirroring.update();
                                         }
+
                                         cx.notify();
                                     },
                                     self,
@@ -531,6 +543,7 @@ impl RootView {
                                         {
                                             mirroring.stop_updating();
                                         }
+
                                         cx.notify();
                                     },
                                     self,
@@ -549,6 +562,7 @@ impl RootView {
                                         {
                                             mirroring.remove();
                                         }
+
                                         cx.notify();
                                     },
                                     self,

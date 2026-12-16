@@ -222,9 +222,11 @@ fn marked(player: &MobilePlayer, scene: &Scene, indexed: &BTreeMap<SongId, u64>)
             player.rename_bookmark(kept.id, Some(name.clone()))?;
         }
     }
+
     if !scene.speed.is_normal() {
         player.set_speed(scene.speed.rate())?;
     }
+
     if let Some(passage) = scene.looped {
         player.set_loop_start(Some(milliseconds_of(passage.from)))?;
 
@@ -294,13 +296,16 @@ fn staged_at(asked: &str, folder: &str, moment: SystemTime) -> Result<Arc<Mobile
 
     if let Some(queue) = &scene.queue {
         resumed(&player, &scene, &indexed)?;
+
         if queue.playing {
             player.play()?;
         }
     }
+
     if let Some(name) = &scene.second_zone {
         Arc::clone(&player).add_zone(name.clone(), OTHER_DEVICE, String::new())?;
     }
+
     made_the_playlists(&player, &scene, &indexed)?;
     heard_before(&player, &scene, &indexed, moment)?;
     marked(&player, &scene, &indexed)?;
@@ -482,6 +487,7 @@ mod tests {
                 if page.is_empty() {
                     return listed;
                 }
+
                 listed.extend(page);
             }
         }
@@ -1252,6 +1258,7 @@ mod tests {
             if tiles.len() >= JUMP_BACK_ALBUMS_KEPT {
                 break;
             }
+
             if song.album.is_empty() {
                 continue;
             }
@@ -1308,8 +1315,10 @@ mod tests {
             if folded == typed || !folded.starts_with(&typed) {
                 continue;
             }
+
             if seen.insert(completion.clone()) {
                 offered.push(completion.clone());
+
                 if offered.len() >= COMPLETIONS_SHOWN {
                     break;
                 }
@@ -1340,10 +1349,12 @@ mod tests {
             ask(SearchColumn::Artist, &track.artist);
             ask(SearchColumn::Album, &track.album);
         }
+
         for album in &found.albums {
             ask(SearchColumn::Album, &album.title);
             ask(SearchColumn::Artist, &album.artist);
         }
+
         for artist in &found.artists {
             ask(SearchColumn::Artist, &artist.name);
         }
@@ -1820,6 +1831,7 @@ mod tests {
                         .collect(),
                 )
             }
+
             Value::Array(values) => Value::Array(values.into_iter().map(keyed_in_order).collect()),
             other => other,
         }
@@ -1924,6 +1936,7 @@ mod tests {
                         loaded: now.unwrap_or(ENDED).chars().take(SHOWN_OF_A_LINE).collect(),
                     };
                 }
+
                 line += 1;
             }
         }

@@ -119,6 +119,7 @@ fn main() {
         time.as_secs_f64() * 1e3
     );
     kept.push_str(&format!("loudest {:016x}\n", loudest.peak.to_bits()));
+
     if let Some(path) = env::var_os("RESONATE_BENCH_KEPT") {
         fs::write(path, kept).expect("kept");
     }

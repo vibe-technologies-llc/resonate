@@ -334,12 +334,14 @@ pub(crate) fn found_menu(at: Point<Pixels>, found: &Found, downloading: bool) ->
                         words::menu::go_to_artist(),
                         move |this, _, cx| match &performer {
                             Performer::Held(artist) => this.opened(Selection::Artist(*artist), cx),
+
                             Performer::Elsewhere(artist) => {
                                 this.open_artist_found(artist.clone(), cx);
                             }
                         },
                     );
                 }
+
                 if let Some(release) = release {
                     menu = menu.does(
                         Icon::Albums,
@@ -402,6 +404,7 @@ pub(crate) fn unheld_album_menu(
                 )
                 .apart();
         }
+
         menu = menu.does(
             Icon::Albums,
             words::menu::open_album(),
@@ -495,6 +498,7 @@ fn releases_beside_their_recordings(
             if offered.len() == RELEASES_OFFERED {
                 return offered;
             }
+
             if offered.iter().all(|(_, held)| held.id != release.id) {
                 offered.push((Arc::clone(&recording), release.clone()));
             }
@@ -531,10 +535,12 @@ impl RootView {
                     {
                         this.open_a_menu(releases_to_place_on(at, track, recordings), cx);
                     }
+
                     Ok(_) => this.report(
                         Notice::Trouble(words::browser::nothing_places_it().to_owned()),
                         cx,
                     ),
+
                     Err(error) => {
                         tracing::warn!(%error, "the releases a track is on could not be read");
                         this.report(
@@ -556,6 +562,7 @@ fn release_line(release: &RecordingRelease) -> String {
         line.push_str(" · ");
         line.push_str(year);
     }
+
     if let Some(kind) = release.issued.kind.as_deref() {
         line.push_str(" · ");
         line.push_str(kind);

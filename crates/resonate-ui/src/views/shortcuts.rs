@@ -74,6 +74,7 @@ pub(crate) fn what_it_does(action: &dyn Action) -> Option<&'static str> {
     if let Some(Pressed(pressed)) = any.downcast_ref::<Pressed>() {
         return what_it_does(pressed.action().as_ref());
     }
+
     if let Some(ShowThePane(pane)) = any.downcast_ref::<ShowThePane>() {
         return Some(showing(*pane));
     }

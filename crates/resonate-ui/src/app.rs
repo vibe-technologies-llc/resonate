@@ -360,6 +360,7 @@ fn held_still(state: &PlayerState, like: &PlayerState) -> PlayerState {
     if let (Some(track), Some(was)) = (still.current.as_mut(), like.current) {
         track.position = was.position;
     }
+
     if let (Some(output), Some(was)) = (still.output.as_mut(), like.output) {
         output.latency = was.latency;
     }
@@ -474,6 +475,7 @@ impl PlayerModel {
         };
 
         self.presses.press();
+
         match self.player.request(Command::Seek(position)) {
             Ok(outcome) => {
                 self.seeking = Some(Seeking {
@@ -482,11 +484,13 @@ impl PlayerModel {
                     outcome,
                 });
             }
+
             Err(error) => {
                 self.seeking = None;
                 Self::seek_refused(error, cx);
             }
         }
+
         self.moved = Moved::Clock;
         cx.notify();
     }
@@ -627,10 +631,12 @@ impl PlayerModel {
         if let Some(held) = self.pictures.get(&wanted) {
             return held.clone();
         }
+
         #[cfg(any(test, feature = "lab"))]
         if !self.decoding.has_failed(&wanted) {
             settling::picture_pending();
         }
+
         if !self.decoding.may_ask(&wanted) || self.unsettled.get(&wanted) == Some(&self.reads) {
             return None;
         }
@@ -665,14 +671,17 @@ impl PlayerModel {
                             .insert_sized(wanted, decoded, bytes)
                             .forget(cx);
                     }
+
                     Drew::NotYet => {
                         this.decoding.left(&wanted, ask);
                         this.unsettled.insert(wanted, asked_at);
                     }
+
                     Drew::Failed => {
                         this.decoding.failed(wanted, ask);
                     }
                 }
+
                 cx.notify();
             });
             let _ = landed;
@@ -694,8 +703,10 @@ impl PlayerModel {
             if matches!(magnified, Magnifying::Reading(_)) {
                 settling::picture_pending();
             }
+
             return whole;
         }
+
         settling::picture_pending();
         self.magnified
             .replace(Magnifying::Reading(location.clone()))
@@ -735,6 +746,7 @@ impl PlayerModel {
 
     pub fn send(&self, command: Command) {
         self.presses.press();
+
         if let Err(error) = self.player.send(command) {
             tracing::error!(?error, "the engine refused a transport command");
         }
@@ -746,6 +758,7 @@ impl PlayerModel {
 
     pub fn send_by_position_at(&self, revision: u64, command: Command) {
         self.presses.press();
+
         if let Err(error) = self.player.send_if_the_queue_is_still(revision, command) {
             tracing::error!(?error, "the engine refused a transport command");
         }
@@ -798,6 +811,7 @@ impl PlayerModel {
         if let Some(outcome) = self.seeking.as_ref().and_then(|seek| seek.outcome.poll()) {
             self.seeking = None;
             moved = Some(Moved::More);
+
             if let Err(error) = outcome {
                 Self::seek_refused(error, cx);
             }
@@ -809,6 +823,7 @@ impl PlayerModel {
                 Event::Failed { track, error } if stopped_arriving(&error) => {
                     tracing::warn!(%error, %track, "a song stopped arriving as it played");
                 }
+
                 Event::Failed { track, error } => {
                     tracing::error!(%error, %track, "playback failed");
 
@@ -822,6 +837,7 @@ impl PlayerModel {
 
                     toast::tell(Notice::Trouble(said), cx);
                 }
+
                 Event::Waiting { track, error } => {
                     tracing::warn!(%error, %track, "playback waits for a device");
                     toast::tell(
@@ -829,6 +845,7 @@ impl PlayerModel {
                         cx,
                     );
                 }
+
                 Event::CommandFailed { command, error } => {
                     tracing::warn!(%error, ?command, "the engine refused a command");
                     toast::tell(
@@ -836,6 +853,7 @@ impl PlayerModel {
                         cx,
                     );
                 }
+
                 Event::OutputChanged(_)
                 | Event::TrackStarted(_)
                 | Event::TrackFinished(_)
@@ -855,10 +873,12 @@ impl PlayerModel {
             self.seeking = None;
             moved = Some(Moved::More);
         }
+
         if state != self.state {
             if self.grain.shows(&self.state, &state) {
                 moved = moved.max(Some(moved_by(&self.state, &state)));
             }
+
             self.state = state;
         }
 
@@ -883,9 +903,11 @@ impl PlayerModel {
 
             self.digest = digest;
             self.graphed = None;
+
             if !grown {
                 self.carried_lines = None;
             }
+
             moved = moved.max(Some(if grown { Moved::Clock } else { Moved::More }));
         }
 
@@ -1291,6 +1313,7 @@ impl LeftOnce {
 
     fn leave(&self) {
         let leaving = self.0.borrow_mut().take();
+
         if let Some(leaving) = leaving {
             leaving();
         }
@@ -1332,12 +1355,14 @@ fn follow(followed: &Followed, cx: &mut App) {
         followed,
         Followed::PartyOffered(_) | Followed::ListOffered(_)
     );
+
     for handle in cx.windows() {
         let Some(root) = handle.downcast::<RootView>() else {
             continue;
         };
         let _ = root.update(cx, |root, window, cx| {
             root.follow(followed.clone(), cx);
+
             if arrives {
                 window.activate_window();
             }
@@ -1347,6 +1372,7 @@ fn follow(followed: &Followed, cx: &mut App) {
 
 fn raise_every_window(cx: &mut App) {
     cx.activate(true);
+
     for handle in cx.windows() {
         let _ = handle.update(cx, |_, window, _| window.activate_window());
     }
@@ -1382,6 +1408,7 @@ pub(crate) fn carry_the_fonts(cx: &mut App) {
             "the fonts the application carries could not be loaded"
         );
     }
+
     crate::fonts::settle(&cx.text_system().all_font_names());
 }
 
@@ -1432,9 +1459,11 @@ pub fn run(
         if !copying_when_closed.wind_down(WIND_DOWN_WITHIN) {
             tracing::warn!("a copy of dropped songs was still running when the window left");
         }
+
         if !winding_down.wind_down(WIND_DOWN_WITHIN) {
             tracing::warn!("a library pass was still running when the window left");
         }
+
         leaving();
     }));
     let left_as_the_app_quits = Rc::clone(&left);
@@ -1569,6 +1598,7 @@ pub fn run(
                 let today = Calendar::local().date_at(SystemTime::now());
 
                 root.remind_of_wrapped(today, window, cx);
+
                 if welcomes {
                     root.welcome(cx);
                 }
@@ -1956,6 +1986,7 @@ mod tests {
             ("right", "ReadTheOtherWay"),
         ] {
             let typed = [Keystroke::parse(key).expect("a key gpui reads")];
+
             for held in [&on_the_pop_up[..], &on_one_of_its_orders[..]] {
                 let (found, _) = keymap.bindings_for_input(&typed, held);
                 let first = found
@@ -1981,6 +2012,7 @@ mod tests {
     #[test]
     fn down_and_tab_in_a_field_are_the_fields_own_before_they_are_the_windows() {
         let keymap = gpui::Keymap::new(bindings(OperatingSystem::Linux));
+
         for (key, wanted) in [("down", "GoToTheResults"), ("tab", "TabOnward")] {
             let typed = [Keystroke::parse(key).expect("a key gpui reads")];
             let (found, _) = keymap.bindings_for_input(&typed, &in_the_search_field());

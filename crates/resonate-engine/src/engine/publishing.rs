@@ -52,6 +52,7 @@ impl Engine {
         if output.producer.is_discarding() {
             return decoded;
         }
+
         if let Some((seam, behind)) = output.seam_unheard() {
             let on_the_clock = output.plan.media_frames_of(behind, track.clock());
 
@@ -154,6 +155,7 @@ impl Engine {
             };
             previous
         };
+
         if previous != playback {
             self.emit(Event::PlaybackChanged(playback));
         }
@@ -198,6 +200,7 @@ impl Engine {
             self.transport,
             TransportState::Playing | TransportState::Draining
         );
+
         if let Some(output) = self.output.as_ref() {
             output.hear_the_tap(moving);
         }
@@ -213,6 +216,7 @@ impl Engine {
         if unchanged {
             return;
         }
+
         *self.published.settings.write() = Arc::new(OutputSettings::of(&set));
     }
 
@@ -222,6 +226,7 @@ impl Engine {
         if self.announced == Some(revision) {
             return;
         }
+
         self.announced = Some(revision);
         *self.published.queue.write() = self.queue.published();
     }
@@ -236,6 +241,7 @@ impl Engine {
             if self.published.digest.read().is_some() {
                 *self.published.digest.write() = None;
             }
+
             return;
         };
 
@@ -244,6 +250,7 @@ impl Engine {
         if !digest_is_due(track.published, points) {
             return;
         }
+
         track.published = Some(points);
         *self.published.digest.write() = Some(Arc::new(track.digest(mode)));
     }

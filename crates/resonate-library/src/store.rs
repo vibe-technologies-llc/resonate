@@ -238,6 +238,7 @@ impl OwedCovers {
             match probe_cover_art(sources, &MediaLocation::local(&path)) {
                 Ok(Some(art)) => read.push((album, art)),
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::debug!(%error, path = %path.display(), "no cover art could be read");
                 }
@@ -273,6 +274,7 @@ pub fn land_covers(tx: &Transaction<'_>, cache: &mut Cache, read: ReadCovers) ->
             .map(drop)
             .map_err(|source| Error::store(StoreOp::Update, source))?;
         }
+
         cache.covered.insert(album);
     }
     Ok(())
@@ -313,14 +315,17 @@ pub fn reconcile_artists(connection: &mut Connection) -> Result<usize> {
         let rekeyed = keeps.key != key;
 
         rekey_artist(&tx, keeps.id, &key, &spelling)?;
+
         if !gone.is_empty() || rekeyed {
             reindex_the_tracks_of(&tx, keeps.id)?;
         }
     }
+
     tx.execute_batch("DROP TABLE artists_fold_wanted")
         .map_err(|source| Error::store(StoreOp::Delete, source))?;
     tx.commit()
         .map_err(|source| Error::store(StoreOp::Transaction, source))?;
+
     if merged > 0 {
         tracing::info!(merged, "artists were keyed by the fold of their names");
     }
@@ -392,6 +397,7 @@ pub fn refold_the_index(connection: &mut Connection) -> Result<usize> {
             &indexed_genre_of(&tx, track.genre.as_deref(), artist)?,
         )?;
     }
+
     tx.execute_batch("DROP TABLE index_refold_wanted")
         .map_err(|source| Error::store(StoreOp::Delete, source))?;
     tx.commit()
@@ -439,6 +445,7 @@ pub(crate) fn take_over_artist(tx: &Transaction<'_>, gone: i64, keeps: i64) -> R
         tx.execute(statement, params![gone, keeps])
             .map_err(|source| Error::store(StoreOp::Update, source))?;
     }
+
     cached(
         tx,
         "UPDATE artists SET
@@ -895,10 +902,12 @@ pub fn compose_the_album_keys(connection: &mut Connection) -> Result<usize> {
             None => re_key_album(&tx, &key, &named)?,
         }
     }
+
     tx.execute_batch("DROP TABLE album_keys_composed_wanted")
         .map_err(|source| Error::store(StoreOp::Delete, source))?;
     tx.commit()
         .map_err(|source| Error::store(StoreOp::Transaction, source))?;
+
     if rekeyed > 0 {
         tracing::info!(rekeyed, "album keys were composed as every new key is");
     }
@@ -940,9 +949,11 @@ fn grouping_keys(
     {
         naming.push(album_key(title, Some(owner)));
     }
+
     if let Some(folder) = sleeve {
         naming.push(sleeve_key(title, folder));
     }
+
     if naming.is_empty() {
         naming.push(album_key(title, owner));
     }
@@ -964,6 +975,7 @@ pub fn mbid_in(text: Option<&str>) -> Option<Mbid> {
     let text = named(text)?;
     match Mbid::new(text) {
         Ok(mbid) => Some(mbid),
+
         Err(error) => {
             tracing::debug!(%error, text, "a MusicBrainz id tag holds no id");
             None
@@ -975,6 +987,7 @@ pub fn isrc_in(text: Option<&str>) -> Option<Isrc> {
     let text = named(text)?;
     match Isrc::new(text) {
         Ok(isrc) => Some(isrc),
+
         Err(error) => {
             tracing::debug!(%error, text, "an ISRC tag holds no recording code");
             None
@@ -1031,6 +1044,7 @@ pub fn apply(
         Some(billed) if owner.is_none_or(|owner| owner.name != billed.name) => {
             Some(artist(tx, cache, billed)?)
         }
+
         _ => owner_id,
     };
 
@@ -1111,12 +1125,14 @@ fn follow_a_cut_that_moved(tx: &Transaction<'_>, record: &TrackRecord) -> Result
     if taken {
         return Ok(());
     }
+
     cached(
         tx,
         "UPDATE tracks SET span_start = ?2 WHERE id = ?1",
         params![id, span_start],
     )
     .map_err(|source| Error::store(StoreOp::Update, source))?;
+
     for following in CUT_FOLLOWERS {
         cached(tx, following, params![path, was_at, span_start])
             .map_err(|source| Error::store(StoreOp::Update, source))?;
@@ -1510,9 +1526,11 @@ pub fn spellings(connection: &Connection) -> Result<Spellings> {
             .map_err(|source| Error::store(StoreOp::Query, source))?;
 
         spellings.taking(Column::Title, &title);
+
         if let Some(artist) = artist {
             spellings.taking(Column::Artist, &artist);
         }
+
         if let Some(genre) = genre {
             spellings.taking(Column::Genre, &genre);
         }
@@ -1531,6 +1549,7 @@ pub fn spellings(connection: &Connection) -> Result<Spellings> {
             .query_map([], |row| row.get::<_, String>(0))
             .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
             .map_err(|source| Error::store(StoreOp::Query, source))?;
+
         for name in found {
             spellings.taking(column, &name);
         }
@@ -1581,16 +1600,19 @@ fn artist(tx: &Transaction<'_>, cache: &mut Cache, billed: Billing<'_>) -> Resul
             fill_artist_mbid(tx, known.id, mbid)?;
             known.identified = true;
         }
+
         if marks > known.marks {
             respell_artist(tx, known.id, billed.name)?;
             known.marks = marks;
         }
+
         if !known.sorted
             && let Some(sort) = billed.sort
         {
             note_the_tagged_sort(tx, known.id, sort)?;
             known.sorted = true;
         }
+
         return Ok(known.id);
     }
 
@@ -1601,11 +1623,13 @@ fn artist(tx: &Transaction<'_>, cache: &mut Cache, billed: Billing<'_>) -> Resul
             if marks > held_marks {
                 respell_artist(tx, held.id, billed.name)?;
             }
+
             if !held.identified
                 && let Some(mbid) = &mbid
             {
                 fill_artist_mbid(tx, held.id, mbid)?;
             }
+
             if let Some(sort) = billed.sort {
                 note_the_tagged_sort(tx, held.id, sort)?;
             }
@@ -1616,6 +1640,7 @@ fn artist(tx: &Transaction<'_>, cache: &mut Cache, billed: Billing<'_>) -> Resul
                 sorted: billed.sort.is_some(),
             }
         }
+
         None => queried(
             tx,
             "INSERT INTO artists (key, name, mbid, tagged_sort) VALUES (?1, ?2, ?3, ?4)
@@ -1666,6 +1691,7 @@ pub(crate) fn artist_named(tx: &Transaction<'_>, name: &str, mbid: Option<&Mbid>
         {
             fill_artist_mbid(tx, held.id, mbid)?;
         }
+
         return Ok(held.id);
     }
 
@@ -1732,16 +1758,19 @@ fn album(
                 disown(tx, held.id)?;
                 held.owner = None;
             }
+
             if let Some(year) = year
                 && held.year.is_none()
             {
                 fill_year(tx, held.id, year)?;
                 held.year = Some(year);
             }
+
             if declaration.fills(held.declared) {
                 fill_declared(tx, held.id, &declaration)?;
                 held.declared = declaration.over(held.declared);
             }
+
             if kept.is_some() {
                 lend_the_free_names(tx, cache, &naming, held)?;
             } else {
@@ -1749,6 +1778,7 @@ fn album(
             }
             held.id
         }
+
         None => {
             let declared = Tagged {
                 title,
@@ -1824,16 +1854,19 @@ pub(crate) fn album_received_in(
                 disown(tx, grouped.id)?;
                 grouped.owner = None;
             }
+
             if let Some(year) = year
                 && grouped.year.is_none()
             {
                 fill_year(tx, grouped.id, year)?;
             }
+
             if declaration.fills(grouped.declared) {
                 fill_declared(tx, grouped.id, &declaration)?;
             }
             grouped
         }
+
         None => make_album(
             tx,
             &Tagged {
@@ -2018,6 +2051,7 @@ fn lend_the_free_names(
             params![key, grouped.id],
         )
         .map_err(|source| Error::store(StoreOp::Insert, source))?;
+
         if album_keyed(tx, key)? == Some(grouped.id) {
             cache.albums.insert(key.clone(), grouped);
         }
@@ -2046,6 +2080,7 @@ fn name_the_album(
         if cache.albums.insert(key.clone(), grouped).is_some() {
             continue;
         }
+
         cached(
             tx,
             "INSERT INTO album_keys (key, album_id) VALUES (?1, ?2) ON CONFLICT(key) DO NOTHING",
@@ -2194,6 +2229,7 @@ fn owe_a_cover(
     if cover_present(tx, album)? {
         return Ok(true);
     }
+
     if record.embeds_a_picture {
         cache.owed_covers.push((album, record.path.clone()));
     }
@@ -2667,8 +2703,10 @@ fn indexed_genre(tagged: Option<&str>, given: &[String]) -> String {
     let mut named: Vec<&str> = Vec::with_capacity(given.len() + 1);
 
     named.extend(tagged.map(str::trim).filter(|genre| !genre.is_empty()));
+
     for genre in given {
         let genre = genre.trim();
+
         if !genre.is_empty() && !named.iter().any(|held| held.eq_ignore_ascii_case(genre)) {
             named.push(genre);
         }
@@ -2895,6 +2933,7 @@ pub(crate) fn held_named_alike(
             })
             .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
             .map_err(|source| Error::store(StoreOp::Query, source))?;
+
         for candidate in candidates.into_iter().flatten() {
             found.insert(candidate.alike.track, candidate);
         }
@@ -3190,6 +3229,7 @@ mod tests {
         let mut connection = Connection::open_in_memory().expect("an in-memory database");
 
         schema::lay_out(&connection).expect("the schema applies");
+
         {
             let tx = connection.transaction().expect("a transaction");
             let mut cache = Cache::default();
@@ -3197,6 +3237,7 @@ mod tests {
             for name in names {
                 artist(&tx, &mut cache, Billing::named(name, None)).expect("the artist is stored");
             }
+
             tx.commit().expect("the transaction commits");
         }
 

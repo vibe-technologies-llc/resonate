@@ -54,6 +54,7 @@ impl Recording {
             (Some(mine), Some(theirs)) => {
                 Some(mine.abs_diff(theirs) <= SURELY_THE_SAME_LENGTH_WITHIN)
             }
+
             _ => None,
         };
 

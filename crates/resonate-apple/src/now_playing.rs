@@ -187,6 +187,7 @@ fn told_by(owner: u64) {
 
 fn released(owner: u64) {
     let taken = ADDED.with_borrow_mut(|added| added.take(owner));
+
     for Added { command, token } in taken {
         unsafe { command.removeTarget(Some(&token)) };
     }
@@ -262,12 +263,15 @@ fn shown(shown: &Shown) {
     named(&info, keys.artist, &shown.artist);
     named(&info, keys.album, &shown.album);
     named(&info, keys.album_artist, &shown.album_artist);
+
     if shown.track_number != 0 {
         info.insert(keys.track_number, &NSNumber::new_u32(shown.track_number));
     }
+
     if let Some(artwork) = shown.cover.as_deref().and_then(artwork_of) {
         info.insert(keys.artwork, &artwork);
     }
+
     if let Some(standing) = unsafe { center.nowPlayingInfo() } {
         for key in keys.of_the_clock() {
             if let Some(kept) = standing.objectForKey(key) {
@@ -275,6 +279,7 @@ fn shown(shown: &Shown) {
             }
         }
     }
+
     unsafe { center.setNowPlayingInfo(Some(&info)) };
 }
 
@@ -289,16 +294,19 @@ fn timed(clock: Option<Clock>) {
     for key in keys.of_the_clock() {
         info.removeObjectForKey(key);
     }
+
     if let Some(clock) = clock {
         info.insert(
             keys.elapsed,
             &NSNumber::new_f64(clock.elapsed.as_secs_f64()),
         );
         info.insert(keys.rate, &NSNumber::new_f64(clock.rate));
+
         if let Some(length) = clock.length {
             info.insert(keys.length, &NSNumber::new_f64(length.as_secs_f64()));
         }
     }
+
     unsafe { center.setNowPlayingInfo(Some(&info)) };
 }
 
@@ -392,6 +400,7 @@ impl Drop for NowPlaying {
 
         on_the_main_queue(move || {
             released(owner);
+
             if !TOLD.with_borrow_mut(|told| told.let_go_by(owner)) {
                 return;
             }

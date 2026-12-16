@@ -227,6 +227,7 @@ impl PlaylistOrder {
     pub const fn reads(self) -> Direction {
         match self {
             Self::Name => Direction::Ascending,
+
             Self::Created | Self::Modified | Self::Played | Self::Plays | Self::PlaysThisMonth => {
                 Direction::Descending
             }

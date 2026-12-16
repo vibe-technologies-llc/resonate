@@ -25,9 +25,11 @@ impl Turns {
 
     pub(crate) fn sent(&mut self, gain: Gain) {
         self.sent.push_back((gain, Instant::now()));
+
         while self.sent.len() > TURNS_HELD_AT_MOST {
             self.sent.pop_front();
         }
+
         while self.sent.len() > TURNS_REMEMBERED
             && self
                 .sent
@@ -78,6 +80,7 @@ mod tests {
         let first = at(-40.0);
 
         turns.sent(first);
+
         for step in 1..=TURNS_REMEMBERED * 4 {
             turns.sent(at(-40.0 + step as f32 * 0.5));
         }

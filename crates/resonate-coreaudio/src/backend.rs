@@ -58,6 +58,7 @@ impl Watched {
         };
 
         self.devices.retain(|device, _| present.contains(device));
+
         for device in present {
             self.devices.entry(device).or_insert_with(|| {
                 TOLD_OF_A_DEVICE

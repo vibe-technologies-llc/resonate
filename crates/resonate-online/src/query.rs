@@ -29,12 +29,15 @@ pub(crate) fn lucene_quoted(term: &str) -> String {
     let mut quoted = String::with_capacity(term.len() + 2);
 
     quoted.push('"');
+
     for character in term.chars() {
         if matches!(character, '"' | '\\') {
             quoted.push('\\');
         }
+
         quoted.push(character);
     }
+
     quoted.push('"');
 
     quoted

@@ -73,9 +73,11 @@ impl LibraryModel {
                     .filter(|found| !self.is_listed_as_held(found))
                     .collect()
             }
+
             Selection::Artist(_) => {
                 songs_of_the_artist_shown(&self.unheld.songs, self.page_narrowed_by())
             }
+
             Selection::Album(_) => Arc::default(),
         };
     }
@@ -159,9 +161,11 @@ impl LibraryModel {
         }
         match self.unheld.found_for.as_deref() {
             Some(asked) if asked == self.query => Arc::clone(&self.unheld.artists_found),
+
             Some(_) | None if self.is_asking_elsewhere() => {
                 artists_still_answering(&self.unheld.artists_found, &self.query).into()
             }
+
             Some(_) | None => Arc::default(),
         }
     }
@@ -193,6 +197,7 @@ impl LibraryModel {
             {
                 words
             }
+
             Some(_) | None => {
                 self.stop_asking_elsewhere();
                 return;
@@ -203,6 +208,7 @@ impl LibraryModel {
             self.stop_asking_elsewhere();
             return;
         }
+
         self.unheld.narrowed = still_answering(&self.unheld.found, &text).into();
         self.outreach.asking = Some(text);
 
@@ -211,6 +217,7 @@ impl LibraryModel {
             self.show_answer(answered, Shown::Whole, cx);
             return;
         }
+
         self.unheld._finding = cx.spawn(async move |this, cx| {
             if !settling.is_zero() {
                 cx.background_executor().timer(settling).await;
@@ -255,6 +262,7 @@ impl LibraryModel {
             self.outreach.owed = Some(text);
             return;
         }
+
         self.outreach.reaching_out = Some(words.clone());
 
         self.unheld._reaching = cx.spawn(async move |this, cx| {
@@ -325,10 +333,12 @@ impl LibraryModel {
                 );
                 Some(songs)
             }
+
             Ok(_) => {
                 self.reach_out_for_what_is_owed(cx);
                 None
             }
+
             Err(error) if current => {
                 tracing::warn!(%error, "a search could not be asked elsewhere");
                 self.outreach.reaching_out = None;
@@ -339,6 +349,7 @@ impl LibraryModel {
                 cx.notify();
                 None
             }
+
             Err(error) => {
                 tracing::debug!(%error, "a search typed past could not be asked elsewhere");
                 self.reach_out_for_what_is_owed(cx);
@@ -366,10 +377,12 @@ impl LibraryModel {
                 self.show_answer(reached.clone(), Shown::InPart, cx);
                 Some(reached)
             }
+
             Ok(_) => {
                 self.reach_out_for_what_is_owed(cx);
                 None
             }
+
             Err(error) if current => {
                 tracing::warn!(%error, "albums could not be asked elsewhere");
                 self.refused_in_part(
@@ -382,6 +395,7 @@ impl LibraryModel {
                 );
                 None
             }
+
             Err(error) => {
                 tracing::debug!(%error, "albums typed past could not be asked elsewhere");
                 self.reach_out_for_what_is_owed(cx);
@@ -406,18 +420,22 @@ impl LibraryModel {
                 };
 
                 self.outreach.answers.insert(words, whole.clone());
+
                 if current {
                     self.outreach.reaching_out = None;
                     self.outreach.owed = None;
                     self.show_answer(whole, Shown::Whole, cx);
                     return;
                 }
+
                 self.reach_out_for_what_is_owed(cx);
             }
+
             Err(error) if current => {
                 tracing::warn!(%error, "artists could not be asked elsewhere");
                 self.refused_in_part(reached, cx);
             }
+
             Err(error) => {
                 tracing::debug!(%error, "artists typed past could not be asked elsewhere");
                 self.reach_out_for_what_is_owed(cx);
@@ -435,6 +453,7 @@ impl LibraryModel {
         self.outreach.reaching_out = None;
 
         let owed = self.outreach.owed.take();
+
         if owed.is_some_and(|owed| self.outreach.asking.as_ref() == Some(&owed)) {
             self.reach_out(cx);
         }
@@ -468,14 +487,17 @@ impl LibraryModel {
                 if this.outreach.asking.as_deref() != Some(text.as_str()) {
                     return;
                 }
+
                 if shown != Shown::InPart {
                     this.outreach.asking = None;
                 }
+
                 this.unheld.found_in_part = shown != Shown::Whole;
                 this.unheld.narrowed = Arc::default();
                 this.outreach.unreached_for = (shown == Shown::Refused).then(|| text.clone());
                 this.unheld.artists_found = match artists {
                     Ok(artists) => artists.into(),
+
                     Err(error) => {
                         tracing::warn!(%error, "artists found elsewhere could not be weighed against the catalog");
                         Arc::default()
@@ -483,6 +505,7 @@ impl LibraryModel {
                 };
                 this.unheld.albums_found = match albums {
                     Ok(albums) => albums.into(),
+
                     Err(error) => {
                         tracing::warn!(%error, "albums found elsewhere could not be weighed against the catalog");
                         Arc::default()
@@ -490,6 +513,7 @@ impl LibraryModel {
                 };
                 this.unheld.found = match found {
                     Ok(found) => found.into(),
+
                     Err(error) => {
                         tracing::warn!(%error, "songs found elsewhere could not be weighed against the catalog");
                         Arc::default()

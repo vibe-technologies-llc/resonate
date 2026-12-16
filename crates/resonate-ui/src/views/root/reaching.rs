@@ -28,6 +28,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -41,6 +42,7 @@ impl RootView {
             shift,
             row: reach.row,
         };
+
         if let Some(menu) = menu::offered_at_the_reach(at, self, cx) {
             self.open_a_menu(menu, cx);
         }
@@ -91,6 +93,7 @@ impl RootView {
                 .read(cx)
                 .opened()
                 .map_or_else(Vec::new, |opened| picked(&opened.tracks)),
+
             Shift::Listing(Listed::Top) => {
                 let songs = TopRun::of(library).songs();
                 picked(
@@ -102,6 +105,7 @@ impl RootView {
                         .collect::<Vec<_>>(),
                 )
             }
+
             _ => Vec::new(),
         }
     }
@@ -116,6 +120,7 @@ impl RootView {
                     .filter_map(|row| shelf.get(row).map(|album| album.id))
                     .collect()
             }
+
             _ => library.albums_at(chosen.rows()),
         }
     }
@@ -130,6 +135,7 @@ impl RootView {
                     .filter_map(|row| shelf.get(row).map(|artist| artist.id))
                     .collect()
             }
+
             _ => library.artists_at(chosen.rows()),
         }
     }
@@ -166,6 +172,7 @@ impl RootView {
         if row >= choosable {
             return false;
         }
+
         self.reach_by_hand(cx);
 
         let held = self
@@ -190,6 +197,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -216,6 +224,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -278,6 +287,7 @@ impl RootView {
 
     pub(super) fn reach_row(&mut self, step: Step, cx: &mut Context<Self>) {
         self.reach_by_hand(cx);
+
         if self.step_the_menu(
             match step {
                 Step::Above => -1,
@@ -395,6 +405,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -414,6 +425,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -439,6 +451,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {
@@ -465,6 +478,7 @@ impl RootView {
         if !shift.is_edited() {
             return false;
         }
+
         if matches!(shift, Shift::Playlist(_)) && !self.opened_rows(cx).are_edited() {
             return false;
         }
@@ -485,9 +499,11 @@ impl RootView {
             Shift::Listing(Listed::FavouriteArtists | Listed::FavouriteAlbums) => return 1,
             Shift::Listing(Listed::Missing) => self.missing.read(cx).rows(),
             Shift::Listing(Listed::Suggested) => self.suggestions.read(cx).rows(),
+
             Shift::Listing(Listed::Top) => {
                 return search::SONGS_AT_THE_TOP + search::FOUND_AT_THE_TOP;
             }
+
             Shift::Listing(Listed::Offered) => return self.cards_a_page(cx),
             Shift::Listing(Listed::Heard) => return self.heard_a_page(cx),
         };
@@ -513,6 +529,7 @@ impl RootView {
         if self.something_stands_over_the_pane(cx) {
             return;
         }
+
         self.reach_by_hand(cx);
 
         let Some((shift, held)) = self.reachable(cx) else {

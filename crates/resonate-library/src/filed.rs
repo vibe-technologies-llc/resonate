@@ -117,6 +117,7 @@ pub(crate) fn filed_for(
         if let Err(error) = fs::remove_file(&filed.path) {
             tracing::warn!(%error, path = %filed.path.display(), "a lossy file filed for a replacement could not be taken away");
         }
+
         return Err(unfiled);
     }
 
@@ -191,6 +192,7 @@ pub(crate) fn filed(
 
         return Err(unfiled);
     }
+
     tagged(&path, &song.tags, song.picture);
 
     Ok(Filed { path, root })
@@ -223,6 +225,7 @@ pub(crate) fn landed_beside(
     staged_away(library, &staged);
     match landed? {
         Landed::Standing(path) => Ok(Beside::Standing(path)),
+
         Landed::Placed(path) => {
             let Ok(scanned) =
                 resonate_codec::probe_scanned(&Sources::local(), &MediaLocation::local(&path))
@@ -295,6 +298,7 @@ fn staged_away(library: &Library, staged: &Path) {
                 tracing::warn!(%error, "a delivery's staging file taken away is still noted as left behind");
             }
         }
+
         Err(error) => {
             tracing::warn!(%error, staged = %staged.display(), "a delivery's staging file could not be taken away");
         }
@@ -323,6 +327,7 @@ fn staged_from(reader: &mut dyn Read, staged: &Path) -> std::result::Result<Held
     if copied > LARGEST_FILED {
         return Err(Unfiled::TooLarge);
     }
+
     file.flush()?;
     file.sync_all()?;
     Ok(held)
@@ -353,6 +358,7 @@ fn placed(staged: &Path, whole: &Path, standing: Standing) -> std::result::Resul
             if standing == Standing::Weighed && take_in::holds_the_same_bytes(staged, &candidate) {
                 return Ok(Landed::Standing(candidate));
             }
+
             continue;
         }
         match fs::hard_link(staged, &candidate) {
@@ -435,12 +441,15 @@ fn tagged(path: &Path, edits: &[TagEdit], picture: Option<&CoverArt>) {
     };
     match (written(picture), picture) {
         (Ok(()), _) => {}
+
         (Err(error), Some(_)) => {
             tracing::warn!(%error, path = %path.display(), "a filed delivery could not take its picture");
+
             if let Err(error) = written(None) {
                 tracing::warn!(%error, path = %path.display(), "a filed delivery could not be tagged");
             }
         }
+
         (Err(error), None) => {
             tracing::warn!(%error, path = %path.display(), "a filed delivery could not be tagged");
         }
@@ -457,9 +466,11 @@ fn keys_for(path: &Path, root: &Path, album: &AlbumToFile, want: &Want) -> Vec<S
     if let Some(owner) = album.owner.as_deref() {
         keys.push(store::album_key(&album.title, Some(owner)));
     }
+
     if let Some(folder) = scan::sleeve(path, root) {
         keys.push(store::sleeve_key(&album.title, &folder));
     }
+
     if keys.is_empty() {
         keys.push(store::album_key(&album.title, want.artist.as_deref()));
     }

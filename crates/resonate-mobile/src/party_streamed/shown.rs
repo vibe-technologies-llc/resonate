@@ -295,6 +295,7 @@ impl MobilePlayer {
         };
         let probed = match looked.probed(&self.sources, &location) {
             Ok(probed) => probed,
+
             Err(error) => {
                 tracing::debug!(%error, %location, "a song streamed at a party could not be probed");
                 return;
@@ -416,6 +417,7 @@ mod tests {
         for _ in 0..CHANNELS {
             frame.extend_from_slice(&subframe);
         }
+
         frame.extend_from_slice(&crc16(&frame).to_be_bytes());
         frame
     }
@@ -449,6 +451,7 @@ mod tests {
 
         body.extend_from_slice(vendor);
         body.extend_from_slice(&u32::try_from(tags.len()).expect("few").to_le_bytes());
+
         for (key, value) in tags {
             let comment = format!("{key}={value}");
 
@@ -465,9 +468,11 @@ mod tests {
         body.extend_from_slice(&u32::try_from(mime.len()).expect("short").to_be_bytes());
         body.extend_from_slice(mime);
         body.extend_from_slice(&0_u32.to_be_bytes());
+
         for figure in [2_u32, 2, 24, 0] {
             body.extend_from_slice(&figure.to_be_bytes());
         }
+
         body.extend_from_slice(&u32::try_from(cover.len()).expect("small").to_be_bytes());
         body.extend_from_slice(cover);
         body
@@ -494,6 +499,7 @@ mod tests {
         file.extend(metadata_block(STREAMINFO, false, &streaminfo));
         file.extend(metadata_block(VORBIS_COMMENT, false, &comments(tags)));
         file.extend(metadata_block(PICTURE, true, &picture(cover)));
+
         for nth in 0..BLOCKS {
             file.extend(a_silent_frame(nth));
         }

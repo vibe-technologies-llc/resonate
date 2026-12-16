@@ -105,6 +105,7 @@ impl Awaited {
                 });
                 MenuRead::Copies(track, copies)
             }
+
             Self::Versions(track) => {
                 let variants = library.variants_of(track).unwrap_or_else(|error| {
                     tracing::warn!(%error, "the versions of a song could not be read");
@@ -112,6 +113,7 @@ impl Awaited {
                 });
                 MenuRead::Variants(track, variants.map(Box::new))
             }
+
             Self::Synced(playlist) => MenuRead::Synced(
                 playlist,
                 syncing.map_or_else(PlaylistSynced::default, |syncing| {
@@ -358,6 +360,7 @@ impl Menu {
         does: impl Fn(&mut RootView, &mut Window, &mut Context<RootView>) + 'static,
     ) -> Self {
         self = self.does(icon, label, does);
+
         if let Some(last) = self.entries.last_mut() {
             last.key = Some(SharedString::new_static(key));
         }
@@ -410,6 +413,7 @@ impl Menu {
         if self.entries_beneath(at).is_none() {
             return false;
         }
+
         if self.beneath.map(|beneath| beneath.at) != Some(at) {
             self.beneath = Some(Beneath { at, reached: None });
         }
@@ -429,6 +433,7 @@ impl Menu {
             self.beneath = Some(Beneath { at, reached: moved });
             return;
         }
+
         self.beneath = None;
         self.reached = stepped(&self.entries, self.reached, step);
     }
@@ -544,6 +549,7 @@ impl RootView {
         if !menu.offers_anything() {
             return;
         }
+
         self.attention.moved();
         self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
         self.close_the_record(cx);
@@ -814,6 +820,7 @@ impl RootView {
                             this.opens_beneath_the_menu(at, cx);
                         }))
                 }
+
                 (Takes::Press(does), row) => {
                     let pressed = Rc::clone(does);
 
@@ -831,6 +838,7 @@ impl RootView {
                             cx.notify();
                         }))
                 }
+
                 _ => element,
             })
             .into_any_element()
@@ -847,6 +855,7 @@ impl Row {
     fn id(self) -> ElementId {
         match self {
             Self::Of { at } => ("menu-entry", at).into(),
+
             Self::Beneath { at, under } => {
                 ElementId::NamedInteger(format!("menu-beneath-{at}").into(), under as u64)
             }
@@ -945,6 +954,7 @@ pub(crate) fn offered_at_the_reach(
         this.open_once_read(awaited, offers, at, None, 1, cx);
         return None;
     }
+
     menu.steps(1);
     Some(menu)
 }
@@ -1023,6 +1033,7 @@ impl RootView {
         if opening.steps != 0 {
             menu.steps(opening.steps);
         }
+
         if menu.awaited().is_none() {
             self.open_a_menu(menu, cx);
         }
@@ -1080,12 +1091,14 @@ impl Menu {
                         move |this, _, cx| {
                             let now = this.library.read(cx).standing_of(track);
                             let artist = now.map_or(Some(artist), |(_, artist)| artist);
+
                             if let Some(artist) = artist {
                                 this.opened(Selection::Artist(artist), cx);
                             }
                         },
                     );
                 }
+
                 if let Some(album) = album {
                     menu = menu.does(
                         Icon::Albums,
@@ -1093,6 +1106,7 @@ impl Menu {
                         move |this, _, cx| {
                             let now = this.library.read(cx).standing_of(track);
                             let album = now.map_or(Some(album), |(album, _)| album);
+
                             if let Some(album) = album {
                                 this.opened(Selection::Album(album), cx);
                             }
@@ -1297,6 +1311,7 @@ impl Menu {
                         clipboard::copy(written.clone(), cx);
                     })
                 }
+
                 None => menu,
             };
 

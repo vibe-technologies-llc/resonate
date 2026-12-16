@@ -23,6 +23,7 @@ struct Sounding(Played);
 impl Render for Sounding {
     fn render(&mut self, bytes: &mut [u8], _: Option<HostTime>) {
         let filled = self.0.fill(bytes);
+
         if let Some(rest) = bytes.get_mut(filled..) {
             rest.fill(0);
         }
@@ -70,6 +71,7 @@ fn sounding(
             let _ = stopped.recv();
             let _ = unit.stop();
         }
+
         Err(error) => {
             let _ = ready.send(Err(error));
         }
@@ -116,6 +118,7 @@ impl Playback {
 impl Drop for Playback {
     fn drop(&mut self) {
         let _ = self.stopping.send(());
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

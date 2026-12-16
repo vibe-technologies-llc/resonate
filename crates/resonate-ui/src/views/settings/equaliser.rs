@@ -115,6 +115,7 @@ impl RootView {
         for (name, description) in devices {
             listed = listed.child(self.binding_row(Some(name), description, &kept, cx));
         }
+
         for name in away {
             listed = listed.child(self.binding_row(
                 Some(name),
@@ -730,9 +731,11 @@ impl RootView {
 
         let heard_through = match &from {
             Listening::Desktop => words::settings_equaliser::desktop_heard().to_owned(),
+
             Listening::Microphone(None) => {
                 words::settings_equaliser::default_microphone_heard().to_owned()
             }
+
             Listening::Microphone(Some(node)) => microphones
                 .iter()
                 .find(|(name, _)| *name == node.to_string())
@@ -881,6 +884,7 @@ impl RootView {
         } else {
             match ProfileName::new(&typed) {
                 Ok(name) => Some(name),
+
                 Err(error) => {
                     toast::tell(
                         toast::eq_could_not(
@@ -937,7 +941,9 @@ impl RootView {
                         taken(this, file, cx);
                     }
                 }
+
                 Ok(Ok(None)) => {}
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
                     toast::tell(
@@ -945,6 +951,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "the file picker could not be opened");
                     toast::tell(
@@ -1086,9 +1093,11 @@ impl RootView {
 
         self.equaliser.update(cx, |model, cx| {
             model.prefer(measurers);
+
             if model.knows_the_catalogue() {
                 model.look(&typed, sink.as_ref(), cx);
             }
+
             cx.notify();
         });
     }
@@ -1222,6 +1231,7 @@ fn measurer_menu(
                 picked(this, Some(named.clone()), cx);
             })
         }
+
         None => menu,
     }
 }
@@ -1512,6 +1522,7 @@ fn traced(
                 );
                 plot::stroke(window, &plotted, CURVE_LINE, rgb(theme::accent()));
             }
+
             for (nth, traced) in curve.iter().enumerate() {
                 if traced.on.is_one_channel() {
                     let plotted = plotted_of(traced);
@@ -1617,6 +1628,7 @@ impl RootView {
             {
                 continue;
             }
+
             self.store(
                 &Setting::EqualiserFor {
                     sink: carry.from,
@@ -1634,17 +1646,20 @@ impl RootView {
             self.tell_the_engine(cx);
             self.follow_the_binding(cx);
         }
+
         for carry in measurers {
             let held = cx
                 .global::<ResonateApp>()
                 .measurers
                 .of_the_device(&carry.from)
                 .map(str::to_owned);
+
             if let Some(measurer) = held {
                 self.prefer_a_measurer_for(carry.from, None, cx);
                 self.prefer_a_measurer_for(carry.to, Some(measurer), cx);
             }
         }
+
         cx.notify();
     }
 
@@ -1663,6 +1678,7 @@ impl RootView {
         let sink = self.the_sink_in_use(cx);
 
         self.bind_a_curve(sink, Some(Binding::Own), cx);
+
         if !self.equaliser.read(cx).bindings().enabled {
             self.switch_the_equaliser(true, cx);
         }
@@ -1708,6 +1724,7 @@ impl RootView {
             });
             self.tell_the_engine(cx);
         }
+
         cx.notify();
     }
 
@@ -1726,6 +1743,7 @@ impl RootView {
         let moved = self
             .equaliser
             .update(cx, |model, cx| model.move_to(held.row, placed, cx));
+
         if moved {
             self.tell_the_engine_at_most_so_often(cx);
             cx.notify();
@@ -1739,6 +1757,7 @@ impl RootView {
         {
             return;
         }
+
         self.tell_the_engine(cx);
 
         let retuning = cx.spawn(async move |this, cx| {
@@ -1768,6 +1787,7 @@ impl RootView {
         let plot = Plot::of(self.curve_grip.read(cx).plotted());
         let (x, y) = Self::at(position);
         let bands = self.equaliser.read(cx).shown_bands();
+
         if let Some(row) = plot.nearest(&bands, x, y) {
             self.drop_a_band(row, cx);
         }
@@ -1799,6 +1819,7 @@ impl RootView {
         let moved = self
             .equaliser
             .update(cx, |model, cx| model.nudge(row, nudge, cx));
+
         if moved {
             self.tell_the_engine(cx);
             cx.notify();
@@ -1892,6 +1913,7 @@ impl RootView {
             self.controls.lets_go(window, cx);
             self.tell_the_engine(cx);
         }
+
         cx.notify();
     }
 
@@ -1905,6 +1927,7 @@ impl RootView {
         {
             return;
         }
+
         self.equaliser.update(cx, |model, _| model.leave_cell());
         self.settings_fields
             .read(cx)
@@ -1936,6 +1959,7 @@ impl RootView {
         } else {
             self.equaliser.update(cx, |model, _| model.leave_cell());
         }
+
         self.settings_fields
             .read(cx)
             .figure
@@ -2036,13 +2060,16 @@ impl RootView {
                     let landed = this.equaliser.update(cx, |model, cx| {
                         model.fit_the_preamp_to_the_music(&measured_for, fitted, cx)
                     });
+
                     if landed {
                         this.tell_the_engine(cx);
                         this.report(Notice::Done(fitted_to(loudest.measured)), cx);
                         cx.notify();
                     }
                 }
+
                 Err(AnalysisError::Stopped) => {}
+
                 Err(error) => {
                     tracing::warn!(%error, "the queue could not be measured for the preamp")
                 }
@@ -2071,7 +2098,9 @@ impl RootView {
                             .update(cx, |model, cx| model.import(from, cx));
                     }
                 }
+
                 Ok(Ok(None)) => {}
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
                     toast::tell(
@@ -2079,6 +2108,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "the file picker could not be opened");
                     toast::tell(
@@ -2108,7 +2138,9 @@ impl RootView {
                 Ok(Ok(Some(to))) => {
                     this.equaliser.update(cx, |model, cx| model.export(to, cx));
                 }
+
                 Ok(Ok(None)) => {}
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
                     toast::tell(
@@ -2116,6 +2148,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "the file picker could not be opened");
                     toast::tell(
@@ -2222,6 +2255,7 @@ impl RootView {
         for sink in bound {
             self.bind_a_curve(sink, None, cx);
         }
+
         self.equaliser
             .update(cx, |model, cx| model.discard(&curve, cx));
         self.tell_the_engine(cx);
@@ -2238,6 +2272,7 @@ impl RootView {
                 .chain(bindings.fallback.is_some().then_some(None))
                 .collect()
         };
+
         for sink in bound {
             self.bind_a_curve(sink, None, cx);
         }
@@ -2277,6 +2312,7 @@ impl RootView {
         {
             return;
         }
+
         self.settings_pane.update(cx, |pane, _| {
             pane.shown.room_shape = Some((file.to_path_buf(), false));
         });
@@ -2397,6 +2433,7 @@ impl RootView {
                 words::settings_equaliser::bring_the_speakers_a_degree_closer(),
                 |this, cx| {
                     let held = cx.global::<ResonateApp>().speaker_angle.degrees();
+
                     if let Ok(angle) = SpeakerAngle::from_degrees(held.saturating_sub(1)) {
                         this.set_the_speaker_angle(angle, cx);
                     }
@@ -2406,6 +2443,7 @@ impl RootView {
                 words::settings_equaliser::put_the_speakers_a_degree_further(),
                 |this, cx| {
                     let held = cx.global::<ResonateApp>().speaker_angle.degrees();
+
                     if let Ok(angle) = SpeakerAngle::from_degrees(held.saturating_add(1)) {
                         this.set_the_speaker_angle(angle, cx);
                     }
@@ -2454,6 +2492,7 @@ impl RootView {
                 words::settings_equaliser::lower_the_speakers_a_degree(),
                 |this, cx| {
                     let held = i16::from(cx.global::<ResonateApp>().speaker_elevation.degrees());
+
                     if let Ok(elevation) = SpeakerElevation::from_degrees(held - 1) {
                         this.set_the_speaker_elevation(elevation, cx);
                     }
@@ -2463,6 +2502,7 @@ impl RootView {
                 words::settings_equaliser::raise_the_speakers_a_degree(),
                 |this, cx| {
                     let held = i16::from(cx.global::<ResonateApp>().speaker_elevation.degrees());
+
                     if let Ok(elevation) = SpeakerElevation::from_degrees(held + 1) {
                         this.set_the_speaker_elevation(elevation, cx);
                     }
@@ -2511,6 +2551,7 @@ impl RootView {
                 words::settings_equaliser::turn_the_head_a_degree_to(),
                 |this, cx| {
                     let held = i16::from(cx.global::<ResonateApp>().head_yaw.degrees());
+
                     if let Ok(yaw) = HeadYaw::from_degrees(held - 1) {
                         this.set_the_head_yaw(yaw, cx);
                     }
@@ -2520,6 +2561,7 @@ impl RootView {
                 words::settings_equaliser::turn_the_head_a_degree_to_2(),
                 |this, cx| {
                     let held = i16::from(cx.global::<ResonateApp>().head_yaw.degrees());
+
                     if let Ok(yaw) = HeadYaw::from_degrees(held + 1) {
                         this.set_the_head_yaw(yaw, cx);
                     }
@@ -2572,6 +2614,7 @@ impl RootView {
         if cx.global::<ResonateApp>().speaker_angle == angle {
             return;
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| global.speaker_angle = angle);
         self.store(&Setting::SpeakerAngle(angle), cx);
         self.read_the_room_again(cx);
@@ -2585,6 +2628,7 @@ impl RootView {
         if cx.global::<ResonateApp>().speaker_elevation == elevation {
             return;
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| global.speaker_elevation = elevation);
         self.store(&Setting::SpeakerElevation(elevation), cx);
         self.read_the_room_again(cx);
@@ -2594,6 +2638,7 @@ impl RootView {
         if cx.global::<ResonateApp>().head_yaw == yaw {
             return;
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| global.head_yaw = yaw);
         self.store(&Setting::HeadYaw(yaw), cx);
         self.read_the_room_again(cx);
@@ -2605,6 +2650,7 @@ impl RootView {
         if let Some(file) = held {
             self.correct_the_room(Some(file), cx);
         }
+
         cx.notify();
     }
 
@@ -2732,10 +2778,12 @@ impl RootView {
                     );
                     cx.notify();
                 }
+
                 Ok(None) => this.report(
                     Notice::Trouble(words::settings_equaliser::no_taps().to_owned()),
                     cx,
                 ),
+
                 Err(error) => {
                     tracing::warn!(%error, "a room's response could not be read");
                     this.report(
@@ -2797,6 +2845,7 @@ fn speakers_worn(cx: &App) -> Speakers {
 fn room_correcting_the_fit(file: &Path, speakers: Speakers) -> Option<Arc<Impulse>> {
     match read_impulse(&Sources::local(), &MediaLocation::local(file), speakers) {
         Ok(impulse) => impulse.map(Arc::new),
+
         Err(error) => {
             tracing::warn!(%error, "the room's response could not be read for the preamp");
             None
@@ -2874,12 +2923,14 @@ fn sweep_stages_left_beside(target: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let path = entry.path();
         let stamped = entry
             .file_name()
             .to_str()
             .and_then(|name| stamp_of_a_stage(name, stem));
+
         if stamped.is_some_and(|stamp| writer::writer_of(&path, stamp) == Writer::Gone)
             && let Err(error) = fs::remove_file(&path)
         {
@@ -2898,6 +2949,7 @@ fn stamp_of_a_stage(name: &str, stem: &str) -> Option<u32> {
             nth.parse::<u64>().ok()?;
             pid
         }
+
         None => stamped,
     };
     pid.parse().ok()
@@ -2915,21 +2967,27 @@ fn pair_refusal(error: &PairedReadError) -> String {
         PairedReadError::Read { speaker, .. } => {
             words::settings_equaliser::speaker_unread(side(*speaker))
         }
+
         PairedReadError::Empty { speaker } => {
             words::settings_equaliser::speaker_empty(side(*speaker))
         }
+
         PairedReadError::Pair(DspError::SpeakerNotStereo { speaker, .. }) => {
             words::settings_equaliser::speaker_not_stereo(side(*speaker))
         }
+
         PairedReadError::Pair(DspError::SpeakerAlreadyCrossed { speaker }) => {
             words::settings_equaliser::speaker_already_crossed(side(*speaker))
         }
+
         PairedReadError::Pair(DspError::SpeakerRatesDiffer { .. }) => {
             words::settings_equaliser::the_two_files_are_at_different().to_owned()
         }
+
         PairedReadError::Pair(DspError::SpeakerLengthsDiffer { .. }) => {
             words::settings_equaliser::the_two_files_are_of_different().to_owned()
         }
+
         PairedReadError::Pair(_) => {
             words::settings_equaliser::the_two_files_could_not_be().to_owned()
         }

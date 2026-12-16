@@ -101,6 +101,7 @@ impl Preferences {
 pub fn desktop_preferences() -> Preferences {
     match connected().map(|connection| ask(&connection)) {
         Ok(preferences) => preferences,
+
         Err(error) => {
             tracing::debug!(%error, "the desktop was not asked for its preferences");
             Preferences::UNSAID
@@ -143,6 +144,7 @@ fn keep_watching(
         }
 
         let now = ask(connection);
+
         if now != standing {
             standing = now;
             told(now);

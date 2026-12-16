@@ -46,6 +46,7 @@ impl Sought {
         let at_the_sender = answered.location.is_at(answered.sender);
         match self {
             Self::Renderers => at_the_sender,
+
             Self::Servers => {
                 at_the_sender
                     || answered
@@ -93,6 +94,7 @@ impl Heard {
         if *from_sender >= LOCATIONS_PER_SENDER_AT_MOST {
             return false;
         }
+
         *from_sender += 1;
         self.answers
             .insert(answered.location.clone(), answered)
@@ -133,6 +135,7 @@ pub(crate) fn search(to: SocketAddr, within: Duration, sought: Sought) -> Result
         if left.is_zero() {
             break;
         }
+
         socket
             .set_read_timeout(Some(left))
             .map_err(failed(SearchOp::Receive))?;
@@ -145,6 +148,7 @@ pub(crate) fn search(to: SocketAddr, within: Duration, sought: Sought) -> Result
                     found.take(answered);
                 }
             }
+
             Err(error)
                 if matches!(
                     error.kind(),
@@ -153,6 +157,7 @@ pub(crate) fn search(to: SocketAddr, within: Duration, sought: Sought) -> Result
             {
                 break;
             }
+
             Err(error)
                 if matches!(
                     error.kind(),

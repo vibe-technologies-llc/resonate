@@ -42,9 +42,11 @@ fn listed() {
     let scenes: Vec<&str> = SceneName::ALL.map(SceneName::as_str).to_vec();
 
     println!("scene: {}", scenes.join(" "));
+
     for switch in Switch::ALL {
         println!("{switch}: {}", switch.spellings().join(" "));
     }
+
     #[cfg(target_os = "linux")]
     println!("reference: {}", references::listed().join(" "));
 }
@@ -89,6 +91,7 @@ fn ran(grammar: Grammar) -> Result<()> {
             listed();
             Ok(())
         }
+
         #[cfg(target_os = "linux")]
         Some(Command::Shoot(shooting)) => shoot::shoot(&shooting),
         #[cfg(target_os = "linux")]
@@ -104,6 +107,7 @@ fn main() -> ExitCode {
 
     match logging().and_then(|()| ran(grammar)) {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             eprintln!("ui-lab: {error}");
 

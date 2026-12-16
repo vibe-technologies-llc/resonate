@@ -109,6 +109,7 @@ pub(crate) fn copies_of(inner: &Inner, recording: &Recording, naming: Naming) ->
             if naming == Naming::Surely && !surely_holds(connection, &path, recording)? {
                 continue;
             }
+
             copies.extend(copies_at(connection, &path)?);
         }
         Ok(copies)

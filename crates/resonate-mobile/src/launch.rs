@@ -104,6 +104,7 @@ impl MobilePlayer {
         let kept = catalog.kept_zones()?;
 
         rendering.taught_from(&catalog)?;
+
         if kept.iter().any(|zone| zone.renderer.is_some()) {
             rendering.look_behind();
         }
@@ -160,6 +161,7 @@ impl MobilePlayer {
         if carried_over {
             this.resume_saved_in(ZoneId::FIRST)?;
         }
+
         watching::keep(&this, ZoneId::FIRST);
         this.restore_zones(&kept, carried_over)?;
         this.restore_sing_along()?;

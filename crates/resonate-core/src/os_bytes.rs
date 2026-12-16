@@ -69,6 +69,7 @@ pub fn wtf8_of_wide(units: impl Iterator<Item = u16>) -> Vec<u8> {
 
                 bytes.extend_from_slice(letter.encode_utf8(&mut buffer).as_bytes());
             }
+
             Err(lone) => push_three_bytes(&mut bytes, u32::from(lone.unpaired_surrogate())),
         }
     }
@@ -80,6 +81,7 @@ fn push_three_bytes(bytes: &mut Vec<u8>, code: u32) {
     let lead = 0xE0 | (code >> (2 * CONTINUATION_BITS));
     let middle = u32::from(CONTINUATION_MARK) | ((code >> CONTINUATION_BITS) & CONTINUATION_MASK);
     let last = u32::from(CONTINUATION_MARK) | (code & CONTINUATION_MASK);
+
     for byte in [lead, middle, last] {
         bytes.push(u8::try_from(byte).unwrap_or_default());
     }
@@ -96,6 +98,7 @@ pub fn wide_of_wtf8(bytes: &[u8]) -> Vec<u16> {
             0xC2..=0xDF => (1, u32::from(lead & 0x1F), 0x80),
             0xE0..=0xEF => (2, u32::from(lead & 0x0F), 0x800),
             0xF0..=0xF4 => (3, u32::from(lead & 0x07), ASTRAL_BASE),
+
             _ => {
                 units.push(REPLACEMENT);
                 at += 1;
@@ -131,6 +134,7 @@ fn push_units(units: &mut Vec<u16>, code: u32) {
 
             units.extend([high, low].map(|unit| u16::try_from(unit).unwrap_or(REPLACEMENT)));
         }
+
         None => units.push(u16::try_from(code).unwrap_or(REPLACEMENT)),
     }
 }

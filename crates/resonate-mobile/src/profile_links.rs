@@ -73,8 +73,10 @@ impl MobilePlayer {
                     if !kept_in_step {
                         self.forget_playlist_link(imported.id)?;
                     }
+
                     followed.playlists.push(imported);
                 }
+
                 Err(Error::NoLocalMatches) => followed.unread += 1,
                 Err(error) => return Err(error),
             }
@@ -188,6 +190,7 @@ fn keep_following(
     connection
         .execute("DELETE FROM profile_pages WHERE profile = ?1", [&profile])
         .map_err(write_error)?;
+
     for page in pages {
         connection
             .execute(

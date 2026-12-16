@@ -106,6 +106,7 @@ impl RootView {
         let Some(track) = self.playing_now(cx).track else {
             return;
         };
+
         if let Some((state, at)) = self.heard_now(cx) {
             self.keep_a_bookmark(track, at.to_duration(state.source.rate), cx);
         }
@@ -125,9 +126,11 @@ impl RootView {
                     Notice::Done(words::looping::bookmarked_at(format::spanned(at))),
                     cx,
                 ),
+
                 Ok(None) => {
                     tracing::debug!(%track, "a bookmark was asked of a row the catalog no longer holds");
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "a bookmark could not be kept");
                     toast::tell(
@@ -155,6 +158,7 @@ impl RootView {
                     cx,
                 ),
                 Ok(false) => {}
+
                 Err(error) => {
                     tracing::error!(%error, "a bookmark could not be forgotten");
                     toast::tell(
@@ -220,6 +224,7 @@ impl RootView {
         {
             return;
         }
+
         self.typed
             .bookmark_name
             .update(cx, |field, cx| field.clear(cx));
@@ -398,6 +403,7 @@ impl Menu {
                                 this.jump_to_a_part(&part, cx);
                             })
                         }
+
                         Place::Kept(mark) => {
                             let at = mark.at;
 
@@ -475,10 +481,12 @@ mod tests {
     fn pressed(driven: &mut Driven, offered: Option<Offered>) {
         match offered {
             Some(Offered::Here(at)) => driven.click(named("menu-entry", at)),
+
             Some(Offered::Beneath(at, under)) => {
                 driven.click(named("menu-entry", at));
                 driven.click(named(&format!("menu-beneath-{at}"), under));
             }
+
             None => panic!("the menu offers no such entry"),
         }
     }
@@ -616,10 +624,12 @@ mod tests {
         driven.until(|root, cx| root.menu_is_open(cx));
         press_under(driven, words::looping::name_a_bookmark(), label);
         driven.until(a_bookmark_being_named);
+
         match typed.is_empty() {
             true => driven.cx.simulate_keystrokes("backspace"),
             false => driven.cx.simulate_input(typed),
         }
+
         driven.cx.simulate_keystrokes("enter");
         driven.until(|root, cx| !a_bookmark_being_named(root, cx));
     }

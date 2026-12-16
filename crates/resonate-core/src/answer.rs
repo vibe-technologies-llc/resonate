@@ -159,6 +159,7 @@ impl SharedFeel {
                     confidence,
                 })
             }
+
             None => None,
         };
         let energy = match self.energy {
@@ -374,6 +375,7 @@ impl Answer {
             Self::Lyrics(lyrics) => {
                 !lyrics.text.trim().is_empty() && lyrics.text.len() <= LONGEST_SHARED_LYRICS
             }
+
             Self::Study(_) | Self::BandPeaks(_) | Self::Feel(_) => true,
             Self::Release(release) => release.travels(),
         }

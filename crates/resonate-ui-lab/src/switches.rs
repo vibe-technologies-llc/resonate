@@ -120,21 +120,25 @@ impl Switches {
         match switch {
             Switch::Pane => self.pane = Pane::parse(spelled).ok_or_else(unspelled)?,
             Switch::Theme => self.theme = Theme::parse(spelled).ok_or_else(unspelled)?,
+
             Switch::Accent => {
                 self.accent = accents()
                     .into_iter()
                     .find(|accent| accent_spelled(*accent) == spelled)
                     .ok_or_else(unspelled)?;
             }
+
             Switch::TextSize => {
                 self.text_size = TextSize::parse(spelled).ok_or_else(unspelled)?;
             }
+
             Switch::Language => {
                 self.language = languages()
                     .into_iter()
                     .find(|language| language_spelled(*language).eq_ignore_ascii_case(spelled))
                     .ok_or_else(unspelled)?;
             }
+
             Switch::Region => self.region = RegionTag::parse(spelled).ok_or_else(unspelled)?,
         }
         Ok(())

@@ -102,6 +102,7 @@ fn read_whole(sheet: &Path) -> io::Result<Vec<u8>> {
     fs::File::open(sheet)?
         .take(LARGEST_SHEET_ON_DISC.saturating_add(1))
         .read_to_end(&mut held)?;
+
     if held.len() as u64 > LARGEST_SHEET_ON_DISC {
         return Err(io::ErrorKind::FileTooLarge.into());
     }
@@ -267,11 +268,13 @@ impl Placings {
                     });
                     self.wanted.extend(wide.wanted);
                 }
+
                 (false, Placing::Either) => {
                     for wanted in wide.wanted {
                         self.on(SheetScope::Track(wanted.track), wide.field, wanted);
                     }
                 }
+
                 (false, Placing::Track | Placing::Disc) => {
                     tracing::debug!(
                         field = %wide.field,
@@ -400,6 +403,7 @@ fn staged_into(target: &Path, staged: &Path, held: &[u8], rewritten: &[u8]) -> R
             }),
         });
     }
+
     fs::rename(staged, target).map_err(landing)?;
     drop(copy);
 
@@ -444,6 +448,7 @@ fn read_back(
             .iter()
             .find(|track| track.number == wanted.track)
             .and_then(|track| wanted.field.read(&track.tags));
+
         if read.as_deref() != Some(wanted.value.as_str()) {
             return Err(unconfirmed("a track"));
         }
@@ -510,9 +515,11 @@ pub(crate) fn undone(kept: &[KeptSheet]) -> (Vec<SheetWrite>, Vec<(PathBuf, Unwr
                 "a line edited since the run wrote it is left as it now stands"
             );
         }
+
         if standing.is_empty() {
             continue;
         }
+
         writes.push(SheetWrite {
             sheet: sheet.sheet.clone(),
             file: sheet.file.clone(),
@@ -639,6 +646,7 @@ pub(crate) fn notes_follow_a_sheet_moved_beside(
 
     for sheet in sheets.iter().map(|sheet| store::path_of(sheet)) {
         let arrived = sheet_moved_with(&sheet, from, to);
+
         if let Some(arrived) = arrived.filter(|arrived| is_a_file(arrived) && !is_there(&sheet)) {
             notes_follow_the_sheet(tx, &sheet, &arrived)?;
         }
@@ -699,6 +707,7 @@ pub(crate) fn sheets_retagged(
     }
 
     forget_the_notes_of(tx, unwritten)?;
+
     for kept in noted_again.unwrap_or_default() {
         note(tx, kept)?;
     }
@@ -739,6 +748,7 @@ pub(crate) fn last_resheet(connection: &Connection) -> Result<Vec<KeptSheet>> {
                 fields: Vec::new(),
             });
         }
+
         if let (Some(last), Some(scope), Some(field)) = (
             kept.last_mut(),
             scope_read(scope),

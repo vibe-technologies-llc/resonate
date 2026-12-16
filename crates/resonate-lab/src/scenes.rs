@@ -119,6 +119,7 @@ fn titles_of_an_album(seed: u64, count: usize) -> Vec<String> {
         if !titles.contains(&title) {
             titles.push(title);
         }
+
         tried = tried.wrapping_add(1);
     }
     titles
@@ -347,10 +348,12 @@ fn playing_with_lyrics() -> Scene {
     let mut lanterns = album_of("Lanterns", "Mira Okafor", 4_001, &LANTERNS);
 
     lanterns.sound = Sound::HI_RES;
+
     if let Some(lit) = lanterns.songs.get_mut(1) {
         lit.lyrics = Some(EVERY_LAMP_YOU_LIT.to_owned());
         lit.length = Duration::from_secs(222);
     }
+
     if let Some(small) = lanterns.songs.get_mut(6) {
         small.lyrics = Some(SMALL_HOURS.to_owned());
     }

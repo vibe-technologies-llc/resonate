@@ -467,6 +467,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -497,6 +498,7 @@ fn wave_of(song: &Song) -> Vec<u8> {
     tags.extend(frame(ARTIST, "Parity"));
     tags.extend(frame(ALBUM, &format!("Album {}", song.title)));
     tags.extend(frame(GENRE, "Test"));
+
     if !song.year.is_empty() {
         tags.extend(frame(YEAR, song.year));
     }
@@ -587,6 +589,7 @@ fn shaped_as_desktop_rows(folder: &Folder, now: u64) {
                 ],
             )
             .expect("a song shaped");
+
         for at in heard {
             connection
                 .execute(
@@ -595,6 +598,7 @@ fn shaped_as_desktop_rows(folder: &Folder, now: u64) {
                 )
                 .expect("a listen");
         }
+
         if let Some(verdict) = song.studied {
             connection
                 .execute(
@@ -609,6 +613,7 @@ fn shaped_as_desktop_rows(folder: &Folder, now: u64) {
                 .expect("a study");
         }
     }
+
     for felt in &FELT {
         connection
             .execute(
@@ -653,6 +658,7 @@ fn the_phone_holding_the_same_songs(now: u64) -> Catalog {
                 ],
             )
             .expect("a song shaped");
+
         for days in song.heard_days {
             connection
                 .execute(
@@ -661,6 +667,7 @@ fn the_phone_holding_the_same_songs(now: u64) -> Catalog {
                 )
                 .expect("a listen");
         }
+
         if let Some(verdict) = song.studied {
             connection
                 .execute(
@@ -669,13 +676,16 @@ fn the_phone_holding_the_same_songs(now: u64) -> Catalog {
                 )
                 .expect("a study");
         }
+
         drop(connection);
+
         if song.misnamed {
             catalog
                 .keep_agreement(track.id, Agreement::Disagrees)
                 .expect("an agreement");
         }
     }
+
     for felt in &FELT {
         catalog
             .0
@@ -896,9 +906,11 @@ fn the_desktops_sql_and_the_phones_memory_answer_every_term_of_the_grammar_alike
         let phone = titles_of_the_phone(&searching, &catalog, &query);
 
         asked += 1;
+
         if !desktop.is_empty() && desktop.len() < everything {
             told_apart += 1;
         }
+
         if desktop != phone {
             disagreements.push(format!(
                 "{query}\n  desktop only: {:?}\n  phone only:   {:?}",

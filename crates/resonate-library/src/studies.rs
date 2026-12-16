@@ -122,6 +122,7 @@ impl KeptPrint {
         let recognition = match (self.recognised, self.heard_as, self.heard_title) {
             (false, _, _) => None,
             (true, None, _) => Some(SharedRecognition::Unheard),
+
             (true, Some(heard_as), Some(title)) => {
                 store::mbid_in(Some(&heard_as)).map(|recording| {
                     SharedRecognition::Heard(SharedHeard {
@@ -134,6 +135,7 @@ impl KeptPrint {
                     })
                 })
             }
+
             (true, Some(_), None) => None,
         };
         Some(SharedPrint { print, recognition })
@@ -517,6 +519,7 @@ pub(crate) fn unmeasured(connection: &Connection, cuts: &[Cut]) -> Result<Vec<Cu
                 .map_err(|source| Error::store(StoreOp::Query, source))?,
             None => false,
         };
+
         if !held {
             owed.push(cut.clone());
         }
@@ -698,9 +701,11 @@ pub(crate) fn studied(connection: &Connection, filter: StudyFilter) -> Result<Ve
     if filter.fakes {
         narrowed.push(format!("s.verdict = '{}'", Verdict::Fake.as_str()));
     }
+
     if filter.suspects {
         narrowed.push(format!("s.verdict = '{}'", Verdict::Suspect.as_str()));
     }
+
     if filter.misnamed {
         narrowed.push(format!("s.agreement = '{}'", Agreement::Disagrees.as_str()));
     }
@@ -875,6 +880,7 @@ impl Claims {
         if !held.ever.insert(track) {
             return None;
         }
+
         held.busy.insert(track);
         Some(Claim {
             claims: self,
@@ -884,6 +890,7 @@ impl Claims {
 
     pub(crate) fn wait_for(&self, track: TrackId) {
         let mut held = self.held.lock();
+
         while held.busy.contains(&track) {
             self.settled.wait(&mut held);
         }
@@ -930,11 +937,14 @@ impl Studies {
                     .name(format!("resonate-study-{nth}"))
                     .spawn(move || {
                         let sources = library.sources();
+
                         while let Some(one) = asked.get(next.fetch_add(1, Ordering::Relaxed)) {
                             resonate_core::gaming::wait(&|| progress.is_cancelled());
+
                             if progress.is_cancelled() {
                                 return;
                             }
+
                             if let Some(_claim) = claims.claim(one.id) {
                                 study_one(&library, &sources, &fingerprinters, &progress, one);
                             }
@@ -980,9 +990,11 @@ fn study_one(
     if asked.unmeasured {
         measured_now(library, sources, progress, asked);
     }
+
     if asked.unfelt {
         felt_now(library, sources, progress, asked);
     }
+
     if (asked.unmeasured || asked.unfelt)
         && (!asked.recognition_owed || !fingerprinters.has_a_source())
     {
@@ -1007,6 +1019,7 @@ fn study_one(
     let Some(print) = print else {
         return;
     };
+
     if fingerprinters.has_a_source()
         && !progress.is_cancelled()
         && !progress.recognition_is_given_up()
@@ -1024,16 +1037,19 @@ fn measured_now(library: &Library, sources: &Sources, progress: &EnrichProgress,
     ) {
         Ok(figures) => figures,
         Err(resonate_analysis::Error::Stopped) => return,
+
         Err(error) if error.is_out_of_reach() => {
             tracing::debug!(%error, location = %asked.location, "a track's file was out of reach, so its bands are measured another time");
             return;
         }
+
         Err(error) => {
             tracing::debug!(%error, location = %asked.location, "a study's bands could not be measured");
             unstudied(library, asked.id);
             return;
         }
     };
+
     if let Err(error) = library.note_band_figures(asked.id, &figures) {
         tracing::warn!(%error, track = %asked.id, "a study's bands were not kept");
     }
@@ -1043,16 +1059,19 @@ fn felt_now(library: &Library, sources: &Sources, progress: &EnrichProgress, ask
     let feel = match resonate_analysis::feel(sources, &asked.location, asked.span, progress) {
         Ok(feel) => feel,
         Err(resonate_analysis::Error::Stopped) => return,
+
         Err(error) if error.is_out_of_reach() => {
             tracing::debug!(%error, location = %asked.location, "a track's file was out of reach, so its tempo and key are measured another time");
             return;
         }
+
         Err(error) => {
             tracing::debug!(%error, location = %asked.location, "a study's tempo and key could not be measured");
             unstudied(library, asked.id);
             return;
         }
     };
+
     if let Err(error) = library.note_feel(asked.id, &feel) {
         tracing::warn!(%error, track = %asked.id, "a study's tempo and key were not kept");
     }
@@ -1067,10 +1086,12 @@ fn studied_now(
     let study = match resonate_analysis::study(sources, &asked.location, asked.span, progress) {
         Ok(study) => study,
         Err(resonate_analysis::Error::Stopped) => return None,
+
         Err(error) if error.is_out_of_reach() => {
             tracing::debug!(%error, location = %asked.location, "a track's file was out of reach, so it is studied another time");
             return None;
         }
+
         Err(error) => {
             tracing::debug!(%error, location = %asked.location, "a track could not be studied");
             unstudied(library, asked.id);
@@ -1082,6 +1103,7 @@ fn studied_now(
         tracing::warn!(%error, track = %asked.id, "a study was not kept");
         return None;
     }
+
     progress.note_studied(study.judgement.verdict);
     Some(study.print)
 }
@@ -1108,6 +1130,7 @@ pub(crate) fn heard_and_noted(
     let track = match library.track_as_heard(id) {
         Ok(Some(track)) => track,
         Ok(None) => return None,
+
         Err(error) => {
             tracing::warn!(%error, track = %id, "a studied track could not be read back");
             return None;
@@ -1149,6 +1172,7 @@ pub(crate) fn recognised_and_noted(
         progress.refuse_recognition();
         return None;
     }
+
     progress.note_recognised(heard.agreement);
     Some(heard.matches)
 }

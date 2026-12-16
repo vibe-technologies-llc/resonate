@@ -86,6 +86,7 @@ impl LibraryModel {
         if let Some(cached) = self.detail.biographies.get(&artist) {
             return cached.clone();
         }
+
         if !self.choices.online
             || wikipedia_urls(links).next().is_none()
             || !self.detail.asking_biographies.may_ask(&artist)
@@ -112,6 +113,7 @@ impl LibraryModel {
                         cx.notify();
                     }
                 }
+
                 Err(error) => {
                     this.detail.asking_biographies.failed(artist, asked);
                     tracing::debug!(%error, "an artist biography could not be read");

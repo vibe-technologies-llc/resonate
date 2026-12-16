@@ -164,6 +164,7 @@ impl SpotifyAccount {
                     link: PlaylistLink::Spotify(id),
                 })
             }));
+
             if last || read >= PLAYLISTS_READ_AT_MOST {
                 break;
             }
@@ -200,6 +201,7 @@ impl SpotifyAccount {
         let items = format!("{}/playlists/{playlist}/items", self.endpoints.api);
         let songs = match self.songs::<Item>(client, &items) {
             Ok(songs) => songs,
+
             Err(Error::Refused {
                 status: NOT_THE_LISTENERS,
                 ..
@@ -211,6 +213,7 @@ impl SpotifyAccount {
                 );
                 None
             }
+
             Err(error) => return Err(error),
         };
         let Some(songs) = songs else {
@@ -237,6 +240,7 @@ impl SpotifyAccount {
                 if read == 0 {
                     return Ok(None);
                 }
+
                 return Err(Error::Unreadable {
                     host: Host::SpotifyApi,
                     op: LookupOp::FollowLink,
@@ -255,9 +259,11 @@ impl SpotifyAccount {
                     .filter_map(Track::named)
                     .map(ListedSong::Named),
             );
+
             if last {
                 return Ok(Some(songs));
             }
+
             if read >= SONGS_READ_AT_MOST {
                 tracing::warn!(read, "a Spotify list holds more songs than are read of one");
                 return Ok(Some(songs));
@@ -293,6 +299,7 @@ impl SpotifyAccount {
                     LARGEST_CONTINUATION,
                 )
             }
+
             answered => answered,
         }
     }
@@ -334,6 +341,7 @@ impl SpotifyAccount {
         {
             return Ok(Some(access.token.clone()));
         }
+
         if client.is_held_by_the_meter(Host::SpotifyApi) {
             return Err(Error::Metered {
                 host: Host::SpotifyApi,
@@ -677,9 +685,11 @@ impl SpotifySignIn {
             if cancelled() {
                 return Ok(None);
             }
+
             if authorizing.began.elapsed() >= self.lapses_after {
                 return Err(SpotifySignInError::Lapsed);
             }
+
             arrived(&authorizing.listener, &mut asking);
 
             let mut waiting = VecDeque::with_capacity(asking.len());
@@ -691,12 +701,15 @@ impl SpotifySignIn {
                             return Ok(Some(code));
                         }
                     }
+
                     Reading::Waiting if request.since.elapsed() < A_REQUEST_ARRIVES_WITHIN => {
                         waiting.push_back(request);
                     }
+
                     Reading::Waiting | Reading::Lost => {}
                 }
             }
+
             asking = waiting;
             thread::sleep(LOOKED_AT_EVERY);
         }
@@ -730,6 +743,7 @@ impl Request {
                 Ok(read) => self.head.extend_from_slice(&piece[..read]),
                 Err(error) if error.kind() == ErrorKind::WouldBlock => return Reading::Waiting,
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
+
                 Err(error) => {
                     tracing::debug!(%error, "a request to the sign-in's page was lost");
                     return Reading::Lost;
@@ -747,17 +761,21 @@ fn arrived(listener: &TcpListener, asking: &mut VecDeque<Request>) {
                     tracing::debug!(%error, "a connection to the sign-in's page was lost");
                     continue;
                 }
+
                 if asking.len() >= REQUESTS_HEARD_AT_ONCE {
                     asking.pop_front();
                 }
+
                 asking.push_back(Request {
                     stream,
                     head: Vec::new(),
                     since: Instant::now(),
                 });
             }
+
             Err(error) if error.kind() == ErrorKind::WouldBlock => return,
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
+
             Err(error) => {
                 tracing::debug!(%error, "a connection to the sign-in's page was lost");
                 return;
@@ -797,6 +815,7 @@ fn heard(request: Request, state: &str) -> std::result::Result<Option<String>, S
         );
         return Ok(None);
     }
+
     if let Some(code) = field_of(query, "code") {
         answer(
             &mut stream,
@@ -805,6 +824,7 @@ fn heard(request: Request, state: &str) -> std::result::Result<Option<String>, S
         );
         return Ok(Some(code));
     }
+
     answer(&mut stream, "200 OK", words::spotify_account::told_not_to());
 
     Err(SpotifySignInError::Denied)
@@ -845,6 +865,7 @@ fn percent_decoded(text: &str) -> String {
                 decoded.push(byte);
                 at += 3;
             }
+
             None => {
                 decoded.push(bytes[at]);
                 at += 1;
@@ -872,6 +893,7 @@ fn answer(stream: &mut TcpStream, status: &str, saying: &str) {
          Connection: close\r\n\r\n{page}",
         page.len()
     );
+
     if let Err(error) = written {
         tracing::debug!(%error, "the sign-in's page was not answered");
     }
@@ -990,6 +1012,7 @@ mod tests {
             if stream.read(&mut byte).ok()? != 1 {
                 return None;
             }
+
             held.push(byte[0]);
         }
 
@@ -1387,6 +1410,7 @@ mod tests {
             if path.ends_with("/api/token") {
                 return (200, TOKEN.to_owned());
             }
+
             if let Some(offset) = path.split("offset=").nth(1) {
                 let from: usize = offset.parse().expect("an offset");
 

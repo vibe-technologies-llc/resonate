@@ -149,12 +149,15 @@ impl Counted {
         match self {
             Self::Commented(comments) => {
                 comments.remove(COMMENTED_PLAYS).for_each(drop);
+
                 if plays > 0 {
                     comments.insert(COMMENTED_PLAYS.to_owned(), plays.to_string());
                 }
             }
+
             Self::Ape(tag) => {
                 tag.remove(COMMENTED_PLAYS);
+
                 if plays > 0
                     && let Ok(item) = ApeItem::new(
                         COMMENTED_PLAYS.to_owned(),
@@ -164,14 +167,18 @@ impl Counted {
                     tag.insert(item);
                 }
             }
+
             Self::Atoms(atoms) => {
                 atoms.remove(&plays_atom()).for_each(drop);
+
                 if plays > 0 {
                     atoms.insert(Atom::new(plays_atom(), AtomData::UTF8(plays.to_string())));
                 }
             }
+
             Self::Framed(frames) => {
                 frames.remove_user_text(FRAMED_PLAYS);
+
                 if plays > 0 {
                     frames.insert_user_text(FRAMED_PLAYS.to_owned(), plays.to_string());
                 }
@@ -195,8 +202,10 @@ impl Counted {
         if self.favoured_in_ape() == Some(favourite) {
             return;
         }
+
         if let Self::Ape(tag) = self {
             tag.remove(APE_RATING);
+
             if favourite
                 && let Ok(item) = ApeItem::new(
                     APE_RATING.to_owned(),

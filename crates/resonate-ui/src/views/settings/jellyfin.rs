@@ -95,6 +95,7 @@ impl RootView {
                 .await;
             let code = match begun {
                 JellyfinBegun::Code(code) => code,
+
                 JellyfinBegun::Off | JellyfinBegun::Failed => {
                     let said = if begun == JellyfinBegun::Off {
                         Notice::Noted(words::settings_jellyfin::quick_connect_off().to_owned())
@@ -139,6 +140,7 @@ impl RootView {
                 if !moved {
                     this.quick_connected(answered, cx);
                 }
+
                 cx.notify();
             });
             let _ = told;
@@ -170,13 +172,17 @@ impl RootView {
                 self.keep_the_jellyfin_session(session, cx);
                 Notice::Done(said)
             }
+
             JellyfinSignIn::Lapsed => Notice::Noted(words::settings_jellyfin::lapsed().to_owned()),
+
             JellyfinSignIn::Denied => {
                 Notice::Trouble(words::settings_jellyfin::denied().to_owned())
             }
+
             JellyfinSignIn::Failed => {
                 Notice::Trouble(words::settings_jellyfin::unreached().to_owned())
             }
+
             JellyfinSignIn::Stopped => return,
         };
 
@@ -203,6 +209,7 @@ impl RootView {
             online.jellyfin_user_id.clone_from(&session.user_id);
             online.jellyfin_device.clone_from(&session.device);
         });
+
         for setting in [
             Setting::JellyfinToken(session.token),
             Setting::JellyfinUserId(session.user_id),
@@ -212,6 +219,7 @@ impl RootView {
         ] {
             self.store(&setting, cx);
         }
+
         self.the_sources_moved(cx);
     }
 
@@ -264,6 +272,7 @@ impl RootView {
         if !held {
             return;
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| {
             let online = &mut global.online;
 
@@ -271,6 +280,7 @@ impl RootView {
             online.jellyfin_user_id.clear();
             online.jellyfin_device.clear();
         });
+
         for setting in [
             Setting::JellyfinToken(String::new()),
             Setting::JellyfinUserId(String::new()),

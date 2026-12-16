@@ -53,10 +53,12 @@ impl Transport {
         match self.presses.recv_timeout(patience) {
             Ok(asked) => {
                 refused(self.answered(asked));
+
                 for asked in self.presses.try_iter() {
                     refused(self.answered(asked));
                 }
             }
+
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
         }
     }
@@ -70,15 +72,18 @@ impl Transport {
             self.center.offer(offered);
             self.offered = Some(offered);
         }
+
         if moved.status
             && let Some(status) = now.status
         {
             self.center.playback(playback_of(status));
         }
+
         if moved.displayed {
             self.center
                 .show(now.displayed.as_ref().map(shown_of).as_ref());
         }
+
         if moved.timeline {
             self.center.clock(clock_of(now.timeline, now.status));
             self.timed = Instant::now();
@@ -150,6 +155,7 @@ fn cover_of(art: &str) -> Option<Arc<[u8]>> {
 
     match fs::read(path) {
         Ok(bytes) => Some(Arc::from(bytes)),
+
         Err(error) => {
             tracing::debug!(%error, "the cover did not reach Now Playing");
             None

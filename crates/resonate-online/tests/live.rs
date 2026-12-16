@@ -230,6 +230,7 @@ fn popular_collaborations_and_a_mistyped_title_find_the_original_before_variants
     };
     let online = Online::with_client(client);
     let library = Library::open_in_memory().expect("a catalog in memory");
+
     for (query, title, artist) in [
         ("promiscuous", "Promiscuous", "Nelly Furtado"),
         ("promiscious", "Promiscuous", "Nelly Furtado"),

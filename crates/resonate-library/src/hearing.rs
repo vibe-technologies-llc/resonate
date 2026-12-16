@@ -24,11 +24,13 @@ impl Refusing {
                 self.in_a_row.set(0);
                 Ok(Reply::Answered(value))
             }
+
             Err(Error::Refused { op, status }) => {
                 tracing::warn!(?op, status, "the reference refused a lookup");
                 self.refused(op, counted)?;
                 Ok(Reply::Refused)
             }
+
             Err(Error::Unreadable { op }) => {
                 tracing::warn!(
                     ?op,
@@ -37,6 +39,7 @@ impl Refusing {
                 self.refused(op, counted)?;
                 Ok(Reply::Refused)
             }
+
             Err(Error::TooLarge { op, limit }) => {
                 tracing::warn!(
                     ?op,
@@ -45,6 +48,7 @@ impl Refusing {
                 );
                 Ok(Reply::Refused)
             }
+
             Err(other) => Err(other),
         }
     }
@@ -56,6 +60,7 @@ impl Refusing {
         let refusals = self.in_a_row.get().saturating_add(1);
 
         self.in_a_row.set(refusals);
+
         if refusals >= REFUSALS_THAT_END_A_PASS {
             return Err(Error::RefusedInARow { op, refusals });
         }

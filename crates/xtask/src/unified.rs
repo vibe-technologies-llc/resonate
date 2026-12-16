@@ -77,19 +77,25 @@ fn tree_command(
     let mut command = Command::new("cargo");
 
     command.current_dir(root).arg("tree");
+
     if locked {
         command.arg("--locked");
     }
+
     command.arg("--workspace");
+
     if headless {
         command.args(["--exclude", WINDOW]);
     }
+
     for package in excluded {
         command.args(["--exclude", package]);
     }
+
     if headless {
         command.arg("--no-default-features");
     }
+
     if direct {
         command.args([
             "--prefix",
@@ -165,6 +171,7 @@ fn direct_listed(listed: &str, root: &Path) -> Direct {
                     current = None;
                 }
             }
+
             1 => {
                 let Some(member) = current.as_ref() else {
                     continue;
@@ -187,6 +194,7 @@ fn direct_listed(listed: &str, root: &Path) -> Direct {
                         .insert(id);
                 }
             }
+
             _ => {}
         }
     }
@@ -266,6 +274,7 @@ fn expand_dependents(
                 added = true;
             }
         }
+
         if !added {
             break;
         }

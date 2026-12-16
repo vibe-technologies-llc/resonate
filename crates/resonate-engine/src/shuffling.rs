@@ -169,6 +169,7 @@ pub(crate) fn arranged(
     match smart.style {
         ShuffleStyle::Random => shuffled(all, shuffler),
         ShuffleStyle::Albums => album_by_album(rows, all, shuffler),
+
         ShuffleStyle::Smart => {
             let levels: Vec<Level> = [
                 smart.spreads_artists.then_some(Level::Artist),
@@ -251,6 +252,7 @@ fn spread_apart(
         let inner = spread_apart(rows, group, deeper, shuffler);
         let stride = 1.0 / inner.len() as f64;
         let offset = shuffler.unit() * stride;
+
         for (nth, row) in inner.into_iter().enumerate() {
             let jitter = (shuffler.unit() - 0.5) * stride * JITTER_OF_A_STRIDE;
 
@@ -472,6 +474,7 @@ mod tests {
         let runs = albums.windows(2).filter(|pair| pair[0] != pair[1]).count();
 
         assert_eq!(runs, 2, "{albums:?}");
+
         for album in
             arranged.chunk_by(|ours, theirs| album_of(&rows[*ours]) == album_of(&rows[*theirs]))
         {

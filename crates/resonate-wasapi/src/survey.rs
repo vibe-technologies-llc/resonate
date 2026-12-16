@@ -69,6 +69,7 @@ impl Probed {
             sinks.extend(shared_sink(endpoint));
             sinks.extend(exclusive_sink(endpoint, formats));
         }
+
         self.listed_last = listed.into_iter().map(|endpoint| endpoint.id).collect();
         Ok(sinks)
     }
@@ -95,10 +96,12 @@ impl Probed {
             match endpoints.exclusive(&endpoint.client, format, rate, layout) {
                 Probe::Taken => true,
                 Probe::Refused => false,
+
                 Probe::InUse => {
                     unprobed = Unprobed::Held;
                     false
                 }
+
                 Probe::Barred => {
                     unprobed = Unprobed::Barred;
                     false
@@ -263,6 +266,7 @@ mod tests {
                 Probe::Taken if layout == ChannelLayout::Stereo && rate.hz() <= 96_000 => {
                     Probe::Taken
                 }
+
                 Probe::Taken => Probe::Refused,
                 other => *other,
             }

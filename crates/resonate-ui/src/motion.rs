@@ -461,6 +461,7 @@ impl<K: PartialEq, T> Handover<K, T> {
 
         match self.shown.take() {
             Some((shown, _)) if shown == key => {}
+
             Some((_, before)) => {
                 self.leaving = Some(Leaving {
                     what: before,
@@ -468,8 +469,10 @@ impl<K: PartialEq, T> Handover<K, T> {
                 });
                 self.serial += 1;
             }
+
             None => {}
         }
+
         self.shown = Some((key, what));
     }
 

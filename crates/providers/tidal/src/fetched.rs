@@ -22,6 +22,7 @@ fn fetched_whole(agent: Agent, url: String) -> io::Result<Vec<u8>> {
     let mut whole = Vec::new();
 
     piece.take(LARGEST_SEGMENT + 1).read_to_end(&mut whole)?;
+
     if whole.len() as u64 > LARGEST_SEGMENT {
         return Err(io::Error::from(ErrorKind::FileTooLarge));
     }
@@ -87,6 +88,7 @@ impl Fetched {
 
                 let _ = told.send(fetched_whole(self.agent.clone(), url));
             }
+
             self.ahead.push_back(ahead);
         }
     }
@@ -100,6 +102,7 @@ impl Fetched {
                 self.piece = None;
                 Ok(None)
             }
+
             read => Ok(Some(read)),
         }
     }

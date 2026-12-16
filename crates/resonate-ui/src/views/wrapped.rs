@@ -162,6 +162,7 @@ impl RootView {
                         Notice::Noted(words::wrapped::nothing_played().to_owned()),
                         cx,
                     ),
+
                     Err(error) => {
                         tracing::error!(%error, "the year could not be read");
                         toast::tell(
@@ -170,6 +171,7 @@ impl RootView {
                         );
                     }
                 }
+
                 cx.notify();
             });
             let _ = taken;
@@ -221,6 +223,7 @@ impl RootView {
             let chosen = match picked.await {
                 Ok(Ok(Some(chosen))) => chosen,
                 Ok(Ok(None)) | Err(_) => return,
+
                 Ok(Err(error)) => {
                     tracing::error!(%error, "the file picker could not be opened");
 
@@ -395,6 +398,7 @@ impl RootView {
                     ),
                 );
             }
+
             years = years.child(offered);
         }
 

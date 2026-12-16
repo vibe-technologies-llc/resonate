@@ -99,6 +99,7 @@ fn numbered(
     if only.is_empty() {
         return Ok(songs);
     }
+
     if let Some(number) = only.iter().find(|number| number.get() > songs.len()) {
         return Err(Error::NotALossySong {
             playlist: PlaylistName::new(name),

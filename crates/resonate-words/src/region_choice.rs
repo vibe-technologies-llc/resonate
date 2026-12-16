@@ -149,6 +149,7 @@ mod tests {
         for choice in RegionChoice::ALL {
             assert_eq!(RegionChoice::parse(&choice.to_string()), Some(choice));
         }
+
         for offered in RegionTag::OFFERED {
             assert!(offered.endonym().is_some(), "{offered}");
         }

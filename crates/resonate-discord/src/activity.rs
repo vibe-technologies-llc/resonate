@@ -24,6 +24,7 @@ impl Cover {
     pub fn url(&self) -> String {
         match self {
             Self::Release(release) => format!("{COVER_ART_ARCHIVE}/release/{release}/{COVER_SIZE}"),
+
             Self::Group(group) => {
                 format!("{COVER_ART_ARCHIVE}/release-group/{group}/{COVER_SIZE}")
             }
@@ -85,6 +86,7 @@ impl Activity {
             (Pictured::Cover, Shown::Track | Shown::Album) => {
                 playing.cover.as_ref().map(Cover::url)
             }
+
             (Pictured::Cover, Shown::Application) | (Pictured::Icon | Pictured::Nothing, _) => None,
         };
         let icon = match presence.pictured {
@@ -102,12 +104,14 @@ impl Activity {
         };
         let (details, state, large_text) = match presence.shown {
             Shown::Application => (None, None, None),
+
             Shown::Track | Shown::Album => {
                 let artist = playing.artist.as_deref();
                 let state = match (artist, album, large_image.is_some()) {
                     (Some(artist), Some(album), false) => {
                         Some(format!("{artist}{ALBUM_AFTER_ARTIST}{album}"))
                     }
+
                     (None, Some(album), false) => Some(album.to_owned()),
                     (artist, _, _) => artist.map(str::to_owned),
                 };

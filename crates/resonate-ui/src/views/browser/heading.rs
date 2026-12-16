@@ -112,6 +112,7 @@ impl RootView {
                 if on_artist && !narrows {
                     this.shows.artist = ArtistShows::Tracks;
                 }
+
                 this.library
                     .update(cx, |library, cx| library.narrow_the_page(!narrows, cx));
             },
@@ -639,9 +640,11 @@ impl RootView {
 
     pub(super) fn show_of_the_artist(&mut self, shows: ArtistShows, cx: &mut Context<Self>) {
         self.shows.artist = shows;
+
         if shows != ArtistShows::Tracks {
             self.change_the_orders(cx, |orders| orders.ordering = None);
         }
+
         cx.notify();
     }
 
@@ -764,9 +767,11 @@ fn album_facts_line(release: &ReleaseDetail) -> Option<String> {
     if let Some(date) = release.date.as_deref() {
         parts.push(date.to_owned());
     }
+
     if let Some(label) = release.label.as_deref() {
         parts.push(label.to_owned());
     }
+
     if let Some(format) = pressings(&release.media) {
         parts.push(format);
     }
@@ -780,9 +785,11 @@ fn profile_line(detail: &ArtistDetail) -> Option<String> {
     if let Some(kind) = detail.kind.as_deref() {
         parts.push(kind.to_owned());
     }
+
     if let Some(place) = detail.area.as_deref().or(detail.country.as_deref()) {
         parts.push(place.to_owned());
     }
+
     if let Some(years) = years_of(detail.span.begin.as_deref(), detail.span.end.as_deref()) {
         parts.push(years);
     }
@@ -829,12 +836,15 @@ fn held_by_the_artist(totals: ArtistTotals, now: SystemTime) -> String {
     if let Some(length) = totals.length {
         parts.push(format::spanned(length));
     }
+
     if totals.plays > 0 {
         parts.push(words::browser::plays_counted(totals.plays));
     }
+
     if totals.listened > Duration::ZERO {
         parts.push(format::heard_for(totals.listened));
     }
+
     if let Some(played) = totals.played {
         parts.push(format::since(played, now));
     }
@@ -850,9 +860,11 @@ fn summary(listed: Measured, year: Option<i32>) -> String {
     if let Some(year) = year {
         parts.insert(0, year.to_string());
     }
+
     if let Some(total) = listed.length {
         parts.push(format::spanned(total));
     }
+
     if lossless > 0 && lossless == rows {
         parts.push(words::browser::all_lossless().to_owned());
     } else if lossless > 0 {

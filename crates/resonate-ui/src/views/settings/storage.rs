@@ -423,6 +423,7 @@ mod tests {
 
         folder.tone("Long.wav", 3);
         folder.tone("Short.wav", 1);
+
         for filler in 0..FILES_A_PAGE {
             folder.tone(&format!("Filler {filler:02}.wav"), 2);
         }

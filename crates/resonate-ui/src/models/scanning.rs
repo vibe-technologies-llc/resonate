@@ -40,6 +40,7 @@ impl LibraryModel {
             .tell_earlier_listens(resonate_library::ListeningService::ListenBrainz)
         {
             Ok(()) => true,
+
             Err(error) => {
                 tracing::error!(%error, "the earlier plays could not be asked to be sent");
                 toast::tell(
@@ -56,6 +57,7 @@ impl LibraryModel {
         if self.enrichment.running.is_some() || !self.can_enrich() {
             return;
         }
+
         self.edited_then(
             Wanted::ThePage,
             Change::LookForMissingCovers,
@@ -73,16 +75,20 @@ impl LibraryModel {
         if roots.is_empty() {
             return;
         }
+
         if self.running.work.is_busy() {
             for root in roots {
                 let waiting = RootWaiting::ToAdd(root);
+
                 if !self.running.roots_waiting.contains(&waiting) {
                     self.running.roots_waiting.push(waiting);
                 }
             }
+
             cx.notify();
             return;
         }
+
         self.scan(roots, cx);
     }
 
@@ -99,13 +105,16 @@ impl LibraryModel {
         if files.is_empty() {
             return;
         }
+
         match &mut self.delivered.to_file {
             Some(waiting) => {
                 waiting.layout = layout;
                 waiting.files.extend(files);
             }
+
             None => self.delivered.to_file = Some(ToFile { layout, files }),
         }
+
         cx.notify();
     }
 
@@ -125,6 +134,7 @@ impl LibraryModel {
         if self.running.work.is_busy() {
             return;
         }
+
         if self.running.roots_waiting.is_empty() {
             if let Some(ToFile { layout, files }) = self.delivered.to_file.take() {
                 self.file(
@@ -139,9 +149,11 @@ impl LibraryModel {
                 );
                 return;
             }
+
             if let Some(options) = self.running.poll_owed.take() {
                 self.fetch_what_was_wanted(options, cx);
             }
+
             return;
         }
 
@@ -191,10 +203,12 @@ impl LibraryModel {
         let handle = match walk(&self.library, roots, reading, prompted) {
             Ok(Some(handle)) => handle,
             Ok(None) => return true,
+
             Err(error) if prompted == Prompted::OnItsOwn => {
                 tracing::debug!(%error, "a scan for files changed under the roots could not start yet");
                 return false;
             }
+
             Err(error) => {
                 tracing::error!(%error, "the scan could not be started");
                 toast::tell(
@@ -223,6 +237,7 @@ impl LibraryModel {
                         cx.notify();
                     }
                 });
+
                 if shown.is_err() {
                     return;
                 }
@@ -236,7 +251,9 @@ impl LibraryModel {
                 if let Ok(summary) = &joined {
                     this.organise_what_arrived(&summary.arrived, cx);
                 }
+
                 this.take_up_what_waited(cx);
+
                 match joined {
                     Ok(summary) => {
                         if let Some(notice) = scanned(&summary, prompted) {
@@ -245,10 +262,12 @@ impl LibraryModel {
 
                         let brought = summary.stats.added + summary.stats.updated > 0;
                         let worth_asking = prompted == Prompted::ByHand || brought;
+
                         if !summary.cancelled && worth_asking {
                             this.enrich_new_songs(cx);
                         }
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "the scan failed");
                         toast::tell(
@@ -257,6 +276,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 this.reload(cx);
             });
             let _ = finished;

@@ -68,8 +68,10 @@ impl Pitch {
 
         self.buffer.clear();
         self.buffer.resize(half, 0.0);
+
         for lane in lanes {
             self.buffer[0] += 0.5 * (0.5 * lane[1] + lane[0]);
+
             for (nth, slot) in self.buffer.iter_mut().enumerate().skip(1) {
                 *slot += 0.5 * (0.5 * (lane[2 * nth - 1] + lane[2 * nth + 1]) + lane[2 * nth]);
             }
@@ -77,6 +79,7 @@ impl Pitch {
 
         let whitening = whitening(&self.buffer);
         let mut held = [0.0_f32; LPC_ORDER + 1];
+
         for value in &mut self.buffer {
             let sample = *value;
 
@@ -142,6 +145,7 @@ impl Pitch {
         let mut yy = xx;
 
         self.lookup[0] = xx;
+
         for lag in 1..=longest {
             let entering = buffer[longest - lag];
             let leaving = buffer[longest + length - lag];
@@ -185,6 +189,7 @@ impl Pitch {
             } else {
                 (KEPT_OVER * first_gain - continued).max(KEPT_AT_LEAST)
             };
+
             if gain > threshold {
                 chosen = lag;
                 chosen_gain = gain;
@@ -212,7 +217,9 @@ fn whitening(signal: &[f32]) -> [f32; LPC_ORDER + 1] {
     for (lag, slot) in correlation.iter_mut().enumerate() {
         *slot = inner(signal, &signal[lag..], signal.len() - lag);
     }
+
     correlation[0] *= NOISE_FLOOR;
+
     for (lag, slot) in correlation.iter_mut().enumerate().skip(1) {
         let windowed = LAG_WINDOW * lag as f32;
 
@@ -242,6 +249,7 @@ fn levinson(correlation: &[f32; LPC_ORDER + 1]) -> [f32; LPC_ORDER] {
     if correlation[0] <= 1e-10 {
         return lpc;
     }
+
     for order in 0..LPC_ORDER {
         let reflected = correlation[order + 1]
             + (0..order)
@@ -250,13 +258,16 @@ fn levinson(correlation: &[f32; LPC_ORDER + 1]) -> [f32; LPC_ORDER] {
         let reflection = -reflected / error;
 
         lpc[order] = reflection;
+
         for nth in 0..order.div_ceil(2) {
             let (one, other) = (lpc[nth], lpc[order - 1 - nth]);
 
             lpc[nth] = one + reflection * other;
             lpc[order - 1 - nth] = other + reflection * one;
         }
+
         error -= reflection * reflection * error;
+
         if error < correlation[0] * LPC_STOPS_UNDER {
             break;
         }
@@ -296,6 +307,7 @@ fn best_of(correlations: &[f32], signal: &[f32], length: usize) -> [usize; 2] {
         if *correlation > 0.0 {
             let scaled = correlation * 1e-12;
             let numerator = scaled * scaled;
+
             if numerator * denominators[1] > numerators[1] * energy {
                 if numerator * denominators[0] > numerators[0] * energy {
                     numerators[1] = numerators[0];
@@ -311,6 +323,7 @@ fn best_of(correlations: &[f32], signal: &[f32], length: usize) -> [usize; 2] {
                 }
             }
         }
+
         energy += signal[lag + length] * signal[lag + length] - signal[lag] * signal[lag];
         energy = energy.max(1.0);
     }

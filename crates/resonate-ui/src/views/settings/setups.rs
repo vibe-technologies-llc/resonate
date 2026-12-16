@@ -27,12 +27,15 @@ const REMOVE_ID: &str = "setup-remove";
 fn refusal(error: resonate_core::Error) -> String {
     match error {
         resonate_core::Error::SetupUnnamed => words::settings_setups::unnamed().to_owned(),
+
         resonate_core::Error::SetupNameTooLong(_) => {
             words::settings_setups::name_too_long(LONGEST_SETUP_NAME)
         }
+
         resonate_core::Error::SetupNameUnwritable => {
             words::settings_setups::name_unwritable().to_owned()
         }
+
         resonate_core::Error::SetupNameTaken => words::settings_setups::name_taken().to_owned(),
         resonate_core::Error::NoSuchSetup => words::settings_setups::no_such_setup().to_owned(),
         resonate_core::Error::TooManySetups => words::settings_setups::too_many(SETUPS_AT_MOST),
@@ -210,6 +213,7 @@ impl RootView {
         if let Err(error) = self.keep_the_setups(changed, cx) {
             self.report(Notice::Trouble(refusal(error)), cx);
         }
+
         cx.notify();
     }
 
@@ -220,6 +224,7 @@ impl RootView {
         };
         let name = match named {
             Ok(name) => name,
+
             Err(error) => {
                 self.report(Notice::Trouble(refusal(error)), cx);
                 return;
@@ -232,6 +237,7 @@ impl RootView {
 
         setup.equaliser = match kept_apart {
             Ok(binding) => binding,
+
             Err(error) => {
                 tracing::warn!(%error, "the device's own curve could not be copied into a setup");
                 self.report(
@@ -254,8 +260,10 @@ impl RootView {
                     cx,
                 );
             }
+
             Err(error) => self.report(Notice::Trouble(refusal(error)), cx),
         }
+
         cx.notify();
     }
 
@@ -281,8 +289,10 @@ impl RootView {
                     cx,
                 );
             }
+
             Err(error) => self.report(Notice::Trouble(refusal(error)), cx),
         }
+
         cx.notify();
     }
 
@@ -295,6 +305,7 @@ impl RootView {
             cx.notify();
             return;
         }
+
         self.lower(&armed, cx);
 
         let Some(output) = self.output_shown(cx) else {
@@ -310,6 +321,7 @@ impl RootView {
             ),
             Err(error) => self.report(Notice::Trouble(refusal(error)), cx),
         }
+
         cx.notify();
     }
 

@@ -148,12 +148,14 @@ impl Renderer {
                         }
                         carriages
                     }
+
                     Err(error) => {
                         tracing::debug!(%error, udn = %described.udn, "a renderer did not say what it takes; WAVE is offered");
                         Carriage::accepted_by(WAVE_ASSUMED, flac_unsaid)
                     }
                 }
             }
+
             None => Carriage::accepted_by(WAVE_ASSUMED, flac_unsaid),
         };
         let openhome = described.openhome_volume.map(|service| {
@@ -177,11 +179,13 @@ impl Renderer {
                         openhome.steps.volume_at(step)
                     })
             }
+
             (None, Some(rendering)) => {
                 soap::call_before(rendering, Action::GetVolume, &[INSTANCE, MASTER], deadline)
                     .ok()
                     .and_then(|answered| volume_of(&answered))
             }
+
             (None, None) => None,
         };
 

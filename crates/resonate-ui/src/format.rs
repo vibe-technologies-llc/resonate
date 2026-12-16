@@ -121,6 +121,7 @@ pub fn bytes(count: u64) -> String {
         if scaled < 1024.0 {
             break;
         }
+
         scaled /= 1024.0;
         chosen = Some(unit);
     }

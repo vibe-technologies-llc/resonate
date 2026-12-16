@@ -265,11 +265,13 @@ impl Peer for BusPeer {
             .call::<_, _, ()>(ADD_TRACKS, &(uris, &after, play))
         {
             Ok(()) => Ok(()),
+
             Err(zbus::Error::FDO(refused))
                 if matches!(*refused, zbus::fdo::Error::UnknownMethod(_)) =>
             {
                 self.added_one_by_one(uris, &after, play)
             }
+
             Err(source) => Err(Error::bus(BusOp::Queue, source)),
         }
     }

@@ -45,6 +45,7 @@ impl Ledger {
             for answered in answered.iter().filter(|answered| answered.answer.travels()) {
                 keep_answer_learnt_here(&transaction, &mut self.clock, self.device, answered)?;
             }
+
             mark = if whole_page {
                 AnswersMark::past(last)
             } else {
@@ -54,6 +55,7 @@ impl Ledger {
             transaction
                 .commit()
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
+
             if !whole_page || !moved_on {
                 break;
             }
@@ -177,6 +179,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device, answers_mark) VALUES (1, ?1, ?2)",

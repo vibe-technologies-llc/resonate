@@ -24,6 +24,7 @@ const fn reversed() -> [u8; 256] {
             held >>= 1;
             bit += 1;
         }
+
         table[value] = turned;
         value += 1;
     }

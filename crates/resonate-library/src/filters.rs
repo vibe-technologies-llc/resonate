@@ -76,6 +76,7 @@ impl MusicFilters {
         if self.extensions != MusicExtensions::default() {
             conditions.push(extended_by_one_of(track, self.extensions.selected()));
         }
+
         if self.minimum_length.seconds() > 0 {
             conditions.push(format!(
                 "{track}.duration >= {} * {track}.sample_rate",

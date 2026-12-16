@@ -96,6 +96,7 @@ impl Anchor {
             let moving = self.moving.load(Ordering::Relaxed);
 
             fence(Ordering::Acquire);
+
             if self.turn.load(Ordering::Relaxed) == before {
                 return Some(Fixed {
                     frame,
@@ -103,6 +104,7 @@ impl Anchor {
                     moving,
                 });
             }
+
             hint::spin_loop();
         }
         None
@@ -289,9 +291,11 @@ impl Tapping {
                 self.tap.valid_from.store(NOTHING_VALID, Ordering::Relaxed);
                 self.skipping = true;
             }
+
             self.published(upto);
             return;
         }
+
         if self.skipping {
             self.tap.valid_from.store(self.written, Ordering::Relaxed);
             self.skipping = false;
@@ -313,13 +317,16 @@ impl Tapping {
                     f32::from(sample) * scale
                 });
             }
+
             SampleData::S24(samples) | SampleData::S32(samples) => {
                 self.lay(samples.get(run), channels, |sample| sample as f32 * scale);
             }
+
             SampleData::F32(samples) => {
                 self.lay(samples.get(run), channels, |sample| sample * unrendered);
             }
         }
+
         self.published(upto);
     }
 
@@ -329,10 +336,12 @@ impl Tapping {
         };
         let first = self.written as usize;
         let slots = self.tap.laid();
+
         for (offset, frame) in run.chunks_exact(channels).enumerate() {
             let left = frame.first().map_or(0.0, |sample| level(*sample));
             let right = frame.get(1).map_or(left, |sample| level(*sample));
             let slot = (first.wrapping_add(offset) & self.tap.mask) * TAPPED_CHANNELS;
+
             for (held, level) in slots.iter().skip(slot).zip([left, right]) {
                 held.store(level.to_bits(), Ordering::Relaxed);
             }

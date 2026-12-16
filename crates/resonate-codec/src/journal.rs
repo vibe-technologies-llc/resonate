@@ -133,6 +133,7 @@ impl Undo {
         let (journal, held) = under_a_fresh_name(folder, track, JOURNAL_SUFFIX, Held::made)?;
         match written_whole(&held, folder, bytes) {
             Ok(()) => Ok(Self { journal, held }),
+
             Err(error) => {
                 let _ = fs::remove_file(&journal);
                 Err(error)
@@ -144,6 +145,7 @@ impl Undo {
         let rolled = restored(file, stood, changes);
         match rolled {
             Ok(()) => self.done(),
+
             Err(error) => {
                 tracing::warn!(%error, path = %self.journal.display(), "a tag write that failed part way could not be rolled back, so its undo is left for the next run");
             }
@@ -154,6 +156,7 @@ impl Undo {
         if let Err(error) = fs::remove_file(&self.journal) {
             tracing::debug!(%error, path = %self.journal.display(), "the undo of a landed tag write could not be removed");
         }
+
         drop(self.held);
     }
 }
@@ -178,10 +181,12 @@ fn under_a_fresh_name<T>(
         let path = folder.join(kept_name(track, suffix));
         match taken(&path) {
             Ok(took) => return Ok((path, took)),
+
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 tracing::debug!(path = %path.display(), "a name kept for a tag write is another writer's, so a fresh one is taken");
                 collided = error;
             }
+
             Err(error) => return Err(error),
         }
     }
@@ -374,11 +379,14 @@ impl WholeCopy {
         };
         let laid = match lands_at_another_length(&track, self.length) {
             Ok(false) => laid_over(&self.handle, self.length, &track),
+
             Ok(true) if !readers.readers_can_be_asked() => {
                 laid_over(&self.handle, self.length, &track)
             }
+
             Ok(true) => match laid_while_alone(&self.handle, self.length, &track, readers) {
                 Some(laid) => laid,
+
                 None => {
                     tracing::debug!(path = %self.track.display(), "a track another reader may hold open is not written back at another length under it, so its tags wait");
                     return Err(self.dropped(Unsettled::HeldOpen));
@@ -389,14 +397,17 @@ impl WholeCopy {
 
         match laid {
             Ok(()) => {}
+
             Err(Laying::Unstarted(source)) => {
                 return Err(self.dropped(Unsettled::Untouched(source)));
             }
+
             Err(Laying::Partway(source)) => {
                 warn_torn(&source, &self.track, &self.copy);
                 return Err(Unsettled::Torn(self.torn(source)));
             }
         }
+
         if let Err(error) = fs::remove_file(&self.copy) {
             tracing::debug!(%error, path = %self.copy.display(), "the whole copy of a written-back track could not be removed");
         }
@@ -478,6 +489,7 @@ fn laid_over(copy: &File, length: u64, track: &File) -> Result<(), Laying> {
         })?;
         at += bytes as u64;
     }
+
     track.set_len(length).map_err(Laying::Partway)?;
     track.sync_all().map_err(Laying::Partway)
 }
@@ -529,6 +541,7 @@ fn differing_runs<'b>(
         while page < pages && !differs(page) {
             page += 1;
         }
+
         if page >= pages {
             return None;
         }
@@ -610,6 +623,7 @@ fn bound_of(copy: &File) -> io::Result<(u64, Bound)> {
     let mut track = vec![0_u8; usize::try_from(named).unwrap_or_default()];
 
     copy.read_exact_at(&mut track, held)?;
+
     if hashed(&track) != check {
         return Ok((held, Bound::Unreadable));
     }
@@ -656,6 +670,7 @@ impl Stood {
         for page in &self.pages {
             bytes.extend_from_slice(&page.to_le_bytes());
         }
+
         bytes.extend_from_slice(&self.length.to_le_bytes());
         bytes.extend_from_slice(&copy_length.to_le_bytes());
         bytes.extend_from_slice(&(self.pages.len() as u64).to_le_bytes());
@@ -693,6 +708,7 @@ impl Stood {
             if !is_ours && !is_as_it_stood {
                 return Ok(Standing::ChangedSince);
             }
+
             finished &= is_ours && written == bytes;
         }
         Ok(match finished {
@@ -757,6 +773,7 @@ impl Record {
         let mut record = vec![0_u8; record_bytes];
 
         copy.read_exact_at(&mut record, copy_length)?;
+
         if hashed(&record) != check {
             return Ok(Self::Unreadable);
         }
@@ -810,6 +827,7 @@ fn encoded_as(
     bytes.extend_from_slice(&lands.to_le_bytes());
     bytes.extend_from_slice(&shifted.to_le_bytes());
     bytes.extend_from_slice(&(changes.len() as u64).to_le_bytes());
+
     for change in changes {
         bytes.extend_from_slice(&change.start.to_le_bytes());
         bytes.extend_from_slice(&(change.before.len() as u64).to_le_bytes());
@@ -878,6 +896,7 @@ impl Journalled<'_> {
                 let name = named.as_os_str();
                 (Path::new(name).file_name() == Some(name)).then(|| folder.join(name))
             }
+
             Self::Away => named.is_absolute().then_some(named),
         }
     }
@@ -1015,6 +1034,7 @@ fn mended_as(left: &Path, owner: Owner) -> io::Result<Mended> {
     if let Some(kept) = kept.filter(|kept| kept.left != Left::Undo) {
         return match track_named_by(folder_of(left), &kept)? {
             Some(track) => finished_writing_back(left, &track, owner),
+
             None => {
                 tracing::warn!(path = %left.display(), "the whole copy a tag write left names no one track, so it is left where it is");
                 Ok(Mended::Unplaced)
@@ -1061,6 +1081,7 @@ fn finished_writing_back(whole: &Path, track: &Path, owner: Owner) -> io::Result
 
     let mended = match Record::read(&copy, length)? {
         Record::Absent | Record::Unreadable => Mended::Unreadable,
+
         Record::Kept { copy_length, stood } => {
             written_back_over(&copy, copy_length, track, &stood)?
         }
@@ -1080,6 +1101,7 @@ fn written_back_over(copy: &File, length: u64, track: &Path, stood: &Stood) -> i
     match stood.standing(&file, copy, length)? {
         Standing::ChangedSince => Ok(Mended::ChangedSince),
         Standing::Finished => Ok(Mended::Finished),
+
         Standing::Unfinished => {
             laid_over(copy, length, &file).map_err(Laying::into_error)?;
             Ok(Mended::WrittenBack)
@@ -1122,20 +1144,25 @@ fn rolled_back(kept: &Kept) -> io::Result<Mended> {
         if !ours {
             return Ok(Mended::ChangedSince);
         }
+
         all_before &= standing == *before;
         all_after &= standing == *after;
     }
+
     if all_before {
         return Ok(Mended::Untouched);
     }
+
     if all_after {
         return Ok(Mended::Finished);
     }
 
     file.set_len(kept.stood)?;
+
     for (start, before, _) in &kept.changes {
         file.write_all_at(before, *start)?;
     }
+
     file.sync_data()?;
     Ok(Mended::RolledBack)
 }
@@ -1174,6 +1201,7 @@ fn carried_on(file: &File, kept: &Kept, length: u64) -> io::Result<Mended> {
         if !ours {
             return Ok(Mended::ChangedSince);
         }
+
         all_before &= standing == opened_before;
         all_after &= standing == *after;
     }
@@ -1184,12 +1212,15 @@ fn carried_on(file: &File, kept: &Kept, length: u64) -> io::Result<Mended> {
             false => Mended::ChangedSince,
         });
     }
+
     if all_after {
         return Ok(Mended::Finished);
     }
+
     for (start, _, after) in &kept.changes {
         file.write_all_at(after, *start)?;
     }
+
     file.sync_data()?;
     Ok(Mended::CarriedOn)
 }
@@ -1200,14 +1231,17 @@ fn finished_from_elsewhere(whole: &Path, kept: &KeptBy<'_>, owner: Owner) -> io:
     };
     let mended = match bound_of(&copy)? {
         (_, Bound::Beside) => return Ok(Mended::Unplaced),
+
         (length, Bound::Away(track)) if track.file_name().is_some_and(|name| kept.names(name)) => {
             match Record::read(&copy, length)? {
                 Record::Kept { copy_length, stood } => {
                     written_back_over(&copy, copy_length, &track, &stood)?
                 }
+
                 Record::Absent | Record::Unreadable => Mended::Unreadable,
             }
         }
+
         (_, Bound::Away(_) | Bound::Unreadable) => Mended::Unreadable,
     };
 
@@ -1234,6 +1268,7 @@ fn rolled_back_from_elsewhere(
         {
             rolled_back(&kept)?
         }
+
         Some(_) | None => Mended::Unreadable,
     };
 
@@ -1255,6 +1290,7 @@ fn mend_what_was_left_by(folders: &[PathBuf], owner: Owner) {
         let Ok(entries) = fs::read_dir(folder) else {
             continue;
         };
+
         for entry in entries.flatten() {
             let name = entry.file_name();
             let path = entry.path();
@@ -1262,6 +1298,7 @@ fn mend_what_was_left_by(folders: &[PathBuf], owner: Owner) {
             if !owner.owns_the_file_at(&path) {
                 continue;
             }
+
             if let Some((_, writer)) = stamped_with(&name, STAGED_ELSEWHERE_SUFFIX) {
                 swept_unless_living(&path, writer);
                 continue;
@@ -1277,10 +1314,12 @@ fn mend_what_was_left_by(folders: &[PathBuf], owner: Owner) {
 
             let mended = match kept.left {
                 Left::Undo => rolled_back_from_elsewhere(&path, &kept, owner),
+
                 Left::WholeCopy | Left::TornWholeCopy => {
                     finished_from_elsewhere(&path, &kept, owner)
                 }
             };
+
             if let Err(error) = mended {
                 tracing::warn!(%error, path = %path.display(), "a tag write cut short could not be mended from what it kept outside the track's folder");
             }
@@ -1296,6 +1335,7 @@ fn swept_unless_living(staged: &Path, writer: u32) {
         Ok(()) => {
             tracing::info!(path = %staged.display(), "swept a copy a tag write cut short staged outside the track's folder")
         }
+
         Err(error) => {
             tracing::debug!(%error, path = %staged.display(), "a copy a tag write cut short staged outside the track's folder could not be swept")
         }
@@ -1310,6 +1350,7 @@ fn finished_over_the_track_named(
 ) -> io::Result<Mended> {
     match track_named_by(folder_of(whole), kept)? {
         Some(named) if named == track => finished_writing_back(whole, track, owner),
+
         Some(_) | None => {
             tracing::warn!(path = %whole.display(), track = %track.display(), "the whole copy a tag write left names no one track, so it is left where it is");
             Ok(Mended::Unplaced)
@@ -1328,6 +1369,7 @@ fn mend_what_a_dead_writer_left_as(track: &Path, owner: Owner) {
     let Ok(entries) = fs::read_dir(folder_of(track)) else {
         return;
     };
+
     for entry in entries.flatten() {
         let path = entry.path();
         let entry_name = entry.file_name();
@@ -1341,10 +1383,12 @@ fn mend_what_a_dead_writer_left_as(track: &Path, owner: Owner) {
 
         let mended = match kept.left {
             Left::Undo => mended_as(&path, owner),
+
             Left::WholeCopy | Left::TornWholeCopy => {
                 finished_over_the_track_named(&path, &kept, track, owner)
             }
         };
+
         if let Err(error) = mended {
             tracing::warn!(%error, path = %path.display(), "a tag write cut short could not be mended");
         }
@@ -1819,6 +1863,7 @@ mod tests {
         for left in [&dead, &living, &beside, &foreign] {
             fs::write(left, b"left").expect("a file left in the spool");
         }
+
         left_long_ago(&dead);
 
         mend_what_was_left_in(slice::from_ref(&folder.0));
@@ -2547,6 +2592,7 @@ mod tests {
             refused.map(drop).map_err(|error| error.kind()),
             Err(io::ErrorKind::AlreadyExists)
         );
+
         for (ahead, (path, _)) in planted.iter().enumerate() {
             assert_eq!(
                 fs::read(path).expect("their journal"),

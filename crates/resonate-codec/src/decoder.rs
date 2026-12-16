@@ -81,15 +81,19 @@ impl Container {
         if id == crate::dsd::DSF_FORMAT_ID {
             return Self::Dsf;
         }
+
         if id == crate::dsd::DFF_FORMAT_ID {
             return Self::Dff;
         }
+
         if id == crate::ape::APE_FORMAT_ID {
             return Self::MonkeysAudio;
         }
+
         if id == crate::wide::RF64_FORMAT_ID {
             return Self::Rf64;
         }
+
         if id == crate::wide::WAVE64_FORMAT_ID {
             return Self::Wave64;
         }
@@ -213,6 +217,7 @@ impl Codec {
         if id == crate::dsd::DSD_CODEC_ID {
             return Self::Dsd;
         }
+
         if id == crate::wavpack::HYBRID_CODEC_ID {
             return Self::WavPackHybrid;
         }
@@ -472,15 +477,19 @@ impl Coded {
                     self.first_ts.get_or_insert(packet.pts);
                     return Ok(Some(packet));
                 }
+
                 Ok(Some(_)) => {}
                 Ok(None) => return Ok(None),
+
                 Err(errors::Error::IoError(source))
                     if source.kind() == io::ErrorKind::UnexpectedEof =>
                 {
                     tracing::debug!("stream ends mid-packet; treating it as the end of the track");
                     return Ok(None);
                 }
+
                 Err(errors::Error::ResetRequired) => self.relink(location)?,
+
                 Err(source) => {
                     return Err(Error::from_symphonia(source, CodecOp::ReadPacket, location));
                 }
@@ -551,6 +560,7 @@ impl Coded {
             tracing::debug!(%location, "an MPEG audio frame changes its rate or channels; its decoder is made afresh");
             self.decoder = decoder_for(&self.params, self.track, location)?;
         }
+
         self.framing = Some(shape);
         Ok(())
     }
@@ -561,6 +571,7 @@ impl Coded {
                 self.ahead = ahead;
                 self.ahead.is_none()
             }
+
             Err(source) => {
                 tracing::debug!(%source, "a packet read ahead failed; it is read again in turn");
                 false
@@ -643,6 +654,7 @@ impl Decoder {
                 let info = decoder.info.clone();
                 Some((decoder, info))
             }
+
             Err(error) => {
                 tracing::debug!(%error, %location, "what stands in for a row would not open; decoding the row itself");
                 None
@@ -705,6 +717,7 @@ impl Decoder {
 
                 self.restart(landed)?;
             }
+
             if self.position < start {
                 self.discard_to(start)?;
             }
@@ -714,6 +727,7 @@ impl Decoder {
         self.limit = held.end();
         self.info.whole_file = self.info.duration;
         self.info.duration = held.frames();
+
         if let Some(track) = cut.and_then(|cut| cut.cut_at(start, self.info.spec.rate)) {
             self.info.tags = track.titled();
         }
@@ -737,6 +751,7 @@ impl Decoder {
                 let stream = dsd::Stream::over(bytes, location.clone(), held.layout, info.packing);
                 (Held::Dsd(Box::new(stream)), timeline)
             }
+
             Opened::Coded(coded) => {
                 let (track, params) = container::audio_track(coded.reader.as_ref(), location)?;
                 let id = StreamTrackId(track.id);
@@ -804,11 +819,13 @@ impl Decoder {
             if matches!(self.reading, Held::Dsd(_)) {
                 self.limit = self.info.duration;
             }
+
             return Ok(());
         };
 
         self.skip(playable.start().get())?;
         self.limit = playable.frames();
+
         if let Some(splices) = self.info.splices.clone() {
             self.splicing = Some(Splicing::over(splices));
             self.enter(Place {
@@ -838,6 +855,7 @@ impl Decoder {
                 *self = settled;
                 Some(&self.info)
             }
+
             Err(error) => {
                 tracing::debug!(%error, location = %self.location, "a spooled source would not open whole; it plays on as it arrived");
                 None
@@ -858,6 +876,7 @@ impl Decoder {
         let mut info = self.info.clone();
 
         info.is_seekable = whole.is_seekable;
+
         if open_ended {
             info.duration = whole.duration;
             info.playable = whole.playable;
@@ -865,6 +884,7 @@ impl Decoder {
         } else {
             settled.limit = self.limit;
         }
+
         if info.splices.is_none() {
             settled.splicing = None;
         }
@@ -879,6 +899,7 @@ impl Decoder {
                 settled.discard_to(self.position)?;
             }
         }
+
         settled.origin = self.origin;
         settled.info = info;
         Ok(settled)
@@ -942,6 +963,7 @@ impl Decoder {
         }
 
         self.delivery = wanted;
+
         if let Held::Dsd(held) = &mut self.reading {
             held.deliver(wanted.packing);
         }
@@ -978,11 +1000,13 @@ impl Decoder {
         if let Some(in_full) = &mut self.in_full {
             in_full.clear();
         }
+
         if self.remaining() == Some(0) {
             out.set_spec(self.output_spec());
             out.set_frames(0);
             return Ok(DecodeStatus::EndOfStream);
         }
+
         if let Some(sounding) = self.change_ahead()? {
             self.announced = sounding;
             self.carried = 0;
@@ -990,12 +1014,14 @@ impl Decoder {
             out.set_frames(0);
             return Ok(DecodeStatus::Reformatted(sounding));
         }
+
         out.set_spec(self.output_spec());
 
         let wanted = self.remaining();
         let frames = match &self.reading {
             Held::Coded(_) if self.splicing.is_some() => self.spliced_block(out, wanted)?,
             Held::Coded(_) => self.coded_block(out, wanted)?,
+
             Held::Dsd(_) => {
                 let frames = self.dsd_block(out, wanted)?;
 
@@ -1021,6 +1047,7 @@ impl Decoder {
         if !matches!(self.reading, Held::Coded(_)) {
             return Ok(None);
         }
+
         if self.pending() == 0 && self.fill()? == DecodeStatus::EndOfStream {
             return Ok(None);
         }
@@ -1093,6 +1120,7 @@ impl Decoder {
 
             out.set_frames(taking);
             silence_out(out.data_mut());
+
             if let Some(in_full) = &mut self.in_full {
                 silence_in_full(out, in_full);
             }
@@ -1103,6 +1131,7 @@ impl Decoder {
 
             out.set_frames(block.frames());
             copy_out(&block, out.data_mut());
+
             if let Some(in_full) = &mut self.in_full {
                 copy_in_full(&block, in_full);
             }
@@ -1142,11 +1171,13 @@ impl Decoder {
 
                     out.set_frames(taking);
                     silence_out(out.data_mut());
+
                     if let Some(in_full) = &mut self.in_full {
                         silence_in_full(out, in_full);
                     }
                     taking
                 }
+
                 Edit::Music { .. } => self.coded_block(out, Some(taking))?,
             };
 
@@ -1159,10 +1190,12 @@ impl Decoder {
                 let handed = Frames(frames as u64);
 
                 splicing.left = splicing.left.saturating_sub(handed);
+
                 if matches!(heard, Edit::Music { .. }) {
                     splicing.music = splicing.music.saturating_add(handed);
                 }
             }
+
             return Ok(frames);
         }
     }
@@ -1203,6 +1236,7 @@ impl Decoder {
                     self.stand_at(place.edit, left, reached);
                     return Ok(());
                 }
+
                 None => {
                     tracing::debug!(
                         location = %self.location,
@@ -1230,6 +1264,7 @@ impl Decoder {
         if to == standing {
             return Ok(Some(standing));
         }
+
         if self.info.is_seekable {
             let landed = self.seek_reader(to)?;
 
@@ -1240,6 +1275,7 @@ impl Decoder {
 
             return Ok(Some(landed.at.saturating_add(Frames(skipped))));
         }
+
         if to < standing {
             return Ok(None);
         }
@@ -1268,6 +1304,7 @@ impl Decoder {
                 location: self.location.clone(),
             });
         }
+
         if let Some(duration) = self.info.duration
             && to > duration
         {
@@ -1297,14 +1334,17 @@ impl Decoder {
                 if let Some(successor) = coded.successor.take() {
                     coded.decoder = successor;
                 }
+
                 coded.decoder.reset();
                 coded.pending = 0;
                 coded.consumed = 0;
                 coded.silent = false;
                 coded.ahead = None;
             }
+
             Held::Dsd(held) => held.reset(),
         }
+
         self.last_packet = None;
     }
 
@@ -1349,6 +1389,7 @@ impl Decoder {
                     let origin = origins.get(linked.index).copied().unwrap_or(Frames::ZERO);
                     linked.span_of(&packet, origin, clock)
                 }
+
                 None => PacketSpan::of(&packet, &timeline),
             };
             let trims = match coded.linked {
@@ -1364,15 +1405,18 @@ impl Decoder {
                     if decoded.frames() == 0 {
                         continue;
                     }
+
                     if let Some(sounding) =
                         sounding_of(decoded.spec(), coded.sounding, location, coded.track)?
                     {
                         coded.sounding = sounding;
                     }
+
                     coded.sounded = true;
                     coded.last_lasted = Frames(decoded.frames() as u64);
                     (decoded.frames(), false)
                 }
+
                 Err(errors::Error::DecodeError(reason)) => {
                     let span = if span.frames == Frames::ZERO {
                         PacketSpan {
@@ -1406,6 +1450,7 @@ impl Decoder {
                     );
                     (lasted, true)
                 }
+
                 Err(source) => {
                     return Err(Error::from_symphonia(source, CodecOp::Decode, location));
                 }
@@ -1413,11 +1458,14 @@ impl Decoder {
             let lead = trims.lead.min(frames);
 
             frames = frames.saturating_sub(lead).saturating_sub(trims.tail);
+
             if frames == 0 {
                 continue;
             }
+
             if coded.trailing > 0 && coded.is_last(location) {
                 frames = frames.saturating_sub(coded.trailing);
+
                 if frames == 0 {
                     return Ok(DecodeStatus::EndOfStream);
                 }
@@ -1444,6 +1492,7 @@ impl Decoder {
         while left > 0 {
             let skipped = match &mut self.reading {
                 Held::Dsd(held) => held.skip(left),
+
                 Held::Coded(_) => {
                     if self.pending() == 0 && self.fill()? == DecodeStatus::EndOfStream {
                         break;
@@ -1470,6 +1519,7 @@ impl Decoder {
             if skipped == 0 {
                 break;
             }
+
             left = left.saturating_sub(skipped);
         }
 
@@ -1501,6 +1551,7 @@ impl Decoder {
         if index < coded.link() {
             coded.rewind_to_the_head(location)?;
         }
+
         coded.walk_to_link(index, location)?;
 
         let Some(linked) = coded.linked.filter(|linked| linked.index == index) else {
@@ -1563,6 +1614,7 @@ impl Decoder {
                     short_of_the_music: Frames::ZERO,
                 });
             }
+
             Held::Coded(coded) => coded,
         };
         let lead_in = pre_roll(info.codec);
@@ -1597,6 +1649,7 @@ impl Decoder {
             Err(errors::Error::SeekError(SeekErrorKind::OutOfRange)) if let Some(ts) = asked => {
                 past_the_readers_own_end(coded.reader.as_mut(), ts, coded.track.0)
             }
+
             landed => landed,
         }
         .map_err(|source| Error::from_symphonia(source, CodecOp::Seek, location))?;
@@ -1643,6 +1696,7 @@ fn past_the_readers_own_end(
             );
             reader.seek(SeekMode::Accurate, SeekTo::Timestamp { ts: last, track_id })
         }
+
         Some(_) | None => out_of_range,
     }
 }
@@ -1748,9 +1802,11 @@ fn widened_in_full(data: &SampleData, in_full: &mut Vec<f64>) {
     in_full.clear();
     match data {
         SampleData::S16(samples) => in_full.extend(samples.iter().map(|&sample| f64::from(sample))),
+
         SampleData::S24(samples) | SampleData::S32(samples) => {
             in_full.extend(samples.iter().map(|&sample| f64::from(sample)));
         }
+
         SampleData::F32(samples) => in_full.extend(samples.iter().map(|&sample| f64::from(sample))),
     }
 }
@@ -1760,14 +1816,18 @@ fn copy_out(block: &GenericAudioSlice<'_>, data: &mut SampleData) {
         SampleData::S16(samples) => {
             block.copy_to_slice_interleaved::<i16, _>(samples.as_mut_slice())
         }
+
         SampleData::S32(samples) => {
             block.copy_to_slice_interleaved::<i32, _>(samples.as_mut_slice())
         }
+
         SampleData::F32(samples) => {
             block.copy_to_slice_interleaved::<f32, _>(samples.as_mut_slice())
         }
+
         SampleData::S24(samples) => {
             block.copy_to_slice_interleaved::<i32, _>(samples.as_mut_slice());
+
             for sample in samples {
                 *sample >>= 8;
             }
@@ -1892,6 +1952,7 @@ mod tests {
             fmt.extend_from_slice(&(RATE * u32::from(block_align)).to_le_bytes());
             fmt.extend_from_slice(&block_align.to_le_bytes());
             fmt.extend_from_slice(&self.bits.to_le_bytes());
+
             if let Some(valid_bits) = self.valid_bits {
                 fmt.extend_from_slice(&EXTENSIBLE_EXTRA_BYTES.to_le_bytes());
                 fmt.extend_from_slice(&valid_bits.to_le_bytes());
@@ -1903,10 +1964,13 @@ mod tests {
 
             body.extend_from_slice(b"WAVE");
             chunk(&mut body, b"fmt ", &fmt);
+
             if !self.info.is_empty() && !self.info_trails {
                 chunk(&mut body, b"LIST", &self.info);
             }
+
             chunk(&mut body, b"data", &data);
+
             if !self.info.is_empty() && self.info_trails {
                 chunk(&mut body, b"LIST", &self.info);
             }
@@ -1918,6 +1982,7 @@ mod tests {
                 file.extend_from_slice(&synchsafe(self.id3.len() as u32));
                 file.extend_from_slice(&self.id3);
             }
+
             file.extend_from_slice(b"RIFF");
             file.extend_from_slice(&(body.len() as u32).to_le_bytes());
             file.extend_from_slice(&body);
@@ -1947,6 +2012,7 @@ mod tests {
         into.extend_from_slice(id);
         into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }
@@ -2403,6 +2469,7 @@ FILE "Low Tide.wav" WAVE
                         FrameSpan::between(Frames(start), Frames(start + lasting.get())),
                     ));
                 }
+
                 Edit::Silence { lasting } => {
                     heard.extend(std::iter::repeat_n(0, lasting.get() as usize * channels));
                 }
@@ -2652,9 +2719,11 @@ FILE "Low Tide.wav" WAVE
                 DecodeStatus::Decoded | DecodeStatus::Reformatted(_) => {
                     heard.extend(integers(&out));
                 }
+
                 DecodeStatus::EndOfStream => break,
             }
         }
+
         heard.extend(drain(&mut decoder, &mut out));
         fed.join().expect("the feeder ends");
 
@@ -2712,6 +2781,7 @@ FILE "Low Tide.wav" WAVE
                 Ok(DecodeStatus::Decoded | DecodeStatus::Reformatted(_)) => {
                     heard.extend(integers(&out));
                 }
+
                 Ok(DecodeStatus::EndOfStream) => break Ok(()),
                 Err(error) => break Err(error),
             }

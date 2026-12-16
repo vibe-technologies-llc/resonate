@@ -177,6 +177,7 @@ pub(crate) fn offered(library: &Library, songs: Vec<HeldSong>) -> Vec<HeldSong> 
                     size: offered.size,
                     ..song
                 }),
+
                 Err(error) => {
                     tracing::debug!(%error, path = %song.path.display(), "a vaulted song is not offered to other devices");
                     None
@@ -200,6 +201,7 @@ pub(crate) fn open_song(library: &Library, path: &Path) -> Result<Option<OpenedS
                 path: vault.root().to_path_buf(),
                 source: Box::new(error),
             }),
+
             Err(error) => {
                 tracing::debug!(%error, path = %path.display(), "a vaulted song could not be opened to send");
                 Ok(None)
@@ -520,6 +522,7 @@ pub(crate) fn flag_playlist_shared(
         if !held {
             return Ok(false);
         }
+
         flagged_in(transaction, id, created, editable)?;
 
         Ok(true)
@@ -644,6 +647,7 @@ fn written_with(
                 params![id.get().cast_signed()],
             )
             .map_err(|source| Error::store(StoreOp::Delete, source))?;
+
         for (position, row) in rows.iter().enumerate() {
             playlist::insert(
                 transaction,
@@ -652,6 +656,7 @@ fn written_with(
                 row,
             )?;
         }
+
         if let Some(kept) = playlist::kept_in(transaction, id)? {
             playlist::in_order(transaction, id, kept)?;
         }
@@ -735,6 +740,7 @@ fn a_free_name(
         }) {
             return Ok(candidate);
         }
+
         asked += 1;
     }
 }
@@ -757,6 +763,7 @@ pub(crate) fn remove_playlist(inner: &Inner, id: PlaylistId, created: i64) -> Re
         {
             inner.set_playing(None);
         }
+
         undo::overtaken(inner, &[id], &[]);
         inner.playlists_changed();
         inner.arrived();
@@ -776,10 +783,12 @@ pub(crate) fn resolved(connection: &Connection, recording: &Recording) -> Result
             )
             .optional()
             .map_err(|source| Error::store(StoreOp::Query, source))?;
+
         if held.is_some() {
             return Ok(held);
         }
     }
+
     if let Some(received) = received_as(connection, recording)? {
         return Ok(Some(received));
     }
@@ -913,6 +922,7 @@ pub(crate) fn every_row_holding(
         .map_err(|source| Error::store(StoreOp::Query, source))?;
 
     rows.extend(received);
+
     for (cut, within) in named_alike(connection, recording, Among::HiddenToo)? {
         if let Some(path) = cut.location.as_path() {
             rows.push(HeldRow {
@@ -931,6 +941,7 @@ pub(crate) fn holds(inner: &Inner, vault: Option<&Vault>, recording: &Recording)
         if rows.iter().any(|row| row.stands(vault)) {
             return Ok(true);
         }
+
         if rows.is_empty() {
             return Ok(false);
         }
@@ -1118,6 +1129,7 @@ pub(crate) fn note_received_at(
                 .execute("DELETE FROM songs_received WHERE path = ?1", params![text])
                 .map_err(|source| Error::store(StoreOp::Delete, source))?;
         }
+
         for key in &keys {
             transaction
                 .execute(
@@ -1360,6 +1372,7 @@ pub(crate) fn listens_after(
             if at.max(began.saturating_add(heard)) > settled_before {
                 break;
             }
+
             if let Some(recording) = recording {
                 listens.push(SyncedListen {
                     id: id.cast_unsigned(),
@@ -1404,6 +1417,7 @@ pub(crate) fn credit(
         if inserted == 0 {
             return Ok(Credited::Already);
         }
+
         transaction
             .execute(
                 "UPDATE tracks SET plays = plays + 1, played = max(coalesce(played, 0), ?2) WHERE id = ?1",
@@ -1555,6 +1569,7 @@ fn tag_received(path: &Path, recording: &Recording, passed: &HeldTags) {
                 .map(|value| TagEdit { field, value })
         })
         .collect();
+
     if let Err(error) = sink.write(
         &location,
         Writing {
@@ -1598,6 +1613,7 @@ pub(crate) fn recover_received(
             record.tags.title = Some(title);
             record.named_by_its_stem = false;
         }
+
         fill_gap(&mut record.tags.artist, &artist);
         fill_gap(&mut record.tags.album, &album);
     }
@@ -1620,13 +1636,16 @@ pub(crate) fn recover_received(
                 &Some(mbid.to_string()),
             );
         }
+
         if let Some(named) = key.strip_prefix("named:") {
             let parts: Vec<_> = named.split('\u{1f}').collect();
+
             if let [artist, title, album] = parts.as_slice() {
                 if (record.named_by_its_stem || record.tags.title.is_none()) && !title.is_empty() {
                     record.tags.title = Some((*title).to_owned());
                     record.named_by_its_stem = false;
                 }
+
                 for (held, value) in [
                     (&mut record.tags.artist, artist),
                     (&mut record.tags.album, album),
@@ -1704,6 +1723,7 @@ pub(crate) fn file_song(
             landed_read_once_free(library, root, &path);
             Ok(SongFiled::Filed(path))
         }
+
         Ok(Beside::Placed { path, file }) => {
             let held = match file {
                 Some(file) => library.same_file_held(file, &path)?,
@@ -1714,15 +1734,19 @@ pub(crate) fn file_song(
                 if let Err(error) = fs::remove_file(&path) {
                     tracing::warn!(%error, path = %path.display(), "a song from another device already held could not be taken away again");
                 }
+
                 library.note_song_received_at(recording, &held, ReceivedAt::AlreadyHeld)?;
                 return Ok(SongFiled::Filed(held));
             }
+
             tag_received(&path, recording, tags);
             library.note_song_received_at(recording, &path, ReceivedAt::NewlyPlaced)?;
             landed_read_once_free(library, root, &path);
             Ok(SongFiled::Filed(path))
         }
+
         Err(Unfiled::Catalog(error)) => Err(error),
+
         Err(unfiled) => {
             tracing::warn!(?unfiled, path = %whole.display(), "a song from another device could not be filed");
             Ok(SongFiled::Refused)
@@ -1742,6 +1766,7 @@ fn vaulted(
     };
     let mut kept = match vault.keep_delivered(reader, extension) {
         Ok(Keeping::Kept(kept)) => kept,
+
         Ok(Keeping::Refused(refusal)) => {
             tracing::warn!(
                 refused = ?refusal,
@@ -1749,12 +1774,14 @@ fn vaulted(
             );
             return Ok(SongFiled::Refused);
         }
+
         Err(error) if vault.failed_itself(&error) => {
             return Err(Error::Vault {
                 path: vault.root().to_path_buf(),
                 source: Box::new(error),
             });
         }
+
         Err(error) => {
             tracing::warn!(%error, "a song from another device could not be read into the vault");
             return Ok(SongFiled::Refused);
@@ -1765,6 +1792,7 @@ fn vaulted(
         library.note_song_received_at(recording, &held, ReceivedAt::AlreadyHeld)?;
         return Ok(SongFiled::Vaulted(kept.path));
     }
+
     tags.fill(&mut kept.declared);
 
     let taken_from = format!("{DEVICES}:{}", recording.key());
@@ -1800,6 +1828,7 @@ pub(crate) fn landed_read_if_free(library: &Library, root: PathBuf, landed: &Pat
     match library.read_the_landed(&root, &[landed.to_path_buf()]) {
         Ok(LandedRead::Read) => true,
         Ok(LandedRead::OwesTheRootAWalk) => scanned_if_free(library, root),
+
         Err(error) => {
             tracing::debug!(%error, "the file landed is read later");
             false
@@ -1810,6 +1839,7 @@ pub(crate) fn landed_read_if_free(library: &Library, root: PathBuf, landed: &Pat
 fn scanned_if_free(library: &Library, root: PathBuf) -> bool {
     match library.scan(scanning(root)).and_then(PassHandle::join) {
         Ok(_) => true,
+
         Err(error) => {
             tracing::debug!(%error, "the folder a song was filed in is read later");
             false
@@ -1823,6 +1853,7 @@ fn landed_read_once_free(library: &Library, root: PathBuf, landed: &Path) {
     match once_free(|| library.read_the_landed(&root, &landed)) {
         Ok(LandedRead::Read) => {}
         Ok(LandedRead::OwesTheRootAWalk) => scanned_once_free(library, root),
+
         Err(error) => {
             tracing::warn!(%error, "a song filed could not be read yet");
         }
@@ -1847,6 +1878,7 @@ fn once_free<T>(mut attempt: impl FnMut() -> Result<T>) -> Result<T> {
                 tries += 1;
                 thread::sleep(SCAN_TRIED_AGAIN_AFTER);
             }
+
             outcome => return outcome,
         }
     }
@@ -1900,6 +1932,7 @@ mod tests {
                 .to_le_bytes(),
         );
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }

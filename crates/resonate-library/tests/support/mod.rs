@@ -39,10 +39,12 @@ fn symlink_file(target: &Path, link: &Path) -> io::Result<()> {
 fn linked(made: io::Result<()>) -> bool {
     match made {
         Ok(()) => true,
+
         Err(error) if lacks_the_privilege(&error) => {
             eprintln!("skipped: this account may not create symbolic links ({error})");
             false
         }
+
         Err(error) => panic!("the fixture tree takes a link: {error}"),
     }
 }

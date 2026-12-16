@@ -403,6 +403,7 @@ fn catalogued(name: SceneName, scene: &Scene) -> Result<(Arc<Library>, Arc<Files
                 source: Box::new(source),
             })?;
     }
+
     kept_in(&library, scene, &root, SystemTime::now()).map_err(|source| Error::SceneCatalog {
         scene: name,
         source: Box::new(source),
@@ -568,11 +569,13 @@ pub fn stage(name: SceneName, cx: &mut App) -> Result<Staged> {
         player
             .settle(Command::Resume(resumption))?
             .wait_for(STAGE_SETTLES_WITHIN)?;
+
         if playing {
             player
                 .settle(Command::Play)?
                 .wait_for(STAGE_SETTLES_WITHIN)?;
         }
+
         for command in steering(&scene) {
             player.settle(command)?.wait_for(STAGE_SETTLES_WITHIN)?;
         }

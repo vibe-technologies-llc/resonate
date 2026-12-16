@@ -147,6 +147,7 @@ impl RootView {
             other => other,
         };
         let kind = command.kind();
+
         if let Err(error) = Self::zones(cx).send(zone, command) {
             tracing::warn!(%error, command = ?kind, "the engine refused a command");
 
@@ -188,6 +189,7 @@ impl RootView {
         if self.shows.artists == drawn {
             return;
         }
+
         self.shows.artists = drawn;
         cx.update_global::<ResonateApp, _>(|global, _| global.artists_drawn = drawn);
         self.store(&Setting::ArtistsDrawn(drawn), cx);
@@ -220,6 +222,7 @@ impl RootView {
         }
         match self.redirected_forgetting(key, cx) {
             Some(written) => self.write_unredirected(&written, cx),
+
             None => {
                 self.settings_written.change(SettingChange::Forget(key));
                 self.write_the_settings(cx);
@@ -236,9 +239,11 @@ impl RootView {
             let written = landed.await;
             let landed = this.update(cx, |this, cx| {
                 this.settings_written.landed();
+
                 if let Some(notice) = unsaved(written) {
                     toast::tell(notice, cx);
                 }
+
                 this.write_the_settings(cx);
             });
             let _ = landed;

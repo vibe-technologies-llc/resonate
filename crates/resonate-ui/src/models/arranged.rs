@@ -54,6 +54,7 @@ pub(crate) fn queued_rows<'a>(
     let ids: Vec<TrackId> = rows.iter().map(|item| item.id).collect();
     let by_id: AHashMap<TrackId, Track> = match library.tracks_with_ids(&ids) {
         Ok(read) => read.into_iter().map(|track| (track.id, track)).collect(),
+
         Err(error) => {
             tracing::warn!(%error, "the queued tracks could not be read by id");
             AHashMap::new()
@@ -286,6 +287,7 @@ pub(super) fn arranged(
 
     rows.append(&mut missing);
     rows.sort_by_key(|(place, _)| *place);
+
     if arranging.reading == Direction::Descending {
         rows.reverse();
     }
@@ -307,6 +309,7 @@ pub(super) fn headed_by_disc(rows: Vec<((u32, u32), ListedRow)>) -> Vec<ListedRo
             listed.push(ListedRow::Disc(disc));
             heading = Some(disc);
         }
+
         listed.push(row);
     }
 
@@ -350,6 +353,7 @@ fn headed_by_album_and_disc(
     let mut under = None;
     let mut over = None;
     let mut discs_are_headed = false;
+
     for (index, (album, disc)) in placed.iter().copied().enumerate() {
         if under != Some(album) {
             listed.push(MissingRow::Album(index));
@@ -357,10 +361,12 @@ fn headed_by_album_and_disc(
             over = None;
             discs_are_headed = over_more_than_one_disc(&placed[index..]);
         }
+
         if discs_are_headed && over != Some(disc) {
             listed.push(MissingRow::Disc(index));
             over = Some(disc);
         }
+
         listed.push(MissingRow::Track(index));
     }
 }
@@ -372,11 +378,13 @@ fn headed_by_run<K: PartialEq>(
     listed: &mut Vec<MissingRow>,
 ) {
     let mut under = None;
+
     for (index, key) in keys.enumerate() {
         if under.as_ref() != Some(&key) {
             listed.push(heading(index));
             under = Some(key);
         }
+
         listed.push(row(index));
     }
 }
@@ -395,14 +403,17 @@ pub(super) fn read_in(imported: Imported) -> String {
     if imported.already > 0 {
         said.push(words::models::already_in_it(imported.already));
     }
+
     if imported.elsewhere > 0 {
         said.push(words::models::passed_over_naming_no_local_file(
             imported.elsewhere,
         ));
     }
+
     if imported.missing > 0 {
         said.push(words::models::naming_a_file_not_there(imported.missing));
     }
+
     if imported.short > 0 {
         said.push(words::models::declared_and_not_held(imported.short));
     }

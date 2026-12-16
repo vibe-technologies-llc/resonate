@@ -26,6 +26,7 @@ impl LibraryModel {
         if self.wishes.wanting.contains_key(&found.recording) {
             return;
         }
+
         self.delivered
             .downloads
             .landing(found.clone(), SystemTime::now());
@@ -62,6 +63,7 @@ impl LibraryModel {
                 if let Some(finished) = this.wishes.wanting.remove(&found.recording) {
                     finished.detach();
                 }
+
                 match wanted.map(|wanted| wanted.wanted) {
                     Ok(want) => {
                         let fetched_by = this.fetched_by(cx);
@@ -69,21 +71,25 @@ impl LibraryModel {
                         this.delivered
                             .downloads
                             .wanted(&found.recording, want, fetched_by);
+
                         if fetched_by == Fetcher::AProvider && !awaiting_the_providers {
                             this.fetch_what_was_wanted(PollOptions::default(), cx);
                         }
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "a song found elsewhere could not be wanted");
                         this.delivered.downloads.unwanted(&found.recording);
                     }
                 }
+
                 this.read(Wanted::Everything, cx);
             });
 
             if landed.is_err() {
                 return;
             }
+
             if let Some(foreseeing) = foreseeing {
                 foreseeing.await;
                 if was_wanted {
@@ -92,6 +98,7 @@ impl LibraryModel {
                             this.fetch_what_was_wanted(PollOptions::default(), cx);
                         }
                     });
+
                     if polled.is_err() {
                         return;
                     }
@@ -99,6 +106,7 @@ impl LibraryModel {
                     covered_by.forget_foresight(&found.recording);
                 }
             }
+
             if let Some(covering) = covering {
                 cover_what_was_wanted(&this, cx, covered_by, covering_with, covering).await;
             }
@@ -113,6 +121,7 @@ impl LibraryModel {
         self.hear_as_it_arrives(&recording, cx);
         self.want_found(found, cx);
         self.play_if_landing(recording.clone(), zone);
+
         if self.is_awaited(&recording) {
             self.watch_what_arrives(cx);
         }
@@ -124,6 +133,7 @@ impl LibraryModel {
             .downloads
             .of(&recording)
             .is_some_and(|download| self.fetching(download).is_underway());
+
         if landing {
             self.delivered
                 .downloads
@@ -166,6 +176,7 @@ impl LibraryModel {
                 if let Some(finished) = this.unheld.albums_wanted.remove(&group) {
                     finished.detach();
                 }
+
                 match wanted.map(|wanted| wanted.wanted) {
                     Ok(wanted) => {
                         let fetched_by = this.fetched_by(cx);
@@ -178,6 +189,7 @@ impl LibraryModel {
                                 .map(|(song, _)| song.recording.clone())
                                 .collect(),
                         );
+
                         for (song, want) in wanted {
                             let recording = song.recording.clone();
 
@@ -186,21 +198,25 @@ impl LibraryModel {
                                 .downloads
                                 .wanted(&recording, want, fetched_by);
                         }
+
                         if fetched_by == Fetcher::AProvider {
                             this.fetch_what_was_wanted(PollOptions::default(), cx);
                         }
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "an album not held could not be wanted");
                         toast::tell(toast::could_not(words::models::add_the_album(), &error), cx);
                     }
                 }
+
                 this.read(Wanted::Everything, cx);
             });
 
             if landed.is_err() {
                 return;
             }
+
             if let Some(covering) = covering {
                 cover_what_was_wanted(&this, cx, covered_by, covering_with, covering).await;
             }
@@ -239,6 +255,7 @@ impl LibraryModel {
         if !self.unheld.albums_opening.insert(named.clone()) {
             return Task::ready(None);
         }
+
         cx.notify();
 
         let library = Arc::clone(&self.library);
@@ -260,6 +277,7 @@ impl LibraryModel {
                             this.read(Wanted::Everything, cx);
                             Some(landed)
                         }
+
                         Err(error) => {
                             tracing::error!(%error, "an album not held could not be opened");
                             toast::tell(
@@ -295,6 +313,7 @@ impl LibraryModel {
         if !self.unheld.artists_opening.insert(found.mbid.clone()) {
             return Task::ready(None);
         }
+
         cx.notify();
 
         let library = Arc::clone(&self.library);
@@ -315,6 +334,7 @@ impl LibraryModel {
                         this.read(Wanted::Everything, cx);
                         Some(artist)
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "an artist found elsewhere could not be opened");
                         toast::tell(

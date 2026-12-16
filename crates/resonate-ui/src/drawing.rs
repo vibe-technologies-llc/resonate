@@ -43,6 +43,7 @@ impl Drawer {
             let spawned = thread::Builder::new()
                 .name(DRAWING_THREAD.to_owned())
                 .spawn(move || draw_until_dropped(&taken));
+
             if let Err(error) = spawned {
                 tracing::warn!(%error, "a drawing thread could not be started");
             }

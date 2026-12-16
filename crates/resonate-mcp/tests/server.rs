@@ -102,6 +102,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -183,6 +184,7 @@ fn mp3(title: &str, album: &str, isrc: Option<&str>) -> Vec<u8> {
 
     file.extend_from_slice(&synchsafe(frames.len()));
     file.extend_from_slice(&frames);
+
     for _ in 0..MP3_FRAMES {
         file.extend_from_slice(&MP3_HEADER);
         file.resize(file.len() + MP3_FRAME_LENGTH - MP3_HEADER.len(), 0);
@@ -344,6 +346,7 @@ impl Reach for Fake {
                 let standing = standing.borrow();
                 match asked {
                     ZoneAsked::Numbered(zone) => standing.zone == *zone,
+
                     ZoneAsked::Named(name) => {
                         standing.zone_name.to_lowercase() == name.to_lowercase()
                     }
@@ -458,6 +461,7 @@ impl Controlling for Handle {
         let advanced = standing.position + standing.advancing_by;
 
         standing.position = advanced;
+
         if standing.pausing_at.is_some_and(|at| advanced >= at) {
             standing.status = Some(PlaybackStatus::Paused);
         }
@@ -507,7 +511,9 @@ impl Controlling for Handle {
 
             standing.rows.extend(minted);
         }
+
         self.called(Call::Queue(rows.to_vec(), queueing))?;
+
         if fails_after.is_some() {
             return Err(resonate_mpris::Error::ThreadStopped);
         }
@@ -659,18 +665,22 @@ fn disagreement(value: &Value, schema: &Value, at: &str) -> Option<String> {
     if !fits {
         return Some(format!("{at} is {found}, not {named}"));
     }
+
     if let Some(allowed) = schema["enum"].as_array()
         && !allowed.contains(value)
     {
         return Some(format!("{at} is {value}, not one of {allowed:?}"));
     }
+
     if let (Value::Object(fields), Some(properties)) = (value, schema["properties"].as_object()) {
         for required in schema["required"].as_array().into_iter().flatten() {
             let field = required.as_str().expect("a required field's name");
+
             if !fields.contains_key(field) {
                 return Some(format!("{at} lacks {field}"));
             }
         }
+
         for (field, inner) in fields {
             match properties.get(field) {
                 Some(described) => {
@@ -678,10 +688,12 @@ fn disagreement(value: &Value, schema: &Value, at: &str) -> Option<String> {
                         return Some(said);
                     }
                 }
+
                 None => return Some(format!("{at}.{field} is not described")),
             }
         }
     }
+
     if let (Value::Object(fields), Some(counted)) = (value, schema.get("additionalProperties")) {
         for (field, inner) in fields {
             if let Some(said) = disagreement(inner, counted, &format!("{at}.{field}")) {
@@ -689,6 +701,7 @@ fn disagreement(value: &Value, schema: &Value, at: &str) -> Option<String> {
             }
         }
     }
+
     if let (Value::Array(items), Some(each)) = (value, schema.get("items")) {
         for (index, item) in items.iter().enumerate() {
             if let Some(said) = disagreement(item, each, &format!("{at}[{index}]")) {
@@ -949,6 +962,7 @@ fn each_tool_carries_the_hints_the_table_gives_it_and_no_tool_is_left_out_of_it(
     }
 
     assert_eq!(tools.len(), known.len());
+
     for entry in tools {
         let name = entry["name"].as_str().expect("a tool is named");
         let hints = &entry["annotations"];
@@ -983,6 +997,7 @@ fn every_tool_is_listed_with_a_schema_naming_what_it_requires() {
     let tools = listed["tools"].as_array().expect("a list of tools");
 
     assert_eq!(tools.len(), Tool::ALL.len());
+
     for (tool, entry) in Tool::ALL.iter().zip(tools) {
         assert_eq!(entry["name"], tool.name());
         assert_eq!(Tool::named(tool.name()), Some(*tool));
@@ -1000,6 +1015,7 @@ fn every_tool_is_listed_with_a_schema_naming_what_it_requires() {
                 .as_str()
                 .is_some_and(|said| !said.is_empty())
         );
+
         for required in entry["inputSchema"]["required"]
             .as_array()
             .expect("a list of what is required")
@@ -1082,6 +1098,7 @@ fn resources_are_listed_a_page_at_a_time_under_a_cursor_that_must_be_one_handed_
         uris.extend(page.iter().map(|resource| resource["uri"].clone()));
         pages += 1;
         cursor = listed.get("nextCursor").cloned().unwrap_or(Value::Null);
+
         if cursor.is_null() {
             break;
         }
@@ -1352,6 +1369,7 @@ fn every_transport_gesture_reaches_the_player_as_the_call_it_names() {
 
         assert_eq!(done["done"], action);
     }
+
     called(&server, "seek", json!({ "seconds": -12.5 }));
     called(&server, "seek", json!({ "seconds": 30 }));
     called(&server, "set_volume", json!({ "percent": 50 }));
@@ -2441,6 +2459,7 @@ fn a_stop_told_again_while_the_session_is_busy_never_holds_up_the_one_telling_it
 
         std::thread::sleep(Duration::from_millis(5));
     }
+
     telling.join().expect("the telling thread");
     drop(stoppable);
 }
@@ -2452,8 +2471,10 @@ fn once_settled(server: &Server, pass: &str) -> Value {
         if states[pass]["state"] != "running" {
             return states[pass].clone();
         }
+
         std::thread::sleep(Duration::from_millis(10));
     }
+
     panic!("the {pass} never settled");
 }
 
@@ -3570,6 +3591,7 @@ fn a_subscribed_resource_is_told_to_have_changed_while_a_pass_runs() {
             told.push(message);
 
             let methods: Vec<&Value> = told.iter().map(|message| &message["method"]).collect();
+
             if methods.contains(&&json!("notifications/resources/updated"))
                 && methods.contains(&&json!("notifications/resources/list_changed"))
             {
@@ -3764,6 +3786,7 @@ impl Gate {
         let began = Instant::now();
 
         self.reached.store(true, Ordering::Release);
+
         while !self.released.load(Ordering::Acquire) && began.elapsed() < HELD_AT_MOST {
             std::thread::sleep(Duration::from_millis(2));
         }
@@ -4097,6 +4120,7 @@ fn a_scan_run_to_its_end_hands_over_to_a_lookup_where_the_settings_ask_for_one()
     assert_eq!(started["follow_links"], true);
     assert_eq!(started["lookup_after"], true);
     assert_eq!(lookup["state"], "finished", "{lookup}");
+
     for outcome in resonate_library::Outcome::ALL {
         assert!(
             lookup["stats"][outcome.key()].is_u64(),

@@ -24,11 +24,14 @@ impl<'f> Lease<'f> {
             op: LeaseOp::Signal,
             source,
         })?;
+
         match set(file, libc::F_SETLEASE, libc::F_WRLCK) {
             Ok(()) => {}
+
             Err(conflict) if conflict.raw_os_error() == Some(libc::EAGAIN) => {
                 return Err(Error::OpenElsewhere);
             }
+
             Err(source) => {
                 return Err(Error::Fcntl {
                     op: LeaseOp::Take,

@@ -78,6 +78,7 @@ fn person_said(person: &SharedPerson) -> SharedString {
     if person.me {
         return SharedString::new_static(words::sharing::you());
     }
+
     if person.name.is_empty() {
         return SharedString::new_static(words::sharing::a_nameless_person());
     }
@@ -113,6 +114,7 @@ impl RootView {
                     {
                         return;
                     }
+
                     cx.background_executor().timer(SHEET_READ_EVERY).await;
                 }
             })
@@ -132,9 +134,11 @@ impl RootView {
     pub(crate) fn close_sharing(&mut self, cx: &mut Context<Self>) {
         self.social
             .update(cx, |social, _| social.put_the_sharing_away());
+
         if let Some(together) = together_of(cx) {
             together.watch(None);
         }
+
         cx.notify();
     }
 
@@ -163,6 +167,7 @@ impl RootView {
             let mut moved = social.shared_lists != read.lists;
 
             social.shared_lists = read.lists;
+
             if let (Some(sharing), Some((playlist, seen))) = (social.sharing.as_mut(), read.seen)
                 && sharing.playlist == playlist
                 && sharing.seen != seen
@@ -267,6 +272,7 @@ impl RootView {
                     cx,
                 ));
             }
+
             body = body.child(self.link_row(
                 "sharing-copy-follow",
                 words::sharing::follow_link(),
@@ -292,6 +298,7 @@ impl RootView {
             for (at, person) in seen.people.iter().enumerate() {
                 people = people.child(self.person_row(at, person, sharing, seen.may_edit, cx));
             }
+
             body = body.child(people);
         }
 
@@ -515,6 +522,7 @@ impl RootView {
                 sharing.armed = Armed::Nothing;
                 return Some(true);
             }
+
             sharing.armed = wanted;
             Some(false)
         });
@@ -564,6 +572,7 @@ fn run_it(
             } else if let Some(done) = done {
                 this.report(Notice::Done(done.to_owned()), cx);
             }
+
             this.read_the_shares(cx);
             cx.notify();
         });
@@ -612,6 +621,7 @@ mod tests {
     #[test]
     fn being_up_to_date_says_nothing_and_everything_else_says_why() {
         assert_eq!(reach_said(SharedReach::Reached), None);
+
         for reach in [
             SharedReach::Waiting,
             SharedReach::Unreached,

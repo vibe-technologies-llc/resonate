@@ -16,6 +16,7 @@ pub(crate) fn forget() {
 
 pub(crate) fn let_go(window: &mut Window) {
     let held = POINTED_AT.with_borrow_mut(|pointed| !std::mem::take(pointed).is_empty());
+
     if held {
         window.refresh();
     }

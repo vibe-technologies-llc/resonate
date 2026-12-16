@@ -148,10 +148,12 @@ impl Inbox {
             if kind.is_symlink() {
                 continue;
             }
+
             if let Some(stem) = names_audio(&path).then(|| stem_of(&path)).flatten() {
                 files.push(Listed { path, stem });
             }
         }
+
         files.sort_by(|one, other| {
             (Fidelity::of(&one.path), &one.path).cmp(&(Fidelity::of(&other.path), &other.path))
         });
@@ -192,10 +194,12 @@ impl Inbox {
     fn settled(&self, file: PathBuf) -> Result<Option<PathBuf>> {
         let metadata = match fs::symlink_metadata(&file) {
             Ok(metadata) => metadata,
+
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 self.sighted.lock().remove(&file);
                 return Ok(None);
             }
+
             Err(error) => return Err(self.refused(error)),
         };
 
@@ -321,6 +325,7 @@ mod tests {
         let written = fs::metadata(folder)
             .and_then(|metadata| metadata.modified())
             .expect("a folder's modification time");
+
         while SystemTime::now()
             .duration_since(written)
             .map_or(true, |since| since <= A_TICK_OF_THE_FILE_CLOCK)

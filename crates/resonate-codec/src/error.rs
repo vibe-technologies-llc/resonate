@@ -386,12 +386,15 @@ impl Error {
         match source {
             errors::Error::IoError(source) => Self::Io { location, source },
             errors::Error::SeekError(SeekErrorKind::Unseekable) => Self::NotSeekable { location },
+
             errors::Error::SeekError(SeekErrorKind::ForwardOnly) => {
                 Self::SeekBackwardUnsupported { location }
             }
+
             errors::Error::SeekError(SeekErrorKind::InvalidTrack) => {
                 Self::SeekInvalidTrack { location }
             }
+
             errors::Error::ResetRequired => Self::ResetRequired { location },
             source => Self::Symphonia {
                 op,
@@ -449,6 +452,7 @@ mod tests {
                 assert_eq!(named, location);
                 assert_eq!(source.kind(), io::ErrorKind::NotFound);
             }
+
             other => panic!("expected Io, got {other:?}"),
         }
     }

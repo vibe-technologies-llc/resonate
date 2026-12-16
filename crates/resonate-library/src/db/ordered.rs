@@ -233,6 +233,7 @@ fn tuned(tuning: Tuning, reading: Direction) -> Option<String> {
             KeyStep::Unheard.rank(),
         ));
     }
+
     if let Some(bpm) = tuning.bpm {
         let apart: Vec<String> = tempo_centres(bpm)
             .iter()

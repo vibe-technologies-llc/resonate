@@ -145,6 +145,7 @@ const DISC_TITLES: [[&str; 2]; 2] = [
 fn write_orbits_as_two_discs(tree: &Tree) {
     for (index, titles) in DISC_TITLES.into_iter().enumerate() {
         let disc = index + 1;
+
         for (index, title) in titles.into_iter().enumerate() {
             let number = index as u32 + 1;
             let track = orbits_track(title, number)
@@ -1199,8 +1200,10 @@ fn an_album_wider_than_every_pressing_of_its_group_lands_the_widest_one() -> Res
 
     for preview in [&landed, &landed_again] {
         assert!(!preview.retagging.writes.is_empty());
+
         for write in &preview.retagging.writes {
             let fields = fields_of(write);
+
             for withheld in [TagField::TrackTotal, TagField::MusicBrainzAlbumId] {
                 assert!(
                     !fields.contains(&withheld),
@@ -1261,6 +1264,7 @@ fn an_album_every_pressing_of_its_group_counts_alike_is_written_the_totals_but_n
 
     for preview in [&landed, &landed_again] {
         assert!(!preview.retagging.writes.is_empty());
+
         for write in &preview.retagging.writes {
             let fields = fields_of(write);
 
@@ -1270,6 +1274,7 @@ fn an_album_every_pressing_of_its_group_counts_alike_is_written_the_totals_but_n
                     "the count every pressing agrees on was withheld: {fields:?}"
                 );
             }
+
             for withheld in [
                 TagField::MusicBrainzAlbumId,
                 TagField::CatalogNumber,
@@ -1312,6 +1317,7 @@ fn an_album_the_pressings_of_its_group_count_apart_is_written_no_totals() -> Res
 
     for write in &preview.retagging.writes {
         let fields = fields_of(write);
+
         for withheld in [TagField::TrackTotal, TagField::DiscTotal] {
             assert!(
                 !fields.contains(&withheld),

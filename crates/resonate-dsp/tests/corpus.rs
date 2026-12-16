@@ -144,6 +144,7 @@ fn timeline(walls: &[(f64, Option<f64>)], cut: Option<f64>) -> Timeline {
                 _ => read.moves_away += 1,
             }
         }
+
         if at < SETTLING_SECONDS {
             continue;
         }
@@ -267,12 +268,14 @@ fn declared_by_ffprobe(path: &Path) -> (Vec<String>, Option<u32>) {
 fn declared_lowpass(path: &Path, tuning: Tuning, rate: u32) -> Option<Frequency> {
     let encoder = match tuning {
         Tuning::Mp3 => Encoder::of_a_lame_tag(lame_lowpass(path)?),
+
         Tuning::Aac => {
             let (names, bitrate) = declared_by_ffprobe(path);
             names
                 .iter()
                 .find_map(|name| Encoder::of_an_mp4(name, bitrate?))
         }
+
         Tuning::Vorbis => {
             let (names, bitrate) = declared_by_ffprobe(path);
             Encoder::of_vorbis(names.iter().map(String::as_str), bitrate?)
@@ -437,11 +440,14 @@ fn long_term(samples: &[f64]) -> Vec<f64> {
                 .collect();
 
             fft.process(&mut spectrum);
+
             for (sum, bin) in summed.iter_mut().zip(&spectrum) {
                 *sum += bin.norm_sqr();
             }
+
             windows += 1;
         }
+
         at += LONG_WINDOW / 2;
     }
     summed
@@ -581,6 +587,7 @@ fn holes(original: &[f64], encoded: &[f64], restored: &[f64], rate: f64, below_h
     if bands.is_empty() {
         return holes;
     }
+
     for channel in 0..2 {
         let taken = cells(original, channel, rate, &bands);
         let heard = cells(encoded, channel, rate, &bands);
@@ -736,6 +743,7 @@ fn read_all(entries: &[Entry]) -> (Vec<(Entry, Reading)>, Vec<Lossless>) {
                             tunings.push(entry.tuning);
                         }
                     }
+
                     for tuning in tunings {
                         let reading = lossless(tuning, first.rate, &original);
 
@@ -779,6 +787,7 @@ fn median(values: &mut [f64]) -> Option<f64> {
     if values.is_empty() {
         return None;
     }
+
     values.sort_by(f64::total_cmp);
     Some(values[values.len() / 2])
 }
@@ -794,21 +803,27 @@ fn summarised(readings: &[(Entry, Reading)]) -> BTreeMap<String, Summary> {
         summary.cut += usize::from(walls.cut.is_some());
         summary.found_where_cut += usize::from(walls.cut.is_some() && walls.found.is_some());
         summary.found_where_kept += usize::from(walls.cut.is_none() && walls.found.is_some());
+
         if let (Some(cut), Some(found)) = (walls.cut, walls.found) {
             summary.wall_errors.push(found - cut);
         }
+
         summary.declared.extend(walls.declared);
+
         if let (Some(declared), Some(found)) = (walls.declared, walls.found) {
             summary.against_the_declared.push(found - declared);
         }
+
         summary.first_found_at.extend(walls.timeline.first_found_at);
         summary.moves_toward += walls.timeline.moves_toward;
         summary.moves_away += walls.timeline.moves_away;
         summary.seconds_under += walls.timeline.seconds_under;
         summary.seconds_over += walls.timeline.seconds_over;
+
         if walls.cut.is_some() {
             summary.seconds_cut += walls.timeline.seconds;
         }
+
         summary
             .extended_against_the_original
             .extend(walls.extended_against_the_original_db);
@@ -834,6 +849,7 @@ fn table(summaries: &mut BTreeMap<String, Summary>) {
     eprintln!(
         "encoding\tencodes\tcut\tfound where cut\tfound where kept\twall error Hz\tworst Hz\tdeclared Hz\twall against the declared Hz\tfirst found s\tmoves toward\tmoves away\tunder the cut %\tover the cut %\textension against the original dB\tadded where kept dB\tholes a minute\tholes filled %\tfills a minute\tfills where kept %\tloud where kept %\tnearer the original dB a minute"
     );
+
     for (encoding, summary) in summaries.iter_mut() {
         let worst = summary
             .wall_errors
@@ -899,6 +915,7 @@ fn lossless_table(originals: &[Lossless]) -> Vec<LosslessShares> {
             for reading in &read {
                 holes.add(reading.holes);
             }
+
             if read.is_empty() {
                 return None;
             }
@@ -1000,6 +1017,7 @@ fn real_music_is_restored_where_its_encoder_cut_and_nowhere_else() {
             "{encoding} was extended {extension:.1} dB over its originals"
         );
     }
+
     for LosslessShares {
         tuning,
         walls,

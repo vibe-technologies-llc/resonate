@@ -211,6 +211,7 @@ impl PartyRefusal {
     const fn of_a_copy_that_would_not_read(self) -> bool {
         match self {
             Self::Unreadable | Self::ServiceRefused | Self::BrokenOff | Self::TooLarge => true,
+
             Self::NotInTheRoom | Self::NotQueued | Self::Busy | Self::Arriving | Self::Unknown => {
                 false
             }
@@ -276,6 +277,7 @@ fn written_cut(writer: &mut Writer, cut: PartyCut) {
     writer.number(cut.file);
     writer.number(cut.span.start().0);
     writer.flag(cut.span.frames().is_some());
+
     if let Some(frames) = cut.span.frames() {
         writer.number(frames.0);
     }
@@ -319,10 +321,12 @@ impl RangeAnswer {
                 writer.text(extension.as_deref().unwrap_or_default());
                 writer.number(*offset);
                 writer.number(u64::from(*length));
+
                 if let Some(cut) = cut {
                     written_cut(&mut writer, *cut);
                 }
             }
+
             Self::Refused(refusal) => {
                 writer.byte(ANSWER_REFUSED);
                 writer.byte(refusal.tag());
@@ -354,6 +358,7 @@ impl RangeAnswer {
                     cut,
                 }
             }
+
             ANSWER_REFUSED => Self::Refused(PartyRefusal::from_tag(reader.byte()?)),
             tag => return Err(Error::Malformed(Malformed::Tag { tag })),
         };
@@ -368,6 +373,7 @@ pub(crate) fn read_a_range(bytes: &[u8]) {
     if let Ok(asked) = RangeAsked::decoded(bytes) {
         assert_eq!(RangeAsked::decoded(&asked.encoded()).ok(), Some(asked));
     }
+
     if let Ok(answer) = RangeAnswer::decoded(bytes) {
         assert_eq!(RangeAnswer::decoded(&answer.encoded()).ok(), Some(answer));
     }
@@ -560,6 +566,7 @@ fn read_range(song: &dyn PartyServed, offset: u64, asked: u32) -> io::Result<Ran
 
         filled += read;
     }
+
     bytes.truncate(filled);
 
     Ok(RangeRead {
@@ -588,6 +595,7 @@ async fn serve_a_range(
 
     let ready = match served.refusal_of(&asked) {
         Ok(ready) => ready,
+
         Err(refusal) => {
             answered(&mut send, &RangeAnswer::Refused(refusal)).await?;
 
@@ -606,13 +614,16 @@ async fn serve_a_range(
 
     let read = match read {
         Ok(read) => read,
+
         Err(error) => {
             let refusal = PartyRefusal::of(&error);
 
             tracing::debug!(%error, ?refusal, "a party's song could not be read to serve it");
+
             if refusal.of_a_copy_that_would_not_read() {
                 served.would_not_read(row);
             }
+
             answered(&mut send, &RangeAnswer::Refused(refusal)).await?;
 
             let _ = send.finish();
@@ -832,9 +843,11 @@ impl Song {
                 held.blocks.insert(index, Arc::from(block));
             }
         }
+
         if self.in_part() {
             self.let_go_of_the_farthest(&mut held);
         }
+
         drop(held);
         self.arrived.notify_all();
     }
@@ -1041,6 +1054,7 @@ impl Streaming {
         };
         let public = match asked.await {
             Ok(public) => Some(public),
+
             Err(error) => {
                 tracing::debug!(%error, %stun, "a party seat could not learn its public address");
                 None
@@ -1123,6 +1137,7 @@ impl Streaming {
         if let Some(host) = host {
             self.handed_on_from(host);
         }
+
         *self.vouching_here_since.lock() = Some(Instant::now());
         self.learning.notify_all();
         self.wake.notify_one();
@@ -1137,8 +1152,10 @@ impl Streaming {
             if let Some(peer) = self.peer() {
                 peer.reflector.relay().open_toward(host.member);
             }
+
             self.handed_on_from(host);
         }
+
         self.brokered_in_vain.store(false, Ordering::Release);
         self.learning.notify_all();
         self.wake.notify_one();
@@ -1207,6 +1224,7 @@ impl Streaming {
                 serving_here.push((guest.member, guest.serving.ticket.clone()));
             }
         }
+
         if !serving_here.is_empty() {
             *self.vouching_here_since.lock() = Some(Instant::now());
         }
@@ -1245,6 +1263,7 @@ impl Streaming {
 
             relay.attach(out);
             self.relayed_here.store(true, Ordering::Release);
+
             if !self.is_hosting() {
                 for member in self.served.members() {
                     relay.open_toward(member);
@@ -1255,6 +1274,7 @@ impl Streaming {
 
     pub(crate) fn relay_detached(&self) {
         self.relayed_here.store(false, Ordering::Release);
+
         if let Some(peer) = self.peer() {
             peer.reflector.relay().detach();
         }
@@ -1293,6 +1313,7 @@ impl Streaming {
 
     pub(crate) fn vouch(&self, member: DeviceId, ticket: Token) {
         self.served.vouch(member, ticket);
+
         if let Some(peer) = self.peer() {
             peer.reflector.relay().open_toward(member);
         }
@@ -1338,9 +1359,11 @@ impl Streaming {
         let mut served_by = self.served_by.lock();
 
         served_by.retain(|(told, _)| *told != row);
+
         if served_by.len() >= SERVED_BY_KEPT_AT_MOST {
             served_by.pop_front();
         }
+
         served_by.push_back((row, by));
         drop(served_by);
 
@@ -1357,6 +1380,7 @@ impl Streaming {
         self.served_by
             .lock()
             .retain(|(_, by)| by.as_ref().is_none_or(|by| by.member != member));
+
         if self.fetched_from.lock().remove(&member) {
             self.songs.lock().retain(|song| {
                 let from_them = song.served_by_the_guest(member);
@@ -1416,6 +1440,7 @@ impl Streaming {
             .collect();
 
         self.served.keep_only(members);
+
         for member in gone {
             self.forget_member(member);
         }
@@ -1439,11 +1464,13 @@ impl Streaming {
         if let Some(route) = server_route(server).await {
             candidates.extend(routed_candidates(route, port));
         }
+
         candidates.extend(
             addresses_here()
                 .into_iter()
                 .map(|address| SocketAddr::new(address, port)),
         );
+
         if local.is_ipv6() {
             candidates.extend(
                 global_addresses_here()
@@ -1459,6 +1486,7 @@ impl Streaming {
                 once.push(candidate);
             }
         }
+
         once.truncate(CANDIDATES_TOLD_AT_MOST);
         once
     }
@@ -1521,9 +1549,11 @@ impl Streaming {
         if self.hosting.load(Ordering::Acquire) {
             return None;
         }
+
         if let Some((song, span)) = self.song(row) {
             return Some(self.handed(song, row, span));
         }
+
         if self.is_over() {
             return None;
         }
@@ -1557,10 +1587,12 @@ impl Streaming {
 
         let (header, from_a_guest) = match answered.recv_timeout(HEADER_ANSWERED_WITHIN) {
             Ok(Ok(header)) => header,
+
             Ok(Err(error)) => {
                 tracing::debug!(%error, row, "no seat of the party streamed a song");
                 return None;
             }
+
             Err(_) => return None,
         };
 
@@ -1588,6 +1620,7 @@ impl Streaming {
 
                 Ok((self.header_of(&guest, row).await?, Some(guest)))
             }
+
             header => header.map(|header| (header, None)),
         }
     }
@@ -1606,6 +1639,7 @@ impl Streaming {
         }
 
         self.served_by.lock().retain(|(told, _)| *told != row);
+
         if self.asked.send(Asked::WhoServes(row)).is_err() {
             return None;
         }
@@ -1621,6 +1655,7 @@ impl Streaming {
             if let Some(by) = self.told_for(row) {
                 return by;
             }
+
             if timeout_at(deadline, told).await.is_err() {
                 self.brokered_in_vain.store(true, Ordering::Release);
                 return None;
@@ -1645,6 +1680,7 @@ impl Streaming {
         {
             return Some(song);
         }
+
         if let Some(cut) = header.cut
             && let Some(song) = songs.iter().find(|song| {
                 song.file == Some(cut.file)
@@ -1657,6 +1693,7 @@ impl Streaming {
             song.held.lock().rows.push((row, span));
             return Some(Arc::clone(song));
         }
+
         if songs.len() >= SONGS_STREAMED_AT_MOST {
             return None;
         }
@@ -1704,6 +1741,7 @@ impl Streaming {
             let kept = !held.rows.is_empty();
 
             drop(held);
+
             if !kept {
                 song.give_up();
             }
@@ -1723,6 +1761,7 @@ impl Streaming {
         for song in self.songs.lock().drain(..) {
             song.give_up();
         }
+
         self.end();
     }
 
@@ -1759,6 +1798,7 @@ impl Streaming {
         if direct {
             reached = self.dialled_directly(&peer, learnt).await;
         }
+
         if reached.is_err()
             && learnt.serving.relayed
             && self.is_relayed_here()
@@ -1890,18 +1930,22 @@ impl Streaming {
                         cut,
                     });
                 }
+
                 Ok((RangeAnswer::Refused(refusal), _))
                     if asked_again(refusal, learnt)
                         && tokio::time::Instant::now() + FETCH_TRIED_AGAIN_AFTER < asked_until =>
                 {
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
+
                 Ok((RangeAnswer::Refused(refusal), _)) => {
                     if refusal == PartyRefusal::NotInTheRoom && !learnt.a_guest {
                         self.forget_the_serving();
                     }
+
                     return Err(Error::PartyRefused(refusal));
                 }
+
                 Err(error) => {
                     self.forget_the_connection(learnt.member).await;
                     return Err(error);
@@ -1977,7 +2021,9 @@ impl Streaming {
                 Ok((RangeAnswer::Sending { offset: at, .. }, bytes)) if at == offset => {
                     song.hold(offset, &bytes);
                 }
+
                 Ok((RangeAnswer::Sending { .. }, _)) => song.give_up(),
+
                 Ok((RangeAnswer::Refused(PartyRefusal::NotInTheRoom), _)) if !learnt.a_guest => {
                     self.forget_the_serving();
 
@@ -1985,15 +2031,19 @@ impl Streaming {
 
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
+
                 Ok((RangeAnswer::Refused(PartyRefusal::Busy | PartyRefusal::Arriving), _)) => {
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
+
                 Ok((RangeAnswer::Refused(PartyRefusal::NotInTheRoom), _))
                     if learnt.a_guest && self.vouching_here() =>
                 {
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
+
                 Ok((RangeAnswer::Refused(_), _)) => song.give_up(),
+
                 Err(error) => {
                     tracing::debug!(%error, "a range of a party's song did not arrive");
                     self.forget_the_connection(learnt.member).await;
@@ -2004,6 +2054,7 @@ impl Streaming {
                     }
                 }
             }
+
             self.let_go_of_a_host_handed_from_once_nothing_arrives(&song);
         }
     }
@@ -2050,6 +2101,7 @@ fn dial_each(
         if dialled.contains(candidate) {
             continue;
         }
+
         dialled.push(*candidate);
 
         match endpoint.connect_with(config.clone(), *candidate, PEER_NAME) {
@@ -2057,6 +2109,7 @@ fn dial_each(
                 attempts.spawn(connecting);
                 any = true;
             }
+
             Err(error) => {
                 tracing::debug!(%error, %candidate, "a party's seat could not be dialled there");
             }
@@ -2267,18 +2320,22 @@ impl Read for StreamedReader {
         if self.song.moves_the_reader(&held, self.at) {
             held.cursor = self.at;
         }
+
         held.read_at = Some(Instant::now());
 
         let (block, within) = loop {
             if let Some(found) = Song::block_of(&held, self.at) {
                 break found;
             }
+
             if held.given_up {
                 held.waited = false;
                 return Err(io::Error::from(io::ErrorKind::NotConnected));
             }
+
             held.waited = true;
             self.streaming.wake.notify_one();
+
             if self
                 .song
                 .arrived
@@ -2685,6 +2742,7 @@ mod tests {
 
         song.hold(0, &blocks(0, 4));
         song.hold(BLOCK_BYTES * 96, &blocks(96, 100));
+
         for from in [40, 50, 60] {
             song.held.lock().cursor = BLOCK_BYTES * from;
             loop {

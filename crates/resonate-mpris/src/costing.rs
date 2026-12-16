@@ -24,6 +24,7 @@ pub fn watch_the_meter(metering: Metering) -> Result<()> {
                     thread::park();
                 }
             }
+
             Err(error) => {
                 let _ = settled.send(Err(error));
             }
@@ -54,6 +55,7 @@ fn following(metering: &Metering) -> Result<i64> {
 fn report(metering: &Metering) {
     match read() {
         Ok(meter) => metering.report(meter),
+
         Err(error) => {
             tracing::debug!(%error, "Windows did not say whether the connection is metered, so it is taken as not");
             metering.report(Meter::Unknown);

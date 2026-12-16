@@ -116,6 +116,7 @@ impl Stop {
         self.asked.store(true, Ordering::Release);
         match self.sender.try_send(Heard::Stop) {
             Ok(()) | Err(TrySendError::Full(_)) => {}
+
             Err(TrySendError::Disconnected(_)) => {
                 tracing::debug!("the session had already ended when it was told to stop");
             }
@@ -249,6 +250,7 @@ impl Server {
             line.clear();
 
             let read = next_line(&mut input, &mut line);
+
             if self.took(read, &line, &mut output)? == Flow::Ended {
                 return Ok(());
             }
@@ -288,12 +290,15 @@ impl Server {
             }
             match told {
                 Heard::Stop => break,
+
                 Heard::Tick => {
                     self.passes.carry_on(&self.library);
+
                     for notification in self.changed() {
                         written_out(&mut output, &notification)?;
                     }
                 }
+
                 Heard::Read(read, line) => {
                     if self.took(read, &line, &mut output)? == Flow::Ended {
                         return Ok(());
@@ -301,6 +306,7 @@ impl Server {
                 }
             }
         }
+
         self.passes.drain();
         Ok(())
     }
@@ -315,6 +321,7 @@ impl Server {
                 self.passes.drain();
                 return Ok(Flow::Ended);
             }
+
             Line::TooLong => Some(refused(
                 Value::Null,
                 &Unanswered::Refused(Refusal::TooLong {
@@ -336,6 +343,7 @@ impl Server {
 
         for (uri, last) in self.subscribed.borrow_mut().iter_mut() {
             let now = self.reading(uri);
+
             if now != *last {
                 *last = now;
                 notifications.push(notification(RESOURCE_UPDATED, json!({ "uri": uri })));
@@ -346,6 +354,7 @@ impl Server {
 
         if let Some(last) = listed.as_mut() {
             let revision = self.library.catalog_revision();
+
             if revision != last.revision {
                 match resources::fingerprint(&self.library) {
                     Ok(fingerprint) => {
@@ -355,10 +364,12 @@ impl Server {
                             revision,
                             fingerprint,
                         };
+
                         if moved {
                             notifications.push(notification(RESOURCE_LIST_CHANGED, json!({})));
                         }
                     }
+
                     Err(error) => {
                         tracing::debug!(%error, "the resources could not be listed again");
                     }
@@ -398,6 +409,7 @@ impl Server {
             Some(Resource::Playlist(name)) => {
                 matches!(self.library.playlist_named(name.as_str()), Ok(Some(_)))
             }
+
             Some(_) => true,
             None => false,
         };
@@ -462,11 +474,14 @@ impl Server {
                 let asked: Initialising = parameters(method, params)?;
                 Ok(initialised(&asked.protocol_version, self.pushing.get()))
             }
+
             PING => Ok(json!({})),
+
             TOOLS_LIST => {
                 let from = starting_at(method, params)?;
                 Ok(page_of("tools", Tool::ALL.map(Tool::listed).into(), from))
             }
+
             TOOLS_CALL => {
                 let asked: Calling = parameters(method, params)?;
                 let tool = Tool::named(&asked.name)
@@ -479,6 +494,7 @@ impl Server {
                 let outcome = tool.run(arguments, &self.library, &*self.players, &self.passes)?;
                 Ok(called(tool, outcome))
             }
+
             RESOURCES_LIST => {
                 let from = starting_at(method, params)?;
                 let page = resources::page_from(&self.library, from)?;
@@ -488,10 +504,12 @@ impl Server {
                 let listed = page.resources.iter().map(Resource::listed).collect();
                 Ok(with_next("resources", listed, page.next))
             }
+
             RESOURCE_TEMPLATES_LIST => {
                 let from = starting_at(method, params)?;
                 Ok(page_of("resourceTemplates", Resource::templates(), from))
             }
+
             RESOURCES_READ => {
                 let asked: Reading = parameters(method, params)?;
                 let resource = Resource::at(&asked.uri).ok_or_else(|| {
@@ -504,10 +522,12 @@ impl Server {
                             Refusal::UnknownResource(ResourceUri::new(asked.uri.as_str())).into(),
                         );
                     }
+
                     read => read?,
                 };
                 Ok(Resource::contents(&asked.uri, &read))
             }
+
             RESOURCES_SUBSCRIBE => {
                 let uri = self.subscription(method, params)?;
                 let now = self.reading(&uri);
@@ -515,12 +535,14 @@ impl Server {
                 self.subscribed.borrow_mut().insert(uri, now);
                 Ok(json!({}))
             }
+
             RESOURCES_UNSUBSCRIBE => {
                 let asked = self.pushed(method, params)?;
 
                 self.subscribed.borrow_mut().remove(&asked.uri);
                 Ok(json!({}))
             }
+
             PROMPTS_LIST => {
                 let from = starting_at(method, params)?;
                 Ok(page_of(
@@ -529,6 +551,7 @@ impl Server {
                     from,
                 ))
             }
+
             PROMPTS_GET => {
                 let asked: Getting = parameters(method, params)?;
                 let prompt = Prompt::named(&asked.name)
@@ -539,10 +562,12 @@ impl Server {
                 };
                 Ok(prompt.get(arguments, &self.library, &*self.players, &self.passes)??)
             }
+
             COMPLETION_COMPLETE => {
                 let asked: Completing = parameters(method, params)?;
                 Ok(asked.complete(&self.library)??)
             }
+
             other => Err(Refusal::UnknownMethod(MethodName::new(other)).into()),
         }
     }
@@ -551,6 +576,7 @@ impl Server {
 fn tick_into(sender: &SyncSender<Heard>) {
     loop {
         thread::sleep(LOOKED_OVER_EVERY);
+
         if sender.send(Heard::Tick).is_err() {
             return;
         }
@@ -576,6 +602,7 @@ fn read_into(mut input: impl BufRead, sender: &SyncSender<Heard>) {
 
         let read = next_line(&mut input, &mut line);
         let last = !matches!(read, Ok(Line::Held | Line::TooLong));
+
         if sender.send(Heard::Read(read, line)).is_err() || last {
             return;
         }
@@ -595,9 +622,11 @@ pub(crate) fn read_every_line(bytes: &[u8]) {
                 Ok(Value::Array(batch)) => batch.into_iter().for_each(|message| {
                     let _ = read(message);
                 }),
+
                 Ok(message) => {
                     let _ = read(message);
                 }
+
                 Err(_) => {}
             },
         }
@@ -613,9 +642,11 @@ fn next_line(input: &mut impl BufRead, line: &mut Vec<u8>) -> io::Result<Line> {
     if read == 0 {
         return Ok(Line::Ended);
     }
+
     if line.len() <= LONGEST_MESSAGE || line.ends_with(b"\n") {
         return Ok(Line::Held);
     }
+
     past_the_rest_of_the_line(input)?;
     Ok(Line::TooLong)
 }
@@ -635,6 +666,7 @@ fn past_the_rest_of_the_line(input: &mut impl BufRead) -> io::Result<()> {
         };
 
         input.consume(used);
+
         if ended {
             return Ok(());
         }
@@ -653,6 +685,7 @@ fn read(message: Value) -> std::result::Result<Message, (Value, Refusal)> {
 
     match (id, envelope.remove("method")) {
         (None, Some(Value::String(_))) => Ok(Message::Notification),
+
         (Some(id @ (Value::String(_) | Value::Number(_))), Some(Value::String(method))) => {
             Ok(Message::Request {
                 id,
@@ -662,9 +695,11 @@ fn read(message: Value) -> std::result::Result<Message, (Value, Refusal)> {
                     .unwrap_or_else(|| Value::Object(Map::new())),
             })
         }
+
         (Some(_), None) if envelope.contains_key("result") || envelope.contains_key("error") => {
             Ok(Message::Answer)
         }
+
         (id, _) => Err((answerable(id), Refusal::NotARequest)),
     }
 }
@@ -707,6 +742,7 @@ fn with_next(key: &str, items: Vec<Value>, next: Option<usize>) -> Value {
     let mut listed = Map::new();
 
     listed.insert(key.to_owned(), Value::Array(items));
+
     if let Some(next) = next {
         listed.insert("nextCursor".to_owned(), Value::String(next.to_string()));
     }
@@ -757,6 +793,7 @@ fn called(tool: Tool, outcome: Result<Value>) -> Value {
             "structuredContent": answer,
             "isError": false,
         }),
+
         Err(error) => {
             tracing::debug!(%tool, %error, "a tool ran and failed");
             json!({

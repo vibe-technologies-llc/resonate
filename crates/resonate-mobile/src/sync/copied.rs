@@ -99,6 +99,7 @@ impl Copied {
         if path.is_file() {
             match Mirror::open(&path) {
                 Ok(mirror) => mirrored.hold(Some(Arc::new(mirror))),
+
                 Err(error) => {
                     tracing::warn!(%error, "the copy of MusicBrainz kept here could not be opened")
                 }
@@ -128,15 +129,18 @@ impl Copied {
         let mut looking = self.looking.lock();
 
         self.keeping.store(on, Ordering::Release);
+
         if !self.keeps() {
             *self.standing.lock() = MusicbrainzCopyStanding::Off;
             self.woken.notify_all();
             return;
         }
+
         if *looking {
             self.woken.notify_all();
             return;
         }
+
         *looking = true;
         drop(looking);
 
@@ -148,12 +152,14 @@ impl Copied {
                     copied.follow(&reaching);
 
                     let mut looking = copied.looking.lock();
+
                     if !copied.keeps() || reaching.running.strong_count() == 0 {
                         *looking = false;
                         return;
                     }
                 }
             });
+
         if let Err(error) = spawned {
             tracing::warn!(%error, "the copy of MusicBrainz could not begin to be kept");
             *self.looking.lock() = false;
@@ -167,6 +173,7 @@ impl Copied {
         match std::fs::remove_file(self.folder.join(REMOVED_BY_THE_LISTENER)) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+
             Err(error) => {
                 tracing::warn!(%error, "the removal of MusicBrainz's copy could not be forgotten");
             }
@@ -213,6 +220,7 @@ impl Copied {
         self.removed.store(true, Ordering::Release);
         *self.standing.lock() = MusicbrainzCopyStanding::Off;
         self.receiving.lock().call_off();
+
         {
             let _looking = self.looking.lock();
 
@@ -225,7 +233,9 @@ impl Copied {
         if !self.settled_by(Instant::now() + A_RECEIVE_CALLED_OFF_SETTLES_WITHIN) {
             tracing::warn!("a receive of MusicBrainz's copy called off had not settled");
         }
+
         self.mirrored.hold(None);
+
         for staged in [
             COPY_RECEIVED,
             COPY_NOTED,
@@ -235,11 +245,13 @@ impl Copied {
             match std::fs::remove_file(self.folder.join(staged)) {
                 Ok(()) => {}
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+
                 Err(error) => {
                     tracing::warn!(%error, "a part of MusicBrainz's copy received could not be removed");
                 }
             }
         }
+
         removed_copy(&self.folder).map_err(|source| Error::MusicbrainzCopyNotRemoved {
             source: Box::new(source),
         })?;
@@ -252,6 +264,7 @@ impl Copied {
 
     fn rest(&self, for_as_long: Duration) {
         let mut looking = self.looking.lock();
+
         if self.keeps() {
             let _ = self.woken.wait_for(&mut looking, for_as_long);
         }
@@ -273,6 +286,7 @@ impl Copied {
         let mut amendments = AmendmentTimer::default();
         let mut unheld_streak = 0_u32;
         let mut last_devices: Vec<DeviceId> = Vec::new();
+
         while self.keeps() {
             let Some(running) = reaching.running.upgrade() else {
                 return;
@@ -304,7 +318,9 @@ impl Copied {
             if devices.iter().any(|device| !last_devices.contains(device)) {
                 unheld_streak = 0;
             }
+
             last_devices.clone_from(&devices);
+
             if devices.is_empty() {
                 self.stand(self.held_or(MusicbrainzCopyStanding::NoDeviceHoldsOne));
 
@@ -319,12 +335,15 @@ impl Copied {
             match self.looked_for(reaching, &devices, due_for_amendments) {
                 Looked::Current { amendments_asked } => {
                     unheld_streak = 0;
+
                     if amendments_asked {
                         amendments.asked(Instant::now());
                     }
+
                     self.stand(MusicbrainzCopyStanding::Held);
                     self.rest(amendments.remaining(Instant::now()));
                 }
+
                 Looked::Unheld => {
                     self.stand(self.held_or(MusicbrainzCopyStanding::NoDeviceHoldsOne));
 
@@ -333,11 +352,13 @@ impl Copied {
                     unheld_streak = unheld_streak.saturating_add(1);
                     self.rest(wait);
                 }
+
                 Looked::NoRoom => {
                     unheld_streak = 0;
                     self.stand(self.held_or(MusicbrainzCopyStanding::NoRoom));
                     self.rest(LOOKED_AT_AGAIN_AFTER);
                 }
+
                 Looked::Stopped => {}
             }
         }
@@ -388,6 +409,7 @@ impl Copied {
             if held.is_none() && !self.has_room() {
                 return Looked::NoRoom;
             }
+
             self.stand(MusicbrainzCopyStanding::Looking);
 
             let fetched = self.asked(reaching, *device, ExportPart::Copy, held);
@@ -399,6 +421,7 @@ impl Copied {
                     if self.was_removed() {
                         return Looked::Stopped;
                     }
+
                     if let Err(error) = received_copy(&self.folder, &staged) {
                         tracing::warn!(%error, "the copy of MusicBrainz received could not be kept");
 
@@ -406,6 +429,7 @@ impl Copied {
 
                         continue;
                     }
+
                     self.reopened();
                     drop(settling);
                     self.amended_from(reaching, *device);
@@ -413,14 +437,17 @@ impl Copied {
                         amendments_asked: true,
                     };
                 }
+
                 Some(ExportFetched::AlreadyHeld) => {
                     if amendments {
                         self.amended_from(reaching, *device);
                     }
+
                     return Looked::Current {
                         amendments_asked: amendments,
                     };
                 }
+
                 Some(ExportFetched::Declined(ExportDeclined::NoRoom { .. })) => no_room = true,
                 Some(
                     ExportFetched::Declined(ExportDeclined::NotNewer)
@@ -457,6 +484,7 @@ impl Copied {
         }
         match received_amendments(&self.folder, &staged) {
             Ok(()) => self.reopened(),
+
             Err(error) => {
                 tracing::warn!(%error, "the changes MusicBrainz's copy follows could not be kept");
 
@@ -506,6 +534,7 @@ impl Copied {
         }
 
         drop(running);
+
         if part == ExportPart::Copy {
             self.stand(MusicbrainzCopyStanding::Receiving);
         }
@@ -531,6 +560,7 @@ impl Copied {
         move |offered, remaining| {
             let newer = held.as_ref().is_none_or(|held| match part {
                 ExportPart::Copy => exported_after(&offered.dump, &held.dump),
+
                 ExportPart::Amendments => {
                     offered.dump != held.dump || offered.sequence > held.sequence
                 }
@@ -552,6 +582,7 @@ impl Copied {
     fn reopened(&self) {
         match Mirror::open(&mirror_in(&self.folder)) {
             Ok(mirror) => self.mirrored.hold(Some(Arc::new(mirror))),
+
             Err(error) => {
                 tracing::warn!(%error, "the copy of MusicBrainz received could not be opened");
             }
@@ -710,6 +741,7 @@ mod tests {
             if gate.as_ref().is_some_and(|waiting| waiting.recv().is_err()) {
                 *gate = None;
             }
+
             drop(gate);
             self.inner.read(buffer)
         }
@@ -836,6 +868,7 @@ mod tests {
             fs::write(mirror_in(&kept_here), held).expect("the phone's copy");
             player.syncing.copied.reopened();
         }
+
         player.syncing.copied.measures_room_by(phone.room_of);
         player
             .sync_start(SyncConfig {
@@ -855,6 +888,7 @@ mod tests {
                 takes_deletions: true,
             })
             .expect("sync started");
+
         if !phone.keeps {
             player.syncing.copied.keeping.store(true, Ordering::Release);
         }

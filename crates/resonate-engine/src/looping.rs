@@ -76,6 +76,7 @@ impl Loop {
 
         match edit {
             LoopEdit::Clear => Ok(None),
+
             LoopEdit::StartAt(at) => {
                 let a = length.held(at);
                 let b = held
@@ -83,6 +84,7 @@ impl Loop {
                     .filter(|b| *b >= a.saturating_add(shortest));
                 Ok(Some(Self { a, b }))
             }
+
             LoopEdit::EndAt(at) => {
                 let a = held.map_or(Frames::ZERO, |held| held.a);
                 let b = length.held(at);
@@ -92,6 +94,7 @@ impl Loop {
                 }
                 Ok(Some(Self { a, b: Some(b) }))
             }
+
             LoopEdit::Nudge(end, nudged) => {
                 let held = held.ok_or(Refused::NoLoop)?;
                 let step = Frames::from_duration(LOOP_NUDGED_BY, length.rate);

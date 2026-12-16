@@ -376,7 +376,9 @@ impl MobilePlayer {
         if device < 0 {
             return Err(Error::OutputUnavailable);
         }
+
         self.playing.refusing_a_device_held(shown, device)?;
+
         if !routing.select(device) {
             return Err(Error::OutputUnavailable);
         }
@@ -393,6 +395,7 @@ impl MobilePlayer {
 
     pub fn output_route_changed(&self, rate: u32, latency_ms: f64, rebind: bool) -> Result<()> {
         self.follow_the_formats(self.playing.route_changed(rate, latency_ms))?;
+
         if rebind {
             for zone in self.playing.listed() {
                 let sink = self.playing.wanted_sink(zone.id)?;
@@ -572,6 +575,7 @@ impl MobilePlayer {
         let cached = self.services.analyses.lock().get(&id).cloned();
         let analysis = match cached {
             Some(analysis) => analysis,
+
             None => {
                 let analysis = Arc::new(resonate_analysis::analyse(
                     &self.sources,
@@ -584,6 +588,7 @@ impl MobilePlayer {
                 if held.len() >= 8 {
                     held.pop_first();
                 }
+
                 held.insert(id, Arc::clone(&analysis));
                 analysis
             }
@@ -634,6 +639,7 @@ impl MobilePlayer {
         let player = self.playing.player()?;
 
         player.listen_in(enabled);
+
         if !enabled {
             return Ok(Vec::new());
         }
@@ -644,6 +650,7 @@ impl MobilePlayer {
             let mut right = [0.0; 256];
 
             tap.around(Instant::now(), &mut left, &mut right);
+
             for (left, right) in left.iter_mut().zip(right) {
                 *left = (*left + right) / 2.0;
             }
@@ -653,6 +660,7 @@ impl MobilePlayer {
 
     pub fn search_online(&self, text: String) -> Result<Vec<SearchSong>> {
         self.require_online()?;
+
         if let Some(link) = SongLink::read(&text) {
             if let SongLink::MusicBrainz(id) = &link {
                 return self
@@ -683,6 +691,7 @@ impl MobilePlayer {
                     .online
                     .recordings_of_isrc(isrc)
                     .map_err(|source| Error::reference(LookupOp::Isrc, source))?;
+
                 if !recordings.is_empty() {
                     let songs = recordings
                         .into_iter()
@@ -736,6 +745,7 @@ impl MobilePlayer {
         acoustid_key: String,
     ) -> Result<Vec<RecognitionCandidate>> {
         self.require_online()?;
+
         if !self.services.analyses.lock().contains_key(&id) {
             self.analyse_track(id)?;
         }
@@ -791,6 +801,7 @@ impl MobilePlayer {
         if let Some(kept) = self.catalog.kept_artist(artist.as_str())? {
             return Ok(Some(kept));
         }
+
         self.require_online()?;
 
         let Some(found) = self.online_artist(artist.to_string())? else {
@@ -816,6 +827,7 @@ impl MobilePlayer {
         };
         let picture = match self.services.online.portrait(&artist.links) {
             Ok(picture) => picture.map(|art| art.bytes),
+
             Err(error) => {
                 tracing::debug!(%error, "the artist portrait could not be fetched");
                 None
@@ -923,6 +935,7 @@ impl MobilePlayer {
 
                 *visit = (inserted > 0).then(|| connection.last_insert_rowid());
             }
+
             Some(Counting::Hears(played) | Counting::Settles(played)) => {
                 if let Some(id) = visit {
                     connection
@@ -933,9 +946,11 @@ impl MobilePlayer {
                         .map_err(|source| Error::store(StoreOp::Write, source))?;
                 }
             }
+
             Some(Counting::Passes(heard)) => {
                 connection.execute("INSERT INTO listens(track, began, heard_ms, counted) VALUES (NULL, unixepoch(), ?1, 0)", [milliseconds(heard).min(i64::MAX as u64) as i64]).map_err(|source| Error::store(StoreOp::Write, source))?;
             }
+
             None => {}
         }
         Ok(())
@@ -1391,6 +1406,7 @@ mod tests {
                 list.extend_from_slice(*id);
                 list.extend_from_slice(&(value.len() as u32).to_le_bytes());
                 list.extend_from_slice(&value);
+
                 if value.len() % 2 == 1 {
                     list.push(0);
                 }

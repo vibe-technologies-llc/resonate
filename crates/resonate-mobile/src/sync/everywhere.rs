@@ -132,6 +132,7 @@ impl DocumentCatalog {
             let added_since = self
                 .added_at(id)?
                 .is_some_and(|added| added.saturating_mul(NANOS_A_SECOND) > since);
+
             if added_since && !received {
                 return Ok(true);
             }
@@ -581,6 +582,7 @@ mod tests {
         let copy = told.copy.id;
 
         drop((to_ledger, to, kept, told));
+
         for folder in [here, there] {
             let _ = fs::remove_dir_all(&folder);
         }
@@ -656,6 +658,7 @@ mod tests {
         let held_here = adding.catalog.track(told_here.copy.id).is_ok();
 
         drop((answering, told_here));
+
         for folder in [deleting_there, there, deleting_here, here] {
             let _ = fs::remove_dir_all(&folder);
         }

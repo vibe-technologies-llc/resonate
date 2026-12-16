@@ -59,6 +59,7 @@ impl YtMusic {
                 status: status.as_u16(),
             });
         }
+
         if is_a_document(response.body().mime_type()) {
             return Err(Error::Unreadable {
                 provider: self.source.clone(),
@@ -184,6 +185,7 @@ mod tests {
         ] {
             assert!(is_on_youtubes_image_hosts(fetched), "{fetched}");
         }
+
         for refused in [
             "http://i.ytimg.com/vi/a/hqdefault.jpg",
             "https://i.ytimg.com:8443/vi/a/hqdefault.jpg",

@@ -107,12 +107,14 @@ impl FlacHead {
         if stream_at > HEAD_BYTES_AT_MOST {
             return Err(HeadFault::TooLarge);
         }
+
         stream.seek(SeekFrom::Start(0)).map_err(unread)?;
 
         let ahead = held_whole(stream, stream_at)?;
         let mut magic = [0_u8; MAGIC.len()];
 
         stream.read_exact(&mut magic).map_err(unread)?;
+
         if magic != MAGIC {
             return Err(match ahead.is_empty() && !magic.starts_with(&ID3V2_MAGIC) {
                 true => HeadFault::NotAFlac,
@@ -133,6 +135,7 @@ impl FlacHead {
             let length = u64::from(u32::from_be_bytes([0, header[1], header[2], header[3]]));
 
             held += length;
+
             if held > HEAD_BYTES_AT_MOST {
                 return Err(HeadFault::TooLarge);
             }
@@ -142,9 +145,11 @@ impl FlacHead {
             Read::take(&mut *stream, length)
                 .read_to_end(&mut body)
                 .map_err(unread)?;
+
             if body.len() as u64 != length {
                 return Err(HeadFault::CutShort);
             }
+
             match (tag, &info) {
                 (STREAM_INFO, None) => info = Some(stream_info(&body)?),
                 (_, None) => return Err(HeadFault::NoStreamInfo),
@@ -154,9 +159,11 @@ impl FlacHead {
                     body,
                 }),
             }
+
             if blocks.len() > BLOCKS_AT_MOST {
                 return Err(HeadFault::TooLarge);
             }
+
             if header[0] & LAST_BLOCK != 0 {
                 break;
             }
@@ -170,6 +177,7 @@ impl FlacHead {
         if held + (length - tags_at) > HEAD_BYTES_AT_MOST {
             return Err(HeadFault::TooLarge);
         }
+
         stream.seek(SeekFrom::Start(tags_at)).map_err(unread)?;
 
         let after = held_whole(stream, length - tags_at)?;
@@ -225,6 +233,7 @@ fn held_whole<S: Read + Seek + ?Sized>(stream: &mut S, length: u64) -> Result<Ve
     Read::take(&mut *stream, length)
         .read_to_end(&mut held)
         .map_err(unread)?;
+
     if held.len() as u64 != length {
         return Err(HeadFault::CutShort);
     }
@@ -288,6 +297,7 @@ mod tests {
         if header {
             tag.extend(edge(flags | 1 << 29));
         }
+
         tag.extend_from_slice(items);
         tag.extend(edge(flags));
         tag
@@ -307,6 +317,7 @@ mod tests {
         tag.extend_from_slice(&[4, 0, if footer { ID3V2_FOOTER } else { 0 }]);
         tag.extend_from_slice(&[0, 0, 0, frames.len() as u8]);
         tag.extend_from_slice(frames);
+
         if footer {
             tag.extend_from_slice(b"3DI\x04\0\x10");
             tag.extend_from_slice(&[0, 0, 0, frames.len() as u8]);

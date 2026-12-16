@@ -600,6 +600,7 @@ pub(crate) fn release_groups_of(client: &Client, artist: &Mbid, from: u32) -> Re
         let held = page.release_group_count.min(reading_to);
 
         unread = page.release_group_count.saturating_sub(held);
+
         if offset == from && unread > 0 {
             tracing::debug!(
                 %artist,
@@ -608,15 +609,18 @@ pub(crate) fn release_groups_of(client: &Client, artist: &Mbid, from: u32) -> Re
                 "an artist is credited on more release groups than a discography reads"
             );
         }
+
         releases.extend(
             page.release_groups
                 .into_iter()
                 .filter_map(BrowsedGroupDoc::into_artist_release),
         );
         read_to = next.min(held).max(read_to);
+
         if read == 0 || next <= offset || next >= held {
             break;
         }
+
         offset = next;
     }
 
@@ -762,6 +766,7 @@ fn found_for(
         if bears_out(by, &found) {
             return Ok(found);
         }
+
         crediting = coded
             .into_iter()
             .chain(found)
@@ -789,6 +794,7 @@ fn found_for(
             found.extend(ask(&songs_search(words))?);
         }
     }
+
     found.extend(crediting);
 
     Ok(found)
@@ -1043,9 +1049,11 @@ fn release_query(asked: &ReleaseAsked) -> String {
         asked.artist_mbid.as_ref(),
         asked.artist.as_deref(),
     );
+
     if let Some(barcode) = &asked.barcode {
         let _ = write!(query, " AND barcode:{}", lucene_quoted(barcode));
     }
+
     if let Some(catalog_number) = &asked.catalog_number {
         let _ = write!(query, " AND catno:{}", lucene_quoted(catalog_number));
     }
@@ -1061,9 +1069,11 @@ fn recording_query(asked: &RecordingAsked) -> String {
         asked.artist_mbid.as_ref(),
         asked.artist.as_deref(),
     );
+
     if let Some(release) = &asked.release {
         let _ = write!(query, " AND release:{}", lucene_quoted(release));
     }
+
     if let Some(length) = asked.length {
         let millis = u64::try_from(length.as_millis()).unwrap_or(u64::MAX);
         let shortest = millis.saturating_sub(LENGTH_MAY_DIFFER_BY_MS);
@@ -1082,6 +1092,7 @@ fn release_group_query(asked: &GroupAsked) -> String {
         asked.artist_mbid.as_ref(),
         asked.artist.as_deref(),
     );
+
     if let Some(year) = asked.year {
         let _ = write!(query, " AND firstreleasedate:{year}*");
     }
@@ -1094,9 +1105,11 @@ fn credited_to(query: &mut String, artist_mbid: Option<&Mbid>, artist: Option<&s
         (Some(mbid), _) => {
             let _ = write!(query, " AND arid:{mbid}");
         }
+
         (None, Some(name)) => {
             let _ = write!(query, " AND artist:{}", lucene_quoted(name));
         }
+
         (None, None) => {}
     }
 }
@@ -1538,6 +1551,7 @@ fn aliases(documents: Vec<AliasDoc>, billed: &str) -> Vec<String> {
         if fold == billed || folds.contains(&fold) {
             continue;
         }
+
         folds.push(fold);
         known_as.push(name);
     }
@@ -2323,6 +2337,7 @@ mod tests {
             songs_search("lantern"),
         ] {
             assert!(path.contains("limit=100"), "{path}");
+
             for release_field in ["status", "primarytype", "secondarytype", "date", "country"] {
                 assert!(!path.contains(&format!("{release_field}%3A")), "{path}");
             }

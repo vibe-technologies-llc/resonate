@@ -45,6 +45,7 @@ fn refused_as(text: &str) -> resonate_ui::Error {
             assert_eq!(path, Path::new("/config.toml"));
             *source
         }
+
         other => panic!("{text} was read as {other:?}"),
     }
 }

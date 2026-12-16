@@ -42,6 +42,7 @@ impl ReaderShare {
                 });
             }
         }
+
         *taken += 1;
         Ok(Turn { share: self })
     }

@@ -73,12 +73,14 @@ impl Speakers {
             1 => Position::FRONT_LEFT,
             2 => Position::FRONT_LEFT | Position::FRONT_RIGHT,
             3 => Position::FRONT_LEFT | Position::FRONT_RIGHT | Position::FRONT_CENTER,
+
             4 => {
                 Position::FRONT_LEFT
                     | Position::FRONT_RIGHT
                     | Position::REAR_LEFT
                     | Position::REAR_RIGHT
             }
+
             5 => {
                 Position::FRONT_LEFT
                     | Position::FRONT_RIGHT
@@ -86,6 +88,7 @@ impl Speakers {
                     | Position::REAR_LEFT
                     | Position::REAR_RIGHT
             }
+
             6 => {
                 Position::FRONT_LEFT
                     | Position::FRONT_RIGHT
@@ -94,6 +97,7 @@ impl Speakers {
                     | Position::REAR_LEFT
                     | Position::REAR_RIGHT
             }
+
             7 => {
                 Position::FRONT_LEFT
                     | Position::FRONT_RIGHT
@@ -103,6 +107,7 @@ impl Speakers {
                     | Position::SIDE_LEFT
                     | Position::SIDE_RIGHT
             }
+
             WIDEST_FLAC => {
                 Position::FRONT_LEFT
                     | Position::FRONT_RIGHT
@@ -113,6 +118,7 @@ impl Speakers {
                     | Position::SIDE_LEFT
                     | Position::SIDE_RIGHT
             }
+
             _ => return None,
         };
         Some(Self(positions.bits()))

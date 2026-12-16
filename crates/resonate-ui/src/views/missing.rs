@@ -103,10 +103,12 @@ impl MissingPane {
                 missing_track_rows(self.tracks.iter().map(|track| (track.album, track.disc)))
                     .into();
         }
+
         if renewed(&mut self.releases, short.releases) {
             self.release_rows =
                 unheld_release_rows(self.releases.iter().map(|release| release.artist)).into();
         }
+
         self.counted = short.missing;
         self.dismissed = short.dismissed;
         cx.notify();
@@ -252,6 +254,7 @@ impl RootView {
                                                     .listed_as(|| album_said(first, track, &tracks))
                                             })
                                         }
+
                                         Some(MissingRow::Disc(first)) => {
                                             tracks.get(first).map(|track| {
                                                 disc_heading(track.disc)
@@ -259,11 +262,13 @@ impl RootView {
                                                     .listed_as(|| disc_said(track.disc))
                                             })
                                         }
+
                                         Some(MissingRow::Track(track)) => {
                                             tracks.get(track).map(|row| {
                                                 this.unheld_row(track, Unheld::short_of(row), cx)
                                             })
                                         }
+
                                         Some(MissingRow::Artist(first)) => {
                                             releases.get(first).map(|release| {
                                                 this.artist_heading(first, release, &releases, cx)
@@ -273,6 +278,7 @@ impl RootView {
                                                     })
                                             })
                                         }
+
                                         Some(MissingRow::Release(release)) => {
                                             releases.get(release).map(|held| {
                                                 this.release_row(release, held, cx)
@@ -280,8 +286,10 @@ impl RootView {
                                                     .listed_as(|| release_said(held))
                                             })
                                         }
+
                                         None => None,
                                     };
+
                                     if let Some(listed) = listed {
                                         let reached = this.reaches(
                                             Shift::Listing(Listed::Missing),
@@ -316,6 +324,7 @@ impl RootView {
         if self.missing.read(cx).shows != shows {
             self.let_go_of_the_reach_in(Shift::Listing(Listed::Missing), cx);
         }
+
         self.missing.update(cx, |pane, cx| {
             pane.shows = shows;
             cx.notify();
@@ -340,6 +349,7 @@ impl RootView {
                 .map(|release| Selection::Artist(release.artist)),
             Some(MissingRow::Disc(_)) | None => None,
         };
+
         if let Some(opened) = opened {
             self.opened(opened, cx);
         }

@@ -91,9 +91,11 @@ fn unplugged(sink: &SinkInfo) -> bool {
 fn volume_of(sink: &SinkInfo) -> Option<String> {
     match sink.port.as_ref()?.hardware_volume {
         HardwareVolume::Unsaid => None,
+
         HardwareVolume::Yes | HardwareVolume::Always => {
             Some(words::settings_output::on_the_hardware().to_owned())
         }
+
         HardwareVolume::No => Some(words::settings_output::in_software().to_owned()),
     }
 }
@@ -158,6 +160,7 @@ impl Choice for SourceRate {
             Self::MatchTheFile => {
                 SharedString::new_static(words::settings_output::the_stream_opens_at_the_files())
             }
+
             Self::FollowTheGraph => SharedString::from(
                 words::settings_output::following_the_graph_meaning(sound_system!()),
             ),
@@ -496,6 +499,7 @@ impl RootView {
 
             body = body.child(self.vouching_row(name, description, vouched, cx));
         }
+
         for name in away {
             body = body.child(self.vouching_row(name.clone(), name.as_str().to_owned(), true, cx));
         }
@@ -551,6 +555,7 @@ impl RootView {
         } else {
             named.remove(&renderer);
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.flac_above_96k_for.clone_from(&named);
         });
@@ -638,6 +643,7 @@ impl RootView {
             self.offer_name_given(window, cx);
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -663,6 +669,7 @@ impl RootView {
         if let Some(shared) = cx.global::<ResonateApp>().catalog_shared.clone() {
             shared.share(on);
         }
+
         self.store(&Setting::Switched(Switch::ShareCatalogOnNetwork, on), cx);
         cx.notify();
     }
@@ -671,6 +678,7 @@ impl RootView {
         if let Some(renderers) = cx.global::<ResonateApp>().renderers.clone() {
             renderers.look(on);
         }
+
         self.store(&Setting::Switched(Switch::Renderers, on), cx);
         cx.notify();
     }
@@ -979,6 +987,7 @@ impl RootView {
         for (name, description) in listed {
             body = body.child(self.learning_row(name, description, true, cx));
         }
+
         for name in away {
             body = body.child(self.learning_row(name.clone(), name.as_str().to_owned(), false, cx));
         }
@@ -1113,6 +1122,7 @@ impl RootView {
     ) {
         self.settings_pane
             .update(cx, |pane, _| pane.shown.trying = None);
+
         if let Ok(learning) = &heard {
             let plays = learning.plays();
 
@@ -1129,6 +1139,7 @@ impl RootView {
                 cx,
             );
         }
+
         self.settings_pane
             .update(cx, |pane, _| pane.shown.heard = Some((device, heard)));
         cx.notify();
@@ -1173,6 +1184,7 @@ impl RootView {
 
     fn teach_now(&self, cx: &Context<Self>) {
         let app = cx.global::<ResonateApp>();
+
         if let Some(renderers) = app.renderers.clone() {
             renderers.teach(&app.formats_learnt_for);
         }
@@ -1229,9 +1241,11 @@ fn verdict_named(verdict: TrialVerdict) -> &'static str {
         TrialVerdict::Untried => words::settings_output::untried(),
         TrialVerdict::Unplayed(Unplayed::Refused) => words::settings_output::refused(),
         TrialVerdict::Unplayed(Unplayed::NeverFetched) => words::settings_output::never_fetched(),
+
         TrialVerdict::Unplayed(Unplayed::StoppedFetching) => {
             words::settings_output::stopped_fetching()
         }
+
         TrialVerdict::Unplayed(Unplayed::Errored) => words::settings_output::errored(),
         TrialVerdict::Unplayed(Unplayed::NotPlaying) => words::settings_output::not_playing(),
         TrialVerdict::Unplayed(Unplayed::ClockStill) => words::settings_output::clock_still(),
@@ -1265,6 +1279,7 @@ mod tests {
         for listed in LeadIn::ALL {
             assert_eq!(said_under(*listed), listed.meaning());
         }
+
         for listed in BufferDepth::ALL {
             assert_eq!(said_under(*listed), listed.meaning());
         }

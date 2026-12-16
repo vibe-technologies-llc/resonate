@@ -97,6 +97,7 @@ impl Recording {
             slot.store(f32::from_le_bytes(*word).to_bits(), Ordering::Relaxed);
             at += 1;
         }
+
         self.filled.store(at, Ordering::Release);
     }
 }

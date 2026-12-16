@@ -101,6 +101,7 @@ impl Host {
                         addresses.iter().map(|ip| bonjour::socket_of(ip, port)),
                     );
                 }
+
                 Ok(HostnameResolutionEvent::SearchTimeout(_)) | Err(_) => return None,
                 Ok(_) => {}
             }
@@ -127,6 +128,7 @@ impl Given {
         if let Ok(at) = text.parse::<SocketAddr>() {
             return Some(Self::Address(at));
         }
+
         if let Ok(ip) = text.trim_matches(['[', ']']).parse::<IpAddr>() {
             return Some(Self::Address(SocketAddr::new(ip, CAST_PORT)));
         }
@@ -175,6 +177,7 @@ fn preferred(addresses: impl Iterator<Item = SocketAddr>) -> Option<SocketAddr> 
         if at.is_ipv4() {
             return Some(at);
         }
+
         first.get_or_insert(at);
     }
     first

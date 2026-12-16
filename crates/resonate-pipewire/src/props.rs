@@ -29,9 +29,11 @@ impl StreamLevels {
         for property in &object.properties {
             match (property.key, &property.value) {
                 (sys::SPA_PROP_volume, Value::Float(volume)) => self.volume = Some(*volume),
+
                 (sys::SPA_PROP_channelVolumes, Value::ValueArray(ValueArray::Float(volumes))) => {
                     self.channel_volumes.clone_from(volumes);
                 }
+
                 (sys::SPA_PROP_mute, Value::Bool(muted)) => self.muted = *muted,
                 _ => {}
             }

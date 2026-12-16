@@ -71,6 +71,7 @@ fn every_image_of_the_icon_is_a_numbered_icon_resource_holding_its_bytes() {
 
     assert!(held.len() >= 4);
     assert_eq!(pictures.len(), held.len());
+
     for (index, (picture, image)) in pictures.iter().zip(&held).enumerate() {
         assert_eq!(usize::from(picture.name), index + 1);
         assert_eq!(picture.data, image.bytes);

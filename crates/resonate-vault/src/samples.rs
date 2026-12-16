@@ -22,10 +22,12 @@ impl SampleDigest {
         let width = usize::from(bits.div_ceil(BITS_A_BYTE));
 
         self.bytes.clear();
+
         for sample in samples {
             self.bytes
                 .extend_from_slice(&sample.to_le_bytes()[..width.min(4)]);
         }
+
         self.digest.note(&self.bytes);
     }
 
@@ -90,6 +92,7 @@ pub fn heard_at_depth(
         match status {
             DecodeStatus::EndOfStream => break,
             DecodeStatus::Reformatted(_) => {}
+
             DecodeStatus::Decoded => {
                 pcm::widened(&block, &mut widened);
                 wider_than_its_depth |= !narrowed_to_depth(&mut widened, bits);

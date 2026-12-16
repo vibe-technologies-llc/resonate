@@ -173,6 +173,7 @@ fn stale(folder: &Path) -> Result<Vec<PathBuf>> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+
         Err(source) => {
             return Err(Error::ReferencesUnlisted {
                 folder: folder.to_owned(),
@@ -199,6 +200,7 @@ fn stale(folder: &Path) -> Result<Vec<PathBuf>> {
             stale.push(path);
         }
     }
+
     stale.sort();
     Ok(stale)
 }
@@ -236,9 +238,11 @@ pub fn check(checking: &Checking) -> Result<()> {
 
         match compared {
             Compared::Same => println!("same       {reference}"),
+
             Compared::Within { pixels } => {
                 println!("within     {reference}: {pixels} pixels changed, as many as tolerated")
             }
+
             Compared::Resized {
                 reference: was,
                 shot,
@@ -253,6 +257,7 @@ pub fn check(checking: &Checking) -> Result<()> {
                 );
                 changed += 1;
             }
+
             Compared::Differs {
                 pixels,
                 bounds,
@@ -273,6 +278,7 @@ pub fn check(checking: &Checking) -> Result<()> {
                 changed += 1;
             }
         }
+
         if passed && let Err(error) = fs::remove_file(&shot_at) {
             tracing::warn!(%error, shot = %shot_at.display(), "a matching shot is left behind");
         }
@@ -291,6 +297,7 @@ pub fn check(checking: &Checking) -> Result<()> {
     if changed > 0 {
         return Err(Error::ScreensChanged { changed, scratch });
     }
+
     left_behind(&scratch);
     Ok(())
 }
@@ -320,6 +327,7 @@ pub fn record(referencing: &Referencing) -> Result<()> {
             println!("removed    {}", path.display());
         }
     }
+
     left_behind(&scratch);
     Ok(())
 }

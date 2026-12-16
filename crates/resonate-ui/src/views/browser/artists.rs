@@ -238,6 +238,7 @@ impl RootView {
                                                         ) {
                                                             return;
                                                         }
+
                                                         this.opened(Selection::Artist(id), cx);
                                                     },
                                                 )),
@@ -406,6 +407,7 @@ impl RootView {
 
         let pictured = match portrait {
             Some(art) => portrait_frame(art, side).into_any_element(),
+
             None => {
                 kit::avatar_at(&artist.name, chosen, side, side * AVATAR_LETTER).into_any_element()
             }
@@ -521,6 +523,7 @@ impl RootView {
                 if this.reach_by_click(shift, at, event.modifiers(), cx) {
                     return;
                 }
+
                 this.opened(Selection::Artist(id), cx);
             }));
 
@@ -607,7 +610,9 @@ impl RootView {
                 if in_bucket.is_empty() {
                     continue;
                 }
+
                 cells.push(discography_group_heading(label, !cells.is_empty()).into_any_element());
+
                 for album in in_bucket {
                     cells.push(
                         self.album_cell_captioned(
@@ -636,6 +641,7 @@ impl RootView {
                 not_held_heading(filtered_unheld.len(), !filtered_held.is_empty())
                     .into_any_element(),
             );
+
             for album in filtered_unheld {
                 cells.push(self.album_not_held_cell(album, side, cx).into_any_element());
             }
@@ -708,6 +714,7 @@ impl RootView {
             .flatten();
         let picture = match portrait {
             Some(art) => portrait_frame(art, side).into_any_element(),
+
             None => {
                 kit::avatar_at(&artist.name, false, side, side * AVATAR_LETTER).into_any_element()
             }
@@ -815,6 +822,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.opened(Selection::Artist(id), cx);
             }));
 

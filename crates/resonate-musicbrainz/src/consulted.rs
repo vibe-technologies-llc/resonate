@@ -36,6 +36,7 @@ impl Consultation {
     pub fn consulted(&self, asked: &[u8]) -> Option<Consulted> {
         let asked = match Asked::decoded(asked) {
             Ok(asked) => asked,
+
             Err(error) => {
                 tracing::debug!(%error, "another device asked something this build cannot read");
                 return None;
@@ -50,6 +51,7 @@ impl Consultation {
                         at: now(),
                     });
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, "the mirror could not answer another device");
                 }
@@ -63,6 +65,7 @@ impl Consultation {
                 at: dated.at,
             }),
             Ok(None) => None,
+
             Err(error) => {
                 tracing::warn!(%error, "the kept answers could not answer another device");
                 None
@@ -152,10 +155,12 @@ impl<A: Ask> Peers for Consulting<A> {
                     Ok(answer) if asked.is_answered_by(&answer) => {
                         return Some(Heard { answer, device, at });
                     }
+
                     Ok(_) | Err(_) => {
                         tracing::debug!(%device, "another device answered otherwise than asked");
                     }
                 },
+
                 Asking::Unconsulted | Asking::Unanswered => {
                     self.passed_over.lock().insert(device, Instant::now());
                 }

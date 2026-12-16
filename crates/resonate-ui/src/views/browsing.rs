@@ -259,6 +259,7 @@ impl BrowsePanes {
 
     pub(crate) fn read_from_the_top(&mut self, opened: Option<PlaylistId>) {
         self.scrolls.playlist_rows = UniformListScrollHandle::default();
+
         if let Some(opened) = opened {
             self.scrolls
                 .left_at
@@ -335,13 +336,16 @@ impl BrowsePanes {
                 Some(sent_at) if sent_at == queued.revision => {
                     QueueReachOver::TheMoveSentAt(sent_at)
                 }
+
                 _ => QueueReachOver::drawn(queued),
             }),
             _ => None,
         };
+
         if reach.is_none() {
             self.queue_reach.moved_at = None;
         }
+
         self.reach = reach;
     }
 
@@ -360,6 +364,7 @@ impl BrowsePanes {
         let followed = match &self.queue_reach.over {
             Some(QueueReachOver::Drawn { revision, .. }) if *revision == now.revision => return,
             Some(QueueReachOver::TheMoveSentAt(sent_at)) if *sent_at == now.revision => return,
+
             Some(QueueReachOver::Drawn { rows: then, .. }) => {
                 let placed: AHashMap<TrackId, usize> = now
                     .rows
@@ -373,6 +378,7 @@ impl BrowsePanes {
                     .followed(now_at)
                     .or_else(|| reach.within(now.rows.len()))
             }
+
             Some(QueueReachOver::TheMoveSentAt(_)) | None => reach.within(now.rows.len()),
         };
 
@@ -392,6 +398,7 @@ impl BrowsePanes {
         if arranged_as == self.arranged_as {
             return;
         }
+
         self.arranged_as = arranged_as;
         self.let_go_of_the_reach_where(|shift| shift != Shift::Queue);
     }

@@ -48,6 +48,7 @@ impl RootView {
                 .await;
             let year = match heard {
                 Ok(years) => year_to_remind_of(&years, today, reminded),
+
                 Err(error) => {
                     tracing::warn!(%error, "the years heard could not be read for the reminder");
                     None
@@ -70,6 +71,7 @@ impl RootView {
                             .timer(A_QUIET_MOMENT_IS_AWAITED_IN_STEPS_OF)
                             .await;
                     }
+
                     Moment::Quiet | Moment::AlreadyOpen => {
                         let told = this.update(cx, |this, cx| this.reminded_of(year, moment, cx));
                         let _ = told;
@@ -114,6 +116,7 @@ impl RootView {
                 cx,
             );
         }
+
         cx.notify();
     }
 

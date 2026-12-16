@@ -146,9 +146,11 @@ impl AnalysisModel {
         if self.following.as_ref() == Some(&row) {
             return;
         }
+
         if let Studying::Running(watch) = &self.studying {
             watch.stop();
         }
+
         self.following = Some(row.clone());
         self.hearing = self
             .heard
@@ -200,6 +202,7 @@ impl AnalysisModel {
                     }
                     running
                 });
+
                 if !matches!(still_running, Ok(true)) {
                     return;
                 }
@@ -216,19 +219,24 @@ impl AnalysisModel {
         match studied {
             Ok(drawn) => {
                 self.kept.insert(row.clone(), Arc::clone(&drawn));
+
                 if self.following.as_ref() == Some(&row) {
                     self.studying = Studying::Done(Arc::clone(&drawn));
                     self.hear(row, drawn, cx);
                 }
             }
+
             Err(AnalysisError::Stopped) => {}
+
             Err(error) => {
                 tracing::warn!(%error, location = %row.location, "the playing track could not be analysed");
+
                 if self.following.as_ref() == Some(&row) {
                     self.studying = Studying::Failed;
                 }
             }
         }
+
         cx.notify();
     }
 
@@ -239,6 +247,7 @@ impl AnalysisModel {
         let recalled = cx.background_executor().spawn(async move {
             match library.study_of(&asked.location, asked.span) {
                 Ok(held) => held.and_then(|(_, studied)| Hearing::recalled(&studied)),
+
                 Err(error) => {
                     tracing::debug!(%error, "a study could not be read back");
                     None
@@ -264,6 +273,7 @@ impl AnalysisModel {
         if !self.reaching || !matches!(self.hearing, Hearing::Unasked) {
             return;
         }
+
         self.hearing = Hearing::Asking;
 
         let library = Arc::clone(&self.library);
@@ -278,6 +288,7 @@ impl AnalysisModel {
             let heard = heard.await;
             let _ = this.update(cx, |this, cx| {
                 this.heard.insert(row.clone(), heard.clone());
+
                 if this.following.as_ref() == Some(&row) {
                     this.hearing = heard;
                     cx.notify();
@@ -330,6 +341,7 @@ impl AnalysisModel {
         if let Some(agreed) = self.heard.get(&row).and_then(agreeing) {
             self.heard.insert(row.clone(), agreed);
         }
+
         if self.following.as_ref() == Some(&row)
             && let Some(agreed) = agreeing(&self.hearing)
         {
@@ -377,6 +389,7 @@ impl AnalysisModel {
             let image = image.await;
             let _ = this.update(cx, |this, cx| {
                 this.painting = None;
+
                 if let Some(image) = image {
                     this.painted
                         .replace(Painted { row, stops, image })
@@ -415,6 +428,7 @@ fn settled(
     {
         return recalled;
     }
+
     if let (Some(track), None) = (held, stored.as_ref())
         && let Err(error) = library.note_study(track, &analysis.study)
     {
@@ -438,6 +452,7 @@ fn settled(
             },
             None => Hearing::Refused,
         },
+
         None => {
             let recognition = fingerprinters.recognise(&Sounded {
                 location: row.location.clone(),

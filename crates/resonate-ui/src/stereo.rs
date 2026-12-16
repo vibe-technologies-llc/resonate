@@ -63,13 +63,16 @@ impl TruePeaks {
             Some(reached) if window.heard >= reached => {
                 usize::try_from(window.heard - reached).unwrap_or(usize::MAX)
             }
+
             _ => usize::MAX,
         };
 
         self.reached = Some(window.heard);
+
         if fresh == 0 {
             return self.read;
         }
+
         if fresh > centre {
             *self = Self {
                 reached: self.reached,

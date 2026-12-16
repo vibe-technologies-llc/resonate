@@ -189,10 +189,12 @@ impl MobilePlayer {
                 made_beside(&*beside, uri, &named, sheet.body())?;
                 Ok(LyricsSaved::Written)
             }
+
             Placing::Over(at) => {
                 rewritten_beside(&*beside, &at, sheet.body())?;
                 Ok(LyricsSaved::Written)
             }
+
             Placing::AlreadySaid(_) => Ok(LyricsSaved::AlreadySaid),
             Placing::Stands(_) => Ok(LyricsSaved::SheetStands),
             Placing::Outranked(_) => Ok(LyricsSaved::SheetOutranked),
@@ -249,6 +251,7 @@ fn made_beside(beside: &dyn SheetsBeside, uri: &str, name: &str, body: &str) -> 
     let written = written_into(&mut document, body);
 
     drop(document);
+
     if written.is_err()
         && !answered(Callback::SheetsBeside, || {
             beside.remove_beside(made.uri.clone())
@@ -280,6 +283,7 @@ fn written_into(document: &mut File, body: &str) -> Result<()> {
     };
 
     document.write_all(body.as_bytes()).map_err(failed)?;
+
     if let Err(error) = document.sync_all() {
         tracing::debug!(%error, "a lyric sheet could not be flushed to its provider");
     }
@@ -354,6 +358,7 @@ mod tests {
             bytes.extend_from_slice(&16u16.to_le_bytes());
             bytes.extend_from_slice(b"data");
             bytes.extend_from_slice(&data.to_le_bytes());
+
             for sample in samples {
                 bytes.extend_from_slice(&sample.to_le_bytes());
             }

@@ -75,6 +75,7 @@ pub(super) const fn listed(columns: &str) -> usize {
         if bytes[at] == b',' {
             counted += 1;
         }
+
         at += 1;
     }
     counted
@@ -245,6 +246,7 @@ pub(super) fn artist_top_tracks_sql(filters: MusicFilters) -> String {
         sql.push_str(" AND ");
         sql.push_str(&predicate);
     }
+
     sql.push_str(
         " ORDER BY tracks.plays DESC, tracks.played DESC, (tracks.favourite IS NOT NULL) DESC,
                    tracks.album_id, tracks.disc_number, tracks.track_number, tracks.id

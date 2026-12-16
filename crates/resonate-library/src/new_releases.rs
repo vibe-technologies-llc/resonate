@@ -136,6 +136,7 @@ fn run(
 
     let stopped_by = match ask_each(library, reference, &due, options.asked_at, progress) {
         Ok(()) => None,
+
         Err(Error::Unreachable { op, source }) => {
             tracing::warn!(
                 error = %source,
@@ -144,6 +145,7 @@ fn run(
             );
             Some(Stopped::Unreached(op))
         }
+
         Err(Error::Offline { op }) => {
             tracing::info!(
                 ?op,
@@ -151,6 +153,7 @@ fn run(
             );
             Some(Stopped::Offline)
         }
+
         Err(Error::Metered { op }) => {
             tracing::info!(
                 ?op,
@@ -158,6 +161,7 @@ fn run(
             );
             Some(Stopped::Metered)
         }
+
         Err(Error::RefusedInARow { op, refusals }) => {
             tracing::warn!(
                 ?op,
@@ -166,6 +170,7 @@ fn run(
             );
             Some(Stopped::RefusedInARow(op))
         }
+
         Err(other) => return Err(other),
     };
 
@@ -187,6 +192,7 @@ fn ask_each(
 
     for artist in due {
         gaming::wait(&|| progress.is_cancelled());
+
         if progress.is_cancelled() {
             return Ok(());
         }

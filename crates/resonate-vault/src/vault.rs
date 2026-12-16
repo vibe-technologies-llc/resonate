@@ -118,6 +118,7 @@ impl Drop for Staged {
         match fs::remove_file(&self.path) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+
             Err(error) => {
                 tracing::warn!(path = %self.path.display(), %error, "a staging file could not be taken away");
             }
@@ -385,7 +386,9 @@ impl Vault {
         if !root.is_dir() || !Self::is_a_vault(&root) {
             return Err(Error::NotThere { path: root });
         }
+
         Self::marked(&root)?;
+
         for folder in [AUDIO, COVERS, STAGING] {
             let made = root.join(folder);
 
@@ -485,9 +488,11 @@ impl Vault {
                             | io::ErrorKind::ReadOnlyFilesystem
                     )
             }
+
             Error::OutsideTheVault { .. } | Error::NotThere { .. } | Error::ObjectGone { .. } => {
                 true
             }
+
             Error::Source { .. }
             | Error::NotAKey
             | Error::Halted
@@ -561,6 +566,7 @@ impl Vault {
             {
                 self.keep_as(taking, Some(Form::Kept), Bits::Declared)
             }
+
             kept => kept,
         }
     }
@@ -616,6 +622,7 @@ impl Vault {
                     codec,
                 },
             )?,
+
             Form::Flac => {
                 let encoding = Encoding {
                     spec: info.spec,
@@ -626,9 +633,11 @@ impl Vault {
                 let at_depth =
                     match self.foretold_flac(taking, weighing, &mut decoder, &info, bits)? {
                         Foretold::Settled(kept) => AtDepth::Kept(kept),
+
                         Foretold::Unforetold => {
                             self.kept_as_flac(weighing, &mut decoder, encoding, taking.halt)?
                         }
+
                         Foretold::Misdeclared => {
                             let (mut again, _) = Decoder::open(taking.sources, taking.location)
                                 .map_err(|source| Error::codec(VaultOp::Read, source))?;
@@ -639,9 +648,11 @@ impl Vault {
                     };
                 match at_depth {
                     AtDepth::Kept(kept) => kept,
+
                     AtDepth::Wider if held_at == Bits::Declared => {
                         return self.keep_as(taking, forced, Bits::Widest);
                     }
+
                     AtDepth::Wider => Keeping::Refused(Refusal::NotValidated),
                 }
             }
@@ -651,6 +662,7 @@ impl Vault {
             Keeping::Refused(Refusal::NoSmaller | Refusal::TooLarge) if whole => {
                 self.kept_whole(taking, codec, &info, None)?
             }
+
             kept => kept,
         };
         let kept = match (kept, taking.replacing.as_ref()) {
@@ -662,6 +674,7 @@ impl Vault {
                     false => Keeping::Kept(kept),
                 }
             }
+
             (kept, _) => kept,
         };
         Ok(weighed(kept, held, Box::new(info.tags), bits))
@@ -687,9 +700,11 @@ impl Vault {
         let went_in = match went_in {
             Ok(went_in) => went_in,
             Err(Error::Halted) => return Err(Error::Halted),
+
             Err(Error::Codec { source, op }) if source.is_out_of_reach() => {
                 return Err(Error::Codec { op, source });
             }
+
             Err(_) => return Ok(true),
         };
 
@@ -859,6 +874,7 @@ impl Vault {
         let staging = self.staged(extension)?;
 
         self.written_inside(&staging, &art.bytes)?;
+
         if self.read_inside(&staging)? != art.bytes {
             self.discard(&staging)?;
             return Err(Error::PictureUnconfirmed { width, height });
@@ -912,6 +928,7 @@ impl Vault {
         let mut digest = Digest::default();
 
         digest.note(&jpeg);
+
         if digest.settled() != key {
             return Ok(Compacting::NotHeld);
         }
@@ -921,6 +938,7 @@ impl Vault {
 
         if target.is_file() {
             let standing = self.read_inside(&target)?;
+
             if transcoded::reconstructs(&standing, &jpeg) {
                 return Ok(Compacting::Beside {
                     now: standing.len() as u64,
@@ -938,6 +956,7 @@ impl Vault {
         if now >= was {
             return Ok(Compacting::NoSmaller);
         }
+
         if placing == Placing::Foretelling {
             return Ok(if transcoded::reconstructs(&transcoded.bytes, &jpeg) {
                 Compacting::Foretold { was, now }
@@ -999,6 +1018,7 @@ impl Vault {
 
     pub fn verify(&self, path: &Path, form: Form) -> Result<bool> {
         self.inside(path)?;
+
         if !path.is_file() {
             return Err(Error::ObjectGone {
                 path: path.to_owned(),
@@ -1021,6 +1041,7 @@ impl Vault {
 
     pub fn verify_cover(&self, path: &Path) -> Result<bool> {
         self.inside(path)?;
+
         if !path.is_file() {
             return Err(Error::ObjectGone {
                 path: path.to_owned(),
@@ -1039,6 +1060,7 @@ impl Vault {
                 digest.note(&bytes);
                 digest.settled() == key && cover::size_of(&bytes, Some(format)).is_ok()
             }
+
             None => self.holds_the_cover(key, &bytes),
         })
     }
@@ -1054,6 +1076,7 @@ impl Vault {
                 digest.note(&jpeg);
                 digest.settled() == key
             }
+
             Ok(None) => cover::lossless_of(&opened).is_ok(),
             Err(_) => false,
         }
@@ -1090,6 +1113,7 @@ impl Vault {
             wave::PACKED_FRAME_BYTES,
             Halt::NEVER,
         )?;
+
         if !self
             .read_back_packed(&staging, None, Halt::NEVER)?
             .answers_to(key, Form::Wave)
@@ -1103,9 +1127,11 @@ impl Vault {
 
     pub fn forget(&self, path: &Path) -> Result<bool> {
         self.inside(path)?;
+
         if let Some(key) = named(path) {
             self.drawings.forget(key);
         }
+
         if !path.is_file() {
             return Ok(false);
         }
@@ -1120,6 +1146,7 @@ impl Vault {
         for folder in [AUDIO, COVERS] {
             self.walked(&self.root.join(folder), &mut held)?;
         }
+
         held.sort();
         Ok(held)
     }
@@ -1193,6 +1220,7 @@ impl Vault {
                 Sweep::Taking => self.forget(&path)?,
                 Sweep::Counting => true,
             };
+
             if taken {
                 swept += 1;
             }
@@ -1299,10 +1327,12 @@ impl Vault {
 
         let encoded = match encoding {
             Ok(flac::Encode::Encoded(encoded)) => encoded,
+
             Ok(flac::Encode::Wider) => {
                 self.discard(&staging)?;
                 return Ok(AtDepth::Wider);
             }
+
             Err(error) => {
                 self.discard(&staging)?;
                 return Err(error);
@@ -1338,6 +1368,7 @@ impl Vault {
             if !weighing.fits(standing) {
                 return Ok(AtDepth::Kept(Keeping::Refused(Refusal::NoSmaller)));
             }
+
             return Ok(AtDepth::Kept(Landing::Deduped(standing).kept(Kept {
                 key,
                 form: Form::Flac,
@@ -1396,6 +1427,7 @@ impl Vault {
         if tallied.pcm_bytes > wave::LARGEST_PCM {
             return Ok(Keeping::Refused(Refusal::TooLarge));
         }
+
         if tallied.frames == Frames::ZERO {
             return Ok(Keeping::Refused(Refusal::Empty));
         }
@@ -1418,6 +1450,7 @@ impl Vault {
             if !weighing.fits(bytes) {
                 return Ok(Keeping::Refused(Refusal::NoSmaller));
             }
+
             return Ok(Keeping::Kept(Kept {
                 key,
                 form: Form::Wave,
@@ -1506,9 +1539,11 @@ impl Vault {
         let went_in = match went_in {
             Ok(went_in) => went_in,
             Err(Error::Halted) => return Err(Error::Halted),
+
             Err(Error::Codec { source, op }) if source.is_out_of_reach() => {
                 return Err(Error::Codec { op, source });
             }
+
             Err(_) => return Ok(Keeping::Refused(Refusal::NotValidated)),
         };
 
@@ -1579,6 +1614,7 @@ impl Vault {
             Stripping::Bare(container) => {
                 bare::bare(&mut media.stream, container, taking.location)?
             }
+
             Stripping::Whole => None,
         };
         let stripped = bared.is_some();
@@ -1606,15 +1642,18 @@ impl Vault {
 
         let mut rest: Box<dyn Read> = match until {
             Some(until) => Box::new((&mut media.stream).take(until.saturating_sub(start))),
+
             None if !left_out.is_empty() => {
                 Box::new(chunks::Passing::over(&mut media.stream, start, left_out))
             }
+
             None => Box::new(&mut media.stream),
         };
 
         if let Some(renumbering) = renumbering {
             rest = Box::new(ogg::Renumbered::over(rest, renumbering));
         }
+
         if !blanks.is_empty() {
             rest = Box::new(blanks::Blanked::over(rest, start, blanks));
         }
@@ -1631,11 +1670,13 @@ impl Vault {
             if read == 0 {
                 break;
             }
+
             digest.note(&buffer[..read]);
             file.write_all(&buffer[..read])
                 .map_err(|source| Error::io(VaultOp::Write, &staging, source))?;
             held += read as u64;
         }
+
         file.sync_all()
             .map_err(|source| Error::io(VaultOp::Settle, &staging, source))?;
 
@@ -1715,11 +1756,13 @@ impl Vault {
             let judged = match (seen, expected) {
                 (_, Expected::Bytes(key)) => Judged::ByItsBytes(key),
                 (None, Expected::Sound(..)) => Judged::Heard(false),
+
                 (Some(standing), Expected::Sound(form, heard))
                     if weighing.hinges_on_the_standing(staged, standing.bytes) =>
                 {
                     Judged::Heard(self.holds_every_frame(target, form, heard, halt)?)
                 }
+
                 (Some(_), Expected::Sound(form, heard)) => {
                     Judged::Heard(holds_the_sound(target, form, heard))
                 }
@@ -1735,6 +1778,7 @@ impl Vault {
                 .map(|seen| seen.bytes)
                 .filter(|&standing| match judged {
                     Judged::Heard(sound) => sound,
+
                     Judged::ByItsBytes(key) => {
                         standing == staged && holds_the_bytes(target, key).unwrap_or(false)
                     }
@@ -1743,14 +1787,17 @@ impl Vault {
             if seen.is_some() && standing.is_none() {
                 tracing::warn!(path = %target.display(), "an object under this key holds something else and is replaced");
             }
+
             break match standing {
                 None if weighing.fits(staged) => Landing::Landed(self.landed(staging, target)?),
                 None => Landing::NoSmaller,
+
                 Some(standing)
                     if weighing.renewing && staged < standing && weighing.fits(staged) =>
                 {
                     Landing::Replaced(self.landed(staging, target)?)
                 }
+
                 Some(standing) if weighing.fits(standing) => Landing::Deduped(standing),
                 Some(_) => Landing::NoSmaller,
             };
@@ -1850,6 +1897,7 @@ impl Vault {
         let landed = self.sized(target)?;
 
         settled_folder(folder);
+
         if made && let Some(above) = folder.parent() {
             settled_folder(above);
         }
@@ -1883,6 +1931,7 @@ impl Vault {
 
     fn written_inside(&self, path: &Path, bytes: &[u8]) -> Result<()> {
         self.inside(path)?;
+
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)
                 .map_err(|source| Error::io(VaultOp::MakeFolder, folder, source))?;
@@ -1960,6 +2009,7 @@ fn staged_by(path: &Path) -> StagedBy {
 
 fn settled_folder(folder: &Path) {
     let settled = file_facts::sync_directory(folder);
+
     if let Err(error) = settled {
         tracing::warn!(folder = %folder.display(), %error, "an object landed but its folder could not be made durable");
     }
@@ -2023,6 +2073,7 @@ fn holds_the_bytes(path: &Path, key: VaultKey) -> io::Result<bool> {
         if read == 0 {
             break;
         }
+
         digest.note(&buffer[..read]);
     }
     Ok(digest.settled() == key)
@@ -2112,6 +2163,7 @@ fn pcm_of(
     decoder.set_output_format(narrowing.decoded_as());
     decoder.refuse_holes();
     decoder.follow_format_changes();
+
     if in_full {
         decoder.hear_in_full();
     }
@@ -2136,19 +2188,23 @@ fn pcm_of(
         match status {
             DecodeStatus::EndOfStream => break,
             DecodeStatus::Reformatted(sounding) => digest.turned(sounding),
+
             DecodeStatus::Decoded => {
                 if in_full {
                     pcm::in_full(decoder.heard_in_full(), &mut bytes);
                 } else if narrowing.drops() {
                     pcm::widened(&block, &mut widened);
+
                     if !narrowing.narrowed(&mut widened) && !dropped_live_bits {
                         dropped_live_bits = true;
                         digest.dropped_live_bits();
                     }
+
                     pcm::packed(&widened, format, &mut bytes);
                 } else {
                     pcm::little_endian(&block, &mut bytes);
                 }
+
                 digest.note(&bytes);
                 frames += block.frames() as u64;
             }
@@ -2303,6 +2359,7 @@ mod tests {
         let landed = vault.landed(&staging, &target);
 
         fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).expect("restored");
+
         if unreadable {
             assert_eq!(landed.expect("landed"), 9);
             assert_eq!(fs::read(&target).expect("the object"), b"an object");
@@ -2355,6 +2412,7 @@ mod tests {
         for path in [&crashed, &living, &unnamed] {
             fs::write(path, b"half an object").expect("a staged write");
         }
+
         std::fs::File::options()
             .write(true)
             .open(&crashed)
@@ -2402,6 +2460,7 @@ mod tests {
 
             let noise = ((state >> 16) & 0xff) as i32 - 0x80;
             let tone = ((f64::from(at) * 0.05).sin() * 6000.0) as i32;
+
             for sample in [tone + noise, tone - noise] {
                 data.extend_from_slice(&(sample as i16).to_le_bytes());
             }

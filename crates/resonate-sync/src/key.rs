@@ -191,6 +191,7 @@ pub(crate) fn spelled(bytes: &[u8]) -> String {
         if at > 0 && at % GROUP_SYMBOLS == 0 {
             code.push('-');
         }
+
         code.push(char::from(ALPHABET[usize::from(*value)]));
     }
     code
@@ -268,11 +269,13 @@ fn packed(bytes: &[u8]) -> Vec<u8> {
     for byte in bytes {
         held = (held << 8) | u32::from(*byte);
         bits += 8;
+
         while bits >= BITS_PER_SYMBOL {
             bits -= BITS_PER_SYMBOL;
             values.push(((held >> bits) & 0x1f) as u8);
         }
     }
+
     if bits > 0 {
         values.push(((held << (BITS_PER_SYMBOL - bits)) & 0x1f) as u8);
     }
@@ -287,6 +290,7 @@ fn unpacked(values: &[u8], out: &mut [u8]) -> bool {
     for value in values {
         held = (held << BITS_PER_SYMBOL) | u32::from(*value);
         bits += BITS_PER_SYMBOL;
+
         if bits >= 8 {
             bits -= 8;
 

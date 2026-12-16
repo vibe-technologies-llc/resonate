@@ -40,6 +40,7 @@ impl Pacing {
             slot
         };
         let wait = slot.saturating_duration_since(Instant::now());
+
         if !wait.is_zero() {
             thread::sleep(wait);
         }

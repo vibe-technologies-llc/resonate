@@ -37,6 +37,7 @@ impl Asked {
                 Ok((stream, heard_while_kept)) => {
                     return (made, Ok((stream, Came::Reshaped { heard_while_kept })));
                 }
+
                 Err(Unkept::Refused(source)) => source,
                 Err(Unkept::Lost(error)) => return (made, Err(error)),
             },
@@ -64,6 +65,7 @@ fn reshaped(
     };
     match stream.reshape(request, source) {
         Reshaped::Kept => Ok((stream, heard_while_kept)),
+
         Reshaped::Refused { source, because } => {
             tracing::debug!(
                 ?because,
@@ -72,6 +74,7 @@ fn reshaped(
             close_unwanted(stream);
             Err(Unkept::Refused(source))
         }
+
         Reshaped::Lost(error) => {
             close_unwanted(stream);
             Err(Unkept::Lost(error))
@@ -109,6 +112,7 @@ impl Streaming {
             .spawn(move || {
                 for asked in asked {
                     let streamed = asked.answered_by(opener.as_ref());
+
                     if let Err(SendError((_, Ok((stream, _))))) = answer.send(streamed) {
                         close_unwanted(stream);
                         return;
@@ -153,7 +157,9 @@ impl Streaming {
                 self.in_flight = false;
                 Some(streamed)
             }
+
             Err(TryRecvError::Empty) => None,
+
             Err(TryRecvError::Disconnected) => {
                 self.in_flight = false;
                 None
@@ -163,14 +169,17 @@ impl Streaming {
 
     pub(crate) fn stop(&mut self) {
         self.asks = None;
+
         for (_, opened) in &self.answers {
             if let Ok((stream, _)) = opened {
                 close_unwanted(stream);
             }
         }
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+
         self.in_flight = false;
     }
 }
@@ -183,6 +192,7 @@ impl Drop for Streaming {
 
 pub(crate) fn close_unwanted(stream: SinkStream) {
     let _ = stream.set_active(false);
+
     if let Err(error) = stream.close() {
         tracing::debug!(%error, "a stream nothing wanted any more did not close cleanly");
     }
@@ -383,6 +393,7 @@ mod tests {
             if let Some(streamed) = streaming.answered() {
                 break streamed;
             }
+
             thread::yield_now();
         };
         let (landed, came) = opened.expect("the stream opened");

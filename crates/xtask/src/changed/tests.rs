@@ -326,6 +326,7 @@ fn every_path_a_crate_reads_above_itself_selects_that_crate() {
                 Touch::Everything => true,
                 Touch::These(packages) => packages.contains(&reader.name),
             };
+
             if !selected {
                 missed.push(format!("{relative} reads {path}"));
             }

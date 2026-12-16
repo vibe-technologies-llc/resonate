@@ -18,11 +18,14 @@ impl Place {
         if bytes.len() < WIDTH {
             bytes.resize(WIDTH, 0);
         }
+
         bytes.truncate(WIDTH);
+
         for at in (0..=STEP_AT).rev() {
             let (stepped, carried) = bytes[at].overflowing_add(1);
 
             bytes[at] = stepped;
+
             if !carried {
                 *bytes.last_mut().unwrap_or(&mut 1) = 1;
 
@@ -45,11 +48,14 @@ impl Place {
         if bytes.len() < WIDTH {
             bytes.resize(WIDTH, 0);
         }
+
         bytes.truncate(WIDTH);
+
         for at in (0..=STEP_AT).rev() {
             let (stepped, borrowed) = bytes[at].overflowing_sub(1);
 
             bytes[at] = stepped;
+
             if !borrowed {
                 *bytes.last_mut().unwrap_or(&mut 1) = 1;
 
@@ -86,7 +92,9 @@ impl Place {
                 bytes.push(((from + to) / 2).min(255) as u8);
                 return Self(bytes);
             }
+
             bytes.push(from as u8);
+
             if to == from + 1 {
                 high = None;
             }
@@ -105,6 +113,7 @@ mod tests {
     #[test]
     fn places_after_the_first_keep_their_length_for_a_long_run_of_songs_added_at_the_end() {
         let mut place = Place::first();
+
         for _ in 0..20_000 {
             let next = Place::after(&place);
 
@@ -129,6 +138,7 @@ mod tests {
     #[test]
     fn a_place_can_always_be_found_before_the_very_lowest() {
         let mut place = Place::first();
+
         for _ in 0..1_000 {
             let lower = Place::between(None, Some(&place));
 

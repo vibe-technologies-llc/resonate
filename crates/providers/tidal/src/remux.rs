@@ -58,6 +58,7 @@ fn header_of<R: Read>(inner: &mut R) -> io::Result<Option<Header>> {
     let kind = [sized[4], sized[5], sized[6], sized[7]];
     let body = match size {
         0 => None,
+
         1 => {
             let mut large = [0_u8; 8];
 
@@ -68,6 +69,7 @@ fn header_of<R: Read>(inner: &mut R) -> io::Result<Option<Header>> {
                     .ok_or_else(|| io::Error::from(ErrorKind::InvalidData))?,
             )
         }
+
         sized => Some(
             sized
                 .checked_sub(SIZED_HEADER)
@@ -81,10 +83,12 @@ fn skipped<R: Read>(inner: &mut R, body: Option<u64>) -> io::Result<()> {
     match body {
         Some(length) => {
             let passed = io::copy(&mut inner.take(length), &mut io::sink())?;
+
             if passed < length {
                 return Err(io::Error::from(ErrorKind::UnexpectedEof));
             }
         }
+
         None => {
             io::copy(inner, &mut io::sink())?;
         }
@@ -102,11 +106,13 @@ fn boxes(within: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
         let size = u32::from_be_bytes([rest[0], rest[1], rest[2], rest[3]]) as usize;
         let (header, size) = match size {
             0 => (SIZED_HEADER as usize, rest.len()),
+
             1 => {
                 let large = rest.get(8..16)?;
                 let size = usize::try_from(u64::from_be_bytes(large.try_into().ok()?)).ok()?;
                 (LARGE_HEADER as usize, size)
             }
+
             size => (SIZED_HEADER as usize, size),
         };
 
@@ -155,11 +161,14 @@ fn stream_header(blocks: &[u8], timeline: Option<Timeline>) -> Option<Vec<u8>> {
         if first && (kind != STREAMINFO || length != STREAMINFO_LENGTH) {
             return None;
         }
+
         last_at = Some(header.len());
         header.extend_from_slice(block);
+
         if first {
             counted(&mut header[last_at? + BLOCK_HEADER..], timeline);
         }
+
         first = false;
         rest = &rest[block.len()..];
     }
@@ -178,6 +187,7 @@ fn stream_header(blocks: &[u8], timeline: Option<Timeline>) -> Option<Vec<u8>> {
         } else {
             header[at] &= BLOCK_KIND;
         }
+
         at += BLOCK_HEADER + length;
     }
     Some(header)
@@ -200,6 +210,7 @@ fn counted(streaminfo: &mut [u8], timeline: Option<Timeline>) {
     if word & mask != 0 || rate != timeline.timescale || timeline.ticks > mask {
         return;
     }
+
     packed.copy_from_slice(&(word | timeline.ticks).to_be_bytes());
 }
 
@@ -219,6 +230,7 @@ impl<R: Read> Remuxed<R> {
             };
             match &header.kind {
                 b"mdat" => return Err(Unremuxable::MediaBeforeTheMovie),
+
                 b"moov" => {
                     let length = header
                         .body
@@ -227,6 +239,7 @@ impl<R: Read> Remuxed<R> {
                     let mut movie = Vec::with_capacity(usize::try_from(length).unwrap_or_default());
 
                     (&mut inner).take(length).read_to_end(&mut movie)?;
+
                     if (movie.len() as u64) < length {
                         return Err(Unremuxable::Io(io::Error::from(ErrorKind::UnexpectedEof)));
                     }
@@ -243,6 +256,7 @@ impl<R: Read> Remuxed<R> {
                         ended: false,
                     });
                 }
+
                 _ => skipped(&mut inner, header.body)?,
             }
         }
@@ -260,17 +274,21 @@ impl<R: Read> Read for Remuxed<R> {
 
                 buf[..given].copy_from_slice(&self.pending[self.sent..self.sent + given]);
                 self.sent += given;
+
                 if self.sent == self.pending.len() {
                     self.pending = Vec::new();
                     self.sent = 0;
                 }
+
                 return Ok(given);
             }
+
             if self.ended {
                 return Ok(0);
             }
             match self.media_left {
                 Some(Some(0)) => self.media_left = None,
+
                 Some(Some(left)) => {
                     let asked = usize::try_from(left).map_or(buf.len(), |left| left.min(buf.len()));
                     let read = self.inner.read(&mut buf[..asked])?;
@@ -278,17 +296,21 @@ impl<R: Read> Read for Remuxed<R> {
                     if read == 0 {
                         return Err(io::Error::from(ErrorKind::UnexpectedEof));
                     }
+
                     self.media_left = Some(Some(left - read as u64));
                     return Ok(read);
                 }
+
                 Some(None) => {
                     let read = self.inner.read(buf)?;
 
                     if read == 0 {
                         self.ended = true;
                     }
+
                     return Ok(read);
                 }
+
                 None => {
                     let Some(header) = header_of(&mut self.inner)? else {
                         self.ended = true;
@@ -367,6 +389,7 @@ mod tests {
         let mut file = boxed(b"ftyp", b"iso6dash");
 
         file.extend(movie(blocks));
+
         for frame in frames {
             file.extend(boxed(b"styp", b"msdh"));
             file.extend(boxed(b"moof", &[0_u8; 24]));

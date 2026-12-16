@@ -59,6 +59,7 @@ impl Surveys {
                     if let Ok(listed) = &answer {
                         held.listed_last = Some(listed.clone());
                     }
+
                     held.asked = false;
                     held.answered += 1;
                     held.latest = Some(answer);
@@ -95,6 +96,7 @@ impl Surveys {
                 Err(TrySendError::Disconnected(())) => return Some(Err(Error::LoopStopped)),
             }
         }
+
         while held.answered == since {
             match deadline {
                 Some(deadline) => {
@@ -107,6 +109,7 @@ impl Surveys {
                         return None;
                     }
                 }
+
                 None => self.answers.landed.wait(&mut held),
             }
         }
@@ -178,6 +181,7 @@ pub fn joined_within(thread: JoinHandle<()>, ended: &Receiver<()>, within: Durat
 
             true
         }
+
         Err(RecvTimeoutError::Timeout) => false,
     }
 }
@@ -239,14 +243,17 @@ mod tests {
             counting.fetch_add(1, Ordering::AcqRel);
             match scripted.recv_timeout(WAIT) {
                 Ok(Next::List(listed)) => Ok(listed),
+
                 Ok(Next::Stall(released)) => {
                     let _ = released.recv();
                     Ok(Vec::new())
                 }
+
                 Ok(Next::StallAndRefuse(released)) => {
                     let _ = released.recv();
                     Err(refused())
                 }
+
                 Err(_) => Err(refused()),
             }
         })

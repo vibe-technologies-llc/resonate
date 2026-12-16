@@ -154,9 +154,11 @@ impl KeptSheets {
         let mut held = self.0.lock();
 
         held.retain(|(held, _)| *held != id);
+
         if held.len() >= SHEETS_KEPT {
             held.remove(0);
         }
+
         held.push((id, kept));
     }
 }
@@ -170,6 +172,7 @@ impl MobilePlayer {
 
         if let Some(parsed) = parsed {
             let previous = self.cached_lyrics(id)?;
+
             if previous
                 .as_ref()
                 .is_none_or(|held| parsed.detail() > held.lyrics.detail())
@@ -192,10 +195,12 @@ impl MobilePlayer {
         wanted.artist = Some(track.artist);
         wanted.duration =
             (track.duration_ms > 0).then_some(Duration::from_millis(track.duration_ms));
+
         if let Some(lyrics) =
             resonate_lyrics::read_sidecar(SourceId::new("sidecar")?, &bytes, &wanted)?
         {
             let previous = self.cached_lyrics(id)?;
+
             if previous
                 .as_ref()
                 .is_none_or(|held| lyrics.detail() >= held.lyrics.detail())
@@ -238,6 +243,7 @@ impl MobilePlayer {
                 Ok(Some(answer)) => {
                     let parsed =
                         parse_lyrics(&answer.text, answer.lyricsfile.as_deref(), FETCHED_LYRICS)?;
+
                     if let Some(parsed) = parsed
                         && cached
                             .as_ref()
@@ -252,9 +258,11 @@ impl MobilePlayer {
                         self.remember_lyrics(id, Some(parsed))?;
                     }
                 }
+
                 Ok(None) if cached.is_none() => {
                     self.catalog.keep_lyrics(id, None, None, FETCHED_LYRICS)?
                 }
+
                 Ok(None) => {}
                 Err(error) if cached.is_none() => return Err(error),
                 Err(error) => tracing::debug!(%error, "cached lyrics cover a refused lookup"),
@@ -334,6 +342,7 @@ impl MobilePlayer {
             Some((Some(text), document, origin)) => {
                 parse_lyrics(&text, document.as_deref(), &origin)?
             }
+
             _ => None,
         };
 

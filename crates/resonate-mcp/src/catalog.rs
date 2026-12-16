@@ -47,6 +47,7 @@ fn wanted_tracks(library: &Library, wanted: &Wanted) -> Result<Vec<Track>> {
             .iter()
             .map(|id| library.track(*id)?.ok_or(Error::NoSuchTrack { track: *id }))
             .collect(),
+
         Wanted::Matching { query, most } => {
             let sort = SortOrder::AlbumThenTrack;
             Ok(library.tracks(&TrackQuery {

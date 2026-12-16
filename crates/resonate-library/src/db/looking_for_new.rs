@@ -124,6 +124,7 @@ impl Library {
                     )
                     .map_err(|source| Error::store(StoreOp::Insert, source))?;
             }
+
             transaction
                 .execute(NEW_RELEASES_ASKED, params![id, found])
                 .map_err(|source| Error::store(StoreOp::Insert, source))?;

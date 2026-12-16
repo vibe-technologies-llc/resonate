@@ -337,6 +337,7 @@ impl Served {
                 plays,
             });
         }
+
         *held = services;
         mem::take(&mut *self.leaving.lock()).raise();
         self.known.lock().clear();
@@ -346,6 +347,7 @@ impl Served {
 
     pub(crate) fn remember_explore_songs(&self, songs: &[crate::explore::ExploreSong]) {
         let mut held = self.explored_songs.lock();
+
         for song in songs {
             if let Some(location) = MediaLocation::from_uri(&song.song.uri) {
                 held.insert(location, song.clone());
@@ -361,6 +363,7 @@ impl Served {
     fn remember(&self, songs: &mut [ServedSong]) {
         let marked = self.marked.lock();
         let mut known = self.known.lock();
+
         for song in songs {
             let Some(location) = MediaLocation::from_uri(&song.uri) else {
                 continue;
@@ -369,6 +372,7 @@ impl Served {
             if let (Some(favourite), Some(mark)) = (&mut song.favourite, marked.get(&location)) {
                 *favourite = *mark;
             }
+
             known.insert(location, song.clone());
         }
     }
@@ -377,6 +381,7 @@ impl Served {
         if let Some(song) = self.known.lock().get_mut(&location) {
             song.favourite = Some(favoured);
         }
+
         self.marked.lock().insert(location, favoured);
     }
 
@@ -714,6 +719,7 @@ impl MobilePlayer {
             if items.is_empty() {
                 return Ok(None);
             }
+
             if queued.rows.is_empty() {
                 return Ok(Some(Command::Resume(paused(items, 0))));
             }
@@ -756,6 +762,7 @@ impl MobilePlayer {
             if items.is_empty() {
                 return Ok(None);
             }
+
             if queued.rows.is_empty() {
                 return Ok(Some(Command::Resume(paused(items, 0))));
             }
@@ -838,6 +845,7 @@ mod tests {
             match reader.read_line(&mut header) {
                 Ok(0) | Err(_) => return,
                 Ok(_) if header == "\r\n" => break,
+
                 Ok(_) => {
                     if let Some((name, value)) = header.split_once(':')
                         && name.eq_ignore_ascii_case("content-length")
@@ -851,9 +859,11 @@ mod tests {
                 }
             }
         }
+
         if io::copy(&mut (&mut reader).take(body_bytes), &mut io::sink()).is_err() {
             return;
         }
+
         asked_log
             .lock()
             .push(format!("{} {authorization}", asked.trim_end()));
@@ -926,9 +936,11 @@ mod tests {
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 arrived.store(true, Ordering::Release);
+
                 while held.load(Ordering::Acquire) {
                     thread::sleep(LOOKED_AGAIN_AFTER);
                 }
+
                 answered(stream, &log);
             }
         });
@@ -1154,6 +1166,7 @@ mod tests {
             while !arrived.load(Ordering::Acquire) {
                 thread::sleep(LOOKED_AGAIN_AFTER);
             }
+
             harness.player.serve_from(Vec::new());
             held.store(false, Ordering::Release);
             expanding.join().expect("the expansion ran")

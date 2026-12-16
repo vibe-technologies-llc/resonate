@@ -146,6 +146,7 @@ impl Stretch {
         for channel in self.held.chunks_exact_mut(self.capacity.max(1)) {
             channel.copy_within(gone..gone + kept, 0);
         }
+
         self.held_from += gone as u64;
     }
 
@@ -160,6 +161,7 @@ impl Stretch {
                 }
             }
         }
+
         self.taken += (frames.len() / channels) as u64;
     }
 
@@ -169,6 +171,7 @@ impl Stretch {
         for channel in 0..self.channels {
             for offset in 0..self.size {
                 let value = self.sample(channel, start + offset as i64);
+
                 if let (Some(slot), Some(weight)) =
                     (self.frame.get_mut(offset), self.window.get(offset))
                 {
@@ -245,6 +248,7 @@ impl Stretch {
         let magnitude = &self.magnitude;
 
         self.peaks.clear();
+
         for (bin, level) in magnitude.iter().enumerate() {
             if *level <= floor {
                 continue;
@@ -307,6 +311,7 @@ impl Stretch {
                 (Some(synthesised), Some(analysed)) => wrapped(synthesised - analysed),
                 _ => 0.0,
             };
+
             if let Some(turned) = self.turned.get_mut(bin) {
                 *turned = Complex::from_polar(1.0, turn);
             }
@@ -335,9 +340,11 @@ impl Stretch {
             for (value, turned) in spectrum.iter_mut().zip(&self.turned) {
                 *value *= turned;
             }
+
             if let Some(first) = spectrum.first_mut() {
                 first.im = 0.0;
             }
+
             if let Some(last) = spectrum.last_mut() {
                 last.im = 0.0;
             }
@@ -373,6 +380,7 @@ impl Stretch {
         if !transient {
             self.find_the_peaks();
         }
+
         self.advance_the_phases(analysis_hop, fresh || transient);
         self.synthesise();
 
@@ -390,6 +398,7 @@ impl Stretch {
             if first + (offset as u64) < self.dropped() {
                 continue;
             }
+
             if until.is_some_and(|until| self.emitted >= until) {
                 break;
             }
@@ -405,16 +414,19 @@ impl Stretch {
                     .copied()
                     .unwrap_or(0.0);
             }
+
             *written += 1;
             self.emitted += 1;
         }
 
         for channel in self.overlap.chunks_exact_mut(size.max(1)) {
             channel.copy_within(self.hop.., 0);
+
             if let Some(tail) = channel.get_mut(size - self.hop..) {
                 tail.fill(0.0);
             }
         }
+
         self.made += 1;
     }
 
@@ -426,9 +438,11 @@ impl Stretch {
             if u64::try_from(end).map_or(true, |end| end > self.taken) {
                 break;
             }
+
             self.run_a_frame(start);
             self.hand_on(output, written, None);
         }
+
         self.let_go_of_what_no_frame_reads();
     }
 }
@@ -549,6 +563,7 @@ impl Processor for Stretch {
             if now.is_empty() {
                 break;
             }
+
             self.take(now);
             self.frames_that_fit(output, &mut written);
             remaining = rest;
@@ -570,6 +585,7 @@ impl Processor for Stretch {
 
             self.run_a_frame(start);
             self.hand_on(output, &mut written, Some(until));
+
             if self.emitted == before && self.made * self.hop as u64 > self.dropped() {
                 break;
             }

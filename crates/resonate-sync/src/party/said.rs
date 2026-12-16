@@ -228,6 +228,7 @@ fn written_chat(writer: &mut Writer, chat: &PartyChat) {
             writer.byte(CHAT_WORDS);
             writer.text(&cut_to_a_line(words));
         }
+
         PartyChat::Reaction(reaction) => {
             writer.byte(CHAT_REACTION);
             writer.byte(reaction.code());
@@ -245,6 +246,7 @@ fn read_chat(reader: &mut Reader<'_>) -> Result<ChatRead> {
         CHAT_WORDS => Ok(ChatRead::Known(PartyChat::Words(cut_to_a_line(
             &reader.text()?,
         )))),
+
         CHAT_REACTION => {
             let code = reader.byte()?;
             Ok(
@@ -253,6 +255,7 @@ fn read_chat(reader: &mut Reader<'_>) -> Result<ChatRead> {
                 }),
             )
         }
+
         tag => Err(Error::Malformed(Malformed::Tag { tag })),
     }
 }
@@ -261,6 +264,7 @@ fn written_song(writer: &mut Writer, song: &PartySong) {
     writer.number(song.row);
     writer.recording(&song.recording);
     writer.flag(song.isrc.is_some());
+
     if let Some(isrc) = &song.isrc {
         writer.text(isrc);
     }
@@ -286,6 +290,7 @@ fn written_addresses(writer: &mut Writer, addresses: &[SocketAddr]) {
     let told = &addresses[..addresses.len().min(CANDIDATES_TOLD_AT_MOST)];
 
     writer.length(told.len());
+
     for address in told {
         writer.address(*address);
     }
@@ -327,17 +332,21 @@ impl PartySaid {
                 writer.byte(SAID_HELLO);
                 writer.text(name);
             }
+
             Self::People(people) => {
                 writer.byte(SAID_PEOPLE);
                 writer.length(people.len());
+
                 for (member, name) in people {
                     writer.device(*member);
                     writer.text(name);
                 }
             }
+
             Self::Now(now) => {
                 writer.byte(SAID_NOW);
                 writer.flag(now.song.is_some());
+
                 if let Some(song) = &now.song {
                     written_song(&mut writer, song);
                 }
@@ -345,28 +354,34 @@ impl PartySaid {
                 let next = &now.next[..now.next.len().min(SONGS_AHEAD_TOLD_AT_MOST)];
 
                 writer.length(next.len());
+
                 for song in next {
                     written_song(&mut writer, song);
                 }
+
                 writer.flag(now.playing);
                 writer.number(now.position_nanos);
                 writer.number(now.anchor_nanos);
                 writer.flag(now.coarse);
             }
+
             Self::Ask(song) => {
                 writer.byte(SAID_ASK);
                 written_song(&mut writer, song);
             }
+
             Self::Chat(chat) => {
                 writer.byte(SAID_CHAT);
                 written_chat(&mut writer, chat);
             }
+
             Self::Chatted(lines) => {
                 writer.byte(SAID_CHATTED);
 
                 let lines = &lines[..lines.len().min(LINES_TOLD_AT_MOST)];
 
                 writer.length(lines.len());
+
                 for line in lines {
                     writer.number(line.id);
                     writer.device(line.from);
@@ -374,21 +389,26 @@ impl PartySaid {
                     written_chat(&mut writer, &line.chat);
                 }
             }
+
             Self::HandOver(token) => {
                 writer.byte(SAID_HAND_OVER);
                 writer.fixed(&token.0);
             }
+
             Self::Timed(timed) => {
                 writer.byte(SAID_TIMED);
                 writer.signed(timed.server_ahead_of_utc);
                 writer.number(timed.server_round_trip);
                 writer.number(timed.utc_round_trip);
             }
+
             Self::WouldStream => writer.byte(SAID_WOULD_STREAM),
+
             Self::Serving(serving) => {
                 writer.byte(SAID_SERVING);
                 written_serving(&mut writer, serving);
             }
+
             Self::Punch(punch) => {
                 writer.byte(SAID_PUNCH);
                 writer.device(punch.from);
@@ -396,31 +416,38 @@ impl PartySaid {
                 writer.number(punch.sealed_at);
                 written_addresses(&mut writer, &punch.addresses);
             }
+
             Self::Holding(holding) => {
                 writer.byte(SAID_HOLDING);
 
                 let rows = &holding.rows[..holding.rows.len().min(ROWS_HELD_TOLD_AT_MOST)];
 
                 writer.length(rows.len());
+
                 for row in rows {
                     writer.number(*row);
                 }
+
                 written_addresses(&mut writer, &holding.candidates);
                 writer.flag(holding.relayed);
             }
+
             Self::WhoServes(row) => {
                 writer.byte(SAID_WHO_SERVES);
                 writer.number(*row);
             }
+
             Self::ServedBy { row, by } => {
                 writer.byte(SAID_SERVED_BY);
                 writer.number(*row);
                 writer.flag(by.is_some());
+
                 if let Some(by) = by {
                     writer.device(by.member);
                     written_serving(&mut writer, &by.serving);
                 }
             }
+
             Self::Vouched { member, ticket } => {
                 writer.byte(SAID_VOUCHED);
                 writer.device(*member);
@@ -438,6 +465,7 @@ impl PartySaid {
             SAID_HELLO => Self::Hello {
                 name: cut_to_a_name(reader.text()?),
             },
+
             SAID_PEOPLE => {
                 let count = reader.length(PEOPLE_TOLD_AT_MOST)?;
                 let mut people = crate::wire::reserved(count);
@@ -449,6 +477,7 @@ impl PartySaid {
                 }
                 Self::People(people)
             }
+
             SAID_NOW => {
                 let song = if reader.flag()? {
                     Some(read_song(&mut reader)?)
@@ -470,13 +499,16 @@ impl PartySaid {
                     coarse: reader.flag()?,
                 })
             }
+
             SAID_ASK => Self::Ask(read_song(&mut reader)?),
             SAID_CHAT => match read_chat(&mut reader)? {
                 ChatRead::Known(chat) => Self::Chat(chat),
+
                 ChatRead::LaterReaction(code) => {
                     return Err(Error::Malformed(Malformed::Reaction { code }));
                 }
             },
+
             SAID_CHATTED => {
                 let count = reader.length(LINES_TOLD_AT_MOST)?;
                 let mut lines = crate::wire::reserved(count);
@@ -485,6 +517,7 @@ impl PartySaid {
                     let id = reader.number()?;
                     let from = reader.device()?;
                     let name = cut_to_a_name(reader.text()?);
+
                     if let ChatRead::Known(chat) = read_chat(&mut reader)? {
                         lines.push(PartyLine {
                             id,
@@ -496,6 +529,7 @@ impl PartySaid {
                 }
                 Self::Chatted(lines)
             }
+
             SAID_HAND_OVER => Self::HandOver(Token(reader.fixed::<TOKEN_BYTES>()?)),
             SAID_TIMED => Self::Timed(PartyTimed {
                 server_ahead_of_utc: reader.signed()?,
@@ -510,6 +544,7 @@ impl PartySaid {
                 sealed_at: reader.number()?,
                 addresses: read_addresses(&mut reader)?,
             }),
+
             SAID_HOLDING => {
                 let count = reader.length(ROWS_HELD_TOLD_AT_MOST)?;
                 let mut rows = crate::wire::reserved(count);
@@ -523,7 +558,9 @@ impl PartySaid {
                     relayed: reader.flag()?,
                 })
             }
+
             SAID_WHO_SERVES => Self::WhoServes(reader.number()?),
+
             SAID_SERVED_BY => {
                 let row = reader.number()?;
                 let by = if reader.flag()? {
@@ -537,6 +574,7 @@ impl PartySaid {
 
                 Self::ServedBy { row, by }
             }
+
             SAID_VOUCHED => Self::Vouched {
                 member: reader.device()?,
                 ticket: Token(reader.fixed::<TOKEN_BYTES>()?),

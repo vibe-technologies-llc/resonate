@@ -64,6 +64,7 @@ impl Opens for Opener {
 
     fn closed(&self, zone: &Zone) {
         let served = self.services.lock().remove(&zone.id);
+
         if let Some(served) = served {
             served.shutdown();
         }
@@ -76,6 +77,7 @@ pub(crate) fn kept_zones(library: &Library, resumes: bool) -> Vec<KeptZone> {
     }
     match library.zones() {
         Ok(kept) => kept,
+
         Err(error) => {
             tracing::warn!(%error, "the zones kept from the last run could not be read");
             Vec::new()
@@ -105,6 +107,7 @@ pub(crate) fn restore(zones: &Arc<Zones>, library: &Library, kept: &[KeptZone]) 
     for kept in kept.iter().filter(|zone| !zone.id.is_first()) {
         let zone = match zones.open(&opening_of(kept)) {
             Ok(zone) => zone,
+
             Err(error) => {
                 tracing::warn!(%error, zone = %kept.id, "a zone kept from the last run did not open");
                 continue;
@@ -112,11 +115,13 @@ pub(crate) fn restore(zones: &Arc<Zones>, library: &Library, kept: &[KeptZone]) 
         };
         let resumed = match library.resumption_of(zone.id) {
             Ok(resumed) => resumed,
+
             Err(error) => {
                 tracing::warn!(%error, zone = %zone.id, "a zone's queue kept from the last run could not be read");
                 None
             }
         };
+
         if let Some(resumption) = resumed
             && let Err(error) = zone.player.send(Command::Resume(resumption))
         {

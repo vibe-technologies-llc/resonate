@@ -186,6 +186,7 @@ mod tests {
     fn full_scale_lands_on_the_ends_of_each_format_and_what_is_past_it_holds_there() {
         for format in INTEGER_FORMATS {
             let (least, greatest) = range(format);
+
             for (sample, wanted) in [
                 (1.0, greatest),
                 (-1.0, least),

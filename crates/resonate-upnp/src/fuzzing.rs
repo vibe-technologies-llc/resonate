@@ -133,6 +133,7 @@ fn read_what_a_control_point_asks(bytes: &[u8], text: Option<&str>) {
             Answered::Faulted(fault) => directory::fault_envelope(fault),
         };
         let answered = roxmltree::Document::parse(&envelope).expect("an answer reads as XML");
+
         if let Some(didl) = answered
             .descendants()
             .find(|node| node.tag_name().name() == "Result")
@@ -192,18 +193,21 @@ fn read_which_host_a_request_names(bytes: &[u8]) {
         if hosts.len() > 1 {
             assert_eq!(addressed, Addressed::Unnamed);
         }
+
         if addressed != Addressed::Here {
             continue;
         }
 
         match hosts.as_slice() {
             [] => assert_eq!(request.version, Some(0)),
+
             [host] => {
                 let host = str::from_utf8(host.value).expect("a host admitted reads as text");
                 let named = host_literal_of(host.trim()).expect("a name is never admitted");
 
                 assert_eq!(named.to_canonical(), ip.to_canonical());
             }
+
             _ => unreachable!("a host given twice is never admitted"),
         }
     }
@@ -248,10 +252,12 @@ pub fn read_a_listing(bytes: &[u8]) {
             assert!(container.title.chars().count() <= TEXT_CHARS_AT_MOST);
             assert!(container.cover.as_ref().is_none_or(on_the_server));
         }
+
         for item in &listing.items {
             assert!(!item.id.as_str().is_empty());
             assert!(!item.title.chars().any(char::is_control));
             assert!(item.played_from().is_some());
+
             for resource in &item.resources {
                 assert!(on_the_server(&resource.at));
                 assert!(Located::parse(&resource.at.to_string()).is_ok());
@@ -303,8 +309,10 @@ pub fn read_what_a_network_says(bytes: &[u8]) {
     if let Ok(server) = description::read_server(&described_at, text) {
         assert!(server.directory.control.is_on_host_of(&described_at));
     }
+
     if let Ok(described) = description::read(&described_at, text) {
         assert!(described.transport.control.is_on_host_of(&described_at));
+
         for service in [
             described.rendering,
             described.openhome_volume,

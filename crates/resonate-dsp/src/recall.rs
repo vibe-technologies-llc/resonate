@@ -46,6 +46,7 @@ impl Recall {
             .get(passed_over * channels..given * channels)
             .unwrap_or_default();
         let mut remaining = given - passed_over;
+
         while remaining > 0 {
             let slot = (self.entered % self.frames as u64) as usize;
             let run = remaining.min(self.frames - slot);
@@ -58,6 +59,7 @@ impl Recall {
             ) {
                 into.copy_from_slice(taken);
             }
+
             from = from.get(samples..).unwrap_or_default();
             self.entered = self.entered.saturating_add(run as u64);
             remaining -= run;
@@ -84,6 +86,7 @@ impl Recall {
             ) {
                 laid.copy_from_slice(taken);
             }
+
             copied += run;
         }
         frames

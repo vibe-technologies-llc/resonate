@@ -37,6 +37,7 @@ impl LibraryModel {
         if chosen.is_empty() {
             return;
         }
+
         self.library.deliver_into(delivery_folder(cx));
 
         let library = Arc::clone(&self.library);
@@ -52,6 +53,7 @@ impl LibraryModel {
                                 Vec::new()
                             })
                         }
+
                         Ok(_) | Err(_) => Vec::new(),
                     };
                     (replaced, wanted)
@@ -74,13 +76,16 @@ impl LibraryModel {
             Ok(replacing) => {
                 self.list_the_replacements_wanted(&replacing, wanted, cx);
                 toast::tell(told::replaced_now(&replacing), cx);
+
                 if replacing.wanted > 0 {
                     self.fetch_or_say_nobody_can(cx);
                 }
+
                 if replacing.kept > 0 {
                     self.keep_what_is_queued(cx);
                 }
             }
+
             Err(error) => {
                 tracing::error!(%error, "the higher quality versions could not be kept");
                 toast::tell(
@@ -89,6 +94,7 @@ impl LibraryModel {
                 );
             }
         }
+
         self.read(Wanted::Everything, cx);
     }
 
@@ -101,6 +107,7 @@ impl LibraryModel {
         let placed: AHashSet<WantId> = replacing.wants.iter().map(|(_, want)| *want).collect();
         let fetched_by = self.fetched_by(cx);
         let now = SystemTime::now();
+
         for want in wanted.iter().filter(|want| placed.contains(&want.id)) {
             let Some(found) = downloads::found_of(want) else {
                 continue;

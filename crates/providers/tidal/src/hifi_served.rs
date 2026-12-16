@@ -122,6 +122,7 @@ impl HifiApi {
         if self.is_keyed() {
             return Ok(found);
         }
+
         for kind in ["a", "al"] {
             let answered: Searched = part(
                 self.routed(&format!("/search/?{kind}={words}&limit={BROWSED_AT_MOST}"))?
@@ -214,6 +215,7 @@ impl HifiApi {
         if status != WHOLE {
             return Err(self.refusal(op, status));
         }
+
         if is_a_document(response.body().mime_type()) {
             return Err(self.asker.unreadable(op));
         }
@@ -255,6 +257,7 @@ impl PlaysInPlace for HifiApi {
         if let Some(hosted) = self.hosted_v1() {
             return hosted.artist_albums(id);
         }
+
         if self.is_keyed() {
             return Err(self.not_browsed(ProviderOp::Browse));
         }
@@ -265,6 +268,7 @@ impl PlaysInPlace for HifiApi {
         if let Some(hosted) = self.hosted_v1() {
             return hosted.album_songs(id);
         }
+
         if self.is_keyed() {
             return Err(self.not_browsed(ProviderOp::Browse));
         }
@@ -305,6 +309,7 @@ impl PlaysInPlace for HifiApi {
                 .album
                 .cover
                 .ok_or_else(|| self.asker.unreadable(ProviderOp::Cover)),
+
             Named::Song(_) | Named::Album(_) | Named::Artist(_) | Named::Mix(_) => {
                 Err(self.not_browsed(ProviderOp::Cover))
             }
@@ -315,6 +320,7 @@ impl PlaysInPlace for HifiApi {
         match named {
             Named::Song(id) => Ok(vec![Song::only(id.clone())]),
             Named::Album(id) => Ok(self.album(id)?.songs),
+
             Named::Artist(id) => {
                 let mut songs = Vec::new();
 
@@ -323,6 +329,7 @@ impl PlaysInPlace for HifiApi {
                 }
                 Ok(songs)
             }
+
             Named::Mix(_) => Err(self.not_browsed(ProviderOp::Browse)),
         }
     }

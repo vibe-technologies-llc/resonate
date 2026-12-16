@@ -80,9 +80,11 @@ fn playlist_told(
             ..
         }) => words::search::MadeOf { count: added, name }.said(),
         Some(FilledFromTheLink { added: 0, .. }) => words::search::already_holds_every_song(name),
+
         Some(FilledFromTheLink { added, .. }) => {
             words::search::AddedTo { count: added, name }.said()
         }
+
         None => words::search::nothing_held_yet(name),
     };
 
@@ -93,6 +95,7 @@ fn playlist_told(
         }
         .said();
     }
+
     if unnamed > 0 {
         told = words::search::Unnamed {
             count: unnamed,
@@ -120,12 +123,15 @@ fn match_score(name: &str, query: &str) -> u8 {
     if folded_query.is_empty() || folded_name.is_empty() {
         return 0;
     }
+
     if folded_name == folded_query {
         return 3;
     }
+
     if folded_name.starts_with(&folded_query) {
         return 2;
     }
+
     if folded_name.contains(&folded_query) {
         return 1;
     }
@@ -159,6 +165,7 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
             BestMatch::Artist(artist.clone()),
         );
     }
+
     if let Some(album) = albums.get(0) {
         weigh(
             match_score(&album.title, query) + 4,
@@ -166,6 +173,7 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
             BestMatch::Album(album.clone()),
         );
     }
+
     if let Some(track) = tracks.get(0) {
         weigh(
             match_score(&track.title, query) + 4,
@@ -173,6 +181,7 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
             BestMatch::Song(track.clone()),
         );
     }
+
     if let Some(artist) = artists_found.first() {
         weigh(
             match_score(&artist.name, query) + 1,
@@ -180,6 +189,7 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
             BestMatch::ArtistFound(artist.clone()),
         );
     }
+
     if let Some(album) = albums_found.first() {
         weigh(
             match_score(&album.title, query) + 1,
@@ -187,6 +197,7 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
             BestMatch::AlbumFound(album.clone()),
         );
     }
+
     if let Some(song) = found.first() {
         weigh(
             match_score(&song.title, query) + 1,
@@ -258,6 +269,7 @@ impl TopRun {
             if row < before + rows {
                 return Some(entry(row - before));
             }
+
             before += rows;
         }
         None
@@ -286,6 +298,7 @@ impl TopRun {
                     false => Line::Row(row),
                 };
             }
+
             before += rows;
         }
         Line::Row(row)
@@ -298,6 +311,7 @@ impl TopRun {
                 let end = line.end();
                 (end < self.len()).then_some(end)
             }
+
             Step::Above => line
                 .start()
                 .checked_sub(1)
@@ -557,6 +571,7 @@ impl Matched {
             Some(Beyond::Elsewhere(found) | Beyond::Refining(found) | Beyond::Unreached(found)) => {
                 found
             }
+
             Some(Beyond::Asking) | None => 0,
         }
     }
@@ -658,12 +673,15 @@ impl RootView {
                         FollowedLink::Song(song) => {
                             Following::Linked(library.follow_link(reference, song))
                         }
+
                         FollowedLink::Album(album) => {
                             Following::Linked(library.follow_album_link(reference, album))
                         }
+
                         FollowedLink::Artist(artist) => {
                             Following::Linked(library.follow_artist_link(reference, artist))
                         }
+
                         FollowedLink::Playlist(playlist) => Following::Playlist(
                             playlist.clone(),
                             library.follow_playlist_link(reference, playlist),
@@ -677,9 +695,11 @@ impl RootView {
                 .await;
             let _ = this.update(cx, |this, cx| match followed {
                 Following::Linked(linked) => this.followed(linked, &told, cx),
+
                 Following::Playlist(link, playlist) => {
                     this.followed_a_playlist(link, playlist, &told, cx);
                 }
+
                 Following::Profile(link, profile) => {
                     this.followed_a_profile(&link, profile, &told, cx);
                 }
@@ -704,32 +724,39 @@ impl RootView {
                 Notice::Done(words::search::already_in_your_library(title.as_str())),
                 cx,
             ),
+
             Ok(Linked::Found(found)) => {
                 toast::dismiss(cx);
                 self.library
                     .update(cx, |library, cx| library.want_found(*found, cx));
             }
+
             Ok(Linked::HeldAlbum { album, .. }) => {
                 toast::dismiss(cx);
                 self.library
                     .update(cx, |library, cx| library.want_missing_tracks(album, cx));
             }
+
             Ok(Linked::Album { group, release, .. }) => {
                 toast::dismiss(cx);
                 self.library
                     .update(cx, |library, cx| library.want_album(group, release, cx));
             }
+
             Ok(Linked::HeldArtist { artist, .. }) => {
                 toast::dismiss(cx);
                 self.opened(Selection::Artist(artist), cx);
             }
+
             Ok(Linked::Artist(found)) => {
                 toast::dismiss(cx);
                 self.open_artist_found(found, cx);
             }
+
             Ok(Linked::Unnamed) => {
                 toast::tell(Notice::Trouble(told.nothing.to_owned()), cx);
             }
+
             Err(error) => toast::tell(
                 toast::could_not(words::search::following_the_link(), &error),
                 cx,
@@ -746,10 +773,12 @@ impl RootView {
     ) {
         let followed = match followed {
             Ok(Some(followed)) => followed,
+
             Ok(None) => {
                 toast::tell(Notice::Trouble(told.nothing.to_owned()), cx);
                 return;
             }
+
             Err(error) => {
                 toast::tell(
                     toast::could_not(words::search::following_the_link(), &error),
@@ -770,6 +799,7 @@ impl RootView {
             self.library
                 .update(cx, |library, cx| library.want_found(found, cx));
         }
+
         if held.is_empty() {
             toast::tell(
                 Notice::Noted(playlist_told(&name, None, wanted, unnamed)),
@@ -799,6 +829,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Err(error) => toast::tell(
                     toast::could_not(words::search::filling_the_playlist(), &error),
                     cx,
@@ -817,10 +848,12 @@ impl RootView {
     ) {
         let followed = match followed {
             Ok(Some(followed)) if !followed.playlists.is_empty() => followed,
+
             Ok(_) => {
                 toast::tell(Notice::Trouble(told.nothing.to_owned()), cx);
                 return;
             }
+
             Err(error) => {
                 toast::tell(
                     toast::could_not(words::search::following_the_link(), &error),
@@ -839,6 +872,7 @@ impl RootView {
                     .update(cx, |library, cx| library.want_found(found, cx));
             }
         }
+
         self.library
             .update(cx, |library, cx| library.reload_playlists(cx));
         self.set_pane(Pane::Playlists, cx);
@@ -879,6 +913,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 Ok(None) => toast::tell(
                     Notice::Trouble(words::search::no_profile_at_the_link().to_owned()),
                     cx,
@@ -1114,6 +1149,7 @@ impl RootView {
                     .flatten();
                 let art = match portrait {
                     Some(art) => portrait_frame(art, TOP_RESULT_ART).into_any_element(),
+
                     None => {
                         kit::avatar_at(&artist.name, true, TOP_RESULT_ART, TOP_RESULT_ART * 0.36)
                             .into_any_element()
@@ -1150,6 +1186,7 @@ impl RootView {
                     TopCardAction::Artist { id, menu_artist },
                 )
             }
+
             BestMatch::Album(album) => {
                 let id = album.id;
                 let art = self
@@ -1164,12 +1201,14 @@ impl RootView {
                 let sub = match (album.artist.as_deref(), album.year) {
                     (Some(artist), Some(year)) => format!("{artist} · {year}"),
                     (Some(artist), None) => artist.to_owned(),
+
                     (None, Some(year)) => {
                         format!(
                             "{year} · {}",
                             words::browser::tracks_counted(album.track_count)
                         )
                     }
+
                     (None, None) => words::browser::tracks_counted(album.track_count),
                 };
                 let fav = self
@@ -1196,6 +1235,7 @@ impl RootView {
                     TopCardAction::Album { id, menu_album },
                 )
             }
+
             BestMatch::Song(track) => {
                 let art = self
                     .cover_sized(
@@ -1224,6 +1264,7 @@ impl RootView {
                     TopCardAction::Song(track),
                 )
             }
+
             BestMatch::ArtistFound(artist) => {
                 let art =
                     kit::avatar_at(&artist.name, false, TOP_RESULT_ART, TOP_RESULT_ART * 0.36)
@@ -1243,6 +1284,7 @@ impl RootView {
                     TopCardAction::ArtistFound(artist),
                 )
             }
+
             BestMatch::AlbumFound(album) => {
                 let cover = self
                     .library
@@ -1293,6 +1335,7 @@ impl RootView {
                     TopCardAction::AlbumFound(album),
                 )
             }
+
             BestMatch::SongFound(song) => {
                 let cover = song
                     .release
@@ -1361,6 +1404,7 @@ impl RootView {
                             })),
                     )
                 }
+
                 TopCardAction::Album { id, .. } => {
                     let id = *id;
                     Some(
@@ -1377,6 +1421,7 @@ impl RootView {
                             })),
                     )
                 }
+
                 TopCardAction::Song(track) => {
                     let played = vec![track.clone()];
                     Some(
@@ -1387,6 +1432,7 @@ impl RootView {
                             })),
                     )
                 }
+
                 TopCardAction::SongFound(song) => {
                     let wanted = song.clone();
                     Some(
@@ -1402,6 +1448,7 @@ impl RootView {
                             })),
                     )
                 }
+
                 TopCardAction::ArtistFound(_) | TopCardAction::AlbumFound(_) => None,
             };
 
@@ -1501,17 +1548,21 @@ impl RootView {
                 cx.listener(move |this, _: &ClickEvent, window, cx| match &clicked {
                     TopCardAction::Artist { id, .. } => this.opened(Selection::Artist(*id), cx),
                     TopCardAction::Album { id, .. } => this.opened(Selection::Album(*id), cx),
+
                     TopCardAction::Song(_) => {
                         if let Some((played, start)) = this.library.read(cx).played_from(0) {
                             this.play_the_listing_from(&played, start, window, cx);
                         }
                     }
+
                     TopCardAction::ArtistFound(artist) => {
                         this.open_artist_found(artist.clone(), cx)
                     }
+
                     TopCardAction::AlbumFound(album) => {
                         this.open_album_not_held(album.group.clone(), cx);
                     }
+
                     TopCardAction::SongFound(song) => {
                         let zone = this.zone_acted_on(cx);
 
@@ -1526,14 +1577,17 @@ impl RootView {
             TopCardAction::Artist { menu_artist, .. } => {
                 menu::opens_a_menu(card, move |_, at, _| artist_menu_of(at, &menu_artist), cx)
             }
+
             TopCardAction::Album { menu_album, .. } => {
                 menu::opens_a_menu(card, move |_, at, _| album_menu_of(at, &menu_album), cx)
             }
+
             TopCardAction::ArtistFound(artist) => menu::opens_a_menu(
                 card,
                 move |_, at, _| artist_found_menu(at, &artist, can_ask),
                 cx,
             ),
+
             TopCardAction::AlbumFound(album) => {
                 let fetching = self.library.read(cx).fetching_album(&album.group).is_some();
                 menu::opens_a_menu(
@@ -1552,6 +1606,7 @@ impl RootView {
                     cx,
                 )
             }
+
             TopCardAction::SongFound(song) => {
                 let downloading = self
                     .library
@@ -1560,6 +1615,7 @@ impl RootView {
                     .is_some_and(|fetching| !fetching.can_be_asked_again());
                 menu::opens_a_menu(card, move |_, at, _| found_menu(at, &song, downloading), cx)
             }
+
             TopCardAction::Song(_) => {
                 let tracks = self.library.read(cx).tracks();
                 menu::opens_a_menu(
@@ -1697,12 +1753,15 @@ impl RootView {
                         .child(songs),
                 );
             }
+
             (Some(best), None) => {
                 sections = sections.child(div().px_6().child(self.top_result_card(best, cx)));
             }
+
             (None, Some(songs)) => {
                 sections = sections.child(songs);
             }
+
             (None, None) => {}
         }
 
@@ -1749,6 +1808,7 @@ impl RootView {
                             .when(reached, |row| row.child(self.brought_into_view(None, cx))),
                     );
                 }
+
                 sections = sections
                     .child(self.section_heading(Section::Found, found.len(), Some(said), cx))
                     .child(rows);
@@ -1923,6 +1983,7 @@ impl RootView {
                     Some(run) => {
                         self.at_the_top(cell, run.row_of(TopEntry::AlbumFound(at)), Some(STRIP), cx)
                     }
+
                     None => cell.into_any_element(),
                 }
             })
@@ -2027,6 +2088,7 @@ impl RootView {
                     .pb_6()
                     .children(cells)
             }
+
             ArtistsDrawn::List => {
                 let rows: Vec<AnyElement> = found
                     .iter()

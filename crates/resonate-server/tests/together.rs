@@ -343,6 +343,7 @@ async fn a_guest_without_a_secret_keeps_its_place_while_its_session_lives_and_ge
 
     old.say(ToServer::Bye).await;
     drop(old);
+
     loop {
         match host.heard().await {
             Some(FromServer::RoomLeft { member }) if member == device(2) => break,
@@ -737,6 +738,7 @@ async fn a_share_does_only_what_a_shared_list_needs_so_it_cannot_stand_in_for_a_
     assert_eq!(relaying, Some(FromServer::Refused(Refusal::Shared)));
     assert_eq!(punching, Some(FromServer::Refused(Refusal::Shared)));
     assert_eq!(relayed, Some(FromServer::Refused(Refusal::Shared)));
+
     while let Some(heard) = first.heard().await {
         assert!(
             !matches!(heard, FromServer::Arrived { .. } | FromServer::Left { .. }),
@@ -1086,6 +1088,7 @@ fn party_settings(server: SocketAddr, name: &str) -> PartySettings {
 
 async fn until(what: &str, reached: impl Fn() -> bool) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
+
     while !reached() {
         assert!(tokio::time::Instant::now() < deadline, "{what}");
 
@@ -1244,6 +1247,7 @@ async fn a_guest_saying_more_than_its_share_is_heard_only_as_far_as_its_share() 
     for said in 0..LINES_A_PERSON_SAYS_AT_MOST + 5 {
         guest.say(PartyChat::Words(said.to_string()));
     }
+
     until("the guest's share to reach the host", || {
         host.shown().chat.len() == LINES_A_PERSON_SAYS_AT_MOST
     })
@@ -1272,6 +1276,7 @@ async fn a_door_held_shut_until(server: SocketAddr, open: Arc<AtomicBool>) -> So
                 while !open.load(Ordering::Acquire) {
                     tokio::time::sleep(Duration::from_millis(10)).await;
                 }
+
                 if let Ok(mut upstream) = TcpStream::connect(server).await {
                     let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
                 }
@@ -1354,6 +1359,7 @@ impl Doorman {
 
     async fn serve(listener: TcpListener, server: SocketAddr, closing: Arc<AtomicU32>) {
         let mut links = JoinSet::new();
+
         while let Ok((client, _)) = listener.accept().await {
             let closes_cleanly = closing
                 .try_update(Ordering::AcqRel, Ordering::Acquire, |left| {
@@ -1374,6 +1380,7 @@ impl Doorman {
             } else {
                 links.spawn(async move {
                     let mut client = client;
+
                     if let Ok(mut upstream) = TcpStream::connect(server).await {
                         let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
                     }
@@ -1781,12 +1788,14 @@ async fn a_guest_takes_up_what_the_host_plays_as_far_as_it_holds_and_puts_its_qu
         !told.taken_up.lock().is_empty()
     })
     .await;
+
     {
         let taken = told.taken_up.lock();
 
         assert_eq!(taken[0].0, vec![1], "a next song it lacks stops the run");
         assert!(taken[0].2);
     }
+
     until("the guest to stand in step", || {
         going.followed().standing == Standing::InStep
     })
@@ -2903,6 +2912,7 @@ async fn a_time_server_running_ahead_by(ahead: Duration) -> SocketAddr {
 
     tokio::spawn(async move {
         let mut asked = [0; 48];
+
         while let Ok((read, from)) = socket.recv_from(&mut asked).await {
             if read < 48 {
                 continue;
@@ -3071,6 +3081,7 @@ impl PartyServed for SongBytes {
         };
 
         self.reads.fetch_add(1, Ordering::Relaxed);
+
         if held_back.contains(&from) {
             return Err(std::io::ErrorKind::WouldBlock.into());
         }

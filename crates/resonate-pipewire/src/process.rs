@@ -159,6 +159,7 @@ impl Hearing {
         };
 
         let end = offset.saturating_add(size).min(slice.len());
+
         if let Some(heard) = slice.get(offset.min(end)..end) {
             sink.take(heard);
         }
@@ -332,6 +333,7 @@ impl Cycle {
         };
         match taken {
             Taken::AsAsked(_) => source.fill_stamped(quantum, stamp),
+
             Taken::Otherwise { .. } => {
                 quantum.fill(0);
                 quantum.len()
@@ -482,9 +484,11 @@ fn fill_packed_by_chunks(
         };
 
         filled = filled.saturating_add(packed_into(quantum, written, onto));
+
         if written < quantum.len() {
             break;
         }
+
         placed = placed.saturating_add(frames);
     }
 

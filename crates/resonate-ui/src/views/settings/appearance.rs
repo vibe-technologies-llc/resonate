@@ -70,6 +70,7 @@ impl Choice for LanguageChoice {
     fn meaning(self) -> SharedString {
         SharedString::new_static(match self {
             Self::System => words::settings_appearance::the_first_language_the_system_lists(),
+
             Self::Chosen(_) => {
                 words::settings_appearance::spoken_whatever_language_the_system_lists()
             }
@@ -626,9 +627,11 @@ impl RootView {
 
     pub(crate) fn show_tabs(&mut self, shown: Tabs, cx: &mut Context<Self>) {
         cx.update_global::<ResonateApp, _>(|global, _| global.tabs = shown);
+
         if !self.pane.is_shown(shown) {
             self.set_pane(Pane::default(), cx);
         }
+
         cx.notify();
     }
 
@@ -842,6 +845,7 @@ impl RootView {
         if cx.global::<ResonateApp>().last_tab == Some(tab) {
             return;
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| global.last_tab = Some(tab));
         self.store(&Setting::LastTab(tab), cx);
     }

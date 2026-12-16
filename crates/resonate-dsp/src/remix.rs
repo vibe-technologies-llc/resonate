@@ -98,6 +98,7 @@ impl Processor for Remix {
             let taken = input
                 .get(frame * inputs..frame * inputs + inputs)
                 .unwrap_or_default();
+
             for channel in 0..outputs {
                 let row = self
                     .rows
@@ -108,6 +109,7 @@ impl Processor for Remix {
                     .zip(taken)
                     .map(|(gain, sample)| gain * sample)
                     .sum();
+
                 if let Some(slot) = output.get_mut(frame * outputs + channel) {
                     *slot = mixed;
                 }
@@ -236,6 +238,7 @@ fn folded_into(source: ChannelPosition, targets: &[ChannelPosition]) -> Vec<Chan
 fn within_full_scale(mut rows: Vec<f64>, inputs: usize) -> Vec<f64> {
     for row in rows.chunks_mut(inputs) {
         let carried: f64 = row.iter().map(|gain| gain.abs()).sum();
+
         if carried > FULL_SCALE {
             for gain in row.iter_mut() {
                 *gain /= carried;
@@ -366,6 +369,7 @@ mod tests {
         }
 
         assert_eq!(seven.gain(3, 3), Some(0.0), "a 7.0 fed the LFE");
+
         for (into, from) in [(4, 3), (5, 4), (6, 5), (7, 6)] {
             assert_eq!(
                 seven.gain(into, from),
@@ -438,6 +442,7 @@ mod tests {
                 assert_eq!(folded.gain(into, from), direct.gain(into, from));
             }
         }
+
         for into in 2..6 {
             for from in 0..6 {
                 assert_eq!(folded.gain(into, from), Some(0.0), "channel {into} was fed");
@@ -523,6 +528,7 @@ mod tests {
                 ChannelLayout::Surround51,
             ] {
                 let frame = vec![1.0; input.count().get() as usize];
+
                 for sample in run(input, output, &frame) {
                     assert!(
                         sample <= FULL_SCALE + 1e-6,
@@ -549,6 +555,7 @@ mod tests {
         let spread = run(ChannelLayout::Mono, ChannelLayout::Stereo, &[1.0]);
 
         assert_eq!(spread.len(), 2);
+
         for sample in spread {
             assert!(close(sample, MINUS_3_DB), "got {sample}");
         }
@@ -564,6 +571,7 @@ mod tests {
 
         assert_eq!(spread.first().copied(), Some(1.0));
         assert_eq!(spread.get(1).copied(), Some(-1.0));
+
         for silent in spread.get(2..).unwrap_or_default() {
             assert_eq!(*silent, 0.0);
         }

@@ -45,6 +45,7 @@ pub(crate) fn playlist_named(client: &Client, list: &str) -> Result<Option<Linke
     if let Some((asking, next)) = first.asking.zip(first.next) {
         continued(client, &asking, next, &mut linked.songs)?;
     }
+
     linked.songs.truncate(UPLOADS_AT_MOST);
 
     Ok(Some(linked))
@@ -123,6 +124,7 @@ fn continued(
             Ok(Some(document)) => document,
             Ok(None) => break,
             Err(error @ (Error::Offline { .. } | Error::Metered { .. })) => return Err(error),
+
             Err(error) => {
                 tracing::debug!(%error, "YouTube's continuation was not read; the page's own uploads stand");
                 break;
@@ -133,6 +135,7 @@ fn continued(
         if more.is_empty() {
             break;
         }
+
         songs.extend(more);
         next = after;
     }
@@ -217,11 +220,13 @@ fn uploads_in(value: &Value, songs: &mut Vec<ListedSong>) {
                 }
             }
         }
+
         Value::Array(items) => {
             for item in items {
                 uploads_in(item, songs);
             }
         }
+
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }
@@ -284,6 +289,7 @@ pub(crate) fn clock(text: &str) -> Option<Duration> {
         if part.is_empty() || !part.bytes().all(|digit| digit.is_ascii_digit()) {
             return None;
         }
+
         seconds = seconds
             .checked_mul(SECONDS_A_PLACE)?
             .checked_add(part.parse().ok()?)?;

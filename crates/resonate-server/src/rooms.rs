@@ -107,6 +107,7 @@ impl Rooms {
 
         let room = match held.rooms.entry(asked.room) {
             std::collections::btree_map::Entry::Occupied(found) => found.into_mut(),
+
             std::collections::btree_map::Entry::Vacant(free) => {
                 let Some(host_token) = asked.host_token else {
                     return Err(Refusal::NoSuchRoom.into());
@@ -115,9 +116,11 @@ impl Rooms {
                 if !asked.room.may_be_made_by(host_token) {
                     return Err(Refusal::Token.into());
                 }
+
                 if rooms_held >= limits.rooms {
                     return Err(Refusal::Busy.into());
                 }
+
                 if !may_host() {
                     return Err(Refusal::TooFast.into());
                 }
@@ -149,21 +152,27 @@ impl Rooms {
             match (room.seats.get(&asked.member), asked.seat) {
                 (Some(bound), Some(given)) if bound == given => {}
                 (Some(_), _) => return Err(Refusal::Token.into()),
+
                 (None, _) if room.members.contains_key(&asked.member) => {
                     return Err(Refusal::Busy.into());
                 }
+
                 (None, Some(_)) if room.seats.len() >= SEATS_BOUND_AT_MOST => {
                     return Err(Refusal::Busy.into());
                 }
+
                 (None, _) => {}
             }
+
             if room.turned_out.contains(&asked.member) {
                 return Err(NotLetIn::TurnedOut);
             }
         }
+
         if !room.members.contains_key(&asked.member) && room.members.len() >= limits.members {
             return Err(Refusal::Busy.into());
         }
+
         if let (false, Some(seat)) = (hosting, asked.seat) {
             room.seats.insert(asked.member, *seat);
         }
@@ -185,6 +194,7 @@ impl Rooms {
         ) {
             let _ = replaced.notices.send(RoomNotice::Replaced);
         }
+
         if hosting {
             room.host = asked.member;
             room.host_session = Some(session);
@@ -230,6 +240,7 @@ impl Rooms {
         }
 
         found.members.remove(&member);
+
         for other in found.members.values_mut() {
             other.opened_toward.remove(&member);
 
@@ -242,6 +253,7 @@ impl Rooms {
             found.host_session = None;
             found.host_away = Some(Absence(session));
         }
+
         if found.members.is_empty() && found.host_session.is_none() {
             held.rooms.remove(&room);
             return Leaving::Plainly;
@@ -268,6 +280,7 @@ impl Rooms {
         for member in found.members.values() {
             let _ = member.notices.send(RoomNotice::Ended);
         }
+
         held.rooms.remove(&room);
 
         true
@@ -287,6 +300,7 @@ impl Rooms {
         for member in found.members.values() {
             let _ = member.notices.send(RoomNotice::Ended);
         }
+
         held.rooms.remove(&room);
     }
 
@@ -310,6 +324,7 @@ impl Rooms {
                         told(member, from, sealed);
                     }
                 }
+
                 None => {
                     for (id, member) in &found.members {
                         if *id != from {
@@ -367,6 +382,7 @@ impl Rooms {
         if to == from {
             return false;
         }
+
         if between_guests && to_present {
             sender.opened_toward.insert(to);
         }
@@ -384,6 +400,7 @@ impl Rooms {
         if target.relayed.load(Ordering::Relaxed) + weight > RELAY_BACKLOG_BYTES_AT_MOST {
             return false;
         }
+
         target.relayed.fetch_add(weight, Ordering::Relaxed);
 
         let sent = target
@@ -446,6 +463,7 @@ fn told(member: &Member, from: DeviceId, sealed: &[u8]) {
             sealed: sealed.to_vec(),
         })
         .is_ok();
+
     if !sent {
         member.backlog.fetch_sub(sealed.len(), Ordering::Relaxed);
     }

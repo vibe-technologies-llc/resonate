@@ -37,6 +37,7 @@ impl Moved {
             (Some(held), Some(carried)) => Some(held.min(carried)),
             (held, carried) => held.or(carried),
         };
+
         for (path, heard) in left.gone {
             let at = self.gone.entry(path).or_insert(heard);
 
@@ -102,11 +103,13 @@ impl Overheard {
                     moved.gone.insert(path.clone(), now);
                 }
             }
+
             Heard::Changed => {
                 let touched = under.iter().filter_map(|path| self.root_of(path)).cloned();
 
                 moved.changed(touched, now);
             }
+
             Heard::Unread => {}
         }
     }
@@ -130,6 +133,7 @@ impl Overheard {
         if !still && !deferred_long {
             return Vec::new();
         }
+
         moved.last = None;
         moved.since = None;
         self.leave_to_the_scan_what_went_while_settling(&mut moved);
@@ -144,6 +148,7 @@ impl Overheard {
                 roots.insert(root.clone());
                 false
             }
+
             None => true,
         });
     }
@@ -172,6 +177,7 @@ impl Overheard {
         if roots.is_empty() {
             return;
         }
+
         self.moved.lock().changed(roots, Instant::now());
     }
 
@@ -199,6 +205,7 @@ impl RootsWatch {
             });
         let mut watcher = match watcher {
             Ok(watcher) => watcher,
+
             Err(error) => {
                 tracing::warn!(%error, "the library folders cannot be watched, so a file changed under them waits for a scan");
                 return None;
@@ -274,6 +281,7 @@ impl RootsWatch {
         for root in std::mem::take(&mut self.uncovered) {
             match self.watcher.watch(&root, RecursiveMode::Recursive) {
                 Ok(()) => covered.push(root),
+
                 Err(error) => {
                     self.out_of_watches |= wants_more_watches(&error);
                     tracing::debug!(
@@ -285,6 +293,7 @@ impl RootsWatch {
                 }
             }
         }
+
         self.overheard.owe_a_look_at(covered);
     }
 
@@ -334,9 +343,11 @@ fn heard_as(event: &Event) -> Heard {
     if taken_away && !a_sheet {
         return Heard::Gone;
     }
+
     if made_or_written && no_longer_standing {
         return Heard::Unread;
     }
+
     if moves_what_a_scan_reads(event) {
         return Heard::Changed;
     }
@@ -413,6 +424,7 @@ mod tests {
 
             thread::sleep(LOOKED_EVERY);
         }
+
         thread::sleep(EVERY_EVENT_OF_ONE_WRITE_LANDS_WITHIN);
         watch.settled(Duration::ZERO);
     }
@@ -426,6 +438,7 @@ mod tests {
             if !settled.is_empty() {
                 return settled;
             }
+
             thread::sleep(LOOKED_EVERY);
         }
         Vec::new()
@@ -450,6 +463,7 @@ mod tests {
 
             thread::sleep(LOOKED_EVERY);
         }
+
         thread::sleep(EVERY_EVENT_OF_ONE_WRITE_LANDS_WITHIN);
 
         assert!(
@@ -543,6 +557,7 @@ mod tests {
                 );
                 true
             }
+
             Ok(ran) => {
                 let status = ran.status;
 
@@ -561,6 +576,7 @@ mod tests {
                 eprintln!("skipped: no user namespace to cap inotify in");
                 true
             }
+
             Err(_) => {
                 eprintln!("skipped: no unshare to cap inotify with");
                 true
@@ -663,6 +679,7 @@ mod tests {
             if !gone.is_empty() {
                 return gone;
             }
+
             thread::sleep(LOOKED_EVERY);
         }
         Vec::new()
@@ -782,6 +799,7 @@ mod tests {
             if moved.last.is_some() || !moved.gone.is_empty() {
                 return true;
             }
+
             drop(moved);
             thread::sleep(LOOKED_EVERY);
         }
@@ -901,6 +919,7 @@ mod tests {
         fs::write(late.join("lantern.flac"), b"fLaC").expect("a file");
 
         let until = Instant::now() + HEARD_WITHIN;
+
         while !settled_within(&watch, until.saturating_duration_since(Instant::now()))
             .contains(&late)
         {

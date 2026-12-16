@@ -56,10 +56,12 @@ fn keep_watching(connection: &Connection, metering: &Metering, mut following: Re
     loop {
         match following {
             Ok(following) => following.follow(),
+
             Err(error) => {
                 tracing::debug!(%error, "NetworkManager did not say whether the connection is metered, so it is taken as not");
             }
         }
+
         metering.report(Meter::Unknown);
         thread::sleep(ASKED_AGAIN_AFTER);
         following = Following::begin(connection, metering);
@@ -114,6 +116,7 @@ impl Following {
             } else if invalidated.iter().any(|name| name == METERED) {
                 match read(&self.properties) {
                     Ok(meter) => self.metering.report(meter),
+
                     Err(error) => {
                         tracing::debug!(%error, "NetworkManager was not asked again whether the connection is metered");
                         return;

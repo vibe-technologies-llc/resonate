@@ -107,6 +107,7 @@ fn trashed_when_it_answers(file: &Path) -> Result<(), Trashing> {
             Err(Trashing::Unreached { .. }) if Instant::now() < deadline => {
                 thread::sleep(POLL_EVERY);
             }
+
             answered => return answered,
         }
     }
@@ -150,6 +151,7 @@ fn on_a_bus_of_its_own(tree: &Tree) -> bool {
                 "{test} was not found to run on a bus of its own"
             );
         }
+
         Err(error) => passed_over!("no dbus-run-session to host a bus ({error})"),
     }
     false
@@ -319,6 +321,7 @@ fn passed_over_without_a_sandbox() {
 
 fn wait_for(path: &Path) {
     let deadline = Instant::now() + PATIENCE;
+
     while !path.exists() {
         assert!(
             Instant::now() < deadline,
@@ -340,10 +343,12 @@ fn a_file_is_taken_to_the_trash_from_a_sandbox_the_portal_knows_by_its_app_id() 
     let info = tree.root.join("flatpak-info");
 
     fs::write(&info, flatpak_info(&tree)).expect("a flatpak-info");
+
     if !can_sandbox(&info) {
         passed_over_without_a_sandbox();
         return;
     }
+
     if !on_a_bus_of_its_own(&tree) {
         return;
     }

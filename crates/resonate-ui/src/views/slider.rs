@@ -326,9 +326,11 @@ impl RootView {
         if grab.seeks_still(playing) {
             self.seek_to(grab.fraction, cx);
         }
+
         if grab.handle == Handle::Speed {
             self.set_a_custom_speed(speed_along(grab.fraction), cx);
         }
+
         cx.notify();
     }
 
@@ -342,6 +344,7 @@ impl RootView {
             Handle::Seek | Handle::Speed => {}
             Handle::Volume => self.set_volume(fraction, cx),
         }
+
         cx.notify();
     }
 
@@ -358,6 +361,7 @@ impl RootView {
                         this.drag(event.position, event.modifiers, cx);
                         this.drag_a_band(event.position, cx);
                     }
+
                     Some(MouseButton::Right) => this.drag(event.position, event.modifiers, cx),
                     _ => this.let_everything_go(cx),
                 }
@@ -397,6 +401,7 @@ impl RootView {
             Handle::Volume => self.set_volume(share, cx),
             Handle::Speed => self.set_a_custom_speed(speed_along(share), cx),
         }
+
         cx.notify();
     }
 
@@ -408,6 +413,7 @@ impl RootView {
         match handle {
             Handle::Seek => self.seek_by(sign * seek_step(), cx),
             Handle::Volume => self.volume_by(sign as f32 * VOLUME_STEP, cx),
+
             Handle::Speed => {
                 let chosen = self.speed_now(cx).chosen.speed;
 

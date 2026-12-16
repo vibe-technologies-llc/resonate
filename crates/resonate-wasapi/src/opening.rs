@@ -170,6 +170,7 @@ mod tests {
                 client: client.number,
                 period_hns,
             });
+
             if self.refusals.is_empty() {
                 return Ok(());
             }

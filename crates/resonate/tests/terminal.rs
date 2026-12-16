@@ -100,6 +100,7 @@ impl Terminal {
 fn drained(mut controller: File) {
     thread::spawn(move || {
         let mut held = [0_u8; 4_096];
+
         while controller.read(&mut held).is_ok_and(|read| read > 0) {}
     });
 }
@@ -131,6 +132,7 @@ fn until(mut done: impl FnMut() -> bool) -> bool {
         if done() {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false

@@ -49,6 +49,7 @@ impl CurveGrip {
                 *untold = true;
                 true
             }
+
             None => false,
         }
     }

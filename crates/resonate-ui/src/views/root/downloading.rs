@@ -518,7 +518,9 @@ impl RootView {
                         this.play(slice::from_ref(&track), 0, cx)
                     });
                 }
+
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::warn!(%error, "a downloaded song could not be read to play");
                     toast::tell(toast::could_not(words::root::play_that_song(), &error), cx);

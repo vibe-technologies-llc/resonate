@@ -52,6 +52,7 @@ impl Metering {
         if *standing == meter {
             return;
         }
+
         *standing = meter;
         self.standing.changed.notify_all();
     }

@@ -81,6 +81,7 @@ impl Switcher {
         if id == self.selected || self.name_of(id).is_none() {
             return false;
         }
+
         self.selected = id;
         true
     }
@@ -90,6 +91,7 @@ impl Switcher {
             self.shown.push(Shown { id, name });
             self.shown.sort_by_key(|zone| zone.id);
         }
+
         self.selected = id;
     }
 
@@ -103,6 +105,7 @@ impl Switcher {
         };
 
         self.shown.remove(at);
+
         if self.selected == id {
             self.selected = self
                 .shown
@@ -126,6 +129,7 @@ impl Switcher {
                 zone.name = name;
                 true
             }
+
             _ => false,
         }
     }
@@ -358,6 +362,7 @@ impl ZoneSwitcher {
         if shown.kept.as_ref() == Some(&kept) {
             return None;
         }
+
         shown.kept = Some(kept.clone());
         Some(kept)
     }
@@ -381,6 +386,7 @@ impl ZoneSwitcher {
         if !self.switcher.removed(id) {
             return false;
         }
+
         self.shown.retain(|zone| zone.id != id);
         cx.notify();
         true
@@ -415,6 +421,7 @@ impl ZoneSwitcher {
         if self.naming.take().is_none() {
             return false;
         }
+
         self.name.update(cx, |field, cx| field.clear(cx));
         cx.notify();
         true
@@ -461,9 +468,11 @@ impl RootView {
         self.keep_the_queue(id, &player, cx);
         self.keep_the_zone(id, &player, cx);
         self.carry_bindings_to_renamed_sinks(&player, cx);
+
         if player.read(cx).moved() == Moved::More {
             self.wear_the_setup_of(id, cx);
         }
+
         if id != self.zone_shown(cx) {
             return;
         }
@@ -475,9 +484,11 @@ impl RootView {
             Moved::Clock if self.listening_view.read(cx).is_open() => {
                 self.parts.the_stage_moved(cx)
             }
+
             Moved::Clock => self
                 .parts
                 .the_clock_moved(self.pane.follows_the_clock(), cx),
+
             Moved::More => {
                 self.hold_the_album_whole(cx);
                 cx.notify();
@@ -510,6 +521,7 @@ impl RootView {
         self.keep_the_volume(cx);
         self.rails.update(cx, |rails, _| rails.stop_settling());
         self.zones.update(cx, |zones, cx| zones.select(id, cx));
+
         if player.entity_id() == self.player.entity_id() {
             return;
         }
@@ -540,6 +552,7 @@ impl RootView {
             let added = adding.await;
             let _ = this.update(cx, |this, cx| match added {
                 Ok(zone) => this.zone_added(&zone, cx),
+
                 Err(error) => {
                     tracing::warn!(%error, "a zone could not be added");
 
@@ -571,9 +584,11 @@ impl RootView {
 
             self.show_zone(back, cx);
         }
+
         if !self.zones.update(cx, |zones, cx| zones.removed(id, cx)) {
             return;
         }
+
         self.library
             .update(cx, |library, cx| library.forget_the_zone(id, cx));
         cx.update_global::<ResonateApp, _>(|global, _| global.setups.let_go_of(id));
@@ -586,6 +601,7 @@ impl RootView {
                 if let Some(together) = together {
                     crate::together::leave_a_party_seated_on(together.as_ref(), id);
                 }
+
                 if let Err(error) = zones.remove(id) {
                     tracing::warn!(%error, zone = %id, "a zone could not be taken away");
                 }
@@ -613,8 +629,10 @@ impl RootView {
 
                     toast::tell(Notice::Done(said), cx);
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, from = %from, to = %to, "playback was not moved");
+
                     if this.zone_shown(cx) == to {
                         this.show_zone(from, cx);
                     }
@@ -651,9 +669,11 @@ impl RootView {
         {
             tracing::warn!(%error, zone = %id, "a zone could not be renamed");
         }
+
         if let Some(player) = self.zones.read(cx).player_of(id) {
             self.keep_the_zone(id, &player, cx);
         }
+
         self.stop_naming_the_zone(window, cx);
     }
 
@@ -661,6 +681,7 @@ impl RootView {
         if !self.zones.update(cx, |zones, cx| zones.stop_naming(cx)) {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -669,6 +690,7 @@ impl RootView {
         let routed = Self::zones(cx).send(self.zone_shown(cx), Command::SetSink(sink.clone()));
         match routed {
             Ok(()) => self.store(&crate::Setting::Sink(sink), cx),
+
             Err(error) => {
                 tracing::warn!(%error, "a device was refused");
 
@@ -775,6 +797,7 @@ impl RootView {
 
         if switcher.several() {
             menu = menu.apart();
+
             for zone in switcher.elsewhere() {
                 let id = zone.id;
                 let Some(said) = switcher.moving_to(id) else {
@@ -786,6 +809,7 @@ impl RootView {
                 });
             }
         }
+
         menu = menu
             .apart()
             .does(Icon::Plus, words::zones::add_a_zone(), |this, _, cx| {

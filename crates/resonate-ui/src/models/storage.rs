@@ -138,6 +138,7 @@ impl LibraryModel {
         if self.storage.asked {
             return;
         }
+
         self.read_the_largest_files(cx);
     }
 
@@ -171,6 +172,7 @@ impl LibraryModel {
 
             let landed = this.update(cx, |this, cx| {
                 this.storage.reading = false;
+
                 match read {
                     Ok(page) => {
                         this.storage.files = if appended {
@@ -185,6 +187,7 @@ impl LibraryModel {
                         };
                         this.storage.more = page.more;
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "the largest files could not be read");
                         toast::tell(
@@ -193,6 +196,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 cx.notify();
             });
             let _ = landed;
@@ -234,6 +238,7 @@ impl LibraryModel {
             Some(Recompressing::One { halt, .. }) => halt.store(true, Ordering::Relaxed),
             None => return,
         }
+
         cx.notify();
     }
 
@@ -241,6 +246,7 @@ impl LibraryModel {
         if !self.running.work.is_busy() {
             return false;
         }
+
         toast::tell(
             Notice::Trouble(words::models::already_walking().to_owned()),
             cx,
@@ -293,6 +299,7 @@ impl LibraryModel {
 
         let handle = match self.library.recompress_all(ceiling) {
             Ok(handle) => handle,
+
             Err(error) => {
                 tracing::error!(%error, "the library's FLAC files could not be re-compressed");
                 toast::tell(
@@ -311,6 +318,7 @@ impl LibraryModel {
         self.running._recompress = cx.spawn(async move |this, cx| {
             while !handle.is_finished() {
                 cx.background_executor().timer(SCAN_POLL).await;
+
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     return;
                 }
@@ -319,8 +327,10 @@ impl LibraryModel {
             let finished = this.update(cx, |this, cx| {
                 this.running.work = Work::Nothing;
                 this.take_up_what_waited(cx);
+
                 match handle.join() {
                     Ok(summary) => toast::tell(every_flac_told(&summary), cx),
+
                     Err(error) => {
                         tracing::error!(%error, "the library's FLAC files were not re-compressed");
                         toast::tell(
@@ -329,6 +339,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 this.reload(cx);
             });
             let _ = finished;
@@ -346,6 +357,7 @@ fn recompressed_told(outcome: resonate_library::Result<Recompressed>, title: &st
             }
             .said(),
         ),
+
         Ok(Recompressed::Kept(kept)) => {
             let said = words::models::KeptAsItWas {
                 title,
@@ -358,6 +370,7 @@ fn recompressed_told(outcome: resonate_library::Result<Recompressed>, title: &st
                 _ => Notice::Trouble(said),
             }
         }
+
         Err(error) => {
             tracing::error!(%error, "a song could not be re-compressed");
             toast::could_not(words::models::recompress_that_song(), &error)
@@ -378,6 +391,7 @@ fn every_flac_told(summary: &RecompressSummary) -> Notice {
     if summary.cancelled {
         return Notice::Noted(words::models::stopped_recompressing(said));
     }
+
     if stats.failed > 0 {
         return Notice::Trouble(said);
     }
@@ -396,9 +410,11 @@ pub(crate) fn kept_because(kept: KeptOriginal) -> String {
         KeptOriginal::OutsideTheLibrary => words::models::kept_outside_the_library(),
         KeptOriginal::HeadUnread(_) => words::models::kept_head_unread(),
         KeptOriginal::BeyondTheEncoder(shape) => return beyond_the_encoder(shape),
+
         KeptOriginal::TiedToTheSamples(block) => {
             return words::models::kept_tied_to_the_samples(block_named(block));
         }
+
         KeptOriginal::DisagreesWithItsDigest => words::models::kept_disagrees_with_its_digest(),
         KeptOriginal::WiderThanItsDepth => words::models::kept_wider_than_its_depth(),
         KeptOriginal::TurnsPartway => words::models::kept_turns_partway(),

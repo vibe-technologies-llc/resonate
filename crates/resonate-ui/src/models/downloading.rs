@@ -63,10 +63,12 @@ impl LibraryModel {
 
         self.library.let_go_of_what_arrives(recording);
         self.read_what_arrived(cx);
+
         if self.asking_for().contains(&want) {
             self.stop_poll(cx);
             self.fetch_what_was_wanted(PollOptions::default(), cx);
         }
+
         self.delivered.downloads.dismiss(recording);
         self.unwant(want, cx);
         cx.notify();
@@ -76,9 +78,11 @@ impl LibraryModel {
         if self.fetched_by(cx) == Fetcher::Nobody {
             return;
         }
+
         if self.delivered.downloads.provided() {
             cx.notify();
         }
+
         self.fetch_what_was_wanted(PollOptions::ASKING_EVERY_WANT, cx);
     }
 
@@ -105,6 +109,7 @@ impl LibraryModel {
         if self.delivered.leaving_up_to >= Some(landed) {
             return;
         }
+
         self.delivered.leaving_up_to = Some(landed);
 
         cx.spawn(async move |this, cx| {
@@ -122,6 +127,7 @@ impl LibraryModel {
             if !matches!(leaving, Ok(true)) {
                 return;
             }
+
             if !cx.update(|cx| cx.reduce_motion()) {
                 cx.background_executor().timer(motion::LEAVES_OVER).await;
             }

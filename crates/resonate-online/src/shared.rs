@@ -42,12 +42,14 @@ pub(crate) fn unescaped(text: &str) -> String {
                 plain.push(letter);
                 rest = &tail[end + 1..];
             }
+
             None => {
                 plain.push('&');
                 rest = &tail[1..];
             }
         }
     }
+
     plain.push_str(rest);
     plain
 }
@@ -59,6 +61,7 @@ fn entity(name: &str) -> Option<char> {
         "gt" => Some('>'),
         "quot" => Some('"'),
         "apos" => Some('\''),
+
         _ => {
             let digits = name.strip_prefix('#')?;
             let code = match digits.strip_prefix(['x', 'X']) {

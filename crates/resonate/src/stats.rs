@@ -38,6 +38,7 @@ pub fn print(library: &Library, window: WindowArg, most: usize) -> Result<()> {
 fn section<Id>(heading: &str, named: &'static str, rows: &[Listened<Id>]) {
     said!();
     said!("{heading}");
+
     if rows.is_empty() {
         said!("{}", words::stats::nothing_played());
         return;
@@ -56,6 +57,7 @@ fn section<Id>(heading: &str, named: &'static str, rows: &[Listened<Id>]) {
             heard_for(row.listened),
         ]);
     }
+
     said_on!("{}", table.render());
 }
 

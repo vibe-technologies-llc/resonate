@@ -128,6 +128,7 @@ fn second_named(date: &str, now: SystemTime) -> Option<i64> {
         .collect();
     let (day, month, year, clock) = match words.as_slice() {
         [_, day, month, year, clock, GMT] => (*day, *month, full_year(year)?, *clock),
+
         [_, dated, clock, GMT] => {
             let mut parts = dated.split('-');
 
@@ -138,6 +139,7 @@ fn second_named(date: &str, now: SystemTime) -> Option<i64> {
             };
             (day, month, short_year(year)?, *clock)
         }
+
         [_, month, day, clock, year] => (*day, *month, full_year(year)?, *clock),
         _ => return None,
     };
@@ -309,6 +311,7 @@ mod tests {
                 "{date}"
             );
         }
+
         for date in [
             "Wed, 29 Feb 2023 08:49:37 GMT",
             "Mon, 29 Feb 2100 08:49:37 GMT",

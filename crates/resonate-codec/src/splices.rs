@@ -67,6 +67,7 @@ impl Splices {
                     into: heard.saturating_sub(before),
                 };
             }
+
             before = after;
         }
 

@@ -85,6 +85,7 @@ impl Tried<'_> {
 
         feed.close();
         self.server.withdraw(token);
+
         if let Some(played) = &played
             && let Some(Err(error)) = self
                 .hold
@@ -92,6 +93,7 @@ impl Tried<'_> {
         {
             tracing::debug!(%error, receiver = %self.device.id(), "a Cast receiver did not stop after a trial");
         }
+
         thread::sleep(SETTLED_BETWEEN_TRIALS);
         verdict
     }
@@ -150,17 +152,22 @@ impl Tried<'_> {
                 Some(entry) if entry.idle == Some(Idle::Errored) => {
                     return Ok(TrialVerdict::Unplayed(Unplayed::Errored));
                 }
+
                 Some(entry) => {
                     signals.heard_playing(entry.playing);
+
                     if let Some(heard) = entry.heard {
                         signals.clocked(heard);
                     }
                 }
+
                 None => signals.heard_playing(false),
             }
+
             if signals.played(feed) {
                 return Ok(TrialVerdict::Played);
             }
+
             if began.elapsed() >= TRIAL_LASTS_AT_MOST {
                 return Ok(TrialVerdict::Unplayed(signals.unplayed(feed)));
             }

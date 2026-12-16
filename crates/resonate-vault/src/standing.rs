@@ -36,6 +36,7 @@ pub(crate) fn of_a_flac(path: &Path) -> Option<Declared> {
     let mut head = [0_u8; FLAC_HEAD_BYTES];
 
     File::open(path).ok()?.read_exact(&mut head).ok()?;
+
     if head[..FLAC_MAGIC.len()] != FLAC_MAGIC || head[FLAC_MAGIC.len()] & BLOCK_KIND != STREAM_INFO
     {
         return None;

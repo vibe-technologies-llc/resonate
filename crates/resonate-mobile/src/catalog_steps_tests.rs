@@ -83,11 +83,13 @@ fn wrong_citations(rule: &str, names: &[&str]) -> Vec<String> {
 
     for (index, name) in names.iter().enumerate() {
         let quoted = format!("`{name}`");
+
         for (at, _) in flat.match_indices(&quoted) {
             let from = flat.floor_char_boundary(at.saturating_sub(CITATION_REACH));
             let Some(cited) = number_before(&flat[from..at]) else {
                 continue;
             };
+
             if cited != index + 1 {
                 wrong.push(format!(
                     "{name} is step {} of the chain, cited as {cited}",

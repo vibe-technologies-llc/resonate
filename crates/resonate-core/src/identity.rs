@@ -23,11 +23,14 @@ impl Mbid {
             if group.len() != expected || !group.bytes().all(|byte| byte.is_ascii_hexdigit()) {
                 return Err(Error::NotAnMbid);
             }
+
             if !lowered.is_empty() {
                 lowered.push('-');
             }
+
             lowered.push_str(&group.to_ascii_lowercase());
         }
+
         if groups.next().is_some() {
             return Err(Error::NotAnMbid);
         }
@@ -63,8 +66,10 @@ impl Isrc {
             if shouted.len() == ISRC_LEN || !belongs_at(letter, shouted.len()) {
                 return Err(Error::NotAnIsrc);
             }
+
             shouted.push(letter.to_ascii_uppercase());
         }
+
         if shouted.len() != ISRC_LEN {
             return Err(Error::NotAnIsrc);
         }

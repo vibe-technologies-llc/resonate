@@ -178,6 +178,7 @@ impl Going {
                 }
                 match guested(&party, &seat, &finder, &followed, &stop) {
                     Guested::Left => seat.put_back(),
+
                     Guested::TookOver { rows, inherited } => {
                         hosted_after(&party, &seat, &stop, rows, inherited);
                     }
@@ -211,6 +212,7 @@ impl Going {
 
     pub fn leave(&mut self) {
         self.stop.store(true, Ordering::Release);
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -234,6 +236,7 @@ pub fn known_where_they_moved(known: &[u64], moved: &[(u64, u64)]) -> Vec<u64> {
 
     for stamp in known.clone() {
         let now = landed(stamp, moved);
+
         if !known.contains(&now) {
             known.push(now);
         }
@@ -251,6 +254,7 @@ fn followed_the_moves<S: PartySeat>(seat: &S, rows: &mut [(u64, u64)], heard: &m
     for (stamp, _) in rows.iter_mut() {
         *stamp = landed(*stamp, &moved);
     }
+
     heard.row = heard.row.map(|row| landed(row, &moved));
 }
 
@@ -316,13 +320,16 @@ fn hosted_after<S: PartySeat>(
                     if seat.keep_ahead(&in_order) {
                         for (host, row) in &held {
                             let stamp = seat.stamp_of(row);
+
                             if !rows.iter().any(|(kept, _)| *kept == stamp) {
                                 rows.push((stamp, *host));
                             }
                         }
                     }
+
                     break;
                 }
+
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
@@ -357,11 +364,13 @@ impl Serving {
             self.previous = self.current;
             self.current = current;
         }
+
         if let Some(previous) = self.previous
             && !wanted.contains(&previous)
         {
             wanted.push(previous);
         }
+
         if wanted == self.wanted {
             return;
         }
@@ -468,6 +477,7 @@ fn worth_telling(told: Option<&(PartyNow, u64)>, now: &PartyNow, at_nanos: u64) 
     {
         return true;
     }
+
     if now.playing && at_nanos.saturating_sub(*told_at) >= nanos_of(TOLD_AT_LEAST_EVERY) {
         return true;
     }
@@ -515,6 +525,7 @@ where
 
             return Guested::TookOver { rows, inherited };
         }
+
         if matches!(
             shown.reach,
             PartyReach::Ended | PartyReach::NoSuchParty | PartyReach::TurnedAway
@@ -545,14 +556,18 @@ where
                         follow.found(row, true);
                         continue;
                     }
+
                     ahead.forget();
+
                     if taken_up(party, seat, &mut follow, &mut rows, row, songs) {
                         heard = seat.heard();
                         there = party.to_server(heard.at_nanos);
                     }
                 }
+
                 Found::Ahead { wanted, songs } => {
                     let next = host_next_of(now.as_ref());
+
                     if ahead.found(&wanted, &next) && !kept_ahead(seat, &mut rows, songs) {
                         ahead.not_kept();
                     }
@@ -623,6 +638,7 @@ where
                         .collect();
                     let _ = found_in.send(Found::Ahead { wanted, songs });
                 });
+
             if let Err(error) = looking {
                 tracing::warn!(%error, "a party's queue ahead could not be looked for");
                 ahead.not_found();
@@ -632,6 +648,7 @@ where
 
         match follow.step(&seen) {
             Doing::Nothing => {}
+
             Doing::Find { row } => {
                 if let Some(now) = &now {
                     let songs = songs_of(now);
@@ -648,19 +665,23 @@ where
                                 .collect();
                             let _ = found_in.send(Found::Song { row, songs });
                         });
+
                     if let Err(error) = looking {
                         tracing::warn!(%error, "a party's song could not be looked for");
                         follow.found(row, false);
                     }
                 }
             }
+
             Doing::Pause => seat.pause(),
             Doing::Play => seat.play(),
+
             Doing::Nudge => {
                 if let Some(position) = seen.host_position {
                     seat.nudge(position, heard.at_nanos);
                 }
             }
+
             Doing::Seek { to_nanos } => seat.seek(to_nanos),
         }
 
@@ -772,6 +793,7 @@ fn taken_up<S: PartySeat>(
     let held_first = songs.first().is_some_and(|(_, held)| held.is_some());
 
     follow.found(row, held_first);
+
     if !held_first {
         return false;
     }
@@ -815,11 +837,13 @@ fn taken_up_at<S: PartySeat>(
             follow.loaded(cue.row, cue.playing, cue.at_nanos);
             true
         }
+
         SeatTakenUp::Queued => {
             *rows = stamped(seat, &run);
             follow.cannot_start_mid_song(cue.row, cue.at_nanos);
             true
         }
+
         SeatTakenUp::Untouched => {
             follow.cannot_start_mid_song(cue.row, cue.at_nanos);
             false
@@ -862,6 +886,7 @@ mod tests {
 
         fn relocate(&self, from: u64, to: u64) {
             self.moves.lock().push((from, to));
+
             for stamp in self.queue.lock().iter_mut().filter(|stamp| **stamp == from) {
                 *stamp = to;
             }
@@ -1160,6 +1185,7 @@ mod tests {
                 name: Some("Ada".to_owned())
             }
         );
+
         for nameless in [2, 3] {
             assert_eq!(
                 PartyCopy::served_by(copied(Some(nameless), true), &people),

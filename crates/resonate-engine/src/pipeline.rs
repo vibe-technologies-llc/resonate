@@ -543,15 +543,19 @@ impl OutputPlan {
         if let Some(remixing) = self.remix {
             builder = builder.push(Box::new(remixing.stage()));
         }
+
         if let Some(paced) = self.speed.filter(|paced| paced.pitch == SpeedPitch::Kept) {
             builder = builder.push(Box::new(Stretch::new(paced.from)));
         }
+
         if let Some(restoring) = self.restoration {
             builder = builder.push(Box::new(Restore::new(restoring)));
         }
+
         if self.sing_along {
             builder = builder.push(Box::new(SingAlong::new()));
         }
+
         if let Some((from, to)) = self.resample {
             builder = builder.push(Box::new(Resampler::new(ResamplerConfig {
                 input_rate: from,
@@ -562,6 +566,7 @@ impl OutputPlan {
                 max_frames_in: block,
             })?));
         }
+
         if let Some(impulse) = self.convolution.as_ref() {
             builder = builder.push(Box::new(Convolver::new(Arc::clone(impulse))));
         }
@@ -572,20 +577,24 @@ impl OutputPlan {
         if let Some(crossfeed) = self.crossfeed {
             builder = builder.push(Box::new(Crossfeeder::new(crossfeed)));
         }
+
         if let Some(profile) = self.equalisation.as_ref() {
             builder = builder.push(Box::new(Equaliser::new(
                 Arc::clone(profile),
                 self.stream.rate,
             )));
         }
+
         if let Some(gain) = self.gain {
             builder = builder.push(Box::new(GainStage::new(gain)));
         }
+
         if self.true_peak {
             builder = builder.push(Box::new(TruePeak::new()));
         } else if !self.is_transparent() {
             builder = builder.push(Box::new(Overs::new()));
         }
+
         if let Some(depth) = self.dither_to {
             builder = builder.push(Box::new(Dither::new(
                 depth,
@@ -1466,6 +1475,7 @@ mod tests {
 
         for to in [SampleRate::HZ_44100, SampleRate::HZ_96000] {
             let sink = sink(&[to], &[SampleFormat::S16]);
+
             for from in rates {
                 let source = spec(from, SampleFormat::F32);
                 let lossy = Decoded {
@@ -1473,6 +1483,7 @@ mod tests {
                     lowpass: Frequency::from_hertz(3_000.0).ok(),
                     ..Decoded::samples(source)
                 };
+
                 for (decoded, config) in [
                     (Decoded::samples(source), EngineConfig::default()),
                     (lossy, extending.clone()),
@@ -1555,6 +1566,7 @@ mod tests {
         assert_eq!(tuning_of(Codec::Mp3), Some(Tuning::Mp3));
         assert_eq!(tuning_of(Codec::Aac), Some(Tuning::Aac));
         assert_eq!(tuning_of(Codec::Vorbis), Some(Tuning::Vorbis));
+
         for codec in [
             Codec::Flac,
             Codec::Alac,
@@ -2158,6 +2170,7 @@ mod tests {
                 &[SampleFormat::S16, SampleFormat::S32],
                 &channels,
             );
+
             for fold in ChannelFold::ALL {
                 for source in [ChannelLayout::Stereo, ChannelLayout::Surround71] {
                     let source = StreamSpec::new(SampleRate::HZ_44100, source, SampleFormat::S24);
@@ -2198,6 +2211,7 @@ mod tests {
 
         let frame = produced.get(..6).expect("one frame came out");
         let within_the_dither = 2.0 / f64::from(SampleFormat::S32.full_scale());
+
         for (made, wanted) in frame.iter().zip([0.5, 0.5, 0.0, 0.0, 0.0, 0.0]) {
             assert!(
                 (made - wanted).abs() <= within_the_dither,
@@ -2562,6 +2576,7 @@ mod tests {
                                     if plan.packing == Packing::Samples {
                                         continue;
                                     }
+
                                     marked += 1;
 
                                     assert!(

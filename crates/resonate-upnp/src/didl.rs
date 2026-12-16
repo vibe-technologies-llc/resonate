@@ -157,9 +157,11 @@ impl<'a> Didl<'a> {
         if let Some(artist) = container.artist {
             self.element("upnp:artist", artist);
         }
+
         if let Some(album) = container.cover {
             self.cover(album);
         }
+
         self.written.push_str("</container>");
     }
 
@@ -178,18 +180,22 @@ impl<'a> Didl<'a> {
             self.element("dc:creator", artist);
             self.element("upnp:artist", artist);
         }
+
         if let Some(album) = &song.album {
             self.element("upnp:album", album);
         }
+
         if let Some(genre) = &song.genre {
             self.element("upnp:genre", genre);
         }
+
         if let Some(number) = song.track_number {
             let _ = write!(
                 self.written,
                 "<upnp:originalTrackNumber>{number}</upnp:originalTrackNumber>"
             );
         }
+
         if let Some(album) = song.cover {
             self.cover(album);
         }
@@ -203,15 +209,19 @@ impl<'a> Didl<'a> {
         if let Some(size) = song.size {
             let _ = write!(self.written, " size=\"{size}\"");
         }
+
         if let Some(duration) = song.duration {
             let _ = write!(self.written, " duration=\"{}\"", clock(duration));
         }
+
         if song.rate > 0 {
             let _ = write!(self.written, " sampleFrequency=\"{}\"", song.rate);
         }
+
         if song.channels > 0 {
             let _ = write!(self.written, " nrAudioChannels=\"{}\"", song.channels);
         }
+
         if let Some(bits) = song.bits {
             let _ = write!(self.written, " bitsPerSample=\"{bits}\"");
         }

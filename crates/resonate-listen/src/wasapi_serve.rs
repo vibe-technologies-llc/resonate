@@ -42,6 +42,7 @@ pub(crate) fn serve<D: Device>(
     if running.stop.load(Ordering::Acquire) {
         return Ok(());
     }
+
     device.start()?;
 
     let mut turned = device.now();
@@ -62,6 +63,7 @@ pub(crate) fn serve<D: Device>(
         if accounted == 0 && running.quiet_is_silence {
             recorder.pad(elapsed, HEARD_IN_CHANNELS);
         }
+
         turned = now;
     }
     device.stop()
@@ -84,6 +86,7 @@ fn drained<D: Device>(device: &mut D, recorder: &mut Recorder, elapsed: usize) -
             recorder.pad(lost, HEARD_IN_CHANNELS);
             accounted += lost;
         }
+
         zeroed_if_silent(window, silent);
         recorder.admit(window);
         accounted += read;
@@ -153,6 +156,7 @@ mod tests {
     impl Device for Fake {
         fn start(&mut self) -> Result<()> {
             self.started += 1;
+
             if self.refusing_the_start {
                 return Err(Error::Backend {
                     op: Operation::Start,
@@ -171,6 +175,7 @@ mod tests {
             self.waited += 1;
             self.clock += TURN;
             self.waiting = self.turns.pop_front().unwrap_or_default().into();
+
             if self.turns.is_empty() {
                 self.stop.store(true, Ordering::Release);
             }

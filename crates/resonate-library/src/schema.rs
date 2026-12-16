@@ -1834,6 +1834,7 @@ pub fn configure(connection: &Connection, role: Role) -> Result<()> {
              PRAGMA mmap_size = {MEMORY_MAPPED_BYTES};"
         ))
         .map_err(|source| Error::store(StoreOp::Open, source))?;
+
     for index in TRIGRAM_INDEXES {
         connection
             .execute_batch(&format!(
@@ -1865,6 +1866,7 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
 
     let laid = match stamped(&transaction)? {
         Some(found) if found == SCHEMA_FINGERPRINT => return Ok(()),
+
         Some(found) => {
             STAMPS
                 .iter()
@@ -1874,6 +1876,7 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
                     expected: SCHEMA_FINGERPRINT,
                 })?
         }
+
         None => {
             transaction
                 .execute_batch(V1)
@@ -1883,11 +1886,13 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
     };
 
     refolding_on(&transaction)?;
+
     for step in &MIGRATIONS[laid..] {
         transaction
             .execute_batch(step)
             .map_err(|source| Error::store(StoreOp::LayOut, source))?;
     }
+
     transaction
         .pragma_update(None, "user_version", as_signed(SCHEMA_FINGERPRINT.0))
         .map_err(|source| Error::store(StoreOp::LayOut, source))?;
@@ -2031,6 +2036,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO zones (id, name, device, volume, speed, pitch)
@@ -2084,6 +2090,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO zones (id, name, device, volume)
@@ -2150,6 +2157,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (id, path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
@@ -2211,6 +2219,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
@@ -2267,6 +2276,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO albums (id, title) VALUES (1, 'One'), (2, 'Two');
@@ -2349,6 +2359,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO albums (id, title, release_title, tagged_sort)
@@ -2444,9 +2455,11 @@ mod tests {
 
         refolding_on(&connection).expect("the refolding function");
         connection.execute_batch(V1).expect("the baseline");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
@@ -2618,6 +2631,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection.execute_batch("INSERT INTO tracks (path, title, sample_rate, channels, sample_format, codec, file_size, modified, added, seen) VALUES ('/music/song.flac', 'A song', 44100, 2, 16, 1, 100, 1, 1, 1);").expect("an existing song");
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
@@ -2657,6 +2671,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "DROP TABLE IF EXISTS artists_fold_wanted;
@@ -2696,6 +2711,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO albums (id, title, mbid, cover_art, cover_format, cover_source)
@@ -2744,6 +2760,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO unheld_listens
@@ -2839,6 +2856,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO resume (id, row, at, shuffle, taken, next_first, next_last)
@@ -2937,6 +2955,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO artists (id, key, name) VALUES (1, '', ''), (2, 'ada', 'Ada');
@@ -2990,9 +3009,11 @@ mod tests {
 
         refolding_on(&connection).expect("the refolding function");
         connection.execute_batch(V1).expect("the baseline");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO artists (id, key, name) VALUES (1, 'bbno$', 'bbno$'),
@@ -3060,9 +3081,11 @@ mod tests {
 
         refolding_on(&connection).expect("the refolding function");
         connection.execute_batch(V1).expect("the baseline");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO kept_songs (source, video, title, artist, album, asked)
@@ -3129,9 +3152,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3177,6 +3202,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("an earlier migration");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (path, title, sample_rate, channels, sample_format, codec,
@@ -3289,9 +3315,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3317,6 +3345,7 @@ mod tests {
             .expect("the notes");
 
         assert_eq!(kept, 1);
+
         for (sql, index) in [
             (
                 "DELETE FROM wants WHERE offered = 'file:///a.flac'",
@@ -3349,9 +3378,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3401,9 +3432,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3463,9 +3496,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3528,9 +3563,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3572,9 +3609,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3612,9 +3651,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3667,9 +3708,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3726,9 +3769,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3775,9 +3820,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
             .expect("the earlier stamp");
@@ -3809,9 +3856,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO songs_deleted (recording, deleted) VALUES ('named:a|b|c', 11);",
@@ -3847,9 +3896,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .pragma_update(None, "foreign_keys", false)
             .expect("the replacement below names no song this catalog holds");
@@ -3910,6 +3961,7 @@ mod tests {
     #[test]
     fn every_step_of_the_chain_stamps_a_catalog_differently() {
         assert_eq!(STAMPS[0], fingerprint_of(V1));
+
         for pair in STAMPS.windows(2) {
             assert_ne!(pair[0], pair[1]);
         }
@@ -4314,9 +4366,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (id, path, title, sample_rate, channels, sample_format, codec,
@@ -4371,9 +4425,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO tracks (id, path, title, sample_rate, channels, sample_format, codec,
@@ -4417,9 +4473,11 @@ mod tests {
         connection
             .execute_batch(V1)
             .expect("the first release's schema");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute(
                 "INSERT INTO songs_received (recording, path, title, artist, album) VALUES

@@ -94,6 +94,7 @@ impl Timed {
                     FrameSpan::between(start, end)
                 }
             }
+
             None => FrameSpan::starting(start),
         })
     }
@@ -247,12 +248,14 @@ fn landing_of(path: &Path) -> Result<PathBuf> {
     for _ in 0..LINKS_FOLLOWED_AT_MOST {
         match fs::canonicalize(&landing) {
             Ok(found) => return Ok(found),
+
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
                 match fs::read_link(&landing) {
                     Ok(named) => landing = folder_of(&landing).join(named),
                     Err(_) => return Ok(landing),
                 }
             }
+
             Err(source) => {
                 return Err(Error::Io {
                     path: path.to_path_buf(),
@@ -335,9 +338,11 @@ pub(crate) fn settled(file: &Path) -> PathBuf {
     for part in held.components() {
         match part {
             Component::CurDir => {}
+
             Component::ParentDir => {
                 whole.pop();
             }
+
             part => whole.push(part),
         }
     }
@@ -378,6 +383,7 @@ pub fn local_file(line: &str, hosts: &ShareHosts) -> Option<PathBuf> {
             }
             path
         }
+
         None => reference,
     };
     let encoded = forward_escaped(encoded);
@@ -432,6 +438,7 @@ pub fn unescaped(encoded: &str) -> Option<PathBuf> {
 
         decoded.push(high << 4 | low);
     }
+
     if decoded.contains(&NOTHING_TEXT_HOLDS) {
         return None;
     }
@@ -506,6 +513,7 @@ fn sniffed(text: &str) -> PlaylistFormat {
     if first.starts_with('<') {
         return PlaylistFormat::Xspf;
     }
+
     if first.eq_ignore_ascii_case(pls::HEADER) {
         return PlaylistFormat::Pls;
     }

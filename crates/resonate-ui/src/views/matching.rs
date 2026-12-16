@@ -160,6 +160,7 @@ impl MatchSheet {
             if let Some(matching) = self.opened.as_mut() {
                 matching.answered(track, asked, Likely::Offline);
             }
+
             cx.notify();
             return;
         };
@@ -174,11 +175,13 @@ impl MatchSheet {
                 };
                 let likely = match answer {
                     Ok(found) => Likely::Found(found.into_iter().map(Arc::new).collect()),
+
                     Err(error) => {
                         tracing::warn!(%error, "MusicBrainz was not asked for recordings like the song");
                         Likely::Unreached
                     }
                 };
+
                 if matching.answered(track, asked, likely) {
                     cx.notify();
                 }
@@ -288,9 +291,11 @@ impl RootView {
             Likely::Offline => rows.child(said(words::matching::offline())),
             Likely::Asking => rows.child(said(words::matching::asking())),
             Likely::Unreached => rows.child(said(words::matching::unreached())),
+
             Likely::Found(found) if found.is_empty() => {
                 rows.child(said(words::matching::nothing_like_it()))
             }
+
             Likely::Found(found) => {
                 rows.children(found.iter().enumerate().map(|(at, recording)| {
                     let taken = Arc::clone(recording);

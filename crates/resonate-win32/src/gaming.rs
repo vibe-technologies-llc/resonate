@@ -148,6 +148,7 @@ mod tests {
 
         fn register(&self) -> Raw<u8> {
             self.calls.lock().push(Call::Register);
+
             if self.refusing {
                 return Err(HResult(-7));
             }

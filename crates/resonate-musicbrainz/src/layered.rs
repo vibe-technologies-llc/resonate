@@ -101,16 +101,19 @@ impl Layered {
                 Err(error) => tracing::warn!(%error, "the kept answers could not be read"),
             }
         }
+
         if let Some(mirror) = self.mirror.as_ref().and_then(|mirror| mirror.held()) {
             match mirror.answer(asked) {
                 Ok(answer) if !answer.is_a_miss() => {
                     self.kept_here(asked, &answer);
                     return Some((Layer::Mirror, answer));
                 }
+
                 Ok(_) => {}
                 Err(error) => tracing::warn!(%error, "the MusicBrainz mirror could not be read"),
             }
         }
+
         if let Some(peers) = &self.peers
             && let Some(heard) = peers.consult(asked)
             && asked.is_answered_by(&heard.answer)
@@ -132,6 +135,7 @@ impl Layered {
 
     fn kept_as_told(&self, asked: &Asked, heard: &Heard) {
         let at = heard.at.unwrap_or_else(now);
+
         if let Some(kept) = &self.kept
             && let Err(error) = kept.keep_told(asked, &heard.answer, at, &heard.device)
         {

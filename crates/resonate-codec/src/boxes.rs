@@ -129,6 +129,7 @@ impl fmt::Display for BoxKind {
                 byte if byte.is_ascii_graphic() || byte == b' ' => {
                     f.write_fmt(format_args!("{}", byte as char))?;
                 }
+
                 byte => f.write_fmt(format_args!("\\x{byte:02x}"))?,
             }
         }
@@ -439,9 +440,11 @@ fn average_bitrate<S: Read + Seek + ?Sized>(source: &mut S, mdia: Extent) -> Opt
     if flags & ES_DEPENDS_ON_A_STREAM != 0 {
         config_at += STREAM_ID_BYTES;
     }
+
     if flags & ES_NAMES_A_URL != 0 {
         config_at += 1 + usize::from(*bytes.get(config_at)?);
     }
+
     if flags & ES_NAMES_A_CLOCK_STREAM != 0 {
         config_at += STREAM_ID_BYTES;
     }
@@ -600,6 +603,7 @@ fn sample_offsets<S: Read + Seek + ?Sized>(
         }
 
         let mut at = start;
+
         for _ in 0..run(entry)?.1 {
             let Some(size) = sizes.next() else {
                 return Some(offsets);
@@ -725,6 +729,7 @@ fn index_boxes<S: Read + Seek + ?Sized>(source: &mut S, top: &[Child], end: u64)
             if more.is_empty() {
                 break;
             }
+
             seen.extend(more);
         }
     }
@@ -929,6 +934,7 @@ fn edit_list<S: Read + Seek + ?Sized>(
 
         joined(&mut listed, edit);
     }
+
     while matches!(listed.last(), Some(Listed::Empty { .. })) {
         listed.pop();
     }
@@ -944,6 +950,7 @@ fn edit_list<S: Read + Seek + ?Sized>(
 fn joined(listed: &mut Vec<Listed>, edit: Listed) {
     let merged = match (listed.last_mut(), edit) {
         (None, Listed::Empty { .. }) => true,
+
         (
             Some(Listed::Media { from, lasting }),
             Listed::Media {
@@ -954,12 +961,15 @@ fn joined(listed: &mut Vec<Listed>, edit: Listed) {
             *lasting = lasting.saturating_add(more);
             true
         }
+
         (Some(Listed::Empty { lasting }), Listed::Empty { lasting: more }) => {
             *lasting = lasting.saturating_add(more);
             true
         }
+
         _ => false,
     };
+
     if !merged {
         listed.push(edit);
     }
@@ -1901,6 +1911,7 @@ mod tests {
         payload.extend_from_slice(&[0; 8]);
         payload.extend_from_slice(&[0, 0]);
         payload.extend_from_slice(&(durations.len() as u16).to_be_bytes());
+
         for duration in durations {
             payload.extend_from_slice(&[0; 4]);
             payload.extend_from_slice(&duration.to_be_bytes());

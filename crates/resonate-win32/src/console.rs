@@ -198,12 +198,15 @@ fn quoted_into(line: &mut Vec<u16>, argument: &OsStr) {
                 backslashes += 1;
                 continue;
             }
+
             QUOTE => line.extend(std::iter::repeat_n(BACKSLASH, backslashes * 2 + 1)),
             _ => line.extend(std::iter::repeat_n(BACKSLASH, backslashes)),
         }
+
         line.push(unit);
         backslashes = 0;
     }
+
     line.extend(std::iter::repeat_n(BACKSLASH, backslashes * 2));
     line.push(QUOTE);
 }
@@ -212,10 +215,12 @@ fn command_line(program: &OsStr, arguments: &[&OsStr]) -> Vec<u16> {
     let mut line = Vec::new();
 
     quoted_into(&mut line, program);
+
     for argument in arguments {
         line.push(SPACE);
         quoted_into(&mut line, argument);
     }
+
     line.retain(|unit| *unit != 0);
     line.push(0);
     line
@@ -243,6 +248,7 @@ fn environment_block(environment: &[(OsString, OsString)]) -> Vec<u16> {
     if block.is_empty() {
         block.push(0);
     }
+
     block.push(0);
     block
 }
@@ -660,6 +666,7 @@ mod tests {
             let mut made = self.pipes_made.lock();
 
             *made += 1;
+
             if self.pipe_fails_at == Some(*made) {
                 return Err(io::Error::other("no more pipes"));
             }
@@ -760,6 +767,7 @@ mod tests {
 
         fn console_input(&self) -> io::Result<File> {
             self.log(Call::ConsoleInput);
+
             if self.refusing == Some("input") {
                 return Err(io::Error::from(io::ErrorKind::NotFound));
             }

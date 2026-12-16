@@ -506,6 +506,7 @@ impl Inner {
     fn counted_a_play(&self, playing: PlaylistId) -> bool {
         match playlist::played_now(self, playing) {
             Ok(()) => true,
+
             Err(error) => {
                 tracing::warn!(%error, %playing, "a playlist's last play was not recorded");
                 false
@@ -536,6 +537,7 @@ impl Inner {
                     connection: Some(connection),
                 });
             }
+
             if pool.open < READER_POOL {
                 pool.open += 1;
                 drop(pool);
@@ -545,12 +547,14 @@ impl Inner {
                         pool: self,
                         connection: Some(connection),
                     }),
+
                     Err(error) => {
                         self.readers.lock().open -= 1;
                         Err(error)
                     }
                 };
             }
+
             if self.freed.wait_until(&mut pool, deadline).timed_out()
                 && pool.parked.is_empty()
                 && pool.open >= READER_POOL
@@ -652,8 +656,10 @@ impl Inner {
                 if kept.by_query.len() >= MEASUREMENTS_KEPT_AT_MOST {
                     kept.by_query.clear();
                 }
+
                 kept.by_query.insert(key, measured);
             }
+
             None => {
                 *kept = Some(KeptMeasurements {
                     stamp,
@@ -706,6 +712,7 @@ impl Inner {
             Some(kept) => {
                 kept.by_playlist.insert((playlist, at_most), pictured);
             }
+
             None => {
                 *kept = Some(KeptPictures {
                     at,
@@ -976,6 +983,7 @@ fn track_rows_moved_triggers(connection: &Connection) -> Result<String> {
             "CREATE TEMP TRIGGER track_row_{named} AFTER {event} ON main.tracks {rows_moved}"
         ));
     }
+
     sql.push_str(&format!(
         "CREATE TEMP TRIGGER track_row_moved {} {rows_moved}",
         moved_when(&listed)
@@ -1115,6 +1123,7 @@ impl Library {
         if before != filters {
             self.inner.refiltered.fetch_add(1, Ordering::AcqRel);
         }
+
         *self.inner.suggested.lock() = None;
         *self.inner.filed.lock() = None;
         *self.inner.measured.lock() = None;
@@ -1543,6 +1552,7 @@ fn paged_under_roots(select: &str, roots: usize, after: bool) -> String {
     if roots > 0 {
         clauses.push(format!("roots.path IN ({})", vec!["?"; roots].join(", ")));
     }
+
     if after {
         clauses.push("tracks.path > ?".to_owned());
     }

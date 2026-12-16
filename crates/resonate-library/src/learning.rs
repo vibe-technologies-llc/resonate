@@ -24,6 +24,7 @@ pub(crate) fn learn_the_songs_of(
         Some(artist) if due.groups.len() >= BROWSED_FROM_GROUPS_DUE => {
             browsed(reference, artist, &due.groups, learner)?
         }
+
         Some(_) | None => AHashMap::new(),
     };
 
@@ -37,9 +38,11 @@ pub(crate) fn learn_the_songs_of(
             learner.landed(group, pressing.as_ref(), landed)?;
             continue;
         }
+
         if !library.songs_still_due(group, now)? {
             continue;
         }
+
         if !learner.take_a_turn() {
             return Ok(());
         }
@@ -50,6 +53,7 @@ pub(crate) fn learn_the_songs_of(
 
                 learner.landed(group, pressing.as_ref(), landed)?;
             }
+
             None => library.songs_of_refused(group, now)?,
         }
     }
@@ -84,6 +88,7 @@ fn browsed(
                 gathered.entry(group).or_default().push(pressing);
             }
         }
+
         if page.read_to <= from || page.read_to >= page.credited {
             return Ok(gathered);
         }
@@ -94,6 +99,7 @@ fn browsed(
         if usize::try_from(pages_left).unwrap_or(usize::MAX) >= unseen {
             return Ok(gathered);
         }
+
         from = page.read_to;
     }
 }
@@ -117,6 +123,7 @@ impl Learner for PageLearning<'_> {
     fn weigh<T>(&self, answered: Result<T>) -> Result<Option<T>> {
         match answered {
             Ok(value) => Ok(Some(value)),
+
             Err(Error::Refused { op, status }) => {
                 tracing::warn!(
                     ?op,
@@ -125,10 +132,12 @@ impl Learner for PageLearning<'_> {
                 );
                 Ok(None)
             }
+
             Err(Error::Unreadable { op } | Error::TooLarge { op, .. }) => {
                 tracing::warn!(?op, "the songs of an artist's releases could not be read");
                 Ok(None)
             }
+
             Err(other) => Err(other),
         }
     }

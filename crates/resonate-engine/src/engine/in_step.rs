@@ -33,9 +33,11 @@ impl Engine {
 
         if moved_on || nudging.since.elapsed() >= IN_STEP_WITHIN {
             self.nudging = None;
+
             if let Some(output) = self.output.as_ref() {
                 output.producer.fade_in(output.fade());
             }
+
             self.stepping = Stepping::Alone;
             return;
         }
@@ -60,7 +62,9 @@ impl Engine {
         if !self.faded_for_a_nudge {
             return;
         }
+
         self.faded_for_a_nudge = false;
+
         if let Some(output) = self.output.as_ref() {
             output.producer.fade_in(output.fade());
         }
@@ -84,6 +88,7 @@ impl Engine {
             self.step_in_now();
             return;
         }
+
         if output.stream.is_none() || output.producer.drops_pending() {
             return;
         }
@@ -130,8 +135,10 @@ impl Engine {
             if partly > 0 {
                 output.producer.drop_ahead(partly);
             }
+
             return;
         }
+
         output.producer.drop_ahead(dropped);
         output.producer.release_at(release);
         self.lockstep = None;
@@ -145,6 +152,7 @@ impl Engine {
         if let Some(output) = self.output.as_ref() {
             output.producer.release_at(now);
         }
+
         self.lockstep = None;
         self.stepping = Stepping::Joined(now);
         self.sound_again_after_a_nudge();

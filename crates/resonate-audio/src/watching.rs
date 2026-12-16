@@ -61,6 +61,7 @@ pub fn watch(
         for change in changes_between(&before, &now) {
             let _ = told.send(change);
         }
+
         before = now;
     }
 }
@@ -126,6 +127,7 @@ mod tests {
                 while let Ok(now) = plugged.try_recv() {
                     present = now;
                 }
+
                 counted.fetch_add(1, Ordering::AcqRel);
                 Some(present.clone())
             };
@@ -197,9 +199,11 @@ mod tests {
 
         watched.nudge.send(()).expect("the watcher is listening");
         thread::sleep(Duration::from_millis(20));
+
         for _ in 0..3 {
             let _ = watched.nudge.try_send(());
         }
+
         thread::sleep(Duration::from_millis(400));
 
         assert_eq!(watched.surveys.load(Ordering::Acquire), 1);

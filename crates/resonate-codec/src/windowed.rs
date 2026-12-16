@@ -159,6 +159,7 @@ impl Read for Tail<'_> {
                 into[..taking].copy_from_slice(&held[..taking]);
                 taking
             }
+
             None => {
                 self.stream.seek(SeekFrom::Start(self.at))?;
                 self.stream.read(into)?
@@ -202,6 +203,7 @@ fn revision_of(stream: &mut dyn MediaStream, tag: &TrailingTag) -> Option<Metada
         TrailingKind::Id3v1 | TrailingKind::EnhancedId3v1 => {
             (ReadsAs::Id3v1, tag.at.end - ID3V1_BYTES)
         }
+
         TrailingKind::Ape => (ReadsAs::Ape, tag.at.end - APE_FOOTER_BYTES),
         TrailingKind::Lyrics3 | TrailingKind::FootedId3v2 => return None,
     };
@@ -218,6 +220,7 @@ fn revision_of(stream: &mut dyn MediaStream, tag: &TrailingTag) -> Option<Metada
 
     match reader.read_all() {
         Ok(read) => Some(read.revision),
+
         Err(error) => {
             tracing::debug!(%error, ?reads_as, "a tag after a FLAC's frames would not read");
             None
@@ -321,6 +324,7 @@ mod tests {
         while let Some(revision) = metadata.pop() {
             revisions.push(revision);
         }
+
         revisions.extend(metadata.current().cloned());
         revisions
             .iter()

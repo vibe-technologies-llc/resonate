@@ -529,6 +529,7 @@ impl TagSink for FileTags {
                 held_by_an_id3_chunk(riff_at, location)?;
                 Some(Rechunked::of(path, riff_at).map_err(unstaged)?)
             }
+
             None => None,
         };
         let written = self.written(path, rechunked.as_ref(), location, writing, taken);
@@ -654,9 +655,11 @@ impl Rechunked {
     fn of(path: &Path, riff_at: u64) -> io::Result<Self> {
         match Staged::beside(path) {
             Ok(staged) => chunked_into(path, staged, riff_at).map(Self::Beside),
+
             Err(refused) if refused.kind() == io::ErrorKind::PermissionDenied => {
                 Self::elsewhere(path, riff_at, refused)
             }
+
             Err(refused) => Err(refused),
         }
     }
@@ -681,6 +684,7 @@ impl Rechunked {
 fn chunked_into(path: &Path, staged: Staged, riff_at: u64) -> io::Result<Staged> {
     match chunked(path, staged.held.file(), riff_at) {
         Ok(()) => Ok(staged),
+
         Err(refused) => {
             let _ = fs::remove_file(&staged.path);
             Err(refused)
@@ -723,17 +727,22 @@ fn chunked(path: &Path, staged: &File, riff_at: u64) -> io::Result<()> {
     if standing < within {
         return Err(io::Error::from(io::ErrorKind::InvalidData));
     }
+
     io::copy(&mut (&mut file).take(within), &mut written)?;
+
     if to_a_word > 0 {
         written.write_all(&PAD)?;
         passed_over_an_uncounted_pad(&mut file)?;
     }
+
     written.write_all(ID3_CHUNK)?;
     written.write_all(&tag_bytes.to_le_bytes())?;
     written.write_all(&tag)?;
+
     if padded > tag_bytes {
         written.write_all(&PAD)?;
     }
+
     io::copy(&mut file, &mut written)?;
     written
         .into_inner()
@@ -853,14 +862,17 @@ impl FileTags {
                 written.push(edit.field);
             }
         }
+
         for field in writing.taken {
             if let Some(key) = field.key_in(tag.tag_type()) {
                 tag.remove_key(key);
             }
         }
+
         if writing.unpictured || writing.picture.is_some() {
             uncovered(tag);
         }
+
         if let Some(picture) = writing.picture {
             tag.push_picture(front_cover(picture));
         }
@@ -900,9 +912,11 @@ impl FileTags {
         }
         match rechunked {
             Some(Rechunked::Beside(staged)) => landed_through(staged, path, location, &saving),
+
             Some(Rechunked::Elsewhere(staged)) => {
                 landed_by(staged, path, location, &saving, written_back_from_elsewhere)
             }
+
             None => landed(path, location, &saving),
         }
     }
@@ -1001,10 +1015,12 @@ impl<'a> Popularimeter<'a> {
 
 fn uncovered(tag: &mut Tag) {
     let mut at = tag.pictures().len();
+
     while let Some(before) = at.checked_sub(1) {
         at = before;
 
         let kind = tag.pictures().get(at).map(Picture::pic_type);
+
         if kind.is_some_and(read_as_the_cover) {
             tag.remove_picture(at);
         }
@@ -1095,6 +1111,7 @@ fn concrete(
         counted.count(popularity.plays);
         counted.favour_in_ape(popularity.favourite);
     }
+
     for (field, value) in unkeyed {
         match (field, &mut counted) {
             (TagField::Performer, Counted::Framed(frames)) => credit_performers(frames, *value),
@@ -1139,9 +1156,11 @@ fn credit_performers(frames: &mut Id3v2Tag, performers: Option<&str>) {
 
         credited.push((role.into(), name.to_owned().into()));
     }
+
     if credited.is_empty() {
         return;
     }
+
     frames.insert(Frame::KeyValue(KeyValueFrame::new(
         id,
         TextEncoding::UTF8,
@@ -1156,6 +1175,7 @@ fn timed_words<'a>(frame: &'a Frame<'_>) -> Option<&'a [u8]> {
         {
             Some(&timed.data)
         }
+
         _ => None,
     }
 }
@@ -1191,6 +1211,7 @@ fn sung_into(frames: &mut Id3v2Tag, lyrics: Option<&str>) {
             )));
             timed.words
         }
+
         None => lyrics.to_owned(),
     };
 
@@ -1229,6 +1250,7 @@ fn rate(tag: &mut Tag, popularity: Popularity) {
                 .and_then(Popularimeter::read)
                 .is_some_and(|popularimeter| popularimeter.is_ours(kind))
     });
+
     if popularity.favourite {
         tag.push(TagItem::new(
             ItemKey::Popularimeter,
@@ -1306,6 +1328,7 @@ impl Lands for Rewriting {
         match self.rewrite.laid_on(&mut overlay) {
             Ok(()) => {}
             Err(_) if overlay.outgrown() => return Ok(false),
+
             Err(source) => {
                 return Err(Error::TagsUnwritten {
                     location: location.clone(),
@@ -1313,6 +1336,7 @@ impl Lands for Rewriting {
                 });
             }
         }
+
         if !self.taken.still_stands(path) {
             return Err(Error::ChangedWhileWritten {
                 location: location.clone(),
@@ -1359,6 +1383,7 @@ impl Saving<'_> {
             FileType::Opus | FileType::Vorbis | FileType::Speex => {
                 self.options.preferred_padding(0)
             }
+
             _ => self.options,
         }
     }
@@ -1469,6 +1494,7 @@ impl Saving<'_> {
         if head.length > MOST_BYTES_WRITTEN_IN_PLACE || rebuilt.renumbered_from.is_some() {
             return Ok(false);
         }
+
         if !self.taken.still_stands(path) {
             return Err(Error::ChangedWhileWritten {
                 location: location.clone(),
@@ -1505,6 +1531,7 @@ fn laid_head(file: &mut File, standing: u64, rebuilt: &Rebuilt) -> io::Result<()
     if lands != standing {
         moved(file, standing, lands)?;
     }
+
     if let Some(first) = rebuilt.renumbered_from {
         renumbered_where_it_stands(file, lands, first)?;
     }
@@ -1554,6 +1581,7 @@ fn moved(file: &File, from: u64, to: u64) -> io::Result<()> {
             file.write_all_at(&chunk[..bytes], start + (to - from))?;
             end = start;
         }
+
         return Ok(());
     }
 
@@ -1588,15 +1616,18 @@ fn landed<L: Lands>(path: &Path, location: &MediaLocation, saving: &L) -> Result
         Err(source) if source.kind() == io::ErrorKind::PermissionDenied => {}
         Err(source) => return Err(unread(source)),
     }
+
     if saving.in_place(path, location)? {
         return Ok(());
     }
 
     match copied_beside(path, folder_of(path), saving) {
         Ok(staged) => landed_through(&staged, path, location, saving),
+
         Err(source) if source.kind() == io::ErrorKind::PermissionDenied => {
             landed_from_elsewhere(path, location, saving)
         }
+
         Err(source) => Err(unread(source)),
     }
 }
@@ -1614,6 +1645,7 @@ fn landed_from_elsewhere<L: Lands>(
             Ok(staged) => {
                 return landed_by(&staged, path, location, saving, written_back_from_elsewhere);
             }
+
             Err(source) => refused = source,
         }
     }
@@ -1646,6 +1678,7 @@ fn cloned_beside(path: &Path) -> io::Result<Option<Staged>> {
     }
     match Held::resumed(&staged) {
         Ok(held) => Ok(Some(Staged { path: staged, held })),
+
         Err(error) => {
             let _ = fs::remove_file(&staged);
             Err(error)
@@ -1684,6 +1717,7 @@ fn copied_with_head(
 ) -> io::Result<()> {
     from.seek(SeekFrom::Start(head.length))?;
     into.write_all(&rebuilt.head)?;
+
     if let Some(first) = rebuilt.renumbered_from {
         ogg::renumbered(from, first, |page| into.write_all(page))?;
     }
@@ -1698,6 +1732,7 @@ fn copied_into<L: Lands>(path: &Path, staged: Staged, saving: &L) -> io::Result<
 
         match &outgrown {
             Some((head, rebuilt)) => copied_with_head(&mut from, &mut into, *head, rebuilt)?,
+
             None => {
                 io::copy(&mut from, &mut into)?;
             }
@@ -1706,6 +1741,7 @@ fn copied_into<L: Lands>(path: &Path, staged: Staged, saving: &L) -> io::Result<
     });
     match copied {
         Ok(()) => Ok(staged),
+
         Err(error) => {
             let _ = fs::remove_file(&staged.path);
             Err(error)
@@ -1740,6 +1776,7 @@ fn landed_in_place(
                     .map_err(FileEncodingError::from)
                     .and_then(|()| saving.others_written_into(&mut overlay))
                     .map(|()| true),
+
                 None => {
                     outgrown = Some((head, written));
                     Ok(false)
@@ -1753,15 +1790,19 @@ fn landed_in_place(
 
     match fitted {
         Ok(true) => {}
+
         Ok(false) => {
             return match outgrown {
                 Some((head, written)) => {
                     saving.lengthened_in_place(path, location, &file, head, &written, shifting)
                 }
+
                 None => Ok(false),
             };
         }
+
         Err(_) if overlay.outgrown() => return Ok(false),
+
         Err(source) => {
             return Err(Error::TagsUnwritten {
                 location: location.clone(),
@@ -1937,6 +1978,7 @@ fn sweep_what_a_dead_writer_staged(path: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let Some(writer) = staged_by(path, &entry.file_name()) else {
             continue;
@@ -1950,6 +1992,7 @@ fn sweep_what_a_dead_writer_staged(path: &Path) {
             Ok(()) => {
                 tracing::info!(path = %left.display(), "swept a copy a tag write cut short left behind")
             }
+
             Err(error) => {
                 tracing::debug!(%error, path = %left.display(), "a copy a tag write cut short left behind could not be swept")
             }
@@ -1969,11 +2012,13 @@ fn settled_over_asking(
     let standing = fs::metadata(path)?;
 
     file_facts::sync_file(&staged.path)?;
+
     if has_other_names(&standing) || !carries_what_the_file_did(&standing, path, &staged.path) {
         return WholeCopy::named_beside(&staged.path, &staged.held, path)?.written_back(readers);
     }
 
     fs::rename(&staged.path, path)?;
+
     if let Some(folder) = path.parent() {
         file_facts::sync_directory(folder)?;
     }
@@ -2000,6 +2045,7 @@ pub fn carries_what_the_file_did(standing: &Metadata, path: &Path, staged: &Path
 
     match (streamed, secured, moded) {
         (Ok(()), Ok(()), Ok(())) => true,
+
         (streamed, secured, moded) => {
             tracing::debug!(
                 path = %path.display(),
@@ -2030,6 +2076,7 @@ pub fn carries_what_the_file_did(standing: &Metadata, path: &Path, staged: &Path
 
     match (owned, moded, attributed) {
         (Ok(()), Ok(()), Ok(())) => true,
+
         (owned, moded, attributed) => {
             tracing::debug!(
                 path = %path.display(),
@@ -2083,6 +2130,7 @@ fn read_sized(
                 held.truncate(read);
                 return Ok(held);
             }
+
             Err(rustix::io::Errno::RANGE) => {}
             Err(error) => return Err(error.into()),
         }
@@ -2315,6 +2363,7 @@ mod tests {
         for path in [&track, &left, &ours, &another, &hidden] {
             fs::write(path, b"fLaC").expect("a writable temporary file");
         }
+
         left_long_ago(&left);
 
         let sandboxed = folder
@@ -2328,6 +2377,7 @@ mod tests {
         assert!(sandboxed.exists(), "a held copy was swept");
 
         drop(held);
+
         for kept in [&track, &ours, &another, &hidden] {
             assert!(kept.exists(), "{} was swept", kept.display());
         }
@@ -2592,6 +2642,7 @@ mod tests {
                 .to_le_bytes(),
         );
         file.extend_from_slice(&body);
+
         if uncounted_pad {
             file.push(0);
         }
@@ -2721,6 +2772,7 @@ mod tests {
                 .to_be_bytes(),
         );
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }
@@ -2773,10 +2825,12 @@ mod tests {
         ];
 
         frame.push(crc8(&frame));
+
         for _ in 0..channels {
             frame.push(FLAC_CONSTANT_SUBFRAME);
             frame.extend_from_slice(&[0; 2]);
         }
+
         frame.extend_from_slice(&crc16(&frame).to_be_bytes());
         frame
     }
@@ -2810,6 +2864,7 @@ mod tests {
                 .to_le_bytes(),
         );
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }
@@ -2835,6 +2890,7 @@ mod tests {
         let mut body = b"WAVE".to_vec();
 
         riff_chunk(&mut body, b"fmt ", &format);
+
         if !info.is_empty() {
             let mut list = b"INFO".to_vec();
 
@@ -2844,8 +2900,10 @@ mod tests {
                 terminated.push(0);
                 riff_chunk(&mut list, id, &terminated);
             }
+
             riff_chunk(&mut body, b"LIST", &list);
         }
+
         riff_chunk(
             &mut body,
             b"data",
@@ -2944,6 +3002,7 @@ mod tests {
             TagField::ALL.len(),
             "a field was added to the vocabulary without a round trip to hold it"
         );
+
         for edit in edits {
             let wanted = match unheld.contains(&edit.field) {
                 true => None,
@@ -3092,6 +3151,7 @@ mod tests {
 
         permissions.set_readonly(true);
         fs::set_permissions(&path, permissions).expect("a file made read-only");
+
         if OpenOptions::new().write(true).open(&path).is_ok() {
             eprintln!("skipped: this user writes a read-only file regardless");
             return;
@@ -3670,6 +3730,7 @@ mod tests {
                     assert!(ogg::pages_are_whole(&copy), "{name}'s pages were torn");
                     assert_eq!(copy[head..].len(), standing[old_head..].len());
                 }
+
                 _ => assert!(
                     copy[head..] == standing[old_head..],
                     "{name} lost audio in the copy"
@@ -4182,6 +4243,7 @@ mod tests {
     fn a_favourite_is_written_as_our_rating_and_taken_away_again() {
         let folder = Folder::new();
         let tags = FileTags::default();
+
         for (name, bytes) in [
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
@@ -4238,6 +4300,7 @@ mod tests {
     fn what_stands_in_a_file_is_read_with_its_rating_in_one_open_and_agrees_with_two() {
         let folder = Folder::new();
         let tags = FileTags::default();
+
         for (name, bytes) in [
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
@@ -4276,6 +4339,7 @@ mod tests {
     fn a_play_count_reaches_a_file_nobody_marked_a_favourite() {
         let folder = Folder::new();
         let tags = FileTags::default();
+
         for (name, bytes) in [
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
@@ -4368,6 +4432,7 @@ mod tests {
         const MAJOR_VERSION_AT: usize = 3;
 
         let folder = Folder::new();
+
         for (name, three) in [("three.mp3", true), ("four.mp3", false)] {
             let location = folder.holding(name, &mp3());
             let path = location.as_path().expect("a local file").to_path_buf();
@@ -5384,6 +5449,7 @@ mod tests {
 
         held.extend_from_slice(&(body.len() as u64).to_be_bytes());
         held.extend_from_slice(body);
+
         if body.len() % 2 == 1 {
             held.push(0);
         }
@@ -5405,6 +5471,7 @@ mod tests {
 
         form.extend(dsdiff_chunk(b"FVER", &[1, 5, 0, 0]));
         form.extend(dsdiff_chunk(b"PROP", &sound));
+
         for chunk in chunks {
             form.extend_from_slice(chunk);
         }

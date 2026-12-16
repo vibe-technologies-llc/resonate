@@ -30,6 +30,7 @@ pub fn bounded(reader: impl Read) -> Result<Vec<u8>> {
             op: PackOp::Unpack,
             source,
         })?;
+
     if unpacked.len() > LARGEST_UNPACKED {
         return Err(Error::Malformed(Malformed::Unpacked));
     }

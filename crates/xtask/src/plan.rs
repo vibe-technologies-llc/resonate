@@ -165,6 +165,7 @@ fn linted(selection: &Selection, linux: bool) -> Option<Linted> {
                 ui_lab: linux,
             })
         }
+
         Selection::These(packages) => {
             let lab = linux && lab_wanted(packages.iter().map(String::as_str));
             let ui_lab = linux && ui_lab_wanted(packages.iter().map(String::as_str));
@@ -224,9 +225,11 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
         if locked {
             args.push("--locked".to_owned());
         }
+
         if let Some(target) = target {
             args.extend(["--target".to_owned(), target.to_owned()]);
         }
+
         args.extend(packages.iter().cloned());
         args.push("--all-targets".to_owned());
         args.extend(features.iter().map(|feature| (*feature).to_owned()));
@@ -259,8 +262,10 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
     if let Some(headless) = &linted.headless {
         steps.push(clippy("headless", headless, &["--no-default-features"]));
     }
+
     if linted.binary {
         let binary = each_package([BINARY]);
+
         for features in [BINARY_FEATURES_TOGETHER]
             .into_iter()
             .chain(BINARY_FEATURES_ALONE)
@@ -272,6 +277,7 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
             ));
         }
     }
+
     if linted.sync {
         steps.push(clippy(
             "sync without its device feature",
@@ -279,6 +285,7 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
             &["--no-default-features"],
         ));
     }
+
     if linted.lab {
         steps.push(clippy(
             "dsp-lab without its references",
@@ -286,6 +293,7 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
             &[NO_REFERENCES],
         ));
     }
+
     if linted.ui_lab {
         steps.push(clippy(
             "ui-lab with its window",
@@ -332,6 +340,7 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
     if locked {
         nextest.push("--locked".to_owned());
     }
+
     nextest.extend(packages);
     nextest.extend(passed_on.iter().cloned());
 
@@ -358,6 +367,7 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
         if locked {
             nextest.push("--locked".to_owned());
         }
+
         nextest.extend(lab_manifest());
         nextest.extend([NO_REFERENCES, "--no-tests", "pass"].map(str::to_owned));
         nextest.extend(passed_on.iter().cloned());
@@ -367,12 +377,14 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
             ..Step::new("nextest dsp-lab", Program::Cargo, nextest)
         });
     }
+
     if ui_lab {
         let mut nextest = vec!["nextest".to_owned(), "run".to_owned()];
 
         if locked {
             nextest.push("--locked".to_owned());
         }
+
         nextest.extend(each_package([UI_LAB]));
         nextest.extend(UI_LAB_FEATURES.map(str::to_owned));
         nextest.extend(["--no-tests", "pass"].map(str::to_owned));
@@ -412,6 +424,7 @@ pub fn unified(
     if locked {
         nextest.push("--locked".to_owned());
     }
+
     nextest.push("--no-default-features".to_owned());
     nextest.extend(each_package(packages.iter().map(String::as_str)));
     nextest.extend(["--features".to_owned(), feature_list]);

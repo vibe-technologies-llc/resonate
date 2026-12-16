@@ -129,9 +129,11 @@ pub fn answer(asked: Asked, android_certificates: &[String]) -> Vec<u8> {
             scripts_of(kind),
             &page_of(kind),
         ),
+
         Asked::AssetLinks if android_certificates.is_empty() => {
             answered("404 Not Found", "text/plain; charset=utf-8", NO_SCRIPT, "")
         }
+
         Asked::AssetLinks => answered(
             "200 OK",
             "application/json",
@@ -242,6 +244,7 @@ fn in_json(text: &str) -> String {
     let mut written = String::with_capacity(text.len() + 2);
 
     written.push('"');
+
     for letter in text.chars() {
         match letter {
             '"' => written.push_str("\\\""),
@@ -251,6 +254,7 @@ fn in_json(text: &str) -> String {
             letter => written.push(letter),
         }
     }
+
     written.push('"');
     written
 }

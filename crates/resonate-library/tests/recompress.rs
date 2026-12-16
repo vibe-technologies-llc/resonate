@@ -144,10 +144,12 @@ impl Plain {
 
         for channel in 0..channels {
             frame.push(VERBATIM);
+
             for sample in samples.iter().skip(channel).step_by(channels) {
                 frame.extend_from_slice(&sample.to_be_bytes()[4 - width..]);
             }
         }
+
         frame.extend_from_slice(&crc16(&frame).to_be_bytes());
         frame
     }
@@ -159,6 +161,7 @@ fn comments(tags: &[(&str, &str)]) -> Vec<u8> {
 
     body.extend_from_slice(vendor);
     body.extend_from_slice(&(tags.len() as u32).to_le_bytes());
+
     for (key, value) in tags {
         let comment = format!("{key}={value}");
 
@@ -175,9 +178,11 @@ fn picture_block(data: &[u8]) -> Vec<u8> {
     body.extend_from_slice(&(mime.len() as u32).to_be_bytes());
     body.extend_from_slice(mime);
     body.extend_from_slice(&0_u32.to_be_bytes());
+
     for value in [1_u32, 1, 24, 0] {
         body.extend_from_slice(&value.to_be_bytes());
     }
+
     body.extend_from_slice(&(data.len() as u32).to_be_bytes());
     body.extend_from_slice(data);
     body
@@ -188,6 +193,7 @@ fn crc8(bytes: &[u8]) -> u8 {
 
     for byte in bytes {
         crc ^= byte;
+
         for _ in 0..8 {
             crc = match crc & 0x80 {
                 0 => crc << 1,
@@ -203,6 +209,7 @@ fn crc16(bytes: &[u8]) -> u16 {
 
     for byte in bytes {
         crc ^= u16::from(*byte) << 8;
+
         for _ in 0..8 {
             crc = match crc & 0x8000 {
                 0 => crc << 1,
@@ -649,11 +656,13 @@ fn cue_sheet(tracks: &[CueTrack]) -> Vec<u8> {
     let mut body = vec![0_u8; CUE_TRACKS_AT - 1];
 
     body.push(tracks.len() as u8);
+
     for track in tracks {
         body.extend_from_slice(&track.offset.to_be_bytes());
         body.push(track.number);
         body.extend_from_slice(&[0; 26]);
         body.push(track.indices.len() as u8);
+
         for (number, offset) in track.indices.iter().enumerate() {
             body.extend_from_slice(&offset.to_be_bytes());
             body.push(number as u8);

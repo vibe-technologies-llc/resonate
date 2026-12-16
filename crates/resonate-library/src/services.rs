@@ -169,9 +169,11 @@ impl Reachable {
         match self {
             Self::Subsonic(login) => endpoint(&login.url),
             Self::Jellyfin(login) => endpoint(&login.url),
+
             Self::HifiApi(Hosting::Custom(url)) | Self::Monochrome(Hosting::Custom(url)) => {
                 endpoint(url)
             }
+
             Self::YoutubeMusic(_) => None,
             _ => Some(self.scheme().to_owned()),
         }
@@ -254,6 +256,7 @@ impl ServiceAccount {
                 .map(Reachable::Monochrome)
                 .into_iter()
                 .collect(),
+
             Self::YoutubeMusic { cookies, program } => {
                 vec![Reachable::YoutubeMusic(YoutubeMusicLogin {
                     cookies: cookies.trim().to_owned(),
@@ -327,6 +330,7 @@ where
             }
         }
     }
+
     planned.sort_by_key(|(_, service)| service.rank());
     planned
 }

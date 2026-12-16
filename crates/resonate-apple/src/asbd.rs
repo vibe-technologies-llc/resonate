@@ -29,6 +29,7 @@ impl Word {
     const fn flags(self) -> AudioFormatFlags {
         match self {
             Self::Float32 => kAudioFormatFlagsNativeFloatPacked,
+
             Self::Signed16 | Self::Signed32 => {
                 kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked
             }

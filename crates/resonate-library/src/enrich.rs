@@ -296,6 +296,7 @@ impl EnrichProgress {
 
     pub(crate) fn note_studied(&self, verdict: Verdict) {
         self.studied.fetch_add(1, Ordering::Relaxed);
+
         if verdict == Verdict::Fake {
             self.fakes.fetch_add(1, Ordering::Relaxed);
         }
@@ -316,6 +317,7 @@ impl EnrichProgress {
         self.recognitions_refused_in_a_row
             .store(0, Ordering::Relaxed);
         self.recognised.fetch_add(1, Ordering::Relaxed);
+
         if agreement == Agreement::Disagrees {
             self.misnamed.fetch_add(1, Ordering::Relaxed);
         }
@@ -376,6 +378,7 @@ fn run(
     if whole {
         note_began(library, options.refresh);
     }
+
     if options.pace == Pace::Hurried {
         progress.hurry();
     }
@@ -405,6 +408,7 @@ fn run(
     };
     let stopped_by = match pass.run(options) {
         Ok(()) => None,
+
         Err(Error::Unreachable { op, source }) => {
             tracing::warn!(
                 error = %source,
@@ -413,14 +417,17 @@ fn run(
             );
             Some(Stopped::Unreached(op))
         }
+
         Err(Error::Offline { op }) => {
             tracing::info!(?op, "the network was switched off, and the pass ends here");
             Some(Stopped::Offline)
         }
+
         Err(Error::Metered { op }) => {
             tracing::info!(?op, "the connection is metered, and the pass ends here");
             Some(Stopped::Metered)
         }
+
         Err(Error::RefusedInARow { op, refusals }) => {
             tracing::warn!(
                 ?op,
@@ -429,6 +436,7 @@ fn run(
             );
             Some(Stopped::RefusedInARow(op))
         }
+
         Err(other) => {
             progress.cancel();
             pictures.rest();
@@ -441,6 +449,7 @@ fn run(
     pictures.rest();
     studies.rest();
     verses.rest();
+
     if whole && stopped_by.is_none() {
         note_finished(library);
     }
@@ -458,6 +467,7 @@ fn passed_over_if_gone(answered: Result<()>) -> Result<()> {
             tracing::debug!(%gone, "a row was gathered into another or removed while it was asked about");
             Ok(())
         }
+
         answered => answered,
     }
 }
@@ -469,6 +479,7 @@ fn to_be_studied(library: &Library, options: &EnrichOptions) -> Vec<ToStudy> {
 
     let mut asked = match library.to_study(options.refresh) {
         Ok(asked) => asked,
+
         Err(error) => {
             tracing::warn!(%error, "the tracks to study could not be read, and none are studied");
             Vec::new()
@@ -478,6 +489,7 @@ fn to_be_studied(library: &Library, options: &EnrichOptions) -> Vec<ToStudy> {
     if let Breadth::TheSong(song) = options.breadth {
         asked.retain(|study| study.id == song);
     }
+
     if let Some(at_most) = options.at_most {
         asked.truncate(at_most.get());
     }
@@ -488,12 +500,14 @@ fn to_be_sung(library: &Library, options: &EnrichOptions) -> Vec<TrackId> {
     if !options.lyrics {
         return Vec::new();
     }
+
     if let Breadth::TheSong(song) = options.breadth {
         return vec![song];
     }
 
     let mut asked = match library.lyrics_to_ask(options.refresh) {
         Ok(asked) => asked,
+
         Err(error) => {
             tracing::warn!(%error, "the tracks to fetch lyrics for could not be read, and none are fetched");
             Vec::new()
@@ -605,6 +619,7 @@ fn sing(
     let asking = match library.lyrics_asking(track) {
         Ok(Some(asking)) => asking,
         Ok(None) => return Sang::Asked,
+
         Err(error) => {
             tracing::warn!(%error, %track, "the track could not be read to ask for its lyrics");
             return Sang::Asked;
@@ -612,10 +627,12 @@ fn sing(
     };
     let told = match reference.lyrics(&asking.asked) {
         Ok(told) => told,
+
         Err(Error::Unreachable { op, source }) => {
             tracing::warn!(error = %source, ?op, "the lyric service could not be reached, and no more lyrics are asked for");
             return Sang::Unreachable;
         }
+
         Err(Error::Offline { op } | Error::Metered { op }) => {
             tracing::info!(
                 ?op,
@@ -623,16 +640,19 @@ fn sing(
             );
             return Sang::Unreachable;
         }
+
         Err(Error::Refused { op, status }) => {
             tracing::warn!(?op, status, %track, "the lyric service refused");
             refused(library, progress, &asking, track);
             return Sang::Asked;
         }
+
         Err(Error::Unreadable { op }) => {
             tracing::warn!(?op, %track, "the lyric service answered with something this build cannot read");
             refused(library, progress, &asking, track);
             return Sang::Asked;
         }
+
         Err(error) => {
             tracing::warn!(%error, %track, "no lyrics arrived");
             return Sang::Asked;
@@ -642,11 +662,14 @@ fn sing(
     if told.is_none() {
         EnrichProgress::count(&progress.lyrics_missing);
     }
+
     match library.keep_lyrics_of(&asking, told.as_ref()) {
         Ok(true) => {
             progress.lyrics.fetch_add(1, Ordering::Relaxed);
         }
+
         Ok(false) => {}
+
         Err(error) => {
             tracing::warn!(%error, %track, "the lyrics the service answered with were dropped");
         }
@@ -657,6 +680,7 @@ fn sing(
 
 fn refused(library: &Library, progress: &EnrichProgress, asking: &sung::Asking, track: TrackId) {
     progress.refuse();
+
     if let Err(error) = library.note_lyrics_refused(asking) {
         tracing::warn!(%error, %track, "a refused lyric will be asked for again on the next pass");
     }
@@ -724,6 +748,7 @@ fn fetch(
     picture: Picture,
 ) {
     resonate_core::gaming::wait(&|| progress.is_cancelled());
+
     if progress.is_cancelled() {
         return;
     }
@@ -738,9 +763,11 @@ fn fetch(
             album,
             reference.cover(&release, group.as_ref()),
         ),
+
         Picture::OfTheGroup { album, group } => {
             land_cover(library, progress, album, reference.group_cover(&group));
         }
+
         Picture::OfAnUnheldRelease { group, pressing } => {
             let found = match &pressing {
                 Some(pressing) => reference.cover(pressing, Some(&group)),
@@ -749,6 +776,7 @@ fn fetch(
 
             land_unheld_cover(library, progress, &group, found);
         }
+
         Picture::Portrait { artist, links } => {
             land_portrait(library, progress, artist, reference.portrait(&links));
         }
@@ -767,10 +795,12 @@ fn land_unheld_cover(
                 Some(_) => EnrichProgress::count(&progress.covers),
                 None => EnrichProgress::count(&progress.covers_missing),
             },
+
             Err(error) => {
                 tracing::warn!(%error, %group, "a cover for a release not held was dropped");
             }
         },
+
         Err(error) => {
             answered(progress, Err(error));
         }
@@ -788,6 +818,7 @@ fn land_cover(
             EnrichProgress::count(&progress.covers_missing);
             true
         }
+
         Ok(Some(art)) => match library.land_archive_cover(album, &art) {
             Ok(landed) => {
                 if landed {
@@ -795,16 +826,19 @@ fn land_cover(
                 }
                 true
             }
+
             Err(error) => {
                 tracing::warn!(%error, %album, "a cover the archive answered with was dropped");
                 false
             }
         },
+
         Err(error) => {
             answered(progress, Err(error));
             false
         }
     };
+
     if settled && let Err(error) = library.note_cover_asked(album) {
         tracing::warn!(%error, %album, "a cover the archive answered for will be asked for again");
     }
@@ -821,6 +855,7 @@ fn land_portrait(
             EnrichProgress::count(&progress.portraits_missing);
             true
         }
+
         Ok(Some(art)) => match library.land_portrait(artist, &art) {
             Ok(landed) => {
                 if landed {
@@ -828,16 +863,19 @@ fn land_portrait(
                 }
                 true
             }
+
             Err(error) => {
                 tracing::warn!(%error, %artist, "a portrait the reference answered with was dropped");
                 false
             }
         },
+
         Err(error) => {
             answered(progress, Err(error));
             false
         }
     };
+
     if settled && let Err(error) = library.note_portrait_asked(artist) {
         tracing::warn!(%error, %artist, "a portrait asked for will be asked for again");
     }
@@ -846,11 +884,13 @@ fn land_portrait(
 fn answered(progress: &EnrichProgress, found: Result<Option<CoverArt>>) -> Option<CoverArt> {
     match found {
         Ok(found) => found,
+
         Err(Error::Refused { op, status }) => {
             tracing::warn!(?op, status, "the reference refused a picture");
             progress.refuse();
             None
         }
+
         Err(Error::Unreadable { op }) => {
             tracing::warn!(
                 ?op,
@@ -859,6 +899,7 @@ fn answered(progress: &EnrichProgress, found: Result<Option<CoverArt>>) -> Optio
             progress.refuse();
             None
         }
+
         Err(error) => {
             tracing::warn!(%error, "a picture did not arrive");
             None
@@ -1031,6 +1072,7 @@ fn same_name(found: Option<&str>, named: &str) -> Option<Spelling> {
     if folded_title(found) == folded_title(named) {
         return Some(Spelling::Marked);
     }
+
     if stripped_title(found) == stripped_title(named) {
         return Some(Spelling::Stripped);
     }
@@ -1084,9 +1126,11 @@ fn names_it(found: &ArtistMatch, named: &str) -> Option<Spelling> {
 fn owned_by(credit: &[Credit], album: &AlbumToAsk) -> Option<Spelling> {
     match album.owner.as_deref() {
         Some(owner) => same_credit(credit, owner, album.owner_mbid.as_ref()),
+
         None if album.performers.is_empty() || credited_to_various_artists(credit) => {
             Some(Spelling::Marked)
         }
+
         None => album
             .performers
             .iter()
@@ -1180,6 +1224,7 @@ pub fn top_release(found: Vec<ReleaseMatch>, album: &AlbumToAsk) -> Identified {
     if matches_strictly(&top, album).is_some() {
         return Identified::Found(top.release);
     }
+
     if let (Some(_), Some(group)) = (agreed_owner(&top, album), &top.group) {
         tracing::debug!(
             album = %album.id,
@@ -1616,6 +1661,7 @@ fn searched_strictly(reference: &dyn Reference, track: &TrackToAsk) -> Result<Op
         let Some(asked) = recording_asked(track, wording) else {
             return Ok(None);
         };
+
         if let Some(top) = the_strict_recording(reference.find_recording(&asked)?, track) {
             return Ok(Some(top.into_recording()));
         }
@@ -1647,9 +1693,11 @@ pub fn agreement(found: &[RecordingMatch], track: &TrackToAsk) -> Agreement {
     if heard.is_empty() {
         return Agreement::Unheard;
     }
+
     if track.tagged_title.is_none() {
         return Agreement::Unnamed;
     }
+
     if let Some(mbid) = &track.mbid
         && heard.iter().any(|found| &found.recording == mbid)
     {
@@ -1800,6 +1848,7 @@ impl Learner for PassLearning<'_, '_> {
         if !self.may_go_on() {
             return false;
         }
+
         self.left.set(self.left.get().map(|left| left - 1));
         true
     }
@@ -1879,6 +1928,7 @@ impl Pass<'_> {
             if born.is_empty() {
                 break;
             }
+
             queue.extend(born.into_iter().map(Ask::Artist).map(Ask::keyed));
         }
 
@@ -1897,9 +1947,11 @@ impl Pass<'_> {
         {
             passed_over_if_gone(self.album(&asked))?;
         }
+
         if self.library.track_is_due(song, WAITS, true)? {
             passed_over_if_gone(self.track(song))?;
         }
+
         if let Some(artist) = track.artist_id
             && self.library.artist_is_due(artist, WAITS, true)?
         {
@@ -1915,12 +1967,15 @@ impl Pass<'_> {
 
         for due in due {
             resonate_core::gaming::wait(&|| self.progress.is_cancelled());
+
             if self.progress.is_cancelled() {
                 return Ok(());
             }
+
             if self.unheld_covered.borrow().contains(&due.group) {
                 continue;
             }
+
             self.want(Picture::OfAnUnheldRelease {
                 group: due.group,
                 pressing: due.pressing,
@@ -1935,6 +1990,7 @@ impl Pass<'_> {
         {
             return Ok(());
         }
+
         self.want(Picture::OfAnUnheldRelease {
             group: group.clone(),
             pressing: pressing.map(|pressing| pressing.id.clone()),
@@ -2027,6 +2083,7 @@ impl Pass<'_> {
                 Reply::Answered(Some(release)) => {
                     return self.take_release(album, release, since, Pressing::AsHeld);
                 }
+
                 Reply::Answered(None) => tracing::debug!(
                     album = %album.id,
                     %mbid,
@@ -2035,16 +2092,20 @@ impl Pass<'_> {
                 Reply::Refused => return self.nothing_landed(album, since),
             }
         }
+
         match self.find_release(album)? {
             Reply::Answered(Identified::Found(mbid)) => {
                 return self.land_release(album, &mbid, since, Pressing::Fitted(Fit::Exact));
             }
+
             Reply::Answered(Identified::Group(group)) => {
                 return self.land_group(album, &group, since);
             }
+
             Reply::Answered(Identified::Nothing) => {}
             Reply::Refused => return self.nothing_landed(album, since),
         }
+
         if let Some(group) = &album.group {
             match self.heard(self.reference.release_group(group))? {
                 Reply::Answered(Some(found)) => return self.settle_group(album, &found, since),
@@ -2110,6 +2171,7 @@ impl Pass<'_> {
     fn stamp_the_unlanded(&self, album: &AlbumToAsk, since: RefusedBefore) -> Result<()> {
         self.library
             .stamp_album_asked(album.id, self.fruitlessly(since))?;
+
         if album.has_release_rows {
             self.rematch(album.id)?;
         }
@@ -2125,10 +2187,12 @@ impl Pass<'_> {
     ) -> Result<()> {
         match self.heard(self.reference.release(mbid))? {
             Reply::Answered(Some(release)) => self.take_release(album, release, since, pressing),
+
             Reply::Answered(None) => {
                 tracing::debug!(album = %album.id, %mbid, "the reference holds no release under this id");
                 self.nothing_landed(album, since)
             }
+
             Reply::Refused => self.nothing_landed(album, since),
         }
     }
@@ -2148,9 +2212,11 @@ impl Pass<'_> {
             );
             return self.rejected_by_the_listener(album, since);
         }
+
         self.library.land_pressing(album.id, &release, pressing)?;
         self.progress.releases.fetch_add(1, Ordering::Relaxed);
         self.rematch(album.id)?;
+
         if self.wants_a_cover(album)? {
             self.cover(album, &release);
         }
@@ -2160,10 +2226,12 @@ impl Pass<'_> {
     fn land_group(&self, album: &AlbumToAsk, group: &Mbid, since: RefusedBefore) -> Result<()> {
         match self.heard(self.reference.release_group(group))? {
             Reply::Answered(Some(found)) => self.settle_group(album, &found, since),
+
             Reply::Answered(None) => {
                 tracing::debug!(album = %album.id, %group, "the reference holds no release group under this id");
                 self.nothing_landed(album, since)
             }
+
             Reply::Refused => self.nothing_landed(album, since),
         }
     }
@@ -2186,6 +2254,7 @@ impl Pass<'_> {
                 );
                 self.land_release(album, &release.id, since, Pressing::Fitted(fit))
             }
+
             None => self.take_group(album, found, since),
         }
     }
@@ -2204,11 +2273,14 @@ impl Pass<'_> {
             );
             return self.rejected_by_the_listener(album, since);
         }
+
         self.library.land_release_group(album.id, group)?;
         EnrichProgress::count(&self.progress.groups);
+
         if album.has_release_rows {
             self.rematch(album.id)?;
         }
+
         if self.wants_a_cover(album)? {
             self.group_cover(album, group);
         }
@@ -2246,6 +2318,7 @@ impl Pass<'_> {
                 album: album.id,
                 group: group.clone(),
             },
+
             (false, None) => {
                 tracing::debug!(
                     album = %album.id,
@@ -2271,6 +2344,7 @@ impl Pass<'_> {
                 .library
                 .artist_detail(artist)?
                 .is_some_and(|detail| detail.mbid.is_none());
+
             if unidentified {
                 self.library.write_artist_mbid(artist, mbid)?;
             }
@@ -2289,9 +2363,11 @@ impl Pass<'_> {
 
         for route in Route::ALL {
             resonate_core::gaming::wait(&|| self.progress.is_cancelled());
+
             if self.progress.is_cancelled() {
                 return Ok(());
             }
+
             if let Some((recording, certainty)) = self.along(route, &track)? {
                 EnrichProgress::count(match route {
                     Route::Isrc => &self.progress.by_isrc,
@@ -2332,6 +2408,7 @@ impl Pass<'_> {
                 let whole = self.told_where_it_sits(named)?;
                 Ok(Some((whole, certainty)))
             }
+
             Reply::Refused => Ok(None),
         }
     }
@@ -2399,6 +2476,7 @@ impl Pass<'_> {
 
         let held = match self.library.study_of(&track.location, track.span) {
             Ok(held) => held.map(|(_, studied)| studied),
+
             Err(error) => {
                 tracing::warn!(%error, track = %track.id, "a track's study could not be read");
                 None
@@ -2410,6 +2488,7 @@ impl Pass<'_> {
         {
             return Some(studied.heard_as.iter().map(HeardAs::as_a_match).collect());
         }
+
         claim.as_ref()?;
 
         let print = match held.and_then(|studied| studied.print) {
@@ -2429,6 +2508,7 @@ impl Pass<'_> {
         match self.library.will_not_study(track.id) {
             Ok(true) => return None,
             Ok(false) => {}
+
             Err(error) => {
                 tracing::warn!(%error, track = %track.id, "whether a track would study could not be read");
             }
@@ -2442,10 +2522,12 @@ impl Pass<'_> {
         ) {
             Ok(study) => study,
             Err(resonate_analysis::Error::Stopped) => return None,
+
             Err(error) if error.is_out_of_reach() => {
                 tracing::debug!(%error, track = %track.id, "a track's file was out of reach, so it is fingerprinted another time");
                 return None;
             }
+
             Err(error) => {
                 tracing::debug!(%error, track = %track.id, "a track could not be studied to be fingerprinted");
                 studies::unstudied(self.library, track.id);
@@ -2474,10 +2556,12 @@ impl Pass<'_> {
     fn recording(&self, mbid: &Mbid) -> Result<Option<Recording>> {
         match self.heard(self.reference.recording(mbid))? {
             Reply::Answered(Some(recording)) => Ok(Some(recording)),
+
             Reply::Answered(None) => {
                 tracing::debug!(%mbid, "the reference holds no recording under this id");
                 Ok(None)
             }
+
             Reply::Refused => Ok(None),
         }
     }
@@ -2498,6 +2582,7 @@ impl Pass<'_> {
         {
             self.progress.named.fetch_add(1, Ordering::Relaxed);
         }
+
         if track.album_answered {
             return Ok(());
         }
@@ -2531,14 +2616,17 @@ impl Pass<'_> {
             if fruitlessly == Fruitless::Missed {
                 EnrichProgress::count(&self.progress.artists_unmatched);
             }
+
             return self.library.stamp_artist_asked(id, fruitlessly);
         };
 
         self.library.land_artist(artist.id, &profile)?;
         EnrichProgress::count(&self.progress.profiles);
+
         if let ReleasesRead::Refused = self.discography(artist.id, &profile.mbid)? {
             self.library.stamp_artist_asked(id, Fruitless::Refused)?;
         }
+
         if !artist.has_portrait && profile.may_be_pictured() {
             self.portrait(artist.id, profile.links.clone());
         }
@@ -2551,11 +2639,14 @@ impl Pass<'_> {
         if members.len() < 2 {
             return Ok(());
         }
+
         for member in members {
             resonate_core::gaming::wait(&|| self.progress.is_cancelled());
+
             if self.progress.is_cancelled() {
                 return Ok(());
             }
+
             if self.library.artist_named(member)?.is_some() {
                 continue;
             }
@@ -2564,6 +2655,7 @@ impl Pass<'_> {
                 Reply::Answered(found) => top_artist(found, member),
                 Reply::Refused => return Ok(()),
             };
+
             if let Some(mbid) = found {
                 self.library.bill_an_artist(member, &mbid)?;
             }
@@ -2575,6 +2667,7 @@ impl Pass<'_> {
         let held = match self.heard(self.reference.release_groups_of(mbid, 0)) {
             Ok(Reply::Answered(held)) => held,
             Ok(Reply::Refused) => return Ok(ReleasesRead::Refused),
+
             Err(ended) => {
                 self.library
                     .stamp_artist_asked(artist, Fruitless::Refused)?;
@@ -2611,6 +2704,7 @@ impl Pass<'_> {
         };
         match self.heard(self.reference.artist(&mbid))? {
             Reply::Answered(Some(profile)) => Ok(Some(profile)),
+
             Reply::Answered(None) => {
                 tracing::debug!(
                     artist = %artist.id,
@@ -2619,6 +2713,7 @@ impl Pass<'_> {
                 );
                 Ok(None)
             }
+
             Reply::Refused => Ok(None),
         }
     }
@@ -2634,6 +2729,7 @@ impl Pass<'_> {
         if !self.pictured.borrow_mut().insert(artist) {
             return;
         }
+
         self.want(Picture::Portrait { artist, links });
     }
 
@@ -2641,6 +2737,7 @@ impl Pass<'_> {
         if !self.want_covers(self.library.albums_wanting_a_cover()?) {
             return Ok(());
         }
+
         if self.want_covers(self.library.albums_owed_a_larger_cover()?) {
             self.library.larger_covers_asked()?;
         }
@@ -2650,12 +2747,15 @@ impl Pass<'_> {
     fn want_covers(&self, wanting: Vec<CoverWanted>) -> bool {
         for wanted in wanting {
             resonate_core::gaming::wait(&|| self.progress.is_cancelled());
+
             if self.progress.is_cancelled() {
                 return false;
             }
+
             if self.covered.borrow().contains(&wanted.album) {
                 continue;
             }
+
             self.want(match wanted.from {
                 CoverFrom::Release { release, group } => Picture::Cover {
                     album: wanted.album,
@@ -2674,9 +2774,11 @@ impl Pass<'_> {
     fn look_again_for_portraits(&self) -> Result<()> {
         for wanted in self.library.artists_wanting_a_portrait()? {
             resonate_core::gaming::wait(&|| self.progress.is_cancelled());
+
             if self.progress.is_cancelled() {
                 return Ok(());
             }
+
             self.portrait(wanted.artist, wanted.links);
         }
         Ok(())
@@ -2739,6 +2841,7 @@ mod tests {
                 "{secondary:?}"
             );
         }
+
         for kind in [None, Some("Other"), Some("Broadcast"), Some("album")] {
             assert!(!worth_keeping(&artist_release(kind, &[])), "{kind:?}");
         }
@@ -3215,6 +3318,7 @@ mod tests {
         assert!(Fit::counts_agreed_by_every_pressing(
             Fit::WiderAndAgreed.stored()
         ));
+
         for fit in [Fit::Exact, Fit::Wider, Fit::Narrower] {
             assert!(!Fit::counts_agreed_by_every_pressing(fit.stored()));
         }
@@ -3858,6 +3962,7 @@ mod tests {
                 "{millis} ms was not taken for a 410 000 ms file"
             );
         }
+
         for millis in [392_000, 415_001, 418_440, 478_693] {
             assert!(
                 matches_a_recording(&running(millis), &played).is_none(),

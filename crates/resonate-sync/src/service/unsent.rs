@@ -244,6 +244,7 @@ mod tests {
         for title in ["Slow Water", "Time"] {
             shown.queued(&song(title), device);
         }
+
         unsent.queue(
             device,
             Work::Fetch {

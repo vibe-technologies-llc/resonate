@@ -161,9 +161,11 @@ fn artists(drawn: &mut Drawn, export: &mut Export) -> u64 {
                 (17, drawn.within(1, AREAS).to_string()),
             ],
         ));
+
         if drawn.chance(20) {
             aliases.push(row(16, &[(1, id.to_string()), (2, drawn.title(1, 2))]));
         }
+
         if drawn.chance(25) {
             for _ in 0..2 {
                 tags.push(row(
@@ -176,6 +178,7 @@ fn artists(drawn: &mut Drawn, export: &mut Export) -> u64 {
                 ));
             }
         }
+
         credits.push(row(
             5,
             &[
@@ -216,6 +219,7 @@ fn artists(drawn: &mut Drawn, export: &mut Export) -> u64 {
             ],
         ));
     }
+
     export.core("artist", artists);
     export.core("artist_alias", aliases);
     export.core("artist_credit_name", credits);
@@ -244,12 +248,14 @@ fn groups(drawn: &mut Drawn, export: &mut Export, credits: u64) -> Vec<u64> {
                 (5, String::new()),
             ],
         ));
+
         if drawn.chance(10) {
             secondary.push(row(
                 3,
                 &[(0, id.to_string()), (1, drawn.within(1, 3).to_string())],
             ));
         }
+
         if drawn.chance(90) {
             first_released.push(row(
                 7,
@@ -262,6 +268,7 @@ fn groups(drawn: &mut Drawn, export: &mut Export, credits: u64) -> Vec<u64> {
             ));
         }
     }
+
     export.core("release_group", groups);
     export.core("release_group_secondary_type_join", secondary);
     export.derived("release_group_meta", first_released);
@@ -304,6 +311,7 @@ impl Pressed {
                     (4, length.clone()),
                 ],
             ));
+
             if drawn.chance(20) {
                 self.isrcs.push(row(
                     5,
@@ -379,11 +387,13 @@ impl Pressed {
                 event.extend(dated);
                 self.countries.push(row(5, &event));
             }
+
             8 => self
                 .unknown
                 .push(row(4, &[(0, id.to_string()), (1, dated[0].1.clone())])),
             _ => {}
         }
+
         if drawn.chance(80) {
             self.labels.push(row(
                 5,
@@ -394,6 +404,7 @@ impl Pressed {
                 ],
             ));
         }
+
         self.covers.push(row(
             5,
             &[
@@ -433,6 +444,7 @@ impl Pressed {
                     (7, count.to_string()),
                 ],
             ));
+
             for at in 1..=count {
                 self.tracked(drawn, medium, at, credit);
             }
@@ -457,6 +469,7 @@ fn releases(drawn: &mut Drawn, export: &mut Export, credited: &[u64]) -> u64 {
             credited[usize::try_from(group).unwrap_or(0)],
         );
     }
+
     pressed.tracks.sort_by_key(|track| {
         track
             .split('\t')
@@ -493,6 +506,7 @@ fn linked(drawn: &mut Drawn, export: &mut Export, recordings: u64) {
             if !drawn.chance(percent) {
                 continue;
             }
+
             for _ in 0..drawn.within(1, 3) {
                 let url = urls.len() + 1;
 
@@ -513,8 +527,10 @@ fn linked(drawn: &mut Drawn, export: &mut Export, recordings: u64) {
                 ));
             }
         }
+
         export.core(table, links);
     }
+
     export.core("url", urls);
 }
 
@@ -672,6 +688,7 @@ fn documents_of(copy: &Connection) -> u64 {
             Some((_, dictionary)) => {
                 zstd::bulk::Decompressor::with_dictionary(dictionary).expect("an unpacker")
             }
+
             None => zstd::bulk::Decompressor::new().expect("an unpacker"),
         };
 

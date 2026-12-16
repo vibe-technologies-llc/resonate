@@ -29,6 +29,7 @@ impl RootView {
         if keystroke.modifiers.control || keystroke.modifiers.platform || keystroke.modifiers.alt {
             return;
         }
+
         if self.editing(window, cx) {
             return;
         }
@@ -36,6 +37,7 @@ impl RootView {
         match keystroke.key.as_str() {
             "escape" => self.escaped(window, cx),
             _ if self.something_stands_over_the_pane(cx) => {}
+
             "backspace" => {
                 if !self.drop_typed(cx)
                     && !self.stands_where_a_jump_landed(cx)
@@ -46,6 +48,7 @@ impl RootView {
                         .update(cx, |search, cx| search.drop_last(cx));
                 }
             }
+
             _ => {
                 let Some(typed) = keystroke
                     .key_char
@@ -58,6 +61,7 @@ impl RootView {
                 self.type_where_typing_goes(typed, window, cx);
             }
         }
+
         cx.notify();
     }
 
@@ -84,6 +88,7 @@ impl RootView {
         let Some((shift, from)) = self.jumping(cx) else {
             return;
         };
+
         if let Some(names) = self.names_in_the_queue(cx) {
             self.jumped_to(shift, from, &names, cx);
         }
@@ -101,6 +106,7 @@ impl RootView {
                 search.append(typed, cx);
             });
         }
+
         self.typed_ahead.update(cx, |typed, _| typed.typed_now());
     }
 
@@ -284,6 +290,7 @@ impl RootView {
         if !self.typed_ahead.update(cx, |typed, _| typed.stop()) {
             return false;
         }
+
         cx.notify();
         true
     }

@@ -286,6 +286,7 @@ impl Revisions {
         while let Some(earlier) = metadata.pop() {
             held.push(Revision::taken(earlier));
         }
+
         held.extend(metadata.current().map(Revision::of));
         Self(held)
     }
@@ -380,6 +381,7 @@ pub(crate) fn read_cue_sheet(revisions: &Revisions, track: u32) -> Option<String
             if !tag.raw.key.as_str().eq_ignore_ascii_case(CUE_SHEET) {
                 continue;
             }
+
             if let RawValue::String(text) = &tag.raw.value {
                 newest = Some(text.to_string());
             }
@@ -396,6 +398,7 @@ pub(crate) fn itunes_gapless_note(revisions: &Revisions, track: u32) -> Option<S
             if !described_as(tag, ITUNES_GAPLESS_NOTE) {
                 continue;
             }
+
             if let RawValue::String(text) = &tag.raw.value {
                 newest = Some(text.to_string());
             }
@@ -496,6 +499,7 @@ pub(crate) fn read(
     };
 
     builder.absorb_info(&prescan.riff.info);
+
     for set in revisions.sets(track) {
         builder.absorb(&set);
     }
@@ -505,11 +509,13 @@ pub(crate) fn read(
     if segment_title_names_the_track {
         tags.title = tags.title.or_else(|| prescan.segment.title.clone());
     }
+
     if !tags.sound_check.names_a_gain()
         && let Some(checked) = prescan.boxes.sound_check.as_deref().and_then(sound_check)
     {
         tags.sound_check = checked;
     }
+
     tags.encoder_gain = prescan.encoder_gain;
     tags
 }
@@ -553,6 +559,7 @@ impl Id3DatePart {
         if Self::CLOCK.contains(&key) {
             return Some(Self::Clock);
         }
+
         if !Self::DAY_AND_MONTH.contains(&key) {
             return None;
         }
@@ -609,10 +616,12 @@ impl Listed {
 impl Builder {
     fn absorb_info(&mut self, info: &[InfoTag]) {
         self.listed_in_this_revision = 0;
+
         for entry in info {
             if let Some(std) = standard_info(entry.name.as_str(), &entry.value) {
                 self.absorb_one(&std);
             }
+
             if let Some(total) = info_total(entry.name.as_str(), &entry.value) {
                 self.absorb_one(&total);
             }
@@ -624,18 +633,22 @@ impl Builder {
         self.synced_in_this_revision = false;
 
         let naming = Naming::of(tags);
+
         for tag in tags {
             if let Some(explicit) = content_advisory(tag) {
                 self.tags.explicit = explicit;
             }
+
             match Id3DatePart::of(tag) {
                 Some(Id3DatePart::DayAndMonth(day)) => {
                     self.day_and_month = Some(day);
                     continue;
                 }
+
                 Some(Id3DatePart::Clock) => continue,
                 None => {}
             }
+
             if is_an_itunes_note(tag) {
                 if described_as(tag, ITUNES_SOUND_CHECK)
                     && let RawValue::String(text) = &tag.raw.value
@@ -643,11 +656,14 @@ impl Builder {
                 {
                     self.tags.sound_check = checked;
                 }
+
                 continue;
             }
+
             for std in id3_list(tag) {
                 self.absorb_one(&std);
             }
+
             if let Some(std) = naming
                 .standard(tag)
                 .or_else(|| musicbrainz_identifier(tag))
@@ -656,9 +672,11 @@ impl Builder {
             {
                 self.absorb_one(&std);
             }
+
             if let Some(total) = naming.total_beside(tag) {
                 self.absorb_one(&total);
             }
+
             if let Some(sheet) = synchronised_lyrics(tag, self.mpeg) {
                 if self.synced_in_this_revision {
                     tracing::debug!("a second timed-lyrics frame in one tag is passed over");
@@ -683,6 +701,7 @@ impl Builder {
                     ContentAdvisory::None => None,
                 };
             }
+
             T::TrackTitle(value) => given(&mut self.tags.title, value),
             T::Artist(value) => self.listed(Listed::Artist, value),
             T::Album(value) => given(&mut self.tags.album, value),
@@ -719,21 +738,27 @@ impl Builder {
             T::MusicBrainzTrackId(value) | T::MusicBrainzRecordingId(value) => {
                 given(&mut self.tags.musicbrainz_track_id, value);
             }
+
             T::MusicBrainzAlbumId(value) => {
                 given(&mut self.tags.musicbrainz_album_id, value);
             }
+
             T::MusicBrainzArtistId(value) => {
                 given(&mut self.tags.musicbrainz_artist_id, value);
             }
+
             T::MusicBrainzAlbumArtistId(value) => {
                 given(&mut self.tags.musicbrainz_album_artist_id, value);
             }
+
             T::MusicBrainzReleaseGroupId(value) => {
                 given(&mut self.tags.musicbrainz_release_group_id, value);
             }
+
             T::MusicBrainzReleaseTrackId(value) => {
                 given(&mut self.tags.musicbrainz_release_track_id, value);
             }
+
             T::IdentBarcode(value) => given(&mut self.tags.barcode, value),
             T::IdentCatalogNumber(value) => given(&mut self.tags.catalog_number, value),
             T::CompilationFlag(value) => self.tags.compilation = *value,
@@ -750,15 +775,19 @@ impl Builder {
             T::ReplayGainTrackGain(value) => {
                 parsed(&mut self.tags.replay_gain.track_gain, decibels(value));
             }
+
             T::ReplayGainAlbumGain(value) => {
                 parsed(&mut self.tags.replay_gain.album_gain, decibels(value));
             }
+
             T::ReplayGainTrackPeak(value) => {
                 parsed(&mut self.tags.replay_gain.track_peak, peak(value));
             }
+
             T::ReplayGainAlbumPeak(value) => {
                 parsed(&mut self.tags.replay_gain.album_peak, peak(value));
             }
+
             T::ReplayGainReferenceLoudness(value) => {
                 parsed(
                     &mut self.tags.replay_gain_reference,
@@ -801,6 +830,7 @@ impl Builder {
                     held.push_str(value);
                 }
             }
+
             _ => *slot = Some(value.to_owned()),
         }
     }
@@ -822,6 +852,7 @@ impl Builder {
             Some(day) if rank == DateRank::RecordingYear => day.in_the_year(&value),
             _ => value,
         });
+
         if let Some(sheet) = self.synced_lyrics {
             self.tags.lyrics = Some(sheet);
         }
@@ -1028,9 +1059,11 @@ fn as_vorbis_comment(std: &StandardTag, name: &str) -> StandardTag {
         StandardTag::AlbumArtist(value) if name.eq_ignore_ascii_case("ARTIST") => {
             StandardTag::Artist(value.clone())
         }
+
         StandardTag::Album(value) if name.eq_ignore_ascii_case("TITLE") => {
             StandardTag::TrackTitle(value.clone())
         }
+
         held => held.clone(),
     }
 }
@@ -1171,6 +1204,7 @@ fn leading_number(value: &str) -> Option<u64> {
 
 fn given(slot: &mut Option<String>, value: &str) {
     let value = value.trim();
+
     if !value.is_empty() {
         *slot = Some(value.to_owned());
     }

@@ -39,6 +39,7 @@ impl Gathered {
             self.low = self.low.min(sample);
             self.high = self.high.max(sample);
         }
+
         self.squares += f64::from(sample) * f64::from(sample);
         self.samples += 1;
     }
@@ -47,10 +48,12 @@ impl Gathered {
         if later.samples == 0 {
             return;
         }
+
         if self.samples == 0 {
             *self = *later;
             return;
         }
+
         self.low = self.low.min(later.low);
         self.high = self.high.max(later.high);
         self.squares += later.squares;
@@ -110,8 +113,10 @@ impl Enveloping {
             for (lane, sample) in self.unit.0.iter_mut().zip(frame) {
                 lane.note(*sample);
             }
+
             self.in_unit += 1;
             self.frames += 1;
+
             if self.in_unit == FRAMES_PER_UNIT {
                 self.columns.push(self.unit);
                 self.unit = Column::EMPTY;
@@ -192,6 +197,7 @@ fn merged(reaches: impl Iterator<Item = Reach>) -> Reach {
         squares += f64::from(reach.rms) * f64::from(reach.rms);
         count += 1;
     }
+
     if count == 0 {
         return Reach::default();
     }
@@ -247,6 +253,7 @@ mod tests {
         let envelope = enveloped(1, &interleaved);
 
         assert!(envelope.columns.len() <= ENVELOPE_COLUMNS);
+
         for wanted in [1, 7, 640, 5_000] {
             let condensed = envelope.condensed(0, wanted);
 

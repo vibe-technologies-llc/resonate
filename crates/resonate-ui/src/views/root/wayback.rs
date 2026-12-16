@@ -14,6 +14,7 @@ impl RootView {
             (Pane::Tracks, Selection::Album(id)) => {
                 library.album_of(id).map(|album| album.title.clone())
             }
+
             (Pane::Tracks, Selection::Artist(id)) => library
                 .artists()
                 .iter()
@@ -74,6 +75,7 @@ impl RootView {
     pub(crate) fn step_back(&mut self, cx: &mut Context<Self>) {
         match self.footsteps.read(cx).way_back_within(self.page_shown(cx)) {
             Some(at) => self.go_back_to(at, cx),
+
             None => {
                 let category = self.in_front(cx);
 
@@ -140,6 +142,7 @@ impl RootView {
             if held > 0 {
                 self.landing_on = None;
             }
+
             return;
         }
 

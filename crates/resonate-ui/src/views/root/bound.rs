@@ -70,6 +70,7 @@ impl RootView {
         if looped.is_none() || (end == LoopEnd::B && !closed) {
             return;
         }
+
         self.edit_the_loop(LoopEdit::Nudge(end, nudged), cx);
     }
 

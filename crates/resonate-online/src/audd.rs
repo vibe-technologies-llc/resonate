@@ -146,6 +146,7 @@ impl Recogniser for Audd {
         let (mut heard, artwork) = match heard_in(answer, &self.service) {
             Ok(Some(found)) => found,
             Ok(None) => return Ok(None),
+
             Err(status) => {
                 return Err(resonate_listen::Error::Refused {
                     service: self.service.clone(),
@@ -226,6 +227,7 @@ fn wave_of(clip: &Clip) -> Vec<u8> {
     wave.extend_from_slice(&SIXTEEN_BITS.to_le_bytes());
     wave.extend_from_slice(b"data");
     wave.extend_from_slice(&data.to_le_bytes());
+
     for sample in mono {
         let word = (sample * SIXTEEN_BIT_SCALE)
             .round()
@@ -247,6 +249,7 @@ fn form(boundary: &str, token: &str, wave: &[u8]) -> Vec<u8> {
             .as_bytes(),
         );
     }
+
     body.extend_from_slice(
         format!(
             "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.wav\"\r\nContent-Type: audio/wav\r\n\r\n"

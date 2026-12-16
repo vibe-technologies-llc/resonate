@@ -40,9 +40,11 @@ fn drained(stream: &TcpStream) -> Option<bool> {
         let mut header = String::new();
 
         reader.read_line(&mut header).ok()?;
+
         if header.trim_end().is_empty() {
             break;
         }
+
         if let Some((name, value)) = header.split_once(':')
             && name.eq_ignore_ascii_case("content-length")
         {

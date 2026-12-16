@@ -23,6 +23,7 @@ pub fn watch_the_meter(metering: Metering) -> Result<()> {
                     thread::park();
                 }
             }
+
             Err(error) => {
                 let _ = settled.send(Err(error));
             }

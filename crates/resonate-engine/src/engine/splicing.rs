@@ -84,6 +84,7 @@ impl Output {
         let channels = self.plan.stream.channel_count().get() as usize;
         let block = (self.widened.len() / channels).max(1);
         let mut done = 0;
+
         while done < frames {
             let run = (frames - done).min(block);
             let Some(room) = self.widened.get_mut(..run * channels) else {
@@ -94,6 +95,7 @@ impl Output {
             if let Some(entered) = self.widened.get(..widened) {
                 self.recall.enter(entered);
             }
+
             done += run;
         }
     }
@@ -116,6 +118,7 @@ impl Output {
         if !renders_in_place {
             return Ok(Splicing::Unspliceable);
         }
+
         if self.producer.is_splicing() {
             self.splice_owed = true;
             return Ok(Splicing::Owed);
@@ -211,6 +214,7 @@ impl Output {
             if let Some(kept) = made_now.get(passed_over * channels..made * channels) {
                 rendered.samples.extend_from_slice(kept);
             }
+
             made_from += made as u64;
         }
         rendered
@@ -241,6 +245,7 @@ impl Output {
             return;
         };
         let mut made_from = heard.start;
+
         for run in kept.chunks(block * channels) {
             let made = run.len() / channels;
             let Some(laying) = laid.get_mut(..run.len()) else {
@@ -257,6 +262,7 @@ impl Output {
                 let widened = self
                     .producer
                     .widen_what_was_written(blend.at + (made_from - blend.from), old);
+
                 for (offset, (new, old)) in laying
                     .get_mut(..widened * channels)
                     .unwrap_or_default()
@@ -265,6 +271,7 @@ impl Output {
                     .enumerate()
                 {
                     let weight = blend.weight_of_the_new(made_from + offset as u64);
+
                     for (new, old) in new.iter_mut().zip(old) {
                         *new = *old + (*new - *old) * weight;
                     }
@@ -280,6 +287,7 @@ impl Output {
                 tapping.rendered_at(self.producer.rendering());
                 tapping.record(&staged, 0, written);
             }
+
             made_from += made as u64;
         }
     }
@@ -331,6 +339,7 @@ mod tests {
 
         let (taken, ()) = splice_after_rendering(&producer, &recall, ahead, over, |first| {
             first_at = Some(first.at);
+
             for _ in 0..PULLED_WHILE_THE_BACK_RENDERS {
                 consumer.fill(&mut pulled);
             }

@@ -948,11 +948,13 @@ impl Catalog {
         if laid > MIGRATIONS.len() {
             return Err(Error::CatalogVersion { found: version });
         }
+
         for step in &MIGRATIONS[laid..] {
             transaction
                 .execute_batch(step)
                 .map_err(|source| Error::store(StoreOp::LayOut, source))?;
         }
+
         transaction
             .pragma_update(
                 None,
@@ -990,10 +992,12 @@ impl Catalog {
                     if table == "playlists" || table == "playlist_tracks" {
                         playlists_written.fetch_add(1, Ordering::AcqRel);
                     }
+
                     if TABLES_SYNC_READS.contains(&table)
                         || (table == "listens" && action != Action::SQLITE_UPDATE)
                     {
                         written.fetch_add(1, Ordering::AcqRel);
+
                         if let Some(notifier) = notified.lock().as_ref() {
                             notifier.notify();
                         }
@@ -1252,6 +1256,7 @@ impl Catalog {
             let mut query = connection
                 .prepare_cached(sql)
                 .map_err(|source| Error::store(StoreOp::Read, source))?;
+
             for key in held {
                 rows.push(
                     asked(&mut query, key)
@@ -1375,6 +1380,7 @@ impl Catalog {
             }
             .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         drop(insert_document);
         drop(insert_served);
         transaction
@@ -1865,6 +1871,7 @@ impl ExploreStore for Catalog {
         })();
         match read {
             Ok(cached) => cached,
+
             Err(error) => {
                 tracing::debug!(%error, "an explore cache entry could not be read");
                 None
@@ -1899,6 +1906,7 @@ impl ExploreStore for Catalog {
                          track, length_ms, suffix, cover, favourite, rating)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 )?;
+
                 for (position, song) in songs.iter().enumerate() {
                     let length_ms = song
                         .length
@@ -1923,6 +1931,7 @@ impl ExploreStore for Catalog {
             }
             transaction.commit()
         })();
+
         if let Err(error) = written {
             tracing::debug!(%error, "an explore cache entry could not be kept");
         }
@@ -1941,6 +1950,7 @@ impl ExploreStore for Catalog {
             )?;
             transaction.commit()
         })();
+
         if let Err(error) = pruned {
             tracing::debug!(%error, "stale explore cache entries could not be pruned");
         }
@@ -2158,9 +2168,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in [V1, LISTENS_NAME_THEIR_ORIGIN, LISTENS_NEVER_REUSE_AN_ID] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2263,6 +2275,7 @@ mod tests {
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2329,6 +2342,7 @@ mod tests {
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2413,6 +2427,7 @@ mod tests {
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2478,9 +2493,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(DOCUMENTS_THAT_WILL_NOT_DECODE_ARE_REMEMBERED)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2546,9 +2563,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ANSWERS_TRAVEL)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
@@ -2623,9 +2642,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ZONES_KEEP_THEIR_VOLUME)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO zones (id, name, route) VALUES (2, 'Kitchen', 'v1:usb:dac')",
@@ -2671,9 +2692,11 @@ mod tests {
             )
             .expect("the fold");
         refolding_on(&connection).expect("the refold");
+
         for step in &MIGRATIONS[..laid_before(ZONES_KEEP_WHETHER_THEY_SING_ALONG)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch("INSERT INTO zones (id, name, route) VALUES (2, 'Kitchen', '')")
             .expect("a zone of before");
@@ -2718,9 +2741,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(A_PLAYLIST_MAY_BE_SHARED_WITH_OTHER_PEOPLE)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO playlists (name, folded, created) VALUES ('Old', 'old', 5)",
@@ -2770,9 +2795,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ARTISTS_KEEP_THEIR_DISCOGRAPHY)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec)
@@ -2828,9 +2855,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(UNHELD_RELEASES_KEEP_THEIR_SLEEVE)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO artist_releases (artist, release_group, title, kind, released)
@@ -2882,9 +2911,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(A_YEAR_OVER_IS_KEPT_AS_IT_WAS_HEARD)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO listens (began, heard_ms) VALUES (1000, 2000)",
@@ -2935,9 +2966,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(A_SONG_PLAYS_THE_VERSION_CHOSEN_FOR_IT)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         for (id, uri) in [(1, "content://song/1"), (2, "content://song/2")] {
             connection
                 .execute(
@@ -2947,6 +2980,7 @@ mod tests {
                 )
                 .expect("a song of before");
         }
+
         connection
             .pragma_update(
                 None,
@@ -3012,9 +3046,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(LYRICS_KEEP_HOW_FAR_AHEAD_THEY_RUN)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         for (id, uri) in [(1, "content://song/1"), (2, "content://song/2")] {
             connection
                 .execute(
@@ -3030,6 +3066,7 @@ mod tests {
                 )
                 .expect("its words");
         }
+
         connection
             .pragma_update(
                 None,
@@ -3093,9 +3130,11 @@ mod tests {
             )
             .expect("the fold");
         refolding_on(&connection).expect("the refolding function");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO explore_artists (id, catalog, scheme, artist_key, day)
@@ -3158,9 +3197,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(RENDERERS_KEEP_WHAT_THEY_PLAYED)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec)
@@ -3212,9 +3253,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(LISTENS_ARE_READ_BY_WHEN_THEY_BEGAN)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO listens (began, heard_ms) VALUES (1000, 2000)",
@@ -3269,9 +3312,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(DOCUMENTS_ARE_FOUND_BY_THEIR_ISRC)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, isrc)
@@ -3324,9 +3369,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for step in &MIGRATIONS[..laid_before(ALBUMS_KEEP_THE_SONGS_OF_THEIR_RELEASE)] {
             connection.execute_batch(step).expect("an earlier version");
         }
+
         connection
             .execute(
                 "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec)
@@ -3521,9 +3568,11 @@ mod tests {
                 |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
             )
             .expect("the fold");
+
         for laid in &MIGRATIONS[..step] {
             connection.execute_batch(laid).expect("an earlier version");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec)

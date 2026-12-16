@@ -54,6 +54,7 @@ fn lines(
             .said(),
         );
     }
+
     lines.push(
         words::main::ExplainSink {
             description: &sink.description,
@@ -68,6 +69,7 @@ fn lines(
         }
         .said(),
     );
+
     if let Some(framing) = sink.words_for(plan.stream.format)
         && framing != Words::Whole
     {
@@ -79,9 +81,11 @@ fn lines(
             .said(),
         );
     }
+
     if let Some(remixing) = plan.remix {
         lines.push(remixed(remixing));
     }
+
     if let Some((from, to)) = plan.resample {
         lines.push(
             words::main::ExplainResample {
@@ -93,6 +97,7 @@ fn lines(
             .said(),
         );
     }
+
     if let Some(profile) = plan.equalisation.as_ref() {
         lines.push(format!(
             "{}{}",
@@ -107,6 +112,7 @@ fn lines(
     } else if config.equaliser.enabled {
         lines.push(words::main::explain_eq_unbound().to_owned());
     }
+
     if let Some(impulse) = plan.convolution.as_ref() {
         lines.push(
             words::main::ExplainRoom {
@@ -117,6 +123,7 @@ fn lines(
             .said(),
         );
     }
+
     if let Some(restoring) = plan.restoration {
         let wall = restoring.wall.map_or_else(
             || words::main::found_as_it_plays().to_owned(),
@@ -134,17 +141,21 @@ fn lines(
             .said(),
         );
     }
+
     if plan.sing_along {
         lines.push(words::main::explain_sing_along(format!(
             "{CROSSOVER_HZ:.0}"
         )));
     }
+
     if let Some(crossfeed) = plan.crossfeed {
         lines.push(words::main::explain_crossfeed(crossfeed.as_str()));
     }
+
     if plan.true_peak {
         lines.push(words::main::explain_guard().to_owned());
     }
+
     if let Some(depth) = plan.dither_to {
         lines.push(
             words::main::ExplainDither {
@@ -154,6 +165,7 @@ fn lines(
             .said(),
         );
     }
+
     if let Packing::DopMarked(_) = packing {
         lines.push(words::main::explain_dop(dop_reading(
             plan, sink, config, source,
@@ -227,9 +239,11 @@ fn dop_reading(
     if matches!(plan.packing, Packing::DopMarked(_)) {
         return words::main::dop_packed();
     }
+
     if !config.dop {
         return words::main::dop_off();
     }
+
     if !sink.supports(source) {
         return words::main::dop_inexact();
     }

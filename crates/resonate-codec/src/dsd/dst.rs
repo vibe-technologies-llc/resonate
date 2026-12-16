@@ -143,21 +143,25 @@ fn read_map(
 ) -> Result<(), Unpacking> {
     table.elements = 1;
     *map = [0; MOST_CHANNELS];
+
     if bits.bit() == 1 {
         return Ok(());
     }
+
     for slot in map.iter_mut().take(channels).skip(1) {
         let width = u32::BITS - (table.elements as u32).leading_zeros();
         let element = bits.bits(width) as usize;
 
         if element == table.elements {
             table.elements += 1;
+
             if table.elements >= MOST_ELEMENTS {
                 return Err(Unpacking::TooManyElements);
             }
         } else if element > table.elements {
             return Err(Unpacking::MapOutOfRange);
         }
+
         *slot = element;
     }
     Ok(())
@@ -219,12 +223,14 @@ fn read_table(
             } else {
                 value = value.wrapping_add(predicted.wrapping_neg().wrapping_add(3) / 8);
             }
+
             if !coefficients.signed
                 && (value < coefficients.offset
                     || value >= coefficients.offset + (1 << coefficients.width))
             {
                 return Err(Unpacking::ProbabilityOutOfRange);
             }
+
             held[at] = value;
         }
     }
@@ -256,6 +262,7 @@ impl Coder {
             self.range = below;
             self.code = self.code.wrapping_sub(above);
         }
+
         if self.range < CODER_HALF {
             let shift = CODER_PRECISION_BITS - 1 - self.range.checked_ilog2().unwrap_or(0);
 
@@ -307,6 +314,7 @@ impl Unpacker {
 
         if bits.bit() == 0 {
             bits.bit();
+
             if bits.bits(PLAIN_FRAME_PADDING_BITS) != 0 {
                 return Err(Unpacking::PaddingNotZero);
             }
@@ -401,8 +409,10 @@ impl Unpacker {
         for element in 0..self.filters.elements {
             let length = self.filters.length[element];
             let coefficients = &self.filters.coefficients[element];
+
             for (byte, lookup) in self.lookups[element].iter_mut().enumerate() {
                 let taps = length.saturating_sub(byte * 8).min(8);
+
                 for (pattern, held) in lookup.iter_mut().enumerate() {
                     let sum = (0..taps).fold(0_i64, |sum, bit| {
                         let sign = if (pattern >> bit) & 1 == 1 { 1 } else { -1 };
@@ -483,6 +493,7 @@ impl Unpacked {
                 self.frames.push(found);
                 true
             }
+
             None => false,
         }
     }
@@ -508,6 +519,7 @@ impl Unpacked {
         if packed.bytes > self.unpacker.longest_packed_frame() {
             return Ok(Some(Unpacking::Oversized));
         }
+
         self.source.seek(SeekFrom::Start(packed.at))?;
         self.packed.clear();
         (&mut self.source)
@@ -526,6 +538,7 @@ impl Unpacked {
         };
 
         self.held_frame = None;
+
         if let Some(refusal) = self.unpack(packed)? {
             tracing::debug!(
                 ?refusal,
@@ -534,6 +547,7 @@ impl Unpacked {
             );
             self.held.fill(DSD_SILENCE);
         }
+
         self.held_frame = Some(frame);
         Ok(true)
     }
@@ -635,8 +649,10 @@ mod tests {
             for _ in 0..magnitude >> parameter {
                 self.bits.push(0);
             }
+
             self.bits.push(1);
             self.put(magnitude & ((1 << parameter) - 1), parameter);
+
             if magnitude != 0 {
                 self.bits.push(u8::from(value < 0));
             }
@@ -679,11 +695,13 @@ mod tests {
             } else {
                 self.low += above;
                 self.range = below;
+
                 if self.low > CODER_RANGE {
                     self.low -= CODER_RANGE + 1;
                     self.carry();
                 }
             }
+
             while self.range < CODER_HALF {
                 self.out.bits.push(((self.low >> 11) & 1) as u8);
                 self.low = (self.low << 1) & CODER_RANGE;
@@ -713,6 +731,7 @@ mod tests {
 
         for (byte, table) in lookup.iter_mut().enumerate() {
             let taps = FILTER.len().saturating_sub(byte * 8).min(8);
+
             for (pattern, held) in table.iter_mut().enumerate() {
                 *held = (0..taps)
                     .map(|bit| {
@@ -732,14 +751,18 @@ mod tests {
         head.put(0b111, 3);
         head.put(1, 1);
         head.put(1, 1);
+
         for _ in 0..channels {
             head.put(0, 1);
         }
+
         head.put(FILTER.len() as u32 - 1, FILTER_LENGTH_BITS);
         head.put(0, 1);
+
         for coefficient in FILTER {
             head.signed(coefficient, FILTER_COEFFICIENT_BITS);
         }
+
         head.put(ODDS.len() as u32 - 1, PROBABILITY_LENGTH_BITS);
         head.put(1, 1);
         head.put(0, PREDICTION_METHOD_BITS);
@@ -748,6 +771,7 @@ mod tests {
         let parameter = 3;
 
         head.put(parameter, RICE_PARAMETER_BITS);
+
         for at in 1..ODDS.len() {
             let predicted = -8 * ODDS[at - 1];
             let sent = if predicted >= 0 {
@@ -758,6 +782,7 @@ mod tests {
 
             head.rice(sent, parameter);
         }
+
         head.put(0, 1);
 
         let lookup = lookups();
@@ -809,6 +834,7 @@ mod tests {
                 let high = error[channel] > 0.0;
 
                 error[channel] -= if high { 1.0 } else { -1.0 };
+
                 if high {
                     bytes[(sample >> 3) * channels + channel] |= 1 << (7 - (sample & 7));
                 }
@@ -863,6 +889,7 @@ mod tests {
 
         held.extend_from_slice(&(body.len() as u64).to_be_bytes());
         held.extend_from_slice(body);
+
         if body.len() % 2 == 1 {
             held.push(0);
         }
@@ -879,6 +906,7 @@ mod tests {
         for lane in 0..channels {
             named.extend_from_slice(format!("C{lane:03}").as_bytes());
         }
+
         prop.extend(chunk(b"CHNL", &named));
 
         let mut kind = compression.to_vec();
@@ -926,6 +954,7 @@ mod tests {
 
         info.extend_from_slice(&(FRAMES_A_SECOND as u16).to_be_bytes());
         dst.extend(chunk(b"FRTE", &info));
+
         for (at, frame) in dsd.chunks(frame_bytes).enumerate() {
             if at == 1 {
                 let mut plain = vec![0_u8];
@@ -935,6 +964,7 @@ mod tests {
             } else {
                 dst.extend(chunk(b"DSTF", &packed(frame, 2)));
             }
+
             dst.extend(chunk(b"DSTC", &[0; 4]));
         }
 
@@ -986,6 +1016,7 @@ mod tests {
 
         info.extend_from_slice(&(FRAMES_A_SECOND as u16).to_be_bytes());
         body.extend(chunk(b"FRTE", &info));
+
         for frame in dsd.chunks(FRAME_BYTES) {
             body.extend(chunk(b"DSTF", &packed(frame, CHANNELS)));
             body.extend(chunk(b"DSTC", &[0; 4]));

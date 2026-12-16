@@ -158,9 +158,11 @@ impl Scrobbler for ListenBrainz {
         match answered {
             Ok(Some(validated)) => Ok(held_by(validated)),
             Ok(None) => Ok(TokenHeld::Unknown),
+
             Err(crate::Error::Refused { status, .. }) if TOKEN_UNKNOWN.contains(&status) => {
                 Ok(TokenHeld::Unknown)
             }
+
             Err(error) => Err(error.into()),
         }
     }
@@ -248,24 +250,31 @@ fn metadata(told: &Billed) -> Value {
         "submission_client_version".to_owned(),
         Value::from(env!("CARGO_PKG_VERSION")),
     );
+
     if let Some(recording) = &told.recording {
         additional.insert("recording_mbid".to_owned(), Value::from(recording.as_str()));
     }
+
     if let Some(release) = &told.release {
         additional.insert("release_mbid".to_owned(), Value::from(release.as_str()));
     }
+
     if let Some(group) = &told.release_group {
         additional.insert("release_group_mbid".to_owned(), Value::from(group.as_str()));
     }
+
     if let Some(isrc) = &told.isrc {
         additional.insert("isrc".to_owned(), Value::from(isrc.as_str()));
     }
+
     if let Some(artist) = &told.artist_mbid {
         additional.insert("artist_mbids".to_owned(), json!([artist.as_str()]));
     }
+
     if let Some(number) = told.number {
         additional.insert("tracknumber".to_owned(), Value::from(number));
     }
+
     if let Some(length) = told.length.filter(|length| !length.is_zero()) {
         additional.insert("duration_ms".to_owned(), Value::from(milliseconds(length)));
     }
@@ -274,9 +283,11 @@ fn metadata(told: &Billed) -> Value {
 
     metadata.insert("artist_name".to_owned(), Value::from(told.artist.as_str()));
     metadata.insert("track_name".to_owned(), Value::from(told.title.as_str()));
+
     if let Some(album) = &told.album {
         metadata.insert("release_name".to_owned(), Value::from(album.as_str()));
     }
+
     metadata.insert("additional_info".to_owned(), Value::Object(additional));
     Value::Object(metadata)
 }

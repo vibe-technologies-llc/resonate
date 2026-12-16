@@ -174,6 +174,7 @@ impl MobilePlayer {
     pub fn confirm_identical_copy(&self, kept: String, copy: String) -> bool {
         match self.services.files.copy_verdict(&kept, &copy) {
             CopyVerdict::Identical => true,
+
             verdict => {
                 tracing::info!(
                     ?verdict,
@@ -236,6 +237,7 @@ impl MobilePlayer {
                 0 => self.measured(&track.uri),
                 stamped => Some(stamped),
             };
+
             if let Some(size) = size {
                 by_size.entry(size).or_default().push(track);
             }
@@ -286,6 +288,7 @@ impl MobilePlayer {
 
     pub(crate) fn forget_analyses<'a>(&self, ids: impl Iterator<Item = &'a u64>) {
         let mut analyses = self.services.analyses.lock();
+
         for id in ids {
             analyses.remove(id);
         }
@@ -312,6 +315,7 @@ impl MobilePlayer {
         let mut stream = self.opened(uri)?;
         match crc_of(&mut stream) {
             Ok(crc) => Some(crc),
+
             Err(error) => {
                 tracing::debug!(%error, uri, "a song could not be read to compare");
                 None
@@ -323,6 +327,7 @@ impl MobilePlayer {
         let at = location(uri).ok()?;
         match self.sources.open(&at) {
             Ok(media) => Some(media.stream),
+
             Err(error) => {
                 tracing::debug!(%error, uri, "a song could not be opened to compare");
                 None
@@ -388,10 +393,12 @@ impl Catalog {
 
             deletion_noted(&transaction, *id as i64, now, reach).map_err(write_error)?;
             forgotten += forgotten_in(&transaction, &referring, *id as i64).map_err(write_error)?;
+
             if let Some(picture) = picture {
                 unreferenced_picture_dropped(&transaction, picture).map_err(write_error)?;
             }
         }
+
         transaction.commit().map_err(write_error)?;
         Ok(forgotten)
     }
@@ -423,10 +430,12 @@ impl Catalog {
 
             handed_over(&transaction, &referring, *copy as i64, kept as i64)
                 .map_err(write_error)?;
+
             if let Some(picture) = picture {
                 unreferenced_picture_dropped(&transaction, picture).map_err(write_error)?;
             }
         }
+
         transaction.commit().map_err(write_error)?;
         Ok(copies.len())
     }
@@ -464,6 +473,7 @@ fn deletion_noted(
         if reach == Reach::EveryDevice {
             to_be_told(transaction, &recording, now)?;
         }
+
         for key in [recording.key(), recording.named_key()] {
             transaction.execute(
                 "INSERT OR REPLACE INTO songs_deleted (recording, deleted) VALUES (?1, ?2)",
@@ -471,6 +481,7 @@ fn deletion_noted(
             )?;
         }
     }
+
     transaction.execute(
         "INSERT OR REPLACE INTO songs_deleted (recording, deleted)
          SELECT recording, ?2 FROM songs_received WHERE track = ?1",
@@ -522,6 +533,7 @@ fn forgotten_in(
         "UPDATE playlists SET revision = revision + 1 WHERE id IN (SELECT playlist FROM playlist_rows WHERE track = ?1)",
         [id],
     )?;
+
     for (table, column) in referring {
         transaction.execute(
             &format!("DELETE FROM \"{table}\" WHERE \"{column}\" = ?1"),

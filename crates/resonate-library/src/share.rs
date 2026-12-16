@@ -94,14 +94,17 @@ impl Shared {
         if self.goes_through_song_link() {
             return self;
         }
+
         match reference.streamed_at(&self.asked()) {
             Ok(Some(found)) if resolved_by_song_link(&found).is_some() => {
                 self.links.insert(0, found);
             }
+
             Ok(_) => tracing::debug!(
                 title = self.title,
                 "no service song.link opens holds the shared track"
             ),
+
             Err(error) => {
                 tracing::warn!(%error, "the service a share would open could not be asked");
             }
@@ -165,9 +168,11 @@ impl ShortService {
             "deezer.com" => Some(Self::Deezer),
             "tidal.com" | "listen.tidal.com" => Some(Self::Tidal),
             "music.apple.com" | "itunes.apple.com" => Some(Self::AppleMusic),
+
             "youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtu.be" => {
                 Some(Self::Youtube)
             }
+
             _ => None,
         }
     }
@@ -201,6 +206,7 @@ impl<'a> ShortForm<'a> {
                 .find_map(|pair| Some((Page::of(pair[0])?, pair[1])))?,
             ShortService::AppleMusic => match asked_for(query, "i") {
                 Some(track) => (Page::Song, track),
+
                 None => {
                     let page = segments.iter().find_map(|segment| Page::of(segment))?;
                     let last = segments.last()?;
@@ -208,6 +214,7 @@ impl<'a> ShortForm<'a> {
                 }
             },
             ShortService::Youtube if host == "youtu.be" => (Page::Song, *segments.first()?),
+
             ShortService::Youtube => {
                 (segments.first() == Some(&"watch")).then_some(())?;
                 (Page::Song, asked_for(query, "v")?)
@@ -240,6 +247,7 @@ pub(crate) fn escaped_for_a_path(url: &str) -> String {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
                 escaped.push(char::from(byte));
             }
+
             other => {
                 escaped.push('%');
                 escaped.push(char::from(HEX[(other >> 4) as usize]));

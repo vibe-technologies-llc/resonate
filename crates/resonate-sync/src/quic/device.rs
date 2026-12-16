@@ -60,7 +60,9 @@ pub fn trusted_roots(extra: Option<&Path>) -> Result<RootCertStore> {
     for error in &system.errors {
         tracing::debug!(%error, "a certificate in the system's store could not be read");
     }
+
     roots.add_parsable_certificates(system.certs);
+
     if let Some(path) = extra {
         add_pem_file(&mut roots, path)?;
     }
@@ -301,12 +303,14 @@ impl FrameReader {
             match self.stream.read_chunk(CHUNK_READ_AT_MOST, true).await {
                 Ok(Some(chunk)) => self.buffered.extend_from_slice(&chunk.bytes),
                 Ok(None) if self.buffered.is_empty() => return Ok(None),
+
                 Ok(None) => {
                     return Err(Error::stream(
                         StreamOp::Read,
                         std::io::Error::from(std::io::ErrorKind::UnexpectedEof),
                     ));
                 }
+
                 Err(source) => return Err(Error::stream(StreamOp::Read, source)),
             }
         }

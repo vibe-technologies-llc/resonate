@@ -286,7 +286,9 @@ impl RootView {
                             .update(cx, |library, cx| library.renamed(track, cx));
                         Notice::Done(words::analysis::renamed(billed(&heard)))
                     }
+
                     Ok(None) => Notice::Trouble(words::analysis::nothing_to_take().to_owned()),
+
                     Err(error) => {
                         tracing::warn!(%error, "the name the audio was heard as was not taken");
                         toast::could_not(words::analysis::rename_the_track(), &error)
@@ -615,6 +617,7 @@ fn spectrogram_card(
     if let Some(image) = painted {
         plot = plot.child(img(image).size_full().object_fit(ObjectFit::Fill));
     }
+
     plot = plot
         .children(marks.into_iter().map(|mark| {
             axis_label(mark.label)
@@ -634,6 +637,7 @@ fn spectrogram_card(
                 .w(px(PLAYHEAD_WIDTH))
                 .bg(theme::tinted(theme::text(), 0xa0)),
         );
+
     if let Some(share) = cutoff {
         plot = plot.child(
             div()
@@ -1034,14 +1038,18 @@ fn heard_card(hearing: &Hearing, recognises: bool) -> Div {
         Hearing::Unasked | Hearing::Asking if recognises => {
             panel.child(said(words::analysis::asking()))
         }
+
         Hearing::Unasked | Hearing::Asking | Hearing::Unserved => {
             panel.child(said(words::analysis::no_service()))
         }
+
         Hearing::Unprinted => panel.child(said(words::analysis::no_print())),
         Hearing::Refused => panel.child(said(words::analysis::refused())),
+
         Hearing::Heard { matches, .. } if matches.is_empty() => {
             panel.child(said(words::analysis::unheard()))
         }
+
         Hearing::Heard { matches, agreement } => panel
             .children(agreement.map(|agreement| agreed(agreement, matches.first())))
             .children(matches.iter().take(HEARD_SHOWN).map(heard_row)),

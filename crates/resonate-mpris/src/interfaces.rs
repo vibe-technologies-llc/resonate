@@ -128,6 +128,7 @@ impl Shared {
         if let Err(error) = landing.wait_for(SETTLE) {
             tracing::debug!(%error, ?kind, "the engine has not applied a command from the bus yet");
         }
+
         self.nudge.nudge();
         Ok(())
     }
@@ -483,12 +484,14 @@ impl OwnInterface {
 
                     items.push(QueueItem { id, location, span });
                 }
+
                 Err(error) => {
                     tracing::warn!(%uri, %error, "a row asked to be queued was left out");
                     refused = Some(error);
                 }
             }
         }
+
         if items.is_empty() {
             return match refused {
                 Some(error) if !invited => Err(error),
@@ -507,6 +510,7 @@ impl OwnInterface {
         for (name, value) in &settings {
             let refused = || fdo::Error::InvalidArgs(format!("{name} cannot be set to {value}"));
             let setting = Tunable::named(name).ok_or_else(refused)?;
+
             if self.shared.host.tune(setting, value) == Tuned::Refused {
                 return Err(refused());
             }

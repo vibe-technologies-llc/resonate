@@ -79,6 +79,7 @@ fn allocations_of(stage: &Stage) -> u64 {
     for _ in 0..SWEEPS_WARMED_UP {
         sweep(processor.as_mut(), &mut buffers);
     }
+
     processor.reset();
     processor.flush(&mut buffers.tail);
     sweep(processor.as_mut(), &mut buffers);

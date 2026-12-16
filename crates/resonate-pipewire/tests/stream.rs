@@ -35,6 +35,7 @@ impl AudioSource for Silence {
         if !dst.len().is_multiple_of(self.bytes_per_frame) {
             self.pulled.ragged.store(true, Ordering::Relaxed);
         }
+
         dst.fill(0);
 
         self.pulled.calls.fetch_add(1, Ordering::Relaxed);
@@ -48,6 +49,7 @@ impl AudioSource for Silence {
 fn daemon() -> Option<(PipeWire, SinkInfo)> {
     let pipewire = match PipeWire::start("resonate-tests") {
         Ok(pipewire) => pipewire,
+
         Err(error) => {
             passed_over!("no PipeWire daemon to talk to ({error})");
             return None;
@@ -56,14 +58,17 @@ fn daemon() -> Option<(PipeWire, SinkInfo)> {
 
     match pipewire.default_sink(DISCOVERY) {
         Ok(Some(sink)) => Some((pipewire, sink)),
+
         Err(Error::Disconnected) => {
             passed_over!("no PipeWire daemon to talk to");
             None
         }
+
         Ok(None) | Err(Error::NoSink) => {
             passed_over!("the daemon advertises no sink");
             None
         }
+
         Err(error) => panic!("the daemon would not enumerate its sinks: {error}"),
     }
 }
@@ -171,6 +176,7 @@ fn deactivating_a_stream_stops_the_graph_pulling_its_source() {
     while pulled.calls.load(Ordering::Relaxed) == 0 && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(10));
     }
+
     stream.set_active(false).expect("the stream deactivates");
     thread::sleep(Duration::from_millis(200));
 
@@ -216,6 +222,7 @@ fn a_stream_asked_to_drain_reports_when_the_graph_has_played_it_out() {
     while pulled.calls.load(Ordering::Relaxed) == 0 && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(10));
     }
+
     stream.drain().expect("the daemon takes a drain request");
 
     let mut drained = false;

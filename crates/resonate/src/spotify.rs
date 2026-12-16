@@ -53,6 +53,7 @@ mod tests {
         };
 
         assert!(matches!(sign_in(&offline, &nowhere), Err(Error::OnlineOff)));
+
         for blank in [None, Some("  ".to_owned())] {
             let unregistered = Config {
                 spotify_client_id: blank,

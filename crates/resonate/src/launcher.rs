@@ -33,10 +33,12 @@ impl Icons {
                 let started = thread::Builder::new()
                     .name("resonate-icon".to_owned())
                     .spawn(move || follow(&asked, &theme));
+
                 if let Err(error) = started {
                     tracing::warn!(%error, "the application's icon will not follow the accent");
                 }
             }
+
             Err(error) => {
                 tracing::debug!(%error, "the application's icon will not follow the accent");
             }
@@ -59,6 +61,7 @@ fn follow(asked: &Receiver<AppIcon>, theme: &Path) {
         while let Ok(newer) = asked.recv_timeout(SETTLES_AFTER) {
             icon = newer;
         }
+
         shown(&icon, theme);
     }
 }
@@ -67,12 +70,14 @@ fn shown(icon: &AppIcon, theme: &Path) {
     match placed(icon, theme) {
         Ok(Placing::Moved) => flushed(theme),
         Ok(Placing::Standing) => {}
+
         Ok(Placing::NotOurs) => {
             tracing::debug!(
                 theme = %theme.display(),
                 "an icon this build did not draw stands under its name, so it is left alone"
             );
         }
+
         Err(error) => tracing::warn!(%error, "the application's icon did not follow the accent"),
     }
 }
@@ -112,6 +117,7 @@ fn placed(icon: &AppIcon, theme: &Path) -> Result<Placing> {
     let held = match fs::read(&path) {
         Ok(held) => Some(held),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+
         Err(source) => {
             return Err(Error::Icon {
                 op: IconOp::Read,
@@ -131,6 +137,7 @@ fn placed(icon: &AppIcon, theme: &Path) -> Result<Placing> {
     if held.as_deref() == Some(wanted.as_bytes()) {
         return Ok(Placing::Standing);
     }
+
     written(&path, wanted)?;
     Ok(Placing::Moved)
 }
@@ -184,6 +191,7 @@ fn flushed(theme: &Path) {
         Ok(status) if !status.success() => {
             tracing::debug!(%status, "the desktop's service cache was not rebuilt");
         }
+
         Ok(_) => {}
         Err(error) => tracing::debug!(%error, "the desktop's service cache was not rebuilt"),
     }

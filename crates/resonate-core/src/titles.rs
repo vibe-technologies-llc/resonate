@@ -116,6 +116,7 @@ pub fn rating_in_the_title(title: &str) -> Rating {
         if rating != Rating::Unmarked {
             return rating;
         }
+
         kept = before;
     }
 }
@@ -186,6 +187,7 @@ fn without_a_bracket_that<'a>(
         }
 
         let kept = inside[..opened].trim_end();
+
         if !kept.is_empty() {
             return Some(kept);
         }
@@ -230,6 +232,7 @@ pub fn bare(title: &str) -> &str {
         if shorter.len() == kept.len() {
             return kept;
         }
+
         kept = shorter;
     }
 }

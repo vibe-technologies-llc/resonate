@@ -152,6 +152,7 @@ fn steps_taken_before_the_engine_answers_each_add_to_the_level_aimed_at(cx: &mut
 
     acted(&mut driven, |root, cx| {
         root.set_volume(0.5, cx);
+
         for _ in 0..3 {
             root.volume_by(VOLUME_STEP, cx);
         }

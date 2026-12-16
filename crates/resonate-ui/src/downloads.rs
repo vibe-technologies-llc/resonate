@@ -65,11 +65,13 @@ impl Fetching {
                 attempt: tries.saturating_add(1),
             },
             Self::Queued if polling.unheard => Self::Unreached { attempt: 1 },
+
             Self::Retrying { tries, at } if polling.unheard && at <= polling.now => {
                 Self::Unreached {
                     attempt: tries.saturating_add(1),
                 }
             }
+
             held => held,
         }
     }
@@ -84,6 +86,7 @@ impl Fetching {
             Self::Queued => SharedString::new_static(words::downloads::waiting_its_turn()),
             Self::Downloading { .. } => SharedString::new_static(words::downloads::searching()),
             Self::Unreached { .. } => SharedString::new_static(words::downloads::unreached()),
+
             Self::Retrying { at, .. } if at > now => {
                 let minute = calendar.minute_of_the_day(at);
                 SharedString::from(words::downloads::next_try(format!(
@@ -92,6 +95,7 @@ impl Fetching {
                     minute % 60
                 )))
             }
+
             Self::Retrying { .. } => SharedString::from(words::downloads::trying_again()),
             Self::Downloaded => SharedString::new_static(words::downloads::downloaded()),
             Self::GaveUp => SharedString::new_static(words::downloads::gave_up()),
@@ -119,12 +123,15 @@ pub(crate) fn saying_while(fetching: Fetching, fetched: Option<&Fetched>) -> Sha
         (Fetching::Downloading { .. }, Some(fetched)) if fetched.is_arriving() => {
             SharedString::new_static(words::downloads::downloading())
         }
+
         (Fetching::Downloading { .. }, Some(fetched)) if fetched.opening => {
             SharedString::new_static(words::downloads::starting())
         }
+
         (Fetching::Downloading { .. }, Some(fetched)) => {
             SharedString::from(words::downloads::searching_at(fetched.provider.to_string()))
         }
+
         (fetching, _) => fetching.saying(),
     }
 }
@@ -368,9 +375,11 @@ impl Downloads {
             else {
                 continue;
             };
+
             if fetching != download.fetching {
                 download.fetching = fetching;
                 moved = true;
+
                 if fetching == Fetching::Downloaded {
                     self.landings += 1;
                     download.stay = Stay::Landed(Landing(self.landings));
@@ -465,6 +474,7 @@ impl Downloads {
             if self.of(&each.found.recording).is_some() || !each.fetching.is_underway() {
                 continue;
             }
+
             self.held.push(Download {
                 found: each.found,
                 want: Some(each.want),
@@ -491,6 +501,7 @@ impl Downloads {
         if self.is_awaited(recording) {
             self.awaited = None;
         }
+
         self.held
             .retain(|download| &download.found.recording != recording);
     }
@@ -750,6 +761,7 @@ mod tests {
         for downloads in [&mut quick, &mut slow, &mut unscanned] {
             downloads.play_once_landed(found(SLOW_WATER).recording, ZoneId::FIRST, pressed);
         }
+
         quick.followed(&landed);
         slow.followed(&landed);
         unscanned.followed(&offered);

@@ -53,6 +53,7 @@ impl LibraryModel {
                 .background_executor()
                 .spawn(async move { library.kept_explored_locations() })
                 .await;
+
             if let Ok(locations) = read {
                 let _ = this.update(cx, |this, cx| {
                     if this.keeps.explored_queued != locations {
@@ -80,6 +81,7 @@ impl LibraryModel {
                     let title = song.song.title.clone();
                     Ok(match library.keep_explored(song)? {
                         KeptSong::Queued => (true, words::suggestions::queued_for_download(title)),
+
                         KeptSong::AlreadyHeld(_) => {
                             (false, words::models::already_held().to_owned())
                         }
@@ -91,10 +93,12 @@ impl LibraryModel {
                     if !queued {
                         this.keeps.explored_queued.remove(&location);
                     }
+
                     toast::tell(Notice::Done(said), cx);
                     this.keep_what_is_queued(cx);
                     cx.notify();
                 }
+
                 Err(error) => {
                     this.keeps.explored_queued.remove(&location);
                     this.tell_of_a_keep_refused(&error, cx);
@@ -108,9 +112,11 @@ impl LibraryModel {
         if songs.is_empty() {
             return;
         }
+
         for song in &songs {
             self.keeps.explored_queued.insert(song.location.clone());
         }
+
         cx.notify();
         self.library.deliver_into(delivery_folder(cx));
 
@@ -149,6 +155,7 @@ impl LibraryModel {
                             );
                         }
                     }
+
                     Err(error) => this.tell_of_a_keep_refused(&error, cx),
                 }
             });
@@ -216,8 +223,10 @@ impl LibraryModel {
                     if let Some(said) = said {
                         toast::tell(Notice::Done(said), cx);
                     }
+
                     this.keep_what_is_queued(cx);
                 }
+
                 Err(error) => this.tell_of_a_keep_refused(&error, cx),
             });
         })
@@ -252,9 +261,11 @@ impl LibraryModel {
                     .await;
             match queued {
                 Ok(0) => {}
+
                 Ok(_) => {
                     let _ = this.update(cx, |this, cx| this.keep_what_is_queued(cx));
                 }
+
                 Err(error) => tracing::warn!(%error, "what was left to keep could not be read"),
             }
         });
@@ -271,6 +282,7 @@ impl LibraryModel {
             self.keeps.owed = true;
             return;
         }
+
         self.library.deliver_into(delivery_folder(cx));
 
         let providers = self.providers(cx);
@@ -286,6 +298,7 @@ impl LibraryModel {
             });
         let handle = match began {
             Ok(handle) => handle,
+
             Err(error) => {
                 tracing::error!(%error, "the keep pass could not start");
                 toast::tell(
@@ -325,6 +338,7 @@ impl LibraryModel {
                     this.keep_only_while_turned_on(cx);
                     this.keeps_left_moved(left, cx);
                 });
+
                 if ticked.is_err() {
                     return;
                 }
@@ -345,6 +359,7 @@ impl LibraryModel {
             .pass
             .as_ref()
             .is_some_and(|pass| pass.began_with_youtube_music);
+
         if !online || (began_with_it && !youtube_music) {
             self.stop_keeping(cx);
         }
@@ -353,6 +368,7 @@ impl LibraryModel {
     fn keeps_left_moved(&mut self, left: resonate_library::Result<u64>, cx: &mut Context<Self>) {
         let left = match left {
             Ok(left) => left,
+
             Err(error) => {
                 tracing::warn!(%error, "what is left to keep could not be read");
                 return;
@@ -368,6 +384,7 @@ impl LibraryModel {
             pass.left = left;
             cx.notify();
         }
+
         if settled_one {
             self.read(Wanted::Everything, cx);
         }
@@ -394,22 +411,27 @@ impl LibraryModel {
                     cx,
                 );
             }
+
             Ok(Err(resonate_library::Error::AlreadyAsking { .. })) => {
                 tracing::debug!("another process is asking the providers; the keep waits for it");
+
                 if stopped {
                     self.tell_what_was_kept(cx);
                 } else {
                     self.keeps.owed = true;
                     self.keep_again_after(OWED_ASKED_AGAIN_AFTER, cx);
                 }
+
                 self.take_up_what_waited(cx);
                 cx.notify();
                 return;
             }
+
             Ok(Err(error)) => {
                 self.tell_what_was_kept(cx);
                 self.tell_of_a_keep_refused(&error, cx);
             }
+
             Err(_) => {
                 tracing::error!("the keep pass stopped");
                 self.tell_what_was_kept(cx);
@@ -419,6 +441,7 @@ impl LibraryModel {
                 );
             }
         }
+
         self.take_up_what_waited(cx);
         self.keep_what_is_owed(cx);
         self.reload(cx);
@@ -428,6 +451,7 @@ impl LibraryModel {
         if summary.landed > 0 {
             self.enrich_new_songs(cx);
         }
+
         self.keeps.tally.landed += summary.landed;
         self.keeps.tally.gone += summary.gone;
         self.keeps.tally.unkept += summary.unkept;

@@ -90,6 +90,7 @@ impl AutoEq {
         };
         match String::from_utf8(bytes) {
             Ok(text) => Ok(Some(text)),
+
             Err(error) => {
                 tracing::debug!(%error, url, "the answer was not text this build can read");
                 Err(crate::Error::Unreadable {
@@ -109,6 +110,7 @@ impl AutoEq {
                 ASK_AGAIN_ABOUT_THE_INDEX,
             )),
             Ok(None) => None,
+
             Err(error) => {
                 tracing::debug!(%error, "the catalog could not say what index it kept");
                 None
@@ -120,6 +122,7 @@ impl AutoEq {
         let Some(library) = self.library.as_ref() else {
             return;
         };
+
         if let Err(error) = library.keep_corrections_index(text) {
             tracing::debug!(%error, "the catalog could not keep the index");
         }
@@ -134,6 +137,7 @@ impl AutoEq {
                 ASK_AGAIN_ABOUT_A_DEVICE,
             )),
             Ok(None) => None,
+
             Err(error) => {
                 tracing::debug!(%error, device = device.as_str(), "the catalog could not say what it kept");
                 None
@@ -145,6 +149,7 @@ impl AutoEq {
         let Some(library) = self.library.as_ref() else {
             return;
         };
+
         if let Err(error) = library.keep_correction(device.as_str(), text) {
             tracing::debug!(%error, device = device.as_str(), "the catalog could not keep the correction");
         }
@@ -435,6 +440,7 @@ mod tests {
                         "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                         body.len()
                     ),
+
                     None => {
                         "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                             .to_owned()

@@ -127,6 +127,7 @@ mod tests {
             if !continues {
                 break;
             }
+
             start -= 1;
         }
 
@@ -152,17 +153,20 @@ mod tests {
 
         for (name, source) in sources() {
             let lines = built_part(&source);
+
             for (at, line) in lines.iter().enumerate() {
                 if !line.contains(CLICKED) {
                     continue;
                 }
 
                 let chain = chain_before(&lines, at);
+
                 if lacks_what_a_reader_needs(&chain) {
                     found.push(format!("{name} | {} | {}", chain[0].trim(), line.trim()));
                 }
             }
         }
+
         found.sort();
         found
     }
@@ -195,6 +199,7 @@ mod tests {
                  reach it: {site}"
             );
         }
+
         for (site, count) in &allowed_counts {
             assert!(
                 found_counts.get(site).is_some_and(|found| found >= count),

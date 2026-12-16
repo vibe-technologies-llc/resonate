@@ -16,11 +16,13 @@ impl Engine {
         loop {
             match self.changes.as_ref().map(Receiver::try_recv) {
                 Some(Ok(_)) => self.stale_sinks = true,
+
                 Some(Err(TryRecvError::Disconnected)) => {
                     tracing::warn!("the backend stopped announcing sinks; the list is now frozen");
                     self.changes = None;
                     return;
                 }
+
                 Some(Err(TryRecvError::Empty)) | None => return,
             }
         }
@@ -28,9 +30,11 @@ impl Engine {
 
     pub(super) fn rediscover(&mut self) {
         self.note_sink_changes();
+
         if let Some(found) = self.surveying.as_mut().and_then(Surveying::answered) {
             self.take_the_survey(found);
         }
+
         if !self.stale_sinks {
             return;
         }
@@ -41,6 +45,7 @@ impl Engine {
                     self.stale_sinks = false;
                 }
             }
+
             None if self.output.is_none() => {
                 self.stale_sinks = false;
 
@@ -48,6 +53,7 @@ impl Engine {
 
                 self.take_the_survey(found);
             }
+
             None => {}
         }
     }
@@ -63,10 +69,12 @@ impl Engine {
                 self.bind_the_row_waiting_for_a_device();
                 self.bind_the_row_the_graph_let_go();
             }
+
             Err(error) if self.graph_lost.is_some() => {
                 tracing::debug!(%error, "the graph is not back yet");
                 self.graph_still_away = Some(Error::Sink(error));
             }
+
             Err(error) => tracing::warn!(%error, "the sink list could not be refreshed"),
         }
     }
@@ -92,10 +100,13 @@ impl Engine {
 
         output.status.device_turned = attenuator == Attenuator::Device;
         output.status.device_muted = attenuator.hears_the_mute_of(&sink);
+
         if output.attenuator == attenuator {
             return;
         }
+
         output.attenuator = attenuator;
+
         if attenuator == Attenuator::Device {
             self.take_the_devices_volume(&sink);
         }
@@ -112,6 +123,7 @@ impl Engine {
 
     pub(super) fn hear_the_volume(&mut self, volume: Volume) {
         self.muted = volume == Volume::MUTE && self.config.volume != Volume::MUTE;
+
         if !self.muted {
             self.config.volume = volume;
         }
@@ -150,6 +162,7 @@ impl Engine {
         if self.turned.echo(heard, self.heard_volume().to_gain()) {
             return;
         }
+
         tracing::debug!(%heard, "the device's volume was turned from elsewhere; the slider follows it");
         self.config.volume = Volume::heard_at(heard);
         self.muted = false;
@@ -169,6 +182,7 @@ impl Engine {
             tracing::warn!(%error, "the device's volume could not be turned");
             return;
         }
+
         self.turned.sent(gain);
     }
 
@@ -202,9 +216,11 @@ impl Engine {
 
         output.bound.name = current.name;
         output.bound.aliases = current.aliases;
+
         if heard_before == heard_now {
             return;
         }
+
         if let Err(error) = self.retune_for(Retuning::Equaliser) {
             tracing::warn!(%error, "the equaliser a renamed sink is bound to could not be rendered");
         }
@@ -227,6 +243,7 @@ impl Engine {
         );
 
         let at = self.position();
+
         if let Err(error) = self.rebind(Some(at), None) {
             self.fail(error);
         }
@@ -236,10 +253,13 @@ impl Engine {
         if !self.formats_owed || self.stale_sinks {
             return;
         }
+
         self.formats_owed = false;
+
         if self.output.is_none() {
             return;
         }
+
         if let Err(error) = self.reopen_where_the_stream_moves() {
             self.fail(error);
         }
@@ -251,6 +271,7 @@ impl Engine {
             match self.surveyor.enumerate_sinks(SINK_TIMEOUT) {
                 Ok(found) => *self.published.sinks.write() = found.into(),
                 Err(error) if self.published.sinks.read().is_empty() => return Err(error.into()),
+
                 Err(error) => {
                     tracing::warn!(%error, "the sink list could not be refreshed; binding to what was last published");
                 }
@@ -290,6 +311,7 @@ impl Engine {
         } else {
             TransportState::Paused
         };
+
         if self.graph_lost.is_none() {
             self.waiting_for_a_device = true;
         }

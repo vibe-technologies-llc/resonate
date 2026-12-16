@@ -59,6 +59,7 @@ fn answered(packet: &[u8], nonce: [u8; 8]) -> Option<(u128, u128)> {
     if leap == UNSYNCHRONISED || mode != ANSWERED_AS_A_SERVER || !(1..16).contains(&stratum) {
         return None;
     }
+
     if packet[24..32] != nonce {
         return None;
     }
@@ -93,6 +94,7 @@ async fn asked_once(
         loop {
             let read = socket.recv(&mut heard).await.ok()?;
             let heard_at = now_nanos();
+
             if let Some((received, replied)) = answered(&heard[..read], nonce) {
                 return Some((sent_at, received, replied, heard_at));
             }
@@ -116,6 +118,7 @@ pub async fn keep_utc(
             } else {
                 (std::net::Ipv6Addr::UNSPECIFIED, 0).into()
             };
+
             if let Ok(socket) = UdpSocket::bind(any).await
                 && socket.connect(address).await.is_ok()
                 && let Some((sent_at, received, replied, heard_at)) =

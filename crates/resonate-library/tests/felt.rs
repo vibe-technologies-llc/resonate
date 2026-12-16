@@ -132,6 +132,7 @@ fn felt_catalog() -> Result<Catalog> {
     for (file, felt) in files.iter().zip(&FELT) {
         catalog.studied(file, Some(felt))?;
     }
+
     catalog.studied(&unfelt, None)?;
 
     Ok(catalog)
@@ -374,6 +375,7 @@ fn a_song_played_lately_offers_its_harmonic_neighbours_and_a_mood_offers_its_son
             }),
         )?;
     }
+
     for file in &quiet {
         catalog.studied(
             file,

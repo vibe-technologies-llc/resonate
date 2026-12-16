@@ -44,6 +44,7 @@ impl Desk {
 
         let mut toaster = match Toaster::new(shared) {
             Ok(toaster) => toaster,
+
             Err(error) => {
                 tracing::warn!(%error, "a track change will not be told to Windows");
                 return;
@@ -84,6 +85,7 @@ impl Toaster {
     fn show(&mut self, shown: &Shown) {
         match self.raise(shown, Buttons::Offered, TRACK_TAG) {
             Ok(toast) => self.raised = Some(toast),
+
             Err(error) => {
                 tracing::debug!(%error, "a track change did not reach Windows");
             }
@@ -117,6 +119,7 @@ impl Toaster {
         if buttons == Buttons::Offered {
             self.answer_presses(&toast)?;
         }
+
         self.notifier
             .Show(&toast)
             .map_err(|source| Error::windows(WindowsOp::Show, source))?;
@@ -149,6 +152,7 @@ impl Toaster {
         let Some(toast) = self.raised.take() else {
             return;
         };
+
         if let Err(source) = self.notifier.Hide(&toast) {
             let error = Error::windows(WindowsOp::Hide, source);
 

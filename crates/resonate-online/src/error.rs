@@ -170,6 +170,7 @@ impl Error {
                 op,
                 status,
             },
+
             Self::Unreadable { .. } | Self::TooLarge { .. } | Self::Unsigned { .. } => {
                 resonate_eq::Error::Unreadable { provider, op }
             }
@@ -191,6 +192,7 @@ impl Error {
                 op,
                 status,
             },
+
             Self::Unreadable { .. } | Self::TooLarge { .. } | Self::Unsigned { .. } => {
                 resonate_lyrics::Error::Unreadable { provider, op }
             }
@@ -204,6 +206,7 @@ impl Error {
             Self::Unreachable { .. } | Self::Offline { .. } | Self::Metered { .. } => {
                 resonate_listen::Error::Unreachable { service }
             }
+
             Self::Refused { status, .. } => resonate_listen::Error::Refused { service, status },
             Self::Unreadable { .. } => resonate_listen::Error::Unreadable { service },
             Self::TooLarge { .. } => resonate_listen::Error::TooLarge { service },

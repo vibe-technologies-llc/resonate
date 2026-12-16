@@ -65,6 +65,7 @@ impl RootView {
                     cx,
                 ));
             }
+
             Some(Pressings::Asking) => return pressing_note(waiting),
             Some(Pressings::Unanswered) => return pressing_note(none),
             Some(Pressings::Listed(listed)) => listed,
@@ -118,12 +119,14 @@ impl RootView {
                         if took {
                             this.let_go_of_the_pressings(cx);
                         }
+
                         cx.notify();
                     },
                     cx,
                 ),
             });
         }
+
         if listed.len() > PRESSINGS_SHOWN {
             column = column.child(pressing_note(&words::browser::and_more(
                 listed.len() - PRESSINGS_SHOWN,
@@ -173,6 +176,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 cx.notify();
             },
             cx,
@@ -189,9 +193,11 @@ fn pressing_line(pressing: &GroupRelease) -> String {
             .clone()
             .unwrap_or_else(|| words::browser::undated().to_owned()),
     );
+
     if let Some(country) = &pressing.country {
         parts.push(country.clone());
     }
+
     if let Some(tracks) = pressing.track_count {
         parts.push(words::browser::pressing_tracks(tracks));
     }

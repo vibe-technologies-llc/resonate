@@ -142,15 +142,19 @@ fn without_opaque_alpha(picture: DynamicImage) -> DynamicImage {
         DynamicImage::ImageLumaA8(held) if all_opaque(&held) => {
             DynamicImage::ImageLuma8(DynamicImage::ImageLumaA8(held).into_luma8())
         }
+
         DynamicImage::ImageRgba8(held) if all_opaque(&held) => {
             DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(held).into_rgb8())
         }
+
         DynamicImage::ImageLumaA16(held) if all_opaque(&held) => {
             DynamicImage::ImageLuma16(DynamicImage::ImageLumaA16(held).into_luma16())
         }
+
         DynamicImage::ImageRgba16(held) if all_opaque(&held) => {
             DynamicImage::ImageRgb16(DynamicImage::ImageRgba16(held).into_rgb16())
         }
+
         held => held,
     }
 }
@@ -429,6 +433,7 @@ mod tests {
 
         {
             let mut encoder = image::codecs::gif::GifEncoder::new(&mut animated);
+
             for shade in [0_u8, 200] {
                 let frame = image::RgbaImage::from_pixel(8, 8, image::Rgba([shade, 0, 0, 255]));
 

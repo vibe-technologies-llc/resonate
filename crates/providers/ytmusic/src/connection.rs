@@ -19,18 +19,22 @@ impl YtMusic {
         };
         let best = match self.tool.formats_checked(&video) {
             Ok(Some(formats)) => formats.best,
+
             Ok(None) => {
                 tracing::warn!(video = CHECKED_WITH, "the song a check uses is gone");
                 return Connection::CheckSongGone;
             }
+
             Err(error) if error.why_away() == WhyAway::ToolMissing => {
                 tracing::warn!(%error, "yt-dlp could not be run");
                 return Connection::ToolMissing;
             }
+
             Err(error @ Error::Unwelcome { .. }) => {
                 tracing::warn!(%error, "the account was turned away");
                 return Connection::NotSignedIn;
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the account could not be checked");
                 return Connection::CouldNotCheck;

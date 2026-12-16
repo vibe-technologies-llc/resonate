@@ -29,6 +29,7 @@ impl LibraryModel {
                 while let Ok(more) = heard.try_recv() {
                     landed += more;
                 }
+
                 if landed > 0 {
                     let _ = this.update(cx, |this, cx| {
                         if this.selection == Selection::Artist(artist) {
@@ -37,6 +38,7 @@ impl LibraryModel {
                     });
                 }
             }
+
             if let Err(error) = learning.await {
                 tracing::debug!(
                     %error,
@@ -51,6 +53,7 @@ impl LibraryModel {
         if let Some(artist) = artist {
             self.enrichment.sought.artist(artist);
         }
+
         if let Some(album) = album {
             self.enrichment.sought.album(album);
         }
@@ -64,6 +67,7 @@ impl LibraryModel {
         for album in albums_of(&self.browse.scoped).iter().rev() {
             self.enrichment.sought.album(*album);
         }
+
         self.enrichment.sought.artist(artist);
     }
 }

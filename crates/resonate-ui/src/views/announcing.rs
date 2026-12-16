@@ -46,6 +46,7 @@ impl Announcer {
             Some(waited) if waited < ANNOUNCED_AT_MOST_EVERY => {
                 Heard::Held(ANNOUNCED_AT_MOST_EVERY - waited)
             }
+
             Some(_) | None => {
                 self.said = Some(line);
                 self.serial += 1;
@@ -96,9 +97,11 @@ impl RootView {
                 ),
             });
         }
+
         if library.shows_the_lookup() {
             return Some(SharedString::new_static(words::announcing::looking_up()));
         }
+
         if let Some(left) = library.keeps_left() {
             return Some(downloads::keeping_said(left));
         }

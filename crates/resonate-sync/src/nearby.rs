@@ -93,20 +93,25 @@ pub fn bound(broadcast: &Broadcast) -> Result<UdpSocket> {
     let anywhere = |port| SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), port);
     let socket = match UdpSocket::bind(anywhere(broadcast.port)) {
         Ok(socket) => socket,
+
         Err(error) if broadcast.port != 0 => {
             tracing::debug!(%error, port = broadcast.port, "the beacon port is taken; answers alone will find this device");
             UdpSocket::bind(anywhere(0)).map_err(Error::BeaconBind)?
         }
+
         Err(error) => return Err(Error::BeaconBind(error)),
     };
 
     socket.set_nonblocking(true).map_err(Error::BeaconBind)?;
+
     if let Err(error) = socket.set_broadcast(true) {
         tracing::debug!(%error, "beacons cannot be broadcast");
     }
+
     if let Err(error) = socket.set_multicast_ttl_v4(ONE_HOP) {
         tracing::debug!(%error, "the beacons' reach could not be kept to this network");
     }
+
     for told in &broadcast.told {
         if let IpAddr::V4(group) = told.ip()
             && group.is_multicast()
@@ -198,11 +203,13 @@ impl Memberships {
 
             self.joined.remove(&(group, interface));
         }
+
         for (group, interface) in changes.join {
             match socket.join_multicast_v6(&group, interface) {
                 Ok(()) => {
                     self.joined.insert((group, interface));
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, %group, interface, "the beacon group could not be joined over IPv6");
                 }
@@ -220,6 +227,7 @@ impl NetworkHere {
     pub fn read() -> Self {
         let interfaces = match if_addrs::get_if_addrs() {
             Ok(interfaces) => interfaces,
+
             Err(error) => {
                 tracing::debug!(%error, "this device's addresses could not be read");
                 return Self {
@@ -354,6 +362,7 @@ fn source_towards(target: IpAddr) -> Option<IpAddr> {
 fn local_addresses() -> Vec<LocalAddress> {
     let interfaces = match if_addrs::get_if_addrs() {
         Ok(interfaces) => interfaces,
+
         Err(error) => {
             tracing::debug!(%error, "this device's addresses could not be read");
             return Vec::new();
@@ -574,6 +583,7 @@ impl Bonjour {
         .map(ServiceInfo::enable_addr_auto);
         match info.and_then(|info| self.daemon.register(info)) {
             Ok(()) => self.advertised = Some(record.to_owned()),
+
             Err(error) => {
                 tracing::debug!(%error, "this device could not be advertised over Bonjour")
             }
@@ -586,6 +596,7 @@ impl Bonjour {
         }
 
         let fullname = format!("{}.{BONJOUR_SERVICE}", self.instance);
+
         if let Err(error) = self.daemon.unregister(&fullname) {
             tracing::debug!(%error, "this device's Bonjour record could not be withdrawn");
         }
@@ -602,6 +613,7 @@ impl Bonjour {
                     None => Found::Nothing,
                 }
             }
+
             Ok(_) => Found::Nothing,
             Err(_) => Found::Ended,
         }
@@ -894,9 +906,11 @@ mod tests {
         let (length, from) = loop {
             match listener.recv_from(&mut heard) {
                 Ok(received) => break received,
+
                 Err(_) if std::time::Instant::now() < deadline => {
                     std::thread::sleep(Duration::from_millis(10));
                 }
+
                 Err(error) => panic!("nothing was heard over IPv6: {error}"),
             }
         };
@@ -1023,6 +1037,7 @@ mod tests {
         ] {
             assert!(is_virtual_interface(name), "{name}");
         }
+
         for name in [
             "eth0", "wlan0", "enp3s0", "wlp2s0", "en0", "Ethernet", "Wi-Fi",
         ] {

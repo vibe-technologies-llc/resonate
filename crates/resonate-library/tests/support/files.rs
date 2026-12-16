@@ -96,6 +96,7 @@ impl Tree {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         fs::write(&path, bytes).expect("a writable temporary file");
         path
     }
@@ -257,6 +258,7 @@ impl Wav {
         } else {
             file.extend_from_slice(&tag);
         }
+
         file.extend_from_slice(b"RIFF");
         file.extend_from_slice(&(body.len() as u32).to_le_bytes());
         file.extend_from_slice(&body);
@@ -284,6 +286,7 @@ pub(crate) fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -319,6 +322,7 @@ const A_BATCH_IS_WRITTEN_WITHIN: Duration = Duration::from_secs(120);
 
 pub(crate) fn many_short_songs(folder: &Path) {
     fs::create_dir_all(folder).expect("a writable folder");
+
     for number in 0..MORE_THAN_A_BATCH {
         fs::write(
             folder.join(format!("{number:04}.wav")),
@@ -342,6 +346,7 @@ pub(crate) fn cancelled_once_a_batch_is_written(
     while progress.snapshot().processed == 0 && Instant::now() < deadline {
         thread::yield_now();
     }
+
     progress.cancel();
 
     let summary = handle.join()?;

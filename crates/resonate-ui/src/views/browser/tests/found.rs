@@ -1046,6 +1046,7 @@ fn an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_d
             ],
         );
     }
+
     folder.tagged(
         "omar.wav",
         1,

@@ -60,11 +60,13 @@ impl<T> Arranged<T> {
         for (at, laid) in self.rows.into_iter().enumerate() {
             let Some(row) = keep(at, laid.row) else {
                 passed.any = true;
+
                 match at.cmp(&self.row) {
                     std::cmp::Ordering::Less => passed_before_the_place += 1,
                     std::cmp::Ordering::Equal => passed.the_place = true,
                     std::cmp::Ordering::Greater => {}
                 }
+
                 continue;
             };
 
@@ -75,6 +77,7 @@ impl<T> Arranged<T> {
                     Span::between(kept.first(), landed)
                 }));
             }
+
             rows.push(Laid {
                 row,
                 loaded: laid.loaded,

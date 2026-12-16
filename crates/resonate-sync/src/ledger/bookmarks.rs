@@ -129,6 +129,7 @@ fn the_same_place(
     if millis(body.at) != millis(local.body.at) || !body.lands_on(local.body.length) {
         return Ok(false);
     }
+
     if body.recording.names_the_same_song_as(&local.body.recording) {
         return Ok(true);
     }
@@ -153,12 +154,15 @@ impl Ledger {
 
             match mapped {
                 Some(synced) => self.bookmark_looked_at(synced, local)?,
+
                 None if looking == Looking::Everything => {
                     self.bookmark_made_here(catalog, &stored, local, &mut adopted)?;
                 }
+
                 None => {}
             }
         }
+
         for synced in &stored {
             let Some(at) = synced.local else {
                 continue;
@@ -288,6 +292,7 @@ impl Ledger {
             if let Some(at) = local {
                 catalog.forget_bookmark(at).map_err(Error::Catalog)?;
             }
+
             self.noted(note, Owed::Heard)?;
             return Ok(local.is_some());
         };
@@ -303,6 +308,7 @@ impl Ledger {
                     .rename_bookmark(at, body.name.as_deref())
                     .map_err(Error::Catalog)?;
             }
+
             self.noted(note, Owed::Heard)?;
             return Ok(renamed);
         }
@@ -329,6 +335,7 @@ impl Ledger {
                     usize::from(self.place_bookmark(catalog, synced.key, body, &mut locals)?);
             }
         }
+
         self.bookmarks_tried_at = Some(revision);
         Ok(placed)
     }
@@ -365,6 +372,7 @@ impl Ledger {
                 break;
             }
         }
+
         if let Some(at) = orphaned {
             let local = orphans.remove(at);
 
@@ -419,6 +427,7 @@ impl Ledger {
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
+
         if body.is_none() {
             self.unplaced(note.key)?;
         }

@@ -57,6 +57,7 @@ fn favourites_as_held(device: &Device) {
             favourite.clone_from(own);
         }
     }
+
     drop(inside);
     device.shelf.moved();
 }
@@ -230,10 +231,12 @@ fn stamped_ahead(changes: Vec<Change>, ahead: i64) -> Vec<Change> {
                 note.stamp.nanos += ahead;
                 Change::Favourite(note)
             }
+
             Change::Deletion(mut note) => {
                 note.stamp.nanos += ahead;
                 Change::Deletion(note)
             }
+
             other => other,
         })
         .collect()
@@ -879,6 +882,7 @@ fn a_change_stamped_far_past_the_wall_clock_is_refused_and_a_later_honest_edit_s
                 note.stamp.nanos = i64::MAX;
                 Change::Playlist(note)
             }
+
             other => other,
         })
         .collect::<Vec<_>>();
@@ -1181,6 +1185,7 @@ fn listens_waiting_on_songs_absent_here_are_asked_after_again_only_once_the_cata
         desk.shelf.listen_here(title, days_ago(2));
         desk.shelf.listen_here(title, days_ago(1));
     }
+
     sync(&mut desk, &mut phone);
 
     let asked_on_arrival = phone.shelf.inside.lock().credits_asked;
@@ -1842,6 +1847,7 @@ fn an_answer_for_a_song_not_held_is_offered_again_only_once_its_song_arrives() {
     for title in ["A", "B", "C"] {
         desk.shelf.answer_here(title, sung(title, false));
     }
+
     sync(&mut desk, &mut phone);
 
     let offered_on_arrival = phone.shelf.inside.lock().answers_offered;
@@ -1879,9 +1885,11 @@ fn an_answer_for_a_song_not_held_is_not_offered_again_by_a_ledger_opened_anew() 
 
     phone.ledger = Ledger::open(&path).expect("a ledger");
     phone.ledger.enter_space(SPACE).expect("a space");
+
     for title in ["A", "B"] {
         desk.shelf.answer_here(title, sung(title, false));
     }
+
     sync(&mut desk, &mut phone);
     phone.ledger.settle(&phone.shelf).expect("settled");
 
@@ -1933,9 +1941,11 @@ fn a_catalog_that_cannot_say_what_it_came_to_hold_is_offered_every_unheld_answer
     let mut phone = Device::new("Phone", &[]);
 
     phone.shelf.inside.lock().arrivals_untracked = true;
+
     for title in &titles {
         desk.shelf.answer_here(title, sung(title, false));
     }
+
     sync(&mut desk, &mut phone);
 
     let offered_on_arrival = phone.shelf.inside.lock().answers_offered;
@@ -1965,10 +1975,12 @@ fn songs_held_in_one_instant_past_a_whole_page_each_take_their_answer_across_a_r
 
     phone.ledger = Ledger::open(&path).expect("a ledger");
     phone.ledger.enter_space(SPACE).expect("a space");
+
     for held in &songs {
         desk.shelf
             .answer_here(&held.title, sung(&held.title, false));
     }
+
     sync(&mut desk, &mut phone);
     phone.shelf.inside.lock().held_listings_before_refusing = Some(1);
     phone.shelf.add_songs_in_one_instant(&songs, days_ago(0));
@@ -2043,6 +2055,7 @@ fn a_song_arriving_just_after_the_last_page_was_read_takes_its_answer_on_the_nex
     for title in ["A", "B"] {
         desk.shelf.answer_here(title, sung(title, false));
     }
+
     sync(&mut desk, &mut phone);
     phone.shelf.inside.lock().arriving_after_the_last_page = Some(song("B"));
     phone.shelf.add_song(song("A"), b"A".repeat(1000));
@@ -2263,6 +2276,7 @@ fn playlists_of_one_name_made_apart_after_both_devices_looked_become_one_whichev
         desk.look();
         phone.shelf.make_playlist("mix", &["B", "C"]);
         phone.look();
+
         if desk_first {
             sync(&mut desk, &mut phone);
             sync(&mut phone, &mut desk);
@@ -2271,6 +2285,7 @@ fn playlists_of_one_name_made_apart_after_both_devices_looked_become_one_whichev
             sync(&mut desk, &mut phone);
             sync(&mut phone, &mut desk);
         }
+
         sync(&mut desk, &mut phone);
 
         assert_eq!(sorted_names(&desk), ["Mix"], "desk first: {desk_first}");
@@ -2290,6 +2305,7 @@ struct Log {
 impl Log {
     fn pushed(&mut self, devices: &mut [Device], from: usize) {
         let changes = devices[from].send();
+
         if !changes.is_empty() {
             self.records.push((from, changes));
         }
@@ -2301,6 +2317,7 @@ impl Log {
                 devices[to].receive(changes);
             }
         }
+
         self.read[to] = self.records.len();
     }
 }
@@ -2315,6 +2332,7 @@ fn three_devices_each_making_one_name_apart_converge_on_one_playlist_whatever_th
         [2, 0, 1],
         [2, 1, 0],
     ];
+
     for pushing in orders {
         for pulling in orders {
             let mut devices =
@@ -2328,6 +2346,7 @@ fn three_devices_each_making_one_name_apart_converge_on_one_playlist_whatever_th
             for at in 0..devices.len() {
                 log.pushed(&mut devices, at);
             }
+
             for at in 0..devices.len() {
                 log.pulled(&mut devices, at);
             }
@@ -2338,10 +2357,12 @@ fn three_devices_each_making_one_name_apart_converge_on_one_playlist_whatever_th
             devices[1].look();
             devices[2].shelf.make_playlist("MIX", &["D", "A"]);
             devices[2].look();
+
             for _ in 0..4 {
                 for at in pushing {
                     log.pushed(&mut devices, at);
                 }
+
                 for at in pulling {
                     log.pulled(&mut devices, at);
                 }
@@ -2353,6 +2374,7 @@ fn three_devices_each_making_one_name_apart_converge_on_one_playlist_whatever_th
             held.sort();
 
             assert_eq!(held, ["A", "B", "C", "D"], "{pushing:?} {pulling:?}");
+
             for device in &devices {
                 assert_eq!(sorted_names(device), ["Mix"], "{pushing:?} {pulling:?}");
                 assert_eq!(titles(device, "Mix"), first, "{pushing:?} {pulling:?}");
@@ -2649,6 +2671,7 @@ fn a_compaction_through_less_than_was_read_still_counts_the_records_read_past_it
     for seq in 1..=10 {
         caught_up.passed(seq, 100).expect("passed");
     }
+
     caught_up.compacted(6).expect("compacted");
 
     let past_through = caught_up.since_snapshot().expect("counted");
@@ -3207,6 +3230,7 @@ fn a_removal_waiting_for_the_platform_is_withdrawn_by_a_newer_answer_from_anywhe
     assert_eq!(deletions(&answered), [("A".to_owned(), false)]);
     assert_eq!(told_by_the_listener, [("A".to_owned(), false)]);
     assert!(asked);
+
     for device in [&answered_there, &added_here, &asked_here] {
         assert!(waiting_removal(device).is_empty());
         assert!(device.shelf.song_titles().contains(&"A".to_owned()));

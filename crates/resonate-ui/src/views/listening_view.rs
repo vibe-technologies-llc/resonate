@@ -255,6 +255,7 @@ impl Card {
             Sought::Found => Self::Sheet,
             Sought::Looking if carded => Self::Looking,
             Sought::LookingQuietly | Sought::Between if carded => Self::Quiet,
+
             Sought::Looking | Sought::LookingQuietly | Sought::Between | Sought::Absent => {
                 Self::Left
             }
@@ -297,6 +298,7 @@ impl OnePiece {
             });
             self.taken_from = None;
         }
+
         if holds && now.shuffled {
             set.push(ShuffleSet {
                 zone: now.zone,
@@ -304,6 +306,7 @@ impl OnePiece {
             });
             self.taken_from = Some(now.zone);
         }
+
         self.holding = holds.then_some(now.zone);
         set
     }
@@ -327,6 +330,7 @@ pub(crate) fn one_album(albums: impl IntoIterator<Item = Option<AlbumId>>) -> Op
         if album != Some(first) {
             return None;
         }
+
         rows += 1;
     }
 
@@ -658,6 +662,7 @@ impl RootView {
 
         match kept {
             Some(sampled) => Some((Some(key.clone()), sampled.unwrap_or(accent))),
+
             None => {
                 self.sample_the_cover(key, art, cx);
                 None
@@ -844,6 +849,7 @@ impl RootView {
 
                 (stage, Arrangement::Idle)
             }
+
             Some(WhatPlays { playing, drawn }) => {
                 let on_stage = OnStage {
                     playing: &playing,

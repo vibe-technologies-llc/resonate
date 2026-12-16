@@ -41,10 +41,12 @@ impl Gripping {
                 self.held = true;
                 Some(Grip::Take)
             }
+
             (true, false) => {
                 self.held = false;
                 Some(Grip::LetGo)
             }
+
             (false, false) | (true, true) => None,
         }
     }
@@ -78,6 +80,7 @@ impl Awake {
     pub(crate) fn start(connection: &Connection, host: &dyn Host) -> Option<Self> {
         match Self::new(connection, host) {
             Ok(awake) => Some(awake),
+
             Err(error) => {
                 tracing::warn!(%error, "the session may blank or suspend while a track plays");
                 None
@@ -132,12 +135,14 @@ impl Awake {
 
         match asked {
             Ok(request) => self.request = Some(request),
+
             Err(source) if timed_out(&source) => {
                 let error = Error::bus(BusOp::Inhibit, source);
 
                 tracing::debug!(%error, "the session may grant the request to stay awake late");
                 self.request = promised;
             }
+
             Err(source) => {
                 let error = Error::bus(BusOp::Inhibit, source);
 
@@ -183,10 +188,12 @@ impl Awake {
             .into_iter()
             .filter(|pending| match self.close(&pending.request) {
                 Ok(()) => false,
+
                 Err(error) if now >= pending.until => {
                     tracing::debug!(%error, "the session was left held awake");
                     false
                 }
+
                 Err(_) => true,
             })
             .collect();
@@ -239,6 +246,7 @@ mod tests {
             let mut state = sleeper.lock();
 
             state.0 = true;
+
             if let Some(waker) = state.1.take() {
                 waker.wake();
             }

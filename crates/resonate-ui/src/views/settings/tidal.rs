@@ -56,13 +56,17 @@ fn turned_away(error: &Error) -> &'static str {
         Error::AuthorizationLapsed { .. } => {
             words::settings_tidal::the_tidal_code_lapsed_before_it()
         }
+
         Error::AuthorizationDenied { .. } => words::settings_tidal::tidal_was_told_not_to_sign(),
         Error::Unwelcome { .. } => words::settings_tidal::tidal_refused_the_client_id(),
+
         Error::Io { .. } | Error::Unaddressable { .. } | Error::Busy { .. } => {
             words::settings_tidal::tidal_could_not_be_reached()
         }
+
         Error::Refused { .. } => words::settings_tidal::tidal_refused_the_sign_in(),
         Error::Untrusted { .. } => words::settings_tidal::tidals_certificate_is_not_one_this(),
+
         Error::StillArriving { .. }
         | Error::Unreadable { .. }
         | Error::TurnedAway { .. }
@@ -113,6 +117,7 @@ impl TidalAccount {
             Self::RefreshToken => words::settings_tidal::a_refresh_token_for_your_account(),
             Self::HifiApi => words::settings_tidal::custom_hifi_api_server_address_blank(),
             Self::HifiSecret => words::settings_tidal::a_key_your_resonate_server_lists(),
+
             Self::Monochrome => {
                 words::settings_tidal::custom_monochrome_server_address_blank_uses()
             }
@@ -231,6 +236,7 @@ impl RootView {
             self.report(not_a_server(), cx);
             return;
         }
+
         self.tidal_field(account, cx)
             .clone()
             .update(cx, |field, cx| field.hold(given.clone(), cx));
@@ -242,21 +248,27 @@ impl RootView {
             (TidalAccount::HifiApi, true) => {
                 words::settings_tidal::the_hosted_hifi_api_service_is()
             }
+
             (TidalAccount::HifiApi, false) => {
                 words::settings_tidal::the_custom_hifi_api_server_is()
             }
+
             (TidalAccount::HifiSecret, true) => {
                 words::settings_tidal::the_resonate_server_is_no_longer()
             }
+
             (TidalAccount::HifiSecret, false) => {
                 words::settings_tidal::the_resonate_server_is_asked_with()
             }
+
             (TidalAccount::Monochrome, true) => {
                 words::settings_tidal::the_hosted_monochrome_service_is_asked()
             }
+
             (TidalAccount::Monochrome, false) => {
                 words::settings_tidal::the_custom_monochrome_server_is_asked()
             }
+
             (_, true) => words::settings_tidal::tidal_is_no_longer_asked(),
             (_, false) => words::settings_tidal::tidal_is_asked_from_now_on(),
         };
@@ -289,6 +301,7 @@ impl RootView {
                 .update(cx, |field, cx| field.hold(given.clone(), cx));
             cx.update_global::<ResonateApp, _>(|global, _| account.hold(&mut global.online, given));
         }
+
         self.the_sources_moved(cx);
         cx.notify();
     }
@@ -302,6 +315,7 @@ impl RootView {
             let field = self.tidal_field(account, cx).read(cx);
             let typed_apart = field.is_focused(window)
                 && field.text().trim() != account.held(&cx.global::<ResonateApp>().online);
+
             if typed_apart {
                 self.tidal_given(account, window, cx);
                 return true;
@@ -318,6 +332,7 @@ impl RootView {
         for account in TidalAccount::ALL {
             let stored = account.held(&cx.global::<ResonateApp>().online);
             let field = self.tidal_field(account, cx).clone();
+
             if field.read(cx).is_focused(window) {
                 field.update(cx, |field, cx| field.hold(stored, cx));
             }
@@ -350,6 +365,7 @@ impl RootView {
             });
             self.store(&account.setting(String::new()), cx);
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| global.online.hosted_services = false);
         self.store(&Setting::Switched(Switch::HostedServices, false), cx);
     }
@@ -406,6 +422,7 @@ impl RootView {
                 .await;
             let authorizing = match authorizing {
                 Ok(authorizing) => authorizing,
+
                 Err(error) => {
                     let told = this.update(cx, |this, cx| this.tidal_signed_in(Err(error), cx));
                     let _ = told;
@@ -449,6 +466,7 @@ impl RootView {
         self.settings_pane.update(cx, |pane, _| {
             pane.accounts.signing_in.shown = TidalSigning::Idle;
         });
+
         match answered {
             Ok(Some(token)) => {
                 let token = token.into_string();
@@ -467,12 +485,15 @@ impl RootView {
                 );
                 self.the_sources_moved(cx);
             }
+
             Ok(None) => {}
+
             Err(error) => {
                 tracing::warn!(%error, "the TIDAL sign-in did not finish");
                 self.report(Notice::Trouble(turned_away(&error).to_owned()), cx);
             }
         }
+
         cx.notify();
     }
 
@@ -518,6 +539,7 @@ impl RootView {
                 true,
                 cx,
             )),
+
             TidalSigning::Waiting(authorizing) => {
                 let opened = authorizing.verify_at.clone();
                 div()

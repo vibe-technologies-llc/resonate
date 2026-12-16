@@ -90,6 +90,7 @@ pub fn prose_in_drawn(
                 waiting.push(path);
                 continue;
             }
+
             if path.extension().and_then(|ending| ending.to_str()) != Some("rs") {
                 continue;
             }
@@ -102,6 +103,7 @@ pub fn prose_in_drawn(
                 .into_iter()
                 .filter(|said| !proper.contains(&said.text.as_str()))
                 .collect();
+
             if !prose.is_empty() {
                 let named = path.strip_prefix(root).unwrap_or(&path).to_owned();
 
@@ -228,22 +230,28 @@ fn argument_end(code: &str, from: usize) -> (usize, Vec<Range<usize>>) {
                 if depth == 1 {
                     direct.push(stretch..from + at);
                 }
+
                 depth += 1;
             }
+
             ')' | ']' => {
                 depth -= 1;
+
                 if depth == 0 {
                     end = from + at;
                     direct.push(stretch..end);
                     break;
                 }
+
                 if depth == 1 {
                     stretch = from + at;
                 }
             }
+
             _ => {}
         }
     }
+
     if depth > 0 {
         direct.push(stretch..end);
     }
@@ -261,17 +269,21 @@ fn without_placeholders(text: &str) -> String {
                 letters.next();
                 bare.push('{');
             }
+
             '}' if depth == 0 && letters.peek() == Some(&'}') => {
                 letters.next();
                 bare.push('}');
             }
+
             '{' => depth += 1,
             '}' if depth > 0 => depth -= 1,
+
             '\\' if depth == 0 => {
                 if letters.next() == Some('n') {
                     bare.push(' ');
                 }
             }
+
             letter if depth == 0 => bare.push(letter),
             _ => {}
         }
@@ -314,8 +326,10 @@ pub(crate) fn lexed(source: &str) -> Lexed {
                 while at < letters.len() && letters[at] != '\n' {
                     at += 1;
                 }
+
                 comments.push(Comment::at(line, &letters[from..at]));
             }
+
             '/' if next == Some('*') => {
                 let from = at;
                 let started = line;
@@ -328,6 +342,7 @@ pub(crate) fn lexed(source: &str) -> Lexed {
                     } else if letters[at] == '*' && letters.get(at + 1) == Some(&'/') {
                         depth -= 1;
                         at += 2;
+
                         if depth == 0 {
                             break;
                         }
@@ -336,11 +351,14 @@ pub(crate) fn lexed(source: &str) -> Lexed {
                             line += 1;
                             code.push('\n');
                         }
+
                         at += 1;
                     }
                 }
+
                 comments.push(Comment::at(started, &letters[from..at.min(letters.len())]));
             }
+
             '"' => {
                 let (text, end, lines) = quoted(&letters, at + 1);
 
@@ -354,6 +372,7 @@ pub(crate) fn lexed(source: &str) -> Lexed {
                 line += lines;
                 at = end;
             }
+
             'r' if !before_is_word && matches!(next, Some('"' | '#')) => {
                 match raw(&letters, at + 1) {
                     Some((text, end, lines)) => {
@@ -367,12 +386,14 @@ pub(crate) fn lexed(source: &str) -> Lexed {
                         line += lines;
                         at = end;
                     }
+
                     None => {
                         code.push(letter);
                         at += 1;
                     }
                 }
             }
+
             'b' if !before_is_word && matches!(next, Some('"' | 'r' | '\'')) => {
                 let end = match next {
                     Some('"') => quoted(&letters, at + 2),
@@ -385,6 +406,7 @@ pub(crate) fn lexed(source: &str) -> Lexed {
                 line += end.2;
                 at = end.1;
             }
+
             '\'' => {
                 let end = character_end(&letters, at);
 
@@ -394,13 +416,16 @@ pub(crate) fn lexed(source: &str) -> Lexed {
                         _ => ' ',
                     });
                 }
+
                 at = end;
             }
+
             '\n' => {
                 line += 1;
                 code.push('\n');
                 at += 1;
             }
+
             letter => {
                 code.push(letter);
                 at += 1;
@@ -432,25 +457,33 @@ fn quoted(letters: &[char], mut at: usize) -> (String, usize, usize) {
                     if *escaped == '\n' {
                         lines += 1;
                         at += 2;
+
                         while letters.get(at).is_some_and(|letter| letter.is_whitespace()) {
                             if letters[at] == '\n' {
                                 lines += 1;
                             }
+
                             at += 1;
                         }
+
                         continue;
                     }
+
                     text.push('\\');
                     text.push(*escaped);
                 }
+
                 at += 2;
             }
+
             '"' => return (text, at + 1, lines),
+
             '\n' => {
                 lines += 1;
                 text.push('\n');
                 at += 1;
             }
+
             letter => {
                 text.push(letter);
                 at += 1;
@@ -467,9 +500,11 @@ fn raw(letters: &[char], mut at: usize) -> Option<(String, usize, usize)> {
         hashes += 1;
         at += 1;
     }
+
     if letters.get(at) != Some(&'"') {
         return None;
     }
+
     at += 1;
 
     let mut text = String::new();
@@ -479,9 +514,11 @@ fn raw(letters: &[char], mut at: usize) -> Option<(String, usize, usize)> {
         if letters[at] == '"' && (1..=hashes).all(|offset| letters.get(at + offset) == Some(&'#')) {
             return Some((text, at + 1 + hashes, lines));
         }
+
         if letters[at] == '\n' {
             lines += 1;
         }
+
         text.push(letters[at]);
         at += 1;
     }
@@ -498,6 +535,7 @@ fn character_end(letters: &[char], at: usize) -> usize {
             }
             end + 1
         }
+
         (Some(_), Some('\'')) => at + 3,
         _ => at + 1,
     }
@@ -519,9 +557,11 @@ fn lines_unread(code: &[String]) -> Vec<bool> {
             for skipped in unread.iter_mut().take(end + 1).skip(line) {
                 *skipped = true;
             }
+
             line = end + 1;
             continue;
         }
+
         if let Some(opened) = SAID_FOR_THE_LOG
             .iter()
             .filter_map(|marker| code[line].find(marker))
@@ -532,9 +572,11 @@ fn lines_unread(code: &[String]) -> Vec<bool> {
             for skipped in unread.iter_mut().take(end + 1).skip(line) {
                 *skipped = true;
             }
+
             line = end + 1;
             continue;
         }
+
         line += 1;
     }
     unread
@@ -550,17 +592,20 @@ fn item_end(code: &[String], from: usize) -> usize {
         if !opened && trimmed.starts_with("#[") {
             continue;
         }
+
         for letter in text.chars() {
             match letter {
                 '{' => {
                     depth += 1;
                     opened = true;
                 }
+
                 '}' => depth -= 1,
                 ';' if !opened && depth == 0 => return line,
                 _ => {}
             }
         }
+
         if opened && depth <= 0 {
             return line;
         }
@@ -581,10 +626,12 @@ fn closing_line(code: &[String], from: usize, at: usize) -> usize {
                     depth += 1;
                     opened = true;
                 }
+
                 ')' | ']' => depth -= 1,
                 _ => {}
             }
         }
+
         if !opened || depth <= 0 {
             return line;
         }
@@ -612,6 +659,7 @@ mod tests {
         ] {
             assert!(reads_as_prose(prose), "{prose}");
         }
+
         for code in [
             "tab-visualiser",
             "ctrl-shift-left",
@@ -758,6 +806,7 @@ fn drawn(row: Div) -> Div {
         for word in ["none", "faststart", "bit-perfect", " off "] {
             assert!(is_a_lone_word(word), "{word}");
         }
+
         for other in [
             "",
             "a",

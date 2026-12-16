@@ -210,6 +210,7 @@ impl Monochrome {
                 retried += 1;
                 continue;
             }
+
             return Err(Error::Refused {
                 provider: self.source.clone(),
                 op,
@@ -281,6 +282,7 @@ impl Monochrome {
             for listing in self.searched(words)? {
                 listing.weigh(identity, &mut choosing);
             }
+
             if choosing.holds_a_coded_listing() {
                 break;
             }
@@ -292,6 +294,7 @@ impl Monochrome {
                 tracing::debug!(track = track.0, ?taken, "Monochrome lists the song");
                 Ok(Some(track))
             }
+
             None => {
                 tracing::debug!(
                     title = identity.title,
@@ -313,11 +316,13 @@ impl Monochrome {
             Err(Error::Refused { status, .. }) if GONE_FROM_THE_SERVER.contains(&status) => {
                 return Ok(Reopened::Gone);
             }
+
             Err(Error::Refused { status, .. })
                 if held.is_some() && NOT_AS_HELD.contains(&status) =>
             {
                 return self.downloaded(track, None);
             }
+
             called => called?,
         };
 
@@ -335,6 +340,7 @@ impl Monochrome {
                     None => return self.downloaded(track, None),
                 }
             }
+
             None => Ranged::continuing(agent, url, response, resumed_after),
         };
         Ok(Reopened::Reading(ranged.into_resumed()))

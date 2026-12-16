@@ -10,6 +10,7 @@ pub(crate) fn bessel_i0(x: f64) -> f64 {
 
         term *= (half / step) * (half / step);
         sum += term;
+
         if term < sum * f64::EPSILON {
             break;
         }

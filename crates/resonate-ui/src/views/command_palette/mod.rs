@@ -201,6 +201,7 @@ impl RootView {
         if !self.command_palette.read(cx).is_open() {
             return;
         }
+
         self.command_palette.update(cx, |palette, cx| {
             palette.open = false;
             palette.mode = Mode::Root;
@@ -217,6 +218,7 @@ impl RootView {
             self.pop_command_palette_mode(window, cx);
             return;
         }
+
         self.close_command_palette(window, cx);
     }
 
@@ -368,6 +370,7 @@ impl RootView {
                     if palette.asked != ticket {
                         return;
                     }
+
                     palette.hits = LibraryHits {
                         query: wanted,
                         loading: false,
@@ -465,11 +468,13 @@ impl RootView {
             PaletteAction::Next => self.send(Command::Next, cx),
             PaletteAction::Previous => self.send(Command::Previous, cx),
             PaletteAction::Stop => self.send(Command::Stop, cx),
+
             PaletteAction::ToggleShuffle => {
                 let shuffle = self.player.read(cx).state().shuffle;
 
                 self.send(Command::SetShuffle(!shuffle), cx);
             }
+
             PaletteAction::CycleRepeat => {
                 let repeat = match self.player.read(cx).state().repeat {
                     RepeatMode::Off => RepeatMode::Queue,
@@ -479,6 +484,7 @@ impl RootView {
 
                 self.send(Command::SetRepeat(repeat), cx);
             }
+
             PaletteAction::ToggleMute => self.toggle_mute(cx),
             PaletteAction::VolumeStep(delta) => self.volume_by(delta, cx),
             PaletteAction::Pace(pace) => self.pace(pace, cx),
@@ -488,14 +494,17 @@ impl RootView {
             PaletteAction::EditTheLoop(edit) => self.edit_the_loop(edit, cx),
             PaletteAction::BookmarkNow => self.bookmark_now(cx),
             PaletteAction::ClearQueue => self.clear_the_queue(cx),
+
             PaletteAction::ToggleFavouritePlaying => {
                 let now = self.playing_now(cx);
+
                 if let Some(track) = now.track {
                     self.library.update(cx, |library, cx| {
                         library.favour(Favoured::Track(track), !now.favourite, cx);
                     });
                 }
             }
+
             PaletteAction::GoToPlayingAlbum(album) => self.opened(Selection::Album(album), cx),
             PaletteAction::GoToPlayingArtist(artist) => self.opened(Selection::Artist(artist), cx),
             PaletteAction::OpenListen => self.open_the_listener(cx),
@@ -509,18 +518,22 @@ impl RootView {
             PaletteAction::SelectZone(zone) => self.show_zone(zone, cx),
             PaletteAction::MovePlaybackTo(zone) => self.move_playback_to(zone, cx),
             PaletteAction::AddZone => self.add_a_zone(cx),
+
             PaletteAction::ToggleEqualiser => {
                 let on = self.equaliser.read(cx).bindings().enabled;
 
                 self.switch_the_equaliser(!on, cx);
             }
+
             PaletteAction::SelectEqProfile(profile) => {
                 let sink = self.player.read(cx).output_settings().sink.clone();
                 let binding = profile.map(Binding::Profile);
 
                 self.bind_a_curve(sink, binding, cx);
             }
+
             PaletteAction::SetSleep(until) => self.send(Command::SleepUntil(until), cx),
+
             PaletteAction::SelectTheme(palette) => {
                 let kept = theme::chosen();
                 let wearing = Appearance {
@@ -535,6 +548,7 @@ impl RootView {
                 self.wear(wearing, &Setting::Theme(palette), cx);
                 self.store(&Setting::FollowDesktopScheme(false), cx);
             }
+
             PaletteAction::SelectAccent(accent) => {
                 let dressed = Appearance {
                     accent,
@@ -543,32 +557,41 @@ impl RootView {
 
                 self.wear(dressed, &Setting::Accent(accent), cx);
             }
+
             PaletteAction::ToggleReducedMotion => {
                 let reduced = cx.global::<ResonateApp>().reduced_motion;
 
                 self.reduce_motion(!reduced, cx);
             }
+
             PaletteAction::ToggleFullScreen => window.toggle_fullscreen(),
+
             PaletteAction::ScanLibrary => {
                 self.library.update(cx, |library, cx| library.rescan(cx));
             }
+
             PaletteAction::EnrichLibrary => {
                 self.library
                     .update(cx, |library, cx| library.enrich(false, cx));
             }
+
             PaletteAction::OpenDownloads => {
                 self.open_the_downloads(cx);
             }
+
             PaletteAction::OpenWrapped => self.open_wrapped(cx),
             PaletteAction::OpenShortcuts => self.open_the_shortcuts(cx),
+
             PaletteAction::OpenSettings(category, page) => {
                 self.set_pane(Pane::Settings, cx);
                 self.open_the_place(category, page, cx);
             }
+
             PaletteAction::OpenPlaylist(playlist) => {
                 self.set_pane(Pane::Playlists, cx);
                 self.show_playlist(Some(playlist), cx);
             }
+
             PaletteAction::OpenArtist(artist) => self.opened(Selection::Artist(artist), cx),
             PaletteAction::OpenAlbum(album) => self.opened(Selection::Album(album), cx),
             PaletteAction::PlayTrack(track) => self.play(&[*track], 0, cx),
@@ -1157,6 +1180,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
             },
         )
         .into_any_element(),
+
         Leading::ThemeSwatch(palette) => {
             let sample = theme::sample(Appearance {
                 theme: *palette,
@@ -1177,6 +1201,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
                 .child(div().w(px(side * 0.55)).h_full().bg(rgb(sample.accent)))
                 .into_any_element()
         }
+
         Leading::AccentDot(accent) => {
             let sample = theme::sample(Appearance {
                 accent: *accent,
@@ -1222,6 +1247,7 @@ fn draw_trailing(
                     theme::accent(),
                 ));
             }
+
             StatusBadge::State(label) => {
                 row = row.child(kit::badge(
                     label.clone(),
@@ -1232,6 +1258,7 @@ fn draw_trailing(
                     },
                 ));
             }
+
             StatusBadge::DrillDown => {
                 row = row.child(icons::icon(
                     Icon::ChevronRight,

@@ -104,6 +104,7 @@ fn designed_in(
     if let Some(raced) = kept(&held, params, phase) {
         return raced;
     }
+
     held.push((params, phase, Arc::clone(&prototype)));
     prototype
 }
@@ -136,6 +137,7 @@ fn phase_with_every_sign_flip(spectrum: &[Complex<f64>], delay: f64) -> Vec<f64>
         if rises != rose {
             flips += 1.0;
         }
+
         rose = rises;
         *angle = PI * flips - delayed;
     }
@@ -188,7 +190,9 @@ fn design(params: SincParams, phase: FilterPhase) -> Prototype {
     for bin in &mut spectrum {
         *bin = Complex::new(bin.norm().max(floor).ln(), 0.0);
     }
+
     inverse.process(&mut spectrum);
+
     for (index, bin) in spectrum.iter_mut().enumerate() {
         let folded = match index {
             0 => 1.0,
@@ -199,6 +203,7 @@ fn design(params: SincParams, phase: FilterPhase) -> Prototype {
 
         *bin = Complex::new(bin.re * unscaled * folded, 0.0);
     }
+
     forward.process(&mut spectrum);
 
     for (index, bin) in spectrum.iter_mut().enumerate() {
@@ -206,11 +211,13 @@ fn design(params: SincParams, phase: FilterPhase) -> Prototype {
             Some(own) => {
                 (1.0 - INTERMEDIATE_SHARE_OF_LINEAR) * bin.im + INTERMEDIATE_SHARE_OF_LINEAR * own
             }
+
             None => bin.im,
         };
 
         *bin = Complex::from_polar(bin.re.exp(), angle);
     }
+
     inverse.process(&mut spectrum);
 
     let response: Vec<f64> = spectrum.iter().map(|bin| bin.re * unscaled).collect();
@@ -222,6 +229,7 @@ fn design(params: SincParams, phase: FilterPhase) -> Prototype {
 
     let (start, length) = match phase {
         FilterPhase::Linear | FilterPhase::Minimum => (0, taps),
+
         FilterPhase::Intermediate => {
             let lead = (INTERMEDIATE_LEADS_BY_HALF_WIDTHS * reach as f64).round() as usize;
             let trail = (INTERMEDIATE_TRAILS_BY_HALF_WIDTHS * reach as f64).round() as usize;
@@ -331,6 +339,7 @@ mod tests {
             (Quality::High, 0.90, 2e-6),
             (Quality::VeryHigh, 0.90, 2e-6),
         ];
+
         for (quality, flat_until, flat_within_db) in promised {
             for phase in [FilterPhase::Minimum, FilterPhase::Intermediate] {
                 let prototype =
@@ -380,6 +389,7 @@ mod tests {
         for (bin, sample) in spectrum.iter_mut().zip(samples) {
             bin.re = *sample;
         }
+
         FftPlanner::<f64>::new()
             .plan_fft_forward(size)
             .process(&mut spectrum);
@@ -430,6 +440,7 @@ mod tests {
         for (bin, sample) in spectrum.iter_mut().zip(samples) {
             bin.re = *sample;
         }
+
         FftPlanner::<f64>::new()
             .plan_fft_forward(size)
             .process(&mut spectrum);
@@ -515,6 +526,7 @@ mod tests {
             peak: 32,
             denominators: stencil_denominators(),
         };
+
         for step in 0..40 {
             let after = f64::from(step) / 97.0 - 0.2;
             let position = 32.0 + after * SAMPLED_PER_TAP as f64;

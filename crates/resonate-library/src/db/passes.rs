@@ -35,6 +35,7 @@ impl Library {
         if let Some(pass) = held.as_ref() {
             pass.cancel();
         }
+
         while self.inner.walking.load(Ordering::Acquire) {
             if self
                 .inner
@@ -249,6 +250,7 @@ impl Library {
         if let Some(after) = after {
             binds.push(Value::Text(store::path_text(after).into_owned()));
         }
+
         binds.push(Value::Integer(i64::try_from(at_most).unwrap_or(i64::MAX)));
 
         self.inner.read(|connection| {

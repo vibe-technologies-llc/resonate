@@ -273,6 +273,7 @@ fn place_to_save(state: &PlayerState, rows: &QueueRows, revision: u64) -> SavedP
         Some(track) => {
             Reached::At(track.position.to_duration(track.source.rate).as_millis() as u64)
         }
+
         None if row_being_opened(state, rows).is_some() => Reached::StillOpening,
         None => Reached::At(0),
     };
@@ -491,15 +492,18 @@ impl MobilePlayer {
         if self.catalog.tagged(track.id, &info, stamp)? == Restamped::Moved {
             self.services.analyses.lock().remove(&track.id);
         }
+
         if let Some(picture) = picture.into_copied() {
             self.catalog
                 .keep_artwork(track.id, &picture.bytes, "embedded", true)?;
         }
+
         if let Some(text) = info.tags.lyrics
             && let Err(error) = self.keep_lyric_text(track.id, text)
         {
             tracing::debug!(%error, "embedded lyrics could not be read");
         }
+
         self.take_the_place_of_missing(track.id, absorbing)?;
         Ok((self.catalog.track(track.id)?, by_the_file))
     }
@@ -623,9 +627,11 @@ impl MobilePlayer {
             self.catalog
                 .carry_queues_over(preferences.carries_the_queue_over)?;
         }
+
         for command in commands {
             self.command(command)?;
         }
+
         *previous = preferences;
         Ok(())
     }
@@ -648,6 +654,7 @@ impl MobilePlayer {
         let rows = self.playing.player()?.queued().rows;
 
         self.command(Command::JumpTo(index as usize))?;
+
         if position_ms > 0 && rows.get(index as usize).is_some() {
             self.command(Command::SeekToMoment(Duration::from_millis(position_ms)))?;
         }
@@ -766,6 +773,7 @@ impl MobilePlayer {
         if !self.playing.still_holds(zone) {
             return Ok(());
         }
+
         self.keep_volume_of(zone, &zoned)?;
 
         let (place, queue, rate) = {
@@ -799,6 +807,7 @@ impl MobilePlayer {
         {
             self.catalog
                 .save_place_of(zone.id, place.row, place.reached)?;
+
             if served_playing && let Some(rate) = rate {
                 self.catalog.keep_served_rate_of(zone.id, place.row, rate)?;
             }
@@ -827,6 +836,7 @@ impl MobilePlayer {
                 if party_streamed::names(&item.location) {
                     return None;
                 }
+
                 if served::Served::names(&item.location) {
                     return Some(catalog::KeptRow::Served(catalog::KeptServed {
                         song: self.served.song_at(&item.location),
@@ -842,11 +852,13 @@ impl MobilePlayer {
             };
 
             self.catalog.save_rows_of(zone.id, &kept, reached)?;
+
             if passed.any {
                 keeping.place = None;
                 return Ok(());
             }
         }
+
         keeping.place = Some(place);
         Ok(())
     }
@@ -906,6 +918,7 @@ impl MobilePlayer {
                         SampleRate::new(track.rate).ok(),
                     )
                 }
+
                 catalog::KeptRow::Served(served) => {
                     let location = MediaLocation::from_uri(&served.song.uri)?;
                     let its_rate = served.rate.and_then(|rate| SampleRate::new(rate).ok());
@@ -971,6 +984,7 @@ impl MobilePlayer {
         if served::Served::names(&item.location) {
             return Some(self.served.track_of(item));
         }
+
         if party_streamed::names(&item.location) {
             return Some(self.together.streamed_track(item));
         }

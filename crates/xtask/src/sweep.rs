@@ -161,6 +161,7 @@ fn swept(folder: &Folder, sweeping: &Sweeping, now: SystemTime) -> Result<Outcom
     if nothing_past_the_budget {
         return Ok(outcome);
     }
+
     if claim.is_some() {
         outcome.bytes = units::bytes_of(folder)?;
     }
@@ -182,6 +183,7 @@ fn swept(folder: &Folder, sweeping: &Sweeping, now: SystemTime) -> Result<Outcom
             }
         }
     }
+
     drop(claim);
 
     outcome.chosen = Some(chosen);
@@ -211,8 +213,10 @@ fn claimed(folder: &Folder) -> Result<Option<Vec<File>>, Error> {
             match file.try_lock() {
                 Ok(()) => held.push(file),
                 Err(TryLockError::WouldBlock) => return Ok(None),
+
                 Err(TryLockError::Error(source)) if source.kind() == io::ErrorKind::Unsupported => {
                 }
+
                 Err(TryLockError::Error(source)) => return Err(lock_error(source)),
             }
         }
@@ -346,6 +350,7 @@ fn under_the_floor(root: &Path, outcomes: &[Outcome], sweeping: &Sweeping) -> Re
         shown(sweeping.floor),
         sweeping.untouched_for_days
     );
+
     for outcome in largest {
         let held = if outcome.chosen.is_none() {
             ", held by a running build"

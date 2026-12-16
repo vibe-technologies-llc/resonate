@@ -291,9 +291,11 @@ fn laid_in(connection: &Connection, steps: usize) {
     connection
         .execute_batch(V1)
         .expect("the first release's schema");
+
     for step in &MIGRATIONS[..steps] {
         connection.execute_batch(step).expect("a released step");
     }
+
     connection
         .pragma_update(None, "user_version", as_signed(STAMPS_RELEASED[steps]))
         .expect("the stamp a release wrote");

@@ -41,6 +41,7 @@ impl Tree {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         fs::write(&path, wav.build()).expect("a writable temporary file");
     }
 
@@ -112,6 +113,7 @@ impl Wav {
             file.extend_from_slice(&synchsafe(self.id3.len() as u32));
             file.extend_from_slice(&self.id3);
         }
+
         file.extend_from_slice(b"RIFF");
         file.extend_from_slice(&(body.len() as u32).to_le_bytes());
         file.extend_from_slice(&body);
@@ -132,6 +134,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }

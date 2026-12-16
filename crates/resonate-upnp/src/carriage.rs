@@ -185,6 +185,7 @@ impl Carriage {
             if !rates.contains(&highest) {
                 rates.push(highest);
             }
+
             self.played.push(Shape { rates, layouts });
         }
         self
@@ -242,16 +243,20 @@ impl Carriage {
 
         if !flac.entries.is_empty() {
             let carriage = flac.carriage(Wrapping::Flac, &RATES_OFFERED, flac_unsaid);
+
             if !carriage.said.is_empty() {
                 carriages.push(carriage);
             }
         }
+
         if !wave.entries.is_empty() {
             for entry in &mut wave.entries {
                 entry.rates.clear();
             }
+
             carriages.push(wave.carriage(Wrapping::Wave, &RATES_OFFERED, flac_unsaid));
         }
+
         if !l16.entries.is_empty() {
             carriages.push(l16.carriage(Wrapping::L16, &L16_RATES_UNSAID, flac_unsaid));
         }
@@ -290,6 +295,7 @@ impl Seen {
                 entry.counts.push(count);
             }
         }
+
         self.entries.push(entry);
     }
 
@@ -408,6 +414,7 @@ pub(crate) fn taught(said: &[Carriage], plays: Option<&Plays>) -> Vec<Carriage> 
     {
         carriages[at] = carriages[at].clone().with_the_rates_played(plays);
     }
+
     if let Some(at) = surround_tried_in(said) {
         carriages[at] = carriages[at].clone().with_the_surround_played(plays);
     }
@@ -465,12 +472,14 @@ pub(crate) fn unite(carriages: &[Carriage]) -> (Vec<SinkFormats>, Vec<SampleRate
                 formats.push(offered);
             }
         }
+
         for rate in carriage.rates() {
             if !rates.contains(&rate) {
                 rates.push(rate);
             }
         }
     }
+
     rates.sort();
     (formats, rates)
 }

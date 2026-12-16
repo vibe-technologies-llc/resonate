@@ -88,6 +88,7 @@ impl History {
         if self.done.len() == UNDO_DEPTH {
             self.done.pop_front();
         }
+
         self.done.push_back(state);
         self.undone.clear();
     }
@@ -158,6 +159,7 @@ impl Edit {
         if content != self.content {
             self.history.keep(self.snapshot());
         }
+
         self.content = content;
 
         let end = self.content.len();
@@ -191,6 +193,7 @@ impl Edit {
 
     pub(crate) fn type_over(&mut self, range: Range<usize>, text: &str) {
         self.edited(Span::Typing, range, text);
+
         if text.contains(char::is_whitespace) {
             self.history.close();
         }
@@ -242,6 +245,7 @@ impl Edit {
             self.reversed = false;
             return range;
         }
+
         if !self.history.resumes(span, &self.selection) {
             self.history.keep(self.snapshot());
         }
@@ -409,6 +413,7 @@ impl Edit {
                 {
                     run.range.end = end;
                 }
+
                 _ => runs.push(Run {
                     range: at..end,
                     class,
@@ -980,6 +985,7 @@ mod tests {
         for key in ["d", "a", "r", "k"] {
             edit.type_over(edit.selection(), key);
         }
+
         edit.select_all();
         edit.type_over(edit.selection(), "x");
 

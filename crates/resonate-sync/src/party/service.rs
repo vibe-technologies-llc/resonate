@@ -193,9 +193,11 @@ fn kept_line(shown: &mut PartyShown, line: PartyLine) -> bool {
     if shown.chat.iter().any(|kept| kept.id == line.id) {
         return false;
     }
+
     if shown.chat.len() == CHAT_KEPT_AT_MOST {
         shown.chat.remove(0);
     }
+
     shown.chat.push(line);
 
     true
@@ -216,6 +218,7 @@ impl ChatPacing {
 
         let at = match self.said.iter().position(|(said, _)| *said == member) {
             Some(at) => at,
+
             None => {
                 self.said.push((member, VecDeque::new()));
                 self.said.len() - 1
@@ -229,9 +232,11 @@ impl ChatPacing {
         {
             times.pop_front();
         }
+
         if times.len() >= LINES_A_PERSON_SAYS_AT_MOST {
             return false;
         }
+
         times.push_back(now);
 
         true
@@ -249,6 +254,7 @@ impl ChatTold {
         if self.owed.len() == CHAT_OWED_AT_MOST {
             self.owed.pop_front();
         }
+
         self.owed.push_back(line);
     }
 
@@ -256,6 +262,7 @@ impl ChatTold {
         if self.owed.is_empty() {
             return None;
         }
+
         if self
             .last
             .is_some_and(|last| now.saturating_duration_since(last) < CHAT_TOLD_AT_MOST_EVERY)
@@ -308,6 +315,7 @@ pub struct Party {
 
 fn taking_ask(shown: &RwLock<PartyShown>, request: &PartyWantingASong) {
     let mut shown = shown.write();
+
     if let Some(at) = shown.asked_for.iter().position(|asked| asked == request) {
         shown.asked_for.remove(at);
     }
@@ -453,6 +461,7 @@ impl Party {
         let held: Vec<u64> = rows.iter().map(|(row, _)| *row).collect();
 
         self.streaming.serve(rows, window);
+
         if !self.streaming.is_hosting() {
             let _ = self.asked.send(Asked::Holding(held));
         }
@@ -484,6 +493,7 @@ impl Party {
         if claimed.contains(request) {
             return None;
         }
+
         claimed.push(request.clone());
 
         Some(RequestClaim {
@@ -518,6 +528,7 @@ impl Party {
         let _ = self.asked.send(Asked::Leave);
 
         self.streaming.stop();
+
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -586,10 +597,12 @@ impl PeopleTold {
                 self.owed = false;
                 return false;
             }
+
             Some((at, _)) if now.saturating_duration_since(*at) < PEOPLE_TOLD_AT_MOST_EVERY => {
                 self.owed = true;
                 return false;
             }
+
             _ => {}
         }
 
@@ -664,27 +677,33 @@ impl Running {
                     if let Some(task) = utc_task {
                         task.abort();
                     }
+
                     return;
                 }
+
                 Ok(Ended::Over(reach)) => {
                     if let Some(task) = utc_task {
                         task.abort();
                     }
+
                     self.streaming.end();
                     self.shown.write().reach = reach;
                     self.wait_until_left(&mut hearing).await;
                     return;
                 }
+
                 Ok(Ended::TakingOver) => {
                     self.shown.write().reach = PartyReach::Connecting;
                     retry = FIRST_RETRY;
                     continue;
                 }
+
                 Ok(Ended::Lost) => {}
                 Err(error) => tracing::debug!(%error, "a party lost its server"),
             }
 
             self.shown.write().reach = PartyReach::Reconnecting;
+
             if began.elapsed() > LAST_RETRY {
                 retry = FIRST_RETRY;
             }
@@ -692,6 +711,7 @@ impl Running {
             let until = sleep(retry);
 
             tokio::pin!(until);
+
             loop {
                 tokio::select! {
                     () = &mut until => break,
@@ -703,6 +723,7 @@ impl Running {
                     }
                 }
             }
+
             retry = (retry * 2).min(LAST_RETRY);
         }
     }
@@ -785,6 +806,7 @@ impl Running {
         if self.waiting.len() == SAID_WHILE_AWAY_AT_MOST {
             self.waiting.pop_front();
         }
+
         self.waiting.push_back(asked);
     }
 
@@ -976,6 +998,7 @@ impl Running {
         };
         let addresses = match self.punches.heard(punch, &heard, wall_seconds()) {
             Ok(addresses) => addresses,
+
             Err(unpunched) => {
                 tracing::debug!(%unpunched, "a party's punch was not acted on");
                 return;
@@ -986,6 +1009,7 @@ impl Running {
             self.streaming
                 .punched_by_the_one_dialled(sender, &addresses);
         }
+
         if !answering {
             return;
         }
@@ -1011,6 +1035,7 @@ impl Running {
         if punch.from != from || !present(from) || !present(punch.to) || !brokered {
             return Ok(());
         }
+
         if let Err(unpunched) = self.forwarded.may_answer(from, std::time::Instant::now()) {
             tracing::debug!(%unpunched, "a punch between two guests was not passed on");
             return Ok(());
@@ -1031,6 +1056,7 @@ impl Running {
         }
 
         self.held_by.retain(|(member, _)| *member != from);
+
         if !holding.rows.is_empty() {
             self.held_by.push((from, holding));
         }
@@ -1192,6 +1218,7 @@ impl Running {
         self.held_by.retain(|(held, _)| *held != member);
         self.brokered
             .retain(|pair| pair.needing != member && pair.serving != member);
+
         if self.shown.read().handing != Some(PartyHanding::To(member)) {
             self.streaming.forget_member(member);
         }
@@ -1249,14 +1276,17 @@ impl Running {
         match first?.as_deref().map(FromServer::decoded).transpose()? {
             Some(FromServer::RoomWelcome { members, host }) => {
                 self.members = members;
+
                 if !self.members.contains(&self.me) {
                     self.members.insert(0, self.me);
                 }
+
                 self.host_id = Some(host);
                 self.closes_before_welcome = 0;
                 self.no_room_answers = 0;
                 self.forget_the_servers_clock();
                 self.streaming.keep_members(&self.members);
+
                 if self.host.is_some() {
                     let members = &self.members;
 
@@ -1267,8 +1297,10 @@ impl Running {
                 } else {
                     self.streaming.forget_the_serving();
                 }
+
                 self.holding_told = None;
             }
+
             Some(FromServer::Refused(Refusal::NoSuchRoom)) => {
                 self.no_room_answers += 1;
                 return Ok(
@@ -1279,12 +1311,15 @@ impl Running {
                     },
                 );
             }
+
             Some(FromServer::Refused(Refusal::Token)) => {
                 return Ok(Ended::Over(PartyReach::TurnedAway));
             }
+
             Some(FromServer::Refused(_)) => return Ok(Ended::Lost),
             Some(FromServer::RoomEnded) => return Ok(Ended::Over(PartyReach::Ended)),
             Some(_) => return Ok(Ended::Lost),
+
             None => {
                 self.closes_before_welcome += 1;
                 return Ok(
@@ -1304,9 +1339,11 @@ impl Running {
 
         if self.host.is_some() {
             self.tell_everyone_who_is_here(&mut send).await?;
+
             if let Some(told) = self.told.clone() {
                 self.say(&mut send, None, &PartySaid::Now(told)).await?;
             }
+
             self.vouch_for_here(&mut send).await?;
         } else if let Some(host) = self.host_id {
             let hello = PartySaid::Hello {
@@ -1315,6 +1352,7 @@ impl Running {
 
             self.say(&mut send, Some(host), &hello).await?;
         }
+
         self.send_what_waited(&mut send).await?;
         send.send(&ToServer::Relaying.encoded()).await?;
         self.ask_to_stream(&mut send).await?;
@@ -1332,6 +1370,7 @@ impl Running {
                             return;
                         }
                     }
+
                     Ok(None) | Err(_) => return,
                 }
             }
@@ -1417,10 +1456,12 @@ impl Running {
             Ended::Lost if ended_in_what_was_read(&mut frames).await => {
                 Ended::Over(PartyReach::Ended)
             }
+
             ended => ended,
         };
 
         self.relay_let_go();
+
         if matches!(ended, Ended::TakingOver) {
             self.left_behind = Some(LeftBehind {
                 send,
@@ -1438,6 +1479,7 @@ impl Running {
     async fn asked(&mut self, asked: Asked, send: &mut Outgoing) -> Result<Option<Ended>> {
         match asked {
             Asked::Leave => return Ok(Some(Ended::Left)),
+
             Asked::Now(now) => {
                 if self.host.is_some() {
                     self.say(send, None, &PartySaid::Now(now.clone())).await?;
@@ -1445,12 +1487,15 @@ impl Running {
                     self.told = Some(now);
                 }
             }
+
             Asked::Ask(song) => {
                 if let (None, Some(host)) = (&self.host, self.host_id) {
                     self.say(send, Some(host), &PartySaid::Ask(song)).await?;
                 }
             }
+
             Asked::TakeAsk(request) => self.take_ask(&request),
+
             Asked::Chat(chat) => {
                 if self.host.is_some() {
                     self.hosted_line(self.me, chat);
@@ -1459,24 +1504,30 @@ impl Running {
                     self.say(send, Some(host), &PartySaid::Chat(chat)).await?;
                 }
             }
+
             Asked::Kick(member) => {
                 if self.host.is_some() {
                     self.forget_the_member(member);
                     send.send(&ToServer::RoomKick { member }.encoded()).await?;
                 }
             }
+
             Asked::WouldStream => self.ask_to_stream(send).await?,
+
             Asked::Holding(rows) => {
                 self.holding = rows;
                 self.tell_what_is_held(send).await?;
             }
+
             Asked::WhoServes(row) => {
                 if let (None, Some(host)) = (&self.host, self.host_id) {
                     self.say(send, Some(host), &PartySaid::WhoServes(row))
                         .await?;
                 }
             }
+
             Asked::Punch { to, public } => self.punch(send, to, public).await?,
+
             Asked::HandOver(member) => {
                 if let Some(token) = self.host.clone()
                     && member != self.me
@@ -1488,6 +1539,7 @@ impl Running {
                     self.shown.write().handing = Some(PartyHanding::To(member));
                 }
             }
+
             Asked::Named(name) => {
                 self.name = name;
                 self.set_own_name();
@@ -1516,37 +1568,48 @@ impl Running {
                 clock.answered(nonce, at_nanos, heard_at);
                 self.shown.write().round_trip = clock.round_trip();
             }
+
             FromServer::RoomArrived { member } => {
                 if !self.members.contains(&member) {
                     self.members.push(member);
                 }
+
                 self.publish_people();
+
                 if self.host.is_some() {
                     self.tell_everyone_who_is_here(send).await?;
+
                     if let Some(told) = self.told.clone() {
                         self.say(send, Some(member), &PartySaid::Now(told)).await?;
                     }
+
                     self.tell_the_chat_so_far(send, member).await?;
                     self.tell_the_time(send, Some(member)).await?;
                 }
             }
+
             FromServer::RoomLeft { member } => {
                 self.members.retain(|one| *one != member);
                 self.names.retain(|(named, _)| *named != member);
                 self.forget_the_member(member);
                 self.publish_people();
+
                 if self.host.is_some() {
                     self.tell_everyone_who_is_here(send).await?;
                 }
             }
+
             FromServer::RoomEnded => return Ok(Some(Ended::Over(PartyReach::Ended))),
+
             FromServer::RoomRelaying => {
                 self.relayed_from_here();
                 self.tell_what_is_held(send).await?;
             }
+
             FromServer::Relayed { from, datagram } => {
                 self.streaming.relayed_arrived(from, datagram);
             }
+
             FromServer::RoomHeard { from, sealed } => {
                 let plain = opened(&self.keys.sealer, self.room(), &sealed, LARGEST_SAID_OPENED)?;
 
@@ -1554,6 +1617,7 @@ impl Running {
                     .said_to_me(from, PartySaid::decoded(&plain)?, &sealed, send)
                     .await;
             }
+
             _ => {}
         }
 
@@ -1570,8 +1634,10 @@ impl Running {
         }
 
         let mut shown = self.shown.write();
+
         if shown.handing == Some(PartyHanding::To(member)) {
             shown.handing = Some(PartyHanding::NotTaken(member));
+
             if !self.members.contains(&member) {
                 self.streaming.forget_member(member);
             }
@@ -1602,6 +1668,7 @@ impl Running {
         };
 
         self.say(send, to, &PartySaid::Timed(timed)).await?;
+
         if to.is_none() {
             self.time_told = Some(Instant::now());
         }
@@ -1686,20 +1753,26 @@ impl Running {
                 self.streaming.forget_member(member);
                 member != *new_host
             }
+
             Ok(FromServer::RoomHeard { from, .. }) => {
                 *new_host = from;
                 true
             }
+
             Ok(FromServer::RoomEnded) => false,
+
             Ok(FromServer::RoomRelaying) => {
                 self.relayed_from_here();
                 true
             }
+
             Ok(FromServer::Relayed { from, datagram }) => {
                 self.streaming.relayed_arrived(from, datagram);
                 true
             }
+
             Ok(_) => true,
+
             Err(error) => {
                 tracing::debug!(%error, "a party's frame could not be read");
                 true
@@ -1758,54 +1831,69 @@ impl Running {
                 if !self.streaming.asked_within(SERVED_ON_UNTIL_UNASKED_FOR) {
                     return Ok(Some(Ended::Over(PartyReach::HandedOver)));
                 }
+
                 self.handed_on = Some(from);
             }
+
             PartySaid::HandOver(token) if from_the_host => return Ok(Some(self.take_over(token))),
+
             PartySaid::Hello { name } if hosting => {
                 self.names.retain(|(member, _)| *member != from);
                 self.names.push((from, name));
                 self.publish_people();
                 self.tell_everyone_who_is_here(send).await?;
             }
+
             PartySaid::People(people) if from_the_host => {
                 self.names = people;
                 self.publish_people();
             }
+
             PartySaid::Now(now) if from_the_host => {
                 self.shown.write().now = Some(now);
             }
+
             PartySaid::Ask(song) if hosting => {
                 let mut shown = self.shown.write();
+
                 if shown.asked_for.len() < WANTS_KEPT_AT_MOST {
                     shown.asked_for.push(PartyWantingASong { from, song });
                 }
             }
+
             PartySaid::Chat(chat) if hosting => {
                 if self.pacing.may_say(from, Instant::now()) {
                     self.hosted_line(from, chat);
                     self.tell_the_chat(send).await?;
                 }
             }
+
             PartySaid::Timed(timed) if from_the_host => {
                 self.hosts_time = Some(timed);
                 self.weigh_the_time();
             }
+
             PartySaid::WouldStream if hosting => self.serve_a_guest(send, from).await?,
             PartySaid::Serving(serving) if from_the_host => self.streaming.learn(from, serving),
             PartySaid::Holding(holding) if hosting => self.held_by_a_guest(from, holding),
             PartySaid::WhoServes(row) if hosting => self.broker(send, from, row).await?,
             PartySaid::ServedBy { row, by } if from_the_host => self.told_who_serves(row, by),
             PartySaid::Vouched { member, ticket } if from_the_host => self.vouched(member, ticket),
+
             PartySaid::Punch(punch) if hosting && punch.to != self.me => {
                 self.forward_a_punch(send, from, &punch, sealed).await?;
             }
+
             PartySaid::Punch(punch) => self.punched(from, punch, sealed),
+
             PartySaid::Chatted(lines) if from_the_host => {
                 let mut shown = self.shown.write();
+
                 for line in lines {
                     kept_line(&mut shown, line);
                 }
             }
+
             _ => {}
         }
 
@@ -1855,6 +1943,7 @@ mod tests {
         }
 
         let mut answered = 0;
+
         while answered < pongs {
             let Ok(Some(frame)) = accepted.incoming.read().await else {
                 return;
@@ -1873,6 +1962,7 @@ mod tests {
             if accepted.outgoing.send(&pong.encoded()).await.is_err() {
                 return;
             }
+
             answered += 1;
         }
     }
@@ -1928,6 +2018,7 @@ mod tests {
             if read || Instant::now() >= deadline {
                 break read;
             }
+
             sleep(Duration::from_millis(50)).await;
         };
 

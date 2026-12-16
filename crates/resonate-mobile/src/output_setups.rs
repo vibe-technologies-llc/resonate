@@ -222,6 +222,7 @@ fn write_setups(
         let transaction = connection.transaction()?;
 
         transaction.execute(FORGET_THE_SETUPS, params![route])?;
+
         for (name, curve, setup) in &written {
             transaction.execute(
                 KEEP_A_SETUP,
@@ -240,6 +241,7 @@ fn write_setups(
                 ],
             )?;
         }
+
         if let Some(chosen) = setups.chosen_name() {
             transaction.execute(CHOOSE_A_SETUP, params![route, chosen.as_str()])?;
         }

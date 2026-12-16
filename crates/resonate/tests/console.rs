@@ -53,6 +53,7 @@ fn an_errand_run_inside_the_console() {
 
             println!("{MODE_SAID}{asked}={}.", mode.0);
         }
+
         INTERRUPT => tell_the_console(ConsoleEvent::Interrupt).expect("an interrupt told"),
         BREAK => tell_the_console(ConsoleEvent::Break).expect("a break told"),
         other => panic!("no errand is called {other}"),
@@ -133,6 +134,7 @@ fn shown_from(mut output: PipeReader) -> Arc<Mutex<Vec<u8>>> {
 
     thread::spawn(move || {
         let mut held = [0_u8; 4_096];
+
         while let Ok(read) = output.read(&mut held) {
             let Some(arrived) = held.get(..read).filter(|arrived| !arrived.is_empty()) else {
                 return;
@@ -256,6 +258,7 @@ fn until(mut done: impl FnMut() -> bool) -> bool {
         if done() {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false

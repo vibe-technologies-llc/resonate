@@ -20,6 +20,7 @@ const ANDROID_SDK: &str = "ANDROID_HOME";
 fn main() -> ExitCode {
     match done() {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             eprintln!("xtask: {error}");
             ExitCode::FAILURE
@@ -63,6 +64,7 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
             &asked.passed_on,
             host,
         ),
+
         Task::Unified => {
             let unified = unified::resolved(root, asked.locked, host)?;
 
@@ -75,7 +77,9 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
                 host,
             )
         }
+
         Task::Audit => audited()?,
+
         Task::Check => {
             let selection = selection(asked, root)?;
 
@@ -86,6 +90,7 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
             steps.extend(plan::test(&selection, asked.locked, &[], host));
             steps
         }
+
         Task::Android => plan::android(&android_sdk()?),
         Task::Ios => plan::ios(asked.build),
     })
@@ -121,6 +126,7 @@ fn tell(selection: &Selection, since: &str, files: usize) {
                 "{files} files changed since {since}, one of them workspace-wide: every package"
             )
         }
+
         Selection::These(packages) => println!(
             "{files} files changed since {since}: {} packages changed or depending on one{}",
             packages.len(),

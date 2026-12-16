@@ -488,6 +488,7 @@ impl DocumentCatalog {
             if unprinted {
                 landed |= self.catalog.land_print(id, &shared.print).map_err(failed)?;
             }
+
             if let (true, Some(recognition)) = (unrecognised, &shared.recognition) {
                 landed |= self.take_recognition(id, recognition)?;
             }
@@ -755,6 +756,7 @@ mod tests {
         for byte in &mut bytes[WAV_HEADER_BYTES..] {
             *byte = 0x11;
         }
+
         fs::write(harness.folder.join("e.wav"), bytes).expect("a tone");
         harness
             .player
@@ -860,6 +862,7 @@ mod tests {
                     lyrics.synced,
                     learnt.recording.mbid.is_some(),
                 ),
+
                 Answer::Study(_) | Answer::Release(_) | Answer::BandPeaks(_) | Answer::Feel(_) => {
                     panic!("not words among the words")
                 }
@@ -1642,6 +1645,7 @@ mod tests {
                 .keep_lyrics(song.id, Some(TIMED), None, "lrclib")
                 .expect("kept lyrics");
         }
+
         documents.take_study(&study).expect("landed");
         harness
             .player
@@ -1714,6 +1718,7 @@ mod tests {
             .iter()
             .filter_map(|learnt| match &learnt.answer {
                 Answer::Study(study) => Some(study.clone()),
+
                 Answer::Lyrics(_) | Answer::Release(_) | Answer::BandPeaks(_) | Answer::Feel(_) => {
                     None
                 }

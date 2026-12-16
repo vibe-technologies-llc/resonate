@@ -270,6 +270,7 @@ impl RootView {
         match region {
             Region::Header => self.header(window, cx).into_any_element(),
             Region::Sidebar => self.sidebar(window, cx).into_any_element(),
+
             Region::Pane => {
                 self.rooms.grid_width.seen_in(window.viewport_size().width);
 
@@ -301,6 +302,7 @@ impl RootView {
                 )
                 .into_any_element()
             }
+
             Region::Transport => self.transport(chrome::rounded_within_the_frame(window), cx),
             Region::Backdrop => self.listening_backdrop(window, cx),
             Region::Stage => self.listening_stage_drawn(window, cx),
@@ -320,6 +322,7 @@ impl RootView {
 
     pub(super) fn content(&mut self, cx: &mut Context<Self>) -> AnyElement {
         self.controls.opening();
+
         if let Some(shows) = self.search_in_front(cx) {
             return self.search_pane(shows, cx);
         }

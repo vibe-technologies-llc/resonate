@@ -208,6 +208,7 @@ impl Moved {
             (Some(before), Some(now)) => {
                 seeked || due || before.end != now.end || before.seekable != now.seekable
             }
+
             (None, None) => false,
             _ => true,
         };

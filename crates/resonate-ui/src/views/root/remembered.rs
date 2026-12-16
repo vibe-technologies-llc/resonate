@@ -68,10 +68,13 @@ impl Remembered {
         if self.last_window_size == Some(size) {
             return false;
         }
+
         self.last_window_size = Some(size);
+
         if !self.window_size {
             return false;
         }
+
         self.window_size_unkept = Some(size);
 
         self.window_size_settled = cx.spawn(async move |this, cx| {

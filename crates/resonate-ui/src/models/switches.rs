@@ -17,14 +17,17 @@ impl LibraryModel {
         if self.choices.online == online {
             return;
         }
+
         self.choices.online = online;
         self.outreach.unreached_for = None;
         self.ask_elsewhere_after(Duration::ZERO, cx);
         self.restate_the_listing();
+
         if online {
             self.sources_moved(cx);
             self.enrich_new_songs(cx);
         }
+
         cx.notify();
     }
 
@@ -36,7 +39,9 @@ impl LibraryModel {
         if self.choices.resume == resume {
             return;
         }
+
         self.choices.resume = resume;
+
         if !resume {
             let library = Arc::clone(&self.library);
 
@@ -46,6 +51,7 @@ impl LibraryModel {
                 }
             });
         }
+
         cx.notify();
     }
 
@@ -79,6 +85,7 @@ impl LibraryModel {
                 Keep::Order(reordered) => library.keep_order(zone, &reordered),
                 Keep::Place { row, at } => library.keep_place(zone, row, at),
             };
+
             if let Err(error) = kept {
                 tracing::warn!(%error, "the queue was not kept for the next run");
             }
@@ -130,6 +137,7 @@ impl LibraryModel {
         if self.choices.studies == studies {
             return;
         }
+
         self.choices.studies = studies;
         cx.notify();
     }
@@ -142,6 +150,7 @@ impl LibraryModel {
         if self.choices.lyrics == lyrics {
             return;
         }
+
         self.choices.lyrics = lyrics;
         cx.notify();
     }
@@ -150,6 +159,7 @@ impl LibraryModel {
         if self.choices.after_scan == after_scan {
             return;
         }
+
         self.choices.after_scan = after_scan;
         cx.notify();
     }

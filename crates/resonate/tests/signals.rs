@@ -83,6 +83,7 @@ fn left(child: &mut Child) -> ExitStatus {
         if let Some(status) = child.try_wait().expect("the child to be waited on") {
             return status;
         }
+
         thread::sleep(Duration::from_millis(20));
     }
 

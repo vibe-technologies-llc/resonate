@@ -54,9 +54,11 @@ impl Place {
     pub(crate) fn title(&self) -> String {
         match self {
             Self::Artists => words::serving::artists().to_owned(),
+
             Self::Artist { name, .. } | Self::Album { name, .. } | Self::Mix { name, .. } => {
                 name.clone()
             }
+
             Self::Found { words: typed } => words::serving::found(typed.as_str()),
         }
     }
@@ -157,14 +159,17 @@ pub(crate) fn rows_of_found(found: ServedFound) -> Vec<Row> {
         rows.push(Row::Heading(words::serving::artists()));
         rows.extend(artists.into_iter().map(Row::Artist));
     }
+
     if !albums.is_empty() {
         rows.push(Row::Heading(words::serving::albums()));
         rows.extend(albums.into_iter().map(Row::Album));
     }
+
     if !mixes.is_empty() {
         rows.push(Row::Heading(words::serving::mixes()));
         rows.extend(mixes.into_iter().map(Row::Mix));
     }
+
     if !songs.is_empty() {
         rows.push(Row::Heading(words::serving::songs()));
         rows.extend(songs.into_iter().map(Row::Song));
@@ -209,9 +214,11 @@ impl Failure {
             Self::Unwelcome => words::serving::unwelcome_advice(),
             Self::Unreached if on_the_network => words::serving::unreached_on_the_network_advice(),
             Self::Unreached => words::serving::unreached_advice(),
+
             Self::Unreadable if on_the_network => {
                 words::serving::unreadable_on_the_network_advice()
             }
+
             Self::Unreadable => words::serving::unreadable_advice(),
         }
     }
@@ -316,6 +323,7 @@ impl ServerModel {
 
     pub(crate) fn shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.shown = shown;
+
         if shown && self.owes_a_first_page {
             self.read(cx);
         }
@@ -354,6 +362,7 @@ impl ServerModel {
         if chosen == self.chosen || chosen >= self.services.len() {
             return;
         }
+
         self.chosen = chosen;
         self.trail = vec![Place::Artists];
         self.read(cx);
@@ -491,6 +500,7 @@ impl ServerModel {
         {
             self.trail.pop();
         }
+
         self.trail.push(place);
         self.read(cx);
     }
@@ -499,6 +509,7 @@ impl ServerModel {
         if self.trail.len() < 2 {
             return false;
         }
+
         self.trail.pop();
         self.read(cx);
         true
@@ -533,6 +544,7 @@ impl ServerModel {
         self.page = Page::Reading;
         self.owes_a_first_page = self.waits_to_be_shown(serves.as_ref());
         cx.notify();
+
         if self.owes_a_first_page {
             self._read = None;
             return;
@@ -549,8 +561,10 @@ impl ServerModel {
                 if this.reading != serial {
                     return;
                 }
+
                 this.page = match read {
                     Ok(rows) => Page::Read(rows.into()),
+
                     Err(error) => {
                         tracing::warn!(%error, "the service could not be browsed");
                         Page::Failed(Failure::of(&error))
@@ -569,6 +583,7 @@ impl ServerModel {
                 picture.forget(cx);
             }
         }
+
         self.covers = Recent::with_budget(COVERS_HELD, COVERS_BUDGET);
         self.fetching.forget();
     }
@@ -628,10 +643,12 @@ impl ServerModel {
         if let Some(held) = self.covers.get(&wanted) {
             return held.clone();
         }
+
         #[cfg(any(test, feature = "lab"))]
         if !self.fetching.has_failed(&key) {
             settling::picture_pending();
         }
+
         if !self.fetching.may_ask(&key) {
             return None;
         }
@@ -663,6 +680,7 @@ impl ServerModel {
         cx.spawn(async move |this, cx| {
             let (answered, decoded) = match fetched.await {
                 Ok(picture) => (true, picture),
+
                 Err(error) => {
                     tracing::debug!(%error, "a cover the server holds could not be fetched");
                     (false, None)
@@ -680,11 +698,13 @@ impl ServerModel {
                     decoded.forget(cx);
                     return;
                 }
+
                 if answered {
                     let bytes = picture_bytes(&decoded);
 
                     this.covers.insert_sized(wanted, decoded, bytes).forget(cx);
                 }
+
                 cx.notify();
             });
         })

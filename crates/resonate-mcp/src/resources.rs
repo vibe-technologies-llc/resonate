@@ -59,6 +59,7 @@ impl Resource {
 
             return (!name.trim().is_empty()).then(|| Self::Playlist(PlaylistName::new(name)));
         }
+
         if let Some(named) = uri.strip_prefix(STATISTICS_OVER) {
             return Window::ALL
                 .into_iter()
@@ -74,9 +75,11 @@ impl Resource {
             Self::Queue => QUEUE.to_owned(),
             Self::Passes => PASSES.to_owned(),
             Self::Playlists => PLAYLISTS.to_owned(),
+
             Self::Playlist(name) => {
                 format!("{ONE_PLAYLIST}{}", uri_escaped(name.as_str().as_bytes()))
             }
+
             Self::Favourites => FAVOURITES.to_owned(),
             Self::Statistics(Window::Month) => STATISTICS.to_owned(),
             Self::Statistics(window) => format!("{STATISTICS_OVER}{}", window.name()),
@@ -162,6 +165,7 @@ impl Resource {
                 fields.remove(POSITION_SECONDS);
                 Value::Object(fields)
             }
+
             (_, reading) => reading,
         }
     }
@@ -181,9 +185,11 @@ impl Resource {
                 .and_then(|player| transport::queue(&*player, QUEUED_BY_DEFAULT)),
             Self::Passes => Ok(passes.states()),
             Self::Playlists => catalog::playlists(library, None, 0, LISTED_BY_DEFAULT),
+
             Self::Playlist(name) => {
                 catalog::playlist_tracks(library, name.as_str(), None, LISTED_BY_DEFAULT)
             }
+
             Self::Favourites => catalog::favourites(library, LISTED_BY_DEFAULT),
             Self::Statistics(window) => catalog::statistics(library, *window, TOP_BY_DEFAULT),
             Self::Suggestions => catalog::suggestions(library),

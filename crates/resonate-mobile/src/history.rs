@@ -131,6 +131,7 @@ impl Spool {
             if writer::writer_of(&path, stamped) == Writer::Living {
                 continue;
             }
+
             if let Err(error) = fs::remove_file(&path) {
                 tracing::debug!(%error, path = %path.display(), "a spooled history file could not be swept");
             }
@@ -156,6 +157,7 @@ fn unread(source: io::Error) -> Error {
 fn imported(kept: &dyn KeptListens, spool: &Spool, mut file: File) -> Result<HistoryBroughtIn> {
     let brought = match file.stream_position() {
         Ok(_) => bring_in_stream(kept, BufReader::new(file), &mut |_| {}),
+
         Err(_) => {
             let spooled = spool.made_of(&mut file).map_err(unread)?;
 
@@ -184,6 +186,7 @@ impl MobilePlayer {
             writeln!(written, "{}", line.map_err(Error::history)?).map_err(failed)?;
             listens += 1;
         }
+
         written.flush().map_err(failed)?;
 
         Ok(listens)
@@ -236,6 +239,7 @@ impl MobilePlayer {
                 };
                 Ok(Box::new(ListenBrainzHistory::new(client, user)))
             }
+
             ScrobbleService::LastFm => {
                 if account.lastfm_key.is_empty() || account.lastfm_secret.is_empty() {
                     return Err(Error::NoLastfmApplication);
@@ -317,6 +321,7 @@ impl KeptListens for PhoneListens<'_> {
                 Landed::Unmatched => brought.unmatched += 1,
             }
         }
+
         transaction.commit().map_err(store(StoreOp::Update))?;
         Ok(brought)
     }
@@ -639,6 +644,7 @@ pub(crate) mod tests {
             from = page.next;
             between();
         }
+
         read.sort();
         read
     }
@@ -689,6 +695,7 @@ pub(crate) mod tests {
             &mut *kept.history_pages().expect("a snapshot begins"),
             &mut || {
                 free_between.push(phone.catalog.0.try_lock().is_some());
+
                 if !moved {
                     listened(&phone, "DELETE FROM listens WHERE began = ?1", [MOMENTS[2]]);
                     listened(

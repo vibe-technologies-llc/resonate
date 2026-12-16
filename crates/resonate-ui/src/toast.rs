@@ -141,6 +141,7 @@ impl Toaster {
                 if held {
                     return Lingering::Held;
                 }
+
                 toast.lingered += LINGERS_IN_STEPS_OF;
 
                 let offer = toast.offered.as_ref().map(|offered| offered.offer);
@@ -150,6 +151,7 @@ impl Toaster {
                     Lingering::Free
                 }
             }
+
             _ => Lingering::Gone,
         }
     }
@@ -171,6 +173,7 @@ impl Toaster {
                 *times += 1;
                 true
             }
+
             None => false,
         }
     }
@@ -197,10 +200,12 @@ fn told(arriving: Waiting, cx: &mut App) {
         cx.refresh_windows();
         return;
     }
+
     if toaster.showing.is_none() {
         show(arriving, cx);
         return;
     }
+
     wait(&mut toaster.waiting, arriving);
 }
 
@@ -215,10 +220,12 @@ fn wait(waiting: &mut VecDeque<Waiting>, arriving: impl Into<Waiting>) {
             Some(at) => {
                 waiting.remove(at);
             }
+
             None if arriving.notice.tone() != Tone::Trouble => return,
             None => {}
         }
     }
+
     waiting.push_back(arriving);
 }
 
@@ -280,6 +287,7 @@ fn show(
             match cx.update(|cx| cx.default_global::<Toaster>().linger_a_step(serial)) {
                 Lingering::Gone => return,
                 Lingering::Held | Lingering::Free => {}
+
                 Lingering::Over => {
                     cx.update(withdraw);
                     return;
@@ -326,6 +334,7 @@ fn withdraw(cx: &mut App) {
             let toaster = cx.default_global::<Toaster>();
 
             toaster.showing = None;
+
             if let Some(waiting) = toaster.waiting.pop_front() {
                 show(waiting, cx);
             }
@@ -337,6 +346,7 @@ fn withdraw(cx: &mut App) {
     if let Some(toast) = toaster.showing.as_mut() {
         toast.leaving = true;
     }
+
     toaster.fading = Some(fading);
 }
 
@@ -445,6 +455,7 @@ fn offer_drawn(Offered { offer, focus }: Offered, cx: &mut Context<RootView>) ->
         }))
         .on_click(cx.listener(move |root, click: &ClickEvent, _, cx| {
             cx.stop_propagation();
+
             if focus::by_the_pointer(click) {
                 root.take_the_offer(offer, cx);
             }
@@ -465,6 +476,7 @@ fn standing_in_the_way(error: &resonate_library::Error) -> Option<String> {
         Library::UnknownLayoutField { field } => {
             return Some(words::toast::unknown_layout_field(field.to_string()));
         }
+
         Library::LayoutSyntax { .. } => words::toast::layout_syntax(),
         Library::LayoutEscapes { .. } => words::toast::layout_escapes(),
         Library::AlreadyWalking => words::toast::already_walking(),
@@ -483,9 +495,11 @@ fn standing_in_the_way(error: &resonate_library::Error) -> Option<String> {
         Library::RootNotADirectory { .. } => words::toast::not_a_folder(),
         Library::RootInsideRoot { .. } => words::toast::root_inside_root(),
         Library::NotARoot { .. } => words::toast::not_a_root(),
+
         Library::NotAPlaylistFile { .. } | Library::UnreadablePlaylistFile { .. } => {
             words::toast::not_a_playlist_file()
         }
+
         _ => return None,
     };
     Some(why.to_owned())
@@ -540,11 +554,13 @@ pub(crate) fn would_not_do(command: CommandKind, cause: Cause) -> String {
         Cause::Unreadable | Cause::Unsupported | Cause::Damaged => {
             words::toast::could_not_open().to_owned()
         }
+
         Cause::CannotSeek => words::toast::cannot_seek().to_owned(),
         Cause::NothingPlaying => match command {
             CommandKind::Pause | CommandKind::Seek | CommandKind::SeekBy | CommandKind::Loop => {
                 words::toast::nothing_playing().to_owned()
             }
+
             _ => words::toast::nothing_queued().to_owned(),
         },
         cause => plainly(cause).to_owned(),
@@ -696,6 +712,7 @@ mod tests {
         let mut steps = 0;
         loop {
             steps += 1;
+
             if toaster.linger_a_step(1) == Lingering::Over {
                 return steps;
             }
@@ -731,6 +748,7 @@ mod tests {
         for _ in 0..30 {
             assert_eq!(overtaken.linger_a_step(1), Lingering::Free);
         }
+
         wait(&mut overtaken.waiting, noted("second"));
 
         assert_eq!(overtaken.linger_a_step(1), Lingering::Over);
@@ -822,6 +840,7 @@ mod tests {
             would_not_do(CommandKind::Next, Cause::NothingPlaying),
             "There's nothing in the queue to play"
         );
+
         for cause in [
             Cause::Unreadable,
             Cause::Unsupported,

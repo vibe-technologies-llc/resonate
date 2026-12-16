@@ -92,6 +92,7 @@ impl Scratch {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         write(&self.path, text).expect("a writable temporary directory");
         self
     }

@@ -76,13 +76,16 @@ impl Sitting {
                 } else {
                     tracing::warn!("the capture was lost; opening it again");
                 }
+
                 stream = None;
                 lost_since.get_or_insert_with(Instant::now);
             }
+
             if stream.is_none() {
                 let since = lost_since.unwrap_or_else(Instant::now);
 
                 stream = self.reopened(since, &mut again);
+
                 if stream.is_some() {
                     lost_since = None;
                     filled_at_reopen = Some(self.recording.filled());
@@ -131,6 +134,7 @@ impl AudioSource for Played {
             let sample = self.mono.get(self.at).copied().unwrap_or(0.0);
 
             self.at = self.at.saturating_add(1);
+
             for word in frame.as_chunks_mut::<BYTES_PER_SAMPLE>().0 {
                 *word = sample.to_le_bytes();
             }
@@ -149,21 +153,26 @@ pub(crate) fn finished(
     if asked_to_stop {
         return Err(Error::Stopped);
     }
+
     if samples.is_empty() {
         stopped?;
+
         if dropped_frames > 0 {
             return Err(Error::OnlyDropsHeard {
                 frames: dropped_frames,
             });
         }
+
         return Err(Error::NothingHeard);
     }
+
     if dropped_frames > 0 {
         tracing::warn!(
             dropped_frames,
             "the capture dropped frames; the clip heard is kept"
         );
     }
+
     if let Err(error) = stopped {
         tracing::warn!(%error, "the capture would not stop cleanly; the clip heard is kept");
     }
@@ -358,6 +367,7 @@ mod tests {
 
         let left = sitting.until_full(Tap::lost(), Duration::from_secs(5), &hearing, |_| {
             attempts += 1;
+
             if attempts == 2 {
                 hearing.stop();
             }

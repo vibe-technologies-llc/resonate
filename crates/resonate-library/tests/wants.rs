@@ -963,6 +963,7 @@ fn wanted_every_missing_row(library: &Library) -> Result<()> {
     rows.push(release_row(4, "Harbour Lights", Vec::new()));
     rows.push(release_row(5, "Marlow", Vec::new()));
     library.land_release(album.id, &orbits(rows, Vec::new()))?;
+
     for missing in library
         .release_tracks(album.id)?
         .into_iter()
@@ -1248,6 +1249,7 @@ impl Provider for WantsOneMore {
 
     fn find(&self, identity: &Identity) -> ProvidedResult<Obtained> {
         self.asked.lock().push(identity.title.clone());
+
         if !self.pressed.swap(true, Ordering::SeqCst) {
             let album = only_album(&self.library).expect("one album");
             let late = self
@@ -1265,6 +1267,7 @@ impl Provider for WantsOneMore {
 
             assert!(progress.wants_changed(), "the poll had already closed");
         }
+
         thread::sleep(Duration::from_millis(30));
         Ok(Obtained::Nothing)
     }

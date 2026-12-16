@@ -195,6 +195,7 @@ impl PlaybackPreferences {
         if self.equaliser.sounds_unlike(&previous.equaliser) {
             lifts_within_the_bound(&profile)?;
         }
+
         if !(50..=2000).contains(&self.buffer_ms) {
             return Err(Error::BufferRange {
                 milliseconds: self.buffer_ms,
@@ -210,6 +211,7 @@ impl PlaybackPreferences {
                 self.equalisation(profile),
             )));
         }
+
         if self.replay_gain != previous.replay_gain {
             commands.push(Command::SetReplayGain(match self.replay_gain {
                 GainMode::Off => ReplayGainMode::Off,
@@ -217,6 +219,7 @@ impl PlaybackPreferences {
                 GainMode::Album => ReplayGainMode::Album,
             }));
         }
+
         if self.quality != previous.quality {
             commands.push(Command::SetQuality(match self.quality {
                 ResamplingQuality::LowLatency => Quality::LowLatency,
@@ -225,6 +228,7 @@ impl PlaybackPreferences {
                 ResamplingQuality::VeryHigh => Quality::VeryHigh,
             }));
         }
+
         if self.phase != previous.phase {
             commands.push(Command::SetFilterPhase(match self.phase {
                 ResamplingPhase::Linear => FilterPhase::Linear,
@@ -232,9 +236,11 @@ impl PlaybackPreferences {
                 ResamplingPhase::Minimum => FilterPhase::Minimum,
             }));
         }
+
         if self.true_peak != previous.true_peak {
             commands.push(Command::SetTruePeak(self.true_peak));
         }
+
         if self.restoration != previous.restoration {
             commands.push(Command::SetRestoration(match self.restoration {
                 LossyRestoration::Off => Restoration::Off,
@@ -242,26 +248,33 @@ impl PlaybackPreferences {
                 LossyRestoration::Extend => Restoration::Extend,
             }));
         }
+
         if self.buffer_ms != previous.buffer_ms {
             commands.push(Command::SetBuffer(Duration::from_millis(u64::from(
                 self.buffer_ms,
             ))));
         }
+
         if self.dsd_like_pcm != previous.dsd_like_pcm {
             commands.push(Command::SetDsdLikePcm(self.dsd_like_pcm));
         }
+
         if self.crossfeed != previous.crossfeed {
             commands.push(Command::SetCrossfeed(self.crossfeed.into()));
         }
+
         if self.channel_fold != previous.channel_fold {
             commands.push(Command::SetChannelFold(self.channel_fold.into()));
         }
+
         if self.skip_repeats_the_queue != previous.skip_repeats_the_queue {
             commands.push(Command::SetSkipUnderRepeat(self.skip_under_repeat()));
         }
+
         if self.previous_restarts != previous.previous_restarts {
             commands.push(Command::SetPreviousRestarts(self.previous()));
         }
+
         if self.smart_shuffle() != previous.smart_shuffle() {
             commands.push(Command::SetSmartShuffle(self.smart_shuffle()));
         }

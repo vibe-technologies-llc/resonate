@@ -116,6 +116,7 @@ impl Target {
             Axis::Vertical => offset.y = reached,
             Axis::Horizontal => offset.x = reached,
         }
+
         handle.set_offset(offset);
     }
 }
@@ -215,6 +216,7 @@ impl Scrollbars {
             ScrollbarMode::Shown | ScrollbarMode::AutoHidden => {
                 bar(element, id, axis, target, shown)
             }
+
             ScrollbarMode::Hidden => div().id(element).absolute(),
         }
     }
@@ -330,9 +332,11 @@ fn scrolled_presence(target: &Target, window: &mut Window, cx: &App) -> f32 {
     if let Some(until) = until {
         settling::scrollbar_lingering_until(until);
     }
+
     if fresh {
         hide_once_it_settles(window, cx);
     }
+
     if presence > 0.0 && presence < 1.0 && !cx.reduce_motion() {
         settling::scrollbar_fading();
         window.request_animation_frame();
@@ -347,6 +351,7 @@ fn hide_once_it_settles(window: &Window, cx: &App) {
             cx.background_executor()
                 .timer(SCROLLED_LINGERS - THUMB_LEAVES_OVER)
                 .await;
+
             if cx.update(|window, _| window.refresh()).is_err() {
                 tracing::debug!("the window a scrollbar was waiting to hide has gone");
             }
@@ -381,6 +386,7 @@ fn bar(
                 let track = track.get();
                 let length = axis.length(track.size);
                 let at = axis.along(event.position) - axis.along(track.origin);
+
                 if let Some(thumb) = target.thumb(axis, length)
                     && !thumb.holds(at)
                 {

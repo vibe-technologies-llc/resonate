@@ -88,8 +88,10 @@ impl FormatShares {
             let listened = format.listened.as_millis();
 
             whole += listened;
+
             if format.lossless {
                 lossless += listened;
+
                 if format.above_cd {
                     high += listened;
                 }
@@ -161,12 +163,15 @@ impl Rhythm {
             if let Some(held) = rhythm.months.get_mut(month) {
                 *held += quarter.listened;
             }
+
             if let Some(held) = rhythm.hours.get_mut(hour) {
                 *held += quarter.listened;
             }
+
             if let Some(held) = rhythm.weekdays.get_mut(weekday_of(day)) {
                 *held += quarter.listened;
             }
+
             *days.entry(day).or_default() += quarter.listened;
         }
 
@@ -223,6 +228,7 @@ fn longest_run(days: impl IntoIterator<Item = i64>) -> Option<Streak> {
         running = Some((from, day));
 
         let length = u32::try_from(day - from + 1).unwrap_or(u32::MAX);
+
         if longest.is_none_or(|(_, held)| length > held) {
             longest = Some((from, length));
         }
@@ -484,18 +490,23 @@ impl YearReview {
         if let Some(song) = self.top_songs.first() {
             lines.push(words::wrapped::top_song(named_with_its_artist(song)));
         }
+
         if let Some(artist) = self.top_artists.first() {
             lines.push(words::wrapped::top_artist(artist.name.as_str()));
         }
+
         if let Some(album) = self.top_albums.first() {
             lines.push(words::wrapped::top_album(named_with_its_artist(album)));
         }
+
         if let Some(genre) = self.top_genres.first() {
             lines.push(words::wrapped::top_genre(genre.name.as_str()));
         }
+
         if let Some(streak) = self.rhythm.longest_streak.filter(|streak| streak.days > 1) {
             lines.push(words::wrapped::longest_streak(streak.days));
         }
+
         if let Some(formats) = self.formats {
             lines.push(words::wrapped::lossless(spelled_share(
                 formats.lossless_permille,
@@ -621,6 +632,7 @@ impl YearReview {
                     None => slide,
                 })
             }
+
             (None, Some(added)) => Some(Slide::saying(
                 SlideKind::Discoveries,
                 words::wrapped::new_to_your_library(),
@@ -1019,6 +1031,7 @@ mod tests {
         for year in [i64::MAX, i64::MIN, LAST_YEAR_HELD + 1, FIRST_YEAR_HELD - 1] {
             assert_eq!(utc.year_bounds(year), Err(Error::YearNotHeld(year)));
         }
+
         for year in [
             FIRST_YEAR_HELD,
             LAST_YEAR_HELD,

@@ -79,6 +79,7 @@ impl Category {
         for group in self.groups() {
             match group.page() {
                 None => drawn.push(Drawn::Group(group)),
+
                 Some(page) => {
                     let gathered = drawn.iter().any(|held| match held {
                         Drawn::Pages(pages) => pages.contains(&page),
@@ -96,6 +97,7 @@ impl Category {
                         {
                             pages.push(page);
                         }
+
                         _ => drawn.push(Drawn::Pages(vec![page])),
                     }
                 }
@@ -173,9 +175,11 @@ impl Page {
             Self::HeadphoneCorrection => {
                 words::settings_find::autoeqs_measured_corrections_the_one_for()
             }
+
             Self::OwnMeasurement => {
                 words::settings_find::a_response_measured_elsewhere_fitted_toward()
             }
+
             Self::RoomMeasurement => words::settings_find::a_sweep_played_through_the_output(),
             Self::RoomCorrection => words::settings_find::an_impulse_response_or_speakers_placed(),
             Self::ListeningTest => words::settings_find::hear_whether_a_setting_can_be(),
@@ -209,9 +213,11 @@ impl Page {
             | Self::RoomMeasurement
             | Self::RoomCorrection
             | Self::ListeningTest => words::settings_find::corrections_and_tests(),
+
             Self::Enrichment | Self::Identical | Self::Storage => {
                 words::settings_find::keeping_the_catalog_current()
             }
+
             Self::Devices => words::settings_find::your_other_devices(),
             Self::Keys => words::settings_find::the_keyboard(),
         }
@@ -1425,6 +1431,7 @@ mod tests {
         assert!(Group::WindowButtons.is_offered_where(true, false));
         assert!(Group::WindowButtons.is_offered_where(false, false));
         assert!(!Group::WindowButtons.is_offered_where(false, true));
+
         for group in [
             Group::Device,
             Group::Colour,
@@ -1552,8 +1559,10 @@ mod tests {
             }
 
             let mut seen = Vec::new();
+
             for group in &found {
                 let category = group.category();
+
                 if seen.last() != Some(&category) {
                     assert!(
                         !seen.contains(&category),
@@ -1688,6 +1697,7 @@ mod tests {
                     }
                 }
             }
+
             shown.sort_by_key(|group| *group as usize);
 
             assert_eq!(
@@ -1746,6 +1756,7 @@ mod tests {
         let narrowing = Narrowing::of("chartreuse");
 
         assert_eq!(narrowing.anywhere().count(), 0);
+
         for category in Category::ALL {
             assert_eq!(narrowing.found(category), 0);
         }

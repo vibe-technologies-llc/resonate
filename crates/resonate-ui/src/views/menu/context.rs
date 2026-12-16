@@ -126,6 +126,7 @@ impl ContextMenu {
 
     pub(super) fn opens_beneath(&mut self, at: usize, cx: &mut Context<Self>) {
         self.beneath_closes = Task::ready(());
+
         if self
             .opened
             .as_mut()
@@ -147,6 +148,7 @@ impl ContextMenu {
         {
             return;
         }
+
         self.beneath_closes = cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(STAYS_OPEN_FOR_THE_POINTER_CROSSING)

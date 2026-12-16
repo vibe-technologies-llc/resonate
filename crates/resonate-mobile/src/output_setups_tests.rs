@@ -195,6 +195,7 @@ fn laid_before(step: &str) -> (std::path::PathBuf, Connection, usize) {
         )
         .expect("the fold");
     refolding_on(&connection).expect("the refolding function");
+
     for laid in &MIGRATIONS[..before] {
         connection.execute_batch(laid).expect("an earlier version");
     }

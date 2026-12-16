@@ -87,15 +87,18 @@ pub(crate) fn samples_in_a_frame(header: &[u8]) -> Option<u64> {
         0 => None,
         1 => Some(SHORTEST_BLOCK),
         2..=5 => Some(SMALL_BLOCK_UNIT << (code - 2)),
+
         6 => {
             let at = spelled_at()?;
             Some(u64::from(*header.get(at)?) + 1)
         }
+
         7 => {
             let at = spelled_at()?;
             let spelled = header.get(at..at.checked_add(2)?)?;
             Some(u64::from(u16::from_be_bytes(spelled.try_into().ok()?)) + 1)
         }
+
         _ => Some(LARGE_BLOCK_UNIT << (code - 8)),
     }
 }
@@ -123,6 +126,7 @@ fn past_every_id3<S: Read + Seek + ?Sized>(source: &mut S) -> Option<u64> {
         if past == at {
             break;
         }
+
         at = past;
     }
     Some(at)
@@ -132,6 +136,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Flac> {
     let start = past_every_id3(source)?;
 
     source.seek(SeekFrom::Start(start)).ok()?;
+
     if read_exact::<4, S>(source)? != MAGIC {
         return None;
     }
@@ -150,6 +155,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Flac> {
         if kind(&header) == CUESHEET && found.cue.is_none() && declared <= MAX_CUESHEET_BYTES {
             found.cue = read_cuesheet(source, declared);
         }
+
         if kind(&header) == VORBIS_COMMENT && declared <= MAX_COMMENT_BYTES {
             found.chapters = chapter_comments(source, declared).unwrap_or_default();
         }
@@ -161,6 +167,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Flac> {
         if source.seek(SeekFrom::Start(next)).is_err() {
             break;
         }
+
         if is_last(&header) {
             found.frames_at = Some(next);
             break;
@@ -195,6 +202,7 @@ fn chapter_comments<S: Read + ?Sized>(
             continue;
         };
         let lead = key.get(..CHAPTER_COMMENT.len());
+
         if lead.is_some_and(|lead| lead.eq_ignore_ascii_case(CHAPTER_COMMENT)) {
             chapters.push((key.to_ascii_uppercase(), value.to_owned()));
         }
@@ -453,6 +461,7 @@ mod tests {
             into.push(if self.audio { 0 } else { NOT_AUDIO });
             into.extend_from_slice(&[0; 13]);
             into.push(self.points.len() as u8);
+
             for point in &self.points {
                 into.extend_from_slice(&point.offset.to_be_bytes());
                 into.push(point.number);
@@ -466,6 +475,7 @@ mod tests {
 
         payload[IS_CD_DA_AT] = IS_CD_DA;
         payload[TRACK_COUNT_AT] = declared.unwrap_or(tracks.len() as u8);
+
         for track in tracks {
             track.written(&mut payload);
         }

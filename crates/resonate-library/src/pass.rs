@@ -75,6 +75,7 @@ impl<Progress: Cancelling, Summary> PassHandle<Progress, Summary> {
             if Instant::now() >= deadline {
                 return None;
             }
+
             thread::sleep(WOUND_DOWN_LOOKED_AT_EVERY);
         }
         Some(self.join())

@@ -546,6 +546,7 @@ pub(crate) fn applied(library: &Library) -> Result<OrganiseSummary> {
                 from.display()
             );
         }
+
         for sidecar in &planned.sidecars {
             assert!(sidecar.to.exists(), "{} did not land", sidecar.to.display());
         }
@@ -698,6 +699,7 @@ pub(crate) fn moved(from: &Path, to: &Path) {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).expect("a writable temporary directory");
     }
+
     fs::rename(from, to).expect("a file moved within the tree");
 }
 

@@ -98,6 +98,7 @@ impl Served {
     fn start() -> Option<Self> {
         let connection = match Connection::session() {
             Ok(connection) => connection,
+
             Err(error) => {
                 eprintln!("skipped: no session bus to talk to ({error})");
                 return None;
@@ -131,8 +132,10 @@ impl Served {
             if ready(self) {
                 return;
             }
+
             thread::sleep(Duration::from_millis(20));
         }
+
         panic!(
             "timed out waiting for {what}; the service answers on {}",
             self.name()

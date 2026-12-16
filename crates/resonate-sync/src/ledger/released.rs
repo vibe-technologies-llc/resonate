@@ -62,9 +62,11 @@ fn a_ledger_counted_at_any_released_step_opens_and_is_carried_to_the_last() {
         let connection = Connection::open_in_memory().expect("a ledger in memory");
 
         refolding_on(&connection).expect("the refold");
+
         for step in &MIGRATIONS[..counted] {
             connection.execute_batch(step).expect("a released step");
         }
+
         connection
             .pragma_update(
                 None,

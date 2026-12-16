@@ -116,6 +116,7 @@ pub fn target_dir_of(checkout: &Path, environment: &Environment) -> Option<PathB
         if templated.contains('{') {
             return None;
         }
+
         return Some(base.join(templated));
     }
     None

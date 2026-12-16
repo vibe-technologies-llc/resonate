@@ -120,11 +120,13 @@ impl<W: Wire> Session<W> {
                 let reply: ReplyDoc = decoded(&frame.body)?;
                 match (reply.cmd.as_deref(), reply.evt.as_deref()) {
                     (Some(DISPATCH), Some(READY)) => return Ok(()),
+
                     (_, Some(ERROR)) => {
                         return Err(Error::Refused {
                             code: reply.data.and_then(|fault| fault.code).unwrap_or_default(),
                         });
                     }
+
                     _ => {}
                 }
             } else {
@@ -148,6 +150,7 @@ impl<W: Wire> Session<W> {
             if left.is_zero() {
                 return Ok(None);
             }
+
             self.wire
                 .receive(left.min(ANSWERS_WITHIN), &mut self.received)?;
         }
@@ -156,19 +159,23 @@ impl<W: Wire> Session<W> {
     fn answer(&mut self, frame: Frame) -> Result<()> {
         match frame.opcode {
             Opcode::Ping => self.send(Opcode::Pong, &frame.body),
+
             Opcode::Close => {
                 let close: CloseDoc = decoded(&frame.body)?;
                 Err(Error::Closed { code: close.code })
             }
+
             Opcode::Frame => {
                 let reply: ReplyDoc = decoded(&frame.body)?;
                 match (reply.evt.as_deref(), reply.data) {
                     (Some(ERROR), Some(FaultDoc { code: Some(code) })) => {
                         Err(Error::Refused { code })
                     }
+
                     _ => Ok(()),
                 }
             }
+
             Opcode::Handshake | Opcode::Pong => Ok(()),
         }
     }

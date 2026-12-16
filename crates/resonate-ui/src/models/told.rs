@@ -37,15 +37,19 @@ fn edit_put_back_as(put_back: &Undoable) -> String {
         Edit::Renamed => words::models::it_is_again(name),
         Edit::Revised => words::models::fills_itself_from_the_search_it_had(name),
         Edit::Discarded => words::models::put_back(name),
+
         Edit::Added | Edit::Copied | Edit::Imported => {
             words::models::took_back_out_what_went_in(name)
         }
+
         Edit::Removed | Edit::Dropped | Edit::Tidied | Edit::Folded => {
             words::models::put_back_in_what_went_out(name)
         }
+
         Edit::Moved | Edit::Ordered | Edit::Kept => {
             words::models::put_back_in_the_order_it_was_in(name)
         }
+
         Edit::Refreshed => words::models::put_back_the_rows_held_before_refreshed(name),
     }
 }
@@ -58,15 +62,19 @@ fn edit_done_again_as(done_again: &Undoable) -> String {
         Edit::Renamed => words::models::it_is_again(name),
         Edit::Revised => words::models::fills_itself_from_the_search_it_was_given(name),
         Edit::Discarded => words::models::gone_again(name),
+
         Edit::Added | Edit::Copied | Edit::Imported => {
             words::models::put_back_into_what_had_gone_in(name)
         }
+
         Edit::Removed | Edit::Dropped | Edit::Tidied | Edit::Folded => {
             words::models::took_back_out_what_had_gone_out(name)
         }
+
         Edit::Moved | Edit::Ordered | Edit::Kept => {
             words::models::put_back_in_the_order_that_edit_left(name)
         }
+
         Edit::Refreshed => words::models::refreshed_from_its_link_again(name),
     }
 }
@@ -103,6 +111,7 @@ pub(super) fn scanned(summary: &ScanSummary, prompted: Prompted) -> Option<Notic
     if failed > 0 {
         said.push(words::models::could_not_be_read(failed));
     }
+
     if said.is_empty() && prompted != Prompted::ByHand && !summary.cancelled {
         return None;
     }
@@ -144,6 +153,7 @@ pub(super) fn filed(summary: &OrganiseSummary) -> Notice {
     if unmoved > 0 {
         told = [told, words::models::could_not_be_moved(unmoved)].join(" · ");
     }
+
     if summary.cancelled {
         told.push_str(words::models::stopped_early());
     }
@@ -188,6 +198,7 @@ pub(super) fn deletion_told(
         (Ok(deleted), 1) if deleted.kept > 0 => {
             Notice::Trouble(words::models::could_not_delete_the_song(title))
         }
+
         (Ok(deleted), 1) if !deleted.sidecars_kept.is_empty() => Notice::Trouble(
             words::models::DeletedTheSongLeavingFilesBeside {
                 title,
@@ -211,6 +222,7 @@ pub(super) fn deletion_told(
             .said(),
         ),
         (Ok(_), asked) => Notice::Done(words::models::deleted_songs(asked)),
+
         (Err(error), asked) => {
             tracing::error!(%error, "tracks could not be deleted");
             toast::could_not(
@@ -242,6 +254,7 @@ pub(super) fn folding_told(folded: resonate_library::Result<Deleted>) -> Notice 
             .said(),
         ),
         Ok(deleted) => Notice::Done(words::models::folded_identical_songs(deleted.files)),
+
         Err(error) => {
             tracing::error!(%error, "identical songs could not be folded");
             toast::could_not(words::models::fold_the_identical_songs(), &error)
@@ -265,9 +278,11 @@ pub(super) fn polled(summary: &PollSummary, prompted: Prompted) -> Option<Notice
     if stats.unkept > 0 {
         told = [told, words::models::could_not_be_kept(stats.unkept)].join(" · ");
     }
+
     if replaced > 0 {
         told = [told, words::models::replaced_lossy_songs(replaced)].join(" · ");
     }
+
     if summary.cancelled {
         told.push_str(words::models::stopped_early());
     }
@@ -315,6 +330,7 @@ pub(super) fn looked_up(summary: &EnrichSummary, prompted: Prompted) -> Option<N
     if stats.lyrics > 0 {
         parts.push(words::models::lyrics_for_tracks(stats.lyrics));
     }
+
     if stats.songs > 0 {
         parts.push(words::models::songs_of_albums_not_held_learnt(stats.songs));
     }
@@ -392,7 +408,9 @@ pub(super) fn sharing_told(read: Vec<resonate_library::Result<Option<Shared>>>) 
                 tracing::error!(%error, "a track could not be shared");
                 failure.get_or_insert(error);
             }
+
             Ok(None) => absent += 1,
+
             Ok(Some(shared)) => {
                 if let Some(link) = shared.written() {
                     said.get_or_insert_with(|| on_the_clipboard(&shared));
@@ -417,6 +435,7 @@ pub(super) fn sharing_told(read: Vec<resonate_library::Result<Option<Shared>>>) 
     let notice = match (asked, links.len()) {
         (1, _) => Notice::Done(said.unwrap_or_default()),
         (asked, held) if held == asked => Notice::Done(words::models::links_on_the_clipboard(held)),
+
         (asked, held) => {
             Notice::Done(words::models::SomeLinksOnTheClipboard { asked, held }.said())
         }

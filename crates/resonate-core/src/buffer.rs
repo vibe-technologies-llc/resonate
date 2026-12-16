@@ -189,6 +189,7 @@ impl AudioBuffer {
         if self.spec == spec {
             return;
         }
+
         self.retype(spec.format);
         self.spec = spec;
         self.set_frames(self.frames);
@@ -208,12 +209,14 @@ impl AudioBuffer {
                 }
                 SampleData::S32(samples)
             }
+
             (SampleData::S32(mut samples), SampleFormat::S24) => {
                 for sample in &mut samples {
                     *sample >>= 8;
                 }
                 SampleData::S24(samples)
             }
+
             (previous, format) => {
                 let mut next = SampleData::silence(format, previous.len());
 

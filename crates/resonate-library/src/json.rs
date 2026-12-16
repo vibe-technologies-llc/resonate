@@ -78,6 +78,7 @@ impl Reader<'_> {
         if depth > DEPTH_AT_MOST {
             return None;
         }
+
         self.blank();
         match self.peek()? {
             b'n' => self.eat(b"null").map(|()| Json::Null),
@@ -96,15 +97,18 @@ impl Reader<'_> {
         let mut items = Vec::new();
 
         self.blank();
+
         if self.eat(b"]").is_some() {
             return Some(Json::List(items));
         }
         loop {
             items.push(self.value(depth + 1)?);
             self.blank();
+
             if self.eat(b",").is_some() {
                 continue;
             }
+
             self.eat(b"]")?;
             return Some(Json::List(items));
         }
@@ -116,6 +120,7 @@ impl Reader<'_> {
         let mut members = Vec::new();
 
         self.blank();
+
         if self.eat(b"}").is_some() {
             return Some(Json::Object(members));
         }
@@ -128,9 +133,11 @@ impl Reader<'_> {
             self.eat(b":")?;
             members.push((key, self.value(depth + 1)?));
             self.blank();
+
             if self.eat(b",").is_some() {
                 continue;
             }
+
             self.eat(b"}")?;
             return Some(Json::Object(members));
         }
@@ -166,6 +173,7 @@ impl Reader<'_> {
             self.at += 1;
             match byte {
                 b'"' => return String::from_utf8(text).ok(),
+
                 b'\\' => {
                     let escaped = self.peek()?;
 
@@ -187,6 +195,7 @@ impl Reader<'_> {
 
                     text.extend_from_slice(letter.encode_utf8(&mut encoded).as_bytes());
                 }
+
                 byte if byte < 0x20 => return None,
                 byte => text.push(byte),
             }
@@ -199,6 +208,7 @@ impl Reader<'_> {
         if !(0xD800..0xDC00).contains(&high) {
             return char::from_u32(high);
         }
+
         self.eat(b"\\u")?;
 
         let low = self.four_hex()?;

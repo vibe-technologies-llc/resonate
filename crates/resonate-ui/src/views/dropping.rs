@@ -138,6 +138,7 @@ pub(crate) fn verdict(
     if busy {
         return Verdict::Busy;
     }
+
     if folder.is_none() {
         return Verdict::NoFolder;
     }
@@ -175,6 +176,7 @@ pub(crate) fn told_of(summary: &TakeInSummary, into: &Path) -> Notice {
     if summary.cancelled {
         return Notice::Noted(words::dropping::stopped_after_copying(stats.copied));
     }
+
     if stats.copied > 0 {
         let copied = format::bytes(stats.bytes);
 
@@ -194,6 +196,7 @@ pub(crate) fn told_of(summary: &TakeInSummary, into: &Path) -> Notice {
             .said(),
         });
     }
+
     if stats.held > 0 && stats.passed == 0 {
         return Notice::Noted(words::dropping::already_in(folder));
     }
@@ -295,6 +298,7 @@ impl Dropping {
             weighed: None,
         });
         self.weigh_the_drag(paths.to_vec(), cx);
+
         if first {
             self.watch_the_drag(cx);
         }
@@ -329,10 +333,12 @@ impl Dropping {
                     if cx.has_active_drag() {
                         return false;
                     }
+
                     this.incoming = None;
                     cx.notify();
                     true
                 });
+
                 if left.unwrap_or(true) {
                     return;
                 }
@@ -360,6 +366,7 @@ impl Dropping {
         self._taking_in = cx.spawn(async move |this, cx| {
             let handle = loop {
                 cx.background_executor().timer(COPY_LOOKED_AT_EVERY).await;
+
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     return;
                 }
@@ -453,6 +460,7 @@ impl RootView {
                     };
                     moved
                 });
+
                 if moved {
                     cx.notify();
                 }
@@ -506,21 +514,25 @@ impl RootView {
                 self.set_pane(crate::Pane::Settings, cx);
                 self.show_settings(Category::Library, cx);
             }
+
             Verdict::FolderGone => {
                 self.report(
                     Notice::Trouble(words::dropping::folder_gone_title().to_owned()),
                     cx,
                 );
             }
+
             Verdict::NothingToTake => {
                 self.report(
                     Notice::Trouble(words::dropping::nothing_title().to_owned()),
                     cx,
                 );
             }
+
             Verdict::Busy => {
                 self.report(Notice::Noted(words::dropping::busy_title().to_owned()), cx)
             }
+
             Verdict::Weighing => {}
             Verdict::Ready { .. } => self.copy_into_the_music_folder(paths, cx),
         }
@@ -536,6 +548,7 @@ impl RootView {
             into: into.clone(),
         }) {
             Ok(handle) => handle,
+
             Err(error) => {
                 tracing::error!(%error, "dropped songs could not be copied");
                 self.report(
@@ -554,6 +567,7 @@ impl RootView {
     pub(crate) fn took_in(&mut self, took: &TookIn, cx: &mut Context<Self>) {
         match &took.joined {
             Ok(summary) => self.took_in_the_songs(summary, &took.into, cx),
+
             Err(error) => {
                 tracing::error!(%error, "the copy of dropped songs failed");
                 self.report(
@@ -562,11 +576,13 @@ impl RootView {
                 );
             }
         }
+
         cx.notify();
     }
 
     fn took_in_the_songs(&mut self, summary: &TakeInSummary, into: &Path, cx: &mut Context<Self>) {
         self.report(told_of(summary, into), cx);
+
         if summary.stats.copied == 0 {
             return;
         }
@@ -964,6 +980,7 @@ mod tests {
             }
             .drops()
         );
+
         for refused in [
             Verdict::NoFolder,
             Verdict::FolderGone,

@@ -106,6 +106,7 @@ impl Shelves {
 
         let total = match counted {
             Some(total) => total,
+
             None => {
                 let total = self.library.tracks_counted(&query(0, 0))?;
                 let mut cursors = self.cursors.lock();
@@ -132,12 +133,15 @@ impl Shelves {
 
         if rows.len() > page.most as usize {
             let next = rows.split_off(page.most as usize);
+
             if let Some(next) = next.first() {
                 let mut cursors = self.cursors.lock();
+
                 if cursors.revision == revision {
                     if cursors.at.len() >= CURSORS_AT_MOST {
                         cursors.at.clear();
                     }
+
                     cursors.at.insert(page.until(), next.id);
                 }
             }
@@ -350,15 +354,18 @@ impl Shelves {
                     kept: HashMap::new(),
                 };
             }
+
             for id in ids {
                 match counted.kept.get(id) {
                     Some(count) => {
                         found.insert(*id, *count);
                     }
+
                     None => unknown.push(*id),
                 }
             }
         }
+
         if unknown.is_empty() {
             return Ok(found);
         }
@@ -370,6 +377,7 @@ impl Shelves {
             if counted.revision == revision {
                 counted.kept.insert(id, count);
             }
+
             found.insert(id, count);
         }
         Ok(found)
@@ -437,6 +445,7 @@ impl Pcm for Decoding {
         if self.decoder.info().is_seekable {
             return self.decoder.seek(to);
         }
+
         *self = Self::open(Arc::clone(&self.sources), self.location.clone(), self.span)?;
         Ok(Frames::ZERO)
     }
@@ -500,6 +509,7 @@ fn served_as(track: &Track) -> Option<(AudioKind, Content, u64)> {
 
     Some(match track.span {
         None => (kind_of(file)?, Content::Untouched, track.file_size),
+
         Some(_) => {
             let (spec, frames) = waved(track)?;
             (
@@ -616,10 +626,12 @@ impl Shelves {
                 kind: AudioKind::Wave,
                 content: Content::Converted,
             }),
+
             Ok(cut) => {
                 tracing::debug!(decoded = ?cut.spec, announced = ?announced, location = %track.location, "a cut decodes otherwise than its row says, so it is not served");
                 None
             }
+
             Err(error) => {
                 tracing::debug!(%error, location = %track.location, "a cut asked for on the network would not decode");
                 None
@@ -642,10 +654,12 @@ impl Catalog for Shelves {
         let found = match (kind, within) {
             (Kind::Song, _) => searched_as(query, song_column, Denials::Read)
                 .map(|text| self.songs_found(within, text, page)),
+
             (Kind::Album, Within::Catalog | Within::Albums) => {
                 searched_as(query, album_column, Denials::Refused)
                     .map(|text| self.albums(albums_named(text), page))
             }
+
             (Kind::Album, Within::Artists) => searched_as(query, album_column, Denials::Refused)
                 .map(|text| {
                     self.albums(
@@ -666,13 +680,16 @@ impl Catalog for Shelves {
                         page,
                     )
                 }),
+
             (Kind::Artist, Within::Catalog | Within::Artists) => {
                 searched_as(query, artist_column, Denials::Refused)
                     .map(|text| self.artists(artists_named(text), page))
             }
+
             (Kind::Playlist, Within::Catalog) => {
                 playlists_named(query).map(|named| self.playlists(named.as_deref(), page))
             }
+
             (Kind::Album | Kind::Artist | Kind::Playlist, _) => Some(Ok(Shelved {
                 held: Vec::new(),
                 total: 0,
@@ -689,13 +706,16 @@ impl Catalog for Shelves {
         let library = &self.library;
         Ok(Some(match shelf {
             Shelf::Artists => self.artists(artists_named(None), page)?,
+
             Shelf::Artist(id) => {
                 if library.artist_detail(id)?.is_none() {
                     return Ok(None);
                 }
                 self.albums(by_the_artist(id), page)?
             }
+
             Shelf::Albums => self.albums(albums_named(None), page)?,
+
             Shelf::Album(id) => {
                 let Some(album) = library.album(id)? else {
                     return Ok(None);
@@ -719,6 +739,7 @@ impl Catalog for Shelves {
                     .collect();
                 Shelved { held, total }
             }
+
             Shelf::Songs => self.songs(page)?,
             Shelf::Playlists => self.playlists(None, page)?,
             Shelf::Playlist(id) => return self.played_from(id, page),
@@ -741,10 +762,12 @@ impl Catalog for Shelves {
                     cover: None,
                 }))
             }
+
             Shelf::Album(id) => library
                 .album(id)?
                 .map(|album| self.album_held(&album))
                 .transpose(),
+
             Shelf::Playlist(id) => {
                 let Some(playlist) = library.playlist(id)? else {
                     return Ok(None);
@@ -758,6 +781,7 @@ impl Catalog for Shelves {
                     cover: None,
                 }))
             }
+
             Shelf::Artists | Shelf::Albums | Shelf::Songs | Shelf::Playlists => Ok(None),
         }
     }
@@ -796,10 +820,12 @@ impl Catalog for Shelves {
                 kind,
                 content: Content::Untouched,
             })),
+
             Ok(None) => {
                 tracing::debug!(path = %path.display(), "a song asked for on the network is no regular file");
                 Ok(None)
             }
+
             Err(error) => {
                 tracing::debug!(%error, path = %path.display(), "a song asked for on the network is not there");
                 Ok(None)
@@ -931,6 +957,7 @@ fn formula(
                 .collect::<Option<_>>()?,
         ),
         Query::Present { .. } => return None,
+
         Query::Text { field, test, text } => {
             let column = column_of(*field)?;
             match test {
@@ -942,6 +969,7 @@ fn formula(
                     }
                     atom(column, unquoted(text), Reach::Whole, denied)
                 }
+
                 Test::Contains | Test::Lacks => {
                     let denied = *test == Test::Lacks;
                     let words = begun_words(text);
@@ -971,17 +999,20 @@ fn formula(
 fn clauses(formula: &Formula) -> Option<Vec<Vec<Atom>>> {
     match formula {
         Formula::Atom(atom) => Some(vec![vec![atom.clone()]]),
+
         Formula::All(all) => {
             let mut held = Vec::new();
 
             for one in all {
                 held.extend(clauses(one)?);
+
                 if held.len() > CLAUSES_AT_MOST {
                     return None;
                 }
             }
             Some(held)
         }
+
         Formula::Any(any) => {
             let mut held: Vec<Vec<Atom>> = vec![Vec::new()];
 
@@ -994,12 +1025,15 @@ fn clauses(formula: &Formula) -> Option<Vec<Vec<Atom>>> {
                         if before.len() + clause.len() > ALTERNATIVES_AT_MOST {
                             return None;
                         }
+
                         crossed.push(before.iter().chain(clause).cloned().collect());
+
                         if crossed.len() > CLAUSES_AT_MOST {
                             return None;
                         }
                     }
                 }
+
                 held = crossed;
             }
             Some(held)
@@ -1017,6 +1051,7 @@ fn searched_as(
     if clauses.iter().any(Vec::is_empty) {
         return None;
     }
+
     if clauses.is_empty() {
         return Some(None);
     }
@@ -1052,6 +1087,7 @@ fn playlists_named(query: &Query) -> Option<Option<String>> {
             (!words.is_empty() && words.iter().all(|word| begins_with_enough_letters(word)))
                 .then(|| words.join(" "))
         }
+
         _ => None,
     };
     match query {
@@ -1137,15 +1173,19 @@ impl Offered {
         let mut state = self.state.lock();
 
         state.wanted = on;
+
         if !on {
             if let Some(stopping) = state.server.take() {
                 self.restart_after(&mut state, stopping, "resonate-offer-stop");
             }
+
             return;
         }
+
         if state.server.is_some() || state.restarting {
             return;
         }
+
         state.server = started(
             &self.library,
             self.kept_in.as_deref(),
@@ -1174,7 +1214,9 @@ impl Offered {
         if state.name == name {
             return;
         }
+
         state.name = name;
+
         if state.restarting {
             return;
         }
@@ -1202,11 +1244,13 @@ impl Offered {
                 let mut state = held.lock();
 
                 state.restarting = false;
+
                 if state.wanted {
                     state.server =
                         started(&library, kept_in.as_deref(), &offering, state.name.clone());
                 }
             });
+
         if let Err(error) = spawned {
             state.restarting = false;
             tracing::warn!(%error, "the media server could not be stopped and started again off the window's thread");
@@ -1241,6 +1285,7 @@ fn started(
             );
             Some(server)
         }
+
         Err(error) => {
             tracing::warn!(%error, "the catalog could not be offered on the network");
             None
@@ -1306,6 +1351,7 @@ mod tests {
                 Entry::Shelf(_) => None,
             }));
             from += returned;
+
             if returned == 0 || from >= total {
                 return (titles, total);
             }
@@ -1323,6 +1369,7 @@ mod tests {
             )
             .expect("a song");
         }
+
         fs::write(root.join("whole.wav"), silent_wave(20)).expect("a sheet's file");
         fs::write(root.join("whole.cue"), CUT).expect("a sheet");
 
@@ -1612,11 +1659,13 @@ mod tests {
                 described(port, cut.id),
             ));
         }
+
         drop(server);
 
         let _ = fs::remove_dir_all(&root);
 
         assert_eq!(served.len(), 2);
+
         for (start, decode, head, body, part_head, part, mid_frame_head, mid_frame, didl) in served
         {
             let start = start.expect("a cut").get();
@@ -1843,6 +1892,7 @@ mod tests {
             totals.push(total);
             titles.extend(held);
             from += returned;
+
             if returned < most || from >= total {
                 return (titles, totals);
             }
@@ -1856,6 +1906,7 @@ mod tests {
         let catalog = root.join("catalog.db");
 
         fs::create_dir_all(&music).expect("a music folder");
+
         for (file, title) in [
             ("a.wav", "Alpha"),
             ("b.wav", "Bravo"),
@@ -1869,6 +1920,7 @@ mod tests {
             )
             .expect("a song");
         }
+
         fs::write(music.join("whole.wav"), silent_wave(20)).expect("a sheet's file");
         fs::write(music.join("whole.cue"), CUT).expect("a sheet");
 
@@ -2007,12 +2059,14 @@ mod tests {
             assert_eq!(titles, served);
             assert!(totals.iter().all(|total| *total == 4), "{totals:?}");
         }
+
         for (mut titles, totals) in on_the_album {
             titles.sort_unstable();
 
             assert_eq!(titles, ["Alpha", "Charlie", "Echo"]);
             assert!(totals.iter().all(|total| *total == 3), "{totals:?}");
         }
+
         for (mut titles, totals) in listed {
             titles.sort_unstable();
 
@@ -2667,6 +2721,7 @@ mod tests {
         let catalog = root.join("catalog.db");
 
         fs::create_dir_all(&music).expect("a music folder");
+
         for at in 0..SONGS_LISTED {
             fs::write(
                 music.join(format!("{at}.wav")),
@@ -2774,6 +2829,7 @@ mod tests {
                         format!("list {list:03}")
                     ])
                     .expect("a playlist");
+
                 for position in 0..ROWS_A_PLAYLIST {
                     let (path, start) = &songs[position % songs.len()];
 
@@ -2783,6 +2839,7 @@ mod tests {
                 }
             }
         }
+
         filling.commit().expect("the playlists are kept");
         written
             .execute_batch("UPDATE tracks SET sample_format = 255;")
@@ -2892,6 +2949,7 @@ mod tests {
                       VALUES (1, 'Songs', 'songs', 0, 0);",
             )
             .expect("an artist, an album and a playlist");
+
         {
             let mut song = filling
                 .prepare(
@@ -2910,6 +2968,7 @@ mod tests {
                 .expect("a song");
             }
         }
+
         filling
             .execute_batch(
                 "INSERT INTO tracks_fts (rowid, title, artist, album, genre, lyrics)
@@ -2978,10 +3037,12 @@ mod tests {
 
             while let Ok(length) = told.recv(&mut buffer) {
                 let datagram = String::from_utf8_lossy(&buffer[..length]);
+
                 if let Some(line) = datagram.lines().find_map(|line| line.strip_prefix("NTS: ")) {
                     heard.push(line.trim().to_owned());
                 }
             }
+
             heard.dedup();
             heard
         }

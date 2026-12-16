@@ -60,6 +60,7 @@ impl Punches {
                 to: punch.to,
             });
         }
+
         self.heard
             .admit(heard.sealed, punch.sealed_at, now)
             .map_err(Unpunched::Unfresh)?;
@@ -74,6 +75,7 @@ impl Punches {
         if self.answered.contains_key(&member) || self.answered.len() >= MEMBERS_ANSWERED_AT_MOST {
             return Err(Unpunched::AnsweredLately { member });
         }
+
         self.answered.insert(member, at);
         Ok(())
     }

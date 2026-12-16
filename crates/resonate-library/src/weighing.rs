@@ -142,6 +142,7 @@ impl Library {
         if weighed.held_nothing() {
             return Ok(weighed);
         }
+
         progress.counted(weighed.objects + weighed.covers);
 
         let mut moved_keys = Vec::new();
@@ -154,6 +155,7 @@ impl Library {
 
             let reads_back = match vault.verify(&object.path, object.form) {
                 Ok(reads_back) => reads_back,
+
                 Err(error) if vault.failed_itself(&error) => {
                     weighed.unreached.push(VaultUnreached {
                         path: object.path.clone(),
@@ -162,6 +164,7 @@ impl Library {
                     progress.weighed_one();
                     continue;
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, path = %object.path.display(), "a vault object failed as it was read back");
                     false
@@ -169,8 +172,10 @@ impl Library {
             };
 
             self.note_validated(&object.key, reads_back)?;
+
             if reads_back {
                 weighed.objects_held += 1;
+
                 if packed_before_the_frames(vault, object.form, &object.path) {
                     weighed.unframed.push(object.path.clone());
                 }
@@ -178,6 +183,7 @@ impl Library {
                 moved_keys.push(object.key);
                 weighed.objects_moved.push(object.path.clone());
             }
+
             progress.weighed_one();
         }
 
@@ -188,24 +194,29 @@ impl Library {
                 weighed.cancelled = true;
                 return Ok(weighed);
             }
+
             match vault.verify_cover(&cover.path) {
                 Ok(true) => weighed.covers_held += 1,
+
                 Ok(false) => {
                     covers_moved_keys.push(cover.key);
                     weighed.covers_moved.push(cover.path.clone());
                 }
+
                 Err(error) if vault.failed_itself(&error) => {
                     weighed.unreached.push(VaultUnreached {
                         path: cover.path.clone(),
                         error,
                     });
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, path = %cover.path.display(), "a vault cover failed as it was read back");
                     covers_moved_keys.push(cover.key);
                     weighed.covers_moved.push(cover.path.clone());
                 }
             }
+
             progress.weighed_one();
         }
 
@@ -215,11 +226,13 @@ impl Library {
 
         if !weighed.unframed.is_empty() {
             weighed.reframed = Some(reframe(vault, &weighed.unframed, progress)?);
+
             if progress.is_cancelled() {
                 weighed.cancelled = true;
                 return Ok(weighed);
             }
         }
+
         if weighed.failing() > 0 {
             weighed.mended = Some(VaultMended {
                 released: self.release_the_rows_of(&moved_keys)?,

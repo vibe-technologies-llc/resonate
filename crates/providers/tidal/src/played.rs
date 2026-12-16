@@ -62,14 +62,17 @@ pub(crate) fn found(finds: &impl Finds, identity: &Identity) -> Result<Obtained>
     if linked.is_none() && !identity.may_be_listed() {
         return Ok(Obtained::Nothing);
     }
+
     if let Some(track) = linked
         && let Some(delivery) = finds.delivered(track)?
     {
         return Ok(Obtained::Found(delivery));
     }
+
     if !identity.may_be_listed() {
         return Ok(Obtained::Nothing);
     }
+
     for track in finds
         .tracks_for(identity)?
         .into_iter()
@@ -130,10 +133,12 @@ impl Player<'_> {
 
         let media = match read {
             Ok(Manifest::Media(media)) => media,
+
             Ok(Manifest::Withheld(withheld)) => {
                 tracing::debug!(track = track.0, ?withheld, provider = %self.source, "a stream this provider does not take");
                 return Ok(None);
             }
+
             Err(manifest::Unread::OffItsHosts) => {
                 tracing::warn!(track = track.0, provider = %self.source, "a manifest named media off TIDAL's audio hosts");
                 return Err(Error::OffItsHosts {
@@ -141,6 +146,7 @@ impl Player<'_> {
                     op,
                 });
             }
+
             Err(unread) => {
                 tracing::debug!(track = track.0, ?unread, %mime, provider = %self.source, "a manifest could not be read");
                 return Err(self.unreadable(op));
@@ -233,6 +239,7 @@ fn streamed(provider: &SourceId, agent: &Agent, media: Media) -> Result<Streamed
         Opened::Reading { reader, .. } => {
             Ok(Streamed::onward(reader, Some(STREAMED_AS.to_owned())))
         }
+
         Opened::Gone => Err(resonate_providers::not_offered(provider, op)),
     }
 }
@@ -266,6 +273,7 @@ fn downloaded(provider: &SourceId, agent: Agent, media: Media, op: ProviderOp) -
                 op,
                 source,
             }),
+
             Err(unremuxable) => {
                 tracing::debug!(?unremuxable, %provider, "a stream held no FLAC track to take");
                 Err(Error::Unreadable {

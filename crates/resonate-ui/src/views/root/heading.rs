@@ -300,10 +300,12 @@ impl RootView {
                 };
 
                 listed = listed.child(self.pane_row(pane, count.filter(|_| tabs.counts), cx));
+
                 if pane == Pane::Playlists {
                     listed = listed.children(self.pinned_rows(cx));
                 }
             }
+
             browse = browse.child(listed);
         }
 

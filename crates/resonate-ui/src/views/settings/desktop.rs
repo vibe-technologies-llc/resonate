@@ -242,6 +242,7 @@ impl RootView {
         {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -264,6 +265,7 @@ impl RootView {
             );
             return;
         }
+
         self.settings_fields
             .read(cx)
             .discord_icon
@@ -295,6 +297,7 @@ impl RootView {
         {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }

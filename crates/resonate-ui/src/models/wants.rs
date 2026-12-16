@@ -40,6 +40,7 @@ impl LibraryModel {
 
             let landed = this.update(cx, |this, cx| {
                 this.wants_landed(wanted, Change::Want.doing(), Wanted::ThePlaylists, cx);
+
                 if let Some((recording, zone)) = awaited {
                     this.play_if_landing(recording, zone);
                 }
@@ -63,12 +64,15 @@ impl LibraryModel {
                 self.list_as_downloads(&wanted, cx);
                 self.fetch_or_say_nobody_can(cx);
             }
+
             Ok(_) => {}
+
             Err(error) => {
                 tracing::error!(%error, "release tracks could not be wanted");
                 toast::tell(toast::could_not(doing, &error), cx);
             }
         }
+
         self.read(reread, cx);
     }
 

@@ -51,6 +51,7 @@ pub(crate) fn of_group(group: &ChapterGroup) -> Vec<Marked> {
                     title: title_of(&chapter.tags),
                 })
             }
+
             ChapterGroupItem::Group(_) => None,
         })
         .take(MOST_CHAPTERS)
@@ -159,6 +160,7 @@ pub(crate) fn cut(marked: &[Marked], rate: SampleRate, file: &TagSet) -> Option<
 
     starts.sort_by_key(|(at, _)| *at);
     starts.dedup_by_key(|(at, _)| *at);
+
     if starts.len() < FEWEST_CHAPTERS_CUT {
         return None;
     }
@@ -184,6 +186,7 @@ pub(crate) fn cut(marked: &[Marked], rate: SampleRate, file: &TagSet) -> Option<
     .billed_by(&whole);
 
     cut.heard_from_the_head();
+
     for (track, (_, title)) in cut.tracks.iter_mut().zip(&starts) {
         track.tags.title = title.map(str::to_owned);
     }

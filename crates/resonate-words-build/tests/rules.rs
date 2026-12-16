@@ -204,6 +204,7 @@ fn source_files(folder: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();
@@ -317,10 +318,12 @@ fn every_function_a_rule_names_is_written_somewhere_in_the_source() {
         }
 
         let text = fs::read_to_string(&path).expect("a readable rule");
+
         for name in names_in(&text) {
             if !written_by_others(&name) && !written.contains(&name) {
                 missing.push(format!("{} names {name}", entry.file_name().display()));
             }
+
             named.insert(name);
         }
     }

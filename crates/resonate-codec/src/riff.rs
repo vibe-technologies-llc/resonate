@@ -82,9 +82,11 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Riff> {
         if walked == 0 && chunk.is(DS64) {
             sizes = Sizes::read(&read_bounded(source, size, MOST_DS64_BYTES));
         }
+
         if chunk.is(LIST) && size >= FORM_BYTES {
             read_info_list(source, size - FORM_BYTES, &mut info_left, &mut found.info);
         }
+
         if chunk.is(FMT)
             && layout == Layout::Riff
             && size >= FMT_PLAIN_BYTES
@@ -96,6 +98,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Riff> {
             found.mask = fmt.mask;
             found.valid_bits = fmt.valid_bits;
         }
+
         if ID3_CHUNKS.iter().any(|id| chunk.is(id)) {
             found.id3 = read_id3_chunk(source, size).or(found.id3);
         }
@@ -103,6 +106,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Riff> {
         let Some(next) = body.checked_add(layout.padded(size)) else {
             break;
         };
+
         if source.seek(SeekFrom::Start(next)).is_err() {
             break;
         }
@@ -141,6 +145,7 @@ impl Layout {
                     size: payload_size(&header)?,
                 })
             }
+
             Self::Wide(wide) => {
                 let mut header = [0_u8; WIDEST_CHUNK_HEADER];
 
@@ -274,6 +279,7 @@ fn read_info_list<S: Read + Seek + ?Sized>(
         if read + 8 + taken > size {
             break;
         }
+
         read += 8 + taken;
 
         let Ok(body) = source.stream_position() else {
@@ -296,6 +302,7 @@ fn read_info_list<S: Read + Seek + ?Sized>(
 
         entries.push((name, value));
     }
+
     *left = left.saturating_sub(read);
 
     let encoding = detected(&entries.iter().fold(Vec::new(), |mut all, (_, value)| {
@@ -366,6 +373,7 @@ mod tests {
         into.extend_from_slice(id);
         into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         into.extend_from_slice(payload);
+
         if payload.len() % 2 == 1 {
             into.push(0);
         }

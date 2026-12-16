@@ -768,8 +768,10 @@ impl Search {
             if word.column.is_some() || word.text.contains('"') {
                 return None;
             }
+
             words.push(word.text.as_str());
         }
+
         if words.is_empty() {
             return None;
         }
@@ -833,10 +835,12 @@ fn tokens_of(text: &str) -> Tokens {
             begun.get_or_insert(at);
             continue;
         }
+
         if let Some(from) = begun.take() {
             tokens.push(lettered(text, from..at));
         }
     }
+
     if let Some(from) = begun {
         tokens.push(lettered(text, from..text.len()));
     }
@@ -886,14 +890,17 @@ fn merge(lit: &mut Lit) {
         };
         match kept.checked_sub(1).and_then(|last| lit.get_mut(last)) {
             Some(held) if run.start <= held.end => held.end = held.end.max(run.end),
+
             _ => {
                 if let Some(slot) = lit.get_mut(kept) {
                     *slot = run;
                 }
+
                 kept += 1;
             }
         }
     }
+
     lit.truncate(kept);
 }
 
@@ -925,6 +932,7 @@ impl Token {
         if all.is_empty() {
             return Alternatives::new();
         }
+
         if self.denied {
             return all
                 .into_iter()
@@ -986,6 +994,7 @@ impl Token {
         if let Some(column) = Column::of(key) {
             return Reading::Scoped(column, self.value.clone());
         }
+
         if let Some(terms) = Named::of(key).and_then(|named| narrowed(named, &self.value)) {
             return Reading::Narrowing(terms);
         }
@@ -1014,6 +1023,7 @@ fn clauses(tokens: &[Token]) -> Vec<Clause> {
         } else {
             clauses.push(Clause { any: asked.clone() });
         }
+
         joining = false;
     }
 
@@ -1055,6 +1065,7 @@ impl Pending {
                 whole: self.whole,
             });
         }
+
         self.quoted = false;
         self.denied = false;
         self.whole = false;
@@ -1070,22 +1081,28 @@ fn tokens(text: &str) -> Vec<Token> {
         match character {
             QUOTE if inside => inside = false,
             _ if inside => pending.value.push(character),
+
             QUOTE => {
                 if pending.opens_a_whole_name() {
                     pending.whole = true;
                     pending.value.clear();
                 }
+
                 inside = true;
                 pending.quoted = true;
             }
+
             DENIED if pending.starting() => pending.denied = true,
+
             ':' if pending.keying() => {
                 pending.key = Some(std::mem::take(&mut pending.value));
             }
+
             _ if character.is_whitespace() => pending.settle(&mut found),
             _ => pending.value.push(character),
         }
     }
+
     pending.settle(&mut found);
 
     found
@@ -1100,6 +1117,7 @@ fn narrowed(named: Named, value: &str) -> Option<Vec<Term>> {
                 age: age(rest)?,
             }])
         }
+
         Named::Plays => {
             let (counted, within) = windowed(value)?;
             bounded(counted, plays, move |compare, plays| Term::Plays {
@@ -1108,6 +1126,7 @@ fn narrowed(named: Named, value: &str) -> Option<Vec<Term>> {
                 within,
             })
         }
+
         Named::Played => {
             let (compare, rest) = Compare::of(value);
             Some(vec![Term::Played {
@@ -1115,6 +1134,7 @@ fn narrowed(named: Named, value: &str) -> Option<Vec<Term>> {
                 age: age(rest)?,
             }])
         }
+
         Named::Year => bounded(value, year, |compare, year| Term::Year { compare, year }),
         Named::Length => bounded(value, span, |compare, spanned| Term::Length {
             compare,
@@ -1131,6 +1151,7 @@ fn narrowed(named: Named, value: &str) -> Option<Vec<Term>> {
             }]),
             None => bounded(value, beats, |compare, bpm| Term::Tempo { compare, bpm }),
         },
+
         Named::Key => {
             let (beside, written) = match value.strip_prefix(BESIDE) {
                 Some(written) => (true, written),
@@ -1145,6 +1166,7 @@ fn narrowed(named: Named, value: &str) -> Option<Vec<Term>> {
                 Term::Key { key, spelling }
             }])
         }
+
         Named::Energy => bounded(value, level, |compare, level| Term::Energy {
             compare,
             level,
@@ -1180,6 +1202,7 @@ fn bounded<T: Copy + PartialOrd>(
             (false, false) => Some(between(read(first)?, read(second)?, term)),
         };
     }
+
     if let Some((first, second)) = value.split_once('-')
         && let (Some(first), Some(second)) = (read(first), read(second))
     {
@@ -1362,9 +1385,11 @@ fn spanned(length: Duration, grain: Grain) -> String {
         let held = rest / unit.seconds();
 
         rest %= unit.seconds();
+
         if held > 0 || !written.is_empty() || unit == grain.unit {
             written.push_str(&format!("{held}{}", unit.name()));
         }
+
         if unit <= grain.unit && rest == 0 {
             break;
         }

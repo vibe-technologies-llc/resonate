@@ -122,12 +122,15 @@ impl Outcome {
             | Self::BySearch
             | Self::ByFingerprint
             | Self::TracksUnmatched => Section::Tracks,
+
             Self::Artists | Self::Profiles | Self::ArtistsUnmatched | Self::ReleasesFound => {
                 Section::Artists
             }
+
             Self::Covers | Self::CoversMissing | Self::Portraits | Self::PortraitsMissing => {
                 Section::Pictures
             }
+
             Self::Lyrics | Self::LyricsMissing | Self::Songs => Section::Words,
             Self::Studied | Self::Fakes | Self::Recognised | Self::Misnamed => Section::Studies,
             Self::Refused => Section::Trouble,

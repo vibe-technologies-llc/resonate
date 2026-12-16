@@ -317,12 +317,14 @@ fn relayed_download(
         if response.status().as_u16() != SERVICE_UNAVAILABLE {
             break response;
         }
+
         if asked_again == RESUMES_AT_MOST {
             return Err(Error::Busy {
                 provider: provider.clone(),
                 op,
             });
         }
+
         asked_again += 1;
 
         let wait = retry_after_of(&response)
@@ -361,9 +363,11 @@ fn relayed_download(
                 None => relayed_download(provider, agent, url, bearer, None),
             }
         }
+
         status if held.is_some() && NOT_AS_HELD.contains(&status) => {
             relayed_download(provider, agent, url, bearer, None)
         }
+
         FORBIDDEN | NOT_FOUND | GONE => Ok(Reopened::Gone),
         UNAUTHORISED => Err(Error::Unwelcome {
             provider: provider.clone(),
@@ -564,6 +568,7 @@ impl HifiApi {
             for listing in self.hosted_listings(hosting, words)? {
                 choosing.weigh(identity, &listing.weighed(), TrackId(listing.id));
             }
+
             if choosing.holds_a_coded_listing() {
                 break;
             }
@@ -717,6 +722,7 @@ impl HifiApi {
                 let request = RequestId::read(pending).ok_or_else(|| self.asker.unreadable(op))?;
                 Ok(Answered::Queued(request, wait))
             }
+
             Sent::Answered(response) => self.asker.read_whole(op, response).map(Answered::Ready),
             Sent::Refused {
                 status: FORBIDDEN | NOT_FOUND,
@@ -756,10 +762,12 @@ impl HifiApi {
             match answered {
                 Answered::Ready(bytes) => return Ok(Some(bytes)),
                 Answered::Unavailable => return Ok(None),
+
                 Answered::Queued(request, wait) => {
                     if Instant::now() + wait > until {
                         return Err(self.given_up(op, &request));
                     }
+
                     thread::sleep(wait);
                     answered = match self.asked(op, &self.queued_at(&request)) {
                         Err(Error::Refused { status: GONE, .. }) => return Ok(None),
@@ -780,6 +788,7 @@ impl Finds for HifiApi {
         if let Some(hosting) = &self.hosted {
             return self.hosted_tracks_for(hosting, identity);
         }
+
         if identity.isrcs.is_empty() {
             return self.tracks_named(identity);
         }
@@ -793,9 +802,11 @@ impl Finds for HifiApi {
                 }
             }
         }
+
         if tracks.is_empty() {
             return self.tracks_named(identity);
         }
+
         tracks.truncate(TRACKS_TRIED_AT_MOST);
         Ok(tracks)
     }
@@ -843,6 +854,7 @@ impl HifiApi {
             for listing in self.listed_by_words(&words)? {
                 choosing.weigh(identity, &listing.weighed(), TrackId(listing.id));
             }
+
             if choosing.holds_a_taken_listing() {
                 break;
             }
@@ -1081,9 +1093,11 @@ mod tests {
                 let mut line = String::new();
 
                 reader.read_line(&mut line).expect("a request");
+
                 if line == "\r\n" {
                     break;
                 }
+
                 head.push_str(&line.to_ascii_lowercase());
             }
 

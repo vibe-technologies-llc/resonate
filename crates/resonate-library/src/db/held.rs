@@ -103,6 +103,7 @@ impl Library {
                     )?);
                 }
             }
+
             sql.push_str(UNHELD_MATCHING_IN_ORDER);
             binds.push(Value::Integer(limit(at_most)));
             rows(connection, &sql, binds, |row| {
@@ -162,6 +163,7 @@ impl Library {
                     )
                     .map_err(|source| Error::store(StoreOp::Query, source))
             })?;
+
             if !held {
                 unheld.push(named);
             }
@@ -200,6 +202,7 @@ impl Library {
                     )
                     .map_err(|source| Error::store(StoreOp::Query, source))
             })?;
+
             if !held {
                 unheld.push(named);
             }

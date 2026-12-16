@@ -256,6 +256,7 @@ fn components_of_uri(uri: &str) -> Vec<String> {
         Some(Locator::Key(key)) => {
             folded_components(key.split('/').filter(|part| !part.is_empty()))
         }
+
         _ => Vec::new(),
     }
 }

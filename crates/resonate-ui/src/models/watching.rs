@@ -64,6 +64,7 @@ impl LibraryModel {
 
                     owed |= !watch.settled(INBOX_QUIET_FOR).is_empty();
                 }
+
                 if !owed {
                     continue;
                 }
@@ -99,6 +100,7 @@ impl LibraryModel {
                 if !roots_looked_at_now(seen, looked_at) {
                     continue;
                 }
+
                 looked_at = Some(Instant::now());
 
                 if watching.needs_a_turn() {
@@ -134,6 +136,7 @@ impl LibraryModel {
                         }
                     }
                 }
+
                 if busy {
                     continue;
                 }
@@ -154,8 +157,10 @@ impl LibraryModel {
                         changed_while_closed = false;
                         owed.clear();
                     }
+
                     continue;
                 }
+
                 if owed.is_empty() {
                     continue;
                 }
@@ -166,6 +171,7 @@ impl LibraryModel {
                 }) else {
                     return;
                 };
+
                 if started {
                     owed.clear();
                 }
@@ -190,9 +196,11 @@ impl LibraryModel {
                 .await;
             match taken {
                 Ok(0) => {}
+
                 Ok(_) => {
                     this.update(cx, |_, cx| cx.notify()).ok();
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, "the edits a model made were not taken onto Undo");
                 }
@@ -234,15 +242,18 @@ impl LibraryModel {
                 let settled = seen == Some(now) && loaded != Some(now);
 
                 seen = Some(now);
+
                 if !settled {
                     continue;
                 }
+
                 loaded = Some(now);
 
                 let followed = this.update(cx, |this, cx| {
                     this.take_what_a_model_offered(cx);
                     this.reload(cx);
                 });
+
                 if followed.is_err() {
                     return;
                 }
@@ -260,6 +271,7 @@ impl LibraryModel {
         {
             return;
         }
+
         self.outreach.asking_at = Some(at);
 
         self.outreach._task = cx.spawn(async move |this, cx| {

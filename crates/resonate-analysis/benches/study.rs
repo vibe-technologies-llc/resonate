@@ -50,10 +50,12 @@ fn wave_of(seconds: u32) -> Vec<u8> {
     wave.extend_from_slice(&16_u16.to_le_bytes());
     wave.extend_from_slice(b"data");
     wave.extend_from_slice(&bytes.to_le_bytes());
+
     for frame in 0..frames {
         let time = f64::from(frame) / f64::from(RATE);
         let tone = (time * 220.0 * std::f64::consts::TAU).sin() as f32 * 0.25;
         let swell = ((time * 2.0 * std::f64::consts::TAU).sin() as f32 + 1.0) * 0.25;
+
         for _ in 0..2 {
             let sample = tone + noise.white() * swell;
             let scaled = (sample * f32::from(i16::MAX)) as i16;
@@ -146,6 +148,7 @@ fn songs() -> Vec<PathBuf> {
             songs.sort();
             songs
         }
+
         None => {
             let held = env::temp_dir().join(format!("resonate-study-{}.wav", process::id()));
 
@@ -240,8 +243,10 @@ fn main() {
         studied_together(&songs(), workers);
         return;
     }
+
     for song in songs() {
         measured(&song, answers.as_deref());
+
         if held_here {
             fs::remove_file(&song).expect("the song removed");
         }

@@ -109,6 +109,7 @@ pub(crate) fn moved<'a>(before: &[PlaylistInfo], now: &'a [PlaylistInfo]) -> Mov
     for row in now {
         if let Some(name) = named.get(&row.id) {
             still_held += 1;
+
             if *name != row.name {
                 renamed.push(row);
             }

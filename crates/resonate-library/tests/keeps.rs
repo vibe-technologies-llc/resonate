@@ -141,6 +141,7 @@ impl Provider for Tube {
 
     fn picture(&self, address: &str) -> ProvidedResult<Vec<u8>> {
         self.pictures_asked.lock().push(address.to_owned());
+
         if address == A_PICTURE_THE_TUBE_REFUSES {
             return Err(ProvidedError::Refused {
                 provider: self.source.clone(),
@@ -750,6 +751,7 @@ fn a_kept_song_deleted_by_hand_is_queued_again_when_pressed_again() -> Result<()
 
     library.keep_song(song_to_keep("abc123", "Harbour Lights"))?;
     pass(&library, &tube)?;
+
     for song in songs_under(&tree) {
         fs::remove_file(song).expect("the file goes");
     }
@@ -1209,6 +1211,7 @@ fn a_keep_that_keeps_failing_is_given_up_at_its_fifth_try_and_a_press_brings_it_
 
     tube.answering("one", &[TubeAnswer::Busy; 4]);
     library.keep_song(song_to_keep("one", "One"))?;
+
     for _ in 0..4 {
         assert_eq!(pass(&library, &tube)?.unkept, 1);
     }
@@ -1279,6 +1282,7 @@ fn a_music_folder_that_cannot_be_written_moves_a_keep_back_and_costs_it_no_try()
     library.keep_song(song_to_keep("one", "One"))?;
     fs::set_permissions(tree.path(), fs::Permissions::from_mode(0o555))
         .expect("the music folder takes a mode");
+
     if fs::write(tree.path().join("probe"), b"").is_ok() {
         fs::set_permissions(tree.path(), fs::Permissions::from_mode(0o755))
             .expect("the music folder takes a mode");
@@ -1289,6 +1293,7 @@ fn a_music_folder_that_cannot_be_written_moves_a_keep_back_and_costs_it_no_try()
     for _ in 0..7 {
         pass(&library, &tube)?;
     }
+
     fs::set_permissions(tree.path(), fs::Permissions::from_mode(0o755))
         .expect("the music folder takes a mode");
 
@@ -1352,6 +1357,7 @@ fn one_want_of(library: &Library, title: &str) -> Result<()> {
 
     rows.push(release_row(4, title, Vec::new()));
     library.land_release(album.id, &orbits(rows, Vec::new()))?;
+
     for row in library.release_tracks(album.id)? {
         if row.title == title {
             library.want(row.id)?;

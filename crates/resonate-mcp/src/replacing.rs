@@ -73,6 +73,7 @@ fn lossy_song(titles: &mut AlbumTitles<'_>, song: &Replaceable) -> Result<Value>
             "standing".to_owned(),
             Value::from(Standing::of(song).name()),
         );
+
         if let Some(held) = &song.held {
             fields.insert(
                 "better_copy".to_owned(),
@@ -83,9 +84,11 @@ fn lossy_song(titles: &mut AlbumTitles<'_>, song: &Replaceable) -> Result<Value>
                 }),
             );
         }
+
         if let Some(row) = song.release_track {
             fields.insert("release_track_id".to_owned(), Value::from(row.get()));
         }
+
         if let Some((by, _)) = song.offer() {
             fields.insert("offered_by".to_owned(), Value::from(by.as_str()));
         }

@@ -73,6 +73,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Overflow> {
     if u16::from_be_bytes(version) != FILE_VERSION {
         return None;
     }
+
     source
         .seek(SeekFrom::Start(header + FILE_HEADER_BYTES))
         .ok()?;
@@ -90,6 +91,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Overflow> {
             bytes_per_packet: desc.bytes_per_packet,
         });
     }
+
     if desc.frames_per_packet > MOST_FRAMES_A_PACKET {
         return Some(Overflow::PacketFrames {
             frames_per_packet: desc.frames_per_packet,
@@ -104,10 +106,12 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Overflow> {
             if size == UNKNOWN_SIZE {
                 return None;
             }
+
             if let Some(overflow) = frame_count(desc, size) {
                 return Some(overflow);
             }
         }
+
         if id == *PAKT
             && let Some(overflow) = packet_table(source, desc, size)
         {
@@ -212,9 +216,11 @@ fn variable_length<S: Read + ?Sized>(source: &mut S) -> Option<u64> {
         let [byte] = read_exact::<1, S>(source)?;
 
         value |= u64::from(byte & VARIABLE_LENGTH_BITS);
+
         if byte & VARIABLE_LENGTH_MORE == 0 {
             return Some(value);
         }
+
         value <<= VARIABLE_LENGTH_SHIFT;
     }
     None

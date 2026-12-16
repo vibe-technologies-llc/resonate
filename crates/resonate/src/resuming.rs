@@ -9,6 +9,7 @@ pub(crate) fn resuming(config: &Config, library: Option<&Library>) -> bool {
     if config.is_on(Switch::Resume) {
         return true;
     }
+
     if let Some(library) = library
         && let Err(error) = library.forget_resumption()
     {
@@ -95,10 +96,12 @@ impl KeptBesideTheWindow {
         if answer.is_none() && !owed_as_it_leaves {
             return None;
         }
+
         if (self.a_window_runs)() {
             self.held_back = true;
             return None;
         }
+
         if !std::mem::take(&mut self.held_back) {
             return answer;
         }

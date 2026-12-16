@@ -40,6 +40,7 @@ impl RootView {
                 cx,
             );
         }
+
         cx.notify();
     }
 
@@ -56,6 +57,7 @@ impl RootView {
             self.close_the_menu(cx);
             self.open_the_record(OpenedRecord::Artist { artist, at }, cx);
         }
+
         cx.notify();
     }
 
@@ -109,6 +111,7 @@ impl RootView {
                     };
                     (at, card)
                 }
+
                 OpenedRecord::Artist { artist, at } => {
                     if library.selection() != Selection::Artist(artist) {
                         return None;
@@ -182,36 +185,42 @@ pub(super) fn record_of(release: &ReleaseDetail) -> Option<Record> {
             value: date,
         });
     }
+
     if let Some(format) = pressings(&release.media) {
         facts.push(Fact {
             label: words::browser::format(),
             value: format,
         });
     }
+
     if let Some(label) = release.label.clone() {
         facts.push(Fact {
             label: words::browser::label(),
             value: label,
         });
     }
+
     if let Some(number) = release.catalog_number.clone() {
         facts.push(Fact {
             label: words::browser::catalogue_number(),
             value: number,
         });
     }
+
     if let Some(barcode) = release.barcode.clone() {
         facts.push(Fact {
             label: words::browser::barcode(),
             value: barcode,
         });
     }
+
     if let Some(country) = release.country.clone() {
         facts.push(Fact {
             label: words::browser::country(),
             value: country,
         });
     }
+
     if let Some(kind) = release.kind.clone() {
         facts.push(Fact {
             label: words::browser::kind(),
@@ -315,6 +324,7 @@ fn record_card(root: &RootView, record: &Record, cx: &mut Context<RootView>) -> 
     for fact in &record.facts {
         card = card.child(fact_row(fact));
     }
+
     if let Some(note) = &record.note {
         card = card.child(
             div()
@@ -323,6 +333,7 @@ fn record_card(root: &RootView, record: &Record, cx: &mut Context<RootView>) -> 
                 .child(kit::paragraph(note.clone())),
         );
     }
+
     if !record.on.is_empty() {
         card = card.child(record_services(root, &record.on, cx));
     }
@@ -347,6 +358,7 @@ pub(super) fn service_names(links: &[Link]) -> Vec<HeardOn> {
         }
 
         let name = link.service.title();
+
         if !named.iter().any(|held| held.name == name) {
             named.push(HeardOn {
                 name,
@@ -380,6 +392,7 @@ pub(super) fn heard_on(
         if at > 0 {
             line = line.child(div().px_1().child("·"));
         }
+
         line = line.child(service_link(
             root,
             ElementId::NamedInteger(id.into(), at as u64),

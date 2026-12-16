@@ -88,10 +88,12 @@ impl Editing<'_> {
 
         match table.get_mut(entry) {
             Some(held) => replaced_in_place(held, value.into()),
+
             None => {
                 table.insert(entry, toml_edit::value(value));
             }
         }
+
         self.changed = true;
         Ok(())
     }
@@ -136,9 +138,11 @@ impl Editing<'_> {
         if table.remove(entry).is_none() {
             return;
         }
+
         if table.is_empty() {
             self.document.remove(key.as_str());
         }
+
         self.changed = true;
     }
 }
@@ -147,6 +151,7 @@ fn replaced_in_place(held: &mut Item, value: toml_edit::Value) {
     let decor = held.as_value().map(|was| was.decor().clone());
 
     *held = toml_edit::value(value);
+
     if let (Some(decor), Some(now)) = (decor, held.as_value_mut()) {
         *now.decor_mut() = decor;
     }
@@ -203,6 +208,7 @@ pub fn edit(path: &Path, edits: impl FnOnce(&mut Editing<'_>) -> Result<()>) -> 
     };
 
     edits(&mut editing)?;
+
     if !editing.changed {
         return Ok(());
     }
@@ -265,11 +271,13 @@ fn sweep_what_writers_left(target: &Path, folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
+
     for entry in entries.flatten() {
         let left = entry
             .file_name()
             .to_str()
             .is_some_and(|name| left_by_a_writer(name, named));
+
         if left && let Err(error) = fs::remove_file(entry.path()) {
             tracing::debug!(%error, path = %entry.path().display(), "what a writer left could not be swept");
         }

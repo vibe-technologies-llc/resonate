@@ -280,6 +280,7 @@ fn kept_year(connection: &Connection, year: i64) -> Result<Kept> {
 
     match YearReview::unfrozen(&bytes) {
         Ok(review) => Ok(Kept::Review(Box::new(review))),
+
         Err(error) => {
             tracing::warn!(%error, year, "a year kept as it was heard could not be read");
             Ok(if error.is_from_a_later_build() {
@@ -321,6 +322,7 @@ fn years_heard(connection: &Connection, calendar: &Calendar) -> Result<Vec<i64>>
     {
         let first = calendar.date_at(moment(first)).year;
         let last = calendar.date_at(moment(last)).year;
+
         for year in years_held_between(first, last) {
             let (from, to) = bounds_of(calendar, year)?;
 
@@ -329,11 +331,13 @@ fn years_heard(connection: &Connection, calendar: &Calendar) -> Result<Vec<i64>>
                     row.get::<_, bool>(0)
                 })
                 .map_err(read_error)?;
+
             if held {
                 years.push(year);
             }
         }
     }
+
     years.extend(years_kept(connection)?);
     years.sort_unstable_by(|one, other| other.cmp(one));
     years.dedup();

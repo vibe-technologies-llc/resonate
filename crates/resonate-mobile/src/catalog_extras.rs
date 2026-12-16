@@ -309,6 +309,7 @@ impl Catalog {
                 .optional()
                 .map_err(write_error)?;
             let changed = transaction.execute("INSERT INTO artwork(track, picture, origin) VALUES (?1, ?2, ?3) ON CONFLICT(track) DO UPDATE SET picture = excluded.picture, origin = excluded.origin WHERE (?4 OR artwork.origin = excluded.origin) AND artwork.picture != excluded.picture", params![*id as i64, picture, origin, replace]).map_err(write_error)?;
+
             if changed > 0 {
                 transaction
                     .execute(
@@ -319,7 +320,9 @@ impl Catalog {
                 replaced.extend(before);
             }
         }
+
         replaced.push(picture);
+
         for picture in replaced {
             unreferenced_picture_dropped(&transaction, picture).map_err(write_error)?;
         }
@@ -847,6 +850,7 @@ impl Catalog {
 
         for row in rows {
             let kept = row.map_err(read_error)?;
+
             if let Some(peaks) = BandPeaks::from_kept(&kept) {
                 loudest.weigh(gains, &peaks);
             }
@@ -887,6 +891,7 @@ impl Catalog {
                     .map_err(read_error)?,
                 None => false,
             };
+
             if !held {
                 owed.push(cut.clone());
             }
@@ -986,6 +991,7 @@ pub(crate) fn kept_picture(transaction: &Transaction<'_>, bytes: &[u8]) -> rusql
     if let Some(held) = held {
         return Ok(held);
     }
+
     transaction.execute(
         "INSERT INTO pictures(crc, bytes) VALUES (?1, ?2)",
         params![crc, bytes],
@@ -1253,6 +1259,7 @@ mod tests {
                 )
                 .expect("a listen");
         }
+
         catalog
             .0
             .lock()
@@ -1328,6 +1335,7 @@ mod tests {
             })
             .expect("a song")
             .id as i64;
+
         for began in moments {
             catalog
                 .0

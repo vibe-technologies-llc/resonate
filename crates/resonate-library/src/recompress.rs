@@ -123,6 +123,7 @@ fn rate_within(from: SampleRate, at_most: SampleRate) -> SampleRate {
         if doubled > at_most {
             break;
         }
+
         rate = doubled;
     }
     rate
@@ -285,6 +286,7 @@ fn written_into(
     {
         return Ok(Recompressed::Kept(KeptOriginal::DisagreesWithItsDigest));
     }
+
     if from == to && heard.written.digest != heard.source {
         return Ok(Recompressed::Kept(KeptOriginal::Unverified));
     }
@@ -306,6 +308,7 @@ fn written_into(
                 && !read.wider_than_its_depth => {}
         Ok(_) => return Ok(Recompressed::Kept(KeptOriginal::Unverified)),
         Err(resonate_vault::Error::Halted) => return Ok(Recompressed::Kept(KeptOriginal::Halted)),
+
         Err(error) => {
             tracing::debug!(%error, stage = %heard.stage.display(), "a re-compressed copy did not read back");
             return Ok(Recompressed::Kept(KeptOriginal::Unverified));
@@ -477,9 +480,11 @@ fn encoded(
         Some(stream_at_most),
     ) {
         Ok(writer) => writer,
+
         Err(resonate_vault::Error::Unencodable { .. }) => {
             return Ok(Ended::Kept(KeptOriginal::BeyondTheEncoder(from)));
         }
+
         Err(error) => return Err(Failed::Vault(RecompressOp::Stage, error)),
     };
     let mut converting = match from == to {
@@ -502,6 +507,7 @@ fn encoded(
         if halt.is_asked() {
             return Ok(Ended::Kept(KeptOriginal::Halted));
         }
+
         if writer.outgrew() {
             return Ok(Ended::Kept(KeptOriginal::NoSmaller { before }));
         }
@@ -518,9 +524,11 @@ fn encoded(
         }
 
         widened(&block, &mut samples);
+
         if !narrowed_to_depth(&mut samples, from.bits) {
             return Ok(Ended::Kept(KeptOriginal::WiderThanItsDepth));
         }
+
         source.note(&samples, from.bits);
         source_frames += block.frames() as u64;
 
@@ -537,12 +545,14 @@ fn encoded(
             .finish(&mut writer)
             .map_err(|error| Failed::Vault(RecompressOp::Encode, error))?;
     }
+
     if source_frames == 0 {
         return Ok(Ended::Kept(KeptOriginal::Silent));
     }
 
     let finished = match sheets.is_empty() {
         true => writer.finish(),
+
         false => {
             let moved = with_sheets_moved(carried, sheets, from, to, writer.frames_pushed());
 
@@ -570,6 +580,7 @@ fn heard_failing(error: resonate_codec::Error) -> std::result::Result<Ended, Fai
     }
     match error {
         resonate_codec::Error::FormatChanged { .. } => Ok(Ended::Kept(KeptOriginal::TurnsPartway)),
+
         error => {
             tracing::debug!(%error, "a FLAC to re-compress would not decode whole");
             Ok(Ended::Kept(KeptOriginal::Undecodable))
@@ -579,6 +590,7 @@ fn heard_failing(error: resonate_codec::Error) -> std::result::Result<Ended, Fai
 
 fn widened(block: &AudioBuffer, into: &mut Vec<i32>) {
     into.clear();
+
     if let resonate_core::SampleData::S32(samples) = block.data() {
         into.extend_from_slice(samples);
     }
@@ -660,6 +672,7 @@ impl Converting {
                         .frames_out
                         * self.channels
                 }
+
                 None => {
                     self.resampled.clone_from(&self.widened);
                     self.resampled.len()
@@ -757,6 +770,7 @@ pub(crate) fn recompress_in_place(asked: InPlace<'_>) -> Result<Recompressed> {
     if !matches!(placed, Ok(Placed::Over)) {
         let _ = fs::remove_file(&stage);
     }
+
     drop(held);
     match placed {
         Ok(Placed::Over) => Ok(Recompressed::Smaller(shrunk)),
@@ -776,16 +790,21 @@ fn placed_over(path: &Path, stage: &Path, read: FileStamp) -> io::Result<Placed>
     if FileStamp::of(&standing) != read {
         return Ok(Placed::Kept(KeptOriginal::ChangedMeanwhile));
     }
+
     if has_other_names(&standing) {
         return Ok(Placed::Kept(KeptOriginal::HeldUnderOtherNames));
     }
+
     if !carries_what_the_file_did(&standing, path, stage) {
         return Ok(Placed::Kept(KeptOriginal::AttributesNotCarried));
     }
+
     file_facts::sync_file(stage)?;
+
     if FileStamp::at(path)? != read {
         return Ok(Placed::Kept(KeptOriginal::ChangedMeanwhile));
     }
+
     file_facts::replace(stage, path)?.noted(path);
     Ok(Placed::Over)
 }
@@ -860,6 +879,7 @@ fn sweep_what_a_dead_writer_staged(path: &Path) {
             Ok(()) => {
                 tracing::info!(path = %left.display(), "swept a copy a re-compression cut short left behind");
             }
+
             Err(error) => {
                 tracing::debug!(%error, path = %left.display(), "a copy a re-compression cut short left behind could not be swept");
             }

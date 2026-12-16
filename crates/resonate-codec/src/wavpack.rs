@@ -177,6 +177,7 @@ impl WavPack {
         let mut integers = params.clone();
 
         integers.max_frames_per_packet = Some(capacity);
+
         if matches!(integers.sample_format, Some(SampleFormat::F32)) {
             integers.sample_format = Some(SampleFormat::S32);
         }
@@ -212,12 +213,14 @@ impl WavPack {
         if frames > self.buffer.capacity() {
             self.buffer.grow_capacity(frames);
         }
+
         self.buffer.render_uninit(Some(frames));
 
         for floating in &self.rewriting.floating {
             let frames = floating.frames.min(frames);
 
             self.stored.clear();
+
             for frame in 0..frames {
                 for lane in 0..floating.stored_channels {
                     let Some(plane) = integers.plane(floating.first_channel + lane) else {
@@ -243,6 +246,7 @@ impl WavPack {
                 let Some(plane) = self.buffer.plane_mut(floating.first_channel + lane) else {
                     return decode_error("wavpack: a block names a channel the stream lacks");
                 };
+
                 for (frame, sample) in plane.iter_mut().take(frames).enumerate() {
                     let bits = self.stored[frame * floating.stored_channels + stored_lane];
 
@@ -341,6 +345,7 @@ impl Rewriting {
                     } else {
                         SubBlock::write(&mut self.rewritten, sub.id, bits);
                     }
+
                     continue;
                 }
 
@@ -367,6 +372,7 @@ impl Rewriting {
                     extended,
                 });
             }
+
             channel += heard_channels;
         }
         Ok(())
@@ -427,16 +433,21 @@ impl SubBlock {
         if large {
             id |= LARGE;
         }
+
         if odd {
             id |= ODD_SIZE;
         }
+
         into.push(id);
         into.push(words as u8);
+
         if large {
             into.push((words >> 8) as u8);
             into.push((words >> 16) as u8);
         }
+
         into.extend_from_slice(payload);
+
         if odd {
             into.push(0);
         }
@@ -447,6 +458,7 @@ fn expand_matroska(data: &[u8], version: u16, into: &mut Vec<u8>) -> Result<()> 
     if !MATROSKA_VERSIONS.contains(&version) {
         return unsupported_error("wavpack: the Matroska stream version is not one WavPack wrote");
     }
+
     into.clear();
 
     let Some(samples) = data.get(..4) else {
@@ -465,6 +477,7 @@ fn expand_matroska(data: &[u8], version: u16, into: &mut Vec<u8>) -> Result<()> 
         if into.is_empty() && flags & FINAL_BLOCK == 0 {
             several = true;
         }
+
         at += MATROSKA_PREFIX_BYTES;
 
         let size = if several {
@@ -520,6 +533,7 @@ impl<'a> Bits<'a> {
         if wanted == 0 {
             return Ok(0);
         }
+
         while self.count < wanted {
             let Some(byte) = self.bytes.get(self.at) else {
                 return decode_error("wavpack: the extended bits run out");
@@ -569,13 +583,17 @@ fn restore(stored: &mut [i32], info: FloatInfo) {
 
             while magnitude & IMPLICIT_ONE == 0 {
                 exponent -= 1;
+
                 if exponent == 0 {
                     break;
                 }
+
                 shifted += 1;
                 magnitude <<= 1;
             }
+
             shifted &= SHIFTED_WITHIN_A_WORD;
+
             if shifted != 0 && info.flags & SHIFT_ONES != 0 {
                 magnitude |= ones(shifted);
             }
@@ -607,9 +625,11 @@ fn restore_extended(
             if info.flags & ZEROS_SENT != 0 {
                 if bits.one()? {
                     out |= bits.take(MANTISSA_BITS)? & MANTISSA;
+
                     if exponent >= EXPONENT_SENT_FROM {
                         out |= (bits.take(EXPONENT_BITS)? & 0xff) << MANTISSA_BITS;
                     }
+
                     if bits.one()? {
                         out |= SIGN;
                     }
@@ -617,6 +637,7 @@ fn restore_extended(
                     out |= SIGN;
                 }
             }
+
             *sample = out as i32;
             continue;
         }
@@ -634,6 +655,7 @@ fn restore_extended(
             if bits.one()? {
                 out |= bits.take(MANTISSA_BITS)? & MANTISSA;
             }
+
             exponent = INFINITE_EXPONENT;
         } else {
             let mut shifted = 0;
@@ -641,13 +663,16 @@ fn restore_extended(
             if exponent != 0 {
                 while magnitude & IMPLICIT_ONE == 0 {
                     exponent -= 1;
+
                     if exponent == 0 {
                         break;
                     }
+
                     shifted += 1;
                     magnitude <<= 1;
                 }
             }
+
             shifted &= SHIFTED_WITHIN_A_WORD;
 
             if shifted != 0 {
@@ -659,16 +684,19 @@ fn restore_extended(
                     if most_ones != 0 && shifted > most_ones {
                         zeros = shifted - most_ones;
                     }
+
                     if fewest_zeros > zeros {
                         zeros = fewest_zeros.min(shifted);
                     }
 
                     let sent = shifted - zeros;
+
                     if sent > 0 {
                         magnitude |= (bits.take(sent)? << zeros) & ones(shifted);
                     }
                 }
             }
+
             out |= magnitude & MANTISSA;
         }
 
@@ -719,6 +747,7 @@ impl AudioDecoder for WavPack {
         if self.rewriting.floating.is_empty() {
             return Ok(self.inner.last_decoded());
         }
+
         self.restore_floats()?;
         Ok(self.buffer.as_generic_audio_buffer_ref())
     }

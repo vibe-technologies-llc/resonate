@@ -22,9 +22,11 @@ use crate::{
 fn told(connection: YoutubeMusicConnection) -> &'static str {
     match connection {
         YoutubeMusicConnection::Premium => words::settings_youtube_music::premium(),
+
         YoutubeMusicConnection::SignedInWithoutPremium => {
             words::settings_youtube_music::without_premium()
         }
+
         YoutubeMusicConnection::NotSignedIn => words::settings_youtube_music::not_signed_in(),
         YoutubeMusicConnection::ToolMissing => words::settings_youtube_music::tool_missing(),
         YoutubeMusicConnection::CheckSongGone => words::settings_youtube_music::check_song_gone(),
@@ -37,6 +39,7 @@ fn notice_of(answered: Option<YoutubeMusicConnection>) -> Notice {
         Some(connection @ YoutubeMusicConnection::Premium) => {
             Notice::Done(told(connection).to_owned())
         }
+
         Some(
             connection @ (YoutubeMusicConnection::SignedInWithoutPremium
             | YoutubeMusicConnection::NotSignedIn),
@@ -83,12 +86,15 @@ fn notice_of_the_sign_in(answered: &YoutubeMusicSignIn) -> Notice {
         YoutubeMusicSignIn::SignedIn { .. } => {
             Notice::Done(words::settings_youtube_music::signed_in().to_owned())
         }
+
         YoutubeMusicSignIn::Closed => {
             Notice::Noted(words::settings_youtube_music::sign_in_closed().to_owned())
         }
+
         YoutubeMusicSignIn::ProgramMissing => {
             Notice::Trouble(words::settings_youtube_music::sign_in_program_missing().to_owned())
         }
+
         YoutubeMusicSignIn::Failed => {
             Notice::Trouble(words::settings_youtube_music::sign_in_failed().to_owned())
         }
@@ -205,12 +211,15 @@ impl RootView {
             (YoutubeMusicField::Cookies, true) => {
                 words::settings_youtube_music::youtube_music_is_asked_with_no()
             }
+
             (YoutubeMusicField::Cookies, false) => {
                 words::settings_youtube_music::youtube_music_is_asked_with_these()
             }
+
             (YoutubeMusicField::Program, true) => {
                 words::settings_youtube_music::yt_dlp_is_looked_for_on()
             }
+
             (YoutubeMusicField::Program, false) => {
                 words::settings_youtube_music::yt_dlp_is_run_from_there()
             }
@@ -232,6 +241,7 @@ impl RootView {
             let field = self.youtube_music_field(named, cx).read(cx);
             let typed_apart = field.is_focused(window)
                 && field.text().trim() != named.held(&cx.global::<ResonateApp>().online);
+
             if typed_apart {
                 self.youtube_music_given(named, window, cx);
                 return true;
@@ -244,6 +254,7 @@ impl RootView {
         for named in YoutubeMusicField::ALL {
             let stored = named.held(&cx.global::<ResonateApp>().online);
             let field = self.youtube_music_field(named, cx).clone();
+
             if field.read(cx).is_focused(window) {
                 field.update(cx, |field, cx| field.hold(stored, cx));
             }
@@ -260,6 +271,7 @@ impl RootView {
             });
             self.store(&named.setting(String::new()), cx);
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.online.youtube_music = false;
             global.online.youtube_music_keep_order = true;
@@ -348,10 +360,12 @@ impl RootView {
                     pane.accounts.youtube_music_sign_in.asking = false;
                 });
                 this.report(notice_of_the_sign_in(&answered), cx);
+
                 if let YoutubeMusicSignIn::SignedIn { cookies } = answered {
                     this.hold_the_youtube_music_cookies(cookies, cx);
                     this.check_the_youtube_music_connection(cx);
                 }
+
                 cx.notify();
             });
             let _ = told;

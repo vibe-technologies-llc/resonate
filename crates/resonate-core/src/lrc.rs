@@ -218,6 +218,7 @@ mod tests {
             assert_eq!(escaped, format!("\\{text}"));
             assert_eq!(unescaped(&escaped), text);
         }
+
         for text in left {
             assert_eq!(escaped_for_lrc(text), text);
             assert_eq!(unescaped(text), text);

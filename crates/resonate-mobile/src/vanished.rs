@@ -77,6 +77,7 @@ impl MobilePlayer {
                 restore.push(id);
             }
         }
+
         self.catalog.mark_missing(&hide, &restore)?;
 
         let folded = self.fold_rows_naming_one_file().unwrap_or_else(|error| {
@@ -115,6 +116,7 @@ impl MobilePlayer {
     fn drop_missing_from_queue(&self) -> usize {
         match self.catalog.missing_uris() {
             Ok(missing) => self.drop_from_queue(&missing),
+
             Err(error) => {
                 tracing::debug!(%error, "the missing songs could not be read");
                 0
@@ -148,15 +150,18 @@ impl MobilePlayer {
                         Some(run) if run.last() + 1 == row => {
                             *run = Span::between(run.first(), row)
                         }
+
                         _ => runs.push(Span::between(row, row)),
                     }
                 }
+
                 dropped = runs.iter().map(|run| run.rows()).sum();
                 Ok((!runs.is_empty()).then_some(Command::RemoveAll(runs)))
             });
             match edited {
                 Ok(()) => return dropped,
                 Err(Error::Player(resonate_engine::Error::QueueChanged { .. })) => continue,
+
                 Err(error) => {
                     tracing::debug!(%error, "the songs gone could not leave the queue");
                     return 0;
@@ -243,6 +248,7 @@ impl Catalog {
         for old in &twins {
             handed_over(&transaction, &referring, *old, id as i64).map_err(write_error)?;
         }
+
         transaction.commit().map_err(write_error)?;
         Ok(twins.into_iter().map(|old| old as u64).collect())
     }
@@ -352,6 +358,7 @@ pub(crate) fn vacated(
         handed_over(transaction, referring, holder, taker).map_err(write_error)?;
         return Ok(Vacated::HandedOver(holder as u64));
     }
+
     transaction
         .execute(
             "UPDATE documents SET uri = ?2, missing = 1 WHERE id = ?1",
@@ -406,6 +413,7 @@ pub(crate) fn handed_over(
         "UPDATE documents SET favourite = 1 WHERE id = ?2 AND (SELECT favourite FROM documents WHERE id = ?1) = 1",
         [old, new],
     )?;
+
     for (table, column) in referring {
         transaction.execute(
             &format!("UPDATE OR IGNORE \"{table}\" SET \"{column}\" = ?2 WHERE \"{column}\" = ?1"),
@@ -416,6 +424,7 @@ pub(crate) fn handed_over(
             [old],
         )?;
     }
+
     transaction.execute("DELETE FROM documents WHERE id = ?1", [old])?;
     Ok(())
 }

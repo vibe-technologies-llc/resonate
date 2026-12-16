@@ -154,6 +154,7 @@ impl Sheets {
         if !shown {
             self.shortcuts_scroll.set_offset(point(px(0.0), px(0.0)));
         }
+
         self.shortcuts = shown;
         cx.notify();
     }
@@ -185,6 +186,7 @@ impl Sheets {
         if let Some(earlier) = self.replacing.as_mut() {
             earlier.stop_looking();
         }
+
         self.replacing = Some(ReplacingSheet::asking(playlist, name));
         cx.notify();
     }
@@ -205,11 +207,13 @@ impl Sheets {
             Ok(rows) => {
                 if let Some(sheet) = self.replacing.as_mut() {
                     sheet.arrived(rows);
+
                     if let Some(name) = named {
                         sheet.name = name;
                     }
                 }
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the lossy songs of a playlist could not be read");
                 self.replacing = None;
@@ -219,6 +223,7 @@ impl Sheets {
                 );
             }
         }
+
         cx.notify();
     }
 
@@ -226,6 +231,7 @@ impl Sheets {
         if let Some(mut sheet) = self.replacing.take() {
             sheet.stop_looking();
         }
+
         cx.notify();
     }
 
@@ -318,8 +324,10 @@ impl Sheets {
                     for (track, looked) in landed {
                         sheet.told(track, looked);
                     }
+
                     cx.notify();
                 });
+
                 if heard_by.is_err() {
                     return;
                 }
@@ -334,6 +342,7 @@ impl Sheets {
                         cx,
                     );
                 }
+
                 if let Some(sheet) = this
                     .replacing
                     .as_mut()

@@ -16,10 +16,12 @@ use crate::{
 fn impulse_at(path: &Path, speakers: Speakers) -> Option<Arc<Impulse>> {
     match read_impulse(&Sources::local(), &MediaLocation::local(path), speakers) {
         Ok(Some(impulse)) => Some(Arc::new(impulse)),
+
         Ok(None) => {
             tracing::warn!(path = %path.display(), "the room's response holds no taps, so nothing is corrected");
             None
         }
+
         Err(error) => {
             tracing::warn!(%error, "the room's response could not be read, so nothing is corrected");
             None
@@ -64,15 +66,19 @@ fn wear_the_chosen_setup(cli: &Cli, config: &Config, engine: &mut EngineConfig) 
     if let Some(quality) = cli.quality {
         processing.quality = quality.meaning();
     }
+
     if let Some(phase) = cli.filter_phase {
         processing.filter_phase = phase.meaning();
     }
+
     if let Some(dither) = cli.dither {
         processing.dither = dither.meaning();
     }
+
     if let Some(shaping) = cli.noise_shaping {
         processing.noise_shaping = shaping.meaning();
     }
+
     tracing::debug!(setup = %name, "the device named plays the setup chosen for it");
     processing.worn_by(engine);
     engine.convolution = setup

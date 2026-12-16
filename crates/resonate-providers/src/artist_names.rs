@@ -16,6 +16,7 @@ impl ArtistNames {
             if name.is_empty() || kept.iter().any(|held| held == name) {
                 continue;
             }
+
             kept.push(name.to_owned());
         }
         (!kept.is_empty()).then(|| Self(kept.into_boxed_slice()))

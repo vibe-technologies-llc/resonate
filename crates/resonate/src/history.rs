@@ -29,6 +29,7 @@ pub(crate) fn history(library: &Library, config: &Config, asked: &HistoryArgs) -
     if let Some(file) = &asked.export {
         return exported(library, file);
     }
+
     if let Some(file) = &asked.import_file {
         return brought_in_from_file(library, file);
     }
@@ -602,6 +603,7 @@ mod tests {
         assert!(by_file.import.is_none());
         assert!(by_service.import_file.is_none());
         assert!(by_service.import.is_some());
+
         for refused in [
             &["--import", "lastfm", "--import-file", "a.jsonl"][..],
             &["--export", "a.jsonl", "--import-file", "b.jsonl"],

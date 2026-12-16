@@ -28,6 +28,7 @@ pub(crate) fn compact(value: Value) -> Value {
             fields.retain(|_, field| !field.is_null());
             Value::Object(fields)
         }
+
         other => other,
     }
 }

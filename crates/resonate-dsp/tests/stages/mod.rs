@@ -161,6 +161,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             declared: None,
         }))
     }));
+
     for restoration in [Restoration::Repair, Restoration::Extend] {
         for tuning in [Tuning::Mp3, Tuning::Aac, Tuning::Vorbis] {
             stages.push(stage(
@@ -178,6 +179,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             ));
         }
     }
+
     for quality in RESAMPLER_QUALITIES {
         for to in RESAMPLED_TO.into_iter().filter(|to| *to != rate) {
             stages.push(stage(
@@ -188,6 +190,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             ));
         }
     }
+
     for (times, over) in STRETCHED_BY {
         let Ok(fed) = SampleRate::new(rate.hz() * times / over) else {
             continue;
@@ -201,6 +204,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             build: Box::new(move || boxed(Stretch::new(rate))),
         });
     }
+
     if layout == ChannelLayout::Stereo {
         for crossfeed in [Crossfeed::Light, Crossfeed::Strong] {
             stages.push(stage(
@@ -210,6 +214,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
                 move || boxed(Crossfeeder::new(crossfeed)),
             ));
         }
+
         stages.push(Stage {
             follows: false,
             ..stage("sing-along", rate, layout, || boxed(SingAlong::new()))
@@ -218,6 +223,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             boxed(Remix::new(ChannelLayout::Stereo, ChannelLayout::Mono))
         }));
     }
+
     if layout != ChannelLayout::Stereo {
         stages.push(stage("remix to stereo", rate, layout, move || {
             boxed(Remix::new(layout, ChannelLayout::Stereo))
@@ -283,6 +289,7 @@ pub fn walled_noise(rate: SampleRate, channels: usize, frames: usize, seed: u64)
                 .collect();
 
             forward.process(&mut bins);
+
             for (index, bin) in bins.iter_mut().enumerate() {
                 let folded = index.min(frames - index);
 
@@ -290,6 +297,7 @@ pub fn walled_noise(rate: SampleRate, channels: usize, frames: usize, seed: u64)
                     *bin = Complex::new(0.0, 0.0);
                 }
             }
+
             inverse.process(&mut bins);
             bins.iter().map(|bin| bin.re / frames as f64).collect()
         })

@@ -34,6 +34,7 @@ pub fn followed(
         if !FOLLOWED.contains(&response.status().as_u16()) {
             return Ok(response);
         }
+
         if hops == REDIRECTS_FOLLOWED_AT_MOST {
             return Err(Unfollowed::Endless.into());
         }
@@ -90,6 +91,7 @@ impl Origin {
         if self.secure && !onward.secure {
             return Err(Unfollowed::Downgraded);
         }
+
         if onward.host != self.host || (!upgraded && onward.port != self.port) {
             return Err(Unfollowed::ElsewhereThanAsked);
         }
@@ -122,6 +124,7 @@ fn resolved(base: &str, location: &str) -> Option<String> {
     if reference.is_empty() {
         return None;
     }
+
     if names_a_scheme(reference) {
         return Some(reference.to_owned());
     }
@@ -133,9 +136,11 @@ fn resolved(base: &str, location: &str) -> Option<String> {
     if let Some(elsewhere) = reference.strip_prefix("//") {
         return Some(format!("{scheme}{SCHEME_ENDS}{elsewhere}"));
     }
+
     if reference.starts_with('/') {
         return Some(format!("{scheme}{SCHEME_ENDS}{authority}{reference}"));
     }
+
     if reference.starts_with('?') {
         return Some(format!("{scheme}{SCHEME_ENDS}{authority}{path}{reference}"));
     }

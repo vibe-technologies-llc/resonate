@@ -56,6 +56,7 @@ impl Provider for Gated {
 
     fn find(&self, identity: &Identity) -> resonate_providers::Result<Obtained> {
         self.asked.lock().push(identity.title.clone());
+
         while !self.released.load(Ordering::Relaxed) {
             thread::sleep(HELD_FOR_A_LOOK);
         }
@@ -242,6 +243,7 @@ fn a_poll_asked_for_during_a_pass_goes_first_and_the_pass_is_begun_again_after_i
     keeping.driven.cx.update(|_, cx| {
         model.update(cx, |library, cx| {
             library.library.deliver_into(delivery_folder(cx));
+
             for title in ["one", "two"] {
                 let song = song_to_keep(kept_row(title).song().expect("a song"));
 
@@ -250,6 +252,7 @@ fn a_poll_asked_for_during_a_pass_goes_first_and_the_pass_is_begun_again_after_i
                     .keep_song(song.expect("a song to keep"))
                     .expect("the song queued");
             }
+
             library.keep_what_is_queued(cx);
         });
     });
@@ -399,6 +402,7 @@ fn a_keep_replacing_a_lossy_song_is_taken_up_at_open_and_kept_on_with_youtube_mu
         model.update(cx, |library, cx| library.keep_what_was_left_queued(cx));
     });
     keeping.until_asked(1);
+
     for _ in 0..3 {
         keeping
             .driven
@@ -712,9 +716,11 @@ fn a_poll_that_moved_is_read_again_while_it_runs_and_a_landing_rereads_everythin
     for _ in 0..POLLS_PER_REREAD_WHILE_ASKING {
         rereads.push(followed.reread(answered, false));
     }
+
     for _ in 0..POLLS_PER_REREAD_WHILE_ASKING {
         rereads.push(followed.reread(answered, false));
     }
+
     for _ in 0..POLLS_PER_REREAD_WHILE_ASKING {
         rereads.push(followed.reread(landed, false));
     }
@@ -762,6 +768,7 @@ fn a_read_asked_for_while_another_runs_covers_what_both_would_have_read() {
             let both = one.with(other);
 
             assert_eq!(both, other.with(one));
+
             for part in [one, other] {
                 assert!(!part.reads_the_listing() || both.reads_the_listing());
                 assert!(!part.reads_what_stands() || both.reads_what_stands());
@@ -1020,6 +1027,7 @@ fn only_a_playlist_edit_is_told_as_one_when_it_fails() {
     ];
 
     assert!(Change::Playlist.doing().contains("playlist"));
+
     for change in not_playlists {
         assert!(!change.doing().contains("playlist"), "{change:?}");
     }

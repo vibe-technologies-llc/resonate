@@ -74,8 +74,10 @@ fn lrc_of(lyrics: &Lyrics) -> String {
             Voice::Two if line.at.is_some() => {
                 let _ = write!(sheet, "[v2: {text}]");
             }
+
             Voice::One | Voice::Two => sheet.push_str(&text),
         }
+
         sheet.push('\n');
     }
     sheet

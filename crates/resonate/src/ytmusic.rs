@@ -203,6 +203,7 @@ fn walked_until_told(library: &Library, music: Arc<YtMusic>) -> Result<()> {
         }
         .said()
     );
+
     if stopping.load(Ordering::Relaxed) {
         return Err(Error::KeepCancelled);
     }
@@ -210,6 +211,7 @@ fn walked_until_told(library: &Library, music: Arc<YtMusic>) -> Result<()> {
         (Some(provider), Some(stopped)) => {
             Err(stopped_for(provider, stopped, library.keeps_pending()?))
         }
+
         _ => Ok(()),
     }
 }
@@ -275,6 +277,7 @@ fn signed_in_with(
     if !config.is_on(Switch::Online) {
         return Err(Error::OnlineOff);
     }
+
     if !config.is_on(Switch::YoutubeMusic) {
         return Err(Error::YoutubeMusicOff);
     }
@@ -499,6 +502,7 @@ mod tests {
                 Err(error) if error.kind() == ErrorKind::ExecutableFileBusy => {
                     std::thread::yield_now();
                 }
+
                 ran => {
                     ran.expect("the program runs");
                     return program;
@@ -755,6 +759,7 @@ mod tests {
 
                         thread::yield_now();
                     }
+
                     answered => {
                         answered.expect("the fake tool runs");
                         return;
@@ -982,6 +987,7 @@ esac"#,
                 path: folder.path().join("music"),
                 layout: Layout::default(),
             }));
+
             for video in ["refused", "willing"] {
                 let song = SongToKeep {
                     source: SourceId::new("ytmusic").expect("a nameable source"),

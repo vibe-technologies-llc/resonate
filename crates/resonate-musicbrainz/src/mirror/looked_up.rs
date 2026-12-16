@@ -130,6 +130,7 @@ fn placed<T>(slots: &mut Vec<Option<T>>, table: &'static str, id: i64, value: T)
             .map_err(|_| Error::IdsPastMemory { table, id })?;
         slots.resize_with(at + 1, || None);
     }
+
     slots[at] = Some(value);
     Ok(())
 }
@@ -187,9 +188,11 @@ fn named_in(staging: &Connection) -> Result<Named> {
             .map_err(&failed)?;
 
         let mut rows = statement.query([]).map_err(&failed)?;
+
         while let Some(row) = rows.next().map_err(&failed)? {
             let id: i64 = row.get(0).map_err(&failed)?;
             let name: Option<String> = row.get(1).map_err(&failed)?;
+
             if let Some(name) = name {
                 named.insert((table, small(id)), name.into_boxed_str());
             }
@@ -205,6 +208,7 @@ fn named_in(staging: &Connection) -> Result<Named> {
     while let Some(row) = rows.next().map_err(&failed)? {
         let area: i64 = row.get(0).map_err(&failed)?;
         let code: Option<String> = row.get(1).map_err(&failed)?;
+
         if let Some(code) = code {
             named.insert(("iso_3166_1", small(area)), code.into_boxed_str());
         }
@@ -253,14 +257,17 @@ impl Shared {
                 .map_err(&failed)?;
 
             let mut rows = statement.query([]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 let id: i64 = row.get(0).map_err(&failed)?;
                 let gid: String = row.get(1).map_err(&failed)?;
+
                 if let Some(gid) = gid_bytes(&gid) {
                     placed(&mut artists, "artist", id, gid)?;
                 }
             }
         }
+
         building.looked_at()?;
 
         let mut credits: Vec<Option<Box<[CreditRow]>>> = Vec::new();
@@ -281,6 +288,7 @@ impl Shared {
                 let named = credit_row(row, 1).map_err(&failed)?;
                 match &mut current {
                     Some((held, rows)) if *held == credit => rows.push(named),
+
                     _ => {
                         if let Some((held, rows)) = current.take() {
                             placed(
@@ -290,10 +298,12 @@ impl Shared {
                                 rows.into_boxed_slice(),
                             )?;
                         }
+
                         current = Some((credit, vec![named]));
                     }
                 }
             }
+
             if let Some((held, rows)) = current {
                 placed(
                     &mut credits,
@@ -303,6 +313,7 @@ impl Shared {
                 )?;
             }
         }
+
         building.looked_at()?;
 
         let mut secondary: HashMap<u32, Vec<u32>> = HashMap::new();
@@ -315,6 +326,7 @@ impl Shared {
                 .map_err(&failed)?;
 
             let mut rows = statement.query([]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 secondary
                     .entry(small(row.get(0).map_err(&failed)?))
@@ -331,6 +343,7 @@ impl Shared {
                 .map_err(&failed)?;
 
             let mut rows = statement.query([]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 if let Some(date) = dated(
                     row.get(1).map_err(&failed)?,
@@ -350,6 +363,7 @@ impl Shared {
                 .map_err(&failed)?;
 
             let mut rows = statement.query([]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 let id: i64 = row.get(0).map_err(&failed)?;
                 let gid: String = row.get(1).map_err(&failed)?;
@@ -379,6 +393,7 @@ impl Shared {
                 )?;
             }
         }
+
         building.looked_at()?;
 
         let mut events: HashMap<u32, Event> = HashMap::new();
@@ -387,6 +402,7 @@ impl Shared {
             let mut statement = staging.prepare(query).map_err(&failed)?;
 
             let mut rows = statement.query([]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 earliest(&mut events, row).map_err(&failed)?;
             }
@@ -400,6 +416,7 @@ impl Shared {
                 .map_err(&failed)?;
 
             let mut rows = statement.query([]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 let count: Option<i64> = row.get(1).map_err(&failed)?;
 
@@ -409,6 +426,7 @@ impl Shared {
                     .push(small(count.unwrap_or(0)));
             }
         }
+
         building.looked_at()?;
 
         let mut releases = Vec::new();
@@ -419,6 +437,7 @@ impl Shared {
                 .map_err(&failed)?;
 
             let mut rows = statement.query([]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 let id: i64 = row.get(0).map_err(&failed)?;
                 let gid: String = row.get(1).map_err(&failed)?;
@@ -457,11 +476,13 @@ impl Shared {
                 )?;
             }
         }
+
         for release in releases.iter().flatten() {
             if let Some(Some(group)) = groups.get_mut(release.group as usize) {
                 group.pressings = group.pressings.saturating_add(1);
             }
         }
+
         building.looked_at()?;
 
         Ok(Self {
@@ -495,6 +516,7 @@ impl<'a> LookedUp<'a> {
                 Some(Some(rows)) => Cow::Borrowed(&rows[..]),
                 _ => Cow::Owned(Vec::new()),
             }),
+
             Rest::Asked(tables) => {
                 let failed = store_read(Store::Staging);
                 let mut statement = tables
@@ -518,6 +540,7 @@ impl<'a> LookedUp<'a> {
     fn artist_gid(&self, id: u32) -> Result<Option<[u8; MBID_BYTES]>> {
         match &self.rest {
             Rest::Held(held) => Ok(held.artists.get(id as usize).copied().flatten()),
+
             Rest::Asked(tables) => {
                 let gid: Option<String> = tables
                     .prepare_cached("SELECT gid FROM artist WHERE id = ?1")
@@ -626,6 +649,7 @@ impl<'a> LookedUp<'a> {
                 .map_err(&failed)?;
 
             let mut rows = statement.query([id]).map_err(&failed)?;
+
             while let Some(row) = rows.next().map_err(&failed)? {
                 earliest(&mut events, row).map_err(&failed)?;
             }

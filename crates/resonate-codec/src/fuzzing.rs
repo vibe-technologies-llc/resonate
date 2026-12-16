@@ -92,6 +92,7 @@ fn rewrite_a_matroska(bytes: &[u8]) {
                 "the tags and the picture laid together differ from each laid in turn"
             );
         }
+
         (Err(_), None) => {}
         (together, pictured) => panic!(
             "the tags and the picture together were {} where each in turn was {}",
@@ -188,12 +189,14 @@ pub fn edit_through_an_overlay(bytes: &[u8]) {
             0 => {
                 at = overlay.seek(SeekFrom::Start(offset)).expect("a seek");
             }
+
             1 => {
                 let written = vec![extra; usize::from(extra) * 32];
 
                 if written.is_empty() {
                     continue;
                 }
+
                 overlay.write_all(&written).expect("a write");
 
                 let start = at as usize;
@@ -201,9 +204,11 @@ pub fn edit_through_an_overlay(bytes: &[u8]) {
                 if model.len() < start + written.len() {
                     model.resize(start + written.len(), 0);
                 }
+
                 model[start..start + written.len()].copy_from_slice(&written);
                 at += written.len() as u64;
             }
+
             2 => {
                 let mut read = vec![0; usize::from(extra) * 16];
 
@@ -214,10 +219,12 @@ pub fn edit_through_an_overlay(bytes: &[u8]) {
 
                 at += count as u64;
             }
+
             3 => {
                 overlay.truncate(offset).expect("a truncate");
                 model.resize(offset as usize, 0);
             }
+
             _ => assert_eq!(overlay.len().expect("a length"), model.len() as u64),
         }
     }
@@ -226,6 +233,7 @@ pub fn edit_through_an_overlay(bytes: &[u8]) {
         Landing::InPlace => {
             assert_eq!(fs::read(&scratch.0).expect("the landed file"), model);
         }
+
         Landing::Unchanged => assert_eq!(model, base),
         Landing::TooWide => assert_eq!(fs::read(&scratch.0).expect("the file"), base),
     }

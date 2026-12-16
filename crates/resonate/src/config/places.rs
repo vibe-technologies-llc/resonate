@@ -149,12 +149,14 @@ pub fn private_store(store: &Path) -> Result<()> {
             source,
         })?;
     private(store)?;
+
     for suffix in STORE_SIDE_FILES {
         let mut side = store.as_os_str().to_os_string();
 
         side.push(suffix);
 
         let side = PathBuf::from(side);
+
         if side.exists() {
             private(&side)?;
         }

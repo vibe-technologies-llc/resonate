@@ -45,12 +45,15 @@ impl RootView {
             setup = target.wearing.setup.as_ref().map(SetupName::as_str),
             "a zone wears the setup chosen for its output"
         );
+
         for command in target.processing.commands_from(published) {
             self.send_to(zone, command, cx);
         }
+
         if wearing.room != target.wearing.room {
             self.wear_the_room(zone, target.wearing.room.clone(), cx);
         }
+
         self.send_the_curves_to(zone, cx);
         self.worn(zone, target, cx);
     }
@@ -61,6 +64,7 @@ impl RootView {
 
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.setups.wear(zone, target.wearing);
+
             if shown {
                 global.convolution = room.response;
                 global.speaker_angle = room.speakers.angle;
@@ -109,6 +113,7 @@ impl RootView {
                 Ok(impulse) => {
                     this.send_to(zone, Command::SetConvolution(impulse.map(Arc::new)), cx);
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, "the room of a setup could not be read, so it plays uncorrected");
                     this.send_to(zone, Command::SetConvolution(None), cx);

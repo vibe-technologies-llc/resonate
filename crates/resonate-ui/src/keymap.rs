@@ -602,10 +602,12 @@ impl Rebinding {
 
                 rebound.bind(action.as_str(), &spelt)?;
             }
+
             None => {
                 rebound.chords.remove(&action);
             }
         }
+
         Keymap::merged(system, &rebound)?;
         Ok(rebound)
     }
@@ -716,6 +718,7 @@ pub(crate) fn bind(rebinding: &Rebinding, cx: &mut App) -> Rebinding {
 
     let (keymap, settled, in_force) = match Keymap::merged(system, rebinding) {
         Ok(keymap) => (keymap, rebinding.first_shown(system), rebinding.clone()),
+
         Err(error) => {
             tracing::warn!(%error, "leaving the keys as built, since the listener's would not bind");
             (

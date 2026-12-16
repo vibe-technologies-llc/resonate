@@ -36,6 +36,7 @@ impl Wanted {
             (true, true) => None,
             (true, false) => number(last).map(Self::Last),
             (false, true) => number(first).map(Self::From),
+
             (false, false) => {
                 let (first, last) = (number(first)?, number(last)?);
                 (first <= last).then_some(Self::Between(first, last))

@@ -224,6 +224,7 @@ impl Jellyfin {
         }
         match stored.map(str::trim).filter(|stored| !stored.is_empty()) {
             Some(stored) => self.issued_to(stored),
+
             None => {
                 told(&self.device);
                 self
@@ -262,6 +263,7 @@ impl Jellyfin {
                     .header("Authorization", &authorization)
                     .header("X-Emby-Authorization", &authorization)
             }
+
             None => request,
         }
     }
@@ -287,6 +289,7 @@ impl Jellyfin {
                     "the Jellyfin server could not be reached"
                 );
             }
+
             None => {
                 tracing::debug!(
                     ?op,
@@ -328,6 +331,7 @@ impl Jellyfin {
                 self.bearing(bounded(agent.get(url), deadline), token)
                     .call()
             }),
+
             Call::Introducing => {
                 let authorization = self.authorization();
                 followed(url, |url| {
@@ -337,12 +341,14 @@ impl Jellyfin {
                         .call()
                 })
             }
+
             Call::Delete => Ok(self
                 .bearing(bounded(agent.delete(url), deadline), token)
                 .call()?),
             Call::Post => Ok(self
                 .bearing(bounded(agent.post(url), deadline), token)
                 .send_empty()?),
+
             Call::SigningIn(body) => {
                 let authorization = self.authorization();
                 let request = agent
@@ -397,6 +403,7 @@ impl Jellyfin {
                 retried += 1;
                 continue;
             }
+
             return Err(Error::Refused {
                 provider: self.source.clone(),
                 op,
@@ -454,6 +461,7 @@ impl Jellyfin {
                         code: status,
                     }
                 }
+
                 error => error,
             })?;
         let bytes = self.read_whole(op, response)?;
@@ -503,6 +511,7 @@ impl Jellyfin {
 
     fn forget(&self, session: &Arc<Session>) {
         let mut held = self.session.lock();
+
         if held
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(current, session))
@@ -541,6 +550,7 @@ impl Jellyfin {
                         code: UNAUTHORIZED,
                     });
                 }
+
                 Err(Error::Refused {
                     status: UNAUTHORIZED,
                     ..
@@ -549,6 +559,7 @@ impl Jellyfin {
                     self.forget(&session);
                     renewed = true;
                 }
+
                 answered => return answered,
             }
         }
@@ -645,6 +656,7 @@ impl Jellyfin {
             };
 
             artists.extend(listed.artists());
+
             if listed_here == 0 || finished {
                 break;
             }
@@ -741,6 +753,7 @@ impl Jellyfin {
                 let song = self.song(id)?;
                 Ok(song.cover.unwrap_or(song.id))
             }
+
             Named::Album(id) | Named::Artist(id) => Ok(id.clone()),
             Named::Mix(_) => Err(not_offered(&self.source, ProviderOp::Cover)),
         }
@@ -779,11 +792,13 @@ impl Jellyfin {
         match named {
             Named::Song(id) => Ok(vec![self.song(id)?]),
             Named::Album(id) => Ok(self.album(id)?.songs),
+
             Named::Artist(id) => {
                 let albums = self.artist(id)?.albums;
 
                 songs_of_an_artist(&self.source, albums, cancelled, |album| self.album(album))
             }
+
             Named::Mix(_) => Err(not_offered(&self.source, ProviderOp::Browse)),
         }
     }

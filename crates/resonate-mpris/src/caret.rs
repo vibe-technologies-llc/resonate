@@ -38,6 +38,7 @@ impl Blinking {
 pub fn caret_blinking() -> Blinking {
     match asked() {
         Ok(blinking) => blinking,
+
         Err(error) => {
             tracing::debug!(%error, "the desktop was not asked how its caret blinks");
             Blinking::Unsaid
@@ -58,6 +59,7 @@ fn asked() -> Result<Blinking> {
         if !blinks {
             return Ok(Blinking::Steady);
         }
+
         return Ok(read(&connection, GNOME_INTERFACE, GNOME_BLINK_TIME)
             .and_then(whole_millis)
             .map_or(Blinking::Unsaid, Blinking::of_a_cycle));
@@ -88,6 +90,7 @@ fn whole_millis(value: OwnedVariant) -> Option<u64> {
     if let Ok(millis) = i32::try_from(&value) {
         return u64::try_from(millis).ok();
     }
+
     if let Ok(millis) = u32::try_from(&value) {
         return Some(u64::from(millis));
     }

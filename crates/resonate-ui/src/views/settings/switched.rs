@@ -93,16 +93,19 @@ impl RootView {
             Switch::MouseNavigation => self.navigate_with_mouse_buttons(on, cx),
             Switch::FileDropped => self.file_what_is_dropped(on, cx),
             Switch::OrganiseNewSongs => self.organise_what_arrives(on, cx),
+
             Switch::RememberTab => {
                 self.remembered
                     .update(cx, |remembered, _| remembered.remember_tab(on));
                 cx.update_global::<ResonateApp, _>(|global, _| global.remember_tab = on);
             }
+
             Switch::RememberWindowSize => {
                 self.remembered
                     .update(cx, |remembered, _| remembered.remember_window_size(on));
                 cx.update_global::<ResonateApp, _>(|global, _| global.remember_window_size = on);
             }
+
             Switch::RememberSettingsCategory => {
                 self.remembered.update(cx, |remembered, _| {
                     remembered.remember_settings_category(on)

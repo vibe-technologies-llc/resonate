@@ -165,9 +165,11 @@ impl Reason {
             Self::Decade(decade) => {
                 words::suggest::reason_decade(words::suggest::the_decade(*decade))
             }
+
             Self::GenreOfADecade(decade) => {
                 words::suggest::reason_genre_of_a_decade(words::suggest::the_decade(*decade))
             }
+
             Self::Genre => words::suggest::reason_genre().to_owned(),
             Self::Artist => words::suggest::reason_artist().to_owned(),
             Self::NeverHeard => words::suggest::reason_never_heard().to_owned(),
@@ -205,14 +207,18 @@ impl Reason {
             Self::NeverHeard | Self::UnheardGenre => (Accent::Teal, Accent::Blue),
             Self::MostPlayed | Self::OnRepeat => (Accent::Red, Accent::Peach),
             Self::RecentlyAdded | Self::FreshArrivals => (Accent::Green, Accent::Teal),
+
             Self::BackCatalogue | Self::OldFlames | Self::SecondChances => {
                 (Accent::Amber, Accent::Mauve)
             }
+
             Self::ForgottenFavourites | Self::StarredUnheard => (Accent::Mauve, Accent::Red),
             Self::HiRes | Self::Surround | Self::Mono => (Accent::Green, Accent::Blue),
+
             Self::LongPlayers | Self::SlowBurners | Self::ShortAndSharp => {
                 (Accent::Blue, Accent::Mauve)
             }
+
             Self::InTune => (Accent::Mauve, Accent::Teal),
             Self::Calm => (Accent::Blue, Accent::Teal),
             Self::Lively => (Accent::Red, Accent::Amber),
@@ -276,9 +282,11 @@ impl Reason {
             | Self::SecondChances
             | Self::StarredUnheard
             | Self::ArtistLeftBehind => Kind::Rediscover,
+
             Self::NeverHeard | Self::MostPlayed | Self::RecentlyAdded | Self::FreshArrivals => {
                 Kind::Listening
             }
+
             Self::Decade(_) | Self::GenreOfADecade(_) => Kind::Eras,
             Self::Genre => Kind::Genres,
             Self::Artist => Kind::Artists,
@@ -361,6 +369,7 @@ impl Spelt {
 
         for (spelling, rows) in &self.spellings {
             let weighed = (*rows, store::marks_in(spelling), spelling.as_str());
+
             if billed.is_none_or(|held| weighed > held) {
                 billed = Some(weighed);
             }
@@ -633,6 +642,7 @@ pub fn worth_offering<E>(
         {
             continue;
         }
+
         filled.insert(what_it_holds);
         offered.push((candidate, weighed));
     }
@@ -769,6 +779,7 @@ fn genres_of_decades_ranked_by(
         }
 
         let decade = (year / YEARS_IN_A_DECADE) * YEARS_IN_A_DECADE;
+
         for name in offerable_genres(&listed) {
             billed
                 .entry((decade, store::folded_letters(name)))
@@ -904,6 +915,7 @@ pub(crate) fn billed_as(name: &str) -> String {
         } else {
             billed.push(letter);
         }
+
         leads = !letter.is_alphanumeric();
     }
 
@@ -1144,10 +1156,12 @@ fn listening_lists(
 
     for seed in taken_in_turn(lately, today, KINDRED_MIXES_IN_TURN) {
         let kindred = kindred_to(kin, &seed, &known);
+
         if !kindred.is_empty() {
             candidates.push(more_like(&seed, &kindred));
         }
     }
+
     for artist in taken_in_turn(
         lately,
         today + DEEP_CUTS_BEGIN_DAYS_AFTER_THE_KINDRED,
@@ -1155,12 +1169,15 @@ fn listening_lists(
     ) {
         candidates.push(deep_cuts_of(&artist));
     }
+
     for artist in taken_in_turn(&never_played, today, ARTISTS_TO_DISCOVER_IN_TURN) {
         candidates.push(an_artist_to_discover(artist));
     }
+
     for artist in taken_in_turn(&left_behind, today, ARTISTS_TO_GO_BACK_TO_IN_TURN) {
         candidates.push(an_artist_left_behind(artist));
     }
+
     for genre in played_most.iter().take(UNHEARD_GENRES) {
         candidates.push(a_genre_unheard(genre));
     }
@@ -1214,6 +1231,7 @@ fn artists_and_who_shares_their_genres(
         let held = filed
             .entry(store::folded_letters(name))
             .or_insert_with(|| (name.to_owned(), BTreeSet::new()));
+
         for genre in offerable_genres(listed).map(store::folded_letters) {
             if held.1.insert(genre.clone()) {
                 *holders.entry(genre).or_default() += 1;
@@ -1675,6 +1693,7 @@ mod tests {
                 "length:>=10m",
             ]
         );
+
         for text in &written {
             let read = Search::read(text);
 
@@ -1813,6 +1832,7 @@ mod tests {
                 "energy:>=7",
             ]
         );
+
         for text in &written {
             assert_eq!(Search::read(text).to_string(), *text);
         }
@@ -2019,6 +2039,7 @@ mod tests {
                 transaction
                     .execute("INSERT INTO roots (id, path) VALUES (1, '/music')", [])
                     .map_err(store_failed)?;
+
                 for (place, shelf) in shelves.iter().enumerate() {
                     let artist: i64 = transaction
                         .query_row(
@@ -2029,6 +2050,7 @@ mod tests {
                             |row| row.get(0),
                         )
                         .map_err(store_failed)?;
+
                     for song in 0..shelf.songs {
                         let played = shelf.played_ago.and_then(|ago| now.checked_sub(ago));
                         let track: i64 = transaction
@@ -2069,6 +2091,7 @@ mod tests {
                                 ],
                             )
                             .map_err(store_failed)?;
+
                         for _ in 0..shelf.plays {
                             let Some(played) = played else { continue };
 

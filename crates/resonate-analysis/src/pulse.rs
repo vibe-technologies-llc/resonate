@@ -154,6 +154,7 @@ impl Pulsing {
 
             self.partial.extend_from_slice(taken);
             rest = left;
+
             if self.partial.len() < self.channels {
                 return;
             }
@@ -168,6 +169,7 @@ impl Pulsing {
         for frame in whole.chunks_exact(self.channels) {
             self.hear(frame);
         }
+
         self.partial.extend_from_slice(tail);
     }
 
@@ -187,6 +189,7 @@ impl Pulsing {
         }
 
         self.mono.push(mixed);
+
         if self.mono.len() == self.points {
             self.transform();
             self.mono.drain(..self.hop);
@@ -197,6 +200,7 @@ impl Pulsing {
         for ((slot, sample), weight) in self.buffer.iter_mut().zip(&self.mono).zip(&self.window) {
             *slot = Complex::new(sample * weight, 0.0);
         }
+
         self.fft
             .process_with_scratch(&mut self.buffer, &mut self.scratch);
 
@@ -260,6 +264,7 @@ fn local_means(onsets: &[f32], reach: usize) -> Vec<f32> {
     let mut running = 0.0_f64;
 
     sums.push(running);
+
     for onset in onsets {
         running += f64::from(*onset);
         sums.push(running);
@@ -438,6 +443,7 @@ pub(crate) fn tempo_of(onsets: &[f32], frames_a_second: f64) -> Option<Tempo> {
         if doubled.1 < found.1 * DOUBLED_WHERE_AT_LEAST {
             break;
         }
+
         found = doubled;
     }
 
@@ -471,6 +477,7 @@ fn onsets_a_second(onsets: &[f32], frames_a_second: f64) -> f64 {
         if !peaks || f64::from(risen) <= over || last.is_some_and(|last| at - last < gap) {
             continue;
         }
+
         last = Some(at);
         counted += 1;
     }
@@ -511,6 +518,7 @@ mod tests {
             for (nth, sample) in signal.iter_mut().skip(start).take(441).enumerate() {
                 *sample = (-(nth as f32) / 60.0).exp() * ((nth as f32) * 0.9).sin() * 0.8;
             }
+
             beat += period;
         }
         signal
@@ -585,6 +593,7 @@ mod tests {
         let mut pieces = Pulsing::new(RATE, &placements);
 
         whole.note(&stereo);
+
         for piece in stereo.chunks(1_001) {
             pieces.note(piece);
         }

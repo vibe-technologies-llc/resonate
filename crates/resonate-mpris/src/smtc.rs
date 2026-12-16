@@ -77,19 +77,24 @@ impl Transport {
         {
             report(self.status(status));
         }
+
         if moved.buttons {
             report(self.buttons(&now));
         }
+
         if moved.modes {
             report(self.modes(&now));
         }
+
         if moved.displayed {
             report(self.displayed(now.displayed.as_ref()));
         }
+
         if moved.timeline {
             report(self.timeline(now.timeline));
             self.timed = Instant::now();
         }
+
         self.told = now;
     }
 
@@ -153,11 +158,13 @@ impl Transport {
                 })
                 .and_then(|()| music.SetTrackNumber(displayed.track_number))
                 .map_err(|source| Error::windows(WindowsOp::Display, source))?;
+
             if let Some(art) = displayed.art.as_deref() {
                 match cover(art) {
                     Ok(cover) => updater
                         .SetThumbnail(&cover)
                         .map_err(|source| Error::windows(WindowsOp::Cover, source))?,
+
                     Err(error) => {
                         tracing::debug!(%error, "the cover did not reach the media controls");
                     }
@@ -335,6 +342,7 @@ fn cover(art: &str) -> Result<RandomAccessStreamReference> {
             RandomAccessStreamReference::CreateFromFile(&file)
                 .map_err(|source| Error::windows(WindowsOp::Cover, source))
         }
+
         None => {
             let uri = Uri::CreateUri(&HSTRING::from(art))
                 .map_err(|source| Error::windows(WindowsOp::Cover, source))?;

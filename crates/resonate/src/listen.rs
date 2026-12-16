@@ -33,6 +33,7 @@ pub fn run(
                 table::on_one_line(&found.description)
             );
         }
+
         return Ok(());
     }
 

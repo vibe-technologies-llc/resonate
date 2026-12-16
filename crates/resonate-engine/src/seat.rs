@@ -142,6 +142,7 @@ impl Seat {
 
     fn remember_what_was_here(&self) {
         let mut before = self.before.lock();
+
         if before.is_none() {
             let state = self.player.state();
 
@@ -187,6 +188,7 @@ impl Seat {
         match started {
             Ok(true) => Ok(TakenUp::InStep),
             Ok(false) => Ok(TakenUp::Queued),
+
             Err(error) => {
                 tracing::debug!(%error, "the rows taken up stand in the queue without starting");
                 Ok(TakenUp::Queued)
@@ -277,6 +279,7 @@ impl Seat {
                 Frames(length.get().saturating_sub(track.position.get())),
                 rate,
             );
+
             if left < TOO_NEAR_THE_END_TO_CHANGE_WHAT_FOLLOWS {
                 return Ok(false);
             }
@@ -312,6 +315,7 @@ impl Seat {
             if now.queue_position != Some(playing) || after.rows.len() != first_unlike {
                 return Ok(false);
             }
+
             revision = after.revision;
             rows = after.rows;
         }
@@ -397,6 +401,7 @@ impl Seat {
 
         for relocated in self.moves.try_iter() {
             moved.extend_from_slice(&relocated.rows);
+
             if let Some(before) = self.before.lock().as_mut() {
                 before.follow(&relocated.moved);
             }

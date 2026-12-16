@@ -239,6 +239,7 @@ impl SettingsFields {
         ] {
             Self::says_when_entered(field, entered, cx);
         }
+
         for (field, left) in [
             (&fields.acoustid, Left::AcoustidKey),
             (&fields.replication, Left::ReplicationToken),

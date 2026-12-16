@@ -64,12 +64,15 @@ impl MobilePlayer {
 
         match FollowedLink::read(&text) {
             Some(FollowedLink::Song(_)) => collection.songs = self.search_online(text)?,
+
             Some(FollowedLink::Album(AlbumLink::Release(id))) => {
                 collection.songs = self.release_songs(id.to_string())?
             }
+
             Some(FollowedLink::Album(AlbumLink::Group(id))) => {
                 collection.releases = self.online_releases(id.to_string())?
             }
+
             Some(FollowedLink::Album(link)) => {
                 if let Some(names) = self
                     .services
@@ -101,6 +104,7 @@ impl MobilePlayer {
                     }
                 }
             }
+
             Some(FollowedLink::Artist(ArtistLink::MusicBrainz(id))) => {
                 if let Some(artist) = self.services.online.artist(&id).map_err(follow_error)? {
                     collection.artists.push(SearchArtist {
@@ -110,6 +114,7 @@ impl MobilePlayer {
                     });
                 }
             }
+
             Some(FollowedLink::Artist(link)) => {
                 if let Some(name) = self
                     .services
@@ -120,12 +125,14 @@ impl MobilePlayer {
                     collection.artists = self.search_artists_online(name)?;
                 }
             }
+
             Some(FollowedLink::Playlist(link)) => {
                 if let Some((name, songs)) = self.songs_of_a_playlist(&link)? {
                     collection.name = name;
                     collection.songs = songs;
                 }
             }
+
             Some(FollowedLink::Profile(_)) | None => {}
         }
         Ok(collection)
@@ -190,6 +197,7 @@ impl MobilePlayer {
         if let Err(error) = self.catalog.note_downloaded(track.id) {
             tracing::warn!(%error, "a download was not marked to be looked up first");
         }
+
         self.seek_enrichment(track.id);
         Ok(track)
     }
@@ -251,6 +259,7 @@ impl MobilePlayer {
                         songs.push(search_song(recording.into(), &[]));
                     }
                 }
+
                 ListedSong::Named(named) | ListedSong::Uploaded(named) => {
                     if let Some(title) = named.title {
                         songs.push(SearchSong {
@@ -428,11 +437,13 @@ impl Catalog {
             if due.len() >= WANTED_READ_AT_MOST {
                 break;
             }
+
             if due_at(row.tried, row.misses).is_none_or(|due_at| due_at > now) {
                 continue;
             }
 
             let wanted = wanted_song(&connection, row)?;
+
             if !wanted.held {
                 due.push(wanted);
             }
@@ -452,6 +463,7 @@ impl Catalog {
             if next.is_some_and(|next| next <= due) {
                 continue;
             }
+
             if !held_as_wanted(&connection, &row)? {
                 next = Some(due);
             }
@@ -500,9 +512,11 @@ impl Catalog {
             Tried::Offered => {
                 "UPDATE wanted SET tried = unixepoch(), misses = 0 WHERE identity = ?1"
             }
+
             Tried::Missed => {
                 "UPDATE wanted SET tried = unixepoch(), misses = misses + 1 WHERE identity = ?1"
             }
+
             Tried::Unheard => return Ok(()),
         };
 
@@ -535,6 +549,7 @@ impl Catalog {
 
             saved += transaction.execute("INSERT INTO wanted(identity, recording, title, artist, album, duration_ms, isrcs, release, release_group, artist_id, disc, position, served) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) ON CONFLICT(identity) DO NOTHING", params![identity, song.recording, song.title, song.artist, song.album, song.duration_ms.map(|value| value.min(i64::MAX as u64) as i64), isrcs, song.release, song.release_group, song.artist_id, song.disc, song.position, song.served]).map_err(write_error)? as u64;
         }
+
         transaction.commit().map_err(write_error)?;
         Ok(saved)
     }
@@ -558,6 +573,7 @@ pub(crate) fn local_match(connection: &Connection, song: &SearchSong) -> Result<
             )
             .optional()
             .map_err(read_error)?;
+
         if found.is_some() {
             return Ok(found);
         }
@@ -588,6 +604,7 @@ pub(crate) fn wanted_key(song: &SearchSong) -> String {
     if let Some(served) = &song.served {
         return format!("served:{served}");
     }
+
     if let Ok(recording) = Mbid::new(&song.recording) {
         return format!("recording:{recording}");
     }

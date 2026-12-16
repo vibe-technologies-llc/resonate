@@ -28,10 +28,13 @@ fn table_of(setups: &Setups<Setup<Binding>>) -> Option<Table> {
     if let Some(chosen) = setups.chosen_name() {
         held.insert(CHOSEN, value(chosen.as_str()));
     }
+
     named.set_implicit(true);
+
     for (name, setup) in setups.named() {
         named.insert(name.as_str(), Item::Table(setup_table(setup)));
     }
+
     held.insert(SETUPS, Item::Table(named));
     Some(held)
 }

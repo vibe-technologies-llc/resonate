@@ -210,11 +210,13 @@ impl<'a> SheetText<'a> {
                     scope = number.map_or(SheetScope::Disc, SheetScope::Track);
                     indexed = false;
                 }
+
                 Said::Index if first_index(&text) => indexed = true,
                 Said::File if crosses_into_the_file(scope, indexed, &text) => {}
                 Said::File => scope = SheetScope::Disc,
                 Said::Index | Said::Field { .. } | Said::Other => {}
             }
+
             lines.push(Line {
                 content,
                 ending,
@@ -268,6 +270,7 @@ impl<'a> SheetText<'a> {
                     field: edit.field,
                 });
             }
+
             if let SheetScope::Track(number) = edit.scope
                 && self.track_line(number).is_none()
             {
@@ -283,11 +286,13 @@ impl<'a> SheetText<'a> {
                     replaced[last] = Some(self.rewritten(location, last, value, edit.field)?);
                     removed[last] = false;
                 }
+
                 (Some(value), None) => {
                     let line = format!("{}{}", self.indent_of(edit.scope), edit.field.line(value));
 
                     inserted[self.anchor_of(edit.scope)].push(self.spelled(location, &line)?);
                 }
+
                 (None, _) => {
                     for at in owned {
                         removed[at] = true;
@@ -301,18 +306,22 @@ impl<'a> SheetText<'a> {
         let mut written = Vec::with_capacity(self.bytes.len() + 64);
 
         written.extend_from_slice(&self.bytes[..self.body]);
+
         for (at, line) in self.lines.iter().enumerate() {
             for new in &inserted[at] {
                 written.extend_from_slice(new);
                 written.extend_from_slice(&ending);
             }
+
             if removed[at] {
                 continue;
             }
+
             match &replaced[at] {
                 Some(new) => written.extend_from_slice(new),
                 None => written.extend_from_slice(&self.bytes[line.content.clone()]),
             }
+
             written.extend_from_slice(&self.bytes[line.ending.clone()]);
         }
 
@@ -328,6 +337,7 @@ impl<'a> SheetText<'a> {
             if unended {
                 written.extend_from_slice(&ending);
             }
+
             for new in &inserted[count] {
                 written.extend_from_slice(new);
                 written.extend_from_slice(&ending);
@@ -366,6 +376,7 @@ impl<'a> SheetText<'a> {
                 .iter()
                 .position(|line| matches!(line.said, Said::Track(_) | Said::File))
                 .unwrap_or(self.lines.len()),
+
             SheetScope::Track(number) => {
                 let Some(track) = self.track_line(number) else {
                     return self.lines.len();
@@ -394,6 +405,7 @@ impl<'a> SheetText<'a> {
             Some(next) if next.scope == scope && !matches!(next.said, Said::File) => {
                 indent(&next.text).to_owned()
             }
+
             _ => format!(
                 "{}{INDENTED_PAST_ITS_TRACK_BY}",
                 indent(&self.lines[track].text)
@@ -457,6 +469,7 @@ fn body_of(bytes: &[u8], encoding: TextEncoding) -> usize {
     if !mark.is_empty() && bytes.starts_with(mark) {
         return mark.len();
     }
+
     if bytes.starts_with(&UTF8_BOM) {
         return UTF8_BOM.len();
     }
@@ -486,10 +499,12 @@ fn lines_of(
         {
             ending += unit;
         }
+
         lines.push((start..at, at..ending));
         start = ending;
         at = ending;
     }
+
     if start < bytes.len() {
         lines.push((start..bytes.len(), bytes.len()..bytes.len()));
     }
@@ -501,6 +516,7 @@ fn line_break(unit: &[u8], encoding: TextEncoding) -> Option<char> {
         (TextEncoding::Utf8 | TextEncoding::Utf8Bom | TextEncoding::Legacy(_), [byte]) => {
             u16::from(*byte)
         }
+
         (TextEncoding::Utf16Le, [low, high]) => u16::from_le_bytes([*low, *high]),
         (TextEncoding::Utf16Be, [high, low]) => u16::from_be_bytes([*high, *low]),
         _ => return None,
@@ -529,12 +545,15 @@ fn said(text: &str) -> Said {
                 .and_then(|number| number.parse().ok()),
         );
     }
+
     if command.eq_ignore_ascii_case(INDEX) {
         return Said::Index;
     }
+
     if command.eq_ignore_ascii_case(FILE) {
         return Said::File;
     }
+
     if command.eq_ignore_ascii_case(REMARK) {
         let Some((named, value, value_at)) = command_of(rest) else {
             return Said::Other;
@@ -572,6 +591,7 @@ fn command_of(text: &str) -> Option<(&str, &str, usize)> {
             let skipped = rest.len() - rest.trim_start().len();
             Some((&line[..ends], rest.trim_start(), lead + ends + skipped))
         }
+
         None => Some((line, "", lead + line.len())),
     }
 }

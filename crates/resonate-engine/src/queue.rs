@@ -452,6 +452,7 @@ impl Standing {
             self.respace(low, run);
             return;
         }
+
         for (at, held) in run.iter().enumerate() {
             self.put(low + step * (at as Label + 1), held.clone());
         }
@@ -512,6 +513,7 @@ impl Standing {
             for (at, held) in respaced.enumerate() {
                 self.put(floor + step.max(1) * (at as Label + 1), held);
             }
+
             return;
         }
     }
@@ -528,6 +530,7 @@ impl Standing {
                 landed_at(&held.item.location, moved).map(|to| (*label, to))
             })
             .collect();
+
         for (label, to) in landed {
             if let Some(held) = self.rows.get_mut(&label) {
                 Arc::make_mut(&mut held.item).location = to;
@@ -642,6 +645,7 @@ impl Queue {
         } else {
             self.after = start + 1;
         }
+
         self.seat = Seat::InOrder;
         self.heard_place()
     }
@@ -678,6 +682,7 @@ impl Queue {
         let (order, waiting, after, seat) = match next {
             _ if drawn.is_empty() => (Vec::new(), Vec::new(), 0, Seat::Nowhere),
             None => (drawn, Vec::new(), row + 1, Seat::InOrder),
+
             Some(next) if next.holds(row) => {
                 let rest = next.last() + 1;
                 let mut order = drawn[..row].to_vec();
@@ -685,6 +690,7 @@ impl Queue {
                 order.extend_from_slice(&drawn[rest..]);
                 (order, drawn[row..rest].to_vec(), row, Seat::Next)
             }
+
             Some(next) => {
                 let mut order = drawn[..next.first()].to_vec();
 
@@ -743,10 +749,12 @@ impl Queue {
         for held in &landed {
             self.joined(held, row_waits(row));
         }
+
         match row {
             Row::Next(at) => spliced(&mut self.next, at, landed),
             Row::InOrder(at) => self.land_in_order(at, landed, before_the_queued),
         }
+
         self.rows_moved();
         self.kin_owed |= self.shuffle;
         Some(self.drawn_at(row))
@@ -799,6 +807,7 @@ impl Queue {
                 None => {}
             }
         }
+
         for positions in [&mut from_order, &mut from_next] {
             positions.sort_unstable();
             positions.dedup();
@@ -814,15 +823,18 @@ impl Queue {
             self.left(&held, Waits::InOrder);
             dropped.insert(held.place);
         }
+
         for at in from_next.into_iter().rev() {
             let held = self.next.remove(at);
 
             self.left(&held, Waits::Next);
             dropped.insert(held.place);
         }
+
         for place in &dropped {
             self.unshuffled.remove(*place);
         }
+
         self.after -= heard_before;
         self.rows_moved();
 
@@ -839,6 +851,7 @@ impl Queue {
         if rows.last() > last || to > last {
             return None;
         }
+
         if rows.holds(to) {
             return Some(());
         }
@@ -870,11 +883,13 @@ impl Queue {
                     self.playing_from = self.playing_from.without(held.stamp);
                 }
             }
+
             Some(Waits::InOrder) => {
                 for held in &lifted.queued {
                     self.playing_from = self.playing_from.with(held.stamp);
                 }
             }
+
             None => {}
         }
 
@@ -890,6 +905,7 @@ impl Queue {
         let after = match heard {
             None => self.order.len() + into_order,
             Some(_) if carries_the_heard => order_at + passed_len,
+
             Some(_) if self.seat == Seat::Next => {
                 kept_passed
                     + if landing <= kept_passed {
@@ -898,6 +914,7 @@ impl Queue {
                         0
                     }
             }
+
             Some(_) => {
                 kept_passed
                     + if order_at < kept_passed {
@@ -920,6 +937,7 @@ impl Queue {
                 passed.append(upcoming);
                 (passed, queued)
             }
+
             Some(waits) => {
                 passed.append(queued);
                 passed.append(upcoming);
@@ -935,9 +953,11 @@ impl Queue {
         if !order_run.is_empty() {
             spliced(&mut self.order, order_at, order_run);
         }
+
         if !next_run.is_empty() {
             spliced(&mut self.next, next_at, next_run);
         }
+
         if carries_the_heard && self.seat == Seat::Next && next_at > 0 {
             let held = self.next.remove(next_at);
 
@@ -949,6 +969,7 @@ impl Queue {
 
             self.unshuffle_moved(order_at, &into_order, &into_next);
         }
+
         self.after = after;
         self.revision = self.revision.wrapping_add(1);
 
@@ -968,6 +989,7 @@ impl Queue {
             if *once {
                 return None;
             }
+
             *once = true;
         }
 
@@ -1008,6 +1030,7 @@ impl Queue {
         let mut relocated = relocated_in(&mut self.order, moved);
 
         relocated |= relocated_in(&mut self.next, moved);
+
         if !relocated {
             return false;
         }
@@ -1091,6 +1114,7 @@ impl Queue {
         if self.shuffle == shuffle {
             return;
         }
+
         self.shuffle = shuffle;
 
         let last_heard = self.last_heard().map(|held| held.place);
@@ -1123,7 +1147,9 @@ impl Queue {
         if self.smart == smart {
             return;
         }
+
         self.smart = smart;
+
         if self.shuffle {
             self.shuffle_afresh();
         }
@@ -1162,6 +1188,7 @@ impl Queue {
         if epoch != self.kin_epoch {
             return false;
         }
+
         self.kin.extend(kin);
         true
     }
@@ -1188,6 +1215,7 @@ impl Queue {
             (Seat::InOrder | Seat::Next, Some(heard)) => self.reshuffle_keeping(heard),
             _ => self.reshuffle(),
         }
+
         self.respread_owed = true;
     }
 
@@ -1225,6 +1253,7 @@ impl Queue {
         if self.repeat == RepeatMode::Track {
             return Some(reckoning);
         }
+
         for _ in 0..rows_ahead {
             reckoning = self.advanced_from(reckoning)?;
         }
@@ -1272,9 +1301,11 @@ impl Queue {
         if self.seat == Seat::Nowhere {
             return None;
         }
+
         if natural && self.repeat == RepeatMode::Track {
             return self.heard_place();
         }
+
         if self.seat == Seat::Next {
             self.let_go_of_what_was_heard();
         }
@@ -1296,6 +1327,7 @@ impl Queue {
         if self.seat == Seat::Nowhere {
             return None;
         }
+
         if self.repeat == RepeatMode::Track {
             return self.current();
         }
@@ -1320,14 +1352,18 @@ impl Queue {
         match self.seat {
             Seat::Nowhere => return None,
             Seat::Next if self.after > 0 => self.seat = Seat::InOrder,
+
             Seat::Next if self.repeat == RepeatMode::Queue && !self.order.is_empty() => {
                 self.seat_after(self.order.len());
                 self.seat = Seat::InOrder;
             }
+
             Seat::InOrder if self.after > 1 => self.seat_after(self.after - 1),
+
             Seat::InOrder if self.repeat == RepeatMode::Queue => {
                 self.seat_after(self.order.len());
             }
+
             Seat::InOrder | Seat::Next => {}
         }
         self.heard_place()
@@ -1336,12 +1372,14 @@ impl Queue {
     pub fn jump_to(&mut self, at: usize) -> Option<usize> {
         match self.row(at)? {
             Row::Next(0) if self.seat == Seat::Next => {}
+
             Row::Next(waiting) => {
                 let mut wanted = waiting;
 
                 if self.seat == Seat::Next && self.let_go_of_what_was_heard().is_some() {
                     wanted -= 1;
                 }
+
                 if wanted >= self.next.len() {
                     return None;
                 }
@@ -1352,10 +1390,12 @@ impl Queue {
                 self.seat = Seat::Next;
                 self.revision = self.revision.wrapping_add(1);
             }
+
             Row::InOrder(at) => {
                 if self.seat == Seat::Next {
                     self.let_go_of_what_was_heard();
                 }
+
                 self.seat_after(at + 1);
                 self.seat = Seat::InOrder;
             }
@@ -1372,6 +1412,7 @@ impl Queue {
 
     fn joined(&mut self, held: &Held, waits: Waits) {
         self.stamp = self.stamp.with(held.stamp);
+
         if waits == Waits::InOrder {
             self.playing_from = self.playing_from.with(held.stamp);
         }
@@ -1380,6 +1421,7 @@ impl Queue {
     fn left(&mut self, held: &Held, waited: Waits) {
         self.ids.release(held.item.id);
         self.stamp = self.stamp.without(held.stamp);
+
         if waited == Waits::InOrder {
             self.playing_from = self.playing_from.without(held.stamp);
         }
@@ -1400,9 +1442,11 @@ impl Queue {
             Placement::Next => Row::Next(heard_next),
             Placement::Queued => Row::Next(self.next.len()),
             Placement::At(row) if row <= playing => Row::InOrder(row),
+
             Placement::At(row) if row <= self.after + self.next.len() => {
                 Row::Next(row - self.after)
             }
+
             Placement::At(row) => Row::InOrder((row - self.next.len()).min(self.order.len())),
         }
     }
@@ -1415,6 +1459,7 @@ impl Queue {
 
             self.unshuffled.insert(anchor, &landed);
         }
+
         spliced(&mut self.order, at, landed);
 
         match self.seat {
@@ -1422,10 +1467,13 @@ impl Queue {
                 self.after = at + 1;
                 self.seat = Seat::InOrder;
             }
+
             Seat::InOrder if at < self.after => self.after += count,
+
             Seat::Next if at < self.after || (at == self.after && before_the_queued) => {
                 self.after += count;
             }
+
             Seat::InOrder | Seat::Next => {}
         }
     }
@@ -1447,6 +1495,7 @@ impl Queue {
         if self.shuffle {
             self.reshuffle_after_a_pass();
         }
+
         self.after = 1;
         self.seat = Seat::InOrder;
     }
@@ -1506,6 +1555,7 @@ impl Queue {
                         after = Some(order.len());
                         next.push_front(held);
                     }
+
                     Seat::Nowhere | Seat::InOrder => {
                         order.push_back(held);
                         after = Some(order.len());
@@ -1521,6 +1571,7 @@ impl Queue {
         if self.shuffle {
             self.unshuffle_alongside(&order, &next);
         }
+
         self.after = after.unwrap_or(order.len());
         self.order = order;
         self.next = next;
@@ -1532,6 +1583,7 @@ impl Queue {
         for held in next {
             self.unshuffled.remove(held.place);
         }
+
         self.unshuffled_in(order, 0..order.len());
     }
 
@@ -1578,11 +1630,14 @@ impl Queue {
                 self.unshuffled.insert(landing, &Vector::unit(held.clone()));
                 continue;
             }
+
             if absent.is_empty() {
                 anchor = after_before;
             }
+
             absent.push_back(held.clone());
         }
+
         self.unshuffled.insert(anchor, &absent);
     }
 
@@ -1598,6 +1653,7 @@ impl Queue {
         if after != self.after && !self.next.is_empty() {
             self.revision = self.revision.wrapping_add(1);
         }
+
         self.after = after;
     }
 
@@ -2281,6 +2337,7 @@ mod tests {
         assert_eq!(&order[..4], &[4, 5, 6, 7]);
         assert_eq!(current(&queue), Some(6));
         assert_eq!(queue.cursor(), Some(1));
+
         for run in order[4..].chunks(4) {
             assert!(
                 run.iter().all(|place| album(*place) == album(run[0])),
@@ -2626,6 +2683,7 @@ mod tests {
         assert_eq!(left.len(), 15);
         assert!(!left.iter().any(|item| item.id == dropped));
         assert_eq!(current(&queue), playing);
+
         for (row, item) in left.iter().enumerate() {
             let expected = shown.get(if row < 5 { row } else { row + 1 });
 
@@ -2727,6 +2785,7 @@ mod tests {
         let left = queue.in_play_order();
 
         assert_eq!(left.len(), 13);
+
         for (row, item) in left.iter().enumerate() {
             let expected = shown.get(if row < 5 { row } else { row + 3 });
 
@@ -2877,6 +2936,7 @@ mod tests {
                 "row {row} came out reordered"
             );
         }
+
         for row in 5..11 {
             assert_eq!(
                 left.get(row),
@@ -2884,6 +2944,7 @@ mod tests {
                 "row {row} came out reordered"
             );
         }
+
         for row in 12..16 {
             assert_eq!(
                 left.get(row),
@@ -3187,6 +3248,7 @@ mod tests {
         queue.set_shuffle(true);
 
         let shown = queue.in_play_order();
+
         for (row, loaded_at) in loaded_at(&queue).into_iter().enumerate() {
             assert_eq!(
                 shown[row].id.get() as usize,
@@ -3618,6 +3680,7 @@ mod tests {
                     );
 
                     let mut advanced = queue.clone();
+
                     for rows_ahead in 0..8 {
                         let said = (
                             queue
@@ -3642,6 +3705,7 @@ mod tests {
                         if found.0.is_none() {
                             break;
                         }
+
                         advanced.advance(true);
                     }
                 }
@@ -3819,6 +3883,7 @@ mod tests {
         if rows.last() > last || to > last {
             return None;
         }
+
         if rows.holds(to) {
             return Some(());
         }
@@ -3890,10 +3955,12 @@ mod tests {
                     standing.insert(Anchor::Front, &run);
                     model.insert(0, place);
                 }
+
                 1 => {
                     standing.insert(Anchor::Back, &run);
                     model.push(place);
                 }
+
                 _ => {
                     standing.insert(Anchor::After(usize::MAX), &run);
                     model.push(place);
@@ -3911,6 +3978,7 @@ mod tests {
         for place in (0..50).filter(|place| place % 3 == 0) {
             standing.remove(place);
         }
+
         standing.remove(1000);
 
         let kept: Vec<usize> = (0..50).filter(|place| place % 3 != 0).collect();
@@ -3955,13 +4023,16 @@ mod tests {
                         if shuffle {
                             queue.set_shuffle(true);
                         }
+
                         queue.insert(
                             (0..queued).map(|n| item(90 + n)).collect(),
                             Placement::Queued,
                         );
+
                         if heard_next {
                             queue.advance(false);
                         }
+
                         states.push(queue);
                     }
                 }
@@ -3980,6 +4051,7 @@ mod tests {
     fn a_drag_spliced_in_the_vectors_leaves_every_queue_the_rebuild_would() {
         for state in drag_states() {
             let len = state.len();
+
             for first in 0..len {
                 for last in first..len {
                     for to in 0..len {

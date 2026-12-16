@@ -306,6 +306,7 @@ mod hung_up {
             if quic_leaf(address, trusted).await.as_ref() == Some(&expected.certificate) {
                 return true;
             }
+
             tokio::time::sleep(ASKED_AGAIN_AFTER).await;
         }
         false

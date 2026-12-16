@@ -50,6 +50,7 @@ impl Keeping {
         if self.restore_sent_over == Some(revision) {
             return true;
         }
+
         self.restore_sent_over = None;
         false
     }
@@ -117,12 +118,15 @@ pub(crate) struct Outputs {
 impl Outputs {
     fn followed_by(&self, routing: &output::Routing) {
         routing.follow_song_rate(self.follows.load(Ordering::Acquire));
+
         if let Some((device, formats)) = self.offers.lock().clone() {
             routing.offer(device, &formats);
         }
+
         if let Some(mixer) = self.mixer.lock().clone() {
             routing.watch_mixer(mixer);
         }
+
         if let Some((rate, latency_ms)) = *self.route.lock() {
             routing.route_changed(rate, latency_ms);
         }
@@ -346,6 +350,7 @@ impl Playing {
 
     pub(crate) fn watch_mixer(&self, mixer: &Arc<dyn OutputMixer>) {
         *self.outputs.mixer.lock() = Some(Arc::clone(mixer));
+
         for (_, zoned) in self.every_zoned() {
             zoned.routing.watch_mixer(Arc::clone(mixer));
         }
@@ -598,6 +603,7 @@ impl MobilePlayer {
         let zoned = self.playing.zoned(id)?;
 
         self.party_left_on(id);
+
         if let Err(error) = self.settle_listening(&zoned) {
             tracing::warn!(%error, zone, "the listen of a zone taken away was not kept");
         }
@@ -605,6 +611,7 @@ impl MobilePlayer {
         let keeping = zoned.keeping.lock();
 
         zones.remove(id)?;
+
         if self.playing.shown() == id {
             self.playing
                 .shown
@@ -631,11 +638,15 @@ impl MobilePlayer {
         if device < 0 {
             return Err(Error::OutputUnavailable);
         }
+
         self.playing.refusing_a_device_held(id, device)?;
+
         if !zoned.routing.select(device) {
             return Err(Error::OutputUnavailable);
         }
+
         *zoned.route.lock() = route;
+
         {
             let _keeping = zoned.keeping.lock();
 
@@ -766,6 +777,7 @@ impl MobilePlayer {
         if let Some(impulse) = self.room.applied() {
             zone.player.send(Command::SetConvolution(Some(impulse)))?;
         }
+
         for command in self.preferences.lock().behaviour() {
             zone.player.send(command)?;
         }
@@ -784,9 +796,11 @@ impl MobilePlayer {
                 tracing::warn!(%error, zone = %kept.id, "a zone kept from the last run did not open");
                 continue;
             }
+
             if carried_over && let Err(error) = self.resume_saved_in(kept.id) {
                 tracing::warn!(%error, zone = %kept.id, "a zone's queue kept from the last run was not taken up");
             }
+
             crate::watching::keep(self, kept.id);
         }
         Ok(())
@@ -800,6 +814,7 @@ impl MobilePlayer {
         if (volume.get() - zoned.volume.lock().get()).abs() < VOLUME_KEPT_WITHIN {
             return Ok(());
         }
+
         self.catalog.keep_volume(&KeptZone {
             volume,
             ..zoned.kept(zone.id, &zone.name)
@@ -840,6 +855,7 @@ fn sole_holder(
         match Arc::try_unwrap(player) {
             Ok(player) => return Ok(player),
             Err(held) if Instant::now() >= gave_up_at => return Err(held),
+
             Err(held) => {
                 player = held;
                 thread::sleep(LAST_HOLDER_LOOKED_AGAIN_AFTER);
@@ -941,6 +957,7 @@ mod tests {
 
     fn settled_at(player: &Player, wanted: f32) {
         let began = Instant::now();
+
         while !volume_near(player, wanted) {
             assert!(
                 began.elapsed() < SETTLED_WITHIN,

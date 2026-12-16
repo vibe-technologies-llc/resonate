@@ -243,6 +243,7 @@ fn music_filters_keep_defaults_and_refuse_unsupported_extensions_or_lengths() {
             })
         ));
     }
+
     for invalid in [
         "music-extensions = [\".exe\"]",
         "music-extensions = [1]",
@@ -291,6 +292,7 @@ fn a_blank_path_is_the_default_and_a_leading_tilde_is_the_home_folder() {
         config.convolution,
         Some(PathBuf::from("~elsewhere/room.wav"))
     );
+
     if let Some(home) = home {
         assert_eq!(config.music_folder, Some(home.join("Music")));
         assert_eq!(config.inbox, Some(home));

@@ -43,6 +43,7 @@ fn told_apart(validator: &str) -> Option<Validators> {
     if validator.is_empty() {
         return Some(Validators::default());
     }
+
     if TAG_OPENING
         .iter()
         .any(|opening| validator.starts_with(opening))
@@ -52,6 +53,7 @@ fn told_apart(validator: &str) -> Option<Validators> {
             modified: None,
         });
     }
+
     if validator
         .strip_suffix(DATE_ZONE)
         .is_some_and(|stamped| stamped.ends_with(' '))
@@ -104,9 +106,11 @@ impl Notes {
                     modified: Modified::new(modified),
                 },
             ),
+
             [NOTES_OF_ONE_VALIDATOR, wanted, taken_from, total, validator] => {
                 (wanted, taken_from, total, told_apart(validator)?)
             }
+
             _ => return None,
         };
         Some(Self {
@@ -158,6 +162,7 @@ impl Partials {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Locked::made(&data)
                 .map_err(|error| claim_refused(&error))
                 .ok()?,
+
             Err(error) => {
                 claim_refused(&error);
                 return None;
@@ -189,6 +194,7 @@ impl Partials {
         let Ok(entries) = fs::read_dir(&self.folder) else {
             return;
         };
+
         for entry in entries.flatten() {
             let path = entry.path();
             let Some(name) = path.file_name().and_then(OsStr::to_str) else {
@@ -201,6 +207,7 @@ impl Partials {
                     .ok()
                     .and_then(|modified| now.duration_since(modified).ok())
                     .is_some_and(|untouched| untouched >= STALE_AFTER);
+
                 if stale && writer::writer_of(&path, NO_STAMP) == Writer::Gone {
                     let _ = fs::remove_file(&path);
                     let _ = fs::remove_file(path.with_file_name(format!("{stem}{NOTES_SUFFIX}")));
@@ -291,6 +298,7 @@ impl Partial {
             if count == 0 {
                 return Ok(());
             }
+
             into(&buffer[..count])?;
         }
     }

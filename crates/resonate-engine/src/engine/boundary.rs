@@ -24,6 +24,7 @@ impl Engine {
 
     pub(super) fn pump(&mut self) {
         self.fill_owed = false;
+
         if self.past_the_boundary.is_some() {
             self.hand_on_the_leaving_tail();
             return;
@@ -51,6 +52,7 @@ impl Engine {
         match self.hand_on() {
             Handing::Handed => self.fill_owed = true,
             Handing::Waits => {}
+
             Handing::Refused => {
                 if let Some(output) = self.output.as_mut() {
                     Self::flush(output);
@@ -138,6 +140,7 @@ impl Engine {
         if !self.may_hand_on() {
             return Handing::Refused;
         }
+
         if self.is_settling() {
             return self.waits_while_the_ring_holds();
         }
@@ -236,6 +239,7 @@ impl Engine {
         };
 
         output.chain.forget_the_source_heard();
+
         if let Some(arms) = output.arms.as_mut() {
             arms.forget_the_source_the_other_heard();
         }
@@ -258,6 +262,7 @@ impl Engine {
             turned,
             leaving,
         });
+
         if let Err(error) = swapped {
             self.fail(error);
         }
@@ -272,6 +277,7 @@ impl Engine {
             replay_gain_as_planned(track.decoded().packing, &self.config, track.replay_gain);
 
         output.chain.set_gain_after_what_it_holds(volume, planned);
+
         if let Some(arms) = output.arms.as_mut() {
             arms.set_gain_of_the_other_after_what_it_holds(volume, planned);
         }
@@ -294,14 +300,17 @@ impl Engine {
         loop {
             let reached = match (self.boundaries.front(), self.output.as_ref()) {
                 (None, _) => return,
+
                 (Some(boundary), Some(output)) if output.made == boundary.made => {
                     output.producer.read() >= boundary.at
                 }
+
                 (Some(_), _) => {
                     self.take_the_boundary_back();
                     return;
                 }
             };
+
             if !reached || !self.pass_the_boundary() {
                 return;
             }
@@ -367,7 +376,9 @@ impl Engine {
         {
             return;
         }
+
         output.hand_on_what_the_chain_holds();
+
         if self.drop_what_lies_past_the_boundary() {
             return;
         }
@@ -393,6 +404,7 @@ impl Engine {
         if let Some(entering) = self.boundaries.drain(turn + 1..).next() {
             self.track = Some(entering.leaving);
         }
+
         self.past_the_boundary = Some(PastTheBoundary::TakenAway);
         self.ahead = self
             .queue
@@ -426,6 +438,7 @@ impl Engine {
         if !self.boundaries.is_empty() {
             return;
         }
+
         if let Some(PastTheBoundary::Failing(error)) = self.past_the_boundary.take() {
             self.fail(error);
         }
@@ -471,8 +484,10 @@ impl Engine {
             self.finish_the_queue();
             return false;
         }
+
         if taken_away || self.queue.current().map(|item| item.id) != Some(entering) {
             tracing::debug!("the queue moved while the next row was heard ahead; it opens afresh");
+
             if sleeps {
                 self.nods_off();
             }
@@ -482,11 +497,14 @@ impl Engine {
             if let Err(error) = self.past_what_will_not_open(started) {
                 self.fail(error);
             }
+
             return false;
         }
+
         if entering == leaving {
             self.seeks = self.seeks.stepped();
         }
+
         self.heard_at_least = None;
         self.renegotiations = 0;
         self.failures = 0;
@@ -501,9 +519,12 @@ impl Engine {
 
             output.producer.hear_at(heard);
         }
+
         self.emit(Event::TrackStarted(entering));
+
         if sleeps {
             self.sleep = None;
+
             if let Err(error) = self.pause() {
                 tracing::warn!(%error, "the sleep timer could not pause the transport");
             }
@@ -524,6 +545,7 @@ impl Engine {
         self.boundaries.clear();
         self.past_the_boundary = None;
         self.track = Some(boundary.leaving);
+
         if let Some(output) = self.output.as_mut() {
             output.rendered_for_another = true;
         }

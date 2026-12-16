@@ -40,6 +40,7 @@ impl RootView {
         }
 
         let let_go = let_go | remotely_held;
+
         if let_go {
             cx.notify();
         }
@@ -58,6 +59,7 @@ impl RootView {
         library.artists().identity().hash(&mut stamp);
         library.tracks().identity().hash(&mut stamp);
         library.playlists().len().hash(&mut stamp);
+
         if self.pane.lands_where_it_was_left() {
             let offset = self
                 .scroll_of(self.pane, cx)
@@ -134,6 +136,7 @@ impl RootView {
                     if !phase.bubble() {
                         return;
                     }
+
                     pressed.update(cx, |this, cx| {
                         this.stop_typing(cx);
                     });
@@ -168,12 +171,15 @@ impl RootView {
         if self.pointer_inside == inside {
             return;
         }
+
         self.pointer_inside = inside;
+
         if !inside {
             self.lyrics.update(cx, |model, _| model.open_out(false));
             self.rails
                 .update(cx, |rails, _| rails.forget_the_seek_pointed());
         }
+
         cx.notify();
     }
 
@@ -262,6 +268,7 @@ impl RootView {
         if leaving.selection == selection && leaving.pane == Pane::Tracks {
             return;
         }
+
         self.footsteps
             .update(cx, |footsteps, _| footsteps.stepped_from(leaving));
 
@@ -271,6 +278,7 @@ impl RootView {
             self.shows.artist_top_expanded = false;
             self.change_the_orders(cx, |orders| orders.ordering = None);
         }
+
         self.library
             .update(cx, |library, cx| library.select(selection, cx));
         self.set_pane(Pane::Tracks, cx);

@@ -158,6 +158,7 @@ impl Devices {
         if *held == devices {
             return false;
         }
+
         *held = devices;
         true
     }

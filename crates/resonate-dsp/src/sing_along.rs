@@ -272,7 +272,9 @@ impl SingAlong {
                 *slot = usable(sample);
             }
         }
+
         self.filled += 1;
+
         if self.filled == self.hop {
             self.run_a_hop(output, produced);
         }
@@ -388,6 +390,7 @@ impl SingAlong {
             if let Some(first) = ear.spectrum.first_mut() {
                 first.im = 0.0;
             }
+
             if let Some(last) = ear.spectrum.last_mut() {
                 last.im = 0.0;
             }
@@ -422,6 +425,7 @@ impl SingAlong {
             self.preroll -= 1;
             return;
         }
+
         if self.emitted >= self.taken {
             return;
         }
@@ -433,6 +437,7 @@ impl SingAlong {
         for (sample, ear) in slot.iter_mut().zip(&self.ears) {
             *sample = ear.accumulated.get(offset).copied().unwrap_or_default();
         }
+
         *produced += 1;
         self.emitted += 1;
     }
@@ -494,6 +499,7 @@ impl Processor for SingAlong {
         for ear in &mut self.ears {
             ear.clear();
         }
+
         self.heard.fill(Heard::default());
         self.taking.fill(Taken::NOTHING);
         self.filled = 0;

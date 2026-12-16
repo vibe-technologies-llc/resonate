@@ -464,6 +464,7 @@ impl ChannelSet {
             if channel >= Self::NAMED_AT_MOST {
                 return None;
             }
+
             held |= 1 << channel;
             at += 1;
         }
@@ -916,6 +917,7 @@ impl Profile {
         if self.bands.len() >= MAX_BANDS {
             return Err(Error::TooManyBands(self.bands.len() + 1));
         }
+
         self.bands.push(band);
         self.curve = None;
         Ok(())
@@ -925,6 +927,7 @@ impl Profile {
         if at >= self.bands.len() {
             return false;
         }
+
         self.bands.remove(at);
         self.curve = None;
         true
@@ -1073,6 +1076,7 @@ impl Profile {
                 self.preamp = preamp;
                 return true;
             }
+
             milli_decibels -= 1;
         }
         false
@@ -1100,6 +1104,7 @@ impl Profile {
             held.curve = None;
             switched_off += 1;
         }
+
         tracing::debug!(
             lift_db = self.loudest_lift_db(rate),
             preamp = %held.preamp,
@@ -1357,6 +1362,7 @@ impl Target {
         if hertz <= first.frequency.hertz() {
             return first.gain.decibels();
         }
+
         if hertz >= last.frequency.hertz() {
             return last.gain.decibels();
         }
@@ -1412,6 +1418,7 @@ impl Target {
 
         for _ in 0..FITTING_PASSES {
             let realised = third_octave_bank(centres, &gains);
+
             for ((gain, centre), target) in gains.iter_mut().zip(centres).zip(&wanted) {
                 *gain = (*gain - (realised.magnitude_db(centre.hertz(), rate) - target))
                     .clamp(-BandGain::widest_decibels(), BandGain::widest_decibels());
@@ -1905,12 +1912,14 @@ mod tests {
 
             assert_eq!(format!("{read:.1}"), format!("{written:.1}"));
         }
+
         for hundredth in 100..=4_000 {
             let written = f64::from(hundredth) / 100.0;
             let read = quality(written).units();
 
             assert_eq!(format!("{read:.2}"), format!("{written:.2}"));
         }
+
         for whole in [1_u32, 20, 105, 1_227, 8_800, 20_000] {
             let read = hertz(f64::from(whole)).hertz();
 

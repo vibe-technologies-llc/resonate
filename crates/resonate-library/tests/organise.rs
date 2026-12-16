@@ -37,6 +37,7 @@ fn nothing_moved(summary: &OrganiseSummary) {
             "{} was made by a preview",
             planned.to.display()
         );
+
         for sidecar in &planned.sidecars {
             assert!(
                 sidecar.from.exists(),
@@ -50,6 +51,7 @@ fn nothing_moved(summary: &OrganiseSummary) {
             );
         }
     }
+
     for refused in &summary.plan.refused {
         assert!(
             refused.from.exists(),
@@ -57,6 +59,7 @@ fn nothing_moved(summary: &OrganiseSummary) {
             refused.from.display()
         );
     }
+
     for folder in &summary.plan.folders {
         assert!(folder.exists(), "{} was pruned", folder.display());
     }

@@ -91,6 +91,7 @@ pub(crate) struct Folder {
 impl Folder {
     fn wait_while_opens_are_held(&self) {
         let began = Instant::now();
+
         while self.opens_held.load(Ordering::Acquire) && began.elapsed() < SETTLED_WITHIN {
             thread::sleep(LOOKED_AGAIN_AFTER);
         }
@@ -310,6 +311,7 @@ impl Drop for Harness {
     fn drop(&mut self) {
         self.let_opens_through();
         self.player.offered.leave();
+
         if let Some(zones) = self.player.playing.take() {
             let _ = crate::zoning::shut_down(zones);
         }

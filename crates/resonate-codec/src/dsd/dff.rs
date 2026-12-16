@@ -55,12 +55,15 @@ pub(crate) fn read(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Res
 
         match &id {
             b"PROP" => read_property(bytes, body, size, &mut found, location)?,
+
             b"DSD " => {
                 found.data_at = Some(body);
                 found.data_bytes = Some(size);
             }
+
             b"ID3 " | b"id3 " => found.metadata_at = Some(body),
             b"DIIN" => read_edited(bytes, body, size, &mut found.edited),
+
             b"DST " => {
                 found.packed = Some(Compressed {
                     at: body,
@@ -69,6 +72,7 @@ pub(crate) fn read(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Res
                         .map(|declared| declared.min(frames_that_fit(bytes, body, size))),
                 });
             }
+
             _ => {}
         }
 
@@ -232,6 +236,7 @@ pub(crate) fn next_packed(
         let body = walk.at + CHUNK_HEADER_BYTES;
 
         walk.at = body.saturating_add(held).saturating_add(held % 2);
+
         if &id == b"DSTF" {
             return Some(dst::Packed {
                 at: body,
@@ -330,6 +335,7 @@ fn read_property(
             b"FS  " => {
                 if let Some(hz) = read_exact::<4, _>(bytes).map(u32::from_be_bytes) {
                     found.rate = DsdRate::new(hz);
+
                     if found.rate.is_none() {
                         return Err(Error::RateNotRepresentable {
                             location: location.clone(),
@@ -339,6 +345,7 @@ fn read_property(
                     }
                 }
             }
+
             b"CHNL" => {
                 let count = read_exact::<2, _>(bytes)
                     .map(u16::from_be_bytes)
@@ -351,6 +358,7 @@ fn read_property(
                     }))
                 });
             }
+
             b"CMPR" => {
                 if let Some(kind) = read_exact::<4, _>(bytes)
                     && &kind != b"DSD "
@@ -362,6 +370,7 @@ fn read_property(
                     });
                 }
             }
+
             _ => {}
         }
 
@@ -419,6 +428,7 @@ mod tests {
 
         held.extend_from_slice(&(body.len() as u64).to_be_bytes());
         held.extend_from_slice(body);
+
         if body.len() % 2 == 1 {
             held.push(0);
         }
@@ -474,6 +484,7 @@ mod tests {
         form.extend(chunk(b"FVER", &[1, 5, 0, 0]));
         form.extend(chunk(b"PROP", &sound));
         form.extend(chunk(b"DSD ", &[0x69; 64]));
+
         for held in trailing {
             form.extend_from_slice(held);
         }

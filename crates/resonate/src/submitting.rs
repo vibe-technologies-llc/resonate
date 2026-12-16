@@ -127,6 +127,7 @@ impl Telling {
 
         let scrobbler = match &self.scrobbling {
             Some((kept, scrobbler)) if *kept == account => Arc::clone(scrobbler),
+
             _ => {
                 let made = scrobbler_of(&account);
 
@@ -143,12 +144,14 @@ impl Telling {
             self.playing
                 .settle(|| tell_what_is_playing(library, &*scrobbler, row));
         }
+
         self.told_playing = playing;
 
         let outcomes = [
             self.listens.settle(|| told_listens(library, &*scrobbler)),
             self.loves.settle(|| told_loves(library, &*scrobbler)),
         ];
+
         if outcomes.contains(&Outcome::TokenRefused) {
             tracing::warn!(
                 service = scrobbler.service().name(),
@@ -200,6 +203,7 @@ pub(crate) fn start(config: &Config, library: &Arc<Library>, player: &Arc<Player
                     });
                 }
             });
+
         if let Err(error) = started {
             tracing::warn!(%error, "no thread could be started to watch for submitting accounts");
         }
@@ -228,6 +232,7 @@ fn start_lane(
         Box::new(move |account| account.scrobbler(&config)),
         Box::new(move || playing_row(&player)),
     );
+
     if let Err(error) = started {
         tracing::warn!(
             %error,
@@ -346,16 +351,19 @@ impl Pace {
         if Instant::now() < self.due {
             return Outcome::Waiting;
         }
+
         self.due = Instant::now() + self.every;
         match tell() {
             Ok(()) => {
                 self.failed = 0;
                 Outcome::Told
             }
+
             Err(LibraryError::Refused {
                 op: LookupOp::Submit | LookupOp::Love,
                 status,
             }) if TOKEN_REFUSED.contains(&status) => Outcome::TokenRefused,
+
             Err(LibraryError::AlreadySubmitting { service }) => {
                 tracing::debug!(
                     service = service.name(),
@@ -363,6 +371,7 @@ impl Pace {
                 );
                 Outcome::Waiting
             }
+
             Err(error) => {
                 self.failed += 1;
                 self.due = Instant::now() + backed_off(self.failed);
@@ -386,6 +395,7 @@ fn lapses(told: Option<&Row>, now: Option<&Row>) -> bool {
     match (told, now) {
         (_, None) => false,
         (None, Some(_)) => true,
+
         (Some(told), Some(now)) => {
             told.location != now.location || told.span != now.span || now.position < told.position
         }
@@ -462,6 +472,7 @@ impl Token {
     fn current(&mut self) -> &Accounts {
         if let Some(path) = self.path.as_deref() {
             let stamp = modified(path);
+
             if stamp != self.seen {
                 self.seen = stamp;
                 match config::submitting_in(path) {
@@ -524,6 +535,7 @@ mod tests {
             if let Some(stalled) = &self.stalled {
                 stalled.wait();
             }
+
             self.told
                 .lock()
                 .extend(listens.iter().map(|listen| listen.billed.title.clone()));
@@ -581,6 +593,7 @@ mod tests {
         for heard in [&listenbrainz, &lastfm] {
             assert!(library.submit_listens(&**heard).expect("marked").started);
         }
+
         for title in ["Words", "Slow Water"] {
             library
                 .track_played(
@@ -622,6 +635,7 @@ mod tests {
         if let Some(stalled) = &lastfm.stalled {
             stalled.wait();
         }
+
         drop(stop);
         stalled.join().expect("the Last.fm lane");
         telling.join().expect("the ListenBrainz lane");

@@ -157,21 +157,26 @@ impl Answering {
                     Some(usize::try_from(most).unwrap_or(usize::MAX)),
                 ))
             }),
+
             Request::ActivatePlaylist(playlist) => {
                 self.with_playlists(|playlists| match playlists.activate(playlist) {
                     Opened::Accepted => Reply::Done,
                     Opened::Refused => Reply::Faulted(Fault::Failed),
                 })
             }
+
             Request::Sleep => {
                 let (mode, seconds) = self.own.sleep();
                 Reply::Sleeping { mode, seconds }
             }
+
             Request::SetSleep { mode, seconds } => done(self.own.set_sleep(&mode, seconds)),
+
             Request::AddTracks { uris, after, play } => {
                 let after = after.map_or_else(no_track, track_path);
                 done(self.own.add_tracks(uris, ObjectPath::from(&after), play))
             }
+
             Request::Relocate(moved) => done(self.own.relocate(moved)),
             Request::Tune(settings) => done(self.own.tune(settings)),
             Request::Reload { group, settings } => done(self.own.reload(&group, &settings)),
@@ -188,6 +193,7 @@ impl Answering {
                 self.shared.host.raise();
                 Reply::Done
             }
+
             Act::Play => done(self.player.play()),
             Act::Pause => done(self.player.pause()),
             Act::PlayPause => done(self.player.play_pause()),
@@ -208,6 +214,7 @@ impl Answering {
 fn done(result: fdo::Result<()>) -> Reply {
     match result {
         Ok(()) => Reply::Done,
+
         Err(error) => {
             tracing::debug!(%error, "a call on the pipe was refused");
             Reply::Faulted(match error {

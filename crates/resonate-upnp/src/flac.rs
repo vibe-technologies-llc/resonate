@@ -135,12 +135,14 @@ impl Live {
             frames += self.emit(at, at + whole_block, wire)?;
             at += whole_block;
         }
+
         self.pending.drain(..at);
         Ok(frames)
     }
 
     pub(crate) fn finish(&mut self, wire: &mut Vec<u8>) -> Result<u64> {
         wire.clear();
+
         if self.pending.is_empty() {
             return Ok(0);
         }
@@ -194,6 +196,7 @@ impl Live {
         if self.rate > RATE_THE_ENCODER_VERIFIES_AT_MOST {
             name_the_rate_in_the_frame(&mut bytes, self.rate)?;
         }
+
         wire.extend_from_slice(&bytes);
         Ok((samples.len() / self.channels) as u64)
     }

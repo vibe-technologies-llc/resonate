@@ -131,6 +131,7 @@ pub(crate) fn lyrics_beside(
                 sheet: sheet.display().to_string(),
             }
             .said(),
+
             Sheeted::Beside(Beside::Written(sheet)) => {
                 planned += 1;
                 words::beside::WouldWrite {
@@ -139,6 +140,7 @@ pub(crate) fn lyrics_beside(
                 }
                 .said()
             }
+
             Sheeted::Beside(Beside::AlreadySaid(sheet)) => words::beside::AlreadySaid {
                 file: named,
                 sheet: sheet.display().to_string(),
@@ -147,6 +149,7 @@ pub(crate) fn lyrics_beside(
             Sheeted::NotInTheCatalog => words::beside::not_in_the_catalog(named),
             Sheeted::NotAFileOfItsOwn => words::beside::not_a_file_of_its_own(named),
             Sheeted::NothingKept => words::beside::nothing_kept(named),
+
             Sheeted::Refused(resonate_lyrics::Error::SidecarStands { path }) => {
                 words::beside::Stands {
                     file: named,
@@ -154,6 +157,7 @@ pub(crate) fn lyrics_beside(
                 }
                 .said()
             }
+
             Sheeted::Refused(resonate_lyrics::Error::SidecarOutranked { path }) => {
                 words::beside::Outranked {
                     file: named,
@@ -161,6 +165,7 @@ pub(crate) fn lyrics_beside(
                 }
                 .said()
             }
+
             Sheeted::Refused(error) => {
                 failed += 1;
                 unwritten_said(named, &error)
@@ -169,6 +174,7 @@ pub(crate) fn lyrics_beside(
 
         said!("{told}");
     }
+
     if !apply && planned > 0 {
         said!("{}", words::main::nothing_written());
     }
@@ -224,9 +230,11 @@ pub(crate) fn dedupe(library: &Library, apply: bool) -> Result<()> {
             .said()
         );
     }
+
     for differing in &copies.differing {
         said!("{}", words::main::differs(differing.display().to_string()));
     }
+
     if !apply {
         said!("{}", words::main::to_fold(copies.identical.len()));
         return Ok(());
@@ -235,15 +243,18 @@ pub(crate) fn dedupe(library: &Library, apply: bool) -> Result<()> {
     let deleted = library.fold_copies(&copies.identical)?;
 
     said!("{}", words::main::folded(deleted.files));
+
     if deleted.kept > 0 {
         said!("{}", words::main::trash_refused(deleted.kept));
     }
+
     for changed in &deleted.changed_since_found {
         said!(
             "{}",
             words::main::changed_since_found(changed.display().to_string())
         );
     }
+
     for left in &deleted.sidecars_kept {
         said!("{}", words::main::left_beside(left.display().to_string()));
     }
@@ -307,6 +318,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     shown(edit),
                 ]);
             }
+
             for field in &write.taken {
                 table.push(vec![
                     mem::take(&mut named),
@@ -314,6 +326,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     words::main::taken_away().to_owned(),
                 ]);
             }
+
             if let Some(picture) = &write.picture {
                 table.push(vec![
                     mem::take(&mut named),
@@ -321,6 +334,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     pictured(picture),
                 ]);
             }
+
             if write.unpictured {
                 table.push(vec![
                     mem::take(&mut named),
@@ -328,6 +342,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                     words::main::taken_away().to_owned(),
                 ]);
             }
+
             if let Some(popularity) = write.popularity {
                 table.push(vec![
                     mem::take(&mut named),
@@ -336,8 +351,10 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                 ]);
             }
         }
+
         for write in &retagging.sheets {
             let mut named = under_its_root(&write.sheet, roots);
+
             for edit in &write.edits {
                 let field = match edit.scope {
                     SheetScope::Disc => edit.field.to_string(),
@@ -357,6 +374,7 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
                 ]);
             }
         }
+
         told.push_str(&table.render());
     }
 
@@ -410,10 +428,12 @@ fn tagged(summary: &RetagSummary, roots: &[PathBuf], apply: bool) -> String {
         .said(),
     );
     told.push('\n');
+
     if !apply {
         told.push_str(words::main::nothing_written());
         told.push('\n');
     }
+
     if summary.cancelled {
         told.push_str(words::main::cancelled());
         told.push('\n');

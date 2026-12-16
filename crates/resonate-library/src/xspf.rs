@@ -138,6 +138,7 @@ struct Offered {
 impl Offered {
     fn offer(&mut self, resolved: Option<MediaLocation>) {
         self.alternates += 1;
+
         if self.chosen.is_none() {
             self.chosen = resolved;
         }
@@ -179,8 +180,10 @@ pub fn read(text: &str, beside: &Path, hosts: &ShareHosts) -> Sheet {
                     offered = Offered::default();
                 }
             }
+
             Token::Text(run) => written.push_str(run),
             Token::Empty => written.clear(),
+
             Token::Closes(tag) => {
                 let base = closed(&mut bases);
                 let element = element_of(tag);
@@ -196,10 +199,12 @@ pub fn read(text: &str, beside: &Path, hosts: &ShareHosts) -> Sheet {
                     offered.timed.read(&plain_text(&written));
                 } else if element.eq_ignore_ascii_case(TITLE) && depth == Depth::Playlist {
                     let named = plain_text(&written).trim().to_owned();
+
                     if !named.is_empty() {
                         sheet.declared = Some(named);
                     }
                 }
+
                 written.clear();
             }
         }
@@ -228,9 +233,11 @@ pub fn write(name: &str, rows: &[SheetRow<'_>], beside: &Path) -> Result<String>
         text.push_str(&format!("    <{TRACK}>\n"));
         text.push_str(&element(UNDER_A_TRACK, LOCATION, &uri(&named)?));
         text.push_str(&element(UNDER_A_TRACK, TITLE, &marked_up(&described.title)));
+
         if let Some(artist) = described.artist.as_deref() {
             text.push_str(&element(UNDER_A_TRACK, CREATOR, &marked_up(artist)));
         }
+
         if let Some(seconds) = described.seconds {
             text.push_str(&element(
                 UNDER_A_TRACK,
@@ -238,9 +245,11 @@ pub fn write(name: &str, rows: &[SheetRow<'_>], beside: &Path) -> Result<String>
                 &(seconds * MILLISECONDS).to_string(),
             ));
         }
+
         if let Some(timed) = row.timed {
             text.push_str(&options(timed));
         }
+
         text.push_str(&format!("    </{TRACK}>\n"));
     }
 
@@ -262,6 +271,7 @@ fn options(timed: Timed) -> String {
             ));
         }
     }
+
     written.push_str(&format!("      </{EXTENSION}>\n"));
     written
 }
@@ -296,6 +306,7 @@ impl<'a> Iterator for Tokens<'a> {
             self.rest = past(comment, COMMENT_CLOSES);
             return Some(Token::Empty);
         }
+
         if let Some(character_data) = inside.strip_prefix(CDATA_OPENS) {
             let ends = character_data.find(CDATA_CLOSES)?;
 
@@ -407,6 +418,7 @@ fn referenced(reference: &str, base: &Base, hosts: &ShareHosts) -> Option<MediaL
     if reference.is_empty() {
         return None;
     }
+
     if sheet::scheme_of(reference).is_some() {
         return sheet::from_uri(reference, hosts);
     }
@@ -490,6 +502,7 @@ fn plain_text(text: &str) -> String {
                 written.push(character);
                 rest = &rest[ends + 1..];
             }
+
             None => {
                 written.push('&');
                 rest = &rest[1..];

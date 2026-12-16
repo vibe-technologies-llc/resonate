@@ -192,6 +192,7 @@ pub(crate) fn albums_named_by(matches: &[AlbumMatch], text: &str) -> Vec<AlbumFo
         if !seen.insert(key) {
             continue;
         }
+
         named.push(AlbumFound {
             group: matched.group.clone(),
             title: matched.title.clone(),
@@ -268,6 +269,7 @@ fn artists_credited(matches: &[RecordingMatch], words: &[String]) -> Vec<ArtistF
 
             let at = match credited.iter().position(|seen| seen.found.mbid == *mbid) {
                 Some(at) => at,
+
                 None => {
                     credited.push(CreditedOn {
                         found: ArtistFound {
@@ -403,9 +405,11 @@ fn likeness(typed: &str, named: &str) -> Likeness {
     if typed.is_empty() || named.is_empty() {
         return Likeness::Apart;
     }
+
     if typed == named {
         return Likeness::Same;
     }
+
     if named.contains(typed) || typed.contains(named) {
         return Likeness::Within;
     }
@@ -572,6 +576,7 @@ fn fit_of(matched: &RecordingMatch, asked: &SongsAsked) -> Fit {
     if !words.is_empty() && is_by_the_artist_named(matched, &credited, &words) {
         return Fit::Named;
     }
+
     if !words.is_empty() {
         let fit = std::iter::once(titled.clone())
             .chain(std::iter::once(named.clone()))
@@ -585,6 +590,7 @@ fn fit_of(matched: &RecordingMatch, asked: &SongsAsked) -> Fit {
             .map(|named| title_fit(&named, &words))
             .min()
             .unwrap_or(Fit::Partly);
+
         if fit < Fit::Answered {
             return fit;
         }
@@ -721,6 +727,7 @@ fn recordings_among(
         let matched = matched.clone();
 
         found.push(RecordingMatch { isrcs, ..matched });
+
         if found.len() == FOUND_ELSEWHERE_AT_MOST {
             break;
         }

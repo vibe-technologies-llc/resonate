@@ -177,6 +177,7 @@ fn browsing(share: f32) -> Div {
                     .bg(theme::tinted(accent, wash)),
             );
         }
+
         grid = grid.child(div().h(px(TILE)).flex().items_center().child(line));
     }
 

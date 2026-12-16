@@ -60,6 +60,7 @@ impl<const PHASES: usize> Oversampler<PHASES> {
         {
             *lane = 1.0;
         }
+
         for phase in 1..PHASES {
             let fraction = phase as f64 / PHASES as f64;
             let row: [f64; TAPS] = std::array::from_fn(|tap| {
@@ -67,6 +68,7 @@ impl<const PHASES: usize> Oversampler<PHASES> {
                 windowed.at(distance.abs())
             });
             let gain: f64 = row.iter().sum();
+
             for (lanes, weight) in weights.iter_mut().zip(row) {
                 if let Some(lane) = lanes.get_mut(phase) {
                     *lane = weight / gain;
@@ -164,16 +166,19 @@ impl<const PHASES: usize> Oversampler<PHASES> {
             match second {
                 Some(second) if first_could && second >= bounded_below => {
                     let (left, right) = self.phases_of_a_pair(channel);
+
                     for (left, right) in left.into_iter().zip(right) {
                         loudest = larger(loudest, larger(left.abs(), right.abs()));
                     }
                 }
+
                 _ => {
                     if first_could {
                         for phase in self.phases_of(channel) {
                             loudest = larger(loudest, phase.abs());
                         }
                     }
+
                     if second.is_some_and(|bound| bound >= bounded_below) {
                         for phase in self.phases_of(channel + 1) {
                             loudest = larger(loudest, phase.abs());
@@ -181,6 +186,7 @@ impl<const PHASES: usize> Oversampler<PHASES> {
                     }
                 }
             }
+
             channel += 2;
         }
         loudest
@@ -196,6 +202,7 @@ impl<const PHASES: usize> Oversampler<PHASES> {
         for (block, reach) in blocks.iter().zip(reaches) {
             let (block, _) = block.as_chunks::<BOUND_LANES>();
             let (reach, _) = reach.as_chunks::<BOUND_LANES>();
+
             for ((sum, block), reach) in sums.iter_mut().zip(block).zip(reach) {
                 *sum = f32x8::from_array(*reach).mul_add(f32x8::from_array(*block), *sum);
             }
@@ -216,10 +223,12 @@ impl<const PHASES: usize> Oversampler<PHASES> {
                 if let Some(held) = self.held.get_mut(plane + copy) {
                     *held = *sample;
                 }
+
                 if let Some(held) = self.magnitudes.get_mut(plane + copy) {
                     *held = sample.abs() as f32;
                 }
             }
+
             loudest = loudest.max(sample.abs());
         }
         loudest
@@ -239,8 +248,10 @@ impl<const PHASES: usize> Oversampler<PHASES> {
             for ((loudest, left), right) in loudest.iter_mut().zip(left).zip(right) {
                 *loudest = larger(*loudest, larger(left.abs(), right.abs()));
             }
+
             channel += 2;
         }
+
         if channel < self.channels {
             for (loudest, phase) in loudest.iter_mut().zip(self.phases_of(channel)) {
                 *loudest = larger(*loudest, phase.abs());
@@ -370,6 +381,7 @@ impl TruePeakMeter {
 
     pub fn note(&mut self, interleaved: &[f32]) {
         let channels = self.frame.len();
+
         for frame in interleaved.chunks_exact(channels) {
             for (slot, sample) in self.frame.iter_mut().zip(frame) {
                 *slot = f64::from(*sample);
@@ -506,8 +518,10 @@ impl TruePeak {
                 *held = *sample;
             }
         }
+
         self.write_at = out;
         self.taken += 1;
+
         if self.taken <= self.delay as u64 {
             return false;
         }
@@ -529,6 +543,7 @@ impl TruePeak {
         while self.lows.back().is_some_and(|low| low.wanted >= wanted) {
             self.lows.pop_back();
         }
+
         self.lows.push_back(Low { at, wanted });
 
         let window = self.held_for as u64;
@@ -546,12 +561,15 @@ impl TruePeak {
             if *slot < 1.0 {
                 self.smallest_under -= 1;
             }
+
             if quietest < 1.0 {
                 self.smallest_under += 1;
             }
+
             self.smallest_sum += quietest - *slot;
             *slot = quietest;
         }
+
         self.ring_at = if at + 1 == self.smallest.len() {
             self.smallest_sum = self.smallest.iter().sum();
             0
@@ -612,6 +630,7 @@ impl Processor for TruePeak {
         if let Some(oversampler) = self.oversampler.as_mut() {
             oversampler.clear();
         }
+
         self.delayed.fill(0.0);
         self.lows.clear();
         self.smallest.fill(1.0);
@@ -660,6 +679,7 @@ impl Processor for TruePeak {
             if self.step(frame, slot) {
                 produced += 1;
             }
+
             taken += 1;
         }
         ProcessCount {
@@ -682,11 +702,14 @@ impl Processor for TruePeak {
             let Some(slot) = output.get_mut(produced * channels..(produced + 1) * channels) else {
                 break;
             };
+
             if self.step(&silence, slot) {
                 produced += 1;
             }
         }
+
         self.silence = silence;
+
         if produced == owed {
             self.reset();
         }
@@ -736,8 +759,10 @@ mod tests {
 
         for (frame, pair) in samples.as_chunks_mut::<2>().0.iter_mut().enumerate() {
             let from_an_end = frame.min(frames - 1 - frame);
+
             if from_an_end < FADE_FRAMES {
                 let rising = 0.5 - 0.5 * (PI * from_an_end as f64 / FADE_FRAMES as f64).cos();
+
                 for sample in pair {
                     *sample *= rising;
                 }
@@ -816,6 +841,7 @@ mod tests {
 
             every_read = every_read.max(everywhere.loudest_after(&widened));
         }
+
         for _ in 0..TAPS {
             every_read = every_read.max(everywhere.loudest_after(&[0.0, 0.0]));
         }
@@ -836,6 +862,7 @@ mod tests {
 
         for frame in 0..frames {
             let swell = 0.02 + 0.2 * (1.0 + (frame as f64 / 3_000.0).sin());
+
             for _ in 0..channels {
                 let sign = if draw() < 0.5 { -1.0 } else { 1.0 };
                 let magnitude = -draw().max(1e-9).ln() * swell;
@@ -879,6 +906,7 @@ mod tests {
         ] {
             let samples = heavy_tailed(40_000, channels);
             let width = NonZeroUsize::new(channels).expect("a channel");
+
             for chunk_frames in [2_205, 1_000, 97, 50] {
                 let mut meter = match rate {
                     Some(rate) => TruePeakMeter::at(rate, width),
@@ -1005,6 +1033,7 @@ mod tests {
 
         let omega = PI * FRACTION_OF_NYQUIST;
         let weights = Oversampler::<METERED_AT>::new(1).weights;
+
         for phase in 1..METERED_AT {
             let (real, imaginary) =
                 weights
@@ -1138,6 +1167,7 @@ mod tests {
     #[test]
     fn an_over_between_the_samples_is_ridden_down_at_every_rate_the_guard_oversamples_for() {
         const FOLDED_READS_WITHIN_DB: f64 = 0.2;
+
         for rate in [
             SampleRate::HZ_44100,
             SampleRate::HZ_48000,
@@ -1170,6 +1200,7 @@ mod tests {
     #[test]
     fn a_quarter_rate_over_with_its_samples_at_full_scale_leaves_at_the_ceiling() {
         const TURNING_GAIN_WITHIN_DB: f64 = 1e-4;
+
         for rate in [
             SampleRate::HZ_44100,
             SampleRate::HZ_48000,
@@ -1200,6 +1231,7 @@ mod tests {
     #[test]
     fn a_loud_busy_stream_is_held_under_the_ceiling_on_the_guards_own_grid() {
         const TURNING_GAIN_WITHIN_DB: f64 = 1e-3;
+
         for rate in [
             SampleRate::HZ_44100,
             SampleRate::HZ_48000,

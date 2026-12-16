@@ -115,6 +115,7 @@ fn noise_up_to(ceiling_hz: f32, seed: u32) -> Vec<f32> {
         if hz > ceiling_hz {
             break;
         }
+
         state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
 
         let phase = (state >> 8) as f32 / (1 << 24) as f32 * std::f32::consts::TAU;
@@ -122,6 +123,7 @@ fn noise_up_to(ceiling_hz: f32, seed: u32) -> Vec<f32> {
         spectrum[bin] = Complex::from_polar(1.0 / hz.sqrt(), phase);
         spectrum[PERIOD - bin] = spectrum[bin].conj();
     }
+
     FftPlanner::new()
         .plan_fft_inverse(PERIOD)
         .process(&mut spectrum);
@@ -215,6 +217,7 @@ fn wave(sampled: Sampled, period: &[f32], tags: &[(&[u8; 4], &str)]) -> Vec<u8> 
         file.extend_from_slice(&synchsafe(id3.len() as u32));
         file.extend_from_slice(&id3);
     }
+
     file.extend_from_slice(b"RIFF");
     file.extend_from_slice(&(body.len() as u32).to_le_bytes());
     file.extend_from_slice(&body);

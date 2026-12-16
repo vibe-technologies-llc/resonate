@@ -424,6 +424,7 @@ pub fn field_read(field: &[u8]) -> Option<Cow<'_, str>> {
     if field == NULL {
         return None;
     }
+
     if !field.contains(&b'\\') {
         return Some(String::from_utf8_lossy(field));
     }
@@ -448,6 +449,7 @@ pub fn field_read(field: &[u8]) -> Option<Cow<'_, str>> {
             b'b' => plain.push(0x08),
             b'f' => plain.push(0x0c),
             b'v' => plain.push(0x0b),
+
             b'0'..=b'7' => {
                 let mut value = u32::from(escaped - b'0');
 
@@ -457,11 +459,14 @@ pub fn field_read(field: &[u8]) -> Option<Cow<'_, str>> {
                             value = value * 8 + u32::from(digit - b'0');
                             bytes.next();
                         }
+
                         _ => break,
                     }
                 }
+
                 plain.push((value & 0xff) as u8);
             }
+
             b'x' => {
                 let mut value = 0_u32;
                 let mut digits = 0;
@@ -473,6 +478,7 @@ pub fn field_read(field: &[u8]) -> Option<Cow<'_, str>> {
                             digits += 1;
                             bytes.next();
                         }
+
                         None => break,
                     }
                 }
@@ -482,6 +488,7 @@ pub fn field_read(field: &[u8]) -> Option<Cow<'_, str>> {
                     plain.push((value & 0xff) as u8);
                 }
             }
+
             other => plain.push(other),
         }
     }

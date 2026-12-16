@@ -209,6 +209,7 @@ impl ListensAnswer {
             .into_iter()
             .filter_map(|listen| match listen.listened_at.0 {
                 Some(second) => Some((second, listen)),
+
                 None => {
                     tracing::debug!(
                         title = listen.track_metadata.track_name,

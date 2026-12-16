@@ -128,6 +128,7 @@ fn wave(samples: &[f64]) -> Vec<u8> {
     let mut body = Vec::new();
 
     body.extend_from_slice(b"WAVE");
+
     for (id, payload) in [(b"fmt ", &format), (b"data", &data)] {
         body.extend_from_slice(id);
         body.extend_from_slice(&(payload.len() as u32).to_le_bytes());
@@ -155,9 +156,11 @@ fn songs() -> Vec<(String, Vec<f64>)> {
             ),
         ));
     }
+
     for (seed, smoothing) in [(1_u32, 0.0), (2, 0.5), (3, 0.9)] {
         songs.push((format!("noise {smoothing}"), noise(seed, smoothing, 0.3)));
     }
+
     for (low, high) in [(63.0, 2_500.0), (110.0, 5_000.0), (41.0, 900.0)] {
         songs.push((format!("beats {low} {high}"), beats(low, high, 0.9)));
     }
@@ -325,6 +328,7 @@ fn weighed_against_their_decodes(folder: PathBuf) {
 
     for (curve, profile) in curves() {
         let applied = Applied::from(Arc::clone(&profile));
+
         for (location, rate, peaks) in &measured {
             let gains = BandGains::of(&applied, *rate).expect("gains under a curve");
             let decode =
@@ -389,9 +393,11 @@ fn main() {
             per_song(alone, songs.len()),
             per_song(folded, SONGS_FOLDED),
         );
+
         for ((song, _), bound) in songs.iter().zip(&bounds) {
             writeln!(kept, "{curve}\t{song}\t{:016x}\t{bound}", bound.to_bits()).expect("kept");
         }
+
         writeln!(
             kept,
             "{curve}\tfold\t{:016x}\t{}",
@@ -400,6 +406,7 @@ fn main() {
         )
         .expect("kept");
     }
+
     println!(
         "{:>16}: bound {:8.1} us a song, fold {:8.1} us a song",
         "all",
@@ -423,6 +430,7 @@ fn main() {
         "ten-second room",
         heard.as_secs_f64() * 1e3
     );
+
     if let Some(path) = env::var_os(KEPT_BOUNDS) {
         fs::write(path, kept).expect("bounds written");
     }

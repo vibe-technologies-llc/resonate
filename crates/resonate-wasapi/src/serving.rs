@@ -67,9 +67,11 @@ fn reshaper(reshaping: Reshaping, orders: Sender<Order>) -> Reshaper {
         let mut handing = handing.lock();
 
         handing.let_go_of_the_spent();
+
         if let Some(because) = refusal_of(&reshaping.open, asked) {
             return Reshaped::Refused { source, because };
         }
+
         if !handing.has_room() {
             return Reshaped::Refused {
                 source,
@@ -92,6 +94,7 @@ fn reshaper(reshaping: Reshaping, orders: Sender<Order>) -> Reshaper {
                 reshaping.open = asked.clone();
                 Reshaped::Kept
             }
+
             Err(source) => Reshaped::Refused {
                 source,
                 because: Unreshapable::StillHandingOver,
@@ -138,6 +141,7 @@ where
         .spawn(move || {
             let mut hardware = match make(feeding) {
                 Ok(hardware) => hardware,
+
                 Err(refused) => {
                     let _ = ready.send(Err(refused));
 
@@ -169,6 +173,7 @@ where
             op: Operation::Open,
             source,
         })?;
+
     match started.recv_timeout(within) {
         Ok(opened) => opened?,
         Err(RecvTimeoutError::Timeout) => return Err(Error::OpenUnanswered),
@@ -256,12 +261,15 @@ fn serve<H: Hardware>(hardware: &mut H, serving: &Serving<'_>) {
                 Handled::Went => return,
                 Handled::Stays => continue,
             },
+
             Next::Unheld => {
                 hardware.stop();
                 return;
             }
+
             Next::Quiet => serving.let_go_of_the_spent(),
         }
+
         if standing.state != StreamState::Streaming {
             continue;
         }
@@ -278,7 +286,9 @@ fn serve<H: Hardware>(hardware: &mut H, serving: &Serving<'_>) {
                     let _ = serving.announced.send(StreamEvent::Drained);
                 }
             }
+
             Ok(None) => {}
+
             Err(error) => {
                 tracing::warn!(%error, "a WASAPI stream failed");
                 hardware.stop();
@@ -311,19 +321,23 @@ fn handled<H: Hardware>(
             hardware.prioritise(realtime);
             Handled::Stays
         }
+
         Order::Command(StreamCommand::Close) => {
             hardware.stop();
             Handled::Went
         }
+
         Order::Command(StreamCommand::Drain) => {
             standing.draining = true;
             Handled::Stays
         }
+
         Order::Command(StreamCommand::SetActive(true))
             if standing.state == StreamState::Streaming =>
         {
             Handled::Stays
         }
+
         Order::Command(StreamCommand::SetActive(active)) => {
             let from = standing.state;
             let moved = if active {
@@ -337,11 +351,13 @@ fn handled<H: Hardware>(
                     hardware.stop();
                     StreamState::Failed
                 }
+
                 (Ok(()), true) => StreamState::Streaming,
                 (Ok(()), false) => StreamState::Paused,
             };
 
             standing.state = to;
+
             if !active {
                 standing.draining = false;
             }
@@ -504,6 +520,7 @@ mod tests {
                 self.heard_until = self.written + heard as u64;
                 *self.seen.heard_last.lock() = bytes.to_vec();
             }
+
             self.written += FRAMES_A_CYCLE as u64;
             Ok(Cycled {
                 heard,
@@ -612,6 +629,7 @@ mod tests {
 
     fn wait_until(holds: impl Fn() -> bool) {
         let started = Instant::now();
+
         while !holds() {
             assert!(started.elapsed() < WAIT, "the stream never got there");
 

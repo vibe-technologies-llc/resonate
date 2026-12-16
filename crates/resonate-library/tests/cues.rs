@@ -894,6 +894,7 @@ fn a_sheet_beside_the_file_still_cuts_it_where_the_file_embeds_one_too() -> Resu
     if flac_embedding(&tree, "Tideline.flac", EMBEDDED_SHEET).is_none() {
         return Ok(());
     }
+
     tree.write("Tideline.cue", SHEET_BESIDE_IT.as_bytes());
 
     let library = Library::open_in_memory()?;

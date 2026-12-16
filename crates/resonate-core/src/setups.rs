@@ -103,9 +103,11 @@ impl<S> Setups<S> {
         if self.holds_the_like_of(&name, None) {
             return Err(Error::SetupNameTaken);
         }
+
         if self.named.len() >= SETUPS_AT_MOST {
             return Err(Error::TooManySetups);
         }
+
         self.named.insert(name, setup);
         Ok(())
     }
@@ -121,6 +123,7 @@ impl<S> Setups<S> {
         if !self.named.contains_key(from) {
             return Err(Error::NoSuchSetup);
         }
+
         if self.holds_the_like_of(&to, Some(from)) {
             return Err(Error::SetupNameTaken);
         }
@@ -130,6 +133,7 @@ impl<S> Setups<S> {
         if self.chosen.as_ref() == Some(from) {
             self.chosen = Some(to.clone());
         }
+
         self.named.insert(to, setup);
         Ok(())
     }
@@ -151,6 +155,7 @@ impl<S> Setups<S> {
                 self.chosen = Some(name.clone());
                 Ok(Some(chosen))
             }
+
             None => {
                 self.chosen = None;
                 Ok(None)

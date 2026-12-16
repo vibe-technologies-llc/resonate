@@ -72,6 +72,7 @@ pub fn print(library: &Library, filter: StudyFilter) -> Result<()> {
     for track in &shown {
         table.push(row(track));
     }
+
     said_on!("{}", table.render());
     Ok(())
 }

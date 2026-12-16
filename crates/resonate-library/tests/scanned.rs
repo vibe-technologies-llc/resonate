@@ -36,6 +36,7 @@ impl Tree {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable temporary directory");
         }
+
         fs::write(&path, silence()).expect("a writable temporary file");
         path
     }

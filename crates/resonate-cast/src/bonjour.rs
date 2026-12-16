@@ -85,6 +85,7 @@ pub(crate) fn socket_of(ip: &ScopedIp, port: u16) -> SocketAddr {
             };
             SocketAddr::V6(SocketAddrV6::new(*scoped.addr(), port, 0, scope))
         }
+
         other => match other.to_ip_addr() {
             IpAddr::V4(ip) => SocketAddr::V4(SocketAddrV4::new(ip, port)),
             IpAddr::V6(ip) => SocketAddr::V6(SocketAddrV6::new(ip, port, 0, NO_SCOPE)),

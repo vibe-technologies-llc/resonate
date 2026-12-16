@@ -106,6 +106,7 @@ impl Ledger {
 
                 noted_as_heard(&transaction, &note, made, Owed::ToTell, Settled::Already)?;
             }
+
             transaction
                 .commit()
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -124,6 +125,7 @@ impl Ledger {
         if self.deletions_tried_at == Some(revision) {
             return Ok(());
         }
+
         for (standing, heard) in self.heard_where("deleted = 1")? {
             if !catalog
                 .added_by_hand_since(&standing.recording, heard)
@@ -144,6 +146,7 @@ impl Ledger {
 
             noted(&self.connection, &answered, Owed::ToTell, Settled::Already)?;
         }
+
         self.deletions_tried_at = Some(revision);
         Ok(())
     }
@@ -174,11 +177,14 @@ impl Ledger {
 
             match weighed {
                 Ok(Weighed::Settled(copies)) => removed += counted(copies),
+
                 Ok(Weighed::Waiting(copies)) => {
                     removed += counted(copies);
                     continue;
                 }
+
                 Err(Refused::Unavailable) => continue,
+
                 Err(refused) => {
                     tracing::debug!(
                         ?refused,
@@ -186,6 +192,7 @@ impl Ledger {
                     );
                 }
             }
+
             self.connection
                 .execute(
                     "UPDATE deletions SET settled = 1 WHERE key = ?1 AND nanos = ?2 AND stamped_by = ?3",
@@ -216,6 +223,7 @@ impl Ledger {
         if told_before_this_device_joined {
             return Ok(Weighed::Settled(0));
         }
+
         if answered_since || !catalog.takes_deletions() {
             catalog.withdraw_deletion(&note.recording)?;
             return Ok(Weighed::Settled(0));
@@ -248,6 +256,7 @@ impl Ledger {
                 .withdraw_deletion(&note.recording)
                 .map_err(Error::Catalog)?;
         }
+
         for note in &standing {
             let answered = DeletionNote {
                 recording: note.recording.clone(),
@@ -257,6 +266,7 @@ impl Ledger {
 
             noted(&self.connection, &answered, Owed::ToTell, Settled::Already)?;
         }
+
         if !standing.is_empty() {
             self.keep_the_clock()?;
         }

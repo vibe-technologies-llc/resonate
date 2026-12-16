@@ -43,10 +43,12 @@ impl MobilePlayer {
                     None => would_not_do(CommandKind::Play, error.cause()),
                 })
             }
+
             Event::CommandFailed { command, error } => {
                 tracing::warn!(%error, ?command, "the engine refused a command");
                 Some(would_not_do(command, error.cause()))
             }
+
             _ => None,
         }
     }
@@ -303,9 +305,11 @@ pub(crate) fn of_a_measurement(file: MeasuredFile, source: &Eq) -> String {
             lowest: format!("{lowest_hertz:.0}"),
         }
         .said(),
+
         Eq::NothingToCorrect { off_by_db } => {
             said::measurement_nothing_to_correct(format!("{off_by_db:.1}"))
         }
+
         _ => said::measurement_unreadable(&file),
     }
 }

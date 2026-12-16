@@ -109,6 +109,7 @@ impl Read for ExactBytes {
         if read == 0 {
             return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
         }
+
         *remaining -= read as u64;
         Ok(read)
     }

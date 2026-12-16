@@ -107,6 +107,7 @@ impl Picture {
         let channels = match (info.color_type, info.bit_depth) {
             (ColorType::Rgb, BitDepth::Eight) => RGB,
             (ColorType::Rgba, BitDepth::Eight) => RGBA,
+
             (colour, depth) => {
                 return Err(Error::PictureUnsupported {
                     path: path.to_owned(),
@@ -179,10 +180,12 @@ impl Picture {
                 let (column, row) = (at % width, at / width);
 
                 pixels += 1;
+
                 match &mut bounds {
                     Some(bounds) => bounds.take_in(column, row),
                     None => bounds = Some(Bounds::at(column, row)),
                 }
+
                 marked.extend(CHANGED);
             } else {
                 let grey = was.iter().map(|&channel| u16::from(channel)).sum::<u16>()

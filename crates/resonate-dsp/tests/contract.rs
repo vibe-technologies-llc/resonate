@@ -272,6 +272,7 @@ fn check_counts(
             );
         }
     }
+
     if shape.ratio != 1.0
         && let Some(last) = fed.tallies.last()
         && frames_through(last.frames_in, shape.ratio) > stage.latency_frames() * 2.0
@@ -307,6 +308,7 @@ fn check_following(
         verdicts.expect(own >= FOLLOWS_AT_LEAST, || {
             format!("channel {of} follows its input by {own:.3} at lag {lag}")
         });
+
         if shape.to > 1 {
             verdicts.expect(
                 own >= other + BETTER_THAN_ANOTHER_CHANNEL_BY,
@@ -353,6 +355,7 @@ fn contract_of(stage: &Stage) -> Vec<String> {
         format!("its channels lag the input by different frames: {lags:?}")
     });
     check_counts(&mut verdicts, processor.as_ref(), &fed, &shape, lag);
+
     if let Some(reference) = &reference {
         check_following(&mut verdicts, &fed, reference, &shape, lag);
     }
@@ -363,6 +366,7 @@ fn contract_of(stage: &Stage) -> Vec<String> {
     let again = feed(processor.as_mut(), &input, from, to);
 
     check_counts(&mut verdicts, processor.as_ref(), &again, &shape, lag);
+
     if let Some(reference) = &reference {
         check_following(&mut verdicts, &again, reference, &shape, lag);
     }
@@ -374,6 +378,7 @@ fn contract_of(stage: &Stage) -> Vec<String> {
         let fed = feed(processor.as_mut(), &input, from, to);
 
         check_counts(&mut verdicts, processor.as_ref(), &fed, &shape, lag);
+
         if frames > lag.unsigned_abs() + LONG_ENOUGH_TO_FOLLOW
             && stage.follows
             && let Some(reference) = reference_for(output, &input, from, ratio, frames)

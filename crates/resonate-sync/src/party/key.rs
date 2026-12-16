@@ -89,6 +89,7 @@ impl PartyKey {
                     commitment,
                 })
             }
+
             read => read.map(Self::FirstToClaim),
         }
     }
@@ -96,6 +97,7 @@ impl PartyKey {
     pub fn code(&self) -> String {
         match self {
             Self::FirstToClaim(key) => key.code(),
+
             Self::Committed { secret, commitment } => {
                 let mut bytes = [0; COMMITTED_KEY_BYTES];
 
@@ -142,6 +144,7 @@ impl PartyKey {
                 expand(&prk, ROOM_INFO, &mut room)?;
                 SpaceId(room)
             }
+
             Self::Committed { commitment, .. } => SpaceId::of_commitment(*commitment),
         };
 

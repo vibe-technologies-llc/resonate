@@ -166,6 +166,7 @@ impl MobilePlayer {
                 self.services.stages.0.lock().insert(path, held);
                 Ok(staged)
             }
+
             Recompressed::Kept(kept) => Ok(RecompressStaged::KeptOriginal {
                 reason: reason_of(kept),
                 said: said_of(kept),
@@ -212,6 +213,7 @@ impl MobilePlayer {
         if self.services.stages.0.lock().remove(&path).is_none() {
             return;
         }
+
         if let Err(error) = fs::remove_file(&path) {
             tracing::debug!(%error, path = %path.display(), "a re-compressed copy could not be taken away");
         }
@@ -243,6 +245,7 @@ impl Stages {
             if writer::writer_of(&left, writer) == Writer::Living {
                 continue;
             }
+
             if let Err(error) = fs::remove_file(&left) {
                 tracing::debug!(%error, path = %left.display(), "a re-compressed copy left behind could not be swept");
             }
@@ -292,6 +295,7 @@ fn said_of(kept: KeptOriginal) -> String {
         KeptOriginal::CutBySheet => words::recompress::cut_by_sheet(),
         KeptOriginal::OutsideTheLibrary => words::recompress::outside_the_library(),
         KeptOriginal::HeadUnread(_) => words::recompress::head_unread(),
+
         KeptOriginal::BeyondTheEncoder(shape) => {
             return words::recompress::BeyondTheEncoder {
                 bits: shape.bits.to_string(),
@@ -299,9 +303,11 @@ fn said_of(kept: KeptOriginal) -> String {
             }
             .said();
         }
+
         KeptOriginal::TiedToTheSamples(block) => {
             return words::recompress::tied_to_the_samples(block_named(block));
         }
+
         KeptOriginal::DisagreesWithItsDigest => words::recompress::disagrees_with_its_digest(),
         KeptOriginal::WiderThanItsDepth => words::recompress::wider_than_its_depth(),
         KeptOriginal::TurnsPartway => words::recompress::turns_partway(),

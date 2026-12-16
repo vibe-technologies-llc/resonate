@@ -148,6 +148,7 @@ impl Library {
                     removed: 0,
                 }
             }
+
             Upkeep::InStep => match self.playlist_kept_from(link)? {
                 Some(standing) => {
                     let mirrored = playlist::mirror(self.inner(), standing, &cuts)?;
@@ -158,6 +159,7 @@ impl Library {
                         removed: mirrored.removed,
                     }
                 }
+
                 None => {
                     let named = self.a_free_playlist_name(name)?;
                     FilledFromTheLink {
@@ -195,6 +197,7 @@ impl Library {
 
         let (added, removed) = match source.upkeep {
             Upkeep::Once => (playlist::fill_into(self.inner(), playlist, &cuts)?, 0),
+
             Upkeep::InStep => {
                 let mirrored = playlist::mirror(self.inner(), playlist, &cuts)?;
                 (mirrored.added, mirrored.removed)
@@ -222,6 +225,7 @@ impl Library {
                 Some((link, upkeep, refreshed)) => {
                     read(playlist, Some(link), Some(upkeep), Some(refreshed))
                 }
+
                 None => Ok(None),
             }
         })
@@ -294,6 +298,7 @@ impl Library {
 
             for (id, link, upkeep, refreshed) in rows {
                 let id = PlaylistId::new(id as u64)?;
+
                 if let Some(source) = read(id, Some(link), Some(upkeep), Some(refreshed))? {
                     kept.push((id, source));
                 }
@@ -374,6 +379,7 @@ impl Library {
                  ON CONFLICT (playlist_id) DO UPDATE
                  SET link = excluded.link, kept = excluded.kept, refreshed = excluded.refreshed"
             }
+
             Remembering::WhereNoneWas => {
                 "INSERT INTO playlist_sources (playlist_id, link, kept, refreshed)
                  VALUES (?1, ?2, ?3, ?4)
@@ -494,6 +500,7 @@ impl Library {
             };
 
             read.found = self.not_yet_wanted(read.found)?;
+
             if upkeep == Upkeep::Once
                 && self
                     .playlist_source(read.playlist)?
@@ -501,6 +508,7 @@ impl Library {
             {
                 self.forget_playlist_source(read.playlist)?;
             }
+
             followed.playlists.push(read);
         }
 
@@ -514,6 +522,7 @@ impl Library {
             let Some(was) = PlaylistLink::read(page) else {
                 continue;
             };
+
             if let Some(playlist) = self.playlist_kept_from(&was)? {
                 self.forget_playlist_source(playlist)?;
                 followed.gone += 1;
@@ -580,11 +589,13 @@ impl Library {
             let Some(was) = PlaylistLink::read(&page) else {
                 continue;
             };
+
             if let Some(playlist) = self.playlist_kept_from(&was)? {
                 self.forget_playlist_source(playlist)?;
                 let_go += 1;
             }
         }
+
         self.stop_following(link)?;
 
         Ok(let_go)
@@ -618,6 +629,7 @@ impl Library {
                     params![profile],
                 )
                 .map_err(|source| Error::store(StoreOp::Delete, source))?;
+
             for page in pages {
                 transaction
                     .execute(

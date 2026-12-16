@@ -117,6 +117,7 @@ fn every_line_the_spec_runs_to_install_installs_a_file() {
         .collect();
 
     assert!(!installing.is_empty());
+
     for line in installing {
         assert!(
             line.starts_with("install "),
@@ -348,6 +349,7 @@ mod run {
         let bin = folder.join("bin");
 
         fs::create_dir_all(&bin).expect("a stub folder");
+
         for program in ["systemctl", "deb-systemd-invoke"] {
             let stub = bin.join(program);
 

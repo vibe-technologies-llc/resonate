@@ -37,6 +37,7 @@ fn restamped_to_the_wall(connection: &Connection, wall: i64) -> Result<usize> {
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
     }
+
     for kept in WALL_TIMES_KEPT_HERE {
         connection
             .execute(kept, params![wall])

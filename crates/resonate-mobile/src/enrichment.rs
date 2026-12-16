@@ -218,6 +218,7 @@ impl Told {
 
     fn wait_after(&self, observed: u64) {
         let mut waking = self.waking.lock();
+
         while *waking == observed && !self.is_cancelled() {
             self.woken.wait(&mut waking);
         }
@@ -259,6 +260,7 @@ impl Tally {
         ] {
             count.store(0, Ordering::Relaxed);
         }
+
         *self.stopped.lock() = None;
         self.running.store(true, Ordering::Release);
     }
@@ -368,6 +370,7 @@ impl MobilePlayer {
         {
             return false;
         }
+
         if let Some(finished) = running.take()
             && finished.pass.join().is_err()
         {
@@ -392,6 +395,7 @@ impl MobilePlayer {
                 *running = Some(Running { told, pass });
                 true
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the enrichment pass could not start");
                 tally.ended(EnrichmentStop::Failed);
@@ -406,6 +410,7 @@ impl MobilePlayer {
         };
 
         running.told.cancel(leaving);
+
         if running.pass.join().is_err() {
             tracing::warn!("the enrichment pass ended in a panic");
         }
@@ -472,6 +477,7 @@ fn run(
 ) {
     let due = match catalog.carried_on(options.refresh, SystemTime::now()) {
         Ok(due) => due,
+
         Err(error) => {
             tracing::warn!(%error, "the enrichment mark could not be read");
             tally.ended(EnrichmentStop::Failed);
@@ -534,6 +540,7 @@ fn run(
             if workers_done && pictures.waiting() == 0 {
                 return Ok(());
             }
+
             told.wait_after(observed);
         }
     });
@@ -542,22 +549,27 @@ fn run(
     if ended.is_err() && !cancelled_by_caller {
         told.cancel(Leaving::ForNow);
     }
+
     drop(pass);
     pictures.rest();
+
     match hearing {
         Ok(hearing) => {
             if hearing.join().is_err() {
                 tracing::warn!("the study worker ended in a panic");
             }
         }
+
         Err(error) => tracing::warn!(%error, "the study worker could not start"),
     }
+
     match lyrics {
         Ok(lyrics) => {
             if lyrics.join().is_err() {
                 tracing::warn!("the lyric reader ended in a panic");
             }
         }
+
         Err(error) => tracing::warn!(%error, "the lyric reader could not start"),
     }
 
@@ -572,10 +584,12 @@ fn run(
         Err(Ended::Offline) => EnrichmentStop::Offline,
         Err(Ended::Metered) => EnrichmentStop::Metered,
         Err(Ended::Refused) => EnrichmentStop::Refused,
+
         Err(Ended::Unreachable(error)) => {
             tracing::info!(%error, "the reference could not be reached, so the pass stops");
             EnrichmentStop::Unreachable
         }
+
         Err(Ended::Failed(error)) => {
             tracing::warn!(%error, "the enrichment pass failed");
             EnrichmentStop::Failed
@@ -587,6 +601,7 @@ fn run(
     if finished && let Err(error) = catalog.note_finished() {
         tracing::warn!(%error, "the next pass may carry on one that already finished");
     }
+
     tally.ended(stop);
 }
 
@@ -657,13 +672,16 @@ fn fetch(catalog: &Catalog, asking: &Asking, tally: &Tally, picture: Picture) {
             group,
         } => answered_picture(tally, reference.cover(&release, group.as_ref()))
             .map(|found| catalog.land_cover(&album, found.as_ref(), &tally.covers)),
+
         Picture::GroupCover { album, group } => {
             answered_picture(tally, reference.group_cover(&group))
                 .map(|found| catalog.land_cover(&album, found.as_ref(), &tally.covers))
         }
+
         Picture::Portrait { artist, links } => answered_picture(tally, reference.portrait(&links))
             .map(|found| catalog.land_portrait(&artist, found.as_ref(), &tally.portraits)),
     };
+
     if let Some(Err(error)) = landed {
         tracing::warn!(%error, "a fetched picture was not kept");
     }
@@ -675,6 +693,7 @@ fn answered_picture(
 ) -> Option<Option<CoverArt>> {
     match found {
         Ok(found) => Some(found),
+
         Err(error) => {
             tracing::debug!(%error, "a picture could not be fetched");
             Tally::count(&tally.refused, 1);
@@ -721,6 +740,7 @@ impl Walker for Walking<'_, '_> {
         if lifted == Lifted::Due {
             Tally::count(&self.pass.tally.due, 1);
         }
+
         self.pass.first.borrow_mut().insert(ask.clone());
     }
 
@@ -730,6 +750,7 @@ impl Walker for Walking<'_, '_> {
         pass.pictured_at_once
             .set(pass.first.borrow_mut().remove(&ask));
         Tally::count(&pass.tally.asked, 1);
+
         match &ask {
             Ask::Album(key) => pass.album(key)?,
             Ask::Track(id) => pass.track(*id)?,
@@ -822,9 +843,11 @@ impl<'a> Pass<'a> {
             if artists.is_empty() {
                 return Ok(());
             }
+
             Tally::count(&self.tally.due, artists.len());
             queue.extend(artists.into_iter().map(|ask| (ask, ())));
             self.walk(&mut queue, due)?;
+
             if at_most.is_some() {
                 return Ok(());
             }
@@ -846,6 +869,7 @@ impl<'a> Pass<'a> {
                 }
             }
         }
+
         drop(due);
 
         self.first.borrow_mut().extend(taken.iter().cloned());
@@ -886,6 +910,7 @@ impl<'a> Pass<'a> {
                 .catalog
                 .tracks_due(due, Value::Integer(*id as i64))?
                 .is_empty(),
+
             Ask::Artist(mbid) => {
                 self.catalog.take_in_artists()?;
                 !self
@@ -900,7 +925,9 @@ impl<'a> Pass<'a> {
         if let Some(album) = self.catalog.album_key_of(id)? {
             self.album(&album)?;
         }
+
         self.track(id)?;
+
         if let Some(artist) = self.catalog.track(id)?.artist_mbid {
             self.catalog.take_in_artists()?;
             self.artist(&artist)?;
@@ -981,12 +1008,15 @@ impl<'a> Pass<'a> {
             Reply::Answered(Identified::Found(release)) => {
                 return self.land_release(&held, &release, since);
             }
+
             Reply::Answered(Identified::Group(group)) => {
                 return self.land_group(&held, &group, since);
             }
+
             Reply::Answered(Identified::Nothing) => {}
             Reply::Refused => return self.album_missed(&held, since),
         }
+
         if let Some(group) = &album.group {
             match self.ask(LookupOp::ReleaseGroup, |reference| {
                 reference.release_group(group)
@@ -1042,6 +1072,7 @@ impl<'a> Pass<'a> {
                 let release = release.id.clone();
                 self.land_release(held, &release, since)
             }
+
             None => self.take_group(held, group),
         }
     }
@@ -1050,6 +1081,7 @@ impl<'a> Pass<'a> {
         self.catalog
             .land_album_release(&held.key, release, SystemTime::now())?;
         Tally::count(&self.tally.matched, 1);
+
         if self.wants_a_cover(held)? {
             match (release.has_front_cover, &release.group) {
                 (true, group) => self.want(Picture::Cover {
@@ -1064,6 +1096,7 @@ impl<'a> Pass<'a> {
                 (false, None) => {}
             }
         }
+
         self.catalog.bill(&release.credit)?;
         Ok(())
     }
@@ -1071,12 +1104,14 @@ impl<'a> Pass<'a> {
     fn take_group(&self, held: &AlbumHeld, group: &ReleaseGroup) -> Asked<()> {
         self.catalog
             .land_album_group(&held.key, &group.id, SystemTime::now())?;
+
         if self.wants_a_cover(held)? {
             self.want(Picture::GroupCover {
                 album: held.key.clone(),
                 group: group.id.clone(),
             });
         }
+
         self.catalog.bill(&group.credit)?;
         Ok(())
     }
@@ -1093,6 +1128,7 @@ impl<'a> Pass<'a> {
             Picture::Cover { album, .. } | Picture::GroupCover { album, .. } => {
                 self.covered.borrow_mut().insert(album.clone());
             }
+
             Picture::Portrait { artist, .. } => {
                 self.pictured.borrow_mut().insert(artist.clone());
             }
@@ -1116,8 +1152,10 @@ impl<'a> Pass<'a> {
             if self.covered.borrow().contains(album) || self.catalog.covered_well(album)? {
                 continue;
             }
+
             self.want(picture);
         }
+
         for picture in self.catalog.albums_owed_a_larger_cover()? {
             self.go_on()?;
 
@@ -1125,10 +1163,12 @@ impl<'a> Pass<'a> {
             else {
                 continue;
             };
+
             if !self.covered.borrow().contains(album) {
                 self.want(picture);
             }
         }
+
         self.catalog.larger_covers_asked()?;
         Ok(())
     }
@@ -1148,6 +1188,7 @@ impl<'a> Pass<'a> {
         };
         match found {
             Some((recording, _)) => self.take_recording(&held, &recording, since),
+
             None => {
                 self.catalog
                     .stamp_track_asked(id, self.fruitlessly(since), SystemTime::now())?;
@@ -1252,6 +1293,7 @@ impl<'a> Pass<'a> {
             (Some(album), Some(release)) if !album.answered => {
                 self.land_release(&album, &release, since)
             }
+
             _ => Ok(()),
         }
     }
@@ -1270,6 +1312,7 @@ impl<'a> Pass<'a> {
 
                 self.catalog
                     .keep_artist(mbid, &information_of(&profile), now)?;
+
                 if profile.may_be_pictured()
                     && !self.pictured.borrow().contains(mbid)
                     && self.catalog.wants_a_portrait(mbid, now)?
@@ -1281,6 +1324,7 @@ impl<'a> Pass<'a> {
                 }
                 Ok(())
             }
+
             Reply::Answered(None) | Reply::Refused => {
                 self.catalog.stamp_artist_asked(
                     mbid,
@@ -1330,6 +1374,7 @@ fn measure_the_unmeasured(
 ) {
     let mut owed = match catalog.bands_to_measure(refresh) {
         Ok(owed) => owed,
+
         Err(error) => {
             tracing::warn!(%error, "the studies owed their bands could not be read");
             return;
@@ -1347,6 +1392,7 @@ fn measure_the_unmeasured(
 
         let at = match location(&uri) {
             Ok(at) => at,
+
             Err(error) => {
                 tracing::debug!(%error, track, "a study's document has no location to measure");
                 continue;
@@ -1358,9 +1404,12 @@ fn measure_the_unmeasured(
                     tracing::warn!(%error, track, "a study's bands were not kept");
                 }
             }
+
             Err(resonate_analysis::Error::Stopped) => return,
+
             Err(error) => {
                 tracing::debug!(%error, track, "a study's bands could not be measured");
+
                 if !error.is_out_of_reach()
                     && let Err(error) = catalog.note_unstudied(track)
                 {
@@ -1380,6 +1429,7 @@ pub(crate) fn feel_the_unfelt(
 ) {
     let mut owed = match catalog.feel_to_measure(refresh) {
         Ok(owed) => owed,
+
         Err(error) => {
             tracing::warn!(%error, "the studies owed their tempo and key could not be read");
             return;
@@ -1397,6 +1447,7 @@ pub(crate) fn feel_the_unfelt(
 
         let at = match location(&uri) {
             Ok(at) => at,
+
             Err(error) => {
                 tracing::debug!(%error, track, "a study's document has no location to feel");
                 continue;
@@ -1408,9 +1459,12 @@ pub(crate) fn feel_the_unfelt(
                     tracing::warn!(%error, track, "a study's tempo and key were not kept");
                 }
             }
+
             Err(resonate_analysis::Error::Stopped) => return,
+
             Err(error) => {
                 tracing::debug!(%error, track, "a study's tempo and key could not be measured");
+
                 if !error.is_out_of_reach()
                     && let Err(error) = catalog.note_unstudied(track)
                 {
@@ -1439,6 +1493,7 @@ fn hear_the_due(
 
     let mut tracks = match catalog.tracks_to_hear(due.refresh) {
         Ok(tracks) => tracks,
+
         Err(error) => {
             tracing::warn!(%error, "the tracks to hear could not be read");
             return;
@@ -1448,6 +1503,7 @@ fn hear_the_due(
     if let Some(at_most) = at_most {
         tracks.truncate(at_most);
     }
+
     Tally::count(&tally.due, tracks.len());
 
     let hearer = Hearer {
@@ -1459,12 +1515,15 @@ fn hear_the_due(
         tally,
         refused_in_a_row: Cell::new(0),
     };
+
     for track in tracks {
         match hearer.hear(track) {
             Ok(()) => Tally::count(&tally.asked, 1),
+
             Err(Ended::Failed(error)) => {
                 tracing::warn!(%error, track, "a track was not heard");
             }
+
             Err(
                 Ended::Cancelled
                 | Ended::Offline
@@ -1493,6 +1552,7 @@ impl Hearer<'_> {
         if self.told.is_cancelled() {
             return Err(Ended::Cancelled);
         }
+
         if let Some(held) = self.asking.held_back() {
             return Err(held);
         }
@@ -1516,11 +1576,14 @@ impl Hearer<'_> {
         let study = match studied {
             Ok(study) => study,
             Err(resonate_analysis::Error::Stopped) => return Err(Ended::Cancelled),
+
             Err(error) => {
                 tracing::debug!(%error, track, "a track could not be studied");
+
                 if !error.is_out_of_reach() {
                     self.catalog.note_unstudied(track)?;
                 }
+
                 return Ok(());
             }
         };
@@ -1542,6 +1605,7 @@ impl Hearer<'_> {
                 self.refused_in_a_row.set(0);
                 Ok(())
             }
+
             Err(Error::Reference { op, source }) => self.weigh_a_failure(op, *source),
             Err(error) => Err(error.into()),
         }
@@ -1555,6 +1619,7 @@ impl Hearer<'_> {
                     tracing::debug!(%error, track, "the identity of a studied track was not kept");
                 }
             }
+
             Err(error) => tracing::debug!(%error, track, "a studied track could not be identified"),
         }
     }
@@ -1568,11 +1633,13 @@ impl Hearer<'_> {
                 let refused = self.refused_in_a_row.get().saturating_add(1);
 
                 self.refused_in_a_row.set(refused);
+
                 if refused >= RECOGNITIONS_REFUSED_BEFORE_GIVING_UP {
                     return Err(Ended::Refused);
                 }
                 Ok(())
             }
+
             resonate_library::Error::TooLarge { .. } => Ok(()),
             source => Err(self.asking.ended_by(op, source)),
         }
@@ -1589,6 +1656,7 @@ fn sing_the_due(
 ) {
     let tracks = match catalog.lyrics_due(due, None) {
         Ok(tracks) => tracks,
+
         Err(error) => {
             tracing::warn!(%error, "the lyrics due could not be read");
             return;
@@ -1599,6 +1667,7 @@ fn sing_the_due(
     if let Some(at_most) = at_most {
         tracks.truncate(at_most);
     }
+
     Tally::count(&tally.due, tracks.len());
 
     let singing = Singing {
@@ -1640,6 +1709,7 @@ impl Walker for Singing<'_> {
     fn still_due(&self, track: &u64) -> std::result::Result<Option<()>, Infallible> {
         Ok(match self.catalog.lyrics_due(self.due, Some(*track)) {
             Ok(due) => (!due.is_empty()).then_some(()),
+
             Err(error) => {
                 tracing::warn!(%error, "the lyrics of a song sought could not be read");
                 None
@@ -1667,10 +1737,12 @@ impl Walker for Singing<'_> {
                     Tally::count(&self.tally.asked, 1);
                     Step::On
                 }
+
                 Err(Ended::Failed(error)) => {
                     tracing::warn!(%error, track, "a track's lyrics were not kept");
                     Step::On
                 }
+
                 Err(
                     Ended::Cancelled
                     | Ended::Offline
@@ -1694,6 +1766,7 @@ fn sing(
     if told.is_cancelled() {
         return Err(Ended::Cancelled);
     }
+
     if let Some(held) = asking.held_back() {
         return Err(held);
     }
@@ -1708,16 +1781,20 @@ fn sing(
             refused_in_a_row.set(0);
             told_text
         }
+
         Err(
             resonate_library::Error::Refused { .. } | resonate_library::Error::Unreadable { .. },
         ) => {
             Tally::count(&tally.refused, 1);
             refused_in_a_row.set(refused_in_a_row.get().saturating_add(1));
+
             if refused_in_a_row.get() >= REFUSALS_THAT_END_A_PASS {
                 return Err(Ended::Refused);
             }
+
             return Ok(());
         }
+
         Err(resonate_library::Error::TooLarge { .. }) => return Ok(()),
         Err(source) => return Err(asking.ended_by(LookupOp::Lyrics, source)),
     };
@@ -1729,6 +1806,7 @@ fn sing(
         } else {
             catalog.note_lyrics_asked(track)?;
         }
+
         return Ok(());
     };
     let held_text = kept.and_then(|(text, document, _)| {
@@ -2398,6 +2476,7 @@ impl Catalog {
             else {
                 continue;
             };
+
             if !self.covered_well(album)? {
                 small.push(picture);
             }
@@ -2468,9 +2547,11 @@ impl Catalog {
                         params![key, picture, ARCHIVED_COVER, now],
                     )
                     .map_err(write_error)?;
+
                 if let Some(before) = before.filter(|before| *before != picture) {
                     unreferenced_picture_dropped(&transaction, before).map_err(write_error)?;
                 }
+
                 transaction
                     .execute(
                         "UPDATE documents SET art_revision = art_revision + 1 WHERE album_key = ?1",
@@ -2479,6 +2560,7 @@ impl Catalog {
                     .map_err(write_error)?;
                 Tally::count(covers, 1);
             }
+
             None => {
                 transaction
                     .execute(
@@ -2520,6 +2602,7 @@ impl Catalog {
                 params![mbid, found.map(|found| &found.bytes), nanos(SystemTime::now())],
             )
             .map_err(write_error)?;
+
         if found.is_some() {
             Tally::count(portraits, 1);
         }
@@ -2971,6 +3054,7 @@ mod tests {
                 let _ = began.send(());
                 let _ = release.recv_timeout(Duration::from_secs(10));
             }
+
             self.noted(format!("words {}", asked.title));
             self.answered(None)
         }
@@ -3278,6 +3362,7 @@ mod tests {
                 .tracks
                 .is_empty()
         );
+
         for track in &tracks {
             assert_eq!(
                 catalog.pictured(*track).expect("a picture"),
@@ -3348,9 +3433,11 @@ mod tests {
         let fetched = albums_of_one_song(&catalog, &["Fetched", "Newest"]);
 
         albums_of_one_song(&catalog, &["Scanned after"]);
+
         for track in &fetched {
             catalog.note_downloaded(*track).expect("a download noted");
         }
+
         catalog
             .0
             .lock()
@@ -3982,6 +4069,7 @@ mod tests {
             for name in ["a", "b", "c", "d"] {
                 fs::write(harness.folder.join(format!("{name}.wav")), tones()).expect("a song");
             }
+
             for (name, title, artist) in [
                 ('a', "Time", "Example Band"),
                 ('b', "Money", "Example Band"),

@@ -115,6 +115,7 @@ impl Kept {
             Welcomed::MadeAnew => self.read_from_the_start(),
             Welcomed::Continued => {}
         }
+
         if told.is_some() {
             self.incarnation = told;
         }
@@ -173,9 +174,11 @@ impl Kept {
         if let Some(latest) = brought_back.values().max() {
             self.clock.saw(*latest);
         }
+
         if self.access.may_edit() && !restamped.is_empty() {
             self.owe(restamped);
         }
+
         tracing::info!(
             stamps = brought_back.len(),
             "a shared playlist's stamps past the wall clock were brought back to it"
@@ -222,11 +225,13 @@ impl Store {
         if laid > MIGRATIONS.len() {
             return Err(Error::LedgerVersion { found: version });
         }
+
         for step in &MIGRATIONS[laid..] {
             transaction
                 .execute_batch(step)
                 .map_err(|source| Error::store(StoreOp::Migrate, source))?;
         }
+
         transaction
             .pragma_update(
                 None,
@@ -324,10 +329,12 @@ impl Store {
             .into_iter()
             .filter_map(|raw| match self.read(raw) {
                 Ok(kept) => Some(Ok(kept)),
+
                 Err(Error::Code(_)) => {
                     tracing::warn!("a shared playlist's code no longer reads and was passed over");
                     None
                 }
+
                 Err(error) => Some(Err(error)),
             })
             .collect::<Result<Vec<_>>>()?;
@@ -456,6 +463,7 @@ impl Store {
                 params![kept.space.0.as_slice()],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
+
         for (seq, ops) in &kept.owed {
             transaction
                 .execute(
@@ -603,6 +611,7 @@ mod tests {
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("the store of before");
         }
+
         connection
             .execute(
                 "INSERT INTO lists (space, code, server, device, member, personal, cursor, state, written)
@@ -818,6 +827,7 @@ mod tests {
 
         kept.access = kept.access.viewing().expect("a view key");
         kept.owed.clear();
+
         for op in [
             SharedOp::Member {
                 member: gone,

@@ -274,6 +274,7 @@ impl RootView {
         if keystroke.modifiers.modified() {
             return;
         }
+
         self.turn_the_welcome(arrow.step(), cx);
         cx.stop_propagation();
     }
@@ -362,6 +363,7 @@ impl RootView {
         if on_a_turn {
             return;
         }
+
         if let Some(next) = self.controls.handle(WELCOME_NEXT) {
             window.focus(&next, cx);
         }

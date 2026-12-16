@@ -226,6 +226,7 @@ impl MobilePlayer {
         if before.revision != revision {
             return Err(Error::PlaylistChanged);
         }
+
         transaction
             .execute("DELETE FROM playlists WHERE id = ?1", [id as i64])
             .map_err(write_error)?;
@@ -256,6 +257,7 @@ impl MobilePlayer {
             history.pop();
             return Err(Error::PlaylistChanged);
         }
+
         match step.before.as_ref() {
             Some(before) => {
                 refuse_duplicate(&transaction, &before.name, step.id)?;
@@ -263,12 +265,14 @@ impl MobilePlayer {
                 replace_rows(&transaction, step.id, &before.rows)?;
                 restore_query(&transaction, step.id, before.query.as_ref())?;
             }
+
             None => {
                 transaction
                     .execute("DELETE FROM playlists WHERE id = ?1", [step.id as i64])
                     .map_err(write_error)?;
             }
         }
+
         transaction.commit().map_err(write_error)?;
         history.pop();
         Ok(true)
@@ -292,6 +296,7 @@ impl MobilePlayer {
             if !is_a_saved_search(connection, id)? {
                 return Err(Error::NotASavedSearch);
             }
+
             refuse_duplicate(connection, &name, id)?;
             connection
                 .execute(
@@ -353,9 +358,11 @@ impl MobilePlayer {
         if revision.is_some_and(|revision| revision != before.revision) {
             return Err(Error::PlaylistChanged);
         }
+
         if is_followed(&transaction, id)? {
             return Err(Error::PlaylistFollowed);
         }
+
         edit(&transaction)?;
         transaction
             .execute(
@@ -378,6 +385,7 @@ impl MobilePlayer {
 
 fn remember_playlist(history: &mut Vec<PlaylistUndo>, step: PlaylistUndo) {
     history.push(step);
+
     while history.len() > 1
         && (history.len() > 32
             || history
@@ -501,6 +509,7 @@ pub(crate) fn replace_rows(connection: &Connection, id: u64, rows: &[u64]) -> Re
     connection
         .execute("DELETE FROM playlist_rows WHERE playlist = ?1", [id as i64])
         .map_err(write_error)?;
+
     for (position, track) in rows.iter().enumerate() {
         connection
             .execute(
@@ -517,6 +526,7 @@ fn restore_query(connection: &Connection, id: u64, query: Option<&SavedQuery>) -
         Some(query) => {
             write_stored_query(connection, id, &StoredQuery::of(query)).map_err(write_error)
         }
+
         None => connection
             .execute(
                 "DELETE FROM playlist_queries WHERE playlist = ?1",

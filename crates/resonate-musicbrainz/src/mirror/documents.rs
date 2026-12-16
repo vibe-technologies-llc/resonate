@@ -96,6 +96,7 @@ fn links_of(statement: &mut Statement<'_>, entity: i64) -> Result<Vec<Link>> {
     while let Some(row) = rows.next().map_err(&failed)? {
         let kind: Option<String> = row.get(0).map_err(&failed)?;
         let url: Option<String> = row.get(1).map_err(&failed)?;
+
         if let Some(url) = url
             && seen.insert(url.clone())
         {
@@ -292,6 +293,7 @@ impl<'a> Releases<'a> {
                     links: links_of(&mut self.recording_links, recording_id)?,
                 });
             }
+
             held_media.push(Medium {
                 position: u32::try_from(position.unwrap_or(0)).unwrap_or(0),
                 format: looked_up.name("medium_format", format),
@@ -615,6 +617,7 @@ impl<'a> Artists<'a> {
             if alias.trim().is_empty() || folds.contains(&fold) {
                 continue;
             }
+
             folds.push(fold);
             known_as.push(alias);
         }
@@ -623,9 +626,11 @@ impl<'a> Artists<'a> {
 
         {
             let mut tagged = self.tags.query([id]).map_err(&failed)?;
+
             while let Some(tag) = tagged.next().map_err(&failed)? {
                 let named: Option<String> = tag.get(0).map_err(&failed)?;
                 let count: i64 = tag.get(1).map_err(&failed)?;
+
                 if let Some(named) = present(named) {
                     genres.push(Genre {
                         name: named,
@@ -657,6 +662,7 @@ impl<'a> Artists<'a> {
             {
                 continue;
             }
+
             groups.push(ArtistRelease {
                 mbid: mbid_of(info.gid),
                 title: info.title.to_string(),
@@ -665,6 +671,7 @@ impl<'a> Artists<'a> {
                 first_released: info.first_released.as_deref().map(str::to_owned),
             });
         }
+
         earliest_first(&mut groups, |group| (&group.first_released, &group.title));
 
         let credited_count = u32::try_from(groups.len()).unwrap_or(u32::MAX);

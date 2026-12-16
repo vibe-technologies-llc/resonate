@@ -212,6 +212,7 @@ impl Hints {
         if hints.len() >= HINTS_KEPT {
             hints.pop_back();
         }
+
         hints.push_front(hint);
     }
 }
@@ -290,6 +291,7 @@ impl BandGains {
                     for (reach, transient) in reach.iter_mut().zip(&transients) {
                         *reach *= transient;
                     }
+
                     reach[WHOLE] = whole;
 
                     let steady = apart.iter().copied().fold(0.0, f64::max);
@@ -345,9 +347,11 @@ impl BandGains {
                 held = held.max(partitioned);
                 break;
             }
+
             if loudest_yet > 0.0 && self.hinted(heights, together) <= held.max(floor) {
                 continue;
             }
+
             held = held.max(self.solved(heights, together, partitioned, held.max(floor)));
         }
         held + ring
@@ -411,6 +415,7 @@ impl BandGains {
             if least <= floor || at_least >= least {
                 continue;
             }
+
             if let Some(paid) = solving.bound(&anchor.apart, &anchor.transients, least, floor)
                 && paid.paid < least
             {
@@ -421,6 +426,7 @@ impl BandGains {
                 });
             }
         }
+
         if let Some(hint) = solved_by {
             self.hints.keep(hint);
         }
@@ -447,6 +453,7 @@ fn levels_of(heard: &[Vec<Heard>]) -> Vec<f64> {
                 .map(|step| from * ratio.powf(step as f64 / (LEVELS_BETWEEN - 1) as f64)),
         );
     }
+
     levels.sort_by(f64::total_cmp);
     levels.dedup_by(|later, earlier| (*later - *earlier).abs() < LEVELS_ALIKE_WITHIN);
     levels
@@ -604,6 +611,7 @@ fn enveloped_between(taps: &[f64], hertz: &[f64], rate: SampleRate) -> Vec<f64> 
         for (at, (into, tap)) in heard.iter_mut().zip(taps).enumerate() {
             *into = Complex::new(tap * (at as f64 - centre).powi(power), 0.0);
         }
+
         fft.process(&mut heard);
         heard[..=size / 2].iter().map(|bin| bin.norm()).collect()
     };
@@ -797,6 +805,7 @@ impl Soon {
                 turning[at] = Complex::new(offset * tap, 0.0);
                 bending += offset * offset * tap.abs();
             }
+
             fft.process_with_scratch(&mut heard, &mut scratch);
             fft.process_with_scratch(&mut turning, &mut scratch);
 
@@ -900,6 +909,7 @@ impl Soon {
                 heard[(self.from + into + size - self.centre % size) % size] =
                     Complex::new(*tap, 0.0);
             }
+
             forward.process(&mut heard);
 
             let steady: Vec<Vec<Lanes>> = levels
@@ -993,6 +1003,7 @@ fn spread_across(
                 *im_sq = heard.im * heard.im;
                 *margin = turned.re * turned.re + turned.im * turned.im;
             }
+
             for margin in &mut tile_margins[..tile_len] {
                 *margin = half_bin * margin.sqrt() + bent;
             }
@@ -1056,6 +1067,7 @@ fn spread_across(
                     *held = exact_spread(*held, tile_heard, tile_turning, *level, half_bin, bent);
                     continue;
                 }
+
                 if peak * HYPOT_UPPER + HYPOT_FLOOR <= *held {
                     continue;
                 }
@@ -1118,6 +1130,7 @@ fn loudest_passed(heard: &[Complex<f64>], levels: &[f64], passed: &[Vec<f64>]) -
                 *apart = (heard.re - level).hypot(heard.im);
             }
         }
+
         for (loudest, passed) in loudest.iter_mut().zip(passed) {
             let mut held = *loudest;
 
@@ -1126,6 +1139,7 @@ fn loudest_passed(heard: &[Complex<f64>], levels: &[f64], passed: &[Vec<f64>]) -
                     *held = held.max(apart * passed);
                 }
             }
+
             *loudest = held;
         }
     }
@@ -1138,6 +1152,7 @@ fn swung_from(through: &[Complex<f64>], alone: &[f64], levels: &Lanes) -> Lanes 
 
     for (through, alone) in through.iter().zip(alone) {
         let through = through.re / size;
+
         for (swung, level) in swung.iter_mut().zip(levels) {
             *swung += (through - level * alone).abs();
         }
@@ -1160,6 +1175,7 @@ fn faded(taps: &mut [f64], cut_before: bool) {
     for (into, tap) in taps.iter_mut().rev().take(across).enumerate() {
         *tap *= fade(into);
     }
+
     if cut_before {
         for (into, tap) in taps.iter_mut().take(across).enumerate() {
             *tap *= fade(into);
@@ -1557,6 +1573,7 @@ mod tests {
 
         for hertz in [100.0, 1_000.0, 5_000.0] {
             let boosted = gains_under(&bell(hertz, boost_db, 1.0));
+
             for peak in [0.5, 0.9] {
                 let bound = boosted.bound(&alone_in_the_band_holding(hertz, peak));
 
@@ -1675,6 +1692,7 @@ mod tests {
                 turning[at] = Complex::new(offset * tap, 0.0);
                 bending += offset * offset * tap.abs();
             }
+
             fft.process(&mut heard);
             fft.process(&mut turning);
 
@@ -1683,12 +1701,14 @@ mod tests {
                 .iter()
                 .map(|turned| half_bin * turned.norm() + bent)
                 .collect();
+
             for (level, spread) in levels.iter().zip(&mut spread) {
                 let apart: Vec<f64> = heard[..=last_bin]
                     .iter()
                     .zip(&margins)
                     .map(|(heard, margin)| (heard.re - level).hypot(heard.im) + margin)
                     .collect();
+
                 for ((first, last), widest) in ranges.iter().zip(spread.iter_mut()) {
                     let here = apart[*first..=*last].iter().copied().fold(0.0, f64::max);
 
@@ -1845,10 +1865,12 @@ mod tests {
                 heard[(soon.from + into + size - soon.centre % size) % size] =
                     Complex::new(*tap, 0.0);
             }
+
             forward.process(&mut heard);
 
             for (span, (passed, (alone, own))) in passed.iter().zip(&alone).enumerate() {
                 let through = banded(&heard, passed);
+
                 for (level, transients) in levels.iter().zip(&mut transients) {
                     let steady = heard[..=last_bin]
                         .iter()
@@ -1946,8 +1968,10 @@ mod tests {
             tone_of(5_000.0, 0.9),
             BandPeaks::at_once((0..BANDS).map(|band| 0.1 + 0.02 * band as f64)),
         ];
+
         for profile in &profiles {
             let gains = gains_under(profile);
+
             for song in &songs {
                 for heights in song.moments() {
                     let partitioned = gains.partitioned(&heights);

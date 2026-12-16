@@ -85,6 +85,7 @@ impl Seeking {
                 self.at += passed;
                 Ok(passed == bytes)
             }
+
             Err(error) => {
                 self.reading = None;
                 Err(error)
@@ -129,6 +130,7 @@ impl Seek for Seeking {
         if within_reach && still_reading && self.passed_over(ahead.unwrap_or_default())? {
             return Ok(target);
         }
+
         self.reading = None;
         self.at = target;
         Ok(target)
@@ -227,6 +229,7 @@ mod tests {
         let heads = heads.lock();
 
         assert_eq!(heads.len(), 2);
+
         for head in heads.iter() {
             assert!(lower(head).contains("accept-encoding: identity"), "{head}");
         }

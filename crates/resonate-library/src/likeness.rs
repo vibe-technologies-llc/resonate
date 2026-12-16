@@ -23,6 +23,7 @@ pub(crate) fn of(inner: &Inner, album: AlbumId, picture: &str) -> Result<Option<
     let art = match inner.cover_art(album) {
         Ok(Some(art)) => art,
         Ok(None) => return Ok(None),
+
         Err(error) => {
             tracing::debug!(%error, album = album.get(), "a cover went unweighed for its likeness");
             return Ok(None);

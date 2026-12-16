@@ -77,6 +77,7 @@ fn contest_of(asked: AbxArgs, set: &EngineConfig) -> Result<Option<Contest>> {
         AbxOfArg::Equaliser if restoration || resampler || dither => Err(elsewhere),
         AbxOfArg::Equaliser => Ok(None),
         AbxOfArg::Restoration if resampler || dither => Err(elsewhere),
+
         AbxOfArg::Restoration => {
             let a = set.restoration;
             let b = asked.against_restoration.map_or(
@@ -89,7 +90,9 @@ fn contest_of(asked: AbxArgs, set: &EngineConfig) -> Result<Option<Contest>> {
             );
             Ok(Some(Contest::Restoration { a, b }))
         }
+
         AbxOfArg::Resampler if restoration || dither => Err(elsewhere),
+
         AbxOfArg::Resampler => {
             let a = Resampling {
                 quality: set.quality,
@@ -108,7 +111,9 @@ fn contest_of(asked: AbxArgs, set: &EngineConfig) -> Result<Option<Contest>> {
             };
             Ok(Some(Contest::Resampling { a, b }))
         }
+
         AbxOfArg::Dither if restoration || resampler => Err(elsewhere),
+
         AbxOfArg::Dither => {
             let a = Dithering {
                 kind: set.dither,
@@ -213,12 +218,15 @@ impl Test {
                 trial: self.trial(),
             }
             .said(),
+
             Subject::Setting { contest, .. } if contest.is_flat_in_level() => {
                 words::abx::one_level_played(self.trial())
             }
+
             Subject::Setting { lowered, .. } if lowered.by.is_none() => {
                 words::abx::one_level_measured(self.trial())
             }
+
             Subject::Setting { lowered, .. } => words::abx::LouderLowered {
                 by: format!("{:.2}", f64::from(lowered.by.millibels()) / 100.0),
                 trial: self.trial(),
@@ -258,6 +266,7 @@ impl Test {
             );
             return lines;
         }
+
         lines.push(
             if score.is_significant() {
                 words::abx::heard_it()
@@ -299,9 +308,11 @@ fn output_opened(player: &Player) -> Result<OutputStatus> {
     loop {
         match events.recv_timeout(OUTPUT_WITHIN) {
             Ok(Event::OutputChanged(status)) => return Ok(status),
+
             Ok(Event::Failed { .. } | Event::QueueFinished) => {
                 return Err(Error::NothingPlayed { failed: 1 });
             }
+
             Ok(_) => {}
             Err(_) => return Err(Error::AbxNoOutput),
         }
@@ -453,14 +464,17 @@ pub fn run(
             recv(quitting) -> _ => break,
         }
     }
+
     drop(keyed);
 
     for line in test.conclusion() {
         said!("{line}");
     }
+
     if let Err(error) = player.send(test.putting_back(&resolved)) {
         tracing::debug!(%error, "the engine had already stopped");
     }
+
     drop(player);
     played
 }

@@ -36,6 +36,7 @@ impl CueSheet {
         if count == 0 {
             return None;
         }
+
         for _ in 0..count {
             let indices = usize::from(*body.get(at + INDEX_COUNT_AT)?);
             let first_index = at + TRACK_BYTES;
@@ -48,6 +49,7 @@ impl CueSheet {
             });
             at = first_index + indices * INDEX_BYTES;
         }
+
         if at != body.len() {
             return None;
         }
@@ -81,6 +83,7 @@ impl CueSheet {
 
                 set_offset(&mut body, index, at.saturating_sub(moved));
             }
+
             set_offset(&mut body, track.offset, moved);
         }
 
@@ -90,10 +93,12 @@ impl CueSheet {
         };
 
         set_offset(&mut body, LEAD_IN_AT, lead_in);
+
         if on_a_disc && !stays_on_a_disc {
             let number_at = self.tracks[lead_out].offset + TRACK_NUMBER_AT;
 
             body[FLAGS_AT] &= !COMPACT_DISC;
+
             if body[number_at] == DISC_LEAD_OUT {
                 body[number_at] = LEAD_OUT;
             }
@@ -140,12 +145,14 @@ mod tests {
             body.push(if self.on_a_disc { COMPACT_DISC } else { 0 });
             body.extend_from_slice(&[0; FLAGS_AND_RESERVED_BYTES - 1]);
             body.push(self.tracks.len() as u8);
+
             for (number, offset, indices) in &self.tracks {
                 body.extend_from_slice(&offset.to_be_bytes());
                 body.push(*number);
                 body.extend_from_slice(b"GBAYE0000001");
                 body.extend_from_slice(&[0; 14]);
                 body.push(indices.len() as u8);
+
                 for (index, offset) in indices.iter().enumerate() {
                     body.extend_from_slice(&offset.to_be_bytes());
                     body.push(index as u8);

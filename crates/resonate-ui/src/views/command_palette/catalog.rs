@@ -316,6 +316,7 @@ fn rank_candidates(
         if mode == Mode::Root && !candidate.section.matches_scope(scope) {
             continue;
         }
+
         if empty && mode == Mode::Root && scope == Scope::All && !candidate.show_when_empty {
             continue;
         }
@@ -338,6 +339,7 @@ fn rank_candidates(
             if settings_added >= SETTINGS_MATCHES_AT_MOST && scope != Scope::Settings {
                 continue;
             }
+
             settings_added += 1;
         }
 
@@ -750,6 +752,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
             Until::After(_) => {
                 SharedString::from(format::counting_down(asleep.left.unwrap_or_default()))
             }
+
             Until::EndOfTrack => SharedString::new_static(words::transport::end_of_track_reading()),
             Until::EndOfQueue => SharedString::new_static(words::transport::end_of_queue_reading()),
         };
@@ -1185,6 +1188,7 @@ fn add_playlist_candidates(
     if !include {
         return;
     }
+
     for playlist in root.library.read(cx).playlists() {
         list.push(Candidate {
             section: SectionKind::Playlists,
@@ -1251,6 +1255,7 @@ fn add_library_hit_candidates(list: &mut Vec<Candidate>, hits: &LibraryHits) {
             (Some(artist), Some(clock)) if !artist.is_empty() => {
                 Some(SharedString::from(format!("{artist} · {clock}")))
             }
+
             (Some(artist), _) if !artist.is_empty() => Some(SharedString::from(artist.to_owned())),
             (_, Some(clock)) => Some(SharedString::from(clock.to_owned())),
             _ => None,
@@ -1543,6 +1548,7 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
     if looped.is_none() {
         return list;
     }
+
     list.extend([
         nudged(
             Icon::Previous,
@@ -1559,6 +1565,7 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
             KeyAction::LoopStartLater,
         ),
     ]);
+
     if closed {
         list.extend([
             nudged(
@@ -1577,6 +1584,7 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
             ),
         ]);
     }
+
     list.push(candidate(
         Icon::Discard,
         words::looping::clear_the_loop(),

@@ -123,6 +123,7 @@ impl AudioSource for Lingering {
         if watched.armed.swap(false, Ordering::AcqRel) {
             watched.entered.store(true, Ordering::Release);
             thread::sleep(held);
+
             if watched.let_go() {
                 watched.let_go_inside.store(true, Ordering::Release);
             }
@@ -211,6 +212,7 @@ fn until_within(patience: Duration, mut done: impl FnMut() -> bool) -> bool {
         if done() {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false
@@ -285,6 +287,7 @@ fn the_nodes_of_class(folder: &Path, class: &str) -> Vec<String> {
         if let Some(id) = line.trim().strip_prefix("id ") {
             node = id.split(',').next().map(str::to_owned);
         }
+
         if line.contains(class)
             && let Some(id) = node.take()
         {
@@ -313,9 +316,11 @@ fn the_first_output_of(folder: &Path, node: &str) -> Option<String> {
             port = id.split(',').next().map(str::to_owned);
             on_the_node = false;
         }
+
         if quoted(line, "node.id") == Some(node) {
             on_the_node = true;
         }
+
         if on_the_node && quoted(line, "port.name") == Some("output_1") {
             return port;
         }
@@ -618,9 +623,11 @@ fn start_given_up_on(folder: &Path, _: Hosted) {
                 given_up = true;
                 break;
             }
+
             Ok(started) => {
                 let _ = started.shutdown();
             }
+
             Err(error) => panic!("the start failed otherwise than by its wait: {error}"),
         }
     }
@@ -680,6 +687,7 @@ fn hosted_as(tag: &str, under: fn(&Path, Hosted)) {
         under(&folder, hosted);
         return;
     }
+
     if Command::new("pipewire")
         .arg("--version")
         .stdout(Stdio::null())

@@ -116,9 +116,11 @@ fn put_back(setup: &mut OutputSetup, key: ConfigKey) {
         ConfigKey::Channels => setup.processing.channel_fold = built.channel_fold,
         ConfigKey::ReplayGain => setup.processing.replay_gain = built.replay_gain,
         ConfigKey::ReplayGainPreAmp => setup.processing.levelling.pre_amp = built.levelling.pre_amp,
+
         ConfigKey::ReplayGainUntagged => {
             setup.processing.levelling.untagged = built.levelling.untagged;
         }
+
         ConfigKey::Convolution => setup.room.response = None,
         ConfigKey::SpeakerAngle => setup.room.speakers.angle = speakers.angle,
         ConfigKey::SpeakerElevation => setup.room.speakers.elevation = speakers.elevation,
@@ -342,14 +344,17 @@ impl SetupsHeld {
 
         let written = match chosen {
             Some((output, setups)) => self.written(&output, setups),
+
             None => {
                 match setting {
                     Setting::EqualiserFor { sink, binding } => {
                         self.standard_bindings.bind(Some(sink), binding.clone());
                     }
+
                     Setting::EqualiserProfile(binding) => {
                         self.standard_bindings.bind(None, binding.clone());
                     }
+
                     other => self.standard.hears(other),
                 }
                 setting.clone()
@@ -374,6 +379,7 @@ impl SetupsHeld {
 
         let written = match chosen {
             Some((output, setups)) => Some(self.written(&output, setups)),
+
             None => {
                 self.standard.forgets(key);
                 None

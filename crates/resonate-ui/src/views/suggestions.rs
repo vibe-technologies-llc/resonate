@@ -86,12 +86,15 @@ impl SuggestionsPane {
         if offered.is_none() && fresh.is_none() {
             return;
         }
+
         if let Some(offered) = offered {
             self.offered = offered;
         }
+
         if let Some(fresh) = fresh {
             self.fresh = fresh;
         }
+
         cx.notify();
     }
 
@@ -168,6 +171,7 @@ impl SuggestionsPane {
             let landed = this.update(cx, |this, cx| {
                 let tracks = match read {
                     Ok(tracks) => tracks,
+
                     Err(error) => {
                         tracing::error!(%error, "a suggestion could not be previewed");
                         toast::tell(
@@ -181,10 +185,12 @@ impl SuggestionsPane {
 
                 this.library.update(cx, |library, cx| {
                     library.remember(&tracks);
+
                     if still_open {
                         cx.notify();
                     }
                 });
+
                 if let Some(previewed) = this.opened.as_mut().filter(|_| still_open) {
                     previewed.tracks = tracks.into();
                     cx.notify();
@@ -210,6 +216,7 @@ impl RootView {
         {
             return playlist_view;
         }
+
         if let Some(opened) = opened
             && let Some(suggestion) = offered.iter().find(|held| held.query == opened.query)
         {
@@ -270,6 +277,7 @@ impl RootView {
                         ),
                 );
             }
+
             if explore && kind == SuggestionKind::ForYou {
                 shelves = shelves.child(self.explore_playlists_shelf(cx));
                 explore_placed = true;
@@ -646,6 +654,7 @@ impl RootView {
                                                 cx,
                                             ));
                                         }
+
                                         MixEntry::Suggested(offer) => {
                                             drawn.push(
                                                 this.woven_mix_row(entries, index, offer, cx),
@@ -653,8 +662,10 @@ impl RootView {
                                         }
                                     }
                                 }
+
                                 return drawn;
                             }
+
                             for index in range {
                                 let Some(track) = rows.get(index) else {
                                     continue;
@@ -1016,6 +1027,7 @@ mod tests {
 
     fn until_songs_are_drawn(driven: &mut Driven, ids: &[TrackId]) {
         let began = std::time::Instant::now();
+
         while songs_drawn(driven, ids) == 0 {
             assert!(
                 began.elapsed() < std::time::Duration::from_secs(10),

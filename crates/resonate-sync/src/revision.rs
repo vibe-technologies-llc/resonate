@@ -30,6 +30,7 @@ impl Revision {
         let mut context = Context::new(&SHA256);
 
         context.update(&size.to_be_bytes());
+
         for (start, length) in windows(size) {
             let mut window = vec![0; usize::try_from(length).map_err(io::Error::other)?];
 

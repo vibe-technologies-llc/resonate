@@ -182,14 +182,17 @@ impl Standing {
         self.sheet = now;
         match change {
             Change::Unchanged => None,
+
             Change::Opened => {
                 self.opened(focused);
                 None
             }
+
             Change::Replaced => {
                 self.replaced();
                 None
             }
+
             Change::Closed => self.closed(),
         }
     }
@@ -285,6 +288,7 @@ impl RootView {
         if self.sheets.read(cx).standing.welcomed {
             return;
         }
+
         self.welcome_into(sheet, window, cx);
     }
 
@@ -299,6 +303,7 @@ impl RootView {
         if let Some(handle) = wanted {
             window.focus(&handle, cx);
         }
+
         if self
             .sheets
             .update(cx, |sheets, _| sheets.standing.welcome_tried(landed))
@@ -321,6 +326,7 @@ impl RootView {
     fn focus_is_adrift(&self, window: &Window, cx: &Context<Self>) -> bool {
         match window.focused(cx) {
             None => true,
+
             Some(here) => {
                 here == self.focus
                     || here == *self.menu.read(cx).focus()
@@ -352,6 +358,7 @@ impl RootView {
                 true => window.focus_next(cx),
                 false => window.focus_prev(cx),
             }
+
             return;
         };
 
@@ -360,10 +367,12 @@ impl RootView {
                 true => window.focus_next(cx),
                 false => window.focus_prev(cx),
             }
+
             if panel.contains_focused(window, cx) {
                 return;
             }
         }
+
         window.focus(&panel, cx);
     }
 }

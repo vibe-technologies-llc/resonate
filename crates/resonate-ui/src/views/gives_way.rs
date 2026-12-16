@@ -213,8 +213,10 @@ mod tests {
     #[test]
     fn whatever_the_cluster_keeps_fits_the_room_it_was_given_where_it_can() {
         let floor = status_kept(1.0, STATUS).width(STATUS);
+
         for room in (0..400).map(|room| room as f32) {
             let kept = status_kept(room, STATUS);
+
             if room >= floor {
                 assert!(kept.width(STATUS) <= room, "{kept:?} overran {room}");
             }

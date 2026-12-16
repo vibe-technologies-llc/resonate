@@ -135,10 +135,12 @@ const WORDMARK_CAPITALS_CENTRED_BY: f32 = 1.0;
 fn unsaved(written: Result<crate::Result<()>, oneshot::Canceled>) -> Option<Notice> {
     match written {
         Ok(Ok(())) => None,
+
         Ok(Err(error)) => {
             tracing::error!(%error, "a setting could not be saved");
             Some(Notice::Trouble(words::root::setting_unsaved().to_owned()))
         }
+
         Err(oneshot::Canceled) => {
             tracing::error!("the thread writing the settings dropped a batch unanswered");
             Some(Notice::Trouble(
@@ -606,6 +608,7 @@ fn token_notice(held: resonate_library::Result<TokenHeld>) -> Notice {
     match held {
         Ok(TokenHeld::By(user)) => Notice::Done(words::root::token_held_by(user)),
         Ok(TokenHeld::Unknown) => Notice::Trouble(words::root::token_unknown().to_owned()),
+
         Err(error) => {
             tracing::warn!(%error, "ListenBrainz could not be asked about the token");
             Notice::Trouble(words::root::token_unchecked().to_owned())
@@ -685,6 +688,7 @@ impl RootView {
         if scale == self.scale {
             return;
         }
+
         self.scale = scale;
         self.library
             .update(cx, |library, _| library.scaled_by(scale));
@@ -715,6 +719,7 @@ impl Render for RootView {
         if cx.try_global::<menu::Opened>() != Some(&opened) {
             cx.set_global(opened);
         }
+
         self.drawn_at = SystemTime::now();
         self.follow_the_scale(window, cx);
 

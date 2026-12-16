@@ -46,6 +46,7 @@ fn wait_until(holds: impl Fn() -> bool) -> bool {
         if started.elapsed() >= WAIT {
             return false;
         }
+
         thread::sleep(Duration::from_millis(5));
     }
     true
@@ -121,6 +122,7 @@ impl AudioSource for Tone {
             frame[4..].copy_from_slice(&sample);
             self.phase = (self.phase + self.step) % TAU;
         }
+
         self.left.fetch_sub(frames, Ordering::AcqRel);
         frames * FRAME_BYTES
     }
@@ -218,6 +220,7 @@ impl AudioSource for Ramp {
             frame[4..].copy_from_slice(&(-self.next).to_ne_bytes());
             self.next += 1;
         }
+
         self.left -= frames;
         frames * FRAME_BYTES
     }
@@ -237,6 +240,7 @@ impl Hear for Captured {
         let Some(mut words) = self.words.try_lock() else {
             return;
         };
+
         for frame in bytes.as_chunks::<FRAME_BYTES>().0 {
             let left = f32::from_ne_bytes([frame[0], frame[1], frame[2], frame[3]]);
 

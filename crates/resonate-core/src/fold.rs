@@ -11,8 +11,10 @@ pub fn folded_letters(text: &str) -> String {
             if !accented {
                 folded.push(letter);
             }
+
             continue;
         }
+
         accented = takes_accents(letter);
         match spelled_out(letter) {
             Some(plainly) => folded.push_str(plainly),

@@ -67,9 +67,11 @@ impl KeptAnalyses {
         let file = location.as_path()?;
         let (length, modified) = match fs::metadata(file) {
             Ok(held) => (held.len(), nanos_since_the_epoch(held.modified().ok()?)),
+
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 (NO_FILE_STANDS, NO_FILE_STANDS)
             }
+
             Err(_) => return None,
         };
         let mut hash = FNV_OFFSET_BASIS;
@@ -105,9 +107,11 @@ impl KeptAnalyses {
                     let _ = file.set_modified(SystemTime::now());
                 }
             }
+
             None if written_by_another_version(&bytes) => {
                 tracing::debug!(path = %path.display(), "a kept analysis was written by another version");
             }
+
             None => {
                 tracing::debug!(path = %path.display(), "a kept analysis could not be read back");
 
@@ -122,6 +126,7 @@ impl KeptAnalyses {
             tracing::debug!(%error, path = %key.0.display(), "an analysis could not be kept");
             return;
         }
+
         self.trim();
     }
 
@@ -164,6 +169,7 @@ impl KeptAnalyses {
                     Some(stamp) if writer::writer_of(&path, stamp) == Holding::Gone => {
                         let _ = fs::remove_file(&path);
                     }
+
                     _ => staged_by_the_living += held.len(),
                 }
             } else if path.extension().is_some_and(|kind| kind == KEPT_AS)
@@ -177,10 +183,12 @@ impl KeptAnalyses {
             kept.iter().map(|(_, size, _)| size).sum::<u64>() + staged_by_the_living;
 
         kept.sort_by_key(|(modified, ..)| *modified);
+
         for (_, size, path) in kept {
             if total <= self.at_most {
                 break;
             }
+
             if fs::remove_file(&path).is_ok() {
                 total = total.saturating_sub(size);
             }
@@ -236,6 +244,7 @@ impl Writer {
                 self.u8(1);
                 then(self, value);
             }
+
             None => self.u8(0),
         }
     }
@@ -251,6 +260,7 @@ impl Writer {
 
     fn levels(&mut self, values: &[f32]) {
         self.u32(u32::try_from(values.len()).unwrap_or(u32::MAX));
+
         for value in values {
             self.f32(*value);
         }
@@ -356,6 +366,7 @@ fn written(analysis: &Analysis) -> Vec<u8> {
     writer.levels(spectrum.typical());
     writer.duration(spectrum.heard());
     writer.u8(u8::try_from(study.steps.len()).unwrap_or(u8::MAX));
+
     for steps in study.steps.iter().take(usize::from(u8::MAX)) {
         writer.bytes(steps.coding.as_str().as_bytes());
         writer.bytes(steps.tell.as_str().as_bytes());
@@ -386,6 +397,7 @@ fn written(analysis: &Analysis) -> Vec<u8> {
     writer.u64(envelope.frames_per_column);
     writer.u64(envelope.frames);
     writer.u32(u32::try_from(envelope.columns.len()).unwrap_or(u32::MAX));
+
     for column in &envelope.columns {
         for reach in column {
             writer.f32(reach.low);
@@ -523,6 +535,7 @@ pub(crate) fn read(bytes: &[u8]) -> Option<Analysis> {
                 rms: reader.f32()?,
             };
         }
+
         columns.push(column);
     }
 

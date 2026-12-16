@@ -28,6 +28,7 @@ impl LibraryModel {
         if self.sourcing.inbox == inbox {
             return;
         }
+
         self.sourcing.inbox = inbox;
         self.watch_the_inbox(cx);
         cx.notify();
@@ -131,6 +132,7 @@ impl LibraryModel {
         {
             return true;
         }
+
         if self.running.work.is_busy() {
             if prompted == Prompted::ByHand {
                 toast::tell(
@@ -139,6 +141,7 @@ impl LibraryModel {
                 );
                 cx.notify();
             }
+
             return false;
         }
 
@@ -166,10 +169,12 @@ impl LibraryModel {
         if !providers.has_a_source() {
             return;
         }
+
         if self.running.checking_the_wants {
             self.owe_a_poll(options);
             return;
         }
+
         self.running.checking_the_wants = true;
         self.library.deliver_into(delivery_folder(cx));
 
@@ -193,6 +198,7 @@ impl LibraryModel {
                 } else if due {
                     this.begin_to_poll(providers, prompted, asking, options, cx);
                 }
+
                 this.take_up_what_waited(cx);
             });
         });
@@ -210,13 +216,16 @@ impl LibraryModel {
 
         let handle = match self.library.poll(providers, options) {
             Ok(handle) => handle,
+
             Err(resonate_library::Error::AlreadyAsking { .. }) if self.keeps.pass.is_some() => {
                 tracing::debug!("the keep pass gives way, and this poll follows it");
                 self.owe_a_poll(options);
                 return false;
             }
+
             Err(resonate_library::Error::AlreadyAsking { .. }) => {
                 tracing::debug!("another process is asking the providers; this poll waits for it");
+
                 if prompted == Prompted::ByHand {
                     toast::tell(
                         Notice::Trouble(words::models::already_walking().to_owned()),
@@ -224,9 +233,11 @@ impl LibraryModel {
                     );
                     cx.notify();
                 }
+
                 self.ask_what_is_owed_after(OWED_ASKED_AGAIN_AFTER, cx);
                 return false;
             }
+
             Err(error) => {
                 tracing::error!(%error, "the providers could not be asked");
                 toast::tell(
@@ -253,11 +264,14 @@ impl LibraryModel {
                     let awaited = this.delivered.downloads.awaits_at(Instant::now());
 
                     this.read_what_arrived(cx);
+
                     if let Some(wanted) = followed.reread(stats, awaited) {
                         this.read(wanted, cx);
                     }
+
                     cx.notify();
                 });
+
                 if ticked.is_err() {
                     return;
                 }
@@ -266,9 +280,11 @@ impl LibraryModel {
             let finished = this.update(cx, |this, cx| {
                 this.running.work = Work::Nothing;
                 this.read_what_arrived(cx);
+
                 if handle.progress().owes_a_poll() {
                     this.running.poll_owed.get_or_insert(PollOptions::default());
                 }
+
                 this.take_up_what_waited(cx);
                 this.keep_what_is_owed(cx);
 
@@ -277,11 +293,13 @@ impl LibraryModel {
                 if let Some(notice) = this.sourcing.unkept_notice() {
                     toast::tell(notice, cx);
                 }
+
                 match joined {
                     Ok(summary) => {
                         if summary.stats.kept > 0 {
                             this.enrich_new_songs(cx);
                         }
+
                         if !summary.cancelled {
                             this.outreach.providers_unheard =
                                 summary.stats.refused > 0 || summary.stats.late > 0;
@@ -295,12 +313,14 @@ impl LibraryModel {
 
                         let told_by_the_downloads =
                             prompted == Prompted::OnItsOwn && !this.delivered.downloads.is_empty();
+
                         if let Some(notice) =
                             polled(&summary, prompted).filter(|_| !told_by_the_downloads)
                         {
                             toast::tell(notice, cx);
                         }
                     }
+
                     Err(error) => {
                         tracing::error!(%error, "the providers were not asked");
                         toast::tell(
@@ -309,6 +329,7 @@ impl LibraryModel {
                         );
                     }
                 }
+
                 this.reload(cx);
             });
             let _ = finished;

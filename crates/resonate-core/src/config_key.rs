@@ -371,6 +371,7 @@ mod tests {
             assert_eq!(switch.as_str(), switch.key().as_str());
             assert_eq!(switch.key().sorted(), Sorted::Switch(switch));
         }
+
         for key in ConfigKey::ALL {
             assert_eq!(key.switch().is_some(), key.on_unless_said().is_some());
             match key.sorted() {

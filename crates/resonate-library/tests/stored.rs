@@ -45,6 +45,7 @@ fn a_scan_writes_the_release_and_artist_ids_the_tags_carry() -> Result<()> {
             .described(MUSICBRAINZ_RELEASE_TRACK, RELEASE_TRACK)
             .build(),
     );
+
     for (file, title, artist, id) in [
         ("noon.wav", "Noon", "Ada", ADA),
         ("dusk.wav", "Dusk", "Ben", "not an id at all"),
@@ -1626,6 +1627,7 @@ fn a_study_landed_with_its_feel_is_not_felt_again_and_one_landed_without_it_is_f
             Answer::Feel(feel) => {
                 Answer::Feel(SharedFeel::of(feel.file, feel.felt_under, &told_otherwise))
             }
+
             answer => answer,
         })
         .collect();
@@ -1638,6 +1640,7 @@ fn a_study_landed_with_its_feel_is_not_felt_again_and_one_landed_without_it_is_f
     for answer in &shared {
         assert!(there.take_shared_answer(&recording, answer)?);
     }
+
     for answer in shared
         .iter()
         .filter(|answer| !matches!(answer, Answer::Feel(_)))

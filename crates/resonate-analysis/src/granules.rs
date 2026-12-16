@@ -122,9 +122,11 @@ impl Polyphase {
         let mut vector = [0.0_f32; SUBBANDS];
 
         vector[self.subbands.clone()].copy_from_slice(&sums[self.subbands.clone()]);
+
         if self.vectors.len() >= VECTORS_KEPT_AT_MOST {
             self.vectors.clear();
         }
+
         self.vectors.insert((lane, at), vector);
         vector
     }
@@ -162,6 +164,7 @@ impl Mp3 {
 
                 *slot = if inverted { -value } else { value };
             }
+
             for line in 0..SHORT_LINES {
                 let row = &self.short_turning[line * SHORT_BLOCK..(line + 1) * SHORT_BLOCK];
 
@@ -195,6 +198,7 @@ impl Mp3 {
         for ((slot, third), fourth) in low.iter_mut().zip(third.iter().rev()).zip(fourth) {
             *slot = -third - fourth;
         }
+
         for ((slot, first), second) in high.iter_mut().zip(first).zip(second.iter().rev()) {
             *slot = first - second;
         }
@@ -202,6 +206,7 @@ impl Mp3 {
         let lines = &mut self.lines[subband];
 
         lines.fill(SUM_STARTS_FROM);
+
         for (cosines, value) in self.turning.iter().zip(&self.folded) {
             for (line, cosine) in lines.iter_mut().zip(cosines) {
                 *line += cosine * value;
@@ -220,8 +225,10 @@ impl Mp3 {
                     at + from as u64,
                 );
             }
+
             self.block_at[lane] = Some(at);
         }
+
         for subband in self.subbands.clone() {
             if kind == SHORT_KIND {
                 self.transformed_short(lane, subband);
@@ -229,9 +236,11 @@ impl Mp3 {
                 self.transformed(lane, subband, kind);
             }
         }
+
         if kind != SHORT_KIND {
             self.unaliased();
         }
+
         for subband in self.subbands.clone() {
             into[subband * LINES_A_SUBBAND..(subband + 1) * LINES_A_SUBBAND]
                 .copy_from_slice(&self.lines[subband]);
@@ -441,6 +450,7 @@ pub(crate) mod tests {
     impl Synthesis {
         pub(crate) fn sounded(&mut self, samples: &[f64; SUBBANDS], out: &mut Vec<f64>) {
             self.history.rotate_right(POLYPHASE_ROWS);
+
             for (row, slot) in self.history[..POLYPHASE_ROWS].iter_mut().enumerate() {
                 *slot = samples
                     .iter()
@@ -454,6 +464,7 @@ pub(crate) mod tests {
                     })
                     .sum();
             }
+
             for nth in 0..SUBBANDS {
                 let sum: f64 = (0..POLYPHASE_TAPS / SUBBANDS)
                     .map(|step| {
@@ -500,6 +511,7 @@ pub(crate) mod tests {
                 if kind == SHORT_KIND {
                     break;
                 }
+
                 for (nth, (sine, cosine)) in butterflies.iter().enumerate() {
                     let (sine, cosine) = (f64::from(*sine), f64::from(*cosine));
                     let below = lines[subband - 1][LINES_A_SUBBAND - 1 - nth];
@@ -549,6 +561,7 @@ pub(crate) mod tests {
                         })
                         .collect()
                 };
+
                 for nth in 0..LINES_A_SUBBAND {
                     let value = block[nth] + overlap[subband][nth];
                     let inverted = subband % 2 == 1 && nth % 2 == 1;
@@ -557,6 +570,7 @@ pub(crate) mod tests {
                     overlap[subband][nth] = block[nth + LINES_A_SUBBAND];
                 }
             }
+
             for samples in &subband_samples {
                 synthesis.sounded(samples, &mut out);
             }
@@ -659,6 +673,7 @@ pub(crate) mod tests {
         let subband = 4;
 
         mp3.transformed(0, subband, 0);
+
         for line in 0..LINES_A_SUBBAND {
             let slow: f64 = (0..VECTORS_A_BLOCK)
                 .map(|nth| {

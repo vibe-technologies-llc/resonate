@@ -132,11 +132,14 @@ impl Unpacking {
                     self.unpacked = unpacked_from(&self.file, framed.packed_at)?;
                     self.unpacked_to = framed.unpacked_at;
                 }
+
                 Some(_) => {}
+
                 None if behind => {
                     self.unpacked = unpacked_from(&self.file, 0)?;
                     self.unpacked_to = 0;
                 }
+
                 None => {}
             }
         }
@@ -226,6 +229,7 @@ fn frames_in(file: &Arc<File>) -> io::Result<Option<Vec<Framed>>> {
             walking.to(packed_at + MAGIC_BYTES + SKIPPABLE_SIZE_BYTES + size)?;
             continue;
         }
+
         if magic != FRAME_MAGIC {
             return Ok(None);
         }
@@ -264,10 +268,12 @@ fn frames_in(file: &Arc<File>) -> io::Result<Option<Vec<Framed>>> {
             };
 
             walking.to(walking.at + carried)?;
+
             if header & LAST_BLOCK != 0 {
                 break;
             }
         }
+
         if descriptor & CHECKSUMMED != 0 {
             walking.to(walking.at + CHECKSUM_BYTES)?;
         }
@@ -291,6 +297,7 @@ impl Read for Unpacking {
         if self.at >= self.len {
             return Ok(0);
         }
+
         self.catch_up()?;
 
         let read = self.unpacked.read(into)?;

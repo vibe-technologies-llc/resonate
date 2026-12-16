@@ -262,11 +262,13 @@ impl Tool {
                  matched all the songs listed, {LISTED_BY_DEFAULT} listed at a time. Needs no \
                  player."
             ),
+
             Self::Favourites => {
                 "List the tracks, albums and artists marked as favourites, most recently marked \
                  first. Needs no player."
                     .to_owned()
             }
+
             Self::Statistics => "Say what was listened to over a window: the totals and the \
                                  tracks, albums and artists heard most. Needs no player."
                 .to_owned(),
@@ -822,6 +824,7 @@ impl Tool {
                     rows(asked.limit, SEARCHED_BY_DEFAULT),
                 )
             }
+
             Self::Playlists => {
                 let asked: Naming = self.taken(arguments)?;
                 catalog::playlists(
@@ -831,6 +834,7 @@ impl Tool {
                     rows(asked.limit, LISTED_BY_DEFAULT),
                 )
             }
+
             Self::PlaylistTracks => {
                 let asked: Listing = self.taken(arguments)?;
                 catalog::playlist_tracks(
@@ -840,6 +844,7 @@ impl Tool {
                     rows(asked.limit, LISTED_BY_DEFAULT),
                 )
             }
+
             Self::PlaylistLossySongs => {
                 let asked: Listing = self.taken(arguments)?;
                 replacing::lossy_songs(
@@ -848,6 +853,7 @@ impl Tool {
                     rows(asked.limit, LISTED_BY_DEFAULT),
                 )
             }
+
             Self::ReplaceLossySongs => {
                 let asked: Replacement = self.taken(arguments)?;
                 let chosen = asked
@@ -856,10 +862,12 @@ impl Tool {
                     .transpose()?;
                 replacing::replace_lossy_songs(library, &asked.playlist, chosen.as_deref())
             }
+
             Self::Favourites => {
                 let asked: Limited = self.taken(arguments)?;
                 catalog::favourites(library, rows(asked.limit, LISTED_BY_DEFAULT))
             }
+
             Self::Statistics => {
                 let asked: Windowed = self.taken(arguments)?;
                 catalog::statistics(
@@ -868,10 +876,12 @@ impl Tool {
                     rows(asked.top, TOP_BY_DEFAULT),
                 )
             }
+
             Self::Suggestions => {
                 let _: Nothing = self.taken(arguments)?;
                 catalog::suggestions(library)
             }
+
             Self::Missing => {
                 let asked: Narrowed = self.taken(arguments)?;
                 catalog::missing(
@@ -880,31 +890,38 @@ impl Tool {
                     rows(asked.limit, MISSING_BY_DEFAULT),
                 )
             }
+
             Self::MarkFavourite => {
                 let marking = self.marking(arguments)?;
                 edits::favour(library, &marking)
             }
+
             Self::CreatePlaylist => {
                 let (name, filling) = self.filling(arguments)?;
                 edits::create_playlist(library, &name, &filling)
             }
+
             Self::AddToPlaylist => {
                 let asked: Appending = self.taken(arguments)?;
                 let wanted = self.wanted(asked.track_ids, asked.query, asked.limit)?;
                 edits::add_to_playlist(library, &asked.playlist, &wanted)
             }
+
             Self::RemoveFromPlaylist => {
                 let (playlist, dropping) = self.dropping(arguments)?;
                 edits::remove_from_playlist(library, &playlist, &dropping)
             }
+
             Self::RenamePlaylist => {
                 let asked: Renaming = self.taken(arguments)?;
                 edits::rename_playlist(library, &asked.playlist, &asked.to)
             }
+
             Self::DiscardPlaylist => {
                 let asked: Choosing = self.taken(arguments)?;
                 edits::discard_playlist(library, &asked.playlist)
             }
+
             Self::ImportPlaylistLink => {
                 let asked: ImportingALink = self.taken(arguments)?;
                 let link = PlaylistLink::read(&asked.link).ok_or(Refusal::Unreadable {
@@ -921,12 +938,14 @@ impl Tool {
                     )
                 })
             }
+
             Self::RefreshPlaylist => {
                 let asked: Choosing = self.taken(arguments)?;
                 passes
                     .reference()
                     .and_then(|reference| linked::refresh(library, reference, &asked.playlist))
             }
+
             Self::FollowProfile => {
                 let asked: FollowingAProfile = self.taken(arguments)?;
                 let link = self.profile(&asked.link)?;
@@ -934,19 +953,23 @@ impl Tool {
                     linked::follow_profile(library, reference, &link, upkeep(asked.in_step))
                 })
             }
+
             Self::StopFollowing => {
                 let asked: StoppingAProfile = self.taken(arguments)?;
                 let link = self.profile(&asked.link)?;
                 linked::stop_following(library, &link)
             }
+
             Self::KeepPlaylistInStep => {
                 let asked: KeepingInStep = self.taken(arguments)?;
                 linked::keep(library, &asked.playlist, upkeep(asked.in_step))
             }
+
             Self::UndoEdit => {
                 let asked: Undoing = self.taken(arguments)?;
                 edits::undo_edit(library, asked.redo)
             }
+
             Self::WantTracks => {
                 let asked: WantingTracks = self.taken(arguments)?;
                 let release_tracks: Vec<ReleaseTrackId> = self
@@ -956,30 +979,35 @@ impl Tool {
                     .collect();
                 edits::want(library, &release_tracks)
             }
+
             Self::NowPlaying => {
                 let zone = self.zone_in(&arguments)?;
                 let _: Nothing = self.taken(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::now_playing(&*player))
             }
+
             Self::Control => {
                 let zone = self.zone_in(&arguments)?;
                 let asked: Controlled = self.taken(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::control(&*player, asked.action))
             }
+
             Self::Seek => {
                 let zone = self.zone_in(&arguments)?;
                 let by = self.seeking(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::seek(&*player, by))
             }
+
             Self::SetVolume => {
                 let zone = self.zone_in(&arguments)?;
                 let volume = self.volume(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::set_volume(&*player, volume))
             }
+
             Self::Queue => {
                 let zone = self.zone_in(&arguments)?;
                 let asked: Limited = self.taken(arguments)?;
@@ -987,34 +1015,40 @@ impl Tool {
                     transport::queue(&*player, rows(asked.limit, QUEUED_BY_DEFAULT))
                 })
             }
+
             Self::AddToQueue => {
                 let zone = self.zone_in(&arguments)?;
                 let adding = self.adding(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::add(&*player, library, &adding))
             }
+
             Self::RemoveFromQueue => {
                 let zone = self.zone_in(&arguments)?;
                 let row = self.queue_row(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::remove(&*player, row))
             }
+
             Self::PlayPlaylist => {
                 let zone = self.zone_in(&arguments)?;
                 let asked: Choosing = self.taken(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::play_playlist(&*player, &asked.playlist))
             }
+
             Self::SleepTimer => {
                 let zone = self.zone_in(&arguments)?;
                 let until = self.sleeping(arguments)?;
                 transport::player_in(players, zone.as_ref())
                     .and_then(|player| transport::set_sleep(&*player, until))
             }
+
             Self::Zones => {
                 let _: Nothing = self.taken(arguments)?;
                 transport::zones(players)
             }
+
             Self::MovePlayback => {
                 let asked: Moving = self.taken(arguments)?;
                 let from = asked
@@ -1024,6 +1058,7 @@ impl Tool {
                 let to = self.zone_asked(Field("to"), asked.to)?;
                 transport::move_playback(players, from.as_ref(), &to)
             }
+
             Self::StartScan => {
                 let asked: Scanning = self.taken(arguments)?;
                 passes.scan(
@@ -1035,22 +1070,27 @@ impl Tool {
                     },
                 )
             }
+
             Self::ForgetFolder => {
                 let asked: Forgetting = self.taken(arguments)?;
                 passes.forget_folder(library, &asked.folder)
             }
+
             Self::StartLookup => {
                 let asked: LookingUp = self.taken(arguments)?;
                 passes.look_up(library, asked.refresh)
             }
+
             Self::StartPoll => {
                 let asked: Polling = self.taken(arguments)?;
                 passes.poll(library, asked.again)
             }
+
             Self::LibraryPasses => {
                 let _: Nothing = self.taken(arguments)?;
                 Ok(passes.states())
             }
+
             Self::StopPass => {
                 let asked: Stopping = self.taken(arguments)?;
                 Ok(passes.stop(asked.pass))
@@ -1106,9 +1146,11 @@ impl Tool {
                 .and_then(ZoneId::new)
                 .map(ZoneAsked::Numbered)
                 .ok_or(Refusal::OutOfRange { tool: self, field }),
+
             ZoneArg::Named(name) if name.trim().is_empty() => {
                 Err(Refusal::Unreadable { tool: self, field })
             }
+
             ZoneArg::Named(name) => Ok(ZoneAsked::read(&name)),
         }
     }
@@ -1276,6 +1318,7 @@ impl Tool {
                 query: self.unblank(Field("fills_from"), query)?,
                 most: asked.limit.map(|most| most.clamp(1, MOST_ROWS)),
             },
+
             _ => {
                 return Err(Refusal::AtMostOneOf {
                     tool: self,
@@ -1301,7 +1344,9 @@ impl Tool {
                 }
                 Dropping::Rows(Span::between(row, through))
             }
+
             (None, None, Some(matching)) => Dropping::Matching(matching),
+
             _ => {
                 return Err(Refusal::OneOf {
                     tool: self,

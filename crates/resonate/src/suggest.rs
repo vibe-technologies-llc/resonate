@@ -24,6 +24,7 @@ pub fn print(library: &Library, save: Option<&str>) -> Result<()> {
 
     match save {
         Some(name) => keep(library, &suggested, name),
+
         None => {
             list(&suggested);
             Ok(())
@@ -76,6 +77,7 @@ fn keep(library: &Library, suggested: &[Suggestion], name: &str) -> Result<()> {
             library.revise_query(held.id, &held.name, &found.query)?;
             (held.id, Some(held.name))
         }
+
         None => (library.save_query(&found.name, &found.query)?, None),
     };
     let held = library.playlist(id)?.map_or(0, |playlist| playlist.entries);

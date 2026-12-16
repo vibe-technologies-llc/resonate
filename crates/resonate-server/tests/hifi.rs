@@ -609,6 +609,7 @@ async fn a_range_past_the_end_is_unsatisfiable_and_one_not_understood_is_the_who
         Some(format!("bytes */{}", AUDIO.len()))
     );
     assert!(past.body.is_empty());
+
     for reply in [&several, &other] {
         assert_eq!(reply.status, 200);
         assert_eq!(reply.body.as_bytes(), AUDIO);
@@ -726,6 +727,7 @@ async fn silent_strangers(gateway: &Gatewayed, count: usize) -> Vec<TcpStream> {
                 .expect("connected"),
         );
     }
+
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     held

@@ -140,6 +140,7 @@ pub(crate) fn passed_within_each(
         .map(|edge| match *edge {
             0 => vec![0.0; hertz.len()],
             edge if edge >= BANDS => vec![1.0; hertz.len()],
+
             edge => {
                 let edge_angle = edge_angle_of(edge, rate);
                 hertz
@@ -261,11 +262,13 @@ impl Group {
         for ((into, bin), answer) in self.heard.iter_mut().zip(bins).zip(self.answers.iter()) {
             *into = bin * answer;
         }
+
         scratch.resize(
             self.inverse.get_inplace_scratch_len(),
             Complex::new(0.0, 0.0),
         );
         self.inverse.process_with_scratch(&mut self.heard, scratch);
+
         for (size, heard) in self.sizes.iter_mut().zip(&self.heard) {
             *size = heard.norm();
         }
@@ -274,6 +277,7 @@ impl Group {
 
         for _ in 0..self.held_for {
             self.settled.copy_from_slice(&self.sizes);
+
             for (((settled, first), second), third) in self.settled[1..]
                 .iter_mut()
                 .zip(&self.sizes)
@@ -282,11 +286,13 @@ impl Group {
             {
                 *settled = larger(larger(*first, *second), *third);
             }
+
             std::mem::swap(&mut self.sizes, &mut self.settled);
         }
 
         let hop = self.held.len();
         let mut into = 0;
+
         while into < hop {
             let point = (from + into) >> self.frames_a_point;
             let past = ((point + 1) << self.frames_a_point) - from;
@@ -365,9 +371,11 @@ impl Hearing {
         self.samples
             .extend(interleaved.iter().skip(self.index).step_by(self.width));
         self.noted += interleaved.len() / self.width;
+
         if !self.begun && self.samples.len() > self.hop + self.pad {
             self.begin();
         }
+
         while self.begun && self.samples.len() >= self.size {
             self.settle(self.hop);
         }
@@ -377,6 +385,7 @@ impl Hearing {
         if !self.begun {
             self.begin();
         }
+
         while self.settled < self.noted {
             let ending = self.pad + self.noted - self.settled;
 
@@ -405,6 +414,7 @@ impl Hearing {
         for (into, sample) in self.spectrum.iter_mut().zip(&self.samples) {
             *into = Complex::new(*sample, 0.0);
         }
+
         self.scratch.resize(
             self.forward.get_inplace_scratch_len(),
             Complex::new(0.0, 0.0),
@@ -412,11 +422,13 @@ impl Hearing {
         self.forward
             .process_with_scratch(&mut self.spectrum, &mut self.scratch);
         self.wholes.hear(&self.samples, self.pad, frames);
+
         for group in &mut self.groups {
             group.hear(&self.spectrum, self.pad, &mut self.scratch);
         }
 
         let [low, middle, high] = &self.groups;
+
         for at in (0..frames).step_by(FRAMES_SUMMED_AT_ONCE) {
             let past = (at + FRAMES_SUMMED_AT_ONCE).min(frames);
             let whole = &self.wholes.held[at..past];
@@ -476,6 +488,7 @@ impl Sums {
             [middle, &half_middle[..frames]],
             [high, &half_high[..frames]],
         );
+
         for (row, front) in table.iter_mut().zip(self.front.iter()) {
             for (held, back) in row.iter_mut().zip(self.back.iter()) {
                 *held = loudest_sum(*held, &front[..frames], &back[..frames]);
@@ -504,6 +517,7 @@ fn side_of_the_table(
             1 => second_half,
             _ => second,
         };
+
         for (sum, added) in sum.iter_mut().zip(added) {
             *sum += added;
         }
@@ -595,6 +609,7 @@ impl Coinciding {
         for hearing in &mut self.channels {
             hearing.finish();
             sampled = sampled.max(hearing.sampled);
+
             for (held, more) in heard
                 .as_flattened_mut()
                 .iter_mut()
@@ -603,6 +618,7 @@ impl Coinciding {
                 *held = held.max(*more);
             }
         }
+
         if sampled <= 0.0 {
             return None;
         }
@@ -634,6 +650,7 @@ pub(crate) fn stays_together(responses: &[(Vec<f64>, usize)], rate: SampleRate) 
         for (into, tap) in taps.iter().enumerate() {
             spectrum[(into + size - centre % size) % size] = Complex::new(*tap, 0.0);
         }
+
         forward.process(&mut spectrum);
         (0..GROUPS).all(|group| {
             let mut heard = spectrum.clone();
@@ -641,6 +658,7 @@ pub(crate) fn stays_together(responses: &[(Vec<f64>, usize)], rate: SampleRate) 
             for (bin, value) in heard.iter_mut().enumerate() {
                 *value *= heard_across(group, bin.min(size - bin) as f64 * hertz_a_bin);
             }
+
             inverse.process(&mut heard);
 
             let within = (HELD_TOGETHER_WITHIN_SECONDS[group] * f64::from(rate.hz())) as usize;
@@ -650,6 +668,7 @@ pub(crate) fn stays_together(responses: &[(Vec<f64>, usize)], rate: SampleRate) 
                 let energy = value.norm_sqr();
 
                 whole += energy;
+
                 if at.min(size - at) > within {
                     apart += energy;
                 }
@@ -797,6 +816,7 @@ mod tests {
     #[test]
     fn a_tone_in_one_group_is_held_at_its_height_whatever_its_phase() {
         let height = 0.5;
+
         for phase in [0.0, 0.7, 2.1] {
             let figures = heard(&tones(&[(60.0, height, phase)]), 4_096);
             let lone = figures[index_of(0.0, [1.0, 0.0, 0.0])];
@@ -838,6 +858,7 @@ mod tests {
 
         assert!(whole >= f64::from(peak) - 1e-5, "{whole} {peak}");
         assert!(whole <= f64::from(peak) * 1.02, "{whole} {peak}");
+
         for (index, figure) in figures.iter().enumerate() {
             let least = weighing(index).whole * f64::from(peak);
 

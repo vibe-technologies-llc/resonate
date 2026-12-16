@@ -28,14 +28,17 @@ pub fn read(text: &str, beside: &Path, hosts: &ShareHosts) -> Sheet {
             timed.read(option);
             continue;
         }
+
         if let Some(declared) = line.strip_prefix(NAME_TAG) {
             let declared = declared.trim();
 
             if !declared.is_empty() {
                 sheet.declared = Some(declared.to_owned());
             }
+
             continue;
         }
+
         if line.starts_with(COMMENT) {
             continue;
         }
@@ -44,6 +47,7 @@ pub fn read(text: &str, beside: &Path, hosts: &ShareHosts) -> Sheet {
                 location,
                 timed: std::mem::take(&mut timed),
             }),
+
             None => {
                 timed = Timed::default();
                 sheet.elsewhere += 1;
@@ -61,6 +65,7 @@ pub fn write(name: &str, rows: &[SheetRow<'_>], beside: &Path) -> Result<String>
         text.push_str(ENTRY_TAG);
         text.push_str(&sheet::one_line(&extinf(&row.described)));
         text.push('\n');
+
         if let Some(timed) = row.timed {
             for (option, at) in [
                 (sheet::START_TIME, timed.from),
@@ -74,6 +79,7 @@ pub fn write(name: &str, rows: &[SheetRow<'_>], beside: &Path) -> Result<String>
                 }
             }
         }
+
         text.push_str(&sheet::as_a_row(row.file, beside)?);
         text.push('\n');
     }

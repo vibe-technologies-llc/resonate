@@ -140,6 +140,7 @@ pub(crate) fn shape_of(codec: AudioCodecId, frame: &[u8]) -> Option<Shape> {
         CODEC_ID_MP1 | CODEC_ID_MP2 | CODEC_ID_MP3 => {
             FrameHeader::read(frame).map(FrameHeader::shape)
         }
+
         _ => None,
     }
 }
@@ -209,6 +210,7 @@ impl FrameHeader {
             } else {
                 &LAYER_TWO_REFUSED_BESIDE_MONO_KBPS
             };
+
             if refused.contains(&kbps) {
                 return None;
             }
@@ -425,6 +427,7 @@ fn is_constant<S: Read + Seek + ?Sized>(
         if header.kbps != first.kbps {
             return false;
         }
+
         at = header.next(at);
     }
 
@@ -449,6 +452,7 @@ fn walked<S: Read + Seek + ?Sized>(
 
     while at.saturating_add(HEADER_BYTES) <= end {
         steps += 1;
+
         if steps > most_frames {
             return None;
         }
@@ -461,6 +465,7 @@ fn walked<S: Read + Seek + ?Sized>(
                     at = found;
                     header
                 }
+
                 None => break,
             },
         };

@@ -130,6 +130,7 @@ fn the_hosted_sink(pipewire: &PipeWire) -> Option<SinkInfo> {
         {
             return Some(sink);
         }
+
         thread::sleep(POLL_EVERY);
     }
     None
@@ -149,6 +150,7 @@ fn told_it_is_disconnected_within(pipewire: &PipeWire, patience: Duration) -> bo
         ) {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false
@@ -301,6 +303,7 @@ fn hosted_as(tag: &str, under: fn(&Path)) {
         under(&folder);
         return;
     }
+
     if Command::new("pipewire")
         .arg("--version")
         .stdout(Stdio::null())

@@ -273,6 +273,7 @@ impl RootView {
             (Caption::Beside(_), false, Some(year)) => {
                 Some(SharedString::from(format!("{year} · {counted}")))
             }
+
             (_, _, Some(year)) => Some(SharedString::from(year.to_string())),
             (_, true, None) => None,
             (_, false, None) => Some(SharedString::from(counted)),
@@ -411,6 +412,7 @@ impl RootView {
                 {
                     return;
                 }
+
                 this.opened(Selection::Album(id), cx);
             }));
 
@@ -422,6 +424,7 @@ impl RootView {
                         Shift::Listing(Listed::FavouriteAlbums) => {
                             Rows::from(self.library.read(cx).favourite_albums())
                         }
+
                         _ => self.library.read(cx).albums(),
                     };
                     Lifted::albums(&page, chosen)
@@ -429,6 +432,7 @@ impl RootView {
                     Lifted::album(id, &album.title)
                 }
             }
+
             None => Lifted::album(id, &album.title),
         };
         let cell = reorder::liftable(cell, lifted);
@@ -449,6 +453,7 @@ impl RootView {
             move |this, at, cx| {
                 if let Some(row) = chooses {
                     let chosen = this.acting_on_chosen(row.shift, row.row, cx);
+
                     if chosen.count() > 1 {
                         let albums = this.albums_chosen(row.shift, &chosen, cx);
 

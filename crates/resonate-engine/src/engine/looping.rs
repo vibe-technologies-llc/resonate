@@ -67,10 +67,13 @@ impl Track {
                 if self.ended {
                     break;
                 }
+
                 self.decoded_at = 0;
+
                 if !matches!(self.next_block(), Ok(Block::Decoded)) {
                     break;
                 }
+
                 if self.decoded.frames() == 0 {
                     continue;
                 }
@@ -134,6 +137,7 @@ impl Track {
 
         self.decoded.data_mut().write_f64(&mixed);
         blending.done += here;
+
         if blending.done >= over {
             self.blending = None;
         }
@@ -204,9 +208,11 @@ impl Engine {
         track.seek(a)?;
         track.rewind_carry();
         track.restart_profile();
+
         if let Some(marker) = marker {
             track.decoding.mark_next_with(marker);
         }
+
         track.blending = tail;
         output.seams.push_back(Seam { at, ended_at });
         Ok(())
@@ -223,6 +229,7 @@ impl Engine {
             output.seams.pop_front();
             reached = true;
         }
+
         if reached {
             self.seeks = self.seeks.stepped();
             self.heard_at_least = None;
@@ -266,6 +273,7 @@ impl Engine {
                 },
             });
         }
+
         track.looped = looped;
 
         let Some((a, b)) = closed else {

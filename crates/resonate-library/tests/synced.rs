@@ -50,6 +50,7 @@ impl Tree {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable folder");
         }
+
         fs::write(&path, tagged_wav(title, artist, album)).expect("a written song");
         path
     }
@@ -209,6 +210,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -688,6 +690,7 @@ fn the_history_is_read_out_whole_the_songs_held_named_and_the_ones_not_held_by_w
     let library = Library::open_in_memory()?;
 
     scan(&library, &tree.root)?;
+
     for _ in 0..3 {
         library.track_played(
             &MediaLocation::local(&slow_water),
@@ -1044,6 +1047,7 @@ fn two_songs_of_one_album_from_another_device_land_in_the_vault_under_one_album(
         if title == "Marlow" {
             *bytes.last_mut().expect("a sample") = 1;
         }
+
         library.file_song_from_elsewhere(
             &arriving,
             &HeldTags::default(),
@@ -1879,6 +1883,7 @@ fn only_a_song_the_listener_deletes_is_marked_deleted_and_every_forgetting_keeps
 
     library.trash_through(Some(Arc::new(TakenByTheDesktop)));
     scan(&library, &tree.root)?;
+
     for path in [&pruned, &deleted, &organised] {
         heard_for_two_seconds(&library, path)?;
     }
@@ -1974,6 +1979,7 @@ impl Trashes for TrashesOnlyWhatIsNamedAfter {
         {
             return Removal::Kept;
         }
+
         fs::remove_file(file).expect("the desktop takes the file");
         Removal::Removed
     }
@@ -2119,9 +2125,11 @@ impl Tree {
         if let Some(recording) = slow_water.recording {
             frames.push((UNIQUE_FILE_ID, recording));
         }
+
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("a writable folder");
         }
+
         fs::write(
             &path,
             declared_wav_lasting(&frames, distinct, slow_water.seconds),
@@ -2319,6 +2327,7 @@ fn answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind() ->
         .expect("a study");
 
     library.note_study(track, &study)?;
+
     for song in &songs {
         let words = LyricText {
             text: "Sunlight the fireflies".into(),
@@ -2628,6 +2637,7 @@ fn a_print_and_its_recognition_land_on_a_copy_that_is_the_same_file_and_are_weig
             .expect("a study");
 
     elsewhere.note_study(elsewhere_track, &elsewhere_study)?;
+
     for answered in here.answers_to_share(AnswersMark::default(), 10)? {
         for library in [&agreeing, &disagreeing] {
             library.take_shared_answer(&answered.recording, &answered.answer)?;
@@ -2853,6 +2863,7 @@ fn a_release_the_album_held_there_does_not_strictly_match_is_never_written() -> 
             "Tideline",
         );
     }
+
     there_tree.song(
         "Tideline/paper boats.wav",
         "Paper Boats",
@@ -2917,6 +2928,7 @@ fn a_release_shared_by_a_track_held_under_another_name_lands_through_any_other_t
         "Example Band",
         "Tideline",
     );
+
     for tree in [&here_tree, &there_tree] {
         tree.song(
             "Tideline/lantern.wav",

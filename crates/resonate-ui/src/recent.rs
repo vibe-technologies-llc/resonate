@@ -91,6 +91,7 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
             self.bytes = self.bytes.saturating_sub(replaced.bytes);
             leaving.push(replaced.value);
         }
+
         self.evict_until_one_fits(bytes, seen, &mut leaving);
         self.order.insert(now, key.clone());
         self.bytes = self.bytes.saturating_add(bytes);
@@ -262,6 +263,7 @@ mod tests {
         for key in 0..56 {
             assert_eq!(cache.get(&key), None, "row {key} outstayed the bound");
         }
+
         for key in 56..64 {
             assert_eq!(cache.get(&key), Some(&(key * 10)), "row {key} was dropped");
         }
@@ -298,6 +300,7 @@ mod tests {
         for key in 0..64 {
             cache.get(&key);
         }
+
         for key in 0..64 {
             cache.insert(key, key * 100);
         }

@@ -59,6 +59,7 @@ impl Streamed {
             songs.retain(|_, held| !held.let_go());
             songs.insert(row, streamed.clone());
         }
+
         self.named.lock().insert(row, song.recording.clone());
 
         if !self.begin_measuring(row) {
@@ -82,6 +83,7 @@ impl Streamed {
         if measured.contains_key(&row) {
             return false;
         }
+
         measured.insert(row, Measure::Measuring);
         true
     }
@@ -110,6 +112,7 @@ impl Streamed {
             Some(measure) => {
                 measured.insert(row, measure);
             }
+
             None => {
                 measured.remove(&row);
             }
@@ -136,6 +139,7 @@ impl Streamed {
         match resonate_analysis::study(&sources, &location, streamed.span(), self) {
             Ok(study) => Some(Measure::Studied(Arc::new(study))),
             Err(resonate_analysis::Error::Stopped) => None,
+
             Err(error) => {
                 tracing::debug!(%error, %location, "a song streamed at a party could not be studied");
                 Some(Measure::Unmeasurable)
@@ -491,6 +495,7 @@ mod tests {
             if hints.true_peak.is_some() || Instant::now() > deadline {
                 return hints;
             }
+
             thread::sleep(Duration::from_millis(50));
         }
     }

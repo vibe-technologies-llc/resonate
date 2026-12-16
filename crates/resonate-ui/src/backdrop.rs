@@ -202,6 +202,7 @@ impl Backdrop {
             if apart(ground, colour) && glows.iter().all(|glow| apart(*glow, colour)) {
                 glows.push(colour);
             }
+
             if glows.len() == GLOWS {
                 break;
             }
@@ -331,6 +332,7 @@ fn high_pass_grain() -> Vec<f32> {
                 next[row + x] = field[row + x] - blurred;
             }
         }
+
         std::mem::swap(&mut field, &mut next);
     }
 
@@ -487,6 +489,7 @@ mod tests {
                     "{nth} at {seconds} moved too far in a second"
                 );
             }
+
             seconds += 0.5;
         }
     }

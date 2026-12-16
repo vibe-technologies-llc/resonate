@@ -46,6 +46,7 @@ fn shown_as(config: &Config, typed: Option<&str>) -> Option<ServerName> {
 fn named_on_the_network() -> Udn {
     match config::private_data_dir() {
         Ok(folder) => kept_udn(&folder),
+
         Err(error) => {
             tracing::warn!(%error, "no folder keeps the media server's name on the network");
             Udn::minted()
@@ -136,10 +137,12 @@ mod tests {
                 continue;
             };
             let text = String::from_utf8_lossy(&buffer[..read]).into_owned();
+
             if until(&text) {
                 return text;
             }
         }
+
         panic!("nothing was heard in time");
     }
 

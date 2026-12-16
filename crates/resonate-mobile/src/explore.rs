@@ -138,6 +138,7 @@ impl MobilePlayer {
             if songs.is_empty() {
                 continue;
             }
+
             self.served.remember_explore_songs(&songs);
 
             let (from, to) = playlist.kind.accents(&playlist.name);
@@ -191,6 +192,7 @@ impl MobilePlayer {
 
         let direct = match scope {
             ExploreScope::Library => self.library_explore_artists(&index, now)?,
+
             ExploreScope::Saved { search } => {
                 let (index, rows) = searching.saved(&self.catalog, &search.query())?;
                 artists_for_explore(
@@ -198,6 +200,7 @@ impl MobilePlayer {
                         .map(|at| index.rows[at].track.artist.as_str()),
                 )
             }
+
             ExploreScope::Filtered { filter } => searching
                 .admitted_in_order(&self.catalog, &filter)?
                 .map_or_else(Vec::new, |(index, rows)| {
@@ -388,6 +391,7 @@ impl MobilePlayer {
                     play: false,
                 }))
             })?;
+
             if placed {
                 inserted += 1;
             }
@@ -510,6 +514,7 @@ impl MobilePlayer {
         if !profile.recent_artists.is_empty() {
             return Ok(profile.recent_artists);
         }
+
         if !profile.favourite_artists.is_empty() {
             return Ok(profile.favourite_artists);
         }
@@ -573,6 +578,7 @@ fn shuffle_slice<T>(items: &mut [T]) {
         .duration_since(UNIX_EPOCH)
         .map_or(0x9e37_79b9_7f4a_7c15_u64, |since| since.as_nanos() as u64)
         | 1;
+
     for index in (1..items.len()).rev() {
         state ^= state << 13;
         state ^= state >> 7;

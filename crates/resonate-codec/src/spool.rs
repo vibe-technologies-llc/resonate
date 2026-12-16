@@ -158,6 +158,7 @@ impl Spool {
                 let _ = handing.send(rest);
                 Ok(spool)
             }
+
             Err(source) => Err((Refusal::Unwritable(source), rest)),
         }
     }
@@ -206,6 +207,7 @@ impl Spool {
         if grown > self.fed_at_most {
             return Err(io::Error::from(io::ErrorKind::StorageFull));
         }
+
         self.file.write_all_at(bytes, written)?;
 
         let mut filled = self.filled.lock();
@@ -213,6 +215,7 @@ impl Spool {
         if filled.ended.is_some() {
             return Err(io::Error::from(io::ErrorKind::BrokenPipe));
         }
+
         filled.written = grown;
         drop(filled);
         self.grown.notify_all();
@@ -225,6 +228,7 @@ impl Spool {
         if filled.ended.is_none() {
             filled.ended = Some(ending);
         }
+
         drop(filled);
         self.grown.notify_all();
     }
@@ -255,6 +259,7 @@ impl Spool {
 
         match self.file.read_exact_at(&mut head, 0) {
             Ok(()) => head,
+
             Err(source) => {
                 tracing::debug!(%source, "the head of an arriving source could not be read back");
                 Vec::new()
@@ -322,15 +327,19 @@ impl Spool {
                 .min(reading.len());
             match rest.read(&mut reading[..room]) {
                 Ok(0) => break Ending::Whole,
+
                 Ok(read) => {
                     if let Err(source) = self.file.write_all_at(&reading[..read], written) {
                         tracing::warn!(%source, "a spooled source could not be written down");
                         break Ending::Cut;
                     }
+
                     self.filled.lock().written = written + read as u64;
                     self.grown.notify_all();
                 }
+
                 Err(source) if source.kind() == io::ErrorKind::Interrupted => {}
+
                 Err(source) => {
                     tracing::debug!(%source, "a spooled source stopped before its end");
                     break Ending::Cut;
@@ -345,6 +354,7 @@ impl Spool {
     pub(crate) fn ended_whole(self: &Arc<Self>) -> Option<Media> {
         {
             let mut filled = self.filled.lock();
+
             while filled.ended.is_none() {
                 self.grown.wait(&mut filled);
             }
@@ -713,6 +723,7 @@ mod tests {
         let kept = kept_under();
 
         assert!(!kept.is_empty(), "no folder to stage in");
+
         for folder in &kept {
             assert!(owner.is_kept_alone(folder), "{folder:?} is open to others");
             assert!(

@@ -83,6 +83,7 @@ fn before(read: Read, path: &Path) -> io::Result<()> {
             denial.refused.fetch_add(1, Ordering::Relaxed);
             Err(io::Error::from(io::ErrorKind::PermissionDenied))
         }
+
         None => Ok(()),
     }
 }

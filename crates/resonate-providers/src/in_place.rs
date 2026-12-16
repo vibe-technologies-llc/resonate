@@ -373,6 +373,7 @@ pub trait PlaysInPlace: Send + Sync {
         match named {
             Named::Song(id) => Ok(vec![Song::only(id.clone())]),
             Named::Album(id) => Ok(self.album(id)?.songs),
+
             Named::Artist(id) => {
                 let mut songs = Vec::new();
 
@@ -381,6 +382,7 @@ pub trait PlaysInPlace: Send + Sync {
                 }
                 Ok(songs)
             }
+
             Named::Mix(id) => Ok(self.mix(id)?.songs),
         }
     }
@@ -428,7 +430,9 @@ pub fn songs_of_an_artist(
                 op,
             });
         }
+
         songs.extend(album(&held.id)?.songs);
+
         if songs.len() > SONGS_OF_AN_ARTIST_EXPANDED_AT_MOST {
             return Err(Error::TooManySongs {
                 provider: provider.clone(),

@@ -120,6 +120,7 @@ pub(crate) fn playlist(cli: &Cli, config: &Config, wanted: &PlaylistArgs) -> Res
     if let Some(text) = wanted.query.as_deref() {
         return save_query(&library, name, text, wanted);
     }
+
     if !wanted.add.is_empty() {
         return extend(&library, name, &wanted.add);
     }
@@ -140,31 +141,39 @@ pub(crate) fn playlist(cli: &Cli, config: &Config, wanted: &PlaylistArgs) -> Res
         );
         return Ok(());
     }
+
     if wanted.discard {
         library.remove_playlist(found.id)?;
         said!("{}", discarded(&found));
         return Ok(());
     }
+
     if wanted.refresh {
         return followed::refresh(&library, config, &found);
     }
+
     if let Some(upkeep) = wanted.upkeep {
         return followed::set_upkeep(&library, &found, upkeep.meaning());
     }
+
     if wanted.forget_link {
         return followed::forget_link(&library, &found);
     }
+
     if wanted.lossy {
         return lossy::list(&library, &found);
     }
+
     if wanted.replace_lossy {
         return lossy::replace(&library, &found, &wanted.only);
     }
+
     if wanted.pin || wanted.unpin {
         library.pin_playlist(found.id, wanted.pin)?;
         said!("{}", pinning(&found.name, wanted.pin));
         return Ok(());
     }
+
     if let Some(target) = wanted.export.as_deref() {
         let written = library.export_playlist(found.id, target)?;
 
@@ -180,9 +189,11 @@ pub(crate) fn playlist(cli: &Cli, config: &Config, wanted: &PlaylistArgs) -> Res
         );
         return Ok(());
     }
+
     if let Some(target) = wanted.into.as_deref() {
         return copy_into(&library, &found, target, wanted.matching.as_deref());
     }
+
     if let Some(order) = wanted.order {
         let kept = Kept {
             order: order.meaning(),
@@ -201,19 +212,23 @@ pub(crate) fn playlist(cli: &Cli, config: &Config, wanted: &PlaylistArgs) -> Res
         said!("{}", reordered(moved, &found.name));
         return Ok(());
     }
+
     if wanted.by_hand {
         library.keep_playlist_in_order(found.id, None)?;
         said!("{}", words::main::back_in_hand(&found.name));
         return Ok(());
     }
+
     if wanted.tidy {
         said!("{}", tidied(library.prune_playlist(found.id)?, &found.name));
         return Ok(());
     }
+
     if wanted.fold {
         said!("{}", folded(library.fold_doubles(found.id)?, &found.name));
         return Ok(());
     }
+
     if let Some(text) = wanted.matching.as_deref().filter(|_| wanted.drop) {
         let dropped = library.remove_matching(found.id, text)?;
 
@@ -296,6 +311,7 @@ pub(crate) fn save_query(
             library.revise_query(found.id, &found.name, &query)?;
             (found.id, Some(found.name))
         }
+
         None => (library.save_query(name, &query)?, None),
     };
     let held = library.playlist(id)?.map_or(0, |found| found.entries);
@@ -318,6 +334,7 @@ pub(crate) fn save_query(
             .said(),
         }
     );
+
     if let Some(reads) = understood(query.text.as_deref()) {
         said!("{}", words::main::reads_as(reads));
     }
@@ -359,6 +376,7 @@ pub(crate) fn extend(library: &Library, name: &str, paths: &[PathBuf]) -> Result
             if cuts.is_empty() {
                 return Err(Error::SheetNamesNoAudio { path: file });
             }
+
             wanted.extend(cuts.into_iter().map(|(location, span)| Cut {
                 location,
                 span: Some(span),
@@ -399,10 +417,12 @@ pub(crate) fn import(
             followed::follow_profile(library, config, &profile, upkeep)?;
             continue;
         }
+
         if let Some(link) = followed::link_named_by(file) {
             followed::import(library, config, &link, name, upkeep)?;
             continue;
         }
+
         if upkeep == Upkeep::InStep {
             return Err(Error::KeptInStepOnlyWithALink { file: file.clone() });
         }
@@ -767,6 +787,7 @@ mod tests {
             "--lossy",
             "--replace-lossy"
         ]));
+
         for other in [
             &["--pin"][..],
             &["--refresh"],

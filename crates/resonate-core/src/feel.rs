@@ -257,6 +257,7 @@ impl MusicalKey {
         if let Some(after) = FLAT.iter().find_map(|flat| rest.strip_prefix(flat)) {
             return (-1, after);
         }
+
         if let Some(after) = SHARP.iter().find_map(|sharp| rest.strip_prefix(sharp)) {
             return (1, after);
         }
@@ -510,6 +511,7 @@ mod tests {
                     assert_eq!(energy.on_a_scale_of_ten(), level, "{fraction}");
                 }
             }
+
             if let Some(energy) = Energy::from_fraction(read.end) {
                 assert_eq!(energy.on_a_scale_of_ten(), level + 1, "{}", read.end);
             }

@@ -41,6 +41,7 @@ impl ServerClock {
         });
 
         let window = u64::try_from(CLOCK_WINDOW.as_nanos()).unwrap_or(u64::MAX);
+
         while self
             .samples
             .front()

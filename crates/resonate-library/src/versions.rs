@@ -146,6 +146,7 @@ impl TheSong {
     pub fn is_rated_as(&self, wanted: Rating, rating: Rating) -> bool {
         match wanted {
             Rating::Explicit => rating == Rating::Explicit,
+
             Rating::Clean | Rating::Unmarked => {
                 rating == Rating::Clean
                     || (rating == Rating::Unmarked && self.rating == Rating::Explicit)
@@ -170,6 +171,7 @@ impl TheSong {
             (Some(held), Some(served)) => {
                 served.contains(held.as_str()) || held.contains(served.as_str())
             }
+
             (None, _) => true,
             (Some(_), None) => false,
         };

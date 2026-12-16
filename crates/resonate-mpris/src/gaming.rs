@@ -28,12 +28,14 @@ pub fn watch_game_mode() -> Result<()> {
                             tracing::debug!(%error, "GameMode stopped being followed");
                         }
                     }
+
                     Err(source) => {
                         let error = Error::bus(BusOp::Connect, source);
 
                         tracing::debug!(%error, "GameMode is not reachable");
                     }
                 }
+
                 resonate_core::gaming::report(false);
                 thread::sleep(RECONNECTED_AFTER);
             }
@@ -134,6 +136,7 @@ mod tests {
             if resonate_core::gaming::is_active() == active {
                 return true;
             }
+
             thread::sleep(Duration::from_millis(10));
         }
         false
@@ -155,6 +158,7 @@ mod tests {
 
             assert_eq!(active_on(&client).expect("the status reads"), active);
         }
+
         server.close().expect("the service stops");
 
         assert!(!active_on(&client).expect("a stopped daemon is inactive"));

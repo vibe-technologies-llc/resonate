@@ -14,6 +14,7 @@ impl RootView {
             match each {
                 Streamed::Began { at, zone } => self.play_what_arrives(at, zone, cx),
                 Streamed::Kept { from, at } => Self::follow_where_it_was_kept(from, at, cx),
+
                 Streamed::Stopped {
                     from,
                     title,
@@ -77,6 +78,7 @@ impl RootView {
             if stopped.is_empty() {
                 continue;
             }
+
             queued = true;
 
             let removed = zone

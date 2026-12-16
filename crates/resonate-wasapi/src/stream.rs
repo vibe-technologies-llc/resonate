@@ -134,6 +134,7 @@ fn start(target: &Target, request: &StreamRequest, feeding: Feeding) -> SinkResu
             let node = sink_id_of(&node_of(Way::Shared, &endpoint));
             (device, Way::Shared, node)
         }
+
         Target::Node(id, node) => {
             let (way, endpoint) = endpoint_of(node).ok_or(Error::NoSink)?;
             let device = device_for(endpoint).map_err(refused(Some(*id), Operation::Open))?;
@@ -154,6 +155,7 @@ fn start(target: &Target, request: &StreamRequest, feeding: Feeding) -> SinkResu
 
     let period = match way {
         Way::Shared => buffer_hns(request),
+
         Way::Exclusive => {
             let (default_period, _) = client.get_device_period().map_err(&at_open)?;
             let desired = match request.latency {
@@ -210,6 +212,7 @@ fn start(target: &Target, request: &StreamRequest, feeding: Feeding) -> SinkResu
 fn buffer_hns(request: &StreamRequest) -> i64 {
     match request.latency {
         LatencyRequest::Auto => 0,
+
         LatencyRequest::Duration(wanted) => {
             i64::try_from(wanted.as_nanos() / HNS_A_NANOSECOND_DIVISOR).unwrap_or(0)
         }

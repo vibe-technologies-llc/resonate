@@ -105,6 +105,7 @@ pub(crate) fn passed_below(edge: usize, hertz: f64, rate: SampleRate) -> f64 {
     if edge == 0 {
         return 0.0;
     }
+
     if edge >= BANDS {
         return 1.0;
     }
@@ -141,6 +142,7 @@ impl Cascades {
             let a2 = &coefficients.a2[section];
             let first = &mut self.first[section];
             let second = &mut self.second[section];
+
             for edge in 0..EDGES {
                 let input = heard[edge];
                 let output = b0[edge] * input + first[edge];
@@ -177,6 +179,7 @@ impl<const WIDTH: usize> Tiles<WIDTH> {
 
         while tile >= self.loudest.len() {
             self.loudest.push([0.0; WIDTH]);
+
             if self.loudest.len() > TILES_AT_MOST {
                 self.loudest = self
                     .loudest
@@ -227,6 +230,7 @@ impl Ranged {
     fn merge_into(self, tiles: &mut Tiles<NODES>) {
         for (nth, more) in self.loudest.iter().enumerate() {
             let held = tiles.holding((self.first + nth) * self.frames);
+
             for (held, more) in held.iter_mut().zip(more) {
                 *held = held.max(*more);
             }
@@ -330,6 +334,7 @@ impl Reading {
                 column[back] = *lane;
             }
         }
+
         reading.levels[BANDS][..HISTORY].copy_from_slice(&history.heard);
         reading
     }
@@ -340,6 +345,7 @@ impl Reading {
                 column[HISTORY + frame] = *lane;
             }
         }
+
         self.levels[BANDS][HISTORY..HISTORY + heard.len()].copy_from_slice(heard);
     }
 
@@ -357,6 +363,7 @@ impl Reading {
             let levels = &column[HISTORY..HISTORY + frames];
 
             let reads = oldest.iter().zip(older).zip(newer).zip(levels);
+
             for (slot, (((oldest, older), newer), level)) in midway[..frames].iter_mut().zip(reads)
             {
                 *slot = (9.0 * (older + newer) - oldest - level) / 16.0;
@@ -478,6 +485,7 @@ impl Passing {
             self.forward_into(forward, segment, at..end);
             at = end;
         }
+
         while at < frames.end {
             let kept = keeping.spare.pop().or_else(|| {
                 (keeping.buffers < self.buffers_at_most).then(|| {
@@ -510,6 +518,7 @@ impl Passing {
                 forward.step(&self.coefficients, &mut lanes);
                 lanes
             })),
+
             None => {
                 for sample in heard {
                     let mut lanes = [*sample; EDGES];
@@ -554,6 +563,7 @@ impl Passing {
                 kept.truncate(end - segment.start);
                 (kept, true)
             }
+
             None => (self.passed_again(segment, end), false),
         };
         Piece {
@@ -697,8 +707,10 @@ impl Passing {
                 if later.from == last_from {
                     history = Some(primed.after(&later.planes, self.heard_beside(&later)));
                 }
+
                 to_read = Some((later, primed));
             }
+
             waiting = Some(current);
         }
 
@@ -818,8 +830,10 @@ impl Bank {
             if self.passing.heard.len() <= self.margin {
                 return;
             }
+
             self.begin();
         }
+
         self.pass_and_settle();
     }
 
@@ -832,6 +846,7 @@ impl Bank {
 
             self.forward.step(&self.passing.coefficients, &mut lanes);
         }
+
         self.begun = true;
     }
 
@@ -890,6 +905,7 @@ impl Bank {
         self.segments.append(&mut fresh);
         self.keeping.spare.append(&mut spent);
         self.forwarded = frames.end;
+
         if let Some(job) = jobs.last() {
             self.let_go_before(job.to);
         }
@@ -942,6 +958,7 @@ impl Bank {
 
         self.passing.heard.extend(mirrored);
         self.forward_to(total + after);
+
         if held > 0 {
             jobs.push(Settling {
                 from: tail_from,
@@ -949,6 +966,7 @@ impl Bank {
                 ahead: total + after,
             });
         }
+
         self.passing.settle(
             &mut self.segments,
             &jobs,
@@ -1007,6 +1025,7 @@ fn read_settled(
 ) {
     let frames = settled.len();
     let mut at = 0;
+
     while at < frames {
         let frame = base + at;
         let run = tiles
@@ -1046,6 +1065,7 @@ impl Metered {
 
     fn note(&mut self, interleaved: &[f32]) {
         let mut left = interleaved;
+
         while left.len() >= self.width {
             if self.metered.is_empty() {
                 self.metered_from = self.noted;
@@ -1058,6 +1078,7 @@ impl Metered {
             self.metered.extend_from_slice(these);
             self.noted += taken;
             left = rest;
+
             if self.noted.is_multiple_of(self.tile_frames) {
                 self.read_what_was_metered();
             }
@@ -1114,6 +1135,7 @@ impl Splitting {
     pub(crate) fn note(&mut self, interleaved: &[f32]) {
         self.coinciding.note(interleaved);
         self.metered.note(interleaved);
+
         for bank in &mut self.banks {
             bank.note(interleaved);
         }
@@ -1144,6 +1166,7 @@ impl Splitting {
             } else {
                 for (held, more) in tiles.iter_mut().zip(&finished.loudest) {
                     let held: &mut Heights = held;
+
                     for (held, more) in held.iter_mut().zip(more) {
                         *held = held.max(*more);
                     }

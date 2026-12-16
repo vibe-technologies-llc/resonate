@@ -119,9 +119,11 @@ impl Files {
         tag.text(b"TRCK", &format!("{}/{}", kept.number, kept.of));
         tag.text(b"TDRC", &kept.year.to_string());
         tag.text(b"TCON", &kept.genre);
+
         if let Some(lyrics) = &kept.lyrics {
             tag.lyrics(&self.sung_in, lyrics);
         }
+
         tag.picture(&kept.cover);
 
         let mut id3 = tag.written();
@@ -194,6 +196,7 @@ impl Read for Synthesised {
         if wanted == 0 {
             return Ok(0);
         }
+
         if self.at < header {
             let from = self.at as usize;
             let taken = wanted.min(self.header.len() - from);

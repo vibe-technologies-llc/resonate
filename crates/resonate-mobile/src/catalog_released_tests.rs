@@ -148,9 +148,11 @@ fn a_catalog_stamped_at_any_released_step_opens_and_is_carried_to_the_last() {
         )
         .expect("the fold");
         refolding_on(&laid).expect("the refold");
+
         for step in &MIGRATIONS[..stamped] {
             laid.execute_batch(step).expect("a released step");
         }
+
         laid.pragma_update(
             None,
             "user_version",
@@ -194,9 +196,11 @@ fn a_catalog_of_before_larger_covers_owes_its_fetched_covers_one_ask_and_keeps_t
         |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
     )
     .expect("the fold");
+
     for step in &MIGRATIONS[..before] {
         laid.execute_batch(step).expect("an earlier step");
     }
+
     laid.execute_batch(
         "INSERT INTO pictures (id, crc, bytes) VALUES (1, 0, x'89504e47');
          INSERT INTO album_art (album_key, release, origin, picture)
@@ -415,9 +419,11 @@ fn keys_received_and_deleted_under_the_earlier_fold_are_refolded_and_one_song_ke
         |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
     )
     .expect("the fold");
+
     for step in &MIGRATIONS[..before] {
         laid.execute_batch(step).expect("an earlier step");
     }
+
     laid.execute_batch(
         "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec, favourite, size, modified)
          VALUES (7, 'content://tree/a.flac', 'a.flac', 'Harbour City', 'Rum N'' Raisin', 'Hunger for Reasons', 406000, 44100, 'FLAC', 0, 1000, NULL),

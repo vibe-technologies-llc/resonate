@@ -28,6 +28,7 @@ pub fn pressing_of(releases: Vec<Release>) -> Option<Release> {
 
     for release in &releases {
         let tracks = release.track_count();
+
         if tracks > 0 {
             *counted.entry(tracks).or_default() += 1;
         }
@@ -86,6 +87,7 @@ pub(crate) fn land(
             )
             .map_err(|source| Error::store(StoreOp::Prepare, source))?;
         let billed = pressing.credited_as();
+
         for medium in &pressing.media {
             for track in &medium.tracks {
                 let Some(recording) = &track.recording else {
@@ -113,6 +115,7 @@ pub(crate) fn land(
             }
         }
     }
+
     tx.execute(
         "INSERT INTO discography_songs_read (release_group, read, refusals) VALUES (?1, ?2, 0)
          ON CONFLICT(release_group) DO UPDATE SET read = excluded.read, refusals = 0",

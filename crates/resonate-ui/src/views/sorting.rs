@@ -183,6 +183,7 @@ fn order_typed<O: Ordering>(
         if this.orders(cx).ordering_typed.ran_out_by(now) {
             this.change_the_orders(cx, |orders| orders.ordering_typed.cleared());
         }
+
         this.change_the_orders(cx, |orders| orders.ordering_typed.took(letter, now));
 
         let named: Vec<&str> = O::EVERY.iter().map(|order| order.named()).collect();
@@ -439,6 +440,7 @@ impl RootView {
         if panel.is_focused(window) {
             return;
         }
+
         if let Some(control) = self.controls.handle(&onto.to_string()) {
             window.focus(&control, cx);
         }
@@ -475,17 +477,22 @@ impl Ordering for PlaylistOrder {
             (Self::PlaysThisMonth, Direction::Descending) => {
                 words::sorting::playlist_most_played_first()
             }
+
             (Self::PlaysThisMonth, Direction::Ascending) => {
                 words::sorting::playlist_least_played_first()
             }
+
             (Self::Name, Direction::Ascending) => words::sorting::playlist_a_to_z(),
             (Self::Name, Direction::Descending) => words::sorting::playlist_z_to_a(),
+
             (Self::Created | Self::Modified, Direction::Descending) => {
                 words::sorting::playlist_newest_first()
             }
+
             (Self::Created | Self::Modified, Direction::Ascending) => {
                 words::sorting::playlist_oldest_first()
             }
+
             (Self::Played, Direction::Descending) => words::sorting::playlist_most_recent_first(),
             (Self::Played, Direction::Ascending) => words::sorting::playlist_longest_ago_first(),
             (Self::Plays, Direction::Descending) => words::sorting::playlist_most_played_first(),
@@ -521,12 +528,15 @@ impl Ordering for RowOrder {
         match (self, reading) {
             (Self::Album, Direction::Ascending) => words::sorting::row_first_album_first(),
             (Self::Album, Direction::Descending) => words::sorting::row_last_album_first(),
+
             (Self::Artist | Self::Title | Self::File, Direction::Ascending) => {
                 words::sorting::row_a_to_z()
             }
+
             (Self::Artist | Self::Title | Self::File, Direction::Descending) => {
                 words::sorting::row_z_to_a()
             }
+
             (Self::Length, Direction::Ascending) => words::sorting::row_shortest_first(),
             (Self::Length, Direction::Descending) => words::sorting::row_longest_first(),
         }
@@ -577,29 +587,38 @@ impl Ordering for SortOrder {
             (Self::Relevance | Self::Later(_), Direction::Ascending) => {
                 words::sorting::song_best_first()
             }
+
             (Self::Relevance | Self::Later(_), Direction::Descending) => {
                 words::sorting::song_worst_first()
             }
+
             (Self::InTune, Direction::Ascending) => words::sorting::song_nearest_first(),
             (Self::InTune, Direction::Descending) => words::sorting::song_farthest_first(),
+
             (Self::PlaysThisMonth, Direction::Descending) => {
                 words::sorting::song_most_played_first()
             }
+
             (Self::PlaysThisMonth, Direction::Ascending) => {
                 words::sorting::song_least_played_first()
             }
+
             (Self::AlbumThenTrack, Direction::Ascending) => {
                 words::sorting::song_first_album_first()
             }
+
             (Self::AlbumThenTrack, Direction::Descending) => {
                 words::sorting::song_last_album_first()
             }
+
             (Self::Title | Self::Artist | Self::Album, Direction::Ascending) => {
                 words::sorting::song_a_to_z()
             }
+
             (Self::Title | Self::Artist | Self::Album, Direction::Descending) => {
                 words::sorting::song_z_to_a()
             }
+
             (Self::DateAdded, Direction::Descending) => words::sorting::song_newest_first(),
             (Self::DateAdded, Direction::Ascending) => words::sorting::song_oldest_first(),
             (Self::Duration, Direction::Ascending) => words::sorting::song_shortest_first(),
@@ -610,9 +629,11 @@ impl Ordering for SortOrder {
             (Self::Plays, Direction::Ascending) => words::sorting::song_least_played_first(),
             (Self::Played, Direction::Descending) => words::sorting::song_most_recent_first(),
             (Self::Played, Direction::Ascending) => words::sorting::song_longest_ago_first(),
+
             (Self::Favourited, Direction::Descending) => {
                 words::sorting::song_just_favourited_first()
             }
+
             (Self::Favourited, Direction::Ascending) => {
                 words::sorting::song_favourited_longest_ago_first()
             }
@@ -659,9 +680,11 @@ impl Ordering for AlbumOrder {
             (Self::Tracks, Direction::Ascending) => words::sorting::album_shortest_first(),
             (Self::Added, Direction::Descending) => words::sorting::album_newest_first(),
             (Self::Added, Direction::Ascending) => words::sorting::album_oldest_first(),
+
             (Self::Favourited, Direction::Descending) => {
                 words::sorting::album_just_favourited_first()
             }
+
             (Self::Favourited, Direction::Ascending) => {
                 words::sorting::album_favourited_longest_ago_first()
             }
@@ -698,15 +721,19 @@ impl Ordering for ArtistOrder {
             (Self::Relevance, Direction::Descending) => words::sorting::artist_worst_first(),
             (Self::Name, Direction::Ascending) => words::sorting::artist_a_to_z(),
             (Self::Name, Direction::Descending) => words::sorting::artist_z_to_a(),
+
             (Self::Albums | Self::Tracks, Direction::Descending) => {
                 words::sorting::artist_most_first()
             }
+
             (Self::Albums | Self::Tracks, Direction::Ascending) => {
                 words::sorting::artist_fewest_first()
             }
+
             (Self::Favourited, Direction::Descending) => {
                 words::sorting::artist_just_favourited_first()
             }
+
             (Self::Favourited, Direction::Ascending) => {
                 words::sorting::artist_favourited_longest_ago_first()
             }

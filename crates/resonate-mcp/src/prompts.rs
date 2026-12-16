@@ -68,14 +68,17 @@ impl Prompt {
                 "Choose tracks from the library that fit a brief and keep \
                                      them as a playlist."
             }
+
             Self::ReviewMyListening => {
                 "Read what was listened to over a window and find what \
                                         the library holds that is not being played."
             }
+
             Self::CompleteMyAlbums => {
                 "Weigh the tracks held albums are short of and want the \
                                        ones agreed to."
             }
+
             Self::AboutThisTrack => {
                 "Talk about what the running player is playing and what else \
                                      of it the library holds."
@@ -182,6 +185,7 @@ impl Prompt {
                     Resource::Playlists,
                 )
             }
+
             Self::ReviewMyListening => {
                 let asked: Windowed = self.taken(arguments)?;
                 let window = asked.window.map_or(Window::Month, WindowArg::window);
@@ -197,6 +201,7 @@ impl Prompt {
                     Resource::Statistics(window),
                 )
             }
+
             Self::CompleteMyAlbums => {
                 let _: Nothing = self.taken(arguments)?;
                 (
@@ -210,6 +215,7 @@ impl Prompt {
                     Resource::Missing,
                 )
             }
+
             Self::AboutThisTrack => {
                 let _: Nothing = self.taken(arguments)?;
                 (

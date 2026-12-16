@@ -420,6 +420,7 @@ mod tests {
         now: SystemTime,
     ) {
         let began = seconds_since_the_epoch(now.checked_sub(heard_ago).expect("a moment"));
+
         for number in 0..songs {
             let held = catalog
                 .upsert(Track {
@@ -442,6 +443,7 @@ mod tests {
                     params![held.id as i64, genre],
                 )
                 .expect("a genre");
+
             for _ in 0..listens {
                 connection
                     .execute(
@@ -461,6 +463,7 @@ mod tests {
         shelve(&catalog, "A Neighbour", "Krautrock", 7, 0, A_WEEK, now);
         shelve(&catalog, "Long Gone", "Polka", 12, 5, LONG_AGO, now);
         shelve(&catalog, "Faded Out", "Fado", 5, 6, LONG_AGO, now);
+
         for quiet in ["Quiet One", "Quiet Two", "Quiet Three"] {
             shelve(&catalog, quiet, "Ambient", 6, 0, A_WEEK, now);
         }
@@ -516,6 +519,7 @@ mod tests {
         let offered = offer(&searching, &catalog, &Calendar::utc(), now).expect("lists");
 
         assert!(!offered.is_empty());
+
         for held in offered.iter() {
             let opened = searching
                 .saved_page(&catalog, &held.candidate.query, 0, 500)
@@ -651,6 +655,7 @@ mod tests {
         assert!(offered_in(&offered, SuggestionShelf::Artists).contains(&"Played Lately"));
         assert_eq!(songs_of(&offered, "Short and sharp"), 12);
         assert!(offered_in(&offered, SuggestionShelf::Sound).contains(&"Short and sharp"));
+
         for held in offered.iter() {
             let opened = searching
                 .saved_page(&catalog, &held.candidate.query, 0, 500)
@@ -714,6 +719,7 @@ mod tests {
 
         felt(&catalog, "Played Lately", 124.0, "Am", 0.85);
         felt(&catalog, "Long Gone", 90.0, "F#", 0.9);
+
         for quiet in ["Quiet One", "Quiet Two"] {
             felt(&catalog, quiet, 62.0, "C", 0.2);
         }

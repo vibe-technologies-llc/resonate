@@ -32,6 +32,7 @@ impl LibraryModel {
         if let Some(felt) = self.feeling.felt.get(&track) {
             return *felt;
         }
+
         if self.feeling.asking == Some(track) {
             return None;
         }
@@ -53,6 +54,7 @@ impl LibraryModel {
                 if this.feeling.asking == Some(track) {
                     this.feeling.asking = None;
                 }
+
                 cx.notify();
             });
         });

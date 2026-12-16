@@ -69,6 +69,7 @@ fn front_among(
             );
             fetch(under_the_cap)
         }
+
         answered => answered,
     }
 }
@@ -82,6 +83,7 @@ fn too_large_passed_over(fetched: Result<Option<CoverArt>>) -> Result<Option<Cov
             );
             Ok(None)
         }
+
         fetched => fetched,
     }
 }

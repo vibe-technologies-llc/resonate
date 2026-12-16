@@ -65,6 +65,7 @@ impl Offering {
 
     fn opened_to(&mut self, told: Sender<Followed>) {
         let waiting = mem::replace(self, Self::Told(told.clone()));
+
         if let Self::Waiting(links) = waiting {
             for link in links {
                 tell_of(link, &told);
@@ -99,8 +100,10 @@ fn tell_of(link: String, told: &Sender<Followed>) {
                 own_server,
             })
         }
+
         _ => Followed::PartyOffered(link),
     };
+
     if told.send(followed).is_err() {
         tracing::warn!("a link came while no window was left to ask about it");
     }
@@ -260,12 +263,15 @@ pub(crate) fn accept(text: &str) -> bool {
                 if let Err(error) = join(&invitation.code, invitation.server.clone(), zone) {
                     tracing::warn!(%error, "a party could not be joined");
                 }
+
                 return;
             }
+
             if Instant::now() >= deadline {
                 tracing::warn!("a party's link came while no window was open to join it from");
                 return;
             }
+
             thread::sleep(LOOK_AT_THE_PARTY_EVERY);
         }
     });
@@ -277,6 +283,7 @@ pub(crate) fn named(name: &str) {
     if let Some(seats) = SEATS.lock().as_mut() {
         name.clone_into(&mut seats.name);
     }
+
     if let Some(room) = ROOM.lock().as_ref() {
         room.going.party().named(name.to_owned());
     }

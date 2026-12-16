@@ -115,6 +115,7 @@ impl Drop for Announcer {
         self.stop.store(true, Ordering::Release);
 
         let _ = self.waker.wake();
+
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {
@@ -129,6 +130,7 @@ fn bound(heard_on: SocketAddr) -> io::Result<UdpSocket> {
             tracing::warn!(%error, port = heard_on.port(), "the SSDP port is held without sharing, so only announcements find the media server");
             bound_at(SocketAddr::new(heard_on.ip(), 0))
         }
+
         bound => bound,
     }
 }
@@ -161,11 +163,13 @@ fn join_the_group(socket: &UdpSocket, group: IpAddr) {
     for interface in interfaces() {
         match socket.join_multicast_v4(&group, &interface) {
             Ok(()) => joined = true,
+
             Err(error) => {
                 tracing::debug!(%error, %interface, "the SSDP group could not be joined there");
             }
         }
     }
+
     if !joined && let Err(error) = socket.join_multicast_v4(&group, &Ipv4Addr::UNSPECIFIED) {
         tracing::warn!(%error, "the SSDP group could not be joined, so no search is heard");
     }
@@ -221,6 +225,7 @@ impl Answering {
         {
             return false;
         }
+
         self.sent += answers;
         self.sent_to.insert(sender, sender_was_sent + answers);
         true
@@ -267,26 +272,33 @@ fn read_until_drained(
                 *failing = false;
                 arrived
             }
+
             Err(error) => match heard_after(&error) {
                 Heard::Drained => return Reading::Drained,
                 Heard::PassedOver => continue,
+
                 Heard::Failed => {
                     if !*failing {
                         tracing::warn!(%error, "the media server could not hear a search, so it tries again");
                     }
+
                     *failing = true;
                     thread::sleep(HEARING_RETRIED_AFTER);
+
                     if stop.load(Ordering::Acquire) {
                         return Reading::Stopped;
                     }
+
                     continue;
                 }
+
                 Heard::SocketGone => {
                     tracing::warn!(%error, "the media server stopped hearing searches");
                     return Reading::SocketGone;
                 }
             },
         };
+
         if let Some(datagram) = buffer.get(..read) {
             heard(datagram, sender);
         }
@@ -320,15 +332,18 @@ fn announce(
         match poll.poll(&mut events, Some(wait)) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+
             Err(error) => {
                 if !failing {
                     tracing::warn!(%error, "the media server could not wait for a search, so it tries again");
                 }
+
                 failing = true;
                 thread::sleep(HEARING_RETRIED_AFTER);
                 continue;
             }
         }
+
         if stop.load(Ordering::Acquire) {
             break;
         }
@@ -346,6 +361,7 @@ fn announce(
             Reading::Stopped | Reading::SocketGone => break,
         }
     }
+
     tell(sending, announcing, Nts::ByeBye);
 }
 
@@ -372,6 +388,7 @@ fn answer(
     let Ok(host) = host_toward(announcing.serving_on, sender) else {
         return;
     };
+
     for (st, usn) in answers {
         let answer = format!(
             "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age={}\r\nEXT:\r\nLOCATION: \
@@ -380,6 +397,7 @@ fn answer(
             ALIVE_FOR.as_secs(),
             announcing.port,
         );
+
         if let Err(error) = sending.send_to(answer.as_bytes(), sender) {
             tracing::debug!(%error, %sender, "a search could not be answered");
         }
@@ -404,6 +422,7 @@ fn tell(socket: &UdpSocket, announcing: &Announcing, nts: Nts) {
             .map(|host| vec![(None, host)])
             .unwrap_or_default()
     };
+
     for (interface, host) in hosts {
         if let Some(interface) = interface
             && let Err(error) = SockRef::from(socket).set_multicast_if_v4(&interface)
@@ -411,6 +430,7 @@ fn tell(socket: &UdpSocket, announcing: &Announcing, nts: Nts) {
             tracing::debug!(%error, %interface, "the media server could not be announced there");
             continue;
         }
+
         for (nt, usn) in notified(&announcing.udn) {
             let told_as = match nts {
                 Nts::Alive => format!(
@@ -425,6 +445,7 @@ fn tell(socket: &UdpSocket, announcing: &Announcing, nts: Nts) {
                      {usn}\r\n\r\n"
                 ),
             };
+
             for _ in 0..TOLD_TIMES {
                 if let Err(error) = socket.send_to(told_as.as_bytes(), told) {
                     tracing::debug!(%error, %told, "the media server could not be announced");
@@ -455,6 +476,7 @@ pub(crate) fn searched_for(asked: &[u8]) -> Option<String> {
         Ok(httparse::Status::Complete(_)) => {}
         Ok(httparse::Status::Partial) | Err(_) => return None,
     }
+
     if request.method != Some("M-SEARCH") || request.path != Some("*") {
         return None;
     }

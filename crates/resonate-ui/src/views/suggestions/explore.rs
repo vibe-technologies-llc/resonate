@@ -133,6 +133,7 @@ impl ExplorePane {
 
     pub(super) fn toggle_mix_mode(&mut self) {
         self.mix_mode = !self.mix_mode;
+
         if !self.mix_mode {
             self.mix_task = None;
         }
@@ -162,6 +163,7 @@ impl SuggestionsPane {
         if self.explore.blueprints_key == Some((day, revision)) {
             return;
         }
+
         self.explore.blueprints_key = Some((day, revision));
 
         let library = Arc::clone(&self.catalog);
@@ -171,6 +173,7 @@ impl SuggestionsPane {
                 .background_executor()
                 .spawn(async move { library.explore_blueprints() })
                 .await;
+
             if let Ok(blueprints) = read {
                 let _ = this.update(cx, |this, cx| {
                     this.explore.blueprints = blueprints.into();
@@ -207,9 +210,11 @@ impl SuggestionsPane {
         let sources = request.sources.clone();
 
         self.explore.playlists_asked = Some(request);
+
         if refresh || !matches!(self.explore.playlists_page, PlaylistsPage::Ready(_)) {
             self.explore.playlists_page = PlaylistsPage::Loading;
         }
+
         self.explore.playlists_task = Some(cx.spawn(async move |this, cx| {
             let page = cx
                 .background_executor()
@@ -218,6 +223,7 @@ impl SuggestionsPane {
             let _ = this.update(cx, |this, cx| {
                 this.explore.playlists_page = match page {
                     Ok(found) => PlaylistsPage::Ready(Arc::new(found)),
+
                     Err(error) => {
                         tracing::warn!(%error, "the explore playlists could not be read");
                         PlaylistsPage::Failed
@@ -253,9 +259,11 @@ impl SuggestionsPane {
         let sources = request.sources.clone();
 
         self.explore.mix_asked = Some(request);
+
         if refresh || !matches!(self.explore.mix_page, MixPage::Ready(_)) {
             self.explore.mix_page = MixPage::Loading;
         }
+
         self.explore.mix_task = Some(cx.spawn(async move |this, cx| {
             let page = cx
                 .background_executor()
@@ -264,6 +272,7 @@ impl SuggestionsPane {
             let _ = this.update(cx, |this, cx| {
                 this.explore.mix_page = match page {
                     Ok(found) => MixPage::Ready(Arc::new(found)),
+
                     Err(error) => {
                         tracing::warn!(%error, "mix explore suggestions could not be read");
                         MixPage::Failed
@@ -362,6 +371,7 @@ impl RootView {
                     .cloned()
                     .collect()
             }
+
             _ => Vec::new(),
         };
         (page, offers)
@@ -391,12 +401,15 @@ impl RootView {
                 false,
                 false,
             ),
+
             MixPage::Ready(found) if count == 0 && found.failed > 0 => {
                 (words::suggestions::explore_failed().to_owned(), true, false)
             }
+
             MixPage::Ready(_) if count == 0 => {
                 (words::suggestions::explore_empty().to_owned(), false, true)
             }
+
             MixPage::Ready(_) => (words::suggestions::explore_mix_active(count), false, true),
         };
         let mut bar = div()
@@ -627,6 +640,7 @@ impl RootView {
             PlaylistsPage::Offline => {
                 shelf = shelf.child(kit::figure(words::suggestions::explore_offline()));
             }
+
             PlaylistsPage::Loading => {
                 if !blueprints.is_empty() {
                     let cards: Vec<AnyElement> = blueprints
@@ -650,11 +664,13 @@ impl RootView {
                     shelf = shelf.child(kit::figure(words::suggestions::explore_loading()));
                 }
             }
+
             PlaylistsPage::Failed => {
                 shelf = shelf
                     .child(kit::figure(words::suggestions::explore_failed()))
                     .child(self.explore_retry(cx));
             }
+
             PlaylistsPage::Ready(found) => {
                 if found.services == 0 {
                     shelf = shelf.child(kit::figure(words::suggestions::explore_no_services()));
@@ -1230,6 +1246,7 @@ impl RootView {
                     );
                     return;
                 }
+
                 this.server
                     .update(cx, |server, _| server.remember_explored(&fresh));
 
@@ -1264,6 +1281,7 @@ impl RootView {
                     });
                     inserted += 1;
                 }
+
                 if inserted > 0 {
                     this.report(
                         Notice::Done(words::queue::mixed_in_suggestions(inserted)),

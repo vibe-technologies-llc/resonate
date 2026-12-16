@@ -13,9 +13,11 @@ impl Engine {
         self.track = None;
         self.boundaries.clear();
         self.past_the_boundary = None;
+
         if self.opening.take().is_some() {
             self.answer_the_deferred(Ok(()));
         }
+
         self.heard_at_least = None;
         self.rebind_owed = false;
 
@@ -56,6 +58,7 @@ impl Engine {
             self.fail(error);
             return;
         }
+
         self.transport = TransportState::Stopped;
         self.emit(Event::Failed {
             track: item.id,
@@ -70,9 +73,11 @@ impl Engine {
         if outcome.is_ok() && self.opening.is_some() {
             return;
         }
+
         if outcome.is_err() && self.track.is_none() && self.transport == TransportState::Loading {
             self.transport = TransportState::Stopped;
         }
+
         self.answer_the_deferred(outcome);
     }
 

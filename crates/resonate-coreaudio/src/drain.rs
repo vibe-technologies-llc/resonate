@@ -42,6 +42,7 @@ impl Drain {
         if now < ready_at {
             return false;
         }
+
         self.requested = false;
         self.ready_at = None;
         true

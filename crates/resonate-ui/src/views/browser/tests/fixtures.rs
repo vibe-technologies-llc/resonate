@@ -188,6 +188,7 @@ impl Reference for MusicBrainz {
 
     fn find_songs(&self, asked: &SongsAsked) -> Result<Vec<RecordingMatch>> {
         self.searched.lock().push(asked.words.clone());
+
         if self.refusing.load(Ordering::Relaxed) {
             return Err(resonate_library::Error::Refused {
                 op: LookupOp::FindRecording,
@@ -218,6 +219,7 @@ impl Reference for MusicBrainz {
 
     fn find_albums(&self, words: &str) -> Result<Vec<AlbumMatch>> {
         self.albums_searched.lock().push(words.to_owned());
+
         if self.refusing_albums.load(Ordering::Relaxed) {
             return Err(resonate_library::Error::Refused {
                 op: LookupOp::FindReleaseGroup,
@@ -245,6 +247,7 @@ impl Reference for MusicBrainz {
 
     fn find_artist(&self, name: &str) -> Result<Vec<ArtistMatch>> {
         self.artists_searched.lock().push(name.to_owned());
+
         if self.refusing_artists.load(Ordering::Relaxed) {
             return Err(resonate_library::Error::Refused {
                 op: LookupOp::FindArtist,
@@ -536,6 +539,7 @@ impl io::Read for Dripping {
             while !self.from.released.load(Ordering::SeqCst) {
                 thread::sleep(Streams::LOOKED_AGAIN_AFTER);
             }
+
             if self.from.then == Then::Fails {
                 self.from.ended.store(true, Ordering::SeqCst);
                 return Err(io::ErrorKind::ConnectionReset.into());
@@ -549,6 +553,7 @@ impl io::Read for Dripping {
 
         into[..taking].copy_from_slice(&self.from.bytes[self.at..self.at + taking]);
         self.at += taking;
+
         if taking == 0 {
             self.from.ended.store(true, Ordering::SeqCst);
         }

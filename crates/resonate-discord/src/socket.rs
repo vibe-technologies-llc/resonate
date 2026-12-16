@@ -52,6 +52,7 @@ pub(crate) fn candidates(runtime: Option<&Path>, temporary: Option<&Path>) -> Ve
     for folder in folders {
         for sandbox in SANDBOXES {
             let within = folder.join(sandbox);
+
             for number in 0..SOCKETS_PER_FOLDER {
                 paths.push(within.join(format!("{SOCKET_STEM}{number}")));
             }
@@ -106,10 +107,12 @@ impl Socket {
         let mut chunk = [0; READ_AT_ONCE];
         match self.0.read(&mut chunk) {
             Ok(0) => Err(gone()),
+
             Ok(read) => {
                 into.extend_from_slice(&chunk[..read]);
                 Ok(())
             }
+
             Err(error)
                 if matches!(
                     error.kind(),
@@ -120,6 +123,7 @@ impl Socket {
             {
                 Ok(())
             }
+
             Err(source) => Err(Error::Socket {
                 op: IpcOp::Read,
                 source,
@@ -146,11 +150,14 @@ impl Session {
                     tracing::debug!(path = %path.display(), "reached Discord");
                     return Ok((session, path));
                 }
+
                 Err(error) if error.names_no_application() => return Err(error),
                 Err(Error::Socket { .. }) => {}
+
                 Err(Error::NotOurs { path }) => {
                     tracing::warn!(path = %path.display(), "a Discord socket another user owns was passed over");
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, path = %path.display(), "a Discord socket would not take this client; trying the next");
                     answered.get_or_insert(error);
@@ -177,6 +184,7 @@ impl Session {
                 path: path.to_path_buf(),
             });
         }
+
         configured(
             stream
                 .set_read_timeout(Some(ANSWERS_WITHIN))
@@ -348,6 +356,7 @@ mod tests {
                 &serde_json::to_vec(&json!({ "cmd": "DISPATCH", "evt": "READY" })).expect("json"),
             )
             .expect("framed");
+
             for piece in wire.chunks(wire.len() / 3 + 1) {
                 stream.write_all(piece).expect("written");
                 thread::sleep(Duration::from_millis(400));
@@ -484,6 +493,7 @@ mod tests {
             session.drain().expect("drained");
             thread::sleep(Duration::from_millis(10));
         }
+
         session.set(None).expect("cleared");
 
         let (handshake, set, pong, cleared) = discord.join().expect("the fake Discord");

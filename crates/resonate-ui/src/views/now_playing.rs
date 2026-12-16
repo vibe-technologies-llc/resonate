@@ -132,6 +132,7 @@ impl NowPlaying {
         if between_songs(state) {
             return self.held_between_songs(state);
         }
+
         self.resolved = None;
         None
     }
@@ -143,6 +144,7 @@ impl NowPlaying {
                     source: Some(track.source),
                 });
             }
+
             None if idle => self.signal = None,
             None => {}
         }
@@ -190,6 +192,7 @@ impl NowPlaying {
             });
             return Some((art, magnified));
         }
+
         if !expected {
             self.shown_cover = None;
             return None;
@@ -201,6 +204,7 @@ impl NowPlaying {
         if waiting_since.elapsed() < COVER_HELD_FOR {
             return Some((held.art.clone(), held.magnified.clone()));
         }
+
         self.shown_cover = None;
         None
     }

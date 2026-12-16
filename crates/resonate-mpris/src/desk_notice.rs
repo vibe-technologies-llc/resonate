@@ -35,6 +35,7 @@ impl Desk {
         });
         let notices = match opened {
             Ok(notices) => notices,
+
             Err(error) => {
                 tracing::debug!(%error, "a track change will not be told to macOS");
                 return;

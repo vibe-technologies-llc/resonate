@@ -114,10 +114,12 @@ fn credited_in(row: &Value, artist: &str) -> Vec<String> {
         if !piece.is_empty() && !ARTISTS_APART.iter().any(|apart| apart.trim() == piece) {
             names.push(piece.to_owned());
         }
+
         if ended {
             break;
         }
     }
+
     if names.is_empty() || !names.iter().all(|name| artist.contains(name.as_str())) {
         return vec![artist.to_owned()];
     }
@@ -254,6 +256,7 @@ impl YtMusic {
         if let Some(version) = &*held {
             return Ok(version.clone());
         }
+
         self.pacing.paced();
 
         let data = self.answered(followed(

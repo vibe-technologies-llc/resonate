@@ -18,6 +18,7 @@ impl Ahead {
             self.asked_for = None;
             return None;
         }
+
         if self.finding || self.asked_for.as_ref() == Some(&wanted) {
             return None;
         }

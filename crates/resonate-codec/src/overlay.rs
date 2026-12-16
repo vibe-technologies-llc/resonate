@@ -104,6 +104,7 @@ impl<'f> Overlay<'f> {
             &changes,
         ) {
             Ok(undo) => undo,
+
             Err(error) => {
                 tracing::debug!(%error, path = %track.display(), "no undo could be kept beside the track or under the spool, so its tag lands through a whole copy");
                 return Ok(Landing::TooWide);
@@ -114,6 +115,7 @@ impl<'f> Overlay<'f> {
             undo.roll_back(self.base, self.stood, &changes);
             return Err(error);
         }
+
         undo.done();
         Ok(Landing::InPlace)
     }
@@ -123,6 +125,7 @@ impl<'f> Overlay<'f> {
             .iter()
             .filter(|change| !change.after.is_empty())
             .try_for_each(|change| self.base.write_all_at(change.after, change.start))?;
+
         if self.length < self.stood {
             self.base.set_len(self.length)?;
         }
@@ -145,8 +148,10 @@ impl<'f> Overlay<'f> {
             if rewrites.len() >= MOST_PAGES {
                 return Ok(None);
             }
+
             rewrites.push(rewrite);
         }
+
         rewrites.sort_by_key(|rewrite| rewrite.start);
         Ok(Some(rewrites))
     }
@@ -159,6 +164,7 @@ impl<'f> Overlay<'f> {
         let after = match self.pages.get(&index) {
             Some(Slot::Stood) => return Ok(None),
             Some(Slot::Written(bytes)) => bytes[..after_bytes].to_vec(),
+
             None => {
                 let mut bytes = vec![0; after_bytes];
 
@@ -222,7 +228,9 @@ impl<'f> Overlay<'f> {
             Some(Slot::Written(bytes)) => {
                 into.copy_from_slice(&bytes[offset..offset + into.len()]);
             }
+
             Some(Slot::Stood) => self.base.read_exact_at(into, start)?,
+
             None => {
                 let readable = usize::try_from(self.readable.saturating_sub(start))
                     .unwrap_or(usize::MAX)
@@ -246,13 +254,16 @@ impl<'f> Overlay<'f> {
             match self.pages.get(&index) {
                 Some(Slot::Stood) => at = stops,
                 Some(Slot::Written(_)) => break,
+
                 None => {
                     let backed = stops.min(self.readable);
 
                     if backed <= at {
                         break;
                     }
+
                     at = backed;
+
                     if backed < stops {
                         break;
                     }
@@ -304,6 +315,7 @@ impl<'f> Overlay<'f> {
                 self.held -= 1;
             }
         }
+
         self.at += (alike * PAGE) as u64;
         self.length = self.length.max(self.at);
         Ok(alike * PAGE)
@@ -394,12 +406,14 @@ impl Truncate for Overlay<'_> {
             self.readable = self.readable.min(new_len);
 
             let offset = usize::try_from(new_len % PAGE_BYTES).unwrap_or_default();
+
             if offset > 0 && self.pages.contains_key(&(new_len / PAGE_BYTES)) {
                 let last = self.page(new_len / PAGE_BYTES)?;
 
                 last[offset..].fill(0);
             }
         }
+
         self.length = new_len;
         Ok(())
     }

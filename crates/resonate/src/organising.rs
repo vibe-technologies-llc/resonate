@@ -44,10 +44,13 @@ pub(crate) fn organise(
         said!("{}", words::main::nothing_to_put_back());
         return Ok(());
     }
+
     said_on!("{}", organised(&summary, &library.roots()?, how.apply));
+
     if how.apply {
         tell_the_players_where_files_went(&summary);
     }
+
     finished(PassKind::Organise, summary.cancelled)?;
     none_failed(PassKind::Organise, failed_to_apply(&summary, how))
 }
@@ -102,11 +105,13 @@ fn tell_the_players_where_files_went(summary: &OrganiseSummary) {
 
     let running = match Running::listed() {
         Ok(running) => running,
+
         Err(error) => {
             tracing::debug!(%error, "no session bus to tell a running player where files went");
             return;
         }
     };
+
     for player in running {
         if let Err(error) = player.relocate(&moved) {
             tracing::warn!(
@@ -140,6 +145,7 @@ fn organised(summary: &OrganiseSummary, roots: &[PathBuf], apply: bool) -> Strin
         for (from, to) in plan.moves.iter().flat_map(Move::files) {
             table.push(vec![under_its_root(from, roots), under_its_root(to, roots)]);
         }
+
         told.push_str(&table.render());
     }
 
@@ -173,10 +179,12 @@ fn organised(summary: &OrganiseSummary, roots: &[PathBuf], apply: bool) -> Strin
         .said(),
     );
     told.push('\n');
+
     if !apply {
         told.push_str(words::main::nothing_moved());
         told.push('\n');
     }
+
     if summary.cancelled {
         told.push_str(words::main::cancelled());
         told.push('\n');

@@ -280,6 +280,7 @@ impl MobilePlayer {
         if signing.attempts.load(Ordering::Acquire) != attempt {
             return Err(Error::SignInCancelled);
         }
+
         *waiting = Some((attempt, approving));
         Ok(address)
     }
@@ -321,11 +322,13 @@ impl MobilePlayer {
             let told = self.submit_to(client.as_ref(), playing);
             match told {
                 Ok(count) => submitted += count,
+
                 Err(error) => {
                     failure.get_or_insert(error);
                 }
             }
         }
+
         if let Some(failure) = failure {
             return Err(failure);
         }
@@ -343,6 +346,7 @@ impl MobilePlayer {
                 account.listenbrainz_token,
             )));
         }
+
         if !account.lastfm_key.is_empty()
             && !account.lastfm_secret.is_empty()
             && !account.lastfm_session.is_empty()
@@ -380,10 +384,12 @@ impl MobilePlayer {
             told_chunk(client, chunk, &marked, &mut submitted).map_err(|halted| {
                 halted.into_error(|source| Error::reference(LookupOp::Submit, source))
             })?;
+
             if let Some(last) = chunk.last() {
                 marked(last.listen.get())?;
             }
         }
+
         if let Some(id) = playing {
             client
                 .playing_now(&billed(&self.catalog.track(id)?))
@@ -539,6 +545,7 @@ mod tests {
             {
                 return Err(refused(400));
             }
+
             if listens
                 .iter()
                 .map(listens_of)
@@ -546,6 +553,7 @@ mod tests {
             {
                 return Err(refused(503));
             }
+
             self.submitted
                 .lock()
                 .push(listens.iter().map(|listen| listen.listen.get()).collect());
@@ -559,6 +567,7 @@ mod tests {
                     status: 429,
                 });
             }
+
             self.playing.lock().push(playing.title.clone());
             Ok(())
         }
@@ -581,6 +590,7 @@ mod tests {
                 [song as i64],
             )
             .expect("an artist");
+
         for began in 0..times {
             connection
                 .execute(
@@ -705,6 +715,7 @@ mod tests {
         let song = harness.song('c').id;
 
         listened(&harness, song, true, false, 4);
+
         for service in [ScrobbleService::ListenBrainz, ScrobbleService::LastFm] {
             harness
                 .player

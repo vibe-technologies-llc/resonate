@@ -161,9 +161,11 @@ impl Error {
             | Self::BlockOutgrowsTheRing { .. }
             | Self::Renegotiation { .. } => Cause::DeviceRefused,
             Self::Sink(sink) => cause_at_the_sink(sink),
+
             Self::NoSuchRow { .. } | Self::NotAnOrder { .. } | Self::QueueChanged { .. } => {
                 Cause::QueueMoved
             }
+
             Self::QueueEmpty | Self::InvalidTransition { .. } => Cause::NothingPlaying,
             Self::SeekOutOfRange { .. } => Cause::CannotSeek,
             Self::LoopTooShort { .. } => Cause::LoopTooShort,
@@ -175,6 +177,7 @@ impl Error {
             Self::NothingToHandOver { .. } => Cause::NothingPlaying,
             Self::HandedToItself { .. } | Self::HandoverUnheard { .. } => Cause::NotHandedOver,
             Self::NothingToAudition => Cause::NothingPlaying,
+
             Self::ArmsAlike | Self::LevelsUnmeasured | Self::LevelsTooFarApart { .. } => {
                 Cause::NothingToCompare
             }
@@ -306,13 +309,16 @@ const fn cause_at_the_sink(sink: &resonate_audio::Error) -> Cause {
     match sink {
         Sink::NoSink => Cause::NoDevice,
         Sink::SinkGone { .. } => Cause::DeviceGone,
+
         Sink::StreamFailed { .. } | Sink::StreamRefused { .. } | Sink::FormatRefused => {
             Cause::DeviceRefused
         }
+
         Sink::Backend {
             op: resonate_audio::Operation::Format,
             ..
         } => Cause::DeviceRefused,
+
         Sink::Backend { .. } | Sink::LoopStopped | Sink::Disconnected | Sink::OpenUnanswered => {
             Cause::SoundServer
         }

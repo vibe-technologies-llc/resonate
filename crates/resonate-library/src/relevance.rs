@@ -82,6 +82,7 @@ impl Sought {
             if pieces.is_empty() || word.column == Some(Column::Lyrics) {
                 continue;
             }
+
             if word.reach.is_phrased() {
                 units.push(Unit {
                     column: word.column,
@@ -90,6 +91,7 @@ impl Sought {
                 });
                 continue;
             }
+
             units.extend(pieces.into_iter().map(|piece| Unit {
                 column: word.column,
                 phrased: false,
@@ -107,6 +109,7 @@ impl Sought {
             if at > 0 {
                 written.push(UNITS_APART);
             }
+
             written.push_str(unit.column.map_or(ANY_NAME, Column::name));
             written.push(PARTS_APART);
             written.push_str(if unit.phrased { PHRASED } else { BEGUN });
@@ -183,16 +186,20 @@ impl Sought {
                     if unit.phrased || !unit.reaches(column) {
                         continue;
                     }
+
                     if let Some(quality) = begins(&unit.pieces[0], token) {
                         credit = credit.max(quality);
                         *found = found.max(weight * quality);
                     }
                 }
+
                 if at == 0 {
                     opening = credit;
                 }
+
                 credited += credit;
             }
+
             if !tokens.is_empty() {
                 covered += weight * (credited / tokens.len() as f64 + OPENING * opening);
             }
@@ -232,6 +239,7 @@ fn begins(piece: &str, token: &str) -> Option<f64> {
     if piece == token {
         return Some(EXACT);
     }
+
     if !token.starts_with(piece) {
         return None;
     }

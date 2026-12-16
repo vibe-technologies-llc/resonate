@@ -65,6 +65,7 @@ impl Forwarding {
                 threads.retain(|thread| !thread.is_finished());
                 threads.push(handle);
             }
+
             Err(error) => tracing::warn!(%error, "renderers coming and going will not be told"),
         }
     }
@@ -164,10 +165,12 @@ fn forward(
     announce: &Sender<SinkChange>,
 ) {
     let mut open: Vec<&Receiver<SinkChange>> = sources.iter().collect();
+
     while !open.is_empty() {
         let mut select = Select::new();
 
         select.recv(stopped);
+
         for source in &open {
             select.recv(source);
         }
@@ -187,6 +190,7 @@ fn forward(
                     return;
                 }
             }
+
             Err(_) => {
                 open.remove(at);
             }

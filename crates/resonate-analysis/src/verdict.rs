@@ -174,6 +174,7 @@ impl WallReading {
             Some(edge) if cutoff.hz >= edge => {
                 SampleRate::new(rate).map_or(Self::AntiAliasFilter, Self::AntiAliasFilterOf)
             }
+
             _ if cutoff.hz <= LOSSY_CEILING_HZ => Self::LossyEncode(LossyGuess::of(cutoff.hz)),
             _ if cutoff.hz <= SUSPECT_CEILING_HZ => Self::HighBitrateEncode,
             _ => Self::AntiAliasFilter,
@@ -258,9 +259,11 @@ impl Finding {
     pub fn told(&self) -> String {
         match self {
             Self::Wall { cutoff, reading } => reading.told(*cutoff),
+
             Self::Rolloff { extent_hz } => {
                 words::verdict::rolloff(format!("{:.1}", kilohertz(*extent_hz)))
             }
+
             Self::Upsampled { from_hz } => words::verdict::Upsampled {
                 kilohertz: format!("{:.1}", kilohertz(*from_hz)),
                 nyquist: (kilohertz(*from_hz) / 2.0).to_string(),
@@ -1072,6 +1075,7 @@ mod tests {
         for guess in LossyGuess::ALL {
             assert_eq!(LossyGuess::named(guess.as_str()), Some(guess));
         }
+
         for verdict in Verdict::ALL {
             assert_eq!(Verdict::named(verdict.as_str()), Some(verdict));
         }

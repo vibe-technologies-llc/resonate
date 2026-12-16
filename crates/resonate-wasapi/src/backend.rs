@@ -138,6 +138,7 @@ impl VolumesWatched {
 
         self.by_endpoint
             .retain(|endpoint, _| endpoints.contains(&endpoint.as_str()));
+
         for endpoint in endpoints {
             if self.by_endpoint.contains_key(endpoint) {
                 continue;
@@ -153,6 +154,7 @@ impl VolumesWatched {
                 Ok(watch) => {
                     self.by_endpoint.insert(endpoint.to_owned(), watch);
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, endpoint, "the endpoint's volume is followed by the poll alone");
                 }
@@ -181,6 +183,7 @@ fn told_of_endpoints(nudge: Sender<()>) -> Option<DeviceEventRegistration> {
         .and_then(|enumerator| enumerator.register_notification_callback(callbacks));
     match registered {
         Ok(registration) => Some(registration),
+
         Err(error) => {
             tracing::warn!(%error, "endpoint notifications refused; devices are found by the poll alone");
             None

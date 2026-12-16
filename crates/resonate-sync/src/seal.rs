@@ -73,6 +73,7 @@ pub fn opened(
             op: DeflateOp::Unpack,
             source,
         })?;
+
     if plain.len() > ceiling {
         return Err(Error::TooLarge {
             length: plain.len(),

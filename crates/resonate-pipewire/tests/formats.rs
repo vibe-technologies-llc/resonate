@@ -280,8 +280,10 @@ fn the_hosted_sinks(pipewire: &PipeWire) -> Vec<SinkInfo> {
         {
             return sinks;
         }
+
         thread::sleep(POLL_EVERY);
     }
+
     panic!("the hosted daemon's sinks were never all found with their formats");
 }
 
@@ -299,6 +301,7 @@ fn until(mut done: impl FnMut() -> bool) -> bool {
         if done() {
             return true;
         }
+
         thread::sleep(POLL_EVERY);
     }
     false
@@ -425,6 +428,7 @@ fn the_playback_nodes(folder: &Path) -> Vec<String> {
         if let Some(id) = line.trim().strip_prefix("id ") {
             node = id.split(',').next().map(str::to_owned);
         }
+
         if line.contains("Stream/Output/Audio")
             && let Some(id) = node.take()
         {
@@ -458,9 +462,11 @@ fn the_first_output_of(folder: &Path, node: &str) -> Option<String> {
             port = id.split(',').next().map(str::to_owned);
             on_the_node = false;
         }
+
         if quoted(line, "node.id") == Some(node) {
             on_the_node = true;
         }
+
         if on_the_node && quoted(line, "port.name") == Some("output_1") {
             return port;
         }
@@ -919,6 +925,7 @@ fn the_playback_node(folder: &Path) -> Option<String> {
         if let Some(id) = line.trim().strip_prefix("id ") {
             node = id.split(',').next().map(str::to_owned);
         }
+
         if line.contains("Stream/Output/Audio") {
             return node;
         }
@@ -1042,6 +1049,7 @@ fn hosted_as(tag: &str, under: fn(&Path)) {
         under(&folder);
         return;
     }
+
     if Command::new("pipewire")
         .arg("--version")
         .stdout(Stdio::null())

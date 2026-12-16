@@ -183,6 +183,7 @@ mod active {
         if root.library.read(cx).is_reading_catalog() {
             return Some(Unsettled::Catalog);
         }
+
         if root.player.read(cx).is_catching_up() {
             return Some(Unsettled::Player);
         }
@@ -215,10 +216,12 @@ mod active {
             {
                 return Some(Unsettled::Lyrics);
             }
+
             if matches!(lyrics.look(), Look::Found(_)) && !lyrics.is_placed() {
                 return Some(Unsettled::Layout);
             }
         }
+
         if seen.layout_measuring {
             return Some(Unsettled::Layout);
         }
@@ -242,6 +245,7 @@ mod active {
         {
             return Some(Unsettled::Motion);
         }
+
         if seen.scrollbar_fading {
             return Some(Unsettled::Scrollbar);
         }
@@ -256,13 +260,16 @@ mod active {
                     && !root.library.read(cx).is_decoding_pictures()
                     && !root.player.read(cx).is_decoding_pictures()
             }
+
             Unsettled::Lyrics => {
                 let player = root.player.read(cx);
                 let asked = Asked::of(player.state(), player.digest().as_deref());
 
                 root.lyrics.read(cx).asks_again(asked)
             }
+
             Unsettled::Motion => !seen.motion_running,
+
             Unsettled::Catalog | Unsettled::Player | Unsettled::Layout | Unsettled::Scrollbar => {
                 false
             }
@@ -286,6 +293,7 @@ mod active {
                     if refresh {
                         window.refresh();
                     }
+
                     window.on_next_frame(move |window, _| {
                         clear_frame();
                         window.on_next_frame(move |_, _| {
@@ -295,6 +303,7 @@ mod active {
                 });
 
                 refresh = false;
+
                 if armed.is_err() {
                     return None;
                 }
@@ -316,19 +325,25 @@ mod active {
                 match why {
                     None => {
                         quiet += 1;
+
                         if quiet == 1 {
                             refresh = true;
                         }
+
                         if quiet >= QUIET_FRAMES {
                             return Some(Settled::Ready);
                         }
                     }
+
                     Some(reason) => {
                         quiet = 0;
+
                         if began.elapsed() >= within {
                             return Some(Settled::TimedOut(reason));
                         }
+
                         refresh = wake;
+
                         if !wake {
                             cx.background_executor().timer(POLL_WAIT).await;
                         }
@@ -433,6 +448,7 @@ mod tests {
 
             if why.is_none() {
                 redraw(driven);
+
                 if check(driven).is_none() {
                     return;
                 }
@@ -519,6 +535,7 @@ mod tests {
 
             driven.cx.run_until_parked();
         }
+
         drop(release);
 
         assert_eq!(

@@ -51,6 +51,7 @@ mod tests {
     impl Naming for Fake {
         fn name_the_process(&self, app_user_model_id: &str) -> Raw<()> {
             self.named.lock().push(app_user_model_id.to_owned());
+
             if self.refusing {
                 return Err(HResult(-9));
             }

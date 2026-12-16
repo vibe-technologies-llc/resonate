@@ -72,6 +72,7 @@ pub fn chosen(units: &[Unit], bytes: u64, rule: &Rule) -> Chosen {
         if left <= rule.budget {
             break;
         }
+
         left = left.saturating_sub(units[index].bytes);
         going.push((index, Why::PastTheBudget));
     }

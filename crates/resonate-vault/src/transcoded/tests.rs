@@ -34,6 +34,7 @@ fn photographic(width: u32, height: u32) -> Vec<u8> {
             let green = hill * 0.8 + grain * 0.12;
 
             let blue = sky + hill * 0.2 - edge + grain * 0.12;
+
             for sample in [red, green, blue] {
                 pixels.push((sample.clamp(0.0, 1.0) * 255.0) as u8);
             }
@@ -180,6 +181,7 @@ fn a_transcode_reconstructs_the_jpeg_it_came_from_byte_for_byte_and_is_smaller_f
 
         kinds.extend(subsampled(side, side, quality).map(|held| ("baseline 4:2:0", held)));
         kinds.push(("grey", grey(side, side, quality)));
+
         for (kind, jpeg) in kinds {
             let began = std::time::Instant::now();
             let transcoded = of(&jpeg).expect("a transcoded JPEG");
@@ -197,6 +199,7 @@ fn a_transcode_reconstructs_the_jpeg_it_came_from_byte_for_byte_and_is_smaller_f
                     "{side}px q{quality} {kind} grew"
                 );
             }
+
             rows.push(format!(
                 "{side}px q{quality} {kind}: jpeg {} jxl {} ({:+.1}%), transcoded in {transcoding:?}, reconstructed in {reconstructing:?}",
                 jpeg.len(),
@@ -205,6 +208,7 @@ fn a_transcode_reconstructs_the_jpeg_it_came_from_byte_for_byte_and_is_smaller_f
             ));
         }
     }
+
     println!("{}", rows.join("\n"));
 }
 
@@ -308,6 +312,7 @@ fn a_damaged_jpeg_is_never_a_panic_and_a_damaged_transcode_never_reconstructs_th
 
             damaged[at] = next() as u8;
         }
+
         if let Some(again) = of(&damaged) {
             assert!(!reconstructs(&again.bytes, jpeg) || damaged == *jpeg);
         }
@@ -315,6 +320,7 @@ fn a_damaged_jpeg_is_never_a_panic_and_a_damaged_transcode_never_reconstructs_th
 
     let jpeg = &seeds[0];
     let transcoded = of(jpeg).expect("a transcoded JPEG");
+
     for _ in 0..300 {
         let mut damaged = transcoded.bytes.clone();
 

@@ -139,6 +139,7 @@ mod tests {
 
     fn settled_at(harness: &Harness, zone: ZoneId, wanted: Transport) {
         let began = Instant::now();
+
         while transport_of_zone(harness, zone) != wanted {
             assert!(
                 began.elapsed() < SETTLED_WITHIN,

@@ -121,6 +121,7 @@ impl Held {
             Some(length) if whole_file && !length.is_zero() => {
                 (size.max(0) as f64 * 8.0 / length.as_secs_f64()) as u64
             }
+
             _ => 0,
         };
 
@@ -178,6 +179,7 @@ fn regrouped(tx: &Transaction<'_>, read: &str) -> crate::Result<u64> {
             if copy.held_under == best {
                 continue;
             }
+
             moved += tx
                 .execute(
                     "UPDATE tracks SET alternative_of = ?1 WHERE id = ?2",
@@ -186,6 +188,7 @@ fn regrouped(tx: &Transaction<'_>, read: &str) -> crate::Result<u64> {
                 .map_err(|source| Error::store(StoreOp::Update, source))?;
         }
     }
+
     tx.execute_batch(
         "UPDATE regroup_owed SET owed = 0 WHERE owed = 1;
          DELETE FROM regroup_owed_tracks;",
@@ -202,6 +205,7 @@ fn one_song_apiece(copies: Vec<Held>) -> Vec<Vec<Held>> {
         for song in copy.songs() {
             match first_named.get(&song) {
                 Some(&first) => gathered.join(first, index),
+
                 None => {
                     first_named.insert(song, index);
                 }
@@ -237,6 +241,7 @@ impl Gathering {
             if let Some(slot) = self.under.get_mut(index) {
                 *slot = grand;
             }
+
             index = above;
         }
         index
@@ -246,6 +251,7 @@ impl Gathering {
         let (one, other) = (self.root(one), self.root(other));
 
         let (low, high) = (one.min(other), one.max(other));
+
         if let Some(slot) = self.under.get_mut(high) {
             *slot = low;
         }
@@ -263,6 +269,7 @@ fn held_under_the_best(mut copies: Vec<Held>) -> Vec<(Held, Option<i64>)> {
             (Some(Some(first)), Some(length)) => {
                 length.saturating_sub(first) <= THE_SAME_LENGTH_WITHIN
             }
+
             (Some(None), None) => true,
             _ => false,
         };
@@ -270,8 +277,10 @@ fn held_under_the_best(mut copies: Vec<Held>) -> Vec<(Held, Option<i64>)> {
         if !joins {
             settled.extend(crowned(std::mem::take(&mut run)));
         }
+
         run.push(copy);
     }
+
     settled.extend(crowned(run));
     settled
 }

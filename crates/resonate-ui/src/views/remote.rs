@@ -100,6 +100,7 @@ impl RemoteSong {
         };
 
         self.track = library.track_at(path, cut.span)?;
+
         if let Some(album) = self.track.as_ref().and_then(|track| track.album_id) {
             self.album = library.album(album)?.map(|album| album.title);
         }
@@ -177,9 +178,11 @@ impl SettingsPane {
                                 heard.push((device.id, Heard::Quiet));
                             }
                         }
+
                         for id in watched.iter().filter(|id| !current.contains(id)) {
                             syncing.unwatch(id);
                         }
+
                         watched = current;
                     }
 
@@ -200,6 +203,7 @@ impl SettingsPane {
                 if songs.is_empty() {
                     if !previous_songs.is_empty() {
                         previous_songs.clear();
+
                         if this
                             .update(cx, |this, cx| {
                                 if !this.remotely.songs.is_empty() {
@@ -212,6 +216,7 @@ impl SettingsPane {
                             break;
                         }
                     }
+
                     continue;
                 }
 
@@ -238,6 +243,7 @@ impl SettingsPane {
 
                 previous_songs = enriched.clone();
                 previous_stamp = Some(stamp);
+
                 if this
                     .update(cx, |this, cx| {
                         if this.remotely.songs != enriched {
@@ -250,6 +256,7 @@ impl SettingsPane {
                     break;
                 }
             }
+
             if let Some(syncing) = previous_syncing {
                 for id in watched {
                     syncing.unwatch(&id);
@@ -265,6 +272,7 @@ impl RootView {
         let remotely = &self.settings_pane.read(cx).remotely;
 
         remotely.controls.opening();
+
         if remotely.songs.is_empty() {
             return None;
         }
@@ -392,6 +400,7 @@ impl RootView {
                 if was.is_some_and(|was| (was - left).abs() < ROOM_MOVES_BY_AT_LEAST) {
                     return;
                 }
+
                 cx.defer(move |cx| {
                     let _ = this.update(cx, |this, cx| {
                         this.settings_pane
@@ -461,6 +470,7 @@ impl RootView {
         if !song.recording.artist.is_empty() {
             words = words.child(remote_line(&song.recording.artist, theme::muted()));
         }
+
         if let Some(album) = &song.album {
             words = words.child(remote_line(album, theme::faint()));
         }
@@ -515,6 +525,7 @@ impl RootView {
                         .rounded_full()
                         .bg(kit::mark_wash(theme::accent()))
                 }
+
                 _ => kit::icon_button_when(press, SharedString::from(named.clone()), icon, saying),
             };
 

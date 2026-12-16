@@ -431,10 +431,12 @@ impl Writer {
             let low = (value & 0x7f) as u8;
 
             value >>= 7;
+
             if value == 0 {
                 self.0.push(low);
                 return;
             }
+
             self.0.push(low | 0x80);
         }
     }
@@ -475,6 +477,7 @@ impl Writer {
                 self.byte(4);
                 self.fixed(&ip.octets());
             }
+
             IpAddr::V6(ip) => {
                 self.byte(6);
                 self.fixed(&ip.octets());
@@ -497,8 +500,10 @@ impl Writer {
                 self.flag(true);
                 self.text(mbid.as_str());
             }
+
             None => self.flag(false),
         }
+
         self.text(&recording.title);
         self.text(&recording.artist);
         self.text(&recording.album);
@@ -507,6 +512,7 @@ impl Writer {
                 self.flag(true);
                 self.duration(length);
             }
+
             None => self.flag(false),
         }
     }
@@ -517,6 +523,7 @@ impl Writer {
                 self.flag(true);
                 self.text(text);
             }
+
             None => self.flag(false),
         }
     }
@@ -527,6 +534,7 @@ impl Writer {
                 self.flag(true);
                 self.number(u64::from(number));
             }
+
             None => self.flag(false),
         }
     }
@@ -545,6 +553,7 @@ impl Writer {
                 self.flag(true);
                 self.figure(figure);
             }
+
             None => self.flag(false),
         }
     }
@@ -563,6 +572,7 @@ impl Writer {
         self.number(shared.print.length().as_secs());
         match &shared.recognition {
             None => self.flag(false),
+
             Some(recognition) => {
                 self.flag(true);
                 self.recognition(recognition);
@@ -573,6 +583,7 @@ impl Writer {
     fn recognition(&mut self, recognition: &SharedRecognition) {
         match recognition {
             SharedRecognition::Unheard => self.byte(RECOGNITION_UNHEARD),
+
             SharedRecognition::Heard(heard) => {
                 self.byte(RECOGNITION_HEARD);
                 self.text(heard.recording.as_str());
@@ -606,6 +617,7 @@ impl Writer {
                 self.bytes(&lyrics.text.as_bytes()[..end]);
                 self.flag(lyrics.synced);
             }
+
             Answer::Study(study) => {
                 self.byte(ANSWER_STUDY);
                 self.whole_file(study.file);
@@ -630,10 +642,12 @@ impl Writer {
 
                 self.bytes(&study.band_levels[..end]);
             }
+
             Answer::Release(release) => {
                 self.byte(ANSWER_RELEASE);
                 self.release(release);
             }
+
             Answer::BandPeaks(shared) => {
                 self.byte(ANSWER_BAND_PEAKS);
                 self.whole_file(shared.file);
@@ -643,19 +657,23 @@ impl Writer {
 
                 self.bytes(&shared.peaks[..end]);
             }
+
             Answer::Feel(shared) => {
                 self.byte(ANSWER_FEEL);
                 self.whole_file(shared.file);
                 self.number(u64::from(shared.felt_under));
                 self.optional_figure(shared.tempo);
+
                 match shared.key {
                     Some(key) => {
                         self.flag(true);
                         self.byte(key.code);
                         self.figure(key.confidence);
                     }
+
                     None => self.flag(false),
                 }
+
                 self.optional_figure(shared.energy);
             }
         }
@@ -669,6 +687,7 @@ impl Writer {
         let kept = &links[..links.len().min(LINKS_SHARED_AT_MOST)];
 
         self.length(kept.len());
+
         for link in kept {
             self.text(link.relation.spelled());
             self.text(&link.url);
@@ -680,11 +699,13 @@ impl Writer {
         self.optional_mbid(release.group.as_ref());
         self.text(&release.title);
         self.length(release.credit.len());
+
         for credit in &release.credit {
             self.text(&credit.name);
             self.text(&credit.joined_by);
             self.optional_mbid(credit.mbid.as_ref());
         }
+
         for text in [
             &release.date,
             &release.country,
@@ -696,14 +717,17 @@ impl Writer {
         ] {
             self.optional_text(text.as_deref());
         }
+
         self.flag(release.has_front_cover);
         self.links(&release.links);
         self.length(release.media.len());
+
         for medium in &release.media {
             self.number(u64::from(medium.position));
             self.optional_text(medium.format.as_deref());
             self.optional_text(medium.title.as_deref());
             self.length(medium.tracks.len());
+
             for track in &medium.tracks {
                 self.track(track);
             }
@@ -722,9 +746,11 @@ impl Writer {
         let codes = &track.isrcs[..track.isrcs.len().min(CODES_SHARED_AT_MOST)];
 
         self.length(codes.len());
+
         for code in codes {
             self.text(code);
         }
+
         self.links(&track.links);
     }
 
@@ -740,6 +766,7 @@ impl Writer {
 
     pub fn blobs(&mut self, blobs: &[Vec<u8>]) {
         self.length(blobs.len());
+
         for blob in blobs {
             self.bytes(blob);
         }
@@ -798,7 +825,9 @@ impl<'a> Reader<'a> {
             if shift == 63 && low > 1 {
                 return Err(Error::Malformed(Malformed::Number));
             }
+
             value |= low << shift;
+
             if byte & 0x80 == 0 {
                 return Ok(value);
             }
@@ -1024,6 +1053,7 @@ impl<'a> Reader<'a> {
                     synced: self.flag()?,
                 })))
             }
+
             ANSWER_STUDY => {
                 let file = self.whole_file()?;
                 Ok(Some(Answer::Study(SharedStudy {
@@ -1047,9 +1077,11 @@ impl<'a> Reader<'a> {
                     band_levels: self.bytes(BAND_LEVELS_AT_MOST)?.to_vec(),
                 })))
             }
+
             ANSWER_RELEASE => self
                 .release()
                 .map(|release| Some(Answer::Release(Box::new(release)))),
+
             ANSWER_BAND_PEAKS => {
                 let file = self.whole_file()?;
                 Ok(Some(Answer::BandPeaks(SharedBandPeaks {
@@ -1058,6 +1090,7 @@ impl<'a> Reader<'a> {
                     peaks: self.bytes(BAND_PEAKS_AT_MOST)?.to_vec(),
                 })))
             }
+
             ANSWER_FEEL => {
                 let file = self.whole_file()?;
                 Ok(Some(Answer::Feel(SharedFeel {
@@ -1068,6 +1101,7 @@ impl<'a> Reader<'a> {
                     energy: self.optional_figure()?,
                 })))
             }
+
             _ => Ok(None),
         }
     }
@@ -1243,41 +1277,50 @@ impl ToServer {
                 writer.device(*device);
                 writer.number(*after);
             }
+
             Self::Append { blobs } => {
                 writer.byte(1);
                 writer.blobs(blobs);
             }
+
             Self::Compact { through, parts } => {
                 writer.byte(2);
                 writer.number(*through);
                 writer.blobs(parts);
             }
+
             Self::Stage => {
                 writer.byte(2);
                 writer.number(STAGING_ASKED_THROUGH);
                 writer.blobs(&[]);
             }
+
             Self::Staged { parts } => {
                 writer.byte(15);
                 writer.blobs(parts);
             }
+
             Self::CompactStaged { through, parts } => {
                 writer.byte(16);
                 writer.number(*through);
                 writer.blobs(parts);
             }
+
             Self::Punch { to, sealed } => {
                 writer.byte(3);
                 writer.device(*to);
                 writer.bytes(sealed);
             }
+
             Self::Bye => writer.byte(4),
             Self::Relaying => writer.byte(5),
+
             Self::Relay { to, datagram } => {
                 writer.byte(6);
                 writer.device(*to);
                 writer.bytes(datagram);
             }
+
             Self::Share {
                 version,
                 space,
@@ -1294,6 +1337,7 @@ impl ToServer {
                 writer.device(*device);
                 writer.number(*after);
             }
+
             Self::View {
                 version,
                 space,
@@ -1308,19 +1352,23 @@ impl ToServer {
                 writer.device(*device);
                 writer.number(*after);
             }
+
             Self::Heads { version, asked } => {
                 writer.byte(9);
                 writer.number(u64::from(*version));
                 writer.length(asked.len());
+
                 for space in asked {
                     writer.fixed(&space.space.0);
                     writer.fixed(&space.token.0);
                 }
             }
+
             Self::Close { sealed } => {
                 writer.byte(10);
                 writer.bytes(sealed);
             }
+
             Self::Room {
                 version,
                 room,
@@ -1334,26 +1382,34 @@ impl ToServer {
                 writer.fixed(&room.0);
                 writer.fixed(&token.0);
                 writer.flag(host.is_some());
+
                 if let Some(host) = host {
                     writer.fixed(&host.0);
                 }
+
                 writer.device(*member);
+
                 if let Some(seat) = seat {
                     writer.fixed(&seat.0);
                 }
             }
+
             Self::RoomSay { to, sealed } => {
                 writer.byte(12);
                 writer.flag(to.is_some());
+
                 if let Some(to) = to {
                     writer.device(*to);
                 }
+
                 writer.bytes(sealed);
             }
+
             Self::RoomPing { nonce } => {
                 writer.byte(13);
                 writer.number(*nonce);
             }
+
             Self::RoomKick { member } => {
                 writer.byte(14);
                 writer.device(*member);
@@ -1377,6 +1433,7 @@ impl ToServer {
             1 => Self::Append {
                 blobs: reader.blobs()?,
             },
+
             2 => {
                 let through = reader.number()?;
                 let parts = reader.blobs()?;
@@ -1386,6 +1443,7 @@ impl ToServer {
                     Self::Compact { through, parts }
                 }
             }
+
             3 => Self::Punch {
                 to: reader.device()?,
                 sealed: reader.bytes(LONGEST_TEXT)?.to_vec(),
@@ -1411,6 +1469,7 @@ impl ToServer {
                 device: reader.device()?,
                 after: reader.number()?,
             },
+
             9 => {
                 let version = version_read(&mut reader)?;
                 let count = reader.count_of(SPACE_ASKED_AT_LEAST)?;
@@ -1429,6 +1488,7 @@ impl ToServer {
                 }
                 Self::Heads { version, asked }
             }
+
             10 => Self::Close {
                 sealed: reader.sealed()?,
             },
@@ -1522,23 +1582,29 @@ impl FromServer {
             } => {
                 writer.byte(0);
                 writer.length(online.len());
+
                 for device in online {
                     writer.device(*device);
                 }
+
                 writer.address(*seen_at);
                 writer.number(*head);
+
                 if let Some(incarnation) = incarnation {
                     writer.number(incarnation.0);
                 }
             }
+
             Self::Snapshot { through, parts } => {
                 writer.byte(1);
                 writer.number(*through);
                 writer.blobs(parts);
             }
+
             Self::Records { entries } => {
                 writer.byte(2);
                 writer.length(entries.len());
+
                 for entry in entries {
                     writer.number(entry.seq);
                     match &entry.blob {
@@ -1546,22 +1612,27 @@ impl FromServer {
                             writer.flag(true);
                             writer.bytes(blob);
                         }
+
                         None => writer.flag(false),
                     }
                 }
             }
+
             Self::Appended { count } => {
                 writer.byte(3);
                 writer.number(u64::from(*count));
             }
+
             Self::Arrived { device } => {
                 writer.byte(4);
                 writer.device(*device);
             }
+
             Self::Left { device } => {
                 writer.byte(5);
                 writer.device(*device);
             }
+
             Self::Punched {
                 device,
                 address,
@@ -1572,58 +1643,72 @@ impl FromServer {
                 writer.address(*address);
                 writer.bytes(sealed);
             }
+
             Self::Compacted { through } => {
                 writer.byte(7);
                 writer.number(*through);
             }
+
             Self::Refused(refusal) => {
                 writer.byte(8);
                 writer.byte(refusal.tag());
             }
+
             Self::Relayed { from, datagram } => {
                 writer.byte(9);
                 writer.device(*from);
                 writer.bytes(datagram);
             }
+
             Self::Closed { sealed } => {
                 writer.byte(10);
                 writer.bytes(sealed);
             }
+
             Self::Heads { heads } => {
                 writer.byte(11);
                 writer.length(heads.len());
+
                 for head in heads {
                     writer.fixed(&head.space.0);
                     writer.number(head.head);
                     writer.flag(head.closed);
                 }
             }
+
             Self::RoomWelcome { members, host } => {
                 writer.byte(12);
                 writer.length(members.len());
+
                 for member in members {
                     writer.device(*member);
                 }
+
                 writer.device(*host);
             }
+
             Self::RoomHeard { from, sealed } => {
                 writer.byte(13);
                 writer.device(*from);
                 writer.bytes(sealed);
             }
+
             Self::RoomArrived { member } => {
                 writer.byte(14);
                 writer.device(*member);
             }
+
             Self::RoomLeft { member } => {
                 writer.byte(15);
                 writer.device(*member);
             }
+
             Self::RoomPong { nonce, at_nanos } => {
                 writer.byte(16);
                 writer.number(*nonce);
                 writer.number(*at_nanos);
             }
+
             Self::RoomEnded => writer.byte(17),
             Self::Staging => writer.byte(18),
             Self::RoomRelaying => writer.byte(19),
@@ -1653,10 +1738,12 @@ impl FromServer {
                     },
                 }
             }
+
             1 => Self::Snapshot {
                 through: reader.number()?,
                 parts: reader.blobs()?,
             },
+
             2 => {
                 let count = reader.count_of(RECORD_AT_LEAST)?;
                 let mut entries = reserved(count);
@@ -1673,6 +1760,7 @@ impl FromServer {
                 }
                 Self::Records { entries }
             }
+
             3 => Self::Appended {
                 count: reader.small()?,
             },
@@ -1698,6 +1786,7 @@ impl FromServer {
             10 => Self::Closed {
                 sealed: reader.sealed()?,
             },
+
             11 => {
                 let count = reader.count_of(SPACE_HEAD_AT_LEAST)?;
                 let mut heads = reserved(count);
@@ -1711,6 +1800,7 @@ impl FromServer {
                 }
                 Self::Heads { heads }
             }
+
             12 => {
                 let count = reader.count_of(DEVICE_BYTES)?;
                 let mut members = reserved(count);
@@ -1723,6 +1813,7 @@ impl FromServer {
                     host: reader.device()?,
                 }
             }
+
             13 => Self::RoomHeard {
                 from: reader.device()?,
                 sealed: reader.bytes(LARGEST_ROOM_FRAME)?.to_vec(),
@@ -1754,6 +1845,7 @@ impl ToPeer {
 
         match self {
             Self::Holdings => writer.byte(0),
+
             Self::Fetch {
                 recording,
                 offset,
@@ -1763,6 +1855,7 @@ impl ToPeer {
                 writer.recording(recording);
                 writer.number(*offset);
             }
+
             Self::Fetch {
                 recording,
                 offset,
@@ -1772,45 +1865,56 @@ impl ToPeer {
                 writer.recording(recording);
                 writer.number(*offset);
                 writer.flag(revision.is_some());
+
                 if let Some(revision) = revision {
                     writer.fixed(&revision.0);
                 }
             }
+
             Self::Meet { device, records } => {
                 writer.byte(2);
                 writer.device(*device);
                 writer.flag(*records);
             }
+
             Self::Changes { whole, changes } => {
                 writer.byte(3);
                 writer.flag(*whole);
                 writer.bytes(&encoded_bundle(changes));
             }
+
             Self::Tags { recording } => {
                 writer.byte(4);
                 writer.recording(recording);
             }
+
             Self::Covers { releases } => {
                 writer.byte(5);
                 writer.length(releases.len());
+
                 for release in releases {
                     writer.text(release.as_str());
                 }
             }
+
             Self::Lyricsfiles { recordings } => {
                 writer.byte(6);
                 writer.length(recordings.len());
+
                 for recording in recordings {
                     writer.recording(recording);
                 }
             }
+
             Self::Prints { files } => {
                 writer.byte(7);
                 writer.length(files.len());
+
                 for file in files {
                     writer.whole_file(*file);
                 }
             }
+
             Self::Control {
                 zone,
                 command,
@@ -1820,6 +1924,7 @@ impl ToPeer {
                 writer.number(u64::from(zone.get()));
                 command.write(&mut writer);
             }
+
             Self::Control {
                 zone,
                 command,
@@ -1830,12 +1935,14 @@ impl ToPeer {
                 command.write(&mut writer);
                 writer.number(*revision);
             }
+
             Self::Watch {
                 revisions: Revisions::Unsaid,
             } => writer.byte(9),
             Self::Watch {
                 revisions: Revisions::Carried,
             } => writer.byte(12),
+
             Self::Consult { asked, dates } => {
                 writer.byte(match dates {
                     Dates::Unsaid => 10,
@@ -1843,12 +1950,14 @@ impl ToPeer {
                 });
                 writer.bytes(asked);
             }
+
             Self::Kept { asker, after, most } => {
                 writer.byte(11);
                 writer.device(*asker);
                 writer.number(*after);
                 writer.number(u64::from(*most));
             }
+
             Self::Export { part, offset } => {
                 writer.byte(14);
                 writer.byte(part.coded());
@@ -1888,6 +1997,7 @@ impl ToPeer {
             4 => Self::Tags {
                 recording: reader.recording()?,
             },
+
             5 => {
                 let count = reader.count_of(MBID_AT_LEAST)?;
 
@@ -1902,6 +2012,7 @@ impl ToPeer {
                 }
                 Self::Covers { releases }
             }
+
             6 => {
                 let count = reader.count_of(RECORDING_AT_LEAST)?;
 
@@ -1916,6 +2027,7 @@ impl ToPeer {
                 }
                 Self::Lyricsfiles { recordings }
             }
+
             7 => {
                 let count = reader.count_of(WHOLE_FILE_AT_LEAST)?;
 
@@ -1930,6 +2042,7 @@ impl ToPeer {
                 }
                 Self::Prints { files }
             }
+
             8 => Self::Control {
                 zone: ZoneId::new(reader.small()?).ok_or(Error::Malformed(Malformed::Number))?,
                 command: RemoteCommand::read(&mut reader)?,
@@ -1946,6 +2059,7 @@ impl ToPeer {
                 asked: reader.bytes(LARGEST_CONSULTATION)?.to_vec(),
                 dates: Dates::Carried,
             },
+
             11 => {
                 let asker = reader.device()?;
                 let after = reader.number()?;
@@ -1958,6 +2072,7 @@ impl ToPeer {
                 }
                 Self::Kept { asker, after, most }
             }
+
             12 => Self::Watch {
                 revisions: Revisions::Carried,
             },
@@ -1987,13 +2102,16 @@ impl FromPeer {
             Self::Held { items } => {
                 writer.byte(0);
                 writer.length(items.len());
+
                 for item in items {
                     writer.recording(&item.recording);
                     writer.number(item.size);
                     writer.text(&item.extension);
                 }
             }
+
             Self::HeldEnd => writer.byte(1),
+
             Self::Sending {
                 size,
                 extension,
@@ -2003,6 +2121,7 @@ impl FromPeer {
                 writer.number(*size);
                 writer.text(extension);
             }
+
             Self::Sending {
                 size,
                 extension,
@@ -2014,22 +2133,29 @@ impl FromPeer {
                 writer.fixed(&revised.revision.0);
                 writer.number(revised.from);
             }
+
             Self::Missing => writer.byte(3),
+
             Self::Met { device } => {
                 writer.byte(4);
                 writer.device(*device);
             }
+
             Self::Taken => writer.byte(5),
+
             Self::Tagged { tags } => {
                 writer.byte(6);
                 writer.tags(tags);
             }
+
             Self::Covered { release, picture } => {
                 writer.byte(7);
                 writer.text(release.as_str());
                 writer.bytes(picture);
             }
+
             Self::CoversEnd => writer.byte(8),
+
             Self::Documented {
                 recording,
                 lyricsfile,
@@ -2038,17 +2164,22 @@ impl FromPeer {
                 writer.recording(recording);
                 writer.lyricsfile(lyricsfile);
             }
+
             Self::LyricsfilesEnd => writer.byte(10),
+
             Self::Printed { file, print } => {
                 writer.byte(11);
                 writer.whole_file(*file);
                 writer.print(print);
             }
+
             Self::PrintsEnd => writer.byte(12),
+
             Self::Controlled(controlling) => {
                 writer.byte(13);
                 writer.byte(controlling.tag());
             }
+
             Self::Zones { zones, revisions } => {
                 writer.byte(match revisions {
                     Revisions::Unsaid => 14,
@@ -2056,10 +2187,12 @@ impl FromPeer {
                 });
                 write_zones(&mut writer, zones, *revisions);
             }
+
             Self::Consulted { answer, at: None } => {
                 writer.byte(15);
                 writer.bytes(answer);
             }
+
             Self::Consulted {
                 answer,
                 at: Some(at),
@@ -2068,7 +2201,9 @@ impl FromPeer {
                 writer.number(*at);
                 writer.bytes(answer);
             }
+
             Self::Unconsulted => writer.byte(16),
+
             Self::KeptAnswer(kept) => {
                 writer.byte(17);
                 writer.number(kept.seq);
@@ -2076,10 +2211,12 @@ impl FromPeer {
                 writer.bytes(&kept.key);
                 writer.bytes(&kept.packed);
             }
+
             Self::KeptEnd { mark } => {
                 writer.byte(18);
                 writer.number(*mark);
             }
+
             Self::Exporting {
                 dump,
                 sequence,
@@ -2111,12 +2248,14 @@ impl FromPeer {
                 }
                 Self::Held { items }
             }
+
             1 => Self::HeldEnd,
             2 => Self::Sending {
                 size: reader.number()?,
                 extension: reader.text()?,
                 revised: None,
             },
+
             22 => {
                 let size = reader.number()?;
                 let extension = reader.text()?;
@@ -2132,6 +2271,7 @@ impl FromPeer {
                     revised: Some(Revised { revision, from }),
                 }
             }
+
             3 => Self::Missing,
             4 => Self::Met {
                 device: reader.device()?,
@@ -2183,6 +2323,7 @@ impl FromPeer {
                 sequence: reader.number()?,
                 size: reader.number()?,
             },
+
             21 => {
                 let at = reader.number()?;
                 Self::Consulted {
@@ -2190,6 +2331,7 @@ impl FromPeer {
                     at: Some(at),
                 }
             }
+
             tag => return Err(Error::Malformed(Malformed::Tag { tag })),
         };
 
@@ -2206,6 +2348,7 @@ impl Beacon {
         writer.number(u64::from(self.port));
         writer.flag(self.answering);
         writer.length(self.addresses.len());
+
         for address in &self.addresses {
             writer.ip(*address);
         }
@@ -2264,6 +2407,7 @@ impl Candidates {
         writer.device(self.asked);
         writer.number(self.sealed_at);
         writer.length(self.addresses.len());
+
         for address in &self.addresses {
             writer.address(*address);
         }
@@ -2275,6 +2419,7 @@ impl Candidates {
 
         for expected in [CANDIDATES_READ_AS_NONE_BEFORE, CANDIDATES_BOUND_TO_A_PAIR] {
             let tag = reader.byte()?;
+
             if tag != expected {
                 return Err(Error::Malformed(Malformed::Tag { tag }));
             }
@@ -2289,6 +2434,7 @@ impl Candidates {
         for _ in 0..count {
             addresses.push(reader.address()?);
         }
+
         reader.done()?;
         Ok(Self {
             asker,
@@ -2310,6 +2456,7 @@ pub fn encoded_bundle(changes: &[Change]) -> Vec<u8> {
     let mut writer = Writer::new();
 
     writer.length(changes.len());
+
     for change in changes {
         writer.bytes(&encoded_change(change));
     }
@@ -2320,6 +2467,7 @@ pub fn bundle_of_encoded<T: AsRef<[u8]>>(changes: &[T]) -> Vec<u8> {
     let mut writer = Writer::new();
 
     writer.length(changes.len());
+
     for change in changes {
         writer.bytes(change.as_ref());
     }
@@ -2344,6 +2492,7 @@ pub fn encoded_change(change: &Change) -> Vec<u8> {
             });
             writer.stamp(note.stamp);
         }
+
         Change::Playlist(note) => {
             writer.byte(1);
             writer.fixed(&note.key.0);
@@ -2353,19 +2502,23 @@ pub fn encoded_change(change: &Change) -> Vec<u8> {
                     writer.flag(true);
                     writer.text(&body.name);
                     writer.length(body.entries.len());
+
                     for entry in &body.entries {
                         writer.recording(entry);
                     }
                 }
+
                 None => writer.flag(false),
             }
         }
+
         Change::Favourite(note) => {
             writer.byte(2);
             writer.recording(&note.recording);
             writer.flag(note.favoured);
             writer.stamp(note.stamp);
         }
+
         Change::Listen(listen) => {
             writer.byte(3);
             writer.device(listen.device);
@@ -2374,23 +2527,28 @@ pub fn encoded_change(change: &Change) -> Vec<u8> {
             writer.signed(listen.at);
             writer.duration(listen.heard);
         }
+
         Change::Handoff(handoff) => {
             writer.byte(4);
             writer.device(handoff.device);
             writer.stamp(handoff.stamp);
             writer.length(handoff.rows.len());
+
             for row in &handoff.rows {
                 writer.recording(row);
             }
+
             writer.number(u64::from(handoff.at));
             writer.duration(handoff.position);
             writer.flag(handoff.playing);
         }
+
         Change::Forgotten(forgotten) => {
             writer.byte(5);
             writer.device(forgotten.device);
             writer.stamp(forgotten.stamp);
         }
+
         Change::Query(note) => {
             writer.byte(6);
             writer.fixed(&note.key.0);
@@ -2399,13 +2557,16 @@ pub fn encoded_change(change: &Change) -> Vec<u8> {
                 Some(body) => {
                     writer.flag(true);
                     writer.text(&body.name);
+
                     match &body.text {
                         Some(text) => {
                             writer.flag(true);
                             writer.text(text);
                         }
+
                         None => writer.flag(false),
                     }
+
                     writer.byte(body.sort);
                     writer.byte(body.reading);
                     match body.rows {
@@ -2413,60 +2574,74 @@ pub fn encoded_change(change: &Change) -> Vec<u8> {
                             writer.flag(true);
                             writer.number(u64::from(rows));
                         }
+
                         None => writer.flag(false),
                     }
                 }
+
                 None => writer.flag(false),
             }
         }
+
         Change::Answer(note) => {
             writer.byte(7);
             writer.recording(&note.recording);
             writer.stamp(note.stamp);
             writer.answer(&note.answer);
         }
+
         Change::PlaylistFolded(folded) => {
             writer.byte(8);
             writer.fixed(&folded.folded.0);
             writer.fixed(&folded.into.0);
             writer.length(folded.entries.len());
+
             for entry in &folded.entries {
                 writer.recording(entry);
             }
         }
+
         Change::QueryFolded(folded) => {
             writer.byte(9);
             writer.fixed(&folded.folded.0);
             writer.fixed(&folded.into.0);
         }
+
         Change::Share(note) => {
             writer.byte(10);
             writer.text(&note.code);
             writer.flag(note.server.is_some());
+
             if let Some(server) = &note.server {
                 writer.text(server);
             }
+
             writer.fixed(&note.member);
             writer.fixed(&note.personal);
             writer.flag(note.released.is_some());
+
             if let Some(released) = &note.released {
                 writer.fixed(&released.0);
             }
+
             writer.flag(note.gone);
             writer.stamp(note.stamp);
         }
+
         Change::Layout(note) => {
             writer.byte(11);
             writer.device(note.device);
             writer.text(&note.layout);
             writer.stamp(note.stamp);
         }
+
         Change::Deletion(note) => {
             writer.byte(12);
             writer.recording(&note.recording);
             writer.flag(note.deleted);
             writer.stamp(note.stamp);
         }
+
         Change::Bookmark(note) => {
             writer.byte(13);
             writer.fixed(&note.key.0);
@@ -2479,6 +2654,7 @@ pub fn encoded_change(change: &Change) -> Vec<u8> {
                     writer.duration(body.at);
                     writer.optional_text(body.name.as_deref());
                 }
+
                 None => writer.flag(false),
             }
         }
@@ -2527,6 +2703,7 @@ pub(crate) fn read_bundle_knowing(bytes: &[u8], answers: &[u8]) -> Result<ReadBu
             Err(_) => read.unread.push(Unread::Refused(encoded.to_vec())),
         }
     }
+
     reader.done()?;
     Ok(read)
 }
@@ -2547,10 +2724,12 @@ fn decoded_bundle_knowing(bytes: &[u8], answers: &[u8]) -> Result<Vec<Change>> {
 
     for _ in 0..count {
         let encoded = reader.bytes(LARGEST_BLOB)?;
+
         if let Some(change) = decoded_change(encoded, answers)? {
             changes.push(change);
         }
     }
+
     reader.done()?;
     Ok(changes)
 }
@@ -2572,6 +2751,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
             },
             stamp: reader.stamp()?,
         }),
+
         1 => {
             let key = PlaylistKey(reader.fixed()?);
             let stamp = reader.stamp()?;
@@ -2589,6 +2769,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
             };
             Change::Playlist(PlaylistNote { key, stamp, body })
         }
+
         2 => Change::Favourite(FavouriteNote {
             recording: reader.recording()?,
             favoured: reader.flag()?,
@@ -2601,6 +2782,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
             at: reader.signed()?,
             heard: reader.duration()?,
         }),
+
         4 => {
             let device = reader.device()?;
             let stamp = reader.stamp()?;
@@ -2619,10 +2801,12 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
                 playing: reader.flag()?,
             })
         }
+
         5 => Change::Forgotten(DeviceForgotten {
             device: reader.device()?,
             stamp: reader.stamp()?,
         }),
+
         6 => {
             let key = PlaylistKey(reader.fixed()?);
             let stamp = reader.stamp()?;
@@ -2652,6 +2836,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
             };
             Change::Query(QueryNote { key, stamp, body })
         }
+
         7 => {
             let recording = reader.recording()?;
             let stamp = reader.stamp()?;
@@ -2664,6 +2849,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
                 answer,
             })
         }
+
         8 => {
             let folded = PlaylistKey(reader.fixed()?);
             let into = PlaylistKey(reader.fixed()?);
@@ -2679,6 +2865,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
                 entries,
             })
         }
+
         9 => Change::QueryFolded(QueryFolded {
             folded: PlaylistKey(reader.fixed()?),
             into: PlaylistKey(reader.fixed()?),
@@ -2710,6 +2897,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
             deleted: reader.flag()?,
             stamp: reader.stamp()?,
         }),
+
         13 => {
             let key = BookmarkKey(reader.fixed()?);
             let stamp = reader.stamp()?;
@@ -2725,6 +2913,7 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
             };
             Change::Bookmark(BookmarkNote { key, stamp, body })
         }
+
         _ => return Ok(None),
     };
 
@@ -2736,6 +2925,7 @@ pub fn encoded_recordings(recordings: &[Recording]) -> Vec<u8> {
     let mut writer = Writer::new();
 
     writer.length(recordings.len());
+
     for recording in recordings {
         writer.recording(recording);
     }
@@ -2751,6 +2941,7 @@ pub fn decoded_recordings(bytes: &[u8]) -> Result<Vec<Recording>> {
     for _ in 0..count {
         recordings.push(reader.recording()?);
     }
+
     reader.done()?;
     Ok(recordings)
 }
@@ -2910,6 +3101,7 @@ mod tests {
         for frame in to_server {
             assert_eq!(ToServer::decoded(&frame.encoded()).ok(), Some(frame));
         }
+
         for frame in from_server {
             assert_eq!(FromServer::decoded(&frame.encoded()).ok(), Some(frame));
         }
@@ -2922,6 +3114,7 @@ mod tests {
         writer.byte(9);
         writer.number(u64::from(PROTOCOL_VERSION));
         writer.length(HEADS_ASKED_AT_MOST + 1);
+
         for _ in 0..=HEADS_ASKED_AT_MOST {
             writer.fixed(&[0; SPACE_BYTES]);
             writer.fixed(&[0; TOKEN_BYTES]);
@@ -3390,6 +3583,7 @@ mod tests {
         assert_eq!(answers[0].encoded()[0], 15);
         assert_eq!(answers[1].encoded()[0], 21);
         assert_eq!(kept.encoded()[0], 11);
+
         for answer in answers {
             assert_eq!(
                 FromPeer::decoded(&answer.encoded()).expect("decoded"),
@@ -3586,6 +3780,7 @@ mod tests {
                 artist: artist.map(str::to_owned),
             })
         };
+
         for recognition in [
             None,
             Some(SharedRecognition::Unheard),
@@ -4171,6 +4366,7 @@ mod tests {
         for _ in 0..count {
             candidates.push(reader.address()?);
         }
+
         reader.done()?;
         Ok(candidates)
     }
@@ -4179,6 +4375,7 @@ mod tests {
         let mut writer = Writer::new();
 
         writer.length(addresses.len());
+
         for address in addresses {
             writer.address(*address);
         }

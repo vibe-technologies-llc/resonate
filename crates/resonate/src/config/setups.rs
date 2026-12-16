@@ -62,6 +62,7 @@ impl SetupSaid {
                         .and_then(|bindings| bindings.fallback().cloned()),
                 );
             }
+
             ConfigKey::Quality => self.quality = said.quality,
             ConfigKey::FilterPhase => self.filter_phase = said.filter_phase,
             ConfigKey::Dither => self.dither = said.dither,
@@ -127,6 +128,7 @@ impl Bindings {
                 Some(binding) => {
                     by_sink.insert(output.clone(), binding.clone());
                 }
+
                 None => {
                     by_sink.remove(output);
                 }

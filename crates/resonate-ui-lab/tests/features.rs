@@ -52,10 +52,12 @@ fn feature_sets(tree: &str) -> BTreeMap<&str, BTreeSet<&str>> {
 fn expected_difference(package: &str, binary: &BTreeSet<&str>, lab: &BTreeSet<&str>) -> bool {
     match package.split_whitespace().next() {
         Some("resonate-ui") => binary.iter().copied().eq([""]) && lab.iter().copied().eq(["lab"]),
+
         Some("toml_edit") => {
             binary.iter().copied().eq(["display,parse", "parse"])
                 && lab.iter().copied().eq(["parse"])
         }
+
         _ => false,
     }
 }

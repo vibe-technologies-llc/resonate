@@ -134,6 +134,7 @@ impl Framing for Mpeg {
             if is_an_info_note(opening, header) || is_a_vbri_note(opening, header) {
                 continue;
             }
+
             return Ok(Some(Walked {
                 at,
                 length,
@@ -156,9 +157,11 @@ fn mpeg_sync(stream: &mut MediaSourceStream<'_>) -> Result<u32> {
         while word & MPEG_SYNCED != MPEG_SYNCED {
             word = (word << 8) | u32::from(stream.read_u8()?);
         }
+
         if could_head_a_frame(word) {
             return Ok(word);
         }
+
         word = (word << 8) | u32::from(stream.read_u8()?);
     }
 }
@@ -187,6 +190,7 @@ fn is_an_info_note(opening: &[u8], header: FrameHeader) -> bool {
     if named != XING && named != INFO {
         return false;
     }
+
     if opening
         .get(header_bytes(header)..at)
         .is_none_or(|side| side.iter().any(|&byte| byte != 0))
@@ -207,9 +211,11 @@ fn is_a_vbri_note(opening: &[u8], header: FrameHeader) -> bool {
     if header.xing_at().is_none() || header.length < VBRI_AT + VBRI_BYTES_AT_LEAST {
         return false;
     }
+
     if opening.get(VBRI_AT..VBRI_AT + 4) != Some(VBRI.as_slice()) {
         return false;
     }
+
     if opening
         .get(header_bytes(header)..VBRI_AT)
         .is_none_or(|side| side.iter().any(|&byte| byte != 0))
@@ -281,6 +287,7 @@ impl Framing for Adts {
         if until_eof(stream.read_buf_exact(&mut body).map_err(Error::from))?.is_none() {
             return Ok(None);
         }
+
         if (body[0] >> 2) & 0b1111 >= ADTS_SAMPLE_RATES {
             return decode_error("adts: invalid sample rate");
         }
@@ -292,6 +299,7 @@ impl Framing for Adts {
         if length < header {
             return decode_error("adts: invalid adts frame length");
         }
+
         if body[4] & 0b11 != 0 {
             return decode_error("adts: only 1 aac frame per adts packet is supported");
         }
@@ -319,9 +327,11 @@ impl Framing for Adts {
 fn until_eof<T>(read: Result<T>) -> Result<Option<T>> {
     match read {
         Ok(read) => Ok(Some(read)),
+
         Err(Error::IoError(source)) if source.kind() == std::io::ErrorKind::UnexpectedEof => {
             Ok(None)
         }
+
         Err(source) => Err(source),
     }
 }
@@ -440,6 +450,7 @@ impl<'s, F: Framing> Framed<'s, F> {
     fn required(&self, to: SeekTo) -> Result<Timestamp> {
         match to {
             SeekTo::Timestamp { ts, .. } => Ok(ts),
+
             SeekTo::Time { time, .. } => {
                 let base = self
                     .tracks
@@ -476,6 +487,7 @@ impl<'s, F: Framing> Framed<'s, F> {
         let apart = i64::try_from(samples.saturating_mul(MARKED_EVERY_FRAMES)).unwrap_or(i64::MAX);
 
         let near = ts.saturating_sub(apart)..=ts.saturating_add(apart);
+
         if self.marks.range(near).next().is_none() {
             self.marks.insert(ts, (mark.at, found));
         }
@@ -516,9 +528,11 @@ impl<'s, F: Framing> Framed<'s, F> {
 
                 self.keep_a_mark(before.mark(), before.walked.samples, Found::Walked);
             }
+
             if behind.len() == FRAMES_HELD_BEHIND {
                 behind.pop_front();
             }
+
             behind.push_back(Frame {
                 walked,
                 ts,
@@ -532,6 +546,7 @@ impl<'s, F: Framing> Framed<'s, F> {
             if ends > required {
                 break walked;
             }
+
             ts = ends;
         };
 
@@ -696,6 +711,7 @@ impl<'s, F: Framing> FormatReader for Framed<'s, F> {
             self.next = seeked.actual_ts;
             return Ok(seeked);
         }
+
         if required < self.music.ts {
             return seek_error(SeekErrorKind::OutOfRange);
         }
@@ -723,7 +739,9 @@ impl<'s, F: Framing> FormatReader for Framed<'s, F> {
                     actual_ts: restart.ts,
                 })
             }
+
             Ok(None) => self.walk_from_the_opening(stream, mode, required),
+
             Err(source) => {
                 self.reopen_at_the_opening(stream)?;
                 Err(source)

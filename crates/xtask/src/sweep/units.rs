@@ -54,6 +54,7 @@ pub fn bytes_of(folder: &Folder) -> Result<u64, Error> {
                 }
             }
         }
+
         Shape::Plain {
             only: Some(extension),
             ..
@@ -64,6 +65,7 @@ pub fn bytes_of(folder: &Folder) -> Result<u64, Error> {
                 }
             }
         }
+
         Shape::Plain { only: None, .. } => {
             measured_into(&folder.path, Counting::Shared, &mut seen, &mut measure)?;
         }
@@ -82,16 +84,19 @@ pub fn profiles_of(target: &Path) -> Vec<PathBuf> {
         if child.join(CARGO_TARGET_MARK).is_file() {
             continue;
         }
+
         if !locks_within(&child).is_empty() {
             profiles.push(child);
             continue;
         }
+
         profiles.extend(
             folders_within(&child)
                 .into_iter()
                 .filter(|grandchild| !locks_within(grandchild).is_empty()),
         );
     }
+
     profiles.sort();
     profiles
 }
@@ -284,6 +289,7 @@ fn plain_units(
         if only.is_some_and(|extension| !has_extension(&path, extension)) {
             continue;
         }
+
         if fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_symlink()) {
             continue;
         }
@@ -321,6 +327,7 @@ fn entries_at(folder: &Path, depth: usize, aside: &[&str]) -> Vec<PathBuf> {
             })
             .collect();
     }
+
     level.sort();
     level
 }
@@ -338,6 +345,7 @@ fn holds_extension(path: &Path, extension: &str) -> bool {
         if has_extension(&path, extension) {
             return true;
         }
+
         waiting.extend(folders_within(&path));
         waiting.extend(
             entries_within(&path)
@@ -427,6 +435,7 @@ fn counted(
     if counts {
         measure.bytes += metadata.len();
     }
+
     measure.newest = measure.newest.max(Some(used(metadata)));
 }
 

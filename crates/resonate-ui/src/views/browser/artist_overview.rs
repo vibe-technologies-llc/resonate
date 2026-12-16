@@ -104,9 +104,11 @@ pub(super) fn bucket_of_held(album: &Album, artist: ArtistId) -> ReleaseBucket {
 fn bucket_of_kind(kind: Option<&str>) -> ReleaseBucket {
     match kind.map(str::to_ascii_lowercase).as_deref() {
         Some("single" | "ep") => ReleaseBucket::SingleOrEp,
+
         Some("compilation" | "live" | "remix" | "soundtrack" | "dj-mix" | "mixtape/street") => {
             ReleaseBucket::Compilation
         }
+
         _ => ReleaseBucket::Album,
     }
 }
@@ -115,12 +117,15 @@ pub(super) fn matches_filter(album: &Album, artist: ArtistId, filter: Discograph
     match filter {
         DiscographyFilter::All => true,
         DiscographyFilter::Albums => bucket_of_held(album, artist) == ReleaseBucket::Album,
+
         DiscographyFilter::SinglesAndEps => {
             bucket_of_held(album, artist) == ReleaseBucket::SingleOrEp
         }
+
         DiscographyFilter::Compilations => {
             bucket_of_held(album, artist) == ReleaseBucket::Compilation
         }
+
         DiscographyFilter::AppearsOn => bucket_of_held(album, artist) == ReleaseBucket::AppearsOn,
         DiscographyFilter::NotHeld => false,
     }
@@ -129,15 +134,19 @@ pub(super) fn matches_filter(album: &Album, artist: ArtistId, filter: Discograph
 pub(super) fn unheld_matches_filter(album: &AlbumNotHeld, filter: DiscographyFilter) -> bool {
     match filter {
         DiscographyFilter::All | DiscographyFilter::NotHeld => true,
+
         DiscographyFilter::Albums => {
             bucket_of_kind(album.release.kind.as_deref()) == ReleaseBucket::Album
         }
+
         DiscographyFilter::SinglesAndEps => {
             bucket_of_kind(album.release.kind.as_deref()) == ReleaseBucket::SingleOrEp
         }
+
         DiscographyFilter::Compilations => {
             bucket_of_kind(album.release.kind.as_deref()) == ReleaseBucket::Compilation
         }
+
         DiscographyFilter::AppearsOn => false,
     }
 }
@@ -151,6 +160,7 @@ pub(super) fn filter_count(
     match filter {
         DiscographyFilter::All => records.len() + not_held.len(),
         DiscographyFilter::NotHeld => not_held.len(),
+
         filter => {
             records
                 .iter()
@@ -620,11 +630,13 @@ impl RootView {
             if cells.len() == OVERVIEW_DISCOGRAPHY_AT_MOST {
                 break;
             }
+
             cells.push(
                 self.album_cell_captioned(album, side, Caption::Beside(artist), None, None, cx)
                     .into_any_element(),
             );
         }
+
         for album in not_held
             .iter()
             .filter(|album| unheld_matches_filter(album, filter))
@@ -632,6 +644,7 @@ impl RootView {
             if cells.len() == OVERVIEW_DISCOGRAPHY_AT_MOST {
                 break;
             }
+
             cells.push(self.album_not_held_cell(album, side, cx).into_any_element());
         }
 
@@ -817,18 +830,21 @@ impl RootView {
                 value: kind,
             });
         }
+
         if let Some(gender) = detail.gender.clone() {
             facts.push(Fact {
                 label: words::browser::gender(),
                 value: gender,
             });
         }
+
         if let Some(origin) = detail.began_in.clone() {
             facts.push(Fact {
                 label: words::browser::origin(),
                 value: origin,
             });
         }
+
         if let Some(area) = detail
             .area
             .clone()
@@ -840,6 +856,7 @@ impl RootView {
                 value: area,
             });
         }
+
         if let Some(span) = span_of(detail) {
             facts.push(Fact {
                 label: words::browser::active(),
@@ -910,6 +927,7 @@ impl RootView {
             for fact in &facts {
                 rows = rows.child(fact_row(fact));
             }
+
             card = card.child(rows);
         }
 
@@ -919,6 +937,7 @@ impl RootView {
             for genre in genres {
                 tags = tags.child(kit::tag(genre));
             }
+
             card = card.child(tags);
         }
 
@@ -941,6 +960,7 @@ impl RootView {
                         )),
                 );
             }
+
             card = card.child(links);
         }
 

@@ -471,6 +471,7 @@ impl Searching {
                 asked: now,
             }),
         }
+
         if walked.len() > WALKS_PINNED_AT_MOST {
             walked.sort_by_key(|pin| std::cmp::Reverse(pin.asked));
             walked.truncate(WALKS_PINNED_AT_MOST);
@@ -1085,6 +1086,7 @@ impl Worded {
                     Some((fit, *field))
                 })
                 .max(),
+
             Reach::Begins => {
                 let named = reached()
                     .filter_map(|(field, name)| {
@@ -1173,6 +1175,7 @@ impl Asking {
                                 sings |= word.column == Some(Column::Lyrics);
                                 Asks::Word(Worded::of(word.column, word.reach, &word.text, false))
                             }
+
                             Condition::Term(term) => {
                                 asks_of_studies |= is_studied(*term);
                                 Asks::Term(*term)
@@ -1323,6 +1326,7 @@ fn term_holds(term: Term, row: &Row, now: i64, studied: Option<&Studied>) -> boo
         Term::Added { compare, age } => row
             .added
             .is_some_and(|at| compared(compare.flipped(), at, now.saturating_sub(seconds_of(age)))),
+
         Term::Plays {
             compare,
             plays,
@@ -1333,10 +1337,12 @@ fn term_holds(term: Term, row: &Row, now: i64, studied: Option<&Studied>) -> boo
                     let since = now.saturating_sub(seconds_of(age));
                     row.heard.iter().filter(|at| **at >= since).count()
                 }
+
                 None => row.heard.len(),
             };
             compared(compare, counted as u64, u64::from(plays))
         }
+
         Term::Played { compare, age } => row
             .played()
             .is_some_and(|at| compared(compare.flipped(), at, now.saturating_sub(seconds_of(age)))),
@@ -1408,11 +1414,13 @@ fn shaped(shape: Shape, row: &Row, studied: Option<&Studied>) -> bool {
         Shape::Mono => track.channels == 1,
         Shape::Stereo => track.channels == 2,
         Shape::Multichannel => track.channels > 2,
+
         Shape::HiRes => {
             row.codec.is_lossless()
                 && (track.rate > CD_SAMPLE_RATE
                     || track.bits.is_some_and(|bits| bits > CD_SAMPLE_DEPTH))
         }
+
         Shape::Favourite => track.favourite,
         Shape::Fake => studied.is_some_and(|studied| studied.fake.contains(&track.id)),
         Shape::Suspect => studied.is_some_and(|studied| studied.suspect.contains(&track.id)),
@@ -1601,6 +1609,7 @@ impl AlbumGroup {
 
         owners.sort_unstable();
         owners.dedup();
+
         if owners.len() > 1 {
             let various = words::search::various_artists();
 
@@ -1749,6 +1758,7 @@ impl Index {
             };
 
             after = last;
+
             for (_, track, began) in page {
                 heard.entry(track).or_default().push(began);
             }
@@ -1811,6 +1821,7 @@ impl Index {
                 *artist.spellings.entry(spelling).or_default() += 1;
             }
         }
+
         for artist in &mut artists {
             artist.settle(&rows, &albums);
         }
@@ -1848,6 +1859,7 @@ impl Index {
 
         for row in &self.rows {
             let (artist, genre) = (row.track.artist.trim(), row.track.genre.trim());
+
             if !artist.is_empty() && !genre.is_empty() {
                 shelved.insert((artist, genre));
             }
@@ -1874,6 +1886,7 @@ impl Index {
 
         for row in &self.rows {
             let genre = row.track.genre.trim();
+
             if !genre.is_empty() {
                 *held.entry(genre).or_default() += 1;
             }
@@ -1889,6 +1902,7 @@ impl Index {
 
         for row in &self.rows {
             let genre = row.track.genre.trim();
+
             if let Some(year) = row.year
                 && !genre.is_empty()
             {
@@ -1906,6 +1920,7 @@ impl Index {
 
         for row in &self.rows {
             let genre = row.track.genre.trim();
+
             if !genre.is_empty() && row.plays() > 0 {
                 *played.entry(genre).or_default() += row.plays() as u64;
             }
@@ -1966,6 +1981,7 @@ impl Index {
             let Some(album) = self.rows[at].album_group else {
                 continue;
             };
+
             if !pictured.contains(&album) && self.albums[album].has_a_picture(&self.rows) {
                 pictured.push(album);
             }
@@ -2224,6 +2240,7 @@ fn in_saved_order(
         | SortOrder::Later(_)
         | SortOrder::AlbumThenTrack
         | SortOrder::Album => in_track_order(TrackOrder::Album, one, other),
+
         SortOrder::InTune => {
             let studied = asking.studied.as_deref();
 
@@ -2232,6 +2249,7 @@ fn in_saved_order(
                 .then(other.plays().cmp(&one.plays()))
                 .then_with(|| in_track_order(TrackOrder::Album, one, other))
         }
+
         SortOrder::Title => in_track_order(TrackOrder::Title, one, other),
         SortOrder::Artist => in_track_order(TrackOrder::Artist, one, other),
         SortOrder::DateAdded => one
@@ -2250,6 +2268,7 @@ fn in_saved_order(
             .cmp(&in_format_order(other))
             .then_with(|| placed(one).cmp(&placed(other)))
             .then(one.track.id.cmp(&other.track.id)),
+
         SortOrder::PlaysThisMonth => {
             let since = asking.now.saturating_sub(seconds_of(A_MONTH_OF_PLAYS));
             let lately = |row: &Row| row.heard.iter().filter(|at| **at >= since).count();
@@ -2406,6 +2425,7 @@ fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
             for meeting in meetings(&rows[*at]) {
                 match met.get(&meeting) {
                     Some(other) => gathering.join(*other, provisional),
+
                     None => {
                         met.insert(meeting, provisional);
                     }
@@ -2420,6 +2440,7 @@ fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
     let mut by_size: Vec<usize> = (0..keys.len()).collect();
 
     by_size.sort_by_key(|provisional| (Reverse(keyed_rows[*provisional].len()), *provisional));
+
     for provisional in by_size {
         let root = gathering.root(provisional);
         let group = *group_of_root.entry(root).or_insert_with(|| {
@@ -2430,11 +2451,13 @@ fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
         });
 
         album_at.insert(keys[provisional].clone(), group);
+
         for at in &keyed_rows[provisional] {
             albums[group].rows.push(*at);
             rows[*at].album_group = Some(group);
         }
     }
+
     for album in &mut albums {
         album.settle(rows);
     }
@@ -2495,6 +2518,7 @@ impl Gathering {
 
     fn join(&mut self, one: usize, other: usize) {
         let (one, other) = (self.root(one), self.root(other));
+
         if one != other {
             self.parent[one.max(other)] = one.min(other);
         }
@@ -2519,6 +2543,7 @@ fn sleeve_of(uri: &str) -> Option<String> {
             }
             folder.to_owned()
         }
+
         None => {
             let (_, held) = uri.split_once(SCHEME_ENDS)?;
             let (folder, _) = held.rsplit_once('/')?;
@@ -2556,6 +2581,7 @@ fn unescaped(text: &str) -> String {
                 kept.push(byte);
                 at += 3;
             }
+
             None => {
                 kept.push(bytes[at]);
                 at += 1;
@@ -3230,6 +3256,7 @@ mod tests {
                     ..UNTAGGED
                 },
             );
+
             if !uri.ends_with("three.flac") {
                 catalog
                     .0
@@ -3456,6 +3483,7 @@ mod tests {
                     ..UNTAGGED
                 },
             );
+
             if artwork {
                 catalog
                     .0
@@ -4122,8 +4150,10 @@ mod tests {
                     )
                     .expect("a synthetic song");
             }
+
             transaction.commit().expect("the synthetic library");
         }
+
         searching
             .search(&catalog, "warm", 50)
             .expect("the index is built");

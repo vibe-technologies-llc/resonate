@@ -128,6 +128,7 @@ impl MobilePlayer {
         if playing != Some(bookmark.track) {
             return Ok(false);
         }
+
         self.seek(bookmark.at_ms)?;
         Ok(true)
     }
@@ -356,9 +357,11 @@ mod tests {
             )
             .expect("the fold");
         refolding_on(&connection).expect("the refold");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute_batch(
                 "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec)

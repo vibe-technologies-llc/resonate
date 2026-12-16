@@ -42,6 +42,7 @@ impl Engine {
             return;
         };
         let sounding = output.stream.is_some() && (self.playing || output.awake_since.is_some());
+
         if sounding {
             self.sounded = Some((output.sink, Instant::now()));
         }
@@ -76,7 +77,9 @@ impl Engine {
         if wake.on && since.elapsed() < wake.awake_for {
             return;
         }
+
         output.awake_since = None;
+
         if let Err(error) = output.activate(false) {
             tracing::warn!(%error, "the stream kept awake would not stand down");
         }

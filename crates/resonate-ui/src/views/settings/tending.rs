@@ -150,12 +150,14 @@ fn weighing_told(weighed: &VaultWeighing, pass: Pass) -> Told {
             acts: false,
         };
     }
+
     if weighed.cancelled {
         return Told {
             text: words::settings_tending::stopped_before_it_finished(checked_told(weighed)),
             acts: false,
         };
     }
+
     if pass.applies() {
         let mended = weighed.mended.unwrap_or_default();
         let repacked = weighed
@@ -182,6 +184,7 @@ fn weighing_told(weighed: &VaultWeighing, pass: Pass) -> Told {
             weighed.unframed.len(),
         ));
     }
+
     parts.push(words::settings_tending::nothing_changed().to_owned());
     Told {
         text: parts.join(" · "),
@@ -437,6 +440,7 @@ impl RootView {
     fn weigh_the_vault(&mut self, pass: Pass, library: &Library, cx: &mut Context<Self>) {
         let handle = match library.weigh_the_vault(pass.applies()) {
             Ok(handle) => handle,
+
             Err(error) => {
                 self.tended(Tend::Check, pass, Err(error), cx);
                 return;
@@ -453,6 +457,7 @@ impl RootView {
                 cx.background_executor()
                     .timer(WEIGHING_LOOKED_AT_EVERY)
                     .await;
+
                 if this.update(cx, |_, cx| cx.notify()).is_err() {
                     return;
                 }
@@ -469,6 +474,7 @@ impl RootView {
 
     pub(crate) fn tend_to_the_vault(&mut self, tend: Tend, pass: Pass, cx: &mut Context<Self>) {
         self.lower(&Armed::TendTheVault(tend), cx);
+
         if self.settings_pane.read(cx).shown.tending.running.is_some() {
             return;
         }
@@ -509,6 +515,7 @@ impl RootView {
             pane.shown.tending.running = None;
             pane.shown.tending.weighing = None;
         });
+
         match done {
             Ok(done) if pass.applies() => {
                 self.settings_pane
@@ -516,16 +523,19 @@ impl RootView {
                 toast::tell(Notice::Done(done.told(pass).text), cx);
                 self.library.update(cx, |library, cx| library.reload(cx));
             }
+
             Ok(done) => {
                 self.settings_pane.update(cx, |pane, _| {
                     pane.shown.tending.counted.insert(tend, done.told(pass));
                 });
             }
+
             Err(error) => {
                 tracing::error!(%error, "the vault could not be tended to");
                 toast::tell(toast::could_not(tend.doing(pass), &error), cx);
             }
         }
+
         cx.notify();
     }
 }

@@ -417,6 +417,7 @@ impl WeighedFavourites {
                 self.rows[at] = row;
                 at
             }
+
             None => {
                 self.by_key.insert(row.key.clone(), self.rows.len());
                 self.rows.push(row);
@@ -424,6 +425,7 @@ impl WeighedFavourites {
             }
         };
         let alike = self.by_name.entry(named).or_default();
+
         if !alike.contains(&at) {
             alike.push(at);
         }
@@ -531,14 +533,17 @@ impl Ledger {
         if laid > MIGRATIONS.len() {
             return Err(Error::LedgerVersion { found: version });
         }
+
         for step in &MIGRATIONS[laid..] {
             transaction
                 .execute_batch(step)
                 .map_err(|source| Error::store(StoreOp::Migrate, source))?;
+
             if *step == UNHELD_ANSWERS_WAIT_FOR_THEIR_SONGS {
                 name_the_answers(&transaction)?;
             }
         }
+
         transaction
             .pragma_update(
                 None,
@@ -555,6 +560,7 @@ impl Ledger {
             .map_err(|source| Error::store(StoreOp::Read, source))?;
         let (device, clock) = match held {
             Some((device, clock)) => (device_from(&device), clock),
+
             None => {
                 let device = DeviceId::minted()?;
 
@@ -631,6 +637,7 @@ impl Ledger {
                 .execute_batch(OWE_EVERYTHING)
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         transaction
             .execute(
                 "UPDATE state SET serverless = ?1 WHERE id = 1",
@@ -1024,9 +1031,12 @@ impl Ledger {
                     if synced.seen.as_deref() == Some(digest.as_slice()) {
                         continue;
                     }
+
                     self.edited_here(catalog, synced, local, &digest)?;
                 }
+
                 None if looking == Looking::AtWhatIsHeld => {}
+
                 None => {
                     if let Some(at) = self.revivable(catalog, &stored, &still_here, local)? {
                         still_here[at] = true;
@@ -1047,11 +1057,13 @@ impl Ledger {
                             break;
                         }
                     }
+
                     if let Some(at) = adoptable {
                         still_here[at] = true;
                         self.adopted_here(catalog, &stored[at], local, &digest)?;
                         continue;
                     }
+
                     self.made_here(local, &digest)?;
                 }
             }
@@ -1137,6 +1149,7 @@ impl Ledger {
                 .filter(|(_, here)| **here)
                 .map(|(recording, _)| recording)
                 .collect::<Vec<_>>();
+
             if paired(catalog, &held, &listed)?.iter().all(Option::is_some) {
                 return Ok(Some(at));
             }
@@ -1252,6 +1265,7 @@ impl Ledger {
             entries.push((*recording).clone());
             here.push(true);
         }
+
         if entries.len() == synced.entries.len() {
             let alias = (local.name != synced.name).then(|| local.name.clone());
 
@@ -1375,9 +1389,12 @@ impl Ledger {
                     if synced.seen.as_deref() == Some(digest.as_slice()) {
                         continue;
                     }
+
                     self.query_edited_here(synced, local, &digest)?;
                 }
+
                 None if looking == Looking::AtWhatIsHeld => {}
+
                 None => {
                     if let Some(at) = stored.iter().enumerate().position(|(at, synced)| {
                         synced.gone && !still_here[at] && synced.gone_from == Some(local.at)
@@ -1386,6 +1403,7 @@ impl Ledger {
                         self.query_revived_here(&stored[at], local, &digest)?;
                         continue;
                     }
+
                     if let Some((at, synced)) = stored.iter().enumerate().find(|(at, synced)| {
                         synced.local.is_none()
                             && !synced.gone
@@ -1397,6 +1415,7 @@ impl Ledger {
                         self.query_adopted_here(catalog, synced, local)?;
                         continue;
                     }
+
                     self.query_made_here(local, &digest)?;
                 }
             }
@@ -1539,6 +1558,7 @@ impl Ledger {
 
         for (at, row) in held.iter().enumerate() {
             held_by_key.insert(row.key.as_str(), at);
+
             if let Some(recording) = &row.recording {
                 held_by_name
                     .entry(recording.named_key())
@@ -1589,6 +1609,7 @@ impl Ledger {
                 }) else {
                     continue;
                 };
+
                 if let Some(own) = catalog.held_as(recording).map_err(Error::Catalog)? {
                     held_as.insert(at, own);
                 }
@@ -1650,7 +1671,9 @@ impl Ledger {
                         )
                         .map_err(|source| Error::store(StoreOp::Write, source))?;
                 }
+
                 None if looking == Looking::AtWhatIsHeld => {}
+
                 None => {
                     transaction
                         .execute(
@@ -1666,6 +1689,7 @@ impl Ledger {
                 }
             }
         }
+
         for (at, row) in held.iter().enumerate() {
             if !row.here || favoured_by_key.contains_key(&row.key) {
                 continue;
@@ -1751,6 +1775,7 @@ impl Ledger {
                 )
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         transaction
             .execute(
                 "UPDATE state SET listens_mark = max(listens_mark, ?1) WHERE id = 1",
@@ -2040,6 +2065,7 @@ impl Ledger {
                     "UPDATE bookmarks SET owed = 0 WHERE key = ?1 AND nanos = ?2 AND stamped_by = ?3",
                     params![note.key.0.as_slice(), note.stamp.nanos, note.stamp.device.0.as_slice()],
                 ),
+
                 Change::Answer(note) => {
                     let slot = AnswerSlot::of(&note.recording, &note.answer);
                     transaction.execute(
@@ -2081,6 +2107,7 @@ impl Ledger {
                     );
                     continue;
                 }
+
                 self.clock.saw(stamp);
             }
 
@@ -2089,44 +2116,55 @@ impl Ledger {
                     self.device_arrived(note)?;
                     false
                 }
+
                 Change::Forgotten(forgotten) => {
                     self.forgotten_arrived(forgotten)?;
                     false
                 }
+
                 Change::Playlist(note) => self.playlist_arrived(catalog, note)?,
                 Change::Query(note) => self.query_arrived(catalog, note)?,
                 Change::Favourite(note) => self.favourite_arrived(catalog, note, &mut weighed)?,
                 Change::Listen(listen) => self.listen_arrived(catalog, listen)?,
+
                 Change::Handoff(handoff) => {
                     self.handoff_arrived(handoff)?;
                     false
                 }
+
                 Change::Answer(note) => self.answer_arrived(catalog, note)?,
+
                 Change::PlaylistFolded(folded) => {
                     self.playlist_folded(folded)?;
                     false
                 }
+
                 Change::QueryFolded(folded) => {
                     self.query_folded(folded, false)?;
                     false
                 }
+
                 Change::Share(note) => {
                     self.share_arrived(catalog, note)?;
                     false
                 }
+
                 Change::Layout(note) => {
                     self.layout_arrived(note)?;
                     false
                 }
+
                 Change::Deletion(note) => {
                     self.deletion_arrived(note)?;
                     false
                 }
+
                 Change::Bookmark(note) => self.bookmark_arrived(catalog, note)?,
             };
 
             applied.changed_here += usize::from(changed);
         }
+
         applied.changed_here += self.settle_deletions(catalog)?;
         applied.changed_here += self.fold_playlists(catalog)?;
         applied.changed_here += self.fold_queries(catalog)?;
@@ -2138,6 +2176,7 @@ impl Ledger {
         if note.device == self.device {
             return Ok(());
         }
+
         self.connection
             .execute(
                 "INSERT INTO devices (device, name, platform, nanos, stamped_by) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -2235,6 +2274,7 @@ impl Ledger {
                 )
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         transaction
             .commit()
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -2246,6 +2286,7 @@ impl Ledger {
         if handoff.device == self.device {
             return Ok(());
         }
+
         self.connection
             .execute(
                 "INSERT INTO handoffs (device, rows, at, position, playing, nanos, stamped_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
@@ -2269,6 +2310,7 @@ impl Ledger {
         if note.device == self.device {
             return Ok(());
         }
+
         self.connection
             .execute(
                 "INSERT INTO layouts (device, layout, nanos, stamped_by) VALUES (?1, ?2, ?3, ?4)
@@ -2307,6 +2349,7 @@ impl Ledger {
         {
             return Ok(false);
         }
+
         if let Some(survivor) = self.playlist_folds()?.folds_away(note.key)
             && stored.as_ref().is_none_or(|stored| stored.gone)
             && self.stored_playlist(survivor)?.is_some()
@@ -2319,6 +2362,7 @@ impl Ledger {
             if let Some(at) = local {
                 catalog.remove_playlist(at).map_err(Error::Catalog)?;
             }
+
             self.connection
                 .execute(
                     "INSERT INTO playlists (key, name, entries, here, gone, nanos, stamped_by) VALUES (?1, '', ?2, ?3, 1, ?4, ?5)
@@ -2343,6 +2387,7 @@ impl Ledger {
             if stored.is_none() {
                 self.fold_a_namesake_made_apart(note.key, body)?;
             }
+
             namesake = self.namesake_folded_into(note.key)?;
             if let Some(namesake) = &namesake {
                 self.fold_tombstoned(namesake)?;
@@ -2360,11 +2405,13 @@ impl Ledger {
                             Some(pending) => orphaned_by_a_write(catalog, pending, &playlist)?,
                             None => false,
                         };
+
                     if alike && !self.maps_local(playlist.at)? {
                         unmapped = Some(playlist);
                         break;
                     }
                 }
+
                 if let Some(unmapped) = unmapped {
                     local = Some(unmapped.at);
 
@@ -2372,6 +2419,7 @@ impl Ledger {
                     let pairs = paired(catalog, &body.entries.iter().collect::<Vec<_>>(), &listed)?;
 
                     let left = unpaired(&pairs, listed.len());
+
                     for (recording, _) in listed
                         .into_iter()
                         .zip(left)
@@ -2393,6 +2441,7 @@ impl Ledger {
             {
                 alias
             }
+
             _ => body.name.clone(),
         };
 
@@ -2448,6 +2497,7 @@ impl Ledger {
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
+
         if namesake.is_some_and(|namesake| namesake.keep_songs) {
             self.songs_kept_for(note.key)?;
         }
@@ -2540,12 +2590,14 @@ impl Ledger {
             self.folded_into(catalog, &folded, &survivor)?;
             changed += 1;
         }
+
         for fold in self.unabsorbed_playlist_folds()? {
             let survivor = folds.survivor_of(fold.into).unwrap_or(fold.into);
 
             if self.stored_playlist(survivor)?.is_none() {
                 continue;
             }
+
             changed += usize::from(self.absorbed_into(catalog, survivor, &fold.entries)?);
             self.connection
                 .execute(
@@ -2567,6 +2619,7 @@ impl Ledger {
             if let Some(at) = folded.local {
                 catalog.remove_playlist(at).map_err(Error::Catalog)?;
             }
+
             return self.fold_tombstoned(folded);
         }
 
@@ -2592,6 +2645,7 @@ impl Ledger {
         if grew || written_into.is_some() {
             self.survivor_rewritten(catalog, survivor, written_into, &entries, grew)?;
         }
+
         if folded.keep_songs {
             self.songs_kept_for(survivor.key)?;
         }
@@ -2612,6 +2666,7 @@ impl Ledger {
         if entries.len() == survivor.entries.len() {
             return Ok(false);
         }
+
         self.survivor_rewritten(catalog, &survivor, survivor.local, &entries, true)?;
         Ok(true)
     }
@@ -2640,6 +2695,7 @@ impl Ledger {
                     Some(projection_digest(&written.name, &written.entries).to_vec()),
                 )
             }
+
             None => {
                 let mut here = survivor.here.clone();
 
@@ -2832,6 +2888,7 @@ impl Ledger {
         {
             return Ok(false);
         }
+
         if self.query_folds()?.folds_away(note.key).is_some()
             && stored.as_ref().is_none_or(|stored| stored.gone)
         {
@@ -2854,6 +2911,7 @@ impl Ledger {
             if let (Some(at), true) = (local, catalog.keeps_queries()) {
                 catalog.remove_playlist(at).map_err(Error::Catalog)?;
             }
+
             self.connection
                 .execute(
                     "INSERT INTO queries (key, name, gone, nanos, stamped_by) VALUES (?1, '', 1, ?2, ?3)
@@ -2878,13 +2936,16 @@ impl Ledger {
                 if stored.is_none() {
                     folding = self.query_namesake_made_apart(note.key, body)?;
                 }
+
                 if folding.is_none() {
                     folding = self
                         .query_namesake_folded_into(note.key)?
                         .map(|namesake| (namesake, false));
                 }
+
                 local = match &folding {
                     Some((namesake, _)) => namesake.local,
+
                     None => {
                         let pending = stored
                             .as_ref()
@@ -2896,6 +2957,7 @@ impl Ledger {
                                 || pending.is_some_and(|pending| {
                                     orphaned_by_a_query_write(pending, &query)
                                 });
+
                             if alike && !self.maps_local_query(query.at)? {
                                 unmapped = Some(query.at);
                                 break;
@@ -2921,11 +2983,13 @@ impl Ledger {
             if local.is_none() {
                 self.query_pending(note, body)?;
             }
+
             written = match catalog.write_query(local, &wanted) {
                 Ok(written) => Some(written),
                 Err(Refused::Unwritable) => None,
                 Err(refused) => return Err(Error::Catalog(refused)),
             };
+
             if written.is_some()
                 && let Some((namesake, made_apart)) = folding
             {
@@ -2938,6 +3002,7 @@ impl Ledger {
                         true,
                     )?;
                 }
+
                 self.query_fold_tombstoned(&namesake)?;
             }
         }
@@ -3060,8 +3125,10 @@ impl Ledger {
                 if let Some(at) = folded.local {
                     catalog.remove_playlist(at).map_err(Error::Catalog)?;
                 }
+
                 self.query_fold_tombstoned(&folded)?;
             }
+
             changed += 1;
         }
         Ok(changed)
@@ -3386,6 +3453,7 @@ impl Ledger {
             if !newly.iter().any(|held| *held) {
                 continue;
             }
+
             if locals.is_none() {
                 locals = Some(catalog.playlists().map_err(Error::Catalog)?);
             }
@@ -3512,6 +3580,7 @@ impl Ledger {
                 )?;
                 self.query_fold_tombstoned(made)?;
             }
+
             self.query_written(&stored, &written)?;
             settled += 1;
         }
@@ -3559,11 +3628,13 @@ impl Ledger {
                 if stored.gone || !(follow.everything || self.keeps_songs(stored.key)?) {
                     continue;
                 }
+
                 for recording in &stored.entries {
                     wanted.insert(recording.key(), recording.clone());
                 }
             }
         }
+
         if follow.favourites || follow.everything {
             for recording in self.favoured()? {
                 wanted.insert(recording.key(), recording);
@@ -3641,6 +3712,7 @@ impl Ledger {
                     .exists(params![key.as_str()])
                     .map_err(|source| Error::store(StoreOp::Read, source))?;
             }
+
             if !held_back {
                 kept.push(recording);
             }
@@ -4231,6 +4303,7 @@ fn paired(
         if let Some(at) = pair {
             taken[at] = true;
         }
+
         pairs.push(pair);
     }
 
@@ -4246,6 +4319,7 @@ fn paired(
         *pair = (0..listed.len()).find(|at| {
             !taken[*at] && (*listed[*at] == own || listed[*at].names_the_same_song_as(&own))
         });
+
         if let Some(at) = *pair {
             taken[at] = true;
         }
@@ -4270,9 +4344,11 @@ fn bundled(changes: Vec<Change>) -> Vec<Vec<Change>> {
             bundles.push(std::mem::take(&mut bundle));
             bytes = 0;
         }
+
         bytes += size;
         bundle.push(change);
     }
+
     if !bundle.is_empty() {
         bundles.push(bundle);
     }
@@ -4345,6 +4421,7 @@ pub(crate) fn lacked(catalog: &dyn Catalog, recording: &Recording) -> Result<boo
             .map(|held| !held)
             .map_err(Error::Catalog);
     }
+
     if catalog.holds(recording).map_err(Error::Catalog)? {
         catalog
             .forgive_deletion(recording)
@@ -4457,6 +4534,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device, clock) VALUES (1, ?1, ?2)",
@@ -4571,6 +4649,7 @@ mod tests {
                 .execute(insert, params![ahead])
                 .expect("a row stamped while the clock ran days ahead");
         }
+
         ledger
             .connection
             .execute("UPDATE deletions SET heard = ?1, owed = 0", params![ahead])
@@ -4631,6 +4710,7 @@ mod tests {
 
         assert!((before..=after).contains(&kept.cast_signed()));
         assert_eq!(kept.cast_signed(), set_back);
+
         for wall_time in [heard, refused, joined] {
             assert!((before..=after).contains(&wall_time), "{wall_time}");
         }
@@ -4728,6 +4808,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO playlists(key, name, entries, here, nanos, stamped_by)
@@ -4773,6 +4854,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device) VALUES (1, ?1)",
@@ -4821,6 +4903,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device, space) VALUES (1, ?1, ?2)",
@@ -4871,11 +4954,13 @@ mod tests {
             .expect("the step is in the chain");
 
         refolding_on(&connection).expect("the refold");
+
         for step in &MIGRATIONS[..before] {
             connection
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device, space) VALUES (1, ?1, ?2)",
@@ -4930,6 +5015,7 @@ mod tests {
                 .execute_batch(step)
                 .expect("the ledger of before");
         }
+
         connection
             .execute(
                 "INSERT INTO state (id, device) VALUES (1, ?1)",
@@ -5026,6 +5112,7 @@ mod tests {
                 params![[3_u8; 16].as_slice()],
             )
             .expect("a state row");
+
         for (key, by) in [([1_u8; 16], [3_u8; 16]), ([2_u8; 16], [4_u8; 16])] {
             connection
                 .execute(
@@ -5034,6 +5121,7 @@ mod tests {
                 )
                 .expect("a query row");
         }
+
         connection
             .pragma_update(None, "user_version", 3)
             .expect("stamped");

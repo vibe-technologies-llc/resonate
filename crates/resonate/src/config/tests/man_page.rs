@@ -153,6 +153,7 @@ fn the_man_page_gives_every_spelling_a_setting_takes() {
 
     for (key, spellings) in &spelled {
         let entry = entry_of(key.as_str());
+
         for spelling in spellings {
             assert!(
                 entry.contains(spelling.as_str()),

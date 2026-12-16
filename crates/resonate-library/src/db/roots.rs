@@ -220,6 +220,7 @@ impl Library {
                     emptied.extend(path.parent().map(Path::to_path_buf));
                     gone.push(path);
                 }
+
                 Removal::AlreadyGone => {
                     if out_of_reach.is_none() {
                         out_of_reach = Some(self.out_of_reach()?);
@@ -235,12 +236,14 @@ impl Library {
                         kept.push(path);
                     }
                 }
+
                 Removal::Kept => {
                     done.kept += 1;
                     kept.push(path);
                 }
             }
         }
+
         self.prune_the_emptied(&emptied)?;
 
         done.tracks = self.settle_removals(&gone, &kept)?;
@@ -280,11 +283,13 @@ impl Library {
             match deleted::found_at(&path, &mut out_of_reach) {
                 Found::Gone => gone.push(path),
                 Found::Stands => kept.push(path),
+
                 Found::OutOfReach => {
                     tracing::info!(path = %path.display(), "a removal left under way waits for its file to be in reach again");
                 }
             }
         }
+
         tracing::info!(
             gone = gone.len(),
             kept = kept.len(),
@@ -318,6 +323,7 @@ impl Library {
                     Ok(_) => {
                         self.forget_vault_object(&object.key)?;
                     }
+
                     Err(error) => {
                         tracing::warn!(path = %object.path.display(), %error, "a deleted track's vault object stays for the next prune");
                     }

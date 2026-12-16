@@ -201,10 +201,12 @@ fn looked(
     for artist in due.iter().take(ARTISTS_ASKED_AT_ONCE) {
         let released = match refusing.heard(asked(&artist.mbid), || {}) {
             Ok(Reply::Answered(discography)) => discography.releases,
+
             Ok(Reply::Refused) => {
                 refused += 1;
                 Vec::new()
             }
+
             Err(source) => {
                 return Ok(NewReleasesLooked {
                     stopped: Some(ended_by(source)?),
@@ -236,10 +238,12 @@ fn looked(
 fn ended_by(source: resonate_library::Error) -> Result<EnrichmentStop> {
     match source {
         resonate_library::Error::Offline { .. } => Ok(EnrichmentStop::Offline),
+
         resonate_library::Error::Metered { .. } => {
             tracing::info!("the connection is metered, and the look for new releases ends here");
             Ok(EnrichmentStop::Metered)
         }
+
         resonate_library::Error::Unreachable { op, source } => {
             tracing::warn!(
                 error = %source,
@@ -248,6 +252,7 @@ fn ended_by(source: resonate_library::Error) -> Result<EnrichmentStop> {
             );
             Ok(EnrichmentStop::Unreachable)
         }
+
         resonate_library::Error::RefusedInARow { op, refusals } => {
             tracing::warn!(
                 ?op,
@@ -256,6 +261,7 @@ fn ended_by(source: resonate_library::Error) -> Result<EnrichmentStop> {
             );
             Ok(EnrichmentStop::Refused)
         }
+
         other => Err(Error::reference(LookupOp::ReleaseGroupsOfArtist, other)),
     }
 }
@@ -267,6 +273,7 @@ fn ask_for_covers(
     for group in catalog.covers_due_for_new_releases()? {
         match covered(&group) {
             Ok(art) => catalog.keep_unheld_cover(&group, art.as_ref())?,
+
             Err(error) => {
                 tracing::debug!(%error, "the cover of a new release was not asked");
                 break;
@@ -312,6 +319,7 @@ impl Catalog {
 
         for row in rows {
             let (mbid, asked) = row.map_err(read_error)?;
+
             if let Ok(mbid) = Mbid::new(&mbid) {
                 artists.push(DueArtist {
                     mbid,
@@ -356,6 +364,7 @@ impl Catalog {
                 )
                 .map_err(write_error)?;
         }
+
         transaction
             .execute(NEW_RELEASES_ASKED, params![id, found])
             .map_err(write_error)?;
@@ -404,6 +413,7 @@ impl Catalog {
         for group in groups {
             marked += transaction.execute(&sql, [group]).map_err(write_error)?;
         }
+
         transaction.commit().map_err(write_error)?;
 
         Ok(u32::try_from(marked).unwrap_or(u32::MAX))
@@ -949,9 +959,11 @@ mod tests {
             )
             .expect("the fold");
         refolding_on(&connection).expect("the refold");
+
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("an earlier step");
         }
+
         connection
             .execute(
                 "INSERT INTO documents

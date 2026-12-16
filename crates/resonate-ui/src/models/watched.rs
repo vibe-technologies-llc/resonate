@@ -60,6 +60,7 @@ impl Watching {
         let read_before = self.there.is_some();
         let roots = match library.roots() {
             Ok(roots) => roots,
+
             Err(error) => {
                 tracing::debug!(%error, "the roots to watch could not be read");
                 return self;
@@ -85,6 +86,7 @@ impl Watching {
                 self.uncovered_wait =
                     watch.tried_again_after(self.uncovered_wait, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER);
             }
+
             return self;
         }
 
@@ -102,6 +104,7 @@ impl Watching {
 
             self.returned.extend(returned.cloned());
         }
+
         self.absent = absent;
         self.uncovered_wait =
             laid.tried_again_after(Duration::ZERO, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER);
@@ -138,6 +141,7 @@ impl Watching {
                 }
             }
         }
+
         if self.gone.is_empty() {
             return 0;
         }
@@ -147,7 +151,9 @@ impl Watching {
                 self.gone.clear();
                 forgotten
             }
+
             Err(resonate_library::Error::AlreadyWalking) => 0,
+
             Err(error) => {
                 tracing::warn!(%error, "the files taken away under the roots could not be forgotten yet");
                 0
@@ -312,6 +318,7 @@ pub(super) fn picture_or_trouble(
 ) -> Option<Picture> {
     match read? {
         Ok(picture) => picture,
+
         Err(error) => {
             tracing::warn!(%error, doing, "a picture could not be read");
             toast::tell(toast::could_not(doing, &error), cx);
@@ -455,22 +462,27 @@ pub(super) fn refreshed_where_due(
                             .into_iter()
                             .map(|from| (from.playlist, Ok(Some(from)))),
                     ),
+
                     Ok(None) => {
                         tracing::info!(profile = %profile.page(), "a followed profile names nothing now");
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, profile = %profile.page(), "a followed profile went unread");
                     }
                 }
             }
         }
+
         Err(error) => tracing::warn!(%error, "the profiles followed went unread"),
     }
+
     match library.playlists_due_a_refresh(SystemTime::now()) {
         Ok(due) => read.extend(
             due.into_iter()
                 .map(|playlist| (playlist, library.refresh_playlist(reference, playlist))),
         ),
+
         Err(error) => {
             tracing::warn!(%error, "the playlists kept in step with a link went unread");
         }
@@ -544,6 +556,7 @@ pub(super) fn grew<T: PartialEq>(held: &mut Rows<T>, from: usize, read: Vec<T>) 
             false => Grew::Same,
         };
     }
+
     if held.len() != from {
         return Grew::Moved;
     }
@@ -563,6 +576,7 @@ pub(super) fn grew<T: PartialEq>(held: &mut Rows<T>, from: usize, read: Vec<T>) 
     if after.is_empty() {
         return Grew::Same;
     }
+
     *held = held.appended(after);
     Grew::Renewed
 }
@@ -571,6 +585,7 @@ pub(super) fn rows_renewed<T: PartialEq>(held: &mut Rows<T>, read: Vec<T>) -> bo
     if *held == *read {
         return false;
     }
+
     *held = Rows::from(read);
     true
 }

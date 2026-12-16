@@ -152,6 +152,7 @@ impl<T: Ends> Seat<T> {
 
     fn emptied(&self) {
         let running = self.held.lock().running.take();
+
         if let Some(running) = running {
             running.end();
         }
@@ -178,6 +179,7 @@ impl FiledAs {
     fn told_by(&self, config: &Config) {
         let layout = config.organise_as().to_string();
         let mut held = self.layout.lock();
+
         if held.as_deref() != Some(layout.as_str()) {
             *held = Some(layout);
             self.changes.fetch_add(1, Atomically::AcqRel);
@@ -396,13 +398,16 @@ impl Service {
                 if let Some(driven) = self.driven.lock().clone() {
                     running.sync.control_with(driven, trust);
                 }
+
                 if self.running.seated(running).is_none() {
                     tracing::debug!("sync was left while it started, so the run is let go");
                 }
                 Start::Running
             }
+
             Ok(Begun::Off) => Start::Off,
             Ok(Begun::Busy) => Start::Busy,
+
             Err(error) => {
                 tracing::warn!(%error, "devices are not synchronised, so the start is tried again");
                 Start::Failed
@@ -437,10 +442,12 @@ impl Settling {
             self.moved_to = None;
             return false;
         }
+
         if self.moved_to != Some(stamp) {
             self.moved_to = Some(stamp);
             return false;
         }
+
         self.read_at = stamp;
         self.moved_to = None;
         true
@@ -492,9 +499,11 @@ fn watching(
                         following = Following::from(arrange(&config), Instant::now(), pace);
                         continue;
                     }
+
                     filed_as.told_by(&config);
                     following.read(config);
                 }
+
                 if let Some(config) = following.due(Instant::now()) {
                     let arranged = arrange(&config);
 
@@ -504,6 +513,7 @@ fn watching(
         });
     match started {
         Ok(_) => Some(stop),
+
         Err(error) => {
             tracing::warn!(%error, "no thread could be started to follow the sync settings");
             None
@@ -543,6 +553,7 @@ impl Syncing {
             if let Some(watching) = self.watching {
                 let _ = watching.try_send(());
             }
+
             self.service.running.ended();
         }
     }
@@ -554,6 +565,7 @@ impl Syncing {
         *self.service.driven.lock() = Some(Arc::clone(&driven));
 
         let trust = *self.service.trust.lock();
+
         if let Some(running) = self.service.running.cloned() {
             running.sync.control_with(driven, trust);
         }
@@ -588,6 +600,7 @@ pub(crate) fn start(config: &Config, settings: Option<&Path>, library: &Arc<Libr
             let running = reached
                 .upgrade()
                 .and_then(|service| service.running.cloned());
+
             if let Some(running) = running {
                 reach(&running.sync);
             }
@@ -755,6 +768,7 @@ fn key_of(config: &mut Config, settings: Option<&Path>) -> Result<SyncKey> {
     if let Some(settings) = settings {
         config::store(settings, ConfigKey::SyncKey, key.code())?;
     }
+
     config.sync_key = Some(key.code());
     Ok(key)
 }
@@ -977,11 +991,13 @@ impl Catalog for Catalogued {
                 .library
                 .recording_at(&resumable.location, resumable.span)
                 .map_err(|error| refused(&error))?;
+
             if let Some(recording) = recording {
                 if place >= playing && at.is_none() {
                     at = Some(rows.len());
                     playing_named = place == playing;
                 }
+
                 rows.push(recording);
             }
         }
@@ -1164,6 +1180,7 @@ impl Catalog for Catalogued {
         {
             Ok(SongFiled::Filed(_) | SongFiled::Vaulted(_)) => Ok(true),
             Ok(SongFiled::Refused) => Ok(false),
+
             Ok(SongFiled::Nowhere) => {
                 tracing::warn!(
                     "a song from another device has nowhere to land: set music-folder to the \
@@ -1171,6 +1188,7 @@ impl Catalog for Catalogued {
                 );
                 Err(Refused::Unwritable)
             }
+
             Err(error) => Err(refused(&error)),
         }
     }
@@ -1322,11 +1340,13 @@ pub(crate) fn asked(
             said!("{}", words::sync::joins(key.code()));
             Ok(None)
         }
+
         Asked::Leave => {
             config::clear(settings, ConfigKey::SyncKey)?;
             said!("{}", words::sync::left());
             Ok(None)
         }
+
         Asked::Forget(name) => {
             let library = library.ok_or(Error::SyncOff)?;
             let running = running(config, settings, &library)?;
@@ -1337,10 +1357,12 @@ pub(crate) fn asked(
             if device.online {
                 return Err(Error::SyncDeviceOnline(name.into()));
             }
+
             sync.forget(device.id).map_err(Error::Sync)?;
             said!("{}", words::sync::forgotten(device.name.as_str()));
             Ok(None)
         }
+
         Asked::Standing => {
             let library = library.ok_or(Error::SyncOff)?;
             let running = running(config, settings, &library)?;
@@ -1359,6 +1381,7 @@ pub(crate) fn asked(
             let standing = connected(sync);
 
             said!("{}\t{}", words::sync::standing(), standing_of(standing));
+
             for device in sync.shown().devices {
                 let reached = match (device.nearby, device.online) {
                     (true, _) => words::sync::on_this_network(),
@@ -1378,6 +1401,7 @@ pub(crate) fn asked(
             }
             Ok(None)
         }
+
         Asked::Fetch { playlist, from } => {
             let library = library.ok_or(Error::SyncOff)?;
             let held = library
@@ -1415,11 +1439,13 @@ pub(crate) fn asked(
             });
 
             said!("{}", came_from_said(from, &outcomes, missing.len()));
+
             for line in unarrived_lines(&outcomes, from) {
                 said!("{line}");
             }
             Ok(None)
         }
+
         Asked::Handoff { from } => {
             let library = library.ok_or(Error::SyncOff)?;
             let running = running(config, settings, &library)?;
@@ -1435,6 +1461,7 @@ pub(crate) fn asked(
                 .ok_or_else(|| Error::NothingHandedOff(from.into()))?;
             Ok(Some(handed_off(&library, &handoff)?))
         }
+
         Asked::Control {
             device,
             zone,
@@ -1454,19 +1481,24 @@ fn mirrored(sync: &Sync, device: DeviceId, named: &str, since: Instant) -> Resul
     let deadline = Instant::now() + CONNECTED_WITHIN;
     loop {
         sync.watch(device);
+
         match sync.watched(device) {
             Watched::Mirrored(mirror) if mirror.heard_at >= since => return Ok(mirror),
+
             Watched::Refused(answer) => {
                 return Err(Error::NotControlled {
                     device: named.into(),
                     answer,
                 });
             }
+
             Watched::Waiting | Watched::Mirrored(_) | Watched::Expired { .. } => {}
         }
+
         if Instant::now() >= deadline {
             return Err(Error::NothingMirrored(named.into()));
         }
+
         thread::sleep(TRANSFERS_LOOKED_AT_EVERY);
     }
 }
@@ -1515,6 +1547,7 @@ fn controlled(
         for held in shown {
             said_zone(&mirror, held);
         }
+
         return Ok(());
     };
 
@@ -1527,6 +1560,7 @@ fn controlled(
         .answer()
     {
         Controlling::Done => {}
+
         answer => {
             return Err(Error::NotControlled {
                 device: device.name.as_str().into(),
@@ -1547,6 +1581,7 @@ fn controlled(
 fn said_zone(mirror: &Mirror, zone: &RemoteZone) {
     said!("{}\t{} {}", words::sync::zone(), zone.zone, zone.name);
     said!("{}\t{}", words::sync::state(), playback_word(zone.playback));
+
     if let Some(row) = zone.playing_row() {
         let place = elapsed::clock(mirror.position_of(zone, Instant::now()));
         let length = zone.length.map_or_else(String::new, |length| {
@@ -1559,6 +1594,7 @@ fn said_zone(mirror: &Mirror, zone: &RemoteZone) {
             billed(row)
         );
     }
+
     said!(
         "{}\t{}",
         words::sync::volume(),
@@ -1569,6 +1605,7 @@ fn said_zone(mirror: &Mirror, zone: &RemoteZone) {
         words::sync::queue(),
         words::sync::songs(zone.queue_length)
     );
+
     for (at, row) in zone.rows.iter().enumerate() {
         let number = zone.first_row + at;
         let mark = if zone.playing == Some(number) {
@@ -1632,6 +1669,7 @@ fn connected(sync: &Sync) -> Standing {
         if shown.settled || refused || Instant::now() >= deadline {
             return shown.standing;
         }
+
         thread::sleep(TRANSFERS_LOOKED_AT_EVERY);
     }
 }
@@ -1654,9 +1692,11 @@ fn device_named(sync: &Sync, name: &str) -> Result<SyncDevice> {
         if let Some(device) = chosen(sync.shown().devices, name)? {
             return Ok(device);
         }
+
         if Instant::now() >= deadline {
             return Err(Error::NoSuchDevice(name.into()));
         }
+
         thread::sleep(TRANSFERS_LOOKED_AT_EVERY);
     }
 }
@@ -1675,6 +1715,7 @@ fn chosen(devices: Vec<SyncDevice>, wanted: &str) -> Result<Option<SyncDevice>> 
     {
         return Ok(Some(others.swap_remove(at)));
     }
+
     others.retain(|device| device.name.eq_ignore_ascii_case(wanted));
 
     match others.len() {
@@ -1980,9 +2021,11 @@ const fn command_of(key: resonate_ui::RemoteKey) -> RemoteCommand {
         resonate_ui::RemoteKey::Toggle => RemoteCommand::Toggle,
         resonate_ui::RemoteKey::Next => RemoteCommand::Next,
         resonate_ui::RemoteKey::Previous => RemoteCommand::Previous,
+
         resonate_ui::RemoteKey::Volume(permille) => {
             RemoteCommand::Volume(resonate_sync::Permille::new(permille))
         }
+
         resonate_ui::RemoteKey::Seek(at) => RemoteCommand::Seek(at),
         resonate_ui::RemoteKey::Jump(row) => RemoteCommand::Jump(row),
         resonate_ui::RemoteKey::Move { from, to } => RemoteCommand::Move { from, to },
@@ -2001,9 +2044,11 @@ impl resonate_ui::Syncing for Running {
         match self.sync.watched(id) {
             Watched::Waiting => resonate_ui::RemoteShown::Waiting,
             Watched::Refused(_) => resonate_ui::RemoteShown::Refused,
+
             Watched::Mirrored(mirror) => {
                 resonate_ui::RemoteShown::Zones(zones_shown(&mirror, Instant::now()))
             }
+
             Watched::Expired { mirror, expired_at } => {
                 resonate_ui::RemoteShown::Expired(zones_shown(&mirror, expired_at))
             }
@@ -2141,6 +2186,7 @@ impl resonate_ui::Syncing for Running {
         };
         match continuing(&self.library, &handoff.rows, handoff.at, handoff.position) {
             Ok((cuts, at)) => resonate_ui::Continuing { cuts, at },
+
             Err(error) => {
                 tracing::debug!(%error, "what another device was playing could not be resolved");
                 resonate_ui::Continuing::default()
@@ -2428,6 +2474,7 @@ mod tests {
             waits.push(waited.map(|waited| waited.as_secs()));
             following.tried_again(Arranged::after(config.clone(), Start::Failed), now, pace);
         }
+
         following.tried_again(Arranged::after(config.clone(), Start::Running), now, pace);
 
         let after_it_runs = following.due(now + Duration::from_secs(60)).is_some();
@@ -2455,6 +2502,7 @@ mod tests {
             if holding.lock().is_some() {
                 return true;
             }
+
             thread::sleep(Duration::from_millis(10));
         }
         false
@@ -2484,6 +2532,7 @@ mod tests {
                         *holding.lock() = Some(lock);
                         Start::Running
                     }
+
                     Ok(None) => Start::Busy,
                     Err(_) => Start::Failed,
                 };
@@ -2590,6 +2639,7 @@ mod tests {
             if counted.load(Ordering::Acquire) >= calls {
                 return true;
             }
+
             thread::sleep(Duration::from_millis(10));
         }
         false

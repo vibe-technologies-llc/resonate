@@ -148,10 +148,12 @@ impl fmt::Display for ChannelLayout {
             Self::Surround51 => f.write_str("5.1"),
             Self::Surround61 => f.write_str("6.1"),
             Self::Surround71 => f.write_str("7.1"),
+
             Self::Placed(places) => {
                 let low = usize::from(places.holds(ChannelPosition::Lfe));
                 write!(f, "{}.{low}", places.len() - low)
             }
+
             Self::Discrete(n) => write!(f, "{n}-channel"),
         }
     }
@@ -319,8 +321,10 @@ const fn laid_in_wave_order() -> [Laid; EVERY_SET_OF_PLACES] {
                 every[set].positions[every[set].len] = ChannelPosition::IN_WAVE_ORDER[place];
                 every[set].len += 1;
             }
+
             place += 1;
         }
+
         set += 1;
     }
     every

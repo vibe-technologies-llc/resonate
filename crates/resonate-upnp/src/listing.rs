@@ -162,11 +162,13 @@ pub(crate) fn read_from(text: &str, origin: &Origin<'_>) -> Result<Listing> {
                     listing.containers.push(container);
                 }
             }
+
             "item" => {
                 if let Some(item) = item_of(entry, origin) {
                     listing.items.push(item);
                 }
             }
+
             _ => {}
         }
     }
@@ -320,6 +322,7 @@ fn fraction_of(text: &str) -> Option<Duration> {
         if below == 0 || above >= below {
             return None;
         }
+
         return Some(Duration::from_secs_f64(above as f64 / below as f64));
     }
 

@@ -135,6 +135,7 @@ impl Link {
                 })
                 .map_err(failed(LinkOp::Handshake))?;
         }
+
         socket
             .set_read_timeout(Some(SILENT_AT_MOST))
             .map_err(failed(LinkOp::Connect))?;
@@ -242,6 +243,7 @@ impl Link {
         let (answer, answered) = bounded(1);
 
         self.waiting.lock().insert(id, answer);
+
         if !self.is_alive() {
             self.waiting.lock().remove(&id);
             return Err(Error::Closed { asked });
@@ -261,10 +263,12 @@ impl Link {
 
         let reply = match answered.recv_timeout(within) {
             Ok(reply) => reply,
+
             Err(RecvTimeoutError::Timeout) => {
                 self.waiting.lock().remove(&id);
                 return Err(Error::Unanswered { asked });
             }
+
             Err(RecvTimeoutError::Disconnected) => return Err(Error::Closed { asked }),
         };
         match reply.kind().and_then(Refusal::named) {
@@ -316,8 +320,10 @@ impl Writer {
                 recv(self.reader_ended) -> _ => break,
                 default(until_ping) => {}
             }
+
             if pinged_at.elapsed() >= PINGED_EVERY {
                 pinged_at = Instant::now();
+
                 if let Err(error) = sent_whole(&self.tls, &self.socket, &self.ping) {
                     tracing::debug!(%error, "a Cast receiver could not be pinged");
                     break;
@@ -358,15 +364,19 @@ impl Reader {
             self.end();
             return;
         }
+
         loop {
             match self.socket.read(&mut raw) {
                 Ok(0) => break,
+
                 Ok(read) => {
                     if !self.take_read(raw.get(..read).unwrap_or_default(), &mut held) {
                         break;
                     }
                 }
+
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+
                 Err(error)
                     if matches!(
                         error.kind(),
@@ -376,12 +386,14 @@ impl Reader {
                     tracing::debug!("a Cast receiver fell silent");
                     break;
                 }
+
                 Err(error) => {
                     tracing::debug!(%error, "a Cast receiver could not be read");
                     break;
                 }
             }
         }
+
         self.end();
     }
 
@@ -402,6 +414,7 @@ impl Reader {
                 } else {
                     match tls.read_tls(&mut raw) {
                         Ok(read) => read,
+
                         Err(error) => {
                             tracing::debug!(%error, "a Cast receiver could not be read");
                             return false;
@@ -419,6 +432,7 @@ impl Reader {
 
                 let ended = match plaintext_of(&mut tls, held) {
                     Ok(ended) => ended,
+
                     Err(error) => {
                         tracing::debug!(%error, "a Cast receiver could not be read");
                         return false;
@@ -449,6 +463,7 @@ impl Reader {
             let length = match frame::whole(held) {
                 Ok(Some(length)) => length,
                 Ok(None) => return true,
+
                 Err(error) => {
                     tracing::debug!(%error, "a Cast receiver's message could not be framed");
                     return false;
@@ -464,6 +479,7 @@ impl Reader {
                         return false;
                     }
                 }
+
                 Err(error) => tracing::debug!(%error, "a Cast receiver's message was skipped"),
             }
         }
@@ -485,12 +501,14 @@ impl Reader {
             (Namespace::Heartbeat, Some("PING")) => {
                 return match sent_whole(&self.tls, &self.socket, &self.pong) {
                     Ok(()) => true,
+
                     Err(error) => {
                         tracing::debug!(%error, "a Cast receiver's ping could not be answered");
                         false
                     }
                 };
             }
+
             (Namespace::Heartbeat, _) => return true,
             (Namespace::Connection, Some("CLOSE")) if message.source == RECEIVER => return false,
             _ => {}
@@ -664,6 +682,7 @@ mod tests {
                     return;
                 }
             }
+
             answer(tls);
         })
     }
@@ -675,6 +694,7 @@ mod tests {
             if !link.is_alive() {
                 return true;
             }
+
             thread::sleep(Duration::from_millis(5));
         }
         false
@@ -750,8 +770,10 @@ mod tests {
     fn a_peer_trickling_its_handshake_a_byte_at_a_time_is_given_up_within_the_deadline() {
         let at = a_peer(|mut stream| {
             let _ = stream.write_all(&A_HANDSHAKE_RECORD_OF_SIXTEEN_KIB);
+
             for _ in 0..50 {
                 thread::sleep(TRICKLED_EVERY);
+
                 if stream.write_all(&[0]).is_err() {
                     return;
                 }

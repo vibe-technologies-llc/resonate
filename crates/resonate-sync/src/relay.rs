@@ -59,11 +59,14 @@ impl State {
         if !self.admitted.contains(&device) {
             return None;
         }
+
         self.uses += 1;
         self.used.insert(device, self.uses);
+
         if let Some(address) = self.addresses.get(&device) {
             return Some(*address);
         }
+
         if self.addresses.len() >= ADDRESSES_AT_MOST {
             self.evict_least_recently_used();
         }
@@ -78,6 +81,7 @@ impl State {
     fn free_number(&mut self) -> u16 {
         loop {
             self.next_number = self.next_number.checked_add(1).unwrap_or(1);
+
             if !self.devices.contains_key(&synthetic(self.next_number)) {
                 return self.next_number;
             }
@@ -90,6 +94,7 @@ impl State {
             .iter()
             .min_by_key(|(_, used)| **used)
             .map(|(device, _)| *device);
+
         if let Some(device) = oldest {
             self.forgotten(device);
         }
@@ -97,6 +102,7 @@ impl State {
 
     fn forgotten(&mut self, device: DeviceId) {
         self.used.remove(&device);
+
         if let Some(address) = self.addresses.remove(&device) {
             self.devices.remove(&address);
         }
@@ -115,6 +121,7 @@ impl Relay {
             .filter(|device| !state.admitted.contains(device))
             .copied()
             .collect();
+
         for device in dropped {
             state.forgotten(device);
         }
@@ -161,6 +168,7 @@ impl Relay {
         let Some(out) = state.out.as_ref() else {
             return;
         };
+
         for datagram in transmit.contents.chunks(size) {
             if datagram.len() > LARGEST_DATAGRAM {
                 continue;
@@ -194,12 +202,15 @@ impl Relay {
             if state.arrived.len() >= ARRIVED_AT_MOST {
                 return;
             }
+
             if state.address_of(from).is_none() {
                 return;
             }
+
             state.arrived.push_back((from, datagram));
             state.waker.take()
         };
+
         if let Some(waker) = waker {
             waker.wake();
         }
@@ -230,6 +241,7 @@ impl Relay {
                 IpAddr::V4(ip) if local_is_ipv6 => {
                     SocketAddr::new(IpAddr::V6(ip.to_ipv6_mapped()), address.port())
                 }
+
                 _ => address,
             };
 
@@ -241,6 +253,7 @@ impl Relay {
             };
             filled += 1;
         }
+
         if filled == 0 {
             state.waker = Some(cx.waker().clone());
         }
@@ -548,6 +561,7 @@ mod tests {
         for one in &crowd[..ADDRESSES_AT_MOST] {
             relay.address_of(*one);
         }
+
         relay.address_of(crowd[0]);
         relay.address_of(crowd[ADDRESSES_AT_MOST]);
 

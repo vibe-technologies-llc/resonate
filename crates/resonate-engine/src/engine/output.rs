@@ -266,6 +266,7 @@ impl Output {
 
     pub(super) fn note_the_pulls(&mut self) {
         let pulls = self.producer.pulls();
+
         if self.last_pulled.is_none_or(|(seen, _)| seen != pulls) {
             self.last_pulled = Some((pulls, Instant::now()));
         }
@@ -296,6 +297,7 @@ impl Output {
                 .resize(carried_samples(&chain, plan.stream), 0.0);
             self.staged.set_frames(chain.max_output_frames());
         }
+
         self.overs_of_retired_chains = self
             .overs_of_retired_chains
             .saturating_add(self.chain.overs());
@@ -377,6 +379,7 @@ impl Output {
                  lower the preamp or turn true-peak on"
             );
         }
+
         self.status.overs = overs;
     }
 
@@ -394,6 +397,7 @@ impl Output {
             .flush_recalled(&mut self.carrier, &mut self.recall)
         {
             Ok(frames) => frames,
+
             Err(error) => {
                 tracing::error!(%error, "the chain's held frames did not fit the carrier; they were dropped");
                 return;
@@ -403,6 +407,7 @@ impl Output {
         self.stage(frames);
 
         let written = self.producer.write(&self.staged);
+
         if let Some(tapping) = self.tapping.as_mut() {
             tapping.rendered_at(self.producer.rendering());
             tapping.record(&self.staged, 0, written);
@@ -450,6 +455,7 @@ impl Output {
         if self.draining.is_some() {
             return true;
         }
+
         if self.ended
             || self.producer.is_discarding()
             || self.waits_for_room_to_reshape()
@@ -497,6 +503,7 @@ impl Output {
         if let Err(error) = stream.drain() {
             tracing::debug!(%error, "the graph would not take a drain request");
         }
+
         self.tail = Tail::Asked;
     }
 
@@ -547,10 +554,12 @@ impl Output {
             .into_iter()
             .filter(|event| asked_alike || !matches!(event, StreamEvent::FormatChanged { .. }))
             .collect();
+
         if asked_alike {
             self.status.words = handed.carried.status.words;
             return;
         }
+
         self.format_owed_since = Some(Instant::now());
     }
 
@@ -564,6 +573,7 @@ impl Output {
             return;
         };
         let _ = stream.set_active(false);
+
         if let Err(error) = stream.close() {
             tracing::warn!(%error, "the sink stream did not close cleanly");
         }

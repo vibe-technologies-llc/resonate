@@ -272,6 +272,7 @@ impl SinkInfo {
                 offered_at(&mut specs, entry, *rate, source);
             }
         }
+
         if specs.is_empty() {
             for entry in &self.formats {
                 for rate in &self.allowed_rates {
@@ -293,6 +294,7 @@ fn offered_at(
         specs.push(StreamSpec::new(rate, source.channels, entry.format));
         return;
     }
+
     for channels in &entry.channels {
         specs.push(StreamSpec::new(rate, *channels, entry.format));
     }

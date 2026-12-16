@@ -55,9 +55,11 @@ impl Choice for FilterPhase {
     fn meaning(self) -> SharedString {
         SharedString::new_static(match self {
             Self::Linear => words::settings_processing::every_frequency_is_delayed_alike_so(),
+
             Self::Intermediate => {
                 words::settings_processing::halfway_between_the_two_less_ringing()
             }
+
             Self::Minimum => words::settings_processing::nothing_rings_before_a_sharp_sound(),
         })
     }

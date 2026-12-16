@@ -116,6 +116,7 @@ impl ForgottenDelivery {
         }
         match &delivered.delivery {
             Delivery::Stream { .. } => true,
+
             Delivery::File(path) => {
                 last_changed(path).is_some_and(|changed| changed <= self.forgotten)
             }
@@ -296,6 +297,7 @@ impl PollProgress {
         if rereading.closed || self.is_cancelled() {
             return false;
         }
+
         rereading.wanted = true;
         rereading.nudged = true;
         true
@@ -311,6 +313,7 @@ impl PollProgress {
         if std::mem::take(&mut rereading.wanted) {
             return false;
         }
+
         rereading.closed = true;
         true
     }
@@ -325,6 +328,7 @@ impl PollProgress {
         if rereading.closed {
             return;
         }
+
         rereading.owed = rereading.nudged;
         rereading.closed = true;
     }
@@ -355,6 +359,7 @@ impl PollProgress {
             self.waits_on_the_meter(true);
             gate.wait_while_shut(HEEDED_EVERY);
         }
+
         self.waits_on_the_meter(false);
         gate.is_shut()
     }
@@ -425,6 +430,7 @@ fn landed(
                 halt: Halt::NEVER,
             })
         }
+
         Delivery::Stream {
             extension, opening, ..
         } => {
@@ -444,6 +450,7 @@ fn landed(
             if let Some(unopened) = pumped.unopened.take() {
                 return Ok(Landed::Unopened(unopened));
             }
+
             if pumped.stalled {
                 tracing::warn!(%taken_from, "a delivery stopped sending and was given up");
                 progress.late.fetch_add(1, Ordering::Relaxed);
@@ -464,6 +471,7 @@ fn landed(
             progress.unkept.fetch_add(1, Ordering::Relaxed);
             Ok(Landed::NotTheSong)
         }
+
         Ok(Keeping::Kept(kept)) if !want.lasts_as_long_as(kept.frames, kept.spec.rate) => {
             tracing::warn!(
                 %taken_from,
@@ -474,21 +482,26 @@ fn landed(
             progress.unkept.fetch_add(1, Ordering::Relaxed);
             Ok(Landed::NotTheSong)
         }
+
         Ok(Keeping::Kept(kept)) => {
             if library.note_delivered(want, &kept, &taken_from)?.is_none() {
                 tracing::info!(%taken_from, want = %want.id, "a delivery landed after its wanted row was held by another and was not paired");
                 progress.unkept.fetch_add(1, Ordering::Relaxed);
                 return Ok(Landed::Unkept);
             }
+
             progress.kept.fetch_add(1, Ordering::Relaxed);
             Ok(Landed::Kept(MediaLocation::local(&kept.path)))
         }
+
         _ if progress.is_cancelled() => Ok(Landed::Unkept),
+
         Err(source) => {
             tracing::warn!(%taken_from, %source, "a delivered track could not be kept");
             progress.unkept.fetch_add(1, Ordering::Relaxed);
             Ok(Landed::Unkept)
         }
+
         Ok(Keeping::Refused(refusal)) => {
             tracing::warn!(%taken_from, refused = ?refusal, "a delivered track was refused");
             progress.unkept.fetch_add(1, Ordering::Relaxed);
@@ -595,17 +608,21 @@ impl<'a> Pumped<'a> {
                     self.heard = true;
                     return chunk.map_err(|error| self.noting_a_refusal(error));
                 }
+
                 Ok(Pumping::Unopened(unopened)) => {
                     self.unopened = Some(unopened);
                     return Err(io::Error::from(io::ErrorKind::NotFound));
                 }
+
                 Err(RecvTimeoutError::Disconnected) => {
                     return Err(io::Error::from(io::ErrorKind::BrokenPipe));
                 }
+
                 Err(RecvTimeoutError::Timeout) => {
                     if self.progress.is_cancelled() {
                         return Err(io::Error::from(io::ErrorKind::ConnectionAborted));
                     }
+
                     if began.elapsed() >= stalls_after {
                         self.stalled = true;
                         return Err(io::Error::from(io::ErrorKind::TimedOut));
@@ -632,17 +649,23 @@ impl Read for Pumped<'_> {
                 self.read += taken;
                 return Ok(taken);
             }
+
             if self.ended {
                 return Ok(0);
             }
+
             self.progress.waits_out_the_meter(&self.gate);
+
             if self.progress.is_cancelled() {
                 return Err(io::Error::from(io::ErrorKind::ConnectionAborted));
             }
+
             self.held = self.next_chunk()?;
+
             if let Some(want) = self.want {
                 self.progress.received_more(want, self.held.len());
             }
+
             self.read = 0;
             self.ended = self.held.is_empty();
         }
@@ -669,9 +692,11 @@ impl<R: Read> Read for Counted<'_, R> {
 fn opened_and_pumped(opening: Opening, into: &SyncSender<Pumping>) {
     match opening.open() {
         Ok(Opened::Reading { mut reader, .. }) => pump(&mut *reader, into),
+
         Ok(Opened::Gone) => {
             let _ = into.send(Pumping::Unopened(Unopened::Gone));
         }
+
         Err(refused) => {
             let _ = into.send(Pumping::Unopened(Unopened::Refused(refused)));
         }
@@ -687,10 +712,12 @@ fn pump(reader: &mut dyn Read, into: &SyncSender<Pumping>) {
                 chunk.truncate(read);
                 Ok(chunk)
             }
+
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => Err(error),
         };
         let last = answered.as_ref().map_or(true, Vec::is_empty);
+
         if into.send(Pumping::Read(answered)).is_err() || last {
             return;
         }
@@ -770,6 +797,7 @@ pub(crate) fn drawn(
                 Err(error) => Err(Unfiled::Io(error)),
             }))
         }
+
         Delivery::Stream {
             extension, opening, ..
         } => {
@@ -787,6 +815,7 @@ pub(crate) fn drawn(
             if let Some(unopened) = pumped.unopened.take() {
                 return Ok(Drawn::Unopened(unopened));
             }
+
             if pumped.stalled {
                 return Ok(Drawn::Stalled);
             }
@@ -809,8 +838,10 @@ fn filed_in_the_music_folder(
             progress.unkept.fetch_add(1, Ordering::Relaxed);
             return Ok(Landed::Unkept);
         }
+
         return Ok(match delivered.delivery {
             Delivery::File(_) => Landed::Kept(taken_from),
+
             Delivery::Stream { .. } => {
                 tracing::warn!(%taken_from, "a streamed delivery has neither a vault nor a music folder to land in");
                 progress.unkept.fetch_add(1, Ordering::Relaxed);
@@ -832,6 +863,7 @@ fn filed_in_the_music_folder(
     let outcome = match drawn {
         Drawn::Read(outcome) => outcome,
         Drawn::Unopened(unopened) => return Ok(Landed::Unopened(unopened)),
+
         Drawn::Stalled => {
             tracing::warn!(%taken_from, "a delivery stopped sending and was given up");
             progress.late.fetch_add(1, Ordering::Relaxed);
@@ -849,13 +881,16 @@ fn filed_in_the_music_folder(
             landing.filed.lock().push(landed);
             Ok(Landed::Kept(at))
         }
+
         _ if progress.is_cancelled() => Ok(Landed::Unkept),
         Err(Unfiled::Catalog(error)) => Err(error),
+
         Err(Unfiled::Io(error)) => {
             tracing::warn!(%taken_from, %error, "a delivered track could not be written into the music folder");
             progress.unkept.fetch_add(1, Ordering::Relaxed);
             Ok(Landed::Unkept)
         }
+
         Err(Unfiled::NotAsLongAsWanted { heard }) => {
             tracing::warn!(
                 %taken_from,
@@ -866,11 +901,13 @@ fn filed_in_the_music_folder(
             progress.unkept.fetch_add(1, Ordering::Relaxed);
             Ok(Landed::NotTheSong)
         }
+
         Err(unfiled @ (Unfiled::TooLarge | Unfiled::Undecodable | Unfiled::Lossy)) => {
             tracing::warn!(%taken_from, ?unfiled, "a delivered track was refused");
             progress.unkept.fetch_add(1, Ordering::Relaxed);
             Ok(Landed::NotTheSong)
         }
+
         Err(unfiled) => {
             tracing::warn!(%taken_from, ?unfiled, "a delivered track could not be filed in the music folder");
             progress.unkept.fetch_add(1, Ordering::Relaxed);
@@ -907,6 +944,7 @@ fn scanned_and_paired(library: &Library, filed: &[Filed]) -> Result<()> {
             Ok(summary) => {
                 tracing::debug!(?summary, "the folders deliveries were filed in were read")
             }
+
             Err(error) => {
                 tracing::warn!(%error, "the folders deliveries were filed in could not be read yet");
             }
@@ -1022,14 +1060,18 @@ impl<'a> Lanes<'a> {
                     queue.busy += 1;
                     return Ok(Claim::Want(Box::new(want), Arc::clone(&queue.forgotten)));
                 }
+
                 continue;
             }
+
             if queue.busy > 0 {
                 return Ok(Claim::Idle);
             }
+
             if self.progress.close_unless_wants_changed() {
                 return Ok(Claim::Done);
             }
+
             self.refill(&mut queue)?;
         }
     }
@@ -1050,6 +1092,7 @@ impl<'a> Lanes<'a> {
 
     fn fail(&self, error: Error) {
         let mut failure = self.failure.lock();
+
         if failure.is_none() {
             *failure = Some(error);
         }
@@ -1074,6 +1117,7 @@ impl<'a> Lanes<'a> {
 
             self.ask_until_done(leads, handing.as_ref());
             drop(handing);
+
             if let Some(keeper) = keeper
                 && keeper.join().is_err()
             {
@@ -1089,6 +1133,7 @@ impl<'a> Lanes<'a> {
             if self.progress.is_cancelled() || self.has_failed() || self.progress.is_closed() {
                 return;
             }
+
             if !leads && !self.first_answered.load(Ordering::Acquire) {
                 thread::sleep(HEEDED_EVERY);
                 continue;
@@ -1097,6 +1142,7 @@ impl<'a> Lanes<'a> {
                 Ok(Claim::Want(want, forgotten)) => {
                     self.progress
                         .waits_out_the_meter(&self.library.download_gate());
+
                     if self.progress.is_cancelled() {
                         self.released();
                         return;
@@ -1121,20 +1167,24 @@ impl<'a> Lanes<'a> {
                                 None => continue,
                             }
                         }
+
                         Ok(Asked::Settled(flow)) => Ok(flow),
                         Err(error) => Err(error),
                     };
                     match flow {
                         Ok(Flow::Onward) => {}
                         Ok(Flow::Stop) => return,
+
                         Err(error) => {
                             self.fail(error);
                             return;
                         }
                     }
                 }
+
                 Ok(Claim::Idle) => thread::sleep(HEEDED_EVERY),
                 Ok(Claim::Done) => return,
+
                 Err(error) => {
                     self.fail(error);
                     return;
@@ -1167,6 +1217,7 @@ impl<'a> Lanes<'a> {
                 }
                 paired(self.library)
             }
+
             Err(error) => {
                 tracing::debug!(%error, "a delivery is paired when the poll ends, the tree being walked");
                 self.filed.lock().extend(filed);
@@ -1265,9 +1316,11 @@ impl<'a> Lanes<'a> {
             .fetch_add(answer.refused, Ordering::Relaxed);
         progress.late.fetch_add(answer.late, Ordering::Relaxed);
         rounds.every_provider_heard &= answer.heard_from_every_provider();
+
         if answer.delivered.is_none() {
             progress.turns_to(want.id, None);
         }
+
         if answer.cancelled {
             return Ok(Asked::Settled(Flow::Stop));
         }
@@ -1286,6 +1339,7 @@ impl<'a> Lanes<'a> {
                     "not every provider answered, so the want stays due"
                 );
             }
+
             return Ok(Asked::Settled(Flow::Onward));
         };
 
@@ -1307,6 +1361,7 @@ impl<'a> Lanes<'a> {
                 match self.offer_landed(&claimed.want, delivered)? {
                     Offer::Settled(flow) => return Ok(flow),
                     Offer::FellThrough { heard } => rounds.every_provider_heard &= heard,
+
                     Offer::Gone {
                         provider,
                         taken_from,
@@ -1336,6 +1391,7 @@ impl<'a> Lanes<'a> {
         if held_by_the_meter && progress.is_cancelled() {
             return Ok(Offer::Settled(Flow::Stop));
         }
+
         progress.opens_from(want.id, &delivered.provider);
         progress.offered.fetch_add(1, Ordering::Relaxed);
 
@@ -1382,11 +1438,13 @@ impl<'a> Lanes<'a> {
         {
             self.library.note_landed_for_a_want(want, &taken_from, at)?;
         }
+
         if progress.is_cancelled() {
             if let Landed::Kept(at) = &landing {
                 tried(self.library, want.id, Some(at))?;
                 self.tell_what_arrived_is_kept(want, at);
             }
+
             return Ok(Offer::Settled(Flow::Stop));
         }
         match landing {
@@ -1396,20 +1454,24 @@ impl<'a> Lanes<'a> {
                 self.tell_what_arrived_is_kept(want, &at);
                 Ok(Offer::Settled(Flow::Onward))
             }
+
             Landed::Unkept => {
                 tried(self.library, want.id, None)?;
                 Ok(Offer::Settled(Flow::Onward))
             }
+
             Landed::NotTheSong => {
                 self.library
                     .note_refused_offer(want.id, &taken_from, SystemTime::now())?;
                 tracing::info!(want = %want.id, %taken_from, "a delivery that was not the song is passed over and the next offer taken");
                 Ok(Offer::FellThrough { heard: true })
             }
+
             Landed::Stalled => {
                 tracing::info!(want = %want.id, %taken_from, "a delivery that went quiet is no verdict on the song, and the next offer is taken");
                 Ok(Offer::FellThrough { heard: false })
             }
+
             Landed::Unopened(Unopened::Gone) => {
                 tracing::info!(want = %want.id, %taken_from, "an offer was gone by the time it was opened, and the next is taken");
                 Ok(Offer::Gone {
@@ -1417,9 +1479,11 @@ impl<'a> Lanes<'a> {
                     taken_from,
                 })
             }
+
             Landed::Unopened(Unopened::Refused(error)) => {
                 tracing::warn!(%error, cause = ?error.cause(), want = %want.id, %taken_from, "an offer could not be opened, and the next is taken");
                 progress.refused.fetch_add(1, Ordering::Relaxed);
+
                 if error.is_the_provider_away() {
                     self.away.lock().note(&provider);
                 }
@@ -1482,6 +1546,7 @@ fn run(
             .collect();
 
         lanes.lane(true);
+
         for lane in started {
             let _ = lane.join();
         }
@@ -1490,6 +1555,7 @@ fn run(
     if let Some(error) = lanes.failure.into_inner() {
         return Err(error);
     }
+
     scanned_and_paired(library, &lanes.filed.into_inner())?;
 
     let replaced = if progress.is_cancelled() {
@@ -1513,12 +1579,14 @@ fn run(
 fn rejoined(library: &Library) {
     match library.rejoin_the_replacements() {
         Ok(0) => {}
+
         Ok(rejoined) => {
             tracing::info!(
                 rejoined,
                 "replacements rejoined the release rows their songs hold"
             );
         }
+
         Err(error) => {
             tracing::warn!(%error, "the replacements could not rejoin their release rows before the poll");
         }
@@ -1538,6 +1606,7 @@ fn tried(library: &Library, want: WantId, offered: Option<&MediaLocation>) -> Re
             tracing::debug!(%want, "a want was dismissed or withdrawn while it was asked about");
             Ok(())
         }
+
         noted => noted,
     }
 }
@@ -1605,6 +1674,7 @@ fn due(want: &Want, options: PollOptions, now: SystemTime) -> bool {
     if want.is_answered() {
         return false;
     }
+
     if options.every_want || want.tried.is_some_and(|tried| tried > now) {
         return true;
     }

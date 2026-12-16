@@ -103,6 +103,7 @@ impl LibraryModel {
             },
         ) {
             Ok(handle) => handle,
+
             Err(error) => {
                 tracing::error!(%error, "the look for new releases could not be started");
                 return;
@@ -113,6 +114,7 @@ impl LibraryModel {
         self.fresh._looking = cx.spawn(async move |this, cx| {
             while !handle.is_finished() {
                 cx.background_executor().timer(LOOK_POLLED_EVERY).await;
+
                 if this.upgrade().is_none() {
                     handle.cancel();
                     return;
@@ -135,10 +137,12 @@ impl LibraryModel {
 
     fn took_in_the_new_releases(&mut self, told: usize, cx: &mut Context<Self>) {
         self.fresh.looking = None;
+
         if told > 0 {
             toast::tell(Notice::Noted(words::models::new_releases_found(told)), cx);
             self.read(Wanted::Everything, cx);
         }
+
         cx.notify();
     }
 
@@ -158,6 +162,7 @@ impl LibraryModel {
                         cx,
                     );
                 }
+
                 this.read(Wanted::Everything, cx);
             });
         })
@@ -183,6 +188,7 @@ fn told_of_what_was_found(handle: NewReleasesHandle, look: &Look) -> usize {
 
     let untold = match look.library.new_releases_untold() {
         Ok(untold) => untold,
+
         Err(error) => {
             tracing::error!(%error, "the new releases found could not be read");
             return 0;
@@ -192,6 +198,7 @@ fn told_of_what_was_found(handle: NewReleasesHandle, look: &Look) -> usize {
     if untold.is_empty() {
         return 0;
     }
+
     (look.tell)(&untold);
 
     let groups: Vec<Mbid> = untold.iter().map(|release| release.group.clone()).collect();

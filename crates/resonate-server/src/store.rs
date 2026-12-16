@@ -204,11 +204,13 @@ impl Store {
         if laid > MIGRATIONS.len() {
             return Err(Error::StoreVersion { found: version });
         }
+
         for step in &MIGRATIONS[laid..] {
             transaction
                 .execute_batch(step)
                 .map_err(|source| Error::store(StoreOp::Migrate, source))?;
         }
+
         transaction
             .pragma_update(
                 None,
@@ -256,17 +258,21 @@ impl Store {
                     .map_err(|source| Error::store(StoreOp::Write, source))?;
                 Ok(Claim::Held)
             }
+
             Some(_) => Ok(Claim::Refused),
             None if !space.may_be_made_by(token) => Ok(Claim::Refused),
+
             None => {
                 let (spaces, bytes) = self.totals()?;
 
                 if spaces >= self.capacity.spaces || bytes >= self.capacity.bytes {
                     return Ok(Claim::Full);
                 }
+
                 if !may_make() {
                     return Ok(Claim::Throttled);
                 }
+
                 self.connection
                     .execute(
                         "INSERT INTO spaces (id, token, created, touched, incarnation) VALUES (?1, ?2, ?3, ?3, random())",
@@ -329,6 +335,7 @@ impl Store {
                 )
                 .optional()
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
+
             if let Some((head, closed)) = found {
                 heads.push(SpaceHead {
                     space: space.space,
@@ -371,6 +378,7 @@ impl Store {
         if capacity.cannot_hold(bytes.cast_unsigned(), stored, adding, space_bytes) {
             return Ok(Closing::Full);
         }
+
         transaction
             .execute(
                 "UPDATE spaces SET closed = ?2, bytes = bytes + ?3, touched = ?4 WHERE id = ?1",
@@ -493,10 +501,12 @@ impl Store {
                 .optional()
                 .map_err(|source| Error::store(StoreOp::Read, source))?
                 .is_some();
+
             if !held {
                 fresh.push((known, blob));
             }
         }
+
         drop(statement);
 
         let adding = summed(fresh.iter().map(|(_, blob)| blob.len()));
@@ -517,6 +527,7 @@ impl Store {
                 )
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         transaction
             .execute(
                 "UPDATE spaces SET head = ?2, bytes = bytes + ?3, touched = ?4 WHERE id = ?1",
@@ -571,6 +582,7 @@ impl Store {
                 device: device_from(&device),
                 blob,
             });
+
             if total >= bytes {
                 break;
             }
@@ -642,6 +654,7 @@ impl Store {
                 next = Some(part.cast_unsigned());
                 break;
             }
+
             total = total.saturating_add(blob.len());
             parts.push(blob);
         }
@@ -717,6 +730,7 @@ impl Store {
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
             return Ok(Staged::Full);
         }
+
         for (part, blob) in (staged_parts..).zip(parts) {
             transaction
                 .execute(
@@ -824,6 +838,7 @@ impl Store {
         if through <= snapshot_through || through > head {
             return Ok(Compacted::Stale);
         }
+
         transaction
             .execute(
                 "DELETE FROM records WHERE space = ?1 AND seq <= ?2",
@@ -836,6 +851,7 @@ impl Store {
                 params![space.0.as_slice()],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
+
         if staged.is_some() {
             transaction
                 .execute(
@@ -850,6 +866,7 @@ impl Store {
                 )
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         for (part, blob) in (staged_parts..).zip(parts) {
             transaction
                 .execute(
@@ -878,6 +895,7 @@ impl Store {
         if stored.saturating_add(growth) > self.capacity.bytes {
             return Ok(Compacted::Full);
         }
+
         transaction
             .execute(
                 "UPDATE spaces SET snapshot_through = ?2, bytes = ?3, touched = ?4 WHERE id = ?1",
@@ -913,6 +931,7 @@ impl Store {
                 .execute(params![space.0.as_slice(), now])
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+
         drop(touching);
         transaction
             .commit()
@@ -1075,6 +1094,7 @@ mod tests {
         for step in &MIGRATIONS[..3] {
             connection.execute_batch(step).expect("an earlier store");
         }
+
         connection
             .execute(
                 "INSERT INTO spaces (id, token, created, touched, bytes, closed) VALUES (?1, ?2, 1, 1, 40, ?3)",
@@ -1277,6 +1297,7 @@ mod tests {
         for step in &MIGRATIONS[..before] {
             connection.execute_batch(step).expect("the store of before");
         }
+
         for space in [SPACE, SHARED] {
             connection
                 .execute(
@@ -1296,6 +1317,7 @@ mod tests {
                 )
                 .expect("a record");
         }
+
         connection
             .pragma_update(
                 None,

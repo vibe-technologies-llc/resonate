@@ -105,13 +105,16 @@ impl KnownArtists {
         if sides.len() < 2 {
             return self.weigh(text, tighter, named);
         }
+
         if self.bills_as_one(text) {
             named.push(text);
             return;
         }
+
         if !self.parted(loosest, &sides) {
             return self.weigh(text, tighter, named);
         }
+
         for side in sides {
             self.weigh(side, tighter, named);
         }
@@ -159,6 +162,7 @@ fn cut<'a>(text: &'a str, phrases: &[&str]) -> Vec<&'a str> {
         sides.push(rest[..at].trim());
         rest = &rest[at + length..];
     }
+
     sides.push(rest.trim());
     sides.retain(|side| !side.is_empty());
     sides
@@ -208,6 +212,7 @@ pub(crate) fn credit_the_members(tx: &Transaction<'_>) -> Result<()> {
         match named.len() {
             0 => {}
             1 => take_back_a_credit_split_before(tx, &credit)?,
+
             _ => {
                 let members = each_named(tx, &named)?;
 
@@ -224,6 +229,7 @@ fn known_artists(tx: &Transaction<'_>, credits: &[String]) -> Result<KnownArtist
     for key in column_of(tx, "SELECT key FROM artists")? {
         known.held.insert(key);
     }
+
     for name in column_of(
         tx,
         "SELECT DISTINCT name FROM release_credits WHERE mbid IS NOT NULL",
@@ -233,6 +239,7 @@ fn known_artists(tx: &Transaction<'_>, credits: &[String]) -> Result<KnownArtist
         known.held.insert(key.clone());
         known.billed_as_one.insert(key);
     }
+
     for credit in credits {
         if lead_of_a_list(credit).is_some() {
             known.hold(credit);
@@ -378,6 +385,7 @@ fn hand_each_list_to_its_lead(tx: &Transaction<'_>) -> Result<()> {
             continue;
         };
         let keeps = store::artist_named_in(tx, lead, None)?;
+
         if keeps != list {
             store::take_over_artist(tx, list, keeps)?;
         }

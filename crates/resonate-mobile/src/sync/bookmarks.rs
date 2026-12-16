@@ -96,8 +96,10 @@ impl DocumentCatalog {
                 .next();
             break;
         }
+
         drop(lasting);
         drop(connection);
+
         if taken.is_some() {
             self.arrived();
         }

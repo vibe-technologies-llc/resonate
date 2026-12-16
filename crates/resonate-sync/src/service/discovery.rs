@@ -80,7 +80,9 @@ impl Discovery {
             {
                 return Public::Known(public);
             }
+
             Learnt::Asking => {}
+
             Learnt::Never | Learnt::At { .. } => {
                 self.learnt = Learnt::Asking;
                 tokio::spawn(learn(
@@ -92,6 +94,7 @@ impl Discovery {
                 ));
             }
         }
+
         self.awaiting.insert(device);
         Public::Awaited
     }
@@ -122,6 +125,7 @@ async fn learn(
     };
     let public = match asked.await {
         Ok(public) => Some(public),
+
         Err(error) => {
             tracing::debug!(%error, %stun, "the public address could not be learned");
             None
@@ -163,13 +167,16 @@ pub(crate) async fn resolved(
 
     let addresses = match timeout(STUN_NAME_RESOLVED_WITHIN, answered).await {
         Ok(Ok(Ok(addresses))) => addresses,
+
         Ok(Ok(Err(source))) => {
             return Err(Error::Resolve {
                 server: stun.into(),
                 source,
             });
         }
+
         Ok(Err(_)) => Vec::new(),
+
         Err(_) => {
             return Err(Error::StunNameStalled {
                 server: stun.into(),

@@ -114,10 +114,12 @@ impl Samples {
             } else {
                 match self.held.last() {
                     Some((last, _)) if *last == window => 0,
+
                     _ if self.held.len() >= SLICES_HELD_AT_MOST => {
                         self.thinned();
                         continue;
                     }
+
                     _ => {
                         self.held.push((window, Vec::with_capacity(SLICE_BYTES)));
                         0
@@ -144,6 +146,7 @@ impl Samples {
             if slice.len() as u64 == within {
                 slice.extend_from_slice(&bytes[..taken]);
             }
+
             at += taken as u64;
             bytes = &bytes[taken..];
         }
@@ -152,6 +155,7 @@ impl Samples {
     fn thinned(&mut self) {
         self.stride *= 2;
         self.held.retain(|(window, _)| window % 2 == 0);
+
         for (window, _) in &mut self.held {
             *window /= 2;
         }
@@ -183,6 +187,7 @@ pub(crate) fn hopeless(tallied: &Tallied, smaller_than: u64) -> bool {
         sampled += SLICE_BYTES as u64;
         packed += squeezed.len() as u64;
     }
+
     if sampled == 0 {
         return false;
     }
@@ -211,6 +216,7 @@ impl Pcm<'_> {
 
         let status = match self.decoder.next_block(&mut self.block) {
             Ok(status) => status,
+
             Err(source) => {
                 self.failure = Some(Error::codec(VaultOp::Read, source));
                 return Err(ErrorKind::Other.into());
@@ -219,18 +225,22 @@ impl Pcm<'_> {
 
         if status == DecodeStatus::EndOfStream {
             self.drained = true;
+
             if self.seen != self.tallied {
                 self.differed = true;
                 return Err(ErrorKind::UnexpectedEof.into());
             }
+
             if self.tallied % 2 == 1 {
                 self.pending.push(0);
             }
+
             return Ok(());
         }
 
         pcm::little_endian(&self.block, &mut self.pending);
         self.seen += self.pending.len() as u64;
+
         if self.seen > self.tallied {
             self.differed = true;
             return Err(ErrorKind::InvalidData.into());
@@ -245,6 +255,7 @@ impl Read for Pcm<'_> {
             if self.drained {
                 return Ok(0);
             }
+
             self.refill()?;
         }
 
@@ -409,10 +420,12 @@ pub(crate) fn packed_in_frames<R: Read>(
             reading.read_exact(&mut buffer[..taken]).map_err(read)?;
             encoder.write_all(&buffer[..taken]).map_err(written)?;
             owed -= taken as u64;
+
             if outgrown(encoder.get_ref()) {
                 return Ok(Packed::NoSmaller);
             }
         }
+
         encoder.finish().map_err(written)?;
         left -= framed;
     }
@@ -469,6 +482,7 @@ fn header(spec: StreamSpec, speakers: Speakers, data_bytes: u32) -> Vec<u8> {
     bytes.extend_from_slice(&byte_rate.to_le_bytes());
     bytes.extend_from_slice(&block_align.to_le_bytes());
     bytes.extend_from_slice(&WAVE_BITS.to_le_bytes());
+
     if let Some(mask) = masked {
         bytes.extend_from_slice(&EXTENSION_BYTES.to_le_bytes());
         bytes.extend_from_slice(&WAVE_BITS.to_le_bytes());
@@ -476,6 +490,7 @@ fn header(spec: StreamSpec, speakers: Speakers, data_bytes: u32) -> Vec<u8> {
         bytes.extend_from_slice(&tag.to_le_bytes());
         bytes.extend_from_slice(&SUBFORMAT_TAIL);
     }
+
     bytes.extend_from_slice(b"data");
     bytes.extend_from_slice(&data_bytes.to_le_bytes());
     bytes

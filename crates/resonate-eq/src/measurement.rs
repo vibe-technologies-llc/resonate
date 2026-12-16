@@ -118,6 +118,7 @@ impl Response {
         if hertz <= first.hertz {
             return first.decibels;
         }
+
         if hertz >= last.hertz {
             return last.decibels;
         }
@@ -161,6 +162,7 @@ fn fields_of(line: &str) -> Vec<&str> {
     if line.contains('\t') {
         return line.split('\t').map(str::trim).collect();
     }
+
     if line.contains(';') {
         return line.split(';').map(str::trim).collect();
     }
@@ -221,6 +223,7 @@ pub fn read_response(bytes: &[u8]) -> Result<Reading> {
             saw_rew = true;
             continue;
         }
+
         if line.starts_with(COMMENT) {
             continue;
         }
@@ -228,10 +231,12 @@ pub fn read_response(bytes: &[u8]) -> Result<Reading> {
         let fields = fields_of(line);
         match point_of(&fields, columns) {
             Some(point) => points.push(point),
+
             None if points.is_empty() && !saw_header && is_a_header(&fields) => {
                 saw_header = true;
                 columns = header_columns(&fields);
             }
+
             None => passed_over += 1,
         }
     }

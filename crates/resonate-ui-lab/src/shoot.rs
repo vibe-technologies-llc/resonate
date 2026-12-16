@@ -157,9 +157,11 @@ fn on_a_bus_of_its_own(shooting: &Shooting) -> Result<()> {
     if !ended.success() {
         return Err(Error::HostedShotFailed { scratch });
     }
+
     if let Err(error) = fs::remove_dir_all(&scratch) {
         tracing::warn!(%error, scratch = %scratch.display(), "the shot's scratch folder is left behind");
     }
+
     println!("{}", shooting.out.display());
     Ok(())
 }
@@ -202,8 +204,10 @@ impl Drop for Hosted {
                 if matches!(child.try_wait(), Ok(Some(_))) {
                     break;
                 }
+
                 thread::sleep(LOOKED_AGAIN_EVERY);
             }
+
             if matches!(child.try_wait(), Ok(None)) {
                 tracing::warn!(%tool, "ended by force");
 
@@ -226,7 +230,9 @@ fn hosted_environment(command: &mut Command, scratch: &Path, runtime: &Path) -> 
     for variable in DISPLAY_VARIABLES {
         command.env_remove(variable);
     }
+
     command.env(RUNTIME_VARIABLE, runtime);
+
     for (variable, folder) in XDG_FOLDERS {
         let folder = scratch.join("xdg").join(folder);
 
@@ -247,9 +253,11 @@ fn until(
 
     while !holds() {
         hosted.alive(tool, scratch)?;
+
         if holds() {
             return Ok(());
         }
+
         if began.elapsed() > within {
             return Err(Error::ToolNotReady {
                 tool,
@@ -257,6 +265,7 @@ fn until(
                 log: scratch.join(tool.log()),
             });
         }
+
         thread::sleep(LOOKED_AGAIN_EVERY);
     }
     Ok(())
@@ -348,6 +357,7 @@ fn hosted(shooting: &Shooting, scratch: &Path) -> Result<()> {
 
     match parse_readiness(&said).ok_or_else(|| Error::ReadinessUnreadable { path: ready })? {
         Settled::Ready => {}
+
         Settled::TimedOut(because) => {
             return Err(Error::SceneUnsettled {
                 scene: shooting.scene,

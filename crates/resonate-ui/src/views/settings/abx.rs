@@ -322,12 +322,15 @@ impl ListeningTest {
             Subject::Equaliser { arms, .. } => {
                 words::settings_abx::levels_matched_to(format!("{:.3}", arms.residual_db()))
             }
+
             Subject::Setting { contest, .. } if contest.is_flat_in_level() => {
                 words::settings_abx::both_play_at_one_level().to_owned()
             }
+
             Subject::Setting { lowered, .. } if lowered.by.is_none() => {
                 words::settings_abx::measured_through_both_the_two_play().to_owned()
             }
+
             Subject::Setting { lowered, .. } => words::settings_abx::LoweredToMatch {
                 arm: arm_named(lowered.arm),
                 by: format!("{:.2}", f64::from(lowered.by.millibels().abs()) / 100.0),
@@ -463,6 +466,7 @@ impl RootView {
         if !line.is_empty() {
             body = body.child(note(line));
         }
+
         if let Some(last) = last
             && !finished
         {
@@ -572,6 +576,7 @@ impl RootView {
         if let Some(held) = said_of_a(testing, &set) {
             body = body.child(reading("A", held));
         }
+
         if testing != Testing::Equaliser {
             body = body.child(self.against(testing, &set, cx));
         }
@@ -792,6 +797,7 @@ impl RootView {
             let _ = this.update(cx, |this, cx| {
                 this.settings_pane
                     .update(cx, |pane, _| pane.shown.test_setup.measuring.finish());
+
                 match begun {
                     Ok(lowered) => {
                         this.settings_pane.update(cx, |pane, _| {
@@ -799,11 +805,13 @@ impl RootView {
                                 Some(ListeningTest::of_a_setting(session, contest, lowered, zone));
                         });
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, "the listening test could not begin");
                         this.report(Notice::Trouble(refusal(&error)), cx);
                     }
                 }
+
                 cx.notify();
             });
         });
@@ -860,6 +868,7 @@ impl RootView {
         if answered.is_none() {
             return;
         }
+
         cx.notify();
     }
 
@@ -875,6 +884,7 @@ impl RootView {
             Subject::Equaliser { .. } => self.tell_the_engine(cx),
             Subject::Setting { .. } => self.send_to(test.zone, Command::Audition(None), cx),
         }
+
         cx.notify();
     }
 }

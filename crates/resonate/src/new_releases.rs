@@ -24,9 +24,11 @@ pub fn run(library: &Library, config: &Config, args: &NewArgs) -> Result<()> {
     if let Some(title) = args.want.as_deref() {
         return want(library, config, title, args.artist.as_deref());
     }
+
     if let Some(title) = args.dismiss.as_deref() {
         return dismiss(library, title, args.artist.as_deref());
     }
+
     if args.look {
         look(library, config, from_of(config, args.favourites))?;
     }
@@ -51,6 +53,7 @@ fn look(library: &Library, config: &Config, from: NewFrom) -> Result<()> {
     )?)?;
 
     said!("{}", looked(&summary));
+
     if let Some(stopped) = summary.stopped_by {
         said!("{}", stopped_by(stopped));
     }
@@ -149,6 +152,7 @@ fn want(library: &Library, config: &Config, title: &str, artist: Option<&str>) -
             .said()
         );
     }
+
     said!("{}", words::new_releases::fetched_by_the_next_poll());
     Ok(())
 }

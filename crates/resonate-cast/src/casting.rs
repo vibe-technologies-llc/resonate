@@ -122,11 +122,13 @@ impl Known {
     fn tries(&mut self, at: SocketAddr, now: Instant) -> bool {
         self.unproved
             .retain(|_, since| now.saturating_duration_since(*since) < UNPROVED_FOR);
+
         if self.unproved.contains_key(&at)
             || self.held.len() + self.unproved.len() >= RECEIVERS_AT_MOST
         {
             return false;
         }
+
         self.unproved.insert(at, now);
         true
     }
@@ -205,9 +207,11 @@ impl Casting {
                 *looking = Some(held);
                 return Ok(());
             }
+
             Some(held) => {
                 let _ = held.stop.send(Signal::Stop);
             }
+
             None => {}
         }
         self.begin(&mut looking, first, true)
@@ -228,11 +232,13 @@ impl Casting {
         if !looking.as_ref().is_some_and(|held| held.browsing) {
             return;
         }
+
         if self.shared.located.lock().given.is_empty() {
             drop(looking);
             self.rest();
             return;
         }
+
         if let Some(held) = looking.take() {
             Self::stop(held);
         }
@@ -240,6 +246,7 @@ impl Casting {
         let gone = self.shared.forget_unlocated();
 
         self.shared.announce(&gone);
+
         if let Err(error) = self.begin(&mut looking, FirstSearch::Behind, false) {
             tracing::warn!(%error, "the Cast receivers given by address could not be reached");
         }
@@ -314,14 +321,17 @@ impl Casting {
         let given = given.into();
 
         self.shared.located.lock().given.insert(given.clone());
+
         if let Some(held) = self.looking.lock().as_ref() {
             let _ = held.stop.send(Signal::Located);
         }
+
         if !self.is_reaching() {
             return Ok(());
         }
         match given {
             Given::Address(at) => self.shared.reach_address(at),
+
             named => {
                 let shared = Arc::clone(&self.shared);
 
@@ -350,6 +360,7 @@ impl Casting {
             let at = given.address().or_else(|| located.resolved.remove(&given));
             at.filter(|at| !located.addresses().contains(at))
         };
+
         if let Some(at) = forgotten {
             let gone = self.shared.forget_at(at);
 
@@ -363,6 +374,7 @@ impl Casting {
 
     fn stop(held: Looking) {
         let _ = held.stop.send(Signal::Stop);
+
         if let Some(daemon) = held.daemon
             && let Err(error) = daemon.shutdown()
         {
@@ -373,6 +385,7 @@ impl Casting {
     fn begin(&self, looking: &mut Option<Looking>, first: FirstSearch, browse: bool) -> Result<()> {
         {
             let mut server = self.shared.server.lock();
+
             if server.is_none() {
                 *server =
                     Some(Server::start(self.shared.searching.serving_on).map_err(Error::served)?);
@@ -391,6 +404,7 @@ impl Casting {
                 let browsing = daemon.browse(CAST_SERVICE).map_err(browsed)?;
                 (Some(daemon), Some(browsing))
             }
+
             _ => (None, None),
         };
 
@@ -406,6 +420,7 @@ impl Casting {
                 if first == FirstSearch::Behind {
                     searched.first_round(browsing.as_ref(), browse);
                 }
+
                 searched.browse_until(&stopped, browsing.as_ref());
             })
             .map_err(spawn_failed)?;
@@ -511,6 +526,7 @@ impl Shared {
             let mut slot = self.turns.lock();
             match slot.as_ref() {
                 Some(sender) => sender.clone(),
+
                 None => {
                     let (turns, turned) = unbounded();
                     let kept_for = self.kept_for;
@@ -522,6 +538,7 @@ impl Shared {
                         tracing::warn!(%error, "a Cast receiver's volume or mute could not be turned");
                         return;
                     }
+
                     *slot = Some(turns.clone());
                     turns
                 }
@@ -534,6 +551,7 @@ impl Shared {
         if browse {
             self.browse_first(browsing);
         }
+
         self.reach_located();
     }
 
@@ -546,8 +564,10 @@ impl Shared {
                     self.reach(found, Some(heard_as));
                 }
             }
+
             (Finding::Bonjour | Finding::BonjourOnLoopback, Some(browsing)) => {
                 let since = Instant::now();
+
                 while let Some(left) = self.searching.within.checked_sub(since.elapsed()) {
                     match browsing.recv_timeout(left) {
                         Ok(event) => self.take(event),
@@ -555,6 +575,7 @@ impl Shared {
                     }
                 }
             }
+
             (Finding::Bonjour | Finding::BonjourOnLoopback, None) => {}
         }
     }
@@ -578,6 +599,7 @@ impl Shared {
                 match next {
                     Ok(Signal::Stop) | Err(flume::RecvTimeoutError::Disconnected) => return,
                     Ok(Signal::Located) => {}
+
                     Err(flume::RecvTimeoutError::Timeout) => {
                         self.reach_located();
                     }
@@ -620,6 +642,7 @@ impl Shared {
                 Some(Woken::Stopped) => return,
                 None => {}
             }
+
             if has_given && tried.elapsed() >= ADDRESSES_TRIED_AGAIN_EVERY {
                 tried = Instant::now();
                 self.reach_located();
@@ -629,6 +652,7 @@ impl Shared {
 
     fn reach_located(&self) {
         let given: Vec<Given> = self.located.lock().given.iter().cloned().collect();
+
         for given in given {
             if let Err(error) = self.reach_given(&given) {
                 tracing::debug!(%error, %given, "a Cast receiver given by address could not be reached");
@@ -729,6 +753,7 @@ impl Shared {
                     self.reach(found, Some(resolved.get_fullname().to_owned()));
                 }
             }
+
             ServiceEvent::ServiceRemoved(_, fullname) => self.forget(&fullname),
             _ => {}
         }
@@ -755,10 +780,12 @@ impl Shared {
                 self.remember(fullname, &found.id);
                 return;
             }
+
             Some((sink, _, true)) => {
                 self.relabel(sink, found, fullname);
                 return;
             }
+
             Some(_) | None => {}
         }
 
@@ -769,6 +796,7 @@ impl Shared {
 
         let device = match Device::reached(found.clone()) {
             Ok(device) => device,
+
             Err(error) => {
                 tracing::debug!(%error, receiver = %found.id, at = %found.at, "a Cast receiver answering the browse could not be reached");
                 return;
@@ -783,6 +811,7 @@ impl Shared {
             tracing::debug!(receiver = %found.id, at = %found.at, held_at = %elsewhere.held.at(), "a record names a Cast receiver held elsewhere, and its address does not answer as that receiver");
             return;
         }
+
         self.known.lock().unproved.remove(&found.at);
         self.admit(device, fullname, false);
     }
@@ -830,6 +859,7 @@ impl Shared {
             let (id, change) = match same {
                 Some((id, true)) => (id, Some(SinkChange::Reformatted(id))),
                 Some((id, false)) => (id, None),
+
                 None => {
                     let id = SinkId::new(RECEIVER_IDS_FROM.saturating_add(known.next));
 
@@ -892,6 +922,7 @@ impl Shared {
             if device.plays() == plays {
                 continue;
             }
+
             *device = Arc::new(device.taught(plays));
             changes.push(SinkChange::Reformatted(*id));
         }
@@ -902,6 +933,7 @@ impl Shared {
         if changes.is_empty() {
             return;
         }
+
         self.listeners.lock().retain(|listener| {
             changes
                 .iter()
@@ -968,10 +1000,12 @@ fn turn_when_told(turned: &Receiver<Turn>, kept_for: Duration) {
         } else {
             match turned.recv_timeout(kept_for) {
                 Ok(first) => first,
+
                 Err(RecvTimeoutError::Timeout) => {
                     links.retain(|_, turning| turning.used_at.elapsed() < kept_for);
                     continue;
                 }
+
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         };
@@ -983,6 +1017,7 @@ fn turn_when_told(turned: &Receiver<Turn>, kept_for: Duration) {
                 Turn::Volume(device, volume) => {
                     volumes.insert(device.at(), (device, volume));
                 }
+
                 Turn::Mute(device, muted) => {
                     mutes.insert(device.at(), (device, muted));
                 }
@@ -992,9 +1027,11 @@ fn turn_when_told(turned: &Receiver<Turn>, kept_for: Duration) {
         for (device, volume) in volumes.into_values() {
             turned_on(&mut links, &device, |link| device::set_volume(link, volume));
         }
+
         for (device, muted) in mutes.into_values() {
             turned_on(&mut links, &device, |link| device::set_mute(link, muted));
         }
+
         links.retain(|_, turning| turning.used_at.elapsed() < kept_for);
     }
 }
@@ -1019,6 +1056,7 @@ fn turned_on(
                 link,
                 used_at: Instant::now(),
             }),
+
             Err(error) => {
                 tracing::warn!(%error, receiver = %device.id(), "a Cast receiver's volume could not be turned");
                 return;
@@ -1027,6 +1065,7 @@ fn turned_on(
     };
 
     turning.used_at = Instant::now();
+
     if let Err(error) = turn(&turning.link) {
         tracing::warn!(%error, receiver = %device.id(), "a Cast receiver's volume could not be turned");
         links.remove(&device.at());
@@ -1109,6 +1148,7 @@ mod tests {
             if running.is_finished() {
                 return running.join().is_ok();
             }
+
             thread::sleep(Duration::from_millis(5));
         }
         false

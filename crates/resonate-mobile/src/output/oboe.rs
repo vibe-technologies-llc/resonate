@@ -220,11 +220,13 @@ where
         routing.exclusive_refused();
         way = Way::Mixed;
     }
+
     if let Way::BitPerfect { device } = way
         && !routing.prefer_bit_perfect(&claim, device, spec)
     {
         way = Way::Mixed;
     }
+
     if !matches!(way, Way::BitPerfect { .. }) {
         routing.mix_freely_for(&claim);
     }
@@ -252,6 +254,7 @@ where
         {
             stream
         }
+
         Ok(mut stream) => {
             let _ = stream.close();
 
@@ -261,6 +264,7 @@ where
 
             return;
         }
+
         Err(source) => {
             routing.give_back(&claim);
 
@@ -338,6 +342,7 @@ fn serve(
 
             return;
         }
+
         if state == StreamState::Streaming
             && let Ok(latency) = stream.calculate_latency_millis()
         {
@@ -353,10 +358,12 @@ fn serve(
                 rate,
             );
         }
+
         if draining && empty.load(Ordering::Acquire) {
             let ready_at = *drain_after.get_or_insert_with(|| {
                 Instant::now() + clock.latency().to_duration(rate).max(SHORTEST_DRAIN)
             });
+
             if Instant::now() >= ready_at {
                 let _ = stream.request_stop();
                 let _ = announced.send(StreamEvent::Drained);
@@ -382,6 +389,7 @@ fn serve(
                     default(wait) => None,
                 }
             }
+
             None => {
                 select! {
                     recv(failed) -> _ => {
@@ -399,11 +407,14 @@ fn serve(
             Some(Ok(Order::Command(StreamCommand::Close)) | Err(_)) => {
                 return;
             }
+
             Some(Ok(Order::Command(StreamCommand::Drain))) => draining = true,
+
             Some(Ok(Order::Reshaped)) => {
                 draining = false;
                 drain_after = None;
             }
+
             Some(Ok(Order::Command(StreamCommand::SetActive(active)))) => {
                 let result = if active {
                     stream.request_start()
@@ -424,6 +435,7 @@ fn serve(
 
                 state = next;
             }
+
             None => {}
         }
     }

@@ -50,6 +50,7 @@ pub(crate) fn cut_of_argument(
         {
             return Ok((settled_here(location), span));
         }
+
         if let Some(location) = typed(uri).filter(|named| held_by(named, sources)) {
             return Err(Error::UnreadableSpan {
                 location: settled_here(location),
@@ -94,6 +95,7 @@ pub(crate) fn queue_items_served(arguments: &[OsString], served: &Served) -> Vec
     for argument in arguments {
         let (location, span) = match cut_of_argument(argument, &sources) {
             Ok(cut) => cut,
+
             Err(error) => {
                 tracing::warn!(%error, "an argument naming a cut was not queued");
                 continue;
@@ -108,6 +110,7 @@ pub(crate) fn queue_items_served(arguments: &[OsString], served: &Served) -> Vec
             });
             continue;
         }
+
         if let Some(songs) = served.songs_at(&location, &a_command_line_queue_is_never_cancelled) {
             items.extend(
                 songs
@@ -116,6 +119,7 @@ pub(crate) fn queue_items_served(arguments: &[OsString], served: &Served) -> Vec
             );
             continue;
         }
+
         items.extend(items_of(&sources, location, &mut minting));
     }
     items
@@ -133,9 +137,11 @@ fn items_of(sources: &Sources, location: MediaLocation, minting: &mut Unclaimed)
     if path.is_dir() {
         return folder_items(sources, &path, minting, FOLDERS_DEEP, &mut BTreeSet::new());
     }
+
     if names_a_sheet(&location) {
         return sheet_items(sources, &path, minting);
     }
+
     if PlaylistFormat::named_by(&path).is_some() {
         return listed_items(&path, minting);
     }
@@ -152,6 +158,7 @@ fn listed_items(path: &Path, minting: &mut Unclaimed) -> Vec<QueueItem> {
                 span: cut.span,
             })
             .collect(),
+
         Err(error) => {
             tracing::warn!(%error, path = %path.display(), "a playlist could not be read");
             Vec::new()
@@ -166,6 +173,7 @@ fn listed_in_order(folder: &Path) -> Vec<PathBuf> {
             .filter(|entry| !entry.file_name().as_encoded_bytes().starts_with(b"."))
             .map(|entry| entry.path())
             .collect(),
+
         Err(error) => {
             tracing::warn!(%error, folder = %folder.display(), "a folder could not be read");
             Vec::new()
@@ -223,6 +231,7 @@ fn folder_items(
             items.push(QueueItem::whole(minting.mint(), MediaLocation::local(file)));
         }
     }
+
     for inside in &folders {
         items.extend(folder_items(sources, inside, minting, deeper, walked));
     }
@@ -365,6 +374,7 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
 
         fs::create_dir_all(folder.join("Album/CD2")).expect("a scratch folder");
+
         for name in [
             "Album/02.wav",
             "Album/01.wav",
@@ -373,6 +383,7 @@ mod tests {
         ] {
             fs::write(folder.join(name), analyse::tests::silent_wave()).expect("a wave file");
         }
+
         fs::write(folder.join("Album/notes.txt"), b"words").expect("a note");
         fs::create_dir_all(folder.join("Rip")).expect("a scratch folder");
         fs::write(folder.join("Rip/whole.wav"), analyse::tests::silent_wave()).expect("a wave");
@@ -453,6 +464,7 @@ mod tests {
         for name in ["one.wav", "two.wav"] {
             fs::write(folder.join(name), analyse::tests::silent_wave()).expect("a wave file");
         }
+
         fs::write(folder.join("mix.m3u8"), "#EXTM3U\ntwo.wav\none.wav\n").expect("a list");
 
         let queued: Vec<_> = queue_items(&[folder.join("mix.m3u8").into_os_string()])
@@ -552,6 +564,7 @@ mod tests {
                 ("/music/a:b.flac", "/music/a:b.flac"),
             ]
         };
+
         for (argument, path) in paths {
             assert_eq!(located(argument), Some(MediaLocation::local(path)));
         }

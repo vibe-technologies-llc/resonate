@@ -26,6 +26,7 @@ impl Printing {
 
         let started = match printer.start(rate, channels as u32) {
             Ok(()) => Some(printer),
+
             Err(error) => {
                 tracing::debug!(%error, rate, channels, "the stream cannot be fingerprinted");
                 None
@@ -109,6 +110,7 @@ fn base64(bytes: &[u8], alphabet: &[u8; 64], padded: bool) -> String {
 
             written.push(char::from(alphabet[index as usize]));
         }
+
         if padded {
             for _ in letters..4 {
                 written.push(PADDING);

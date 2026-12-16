@@ -108,9 +108,11 @@ impl Area {
         let mut bundle = bundle_for(language.identifier());
 
         bundle.set_formatter(Some(crate::figures::fluent));
+
         if let Err(errors) = bundle.add_builtins() {
             tracing::warn!(%language, ?errors, "builtin functions that were not all taken");
         }
+
         if let Err(errors) = bundle.add_resource(resource) {
             tracing::warn!(%language, ?errors, "words that were not all taken");
         }
@@ -145,10 +147,12 @@ impl Area {
                 }
                 said
             }
+
             None if language != Language::English => {
                 tracing::warn!(%language, id, "a message said in English, lacking in this language");
                 self.said_in(Language::English, index, args)
             }
+
             None => id.to_owned(),
         }
     }

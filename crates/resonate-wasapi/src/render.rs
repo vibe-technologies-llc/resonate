@@ -91,6 +91,7 @@ impl Cycle {
         if filled.heard > 0 {
             self.real = self.written.saturating_add(filled.heard as u64);
         }
+
         self.written = self.written.saturating_add(wrote);
         self.note(ahead.saturating_add(wrote));
         Ok(self.cycled(filled.heard, played))

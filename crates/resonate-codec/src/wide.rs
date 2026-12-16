@@ -158,6 +158,7 @@ impl Wide {
                 };
                 Some(ChunkHeader { id: Some(id), size })
             }
+
             Self::Wave64 => {
                 let guid = header.get(..GUID_BYTES)?;
                 let whole = u64::from_le_bytes(
@@ -275,6 +276,7 @@ impl Format {
         let (floats, valid, mask) = match tag {
             PCM => (false, bits, None),
             IEEE_FLOAT => (true, bits, None),
+
             EXTENSIBLE => {
                 if fields.len() < FMT_EXTENSIBLE_BYTES {
                     return decode_error("wide: an extensible format chunk is cut short");
@@ -302,6 +304,7 @@ impl Format {
                     .map(u32::from_le_bytes);
                 (floats, valid.unwrap_or(bits), mask)
             }
+
             _ => return unsupported_error("wide: the samples are in a form not read here"),
         };
 
@@ -353,6 +356,7 @@ impl<'s> WideReader<'s> {
 
         let wide = match Wide::at(&header) {
             Some(Wide::Rf64) => Wide::Rf64,
+
             _ => {
                 reader.read_buf_exact(&mut header[RF64_HEADER_BYTES as usize..])?;
                 match Wide::at(&header) {
@@ -390,12 +394,14 @@ impl<'s> WideReader<'s> {
                     reader.ignore_bytes(wide.padded(held.size) - wanted)?;
                     Some(body)
                 }
+
                 None => None,
             };
 
             match (held.id.as_ref(), body) {
                 (Some(DS64), Some(body)) => sizes = Sizes::read(&body),
                 (Some(FMT), Some(body)) => format = Some(Format::read(&body)?),
+
                 (Some(DATA), _) => {
                     let Some(format) = format else {
                         return decode_error("wide: the data chunk comes before its format");
@@ -403,6 +409,7 @@ impl<'s> WideReader<'s> {
 
                     return Ok(Self::over(reader, wide, format, held.size, options));
                 }
+
                 _ => reader.ignore_bytes(wide.padded(held.size))?,
             }
         }
@@ -431,6 +438,7 @@ impl<'s> WideReader<'s> {
             .with_channels(format.channels)
             .with_max_frames_per_packet(FRAMES_A_PACKET)
             .with_frames_per_block(1);
+
         if let Some(bits) = format.bits {
             params
                 .with_bits_per_sample(bits)

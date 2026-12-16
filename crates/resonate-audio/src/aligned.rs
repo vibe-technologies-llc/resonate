@@ -11,6 +11,7 @@ const LEFT_ALIGNED_BY_BITS: u32 = 8;
 
 pub fn left_aligned(window: &mut [u8]) {
     let (words, _) = window.as_chunks_mut::<WORD_BYTES>();
+
     for word in words {
         let shifted = i32::from_le_bytes(*word) << LEFT_ALIGNED_BY_BITS;
 

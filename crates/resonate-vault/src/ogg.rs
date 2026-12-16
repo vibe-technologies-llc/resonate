@@ -98,12 +98,14 @@ impl Codec {
                 alone.push(VORBIS_FRAMED);
                 Some(alone)
             }
+
             Self::Opus => {
                 let mut alone = OPUS_TAGS.to_vec();
 
                 alone.extend(vendor_alone(comment.strip_prefix(OPUS_TAGS)?)?);
                 Some(alone)
             }
+
             Self::Flac => {
                 let (header, body) = comment.split_at_checked(FLAC_BLOCK_HEADER_BYTES)?;
 
@@ -164,6 +166,7 @@ impl Page {
         let mut raw = vec![0_u8; HEADER_BYTES];
 
         from.read_exact(&mut raw).ok()?;
+
         if !raw.starts_with(CAPTURE) || raw[VERSION_AT] != 0 {
             return None;
         }
@@ -219,6 +222,7 @@ pub(crate) fn bare(stream: &mut impl Read) -> Option<Bared> {
         let page = Page::read(stream)?;
 
         read += page.raw.len();
+
         if read > HEADER_BYTES_AT_MOST
             || page.serial != first.serial
             || page.sequence != last_sequence.wrapping_add(1)
@@ -226,19 +230,24 @@ pub(crate) fn bare(stream: &mut impl Read) -> Option<Bared> {
         {
             return None;
         }
+
         last_sequence = page.sequence;
 
         let mut at = 0;
+
         for (segment, lace) in page.lacing.iter().enumerate() {
             let lace = usize::from(*lace);
 
             open.extend_from_slice(page.body().get(at..at + lace)?);
             at += lace;
+
             if lace < SEGMENT_BYTES {
                 if open.is_empty() {
                     return None;
                 }
+
                 packets.push(std::mem::take(&mut open));
+
                 if codec.headers_are_whole(&packets) && segment + 1 != page.lacing.len() {
                     return None;
                 }
@@ -287,6 +296,7 @@ fn paginated(packets: &[Vec<u8>], serial: u32, first_sequence: u32, into: &mut V
             pieces.push((chunk.len() as u8, chunk));
             ended = chunk.len() < SEGMENT_BYTES && chunks.peek().is_none();
         }
+
         if !ended {
             pieces.push((0, &[]));
         }
@@ -313,9 +323,11 @@ fn paginated(packets: &[Vec<u8>], serial: u32, first_sequence: u32, into: &mut V
         raw.extend_from_slice(&0_u32.to_le_bytes());
         raw.push(page.len() as u8);
         raw.extend(page.iter().map(|(lace, _)| *lace));
+
         for (_, chunk) in page {
             raw.extend_from_slice(chunk);
         }
+
         stamped(&mut raw);
         into.extend_from_slice(&raw);
 
@@ -344,6 +356,7 @@ const fn checksum_table() -> [u32; 256] {
             };
             bit += 1;
         }
+
         table[at] = remainder;
         at += 1;
     }
@@ -395,6 +408,7 @@ impl<R: Read> Renumbered<R> {
         let filled = filled_into(&mut self.inner, &mut header)?;
 
         self.pending.extend_from_slice(&header[..filled]);
+
         if filled < HEADER_BYTES || !header.starts_with(CAPTURE) {
             self.passing = true;
             return Ok(());
@@ -406,6 +420,7 @@ impl<R: Read> Renumbered<R> {
         let laced = filled_into(&mut self.inner, &mut lacing)?;
 
         self.pending.extend_from_slice(&lacing[..laced]);
+
         if laced < segments {
             self.passing = true;
             return Ok(());
@@ -419,6 +434,7 @@ impl<R: Read> Renumbered<R> {
         let bodied = filled_into(&mut self.inner, &mut self.pending[start..])?;
 
         self.pending.truncate(start + bodied);
+
         if bodied < body {
             self.passing = true;
             return Ok(());
@@ -453,6 +469,7 @@ impl<R: Read> Read for Renumbered<R> {
             if self.passing {
                 return self.inner.read(into);
             }
+
             self.next_page()?;
         }
 
@@ -523,6 +540,7 @@ mod tests {
         packet.extend_from_slice(&7_u32.to_le_bytes());
         packet.extend_from_slice(b"encoder");
         packet.extend_from_slice(&(comments.len() as u32).to_le_bytes());
+
         for comment in comments {
             packet.extend_from_slice(&(comment.len() as u32).to_le_bytes());
             packet.extend_from_slice(comment.as_bytes());
@@ -684,6 +702,7 @@ mod tests {
 
         body.extend_from_slice(b"reference");
         body.extend_from_slice(&(comments.len() as u32).to_le_bytes());
+
         for comment in comments {
             body.extend_from_slice(&(comment.len() as u32).to_le_bytes());
             body.extend_from_slice(comment.as_bytes());
@@ -702,6 +721,7 @@ mod tests {
             whole.extend(page(0, serial, sequence, &laced(block.len()), block));
             sequence += 1;
         }
+
         whole.extend(page(0, serial, sequence, &[12], &[0xff; 12]));
         whole
     }

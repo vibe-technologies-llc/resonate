@@ -109,6 +109,7 @@ fn a_playlist_moves_and_loses_a_whole_span_of_rows_at_once() -> Result<()> {
     for file in &files[3..] {
         tree.write(file, &Wav::new().text(TITLE, file).build());
     }
+
     library.add_to_playlist(
         id,
         &files
@@ -169,6 +170,7 @@ fn a_playlist_gathers_and_loses_rows_chosen_apart_as_one_undo_step() -> Result<(
     for file in &files[3..] {
         tree.write(file, &Wav::new().text(TITLE, file).build());
     }
+
     library.add_to_playlist(
         id,
         &files
@@ -616,6 +618,7 @@ fn the_playlists_most_played_this_month_are_ordered_by_what_the_month_played() -
     for _ in 0..3 {
         library.set_playing_playlist(loaded(carols));
     }
+
     beside(&database)
         .execute_batch(&format!(
             "UPDATE playlist_plays SET at = at - {TWO_MONTHS};"
@@ -645,9 +648,11 @@ fn a_playlist_taking_the_id_of_one_discarded_starts_with_no_plays_this_month() -
     let carols = library.create_playlist("Carols")?;
 
     library.set_playing_playlist(loaded(anthems));
+
     for _ in 0..3 {
         library.set_playing_playlist(loaded(carols));
     }
+
     library.remove_playlist(carols)?;
 
     let ballads = library.create_playlist("Ballads")?;
@@ -678,6 +683,7 @@ fn the_playlists_are_listed_in_whatever_order_is_asked_for() -> Result<()> {
     for _ in 0..3 {
         library.set_playing_playlist(loaded(carols));
     }
+
     library.set_playing_playlist(loaded(anthems));
     library.rename_playlist(ballads, "Ballads and laments")?;
 
@@ -2317,6 +2323,7 @@ fn four_albums_three_of_them_covered() -> (Tree, Library) {
             if let Some(size) = art {
                 file = file.picture(&png(size));
             }
+
             tree.write(&format!("{album}-{index}.wav"), &file.build());
         }
     }

@@ -45,6 +45,7 @@ fn private_lock_in(shared: &Path, owner: Owner) -> Option<PathBuf> {
     let folder = shared.join(format!("{PRIVATE_FOLDER_STEM}{}", owner.id()));
     match owner.keeps_alone(&folder) {
         Ok(()) => Some(folder.join(LOCK_NAME)),
+
         Err(error) => {
             tracing::debug!(%error, folder = %folder.display(), "no private folder to start under; a second launch may open a second window");
             None
@@ -82,6 +83,7 @@ fn opened(path: &Path) -> io::Result<File> {
 fn taken(path: &Path, waits_at_most: Duration) -> Option<Starting> {
     let file = match opened(path) {
         Ok(file) => file,
+
         Err(error) => {
             tracing::debug!(%error, path = %path.display(), "no lock to start under; a second launch may open a second window");
             return None;
@@ -92,13 +94,16 @@ fn taken(path: &Path, waits_at_most: Duration) -> Option<Starting> {
     loop {
         match file.try_lock() {
             Ok(()) => return Some(Starting { _held: file }),
+
             Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
                 thread::sleep(TRIED_EVERY);
             }
+
             Err(TryLockError::WouldBlock) => {
                 tracing::warn!("another launch is slow to start; starting beside it");
                 return None;
             }
+
             Err(TryLockError::Error(error)) => {
                 tracing::debug!(%error, "the start lock could not be taken; a second launch may open a second window");
                 return None;

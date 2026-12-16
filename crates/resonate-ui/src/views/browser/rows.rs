@@ -42,6 +42,7 @@ impl RootView {
     ) {
         match plays {
             Plays::TheseRows => self.play_rows(played, index, cx),
+
             Plays::AsTheListingIsDrawn { .. } => {
                 let Some((drawn, start)) = self.library.read(cx).played_from_held(index) else {
                     return;

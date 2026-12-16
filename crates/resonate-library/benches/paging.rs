@@ -185,6 +185,7 @@ fn filled(catalog: &Path) {
                     ])
                     .expect("a study is written");
             }
+
             for _ in 0..plays {
                 let ago = noise.below(LISTENS_SPREAD_OVER_DAYS) * NANOSECONDS_A_DAY;
 
@@ -194,6 +195,7 @@ fn filled(catalog: &Path) {
             }
         }
     }
+
     filling.commit().expect("the catalog is filled");
     connection
         .execute_batch("ANALYZE")
@@ -222,6 +224,7 @@ fn by_offset(library: &Library, sort: SortOrder, reading: Direction) -> usize {
         let grown = page.len().saturating_sub(usize::from(held > 0));
 
         held += grown;
+
         if page.len() < PAGE + 1 {
             return held;
         }
@@ -246,6 +249,7 @@ fn by_key(library: &Library, sort: SortOrder, reading: Direction) -> usize {
 
         held += grown;
         last = page.last().map(|track| track.id);
+
         if page.len() < PAGE + 1 {
             return held;
         }
@@ -311,15 +315,18 @@ fn main() {
             first_page(&library, sort, reading, text);
         }
     }
+
     if std::env::var_os("RESONATE_BENCH_FIRST_PAGES_ONLY").is_some() {
         return;
     }
+
     for (sort, reading) in ORDERS {
         let order = format!("{sort:?} {reading:?}");
 
         timed(&format!("to the end by key: {order}"), || {
             by_key(&library, sort, reading)
         });
+
         if std::env::var_os("RESONATE_BENCH_OFFSET").is_some() {
             timed(&format!("to the end by offset: {order}"), || {
                 by_offset(&library, sort, reading)

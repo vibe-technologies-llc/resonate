@@ -68,6 +68,7 @@ fn trials(
                 };
                 tried.verdict()?
             }
+
             Some(_) | None => TrialVerdict::Untried,
         };
 
@@ -100,9 +101,11 @@ impl Tried<'_> {
 
         feed.close();
         self.server.withdraw(token);
+
         if let Some(Err(error)) = self.hold.steer(|| self.renderer.stop()) {
             tracing::debug!(%error, renderer = %self.renderer.udn(), "a renderer did not stop after a trial");
         }
+
         thread::sleep(SETTLED_BETWEEN_TRIALS);
         verdict
     }
@@ -129,6 +132,7 @@ impl Tried<'_> {
         if let Some(refused) = refusal(offered)? {
             return Ok(refused);
         }
+
         feed.set_active(true);
 
         let played = self.steer(|| self.renderer.play())?;
@@ -144,25 +148,32 @@ impl Tried<'_> {
         let mut signals = Signals::default();
         loop {
             thread::sleep(TRIAL_ASKED_EVERY);
+
             match self.steer(|| self.renderer.transport())? {
                 Ok(transport) if transport.errored => {
                     return Ok(TrialVerdict::Unplayed(Unplayed::Errored));
                 }
+
                 Ok(transport) => signals.heard_playing(transport.playing),
+
                 Err(error) => {
                     tracing::debug!(%error, renderer = %self.renderer.udn(), "a renderer did not say whether it plays");
                 }
             }
+
             match self.steer(|| self.renderer.heard())? {
                 Ok(Some(clock)) => signals.clocked(clock),
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::debug!(%error, renderer = %self.renderer.udn(), "a renderer did not say where it is");
                 }
             }
+
             if signals.played(feed) {
                 return Ok(TrialVerdict::Played);
             }
+
             if began.elapsed() >= TRIAL_LASTS_AT_MOST {
                 return Ok(TrialVerdict::Unplayed(signals.unplayed(feed)));
             }
@@ -198,6 +209,7 @@ impl Signals {
         if self.playing == Some(false) {
             return;
         }
+
         self.first.get_or_insert(clock);
         self.last = Some(clock);
     }

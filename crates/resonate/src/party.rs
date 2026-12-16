@@ -257,6 +257,7 @@ impl PartySeat for ZoneSeat {
             if let Err(error) = remove_by_identity(player, item.id) {
                 tracing::warn!(%error, "a song added during a party was left in the queue");
             }
+
             added.push(song);
         }
 
@@ -298,6 +299,7 @@ impl PartySeat for ZoneSeat {
             Duration::from_nanos(position_nanos),
             Moment::from_nanos(at_nanos),
         );
+
         if let Err(error) = nudged {
             tracing::debug!(%error, "a party could not move back into step");
         }
@@ -343,6 +345,7 @@ impl PartySeat for ZoneSeat {
                 open: Mutex::new(None),
             }));
         }
+
         if party_streamed::names(&item.location) {
             return None;
         }
@@ -439,9 +442,11 @@ fn said_of(followed: &PartyFollowed) -> String {
         Standing::WaitingForTheHost => words::party::waiting_for_the_host(),
         Standing::Finding => words::party::finding(),
         Standing::SittingOut(SittingOut::NotHeld) => words::party::not_held(),
+
         Standing::SittingOut(SittingOut::CannotStartMidSong) => {
             words::party::cannot_start_mid_song()
         }
+
         Standing::SittingOut(SittingOut::AskedTo) => words::party::asked_to(),
         Standing::HostPaused => words::party::host_paused(),
         Standing::InStep => return in_step_said(followed.streamed.as_ref()),
@@ -454,9 +459,11 @@ fn in_step_said(streamed: Option<&PartyCopy>) -> String {
     match streamed {
         None => words::party::in_step().to_owned(),
         Some(PartyCopy::OfTheHost) => words::party::in_step_streamed().to_owned(),
+
         Some(PartyCopy::OfAGuest { name: Some(name) }) => {
             words::party::in_step_streamed_from(name.as_str())
         }
+
         Some(PartyCopy::OfAGuest { name: None }) => {
             words::party::in_step_streamed_from_a_guest().to_owned()
         }
@@ -571,6 +578,7 @@ pub(crate) fn run(cli: &crate::cli::Cli, config: &Config, wanted: &PartyWanted) 
             if items.is_empty() {
                 return Err(Error::NoFileNamed);
             }
+
             player.send(Command::Load {
                 items,
                 start_at: 0,
@@ -579,6 +587,7 @@ pub(crate) fn run(cli: &crate::cli::Cli, config: &Config, wanted: &PartyWanted) 
 
             Party::host(settings).map_err(Error::Party)?
         }
+
         PartyWanted::Join { link } => {
             let invitation = invitation_in(link);
             let code = invitation
@@ -633,6 +642,7 @@ pub(crate) fn run(cli: &crate::cli::Cli, config: &Config, wanted: &PartyWanted) 
         if quitting.recv_timeout(LOOK_AT_THE_PARTY_EVERY).is_ok() {
             break;
         }
+
         if let Some(typed) = &typed {
             for line in typed.try_iter() {
                 if let Some(chat) = PartyChat::words(&line) {
@@ -665,12 +675,14 @@ pub(crate) fn run(cli: &crate::cli::Cli, config: &Config, wanted: &PartyWanted) 
             said!("{now}");
             said = now;
         }
+
         if let Some(apart) = shown.apart
             && apart_said.is_none_or(|before| moved_enough_to_say(before, apart))
         {
             said!("{}", apart_of(apart));
             apart_said = Some(apart);
         }
+
         if matches!(
             shown.reach,
             PartyReach::Ended

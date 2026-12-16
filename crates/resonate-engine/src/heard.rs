@@ -92,6 +92,7 @@ impl Listening {
 
         held.at = track.position;
         held.seeks = state.seeks;
+
         if state.playback == PlaybackState::Playing && !seeked && step <= listened(track) {
             held.heard = held.heard.saturating_add(step);
         }
@@ -107,16 +108,19 @@ impl Listening {
                 played.heard = so_far;
 
                 let untold = held.heard.saturating_sub(held.told);
+
                 if untold >= Frames::from_duration(TOLD_EVERY, track.source.rate) {
                     held.told = held.heard;
                     hears = Some(Counting::Hears(played.clone()));
                 }
             }
+
             None => {
                 held.counted.clone_from(&counted);
                 held.told = held.heard;
             }
         }
+
         self.held = Some(held);
 
         settled.or_else(|| counted.map(Counting::Counts)).or(hears)
@@ -244,6 +248,7 @@ mod tests {
 
         for second in 0..=to {
             let state = playing_at(number, seconds(second), whole);
+
             if counted(listening.heard(&state, &queue)).is_some() {
                 counts += 1;
             }
@@ -460,6 +465,7 @@ mod tests {
                 }
             }
         }
+
         if let Some(Counting::Settles(played)) = listening.heard(&PlayerState::default(), &queue) {
             settles.push(played.heard);
         }
@@ -511,6 +517,7 @@ mod tests {
 
         for second in 10..=120 {
             let state = sought(playing_at(1, seconds(second), whole), 1);
+
             if let Some(Counting::Counts(_)) = listening.heard(&state, &queue) {
                 counts += 1;
             }
@@ -538,8 +545,10 @@ mod tests {
                 counts += 1;
             }
         }
+
         for second in 0..=120 {
             let state = sought(playing_at(1, seconds(second), whole), 1);
+
             if let Some(Counting::Counts(_)) = listening.heard(&state, &queue) {
                 counts += 1;
             }

@@ -324,6 +324,7 @@ impl Job {
             standing.phase = DownloadPhase::Cancelled;
             return Err(Error::DownloadCancelled);
         }
+
         standing.phase = phase;
         Ok(())
     }
@@ -337,6 +338,7 @@ impl Job {
             Err(_) if self.is_cancelled() => DownloadPhase::Cancelled,
             Err(_) => DownloadPhase::Failed,
         };
+
         if result.is_err() {
             standing.opened = None;
         }
@@ -349,12 +351,14 @@ impl Job {
 
     fn expire(&self, parking: u64) {
         let mut standing = self.standing.lock();
+
         if standing
             .opened
             .as_ref()
             .is_some_and(|parked| parked.parking == parking)
         {
             standing.opened = None;
+
             if !standing.phase.is_settled() {
                 standing.phase = DownloadPhase::Failed;
             }
@@ -371,6 +375,7 @@ impl Job {
         let mut standing = self.standing.lock();
 
         standing.opened = None;
+
         if !standing.phase.is_settled() {
             standing.phase = DownloadPhase::Cancelled;
         }
@@ -427,6 +432,7 @@ pub(crate) fn failure_of(provider: MusicProvider, error: &resonate_providers::Er
         Refusal::Io { source, .. } if source.kind() == io::ErrorKind::TimedOut => {
             Error::ProviderAway { provider }
         }
+
         Refusal::Io { .. } => Error::Unreachable { provider },
         Refusal::Refused { status, .. } => Error::ProviderRefused {
             provider,
@@ -553,6 +559,7 @@ impl Downloads {
             if job.is_cancelled() {
                 return Err(Error::DownloadCancelled);
             }
+
             gate.wait_while_shut(HEEDED_EVERY);
         }
         Ok(())
@@ -574,6 +581,7 @@ impl Downloads {
         {
             jobs.remove(gone);
         }
+
         jobs.insert(id, Arc::new(Job::new(id, song)));
         id
     }
@@ -608,6 +616,7 @@ impl Downloads {
 
     fn sign_in_began(&self, attempt: u64, client: Client, authorizing: Authorizing) {
         let mut slot = self.authorizing.lock();
+
         if self.sign_ins.load(Ordering::Acquire) == attempt {
             *slot = Some(SigningIn {
                 attempt,
@@ -632,6 +641,7 @@ impl Downloads {
         approving: resonate_jellyfin::Approving,
     ) {
         let mut slot = self.quick_connecting.lock();
+
         if self.quick_connects.load(Ordering::Acquire) == attempt {
             *slot = Some(QuickConnecting {
                 attempt,
@@ -718,9 +728,11 @@ impl Downloads {
             Reachable::Monochrome(Hosting::Custom(server)) => {
                 Reached::Monochrome(resonate_monochrome::Monochrome::at(server))
             }
+
             Reachable::Monochrome(Hosting::Hosted) => {
                 Reached::Monochrome(resonate_monochrome::Monochrome::hosted())
             }
+
             Reachable::Subsonic(login) => {
                 Reached::Subsonic(resonate_subsonic::Subsonic::at(resonate_subsonic::Server {
                     url: login.url.clone(),
@@ -728,6 +740,7 @@ impl Downloads {
                     password: login.password.clone(),
                 }))
             }
+
             Reachable::Jellyfin(login) => {
                 let stored = login
                     .install_device
@@ -752,6 +765,7 @@ impl Downloads {
                     }),
                 )
             }
+
             Reachable::Tidal(login) => {
                 let refreshed = Arc::clone(&self.refreshed);
                 Reached::Tidal(
@@ -765,17 +779,21 @@ impl Downloads {
                     }),
                 )
             }
+
             Reachable::Resonate(key) => Reached::HifiApi(
                 resonate_tidal::HifiApi::at(resonate_tidal::OWN_SERVER)
                     .with_secret(key.as_str())
                     .known_as_resonate(),
             ),
+
             Reachable::HifiApi(Hosting::Custom(server)) => {
                 Reached::HifiApi(resonate_tidal::HifiApi::at(server))
             }
+
             Reachable::HifiApi(Hosting::Hosted) => {
                 Reached::HifiApi(resonate_tidal::HifiApi::hosted())
             }
+
             Reachable::YoutubeMusic(_) => return None,
         })
     }
@@ -803,13 +821,16 @@ impl Downloads {
                 tried: Tried::Unheard,
             };
         }
+
         if let Err(cancelled) = job.moved_to(DownloadPhase::Finding) {
             return Searched {
                 offer: Err(cancelled),
                 tried: Tried::Unheard,
             };
         }
+
         job.received.store(0, Ordering::Release);
+
         if let Err(waited_out) = self.waits_out_the_meter(job) {
             return Searched {
                 offer: job.settled(Err(waited_out)),
@@ -902,6 +923,7 @@ impl Downloads {
             match opened(job, self.partials.as_ref(), offered, provider, reaching)? {
                 Ok(taken) => return Ok(self.held_for_a_destination(job, taken)),
                 Err(Unopened::Gone) => {}
+
                 Err(Unopened::Failed(error)) => {
                     failure.get_or_insert(error);
                 }
@@ -1011,9 +1033,11 @@ impl Downloads {
             if job.is_cancelled() {
                 break Err(Error::DownloadCancelled);
             }
+
             if let Err(cancelled) = self.waits_out_the_meter(job) {
                 break Err(cancelled);
             }
+
             if !reaching() {
                 break Err(Error::OnlineOff);
             }
@@ -1025,9 +1049,11 @@ impl Downloads {
                         source: io::ErrorKind::UnexpectedEof.into(),
                     });
                 }
+
                 Ok(0) => break Ok(bytes),
                 Ok(count) => count,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+
                 Err(source) => {
                     break Err(Error::DownloadIo {
                         op: DownloadOp::Read,
@@ -1037,6 +1063,7 @@ impl Downloads {
             };
 
             bytes = bytes.saturating_add(count as u64);
+
             if bytes > LARGEST_DOWNLOAD {
                 break Err(Error::DownloadTooLarge);
             }
@@ -1052,6 +1079,7 @@ impl Downloads {
                     source,
                 });
             }
+
             job.received.store(bytes, Ordering::Release);
         };
         let delivered = match partial {
@@ -1080,14 +1108,17 @@ fn handed_over(
 ) -> Result<u64> {
     let bytes = match streamed {
         Ok(bytes) => bytes,
+
         Err(Error::DownloadTooLarge) => {
             partial.finished();
             return Err(Error::DownloadTooLarge);
         }
+
         Err(error) => {
             if let Err(error) = partial.kept() {
                 tracing::warn!(%error, "a partial download could not be kept");
             }
+
             return Err(error);
         }
     };
@@ -1133,6 +1164,7 @@ fn nothing_found(
     if job.is_cancelled() {
         return Error::DownloadCancelled;
     }
+
     if !reaching() {
         return Error::OnlineOff;
     }
@@ -1177,6 +1209,7 @@ fn opened(
                 taken_from,
             }))
         }
+
         Delivery::Stream {
             extension, opening, ..
         } => {
@@ -1198,16 +1231,19 @@ fn opened(
                     });
                     let partial = match begun {
                         Some(Ok(partial)) => Some(partial),
+
                         Some(Err(source)) if resumed.from > 0 => {
                             return Ok(Err(Unopened::Failed(Error::DownloadIo {
                                 op: DownloadOp::Write,
                                 source,
                             })));
                         }
+
                         Some(Err(error)) => {
                             tracing::warn!(%error, "a download is not kept as it arrives");
                             None
                         }
+
                         None => None,
                     };
                     Ok(Taken {
@@ -1219,12 +1255,14 @@ fn opened(
                         taken_from,
                     })
                 }
+
                 Ok(Reopened::Gone) => {
                     if let Some(claimed) = claimed {
                         claimed.finished();
                     }
                     Err(Unopened::Gone)
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, %provider, "an offered download could not be opened");
                     Err(Unopened::Failed(failure_of(provider, &error)))
@@ -1253,11 +1291,14 @@ fn heeding<T: Send + 'static>(
     loop {
         match answer.recv_timeout(HEEDED_EVERY) {
             Ok(value) => return Ok(value),
+
             Err(RecvTimeoutError::Timeout) if job.is_cancelled() => {
                 return Err(Error::DownloadCancelled);
             }
+
             Err(RecvTimeoutError::Timeout) if !reaching() => return Err(Error::OnlineOff),
             Err(RecvTimeoutError::Timeout) => {}
+
             Err(RecvTimeoutError::Disconnected) => {
                 return Err(Error::DownloadIo {
                     op: DownloadOp::Open,
@@ -1278,6 +1319,7 @@ impl MobilePlayer {
         let job = self.downloads.job(job)?;
 
         job.settled(self.require_online())?;
+
         if job.song.served_catalog.is_some() {
             self.serve_from(accounts);
             job.settled(self.check_explore_download(&job.song))?;
@@ -1484,6 +1526,7 @@ mod tests {
         if reader.read_line(&mut request).is_err() {
             return;
         }
+
         loop {
             let mut header = String::new();
             match reader.read_line(&mut header) {

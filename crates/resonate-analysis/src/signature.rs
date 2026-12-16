@@ -208,10 +208,13 @@ impl Signing {
             if let Some(slot) = self.held.get_mut(self.held_at) {
                 *slot = *sample;
             }
+
             self.held_at = (self.held_at + 1) % WINDOW;
         }
+
         self.transform();
         self.spread_the_latest();
+
         if self.frames_done >= PEAKS_LOOKED_FOR_AFTER {
             self.look_for_peaks();
         }
@@ -232,9 +235,11 @@ impl Signing {
 
             *bin = Complex::new(sample * weight, 0.0);
         }
+
         self.fft.process(&mut self.spectrum);
 
         let slot = self.slot(0);
+
         if let Some(powers) = self.powers.get_mut(slot) {
             for (power, bin) in powers.iter_mut().zip(&self.spectrum) {
                 *power = (bin.norm_sqr() / POWER_SCALE).max(QUIETEST_POWER);
@@ -253,21 +258,26 @@ impl Signing {
                 .iter()
                 .copied()
                 .fold(f64::MIN, f64::max);
+
             if let Some(slot) = spread.get_mut(bin) {
                 *slot = widest;
             }
         }
+
         for back in SPREAD_BACK_INTO {
             let earlier = self.slot(-(back as isize));
+
             if let Some(held) = self.spread.get_mut(earlier) {
                 for (kept, latest) in held.iter_mut().zip(&spread) {
                     *kept = kept.max(*latest);
                 }
             }
         }
+
         if let Some(held) = self.spread.get_mut(slot) {
             *held = spread;
         }
+
         self.frames_done += 1;
     }
 
@@ -313,12 +323,14 @@ impl Signing {
             if power <= loudest_around {
                 continue;
             }
+
             found.push(peak_at(powers, bin, frame));
         }
 
         for peak in found {
             let hertz =
                 f64::from(peak.bin) * (f64::from(SIGNED_AT.hz()) / 2.0 / 1_024.0 / SUB_BINS);
+
             if let Some(band) = BANDS_HZ
                 .iter()
                 .position(|(from, to)| (*from..*to).contains(&hertz))
@@ -368,11 +380,13 @@ fn serialised(bands: &[Vec<Peak>; 4], samples: u32) -> Signature {
                 written.extend_from_slice(&peak.frame.to_le_bytes());
                 last = peak.frame;
             }
+
             written.push((peak.frame - last) as u8);
             written.extend_from_slice(&peak.magnitude.to_le_bytes());
             written.extend_from_slice(&peak.bin.to_le_bytes());
             last = peak.frame;
         }
+
         contents.extend_from_slice(&(FIRST_BAND_TAG + band as u32).to_le_bytes());
         contents.extend_from_slice(&(written.len() as u32).to_le_bytes());
 
@@ -403,6 +417,7 @@ fn serialised(bands: &[Vec<Peak>; 4], samples: u32) -> Signature {
     ] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
+
     bytes.extend_from_slice(&contents);
 
     let checksum = crc32(bytes.get(CHECKED_FROM..).unwrap_or_default());
@@ -424,10 +439,12 @@ fn crc32(bytes: &[u8]) -> u32 {
 
     for byte in bytes {
         crc ^= u32::from(*byte);
+
         for _ in 0..8 {
             let low = crc & 1;
 
             crc >>= 1;
+
             if low == 1 {
                 crc ^= CRC32_POLYNOMIAL;
             }
@@ -489,6 +506,7 @@ mod tests {
                     frame = word(bytes, read + 1);
                     read += 5;
                 }
+
                 frame += u32::from(bytes[read]);
 
                 let magnitude = u16::from_le_bytes([bytes[read + 1], bytes[read + 2]]);
@@ -501,6 +519,7 @@ mod tests {
                 });
                 read += 5;
             }
+
             bands.push((tag, peaks));
             at += 8 + length.next_multiple_of(4);
         }

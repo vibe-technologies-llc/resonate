@@ -607,6 +607,7 @@ fn felt_and_not(library: &Library) {
             row % 5,
             row % 3,
         ));
+
         if row % 10 != 0 {
             sql.push_str(&format!(
                 "INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
@@ -618,6 +619,7 @@ fn felt_and_not(library: &Library) {
             ));
         }
     }
+
     run(library, &sql);
 }
 
@@ -748,6 +750,7 @@ fn every_seek_past_a_key_is_read_off_the_orders_index_either_way_round() {
                 .expect("an unnarrowed listing is always matched");
             let order = order_by(sort, reading, false);
             let terms = keyed::terms(order);
+
             for key in keys_held(&library, &terms) {
                 for seek in keyed::seeks(&terms, &key) {
                     if seek
@@ -837,6 +840,7 @@ fn paged_by_key(library: &Library, query: &TrackQuery) -> Result<Vec<TrackId>> {
         if after.is_empty() {
             break;
         }
+
         held.extend(after);
     }
     Ok(held)
@@ -1032,6 +1036,7 @@ fn a_sheets_spans_are_counted_and_paged_by_key_beside_the_whole_files() -> Resul
         if page.len() == 1 {
             break;
         }
+
         paged.extend(page.into_iter().skip(1));
     }
 
@@ -1073,6 +1078,7 @@ fn paged_tracks(library: &Library, query: &TrackQuery) -> Result<Vec<TrackId>> {
         if page.len() <= 1 {
             break;
         }
+
         paged.extend(page.into_iter().skip(1));
     }
     Ok(paged)
@@ -1282,6 +1288,7 @@ fn every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie() {
                     "{sort:?} read {reading:?} ends on a tie: {order}"
                 );
             }
+
             for text in [
                 None,
                 Some("key:~8A"),
@@ -1301,6 +1308,7 @@ fn every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie() {
                     "in tune with {text:?} read {reading:?} ends on a tie: {order}"
                 );
             }
+
             for sort in AlbumOrder::ALL {
                 let order = album_order_by(sort, reading, ranked);
 
@@ -1309,6 +1317,7 @@ fn every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie() {
                     "{sort:?} read {reading:?} ends on a tie: {order}"
                 );
             }
+
             for sort in ArtistOrder::ALL {
                 let order = artist_order_by(sort, reading, ranked);
 
@@ -1332,6 +1341,7 @@ fn a_saved_query_remembers_which_way_round_it_was_read() {
             sort
         );
     }
+
     for code in 0..=u8::MAX {
         let sort = store::sort_of(playlist, i64::from(code))
             .expect("every code a build may write is read, a later one as relevance");
@@ -1344,6 +1354,7 @@ fn a_saved_query_remembers_which_way_round_it_was_read() {
     }
 
     assert!(store::sort_of(playlist, i64::from(u8::MAX) + 1).is_err());
+
     for reading in Direction::ALL {
         assert_eq!(
             store::direction_of(
@@ -1412,6 +1423,7 @@ fn a_format_order_puts_lossless_and_deeper_files_first_and_turns_round() -> Resu
     for title in ["Lossy", "Sixteen", "TwentyFour", "HighRate"] {
         titled(&library, title);
     }
+
     library.inner.write(|transaction| {
         transaction
             .execute(
@@ -1474,6 +1486,7 @@ fn music_filters_apply_before_paging_and_keep_excluded_tracks() -> Result<()> {
     for title in ["Below", "Boundary", "Long", "Unknown"] {
         titled(&library, title);
     }
+
     library.inner.write(|transaction| {
         transaction.execute_batch(
             "INSERT INTO artists (id, key, name) VALUES (1, 'one', 'One'), (2, 'two', 'Two'), (3, 'guest', 'Guest');
@@ -1601,6 +1614,7 @@ fn an_album_counted_order_reads_the_tracks_the_music_filters_leave() {
     ] {
         titled(&library, title);
     }
+
     run(
         &library,
         "INSERT INTO albums (id, title) VALUES (1, 'Alpha'), (2, 'Beta');
@@ -1640,6 +1654,7 @@ fn albums_with_no_year_come_last_whichever_way_the_year_is_read() {
     for title in ["One", "Two", "Three"] {
         titled(&library, title);
     }
+
     run(
         &library,
         "INSERT INTO albums (id, title, year) VALUES (1, 'Old', 1990), (2, 'New', 2000), (3, 'Undated', NULL);
@@ -1674,6 +1689,7 @@ fn the_albums_and_artists_panes_match_a_search_only_over_shown_best_copies() {
     ] {
         titled(&library, title);
     }
+
     run(
         &library,
         "INSERT INTO artists (id, key, name) VALUES (1, 'a', 'Hidden Maker'), (2, 'b', 'Copy Maker'), (3, 'c', 'Seen Maker');
@@ -2429,6 +2445,7 @@ fn tracks_read_by_ids_come_back_whole_across_full_batches_and_a_shorter_last_one
         transaction
             .execute("INSERT INTO roots (id, path) VALUES (1, '/music')", [])
             .map_err(|source| Error::store(StoreOp::Insert, source))?;
+
         for at in 0..held {
             transaction
                 .execute(
@@ -2765,6 +2782,7 @@ fn every_listen_read_by_pages_of_one(
         from = page.next;
         between(at);
     }
+
     read.sort();
     read
 }
@@ -2797,9 +2815,11 @@ fn the_history_is_read_from_one_snapshot_whatever_is_credited_or_removed_between
             if moved == 0 {
                 let_the_first_held_listen_go_unheld(&library);
             }
+
             if at == HistoryFrom::Unheld(0) {
                 credit_the_unheld_listens_of(&library, "Credited");
             }
+
             moved += 1;
         },
     );

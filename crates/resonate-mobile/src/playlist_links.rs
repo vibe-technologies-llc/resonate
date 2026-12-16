@@ -58,12 +58,14 @@ impl MobilePlayer {
                 self.mirrored(standing, &matched.tracks)?;
                 standing
             }
+
             (true, None) => self.make_playlist_named_free(&name, matched.tracks)?.0,
             (false, _) if matched.tracks.is_empty() => return Err(Error::NoLocalMatches),
             (false, _) => self.make_playlist_named_free(&name, matched.tracks)?.0,
         };
 
         self.remember_link(id, &link, kept_in_step)?;
+
         if kept_in_step && !matched.unmatched.is_empty() {
             self.save_wanted(matched.unmatched)?;
         }
@@ -289,6 +291,7 @@ pub(crate) fn info_of(connection: &Connection, id: u64) -> Option<PlaylistLinkIn
     match link_of(connection, id).and_then(|stored| stored.map(|stored| stored.info()).transpose())
     {
         Ok(info) => info,
+
         Err(error) => {
             tracing::warn!(%error, playlist = id, "a playlist's link was not read");
             None
@@ -316,6 +319,7 @@ fn beyond(these: &[u64], those: &[u64]) -> u32 {
                 left.swap_remove(at);
                 false
             }
+
             None => true,
         })
         .count() as u32

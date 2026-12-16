@@ -55,6 +55,7 @@ async fn heard(session: &mut Session, wanted: impl Fn(&FromServer) -> bool) -> F
                 .expect("read")
                 .expect("a frame");
             let frame = FromServer::decoded(&frame).expect("decoded");
+
             if wanted(&frame) {
                 return frame;
             }
@@ -141,6 +142,7 @@ async fn a_state_past_a_frames_share_is_compacted_in_parts_and_a_device_joining_
         )
         .await;
     }
+
     say(
         &mut desk,
         &ToServer::CompactStaged {

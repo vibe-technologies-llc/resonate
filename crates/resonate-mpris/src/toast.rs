@@ -30,10 +30,12 @@ pub(crate) fn document(shown: &Shown, buttons: Buttons) -> String {
     for line in lines_under_the_title(&shown.body) {
         let _ = write!(xml, "<text>{}</text>", escaped(line));
     }
+
     xml.push_str("</binding></visual>");
 
     if buttons == Buttons::Offered {
         xml.push_str("<actions>");
+
         for [key, label] in actions().as_chunks::<2>().0 {
             let _ = write!(
                 xml,
@@ -42,6 +44,7 @@ pub(crate) fn document(shown: &Shown, buttons: Buttons) -> String {
                 escaped(key)
             );
         }
+
         xml.push_str("</actions>");
     }
 

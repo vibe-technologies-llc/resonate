@@ -21,6 +21,7 @@ pub(crate) fn delivering<Written>(
 fn deliver(settings: &Path, group: Option<Reloadable>) {
     let players = match Running::listed() {
         Ok(players) => players,
+
         Err(error) => {
             tracing::debug!(%error, "no one was asked which players are running");
             return;
@@ -35,10 +36,12 @@ fn deliver(settings: &Path, group: Option<Reloadable>) {
         let reached = group.map(|group| player.reload(group, settings));
         match reached {
             Some(Ok(())) => taking.push(name),
+
             Some(Err(error)) => {
                 tracing::debug!(%error, player = %name, "a running player did not take the change");
                 keeping.push(name);
             }
+
             None => keeping.push(name),
         }
     }
@@ -46,6 +49,7 @@ fn deliver(settings: &Path, group: Option<Reloadable>) {
     if let Some(told) = taken_by_running(&taking) {
         said!("{told}");
     }
+
     if let Some(told) = kept_by_running(&keeping) {
         said!("{told}");
     }

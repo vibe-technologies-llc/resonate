@@ -463,6 +463,7 @@ mod tests {
 
     fn engine_holds(harness: &Harness, wanted: &Equalisation) {
         let began = Instant::now();
+
         while *engine_equalisation(harness) != *wanted {
             assert!(
                 began.elapsed() < SETTLED_WITHIN,

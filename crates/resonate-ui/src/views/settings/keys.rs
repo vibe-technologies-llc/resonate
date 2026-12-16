@@ -82,6 +82,7 @@ impl RootView {
         if chords.is_empty() && listening.is_none() {
             held = held.child(kit::row_under(words::keys::no_key()));
         }
+
         for (place, chord) in chords.into_iter().enumerate() {
             let replacing = listening.as_ref() == Some(&Some(chord.clone()));
 
@@ -89,7 +90,9 @@ impl RootView {
                 .child(self.key_held(action, place, &chord, replacing, system, cx))
                 .child(self.key_taken_away(action, place, &chord, system, cx));
         }
+
         held = held.child(self.key_added(action, listening == Some(None), cx));
+
         if rebinding.rebinds(action) {
             held = held.child(self.in_the_ring_at(
                 control_named(action, "built"),
@@ -278,11 +281,13 @@ impl RootView {
             self.stop_listening_for_a_key(cx);
             return false;
         }
+
         if stroke.is_modifier_key() {
             return false;
         }
 
         self.stop_listening_for_a_key(cx);
+
         if stroke.key == LEAVE && stroke.modifiers.number_of_modifiers() == 0 {
             return true;
         }
@@ -356,6 +361,7 @@ impl RootView {
                 self.store(&Setting::KeysFor { action, chords }, cx);
                 self.bind_the_keys(&rebound, cx);
             }
+
             Err(Error::KeysCollide { chord, one, other }) => {
                 let refused = words::settings_keys::KeysCollide {
                     chord: keymap::named(&chord, system),
@@ -366,14 +372,17 @@ impl RootView {
 
                 toast::tell(Notice::Trouble(refused), cx);
             }
+
             Err(Error::ChordUnread { chord, .. }) => {
                 toast::tell(
                     Notice::Trouble(words::settings_keys::not_a_key(chord.as_str())),
                     cx,
                 );
             }
+
             Err(error) => tracing::warn!(%error, "a key the pane heard would not bind"),
         }
+
         cx.notify();
     }
 

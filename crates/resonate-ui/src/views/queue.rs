@@ -141,6 +141,7 @@ impl QueuePane {
         }) {
             return held.map(|(_, names)| names);
         }
+
         self.name(revision, over, cx);
         held.filter(|(named, _)| named.queue == revision.queue)
             .map(|(_, names)| names)
@@ -150,6 +151,7 @@ impl QueuePane {
         if self.names.asked == Some(revision) {
             return;
         }
+
         self.names.asked = Some(revision);
 
         let Over {
@@ -214,6 +216,7 @@ impl QueuePane {
         {
             return;
         }
+
         self.length.asked = Some(measured);
 
         let Over {
@@ -335,6 +338,7 @@ impl RootView {
         if !self.player.read(cx).is_queued_at(ordered.revision) {
             return;
         }
+
         self.send_by_position_at(ordered.revision, Command::Order(ordered.rows.clone()), cx);
         cx.notify();
     }
@@ -497,12 +501,14 @@ impl QueueParts {
                 Some(run) if run.part == part => {
                     run.rows = Span::between(run.rows.first(), end - 1)
                 }
+
                 _ => runs.push(Run {
                     part,
                     rows: Span::between(first, end - 1),
                 }),
             }
         }
+
         if runs.len() < 2 {
             runs.clear();
         }
@@ -530,7 +536,9 @@ impl QueueParts {
             if item == run.rows.first() + headed {
                 return Some(Line::Heading(*run));
             }
+
             headed += 1;
+
             if item <= run.rows.last() + headed {
                 return Some(Line::Row(item - headed));
             }
@@ -642,6 +650,7 @@ impl TakenBack {
         let kept = taken.iter().map(|taken| taken.rows.len()).sum();
 
         self.put_back.clear();
+
         for taken in taken {
             self.stack(taken);
         }
@@ -652,6 +661,7 @@ impl TakenBack {
         if self.steps.len() == KEPT_GESTURES {
             self.steps.remove(0);
         }
+
         self.steps.push(taken);
     }
 
@@ -836,10 +846,12 @@ impl RootView {
                                 for drawn in range {
                                     let index = match parts.line(drawn) {
                                         Some(Line::Row(index)) => index,
+
                                         Some(Line::Heading(run)) => {
                                             rows.push(part_heading(drawn, run, from.clone()));
                                             continue;
                                         }
+
                                         None => {
                                             rows.push(
                                                 div().h(px(theme::row_height())).into_any_element(),
@@ -864,6 +876,7 @@ impl RootView {
                                             let album = this.album_titled(track.album_id, cx);
                                             listing::scanned(track, favourite, album)
                                         }
+
                                         None => this
                                             .player
                                             .read(cx)
@@ -894,12 +907,15 @@ impl RootView {
 
                                     if let Some(offer) = &explored_offer {
                                         drawn.title = SharedString::from(offer.song.title.clone());
+
                                         if let Some(artist) = offer.song.artist_line() {
                                             drawn.artist = SharedString::from(artist);
                                         }
+
                                         if let Some(album) = &offer.song.album {
                                             drawn.album_title = SharedString::from(album.clone());
                                         }
+
                                         if drawn.length.is_empty()
                                             && let Some(length) = offer.song.length
                                         {
@@ -1079,6 +1095,7 @@ impl RootView {
                                                     ),
                                                     move |this, _, cx| {
                                                         cx.stop_propagation();
+
                                                         if this
                                                             .player
                                                             .read(cx)
@@ -1099,6 +1116,7 @@ impl RootView {
                                                 let extending = event.modifiers().shift;
 
                                                 this.reach_at(Shift::Queue, index, extending, cx);
+
                                                 if !extending {
                                                     this.send_by_position_at(
                                                         drawn_at,
@@ -1214,6 +1232,7 @@ impl RootView {
                 format::spanned(total)
             });
         }
+
         if let Some(position) = position {
             under.push(words::queue::on_row(position + 1));
         }
@@ -1419,6 +1438,7 @@ impl RootView {
     ) {
         let rows = self.rows_of_in_the_queue(location, span, cx);
         let runs = runs_of(&rows);
+
         if !runs.is_empty() {
             self.drop_queue_runs(runs, cx);
         }
@@ -1500,6 +1520,7 @@ fn ordered_rows(
         .collect();
     let titles: AHashMap<AlbumId, String> = match library.album_titles(&albums) {
         Ok(titles) => titles.into_iter().collect(),
+
         Err(error) => {
             tracing::warn!(%error, "the queued albums could not be read");
             AHashMap::new()
@@ -1550,6 +1571,7 @@ impl Keyed {
                     .map(|frames| frames.to_duration(track.spec.rate)),
                 file: format::stem(&item.location),
             },
+
             None => {
                 let info = player.media(&item.location, item.span);
                 let tags = info.as_ref().map(|info| &info.tags);
@@ -2180,6 +2202,7 @@ mod tests {
         for id in driven.queue() {
             driven.until_drawn(row_of(id));
         }
+
         driven.until(|root, cx| held_length(root, cx).is_some());
 
         assert_eq!(measured(&mut driven), Some((Duration::from_secs(6), 0)));
@@ -2384,9 +2407,11 @@ mod tests {
                 autoplay: false,
             },
         );
+
         while revision_of(&mut driven, second) < revision_of(&mut driven, ZoneId::FIRST) {
             told_behind_the_window(&mut driven, second, Command::Order(unmoved.clone()));
         }
+
         while revision_of(&mut driven, ZoneId::FIRST) < revision_of(&mut driven, second) {
             told_behind_the_window(&mut driven, ZoneId::FIRST, Command::Order(unmoved.clone()));
         }

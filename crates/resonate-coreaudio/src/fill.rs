@@ -94,9 +94,11 @@ impl Rendering {
         let filled = self.fed.source().fill_stamped(bytes, stamp);
 
         self.empty.store(filled == 0, Ordering::Release);
+
         if let Some(unfilled) = bytes.get_mut(filled..) {
             unfilled.fill(0);
         }
+
         if self.shaped.laid == Laid::TwentyFourAgainstTheTop {
             left_aligned(bytes);
         }
@@ -108,6 +110,7 @@ impl Rendering {
                 let frames = (bytes.len() / self.shaped.frame) as u64;
                 self.clock.latency().get().saturating_sub(frames)
             }
+
             Presented::PastTheHostTime(frames) => {
                 if host.now.abs_diff(host.of_the_buffer) > A_HOST_TIME_IS_BELIEVED_WITHIN_NANOS {
                     return None;

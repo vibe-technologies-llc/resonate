@@ -41,6 +41,7 @@ pub fn complained(told: fmt::Arguments<'_>) {
     if text.write_fmt(told).is_err() {
         return;
     }
+
     text.push('\n');
 
     let _ = io::stderr().lock().write_all(plain(&text).as_bytes());
@@ -56,6 +57,7 @@ pub fn written(said: fmt::Arguments<'_>, ending: &str) {
     if text.write_fmt(said).is_err() {
         return;
     }
+
     text.push_str(ending);
     raw(&plain(&text));
 }
@@ -75,6 +77,7 @@ pub fn raw(text: &str) {
     }
 
     let wrote = io::stdout().lock().write_all(text.as_bytes());
+
     if let Err(error) = wrote {
         refused(error);
     }
@@ -89,6 +92,7 @@ fn refused(error: io::Error) {
     tracing::debug!(%error, "a line could not be written to the standard output");
 
     let mut failed = FAILED_TO_WRITE.lock();
+
     if failed.is_none() {
         *failed = Some(error);
     }
@@ -116,6 +120,7 @@ pub fn flushed() {
     if NOBODY_IS_READING.load(Ordering::Relaxed) {
         return;
     }
+
     if let Err(error) = io::stdout().flush() {
         refused(error);
     }

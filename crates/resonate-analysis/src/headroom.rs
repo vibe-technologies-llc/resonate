@@ -140,6 +140,7 @@ impl Shaping {
             if flushed == 0 {
                 return;
             }
+
             self.corrected.truncate(flushed * channels);
 
             let corrected = std::mem::take(&mut self.corrected);
@@ -197,6 +198,7 @@ pub fn peak_through(
 
         let chain = scope.spawn(move || {
             from_decode.each(|piece| shaping.shape(piece, &mut |shaped| to_meter.feed(shaped)));
+
             if at_the_end.load(Ordering::Acquire) {
                 shaping.drain(channels, &mut |shaped| to_meter.feed(shaped));
             }
@@ -324,7 +326,9 @@ fn measure_the_cuts(
                 loudest.peak = loudest.peak.max(peak);
                 loudest.measured += 1;
             }
+
             Err(Error::Stopped) => return Err(Error::Stopped),
+
             Err(error) => {
                 tracing::debug!(%error, location = %cut.location, "a cut is left out of the preamp's fit");
                 loudest.passed_over += 1;
@@ -365,6 +369,7 @@ mod tests {
             if arrived.fetch_add(1, Ordering::Relaxed) == 0 {
                 panic!("a worker fell over");
             }
+
             while !watch.stopped() && began.elapsed() < waited_for {
                 thread::yield_now();
             }

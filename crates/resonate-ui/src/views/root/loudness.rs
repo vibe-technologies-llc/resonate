@@ -53,6 +53,7 @@ impl RootView {
             self.set_volume(muted_from.get(), cx);
             return;
         }
+
         if self.device_takes_the_volume(cx) {
             let muted = self.device_is_muted(cx);
 
@@ -68,6 +69,7 @@ impl RootView {
         if heard_at == Volume::MUTE {
             return;
         }
+
         self.rails.update(cx, |rails, _| rails.muted(heard_at));
         self.send(Command::SetVolume(Volume::MUTE), cx);
         cx.notify();
@@ -95,6 +97,7 @@ impl RootView {
 
     pub(crate) fn keep_the_volume(&mut self, cx: &mut Context<Self>) {
         self.rails.update(cx, |rails, _| rails.settled());
+
         if let Some(volume) = self.volume_to_keep(cx) {
             self.store_for(ZoneId::FIRST, &Setting::Volume(volume), cx);
         }

@@ -80,6 +80,7 @@ fn answered(library: &Library, reference: &dyn Reference, read: &FromTheLink) ->
         .iter()
         .filter(|song| match library.want_found(reference, song) {
             Ok(_) => true,
+
             Err(error) => {
                 tracing::warn!(%error, recording = %song.recording, "a song of a linked playlist was not wanted");
                 false

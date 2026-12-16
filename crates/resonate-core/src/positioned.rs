@@ -17,10 +17,12 @@ mod windows {
             while !into.is_empty() {
                 match self.read_at(into, offset) {
                     Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+
                     Ok(read) => {
                         into = into.split_at_mut(read).1;
                         offset += read as u64;
                     }
+
                     Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                     Err(error) => return Err(error),
                 }
@@ -32,10 +34,12 @@ mod windows {
             while !from.is_empty() {
                 match self.write_at(from, offset) {
                     Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+
                     Ok(written) => {
                         from = from.split_at(written).1;
                         offset += written as u64;
                     }
+
                     Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                     Err(error) => return Err(error),
                 }

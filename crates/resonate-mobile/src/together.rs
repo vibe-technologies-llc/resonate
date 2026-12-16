@@ -489,9 +489,11 @@ impl PartySeat for PhoneSeat {
             if known.contains(&stamp) {
                 continue;
             }
+
             if let Some(song) = song_of(&self.catalog, &self.served, &item.location, item.span) {
                 added.push(song);
             }
+
             if let Err(error) = player.send(Command::Remove(Span::one(row))) {
                 tracing::warn!(%error, "a song added during a party was left in the queue");
             }
@@ -528,6 +530,7 @@ impl PartySeat for PhoneSeat {
         let nudged = self
             .seat
             .nudge(Duration::from_nanos(position), Moment::from_nanos(at));
+
         if let Err(error) = nudged {
             tracing::debug!(%error, "a party could not move back into step");
         }
@@ -573,6 +576,7 @@ impl PartySeat for PhoneSeat {
                 open: Mutex::new(None),
             }));
         }
+
         if party_streamed::names(&item.location) {
             return None;
         }
@@ -717,6 +721,7 @@ impl MobilePlayer {
 
                 Ok(Some(InvitationKind::Playlist))
             }
+
             Invited::Party => {
                 self.party_join(&invitation.code, invitation.server)?;
 
@@ -765,9 +770,11 @@ impl MobilePlayer {
 
     pub fn together_named(&self, name: String) {
         *self.syncing.shared_name.lock() = name.clone();
+
         if let Some(shared) = self.syncing.shared() {
             shared.named(name.clone());
         }
+
         if let Some(room) = self.together.party.lock().as_ref() {
             room.going.party().named(name);
         }
@@ -886,6 +893,7 @@ impl MobilePlayer {
         let Some(chat) = PartyChat::words(&words) else {
             return;
         };
+
         if let Some(room) = self.together.party.lock().as_ref() {
             room.going.party().say(chat);
         }
@@ -901,6 +909,7 @@ impl MobilePlayer {
         let Some(member) = member_from(&person) else {
             return;
         };
+
         if let Some(room) = self.together.party.lock().as_ref() {
             room.going.party().turn_out(DeviceId(member));
         }
@@ -910,6 +919,7 @@ impl MobilePlayer {
         let Some(member) = member_from(&person) else {
             return;
         };
+
         if let Some(room) = self.together.party.lock().as_ref() {
             room.going.party().hand_over(DeviceId(member));
         }
@@ -962,6 +972,7 @@ impl MobilePlayer {
         let Some(request) = RequestId::from_bytes(&request) else {
             return;
         };
+
         if let Some(room) = self.together.party.lock().as_ref()
             && let Some(asked) = request_named(&room.going.shown().asked_for, request)
         {

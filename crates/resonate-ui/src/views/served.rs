@@ -190,9 +190,11 @@ impl RootView {
         };
         let title = match (place, page) {
             (Place::Artists, _) if network => words::served::media_servers().to_owned(),
+
             (Place::Artists, Page::Read(rows)) if favourites_in(rows) => {
                 words::served::favourites().to_owned()
             }
+
             _ => place.title(),
         };
         let playable = place
@@ -233,6 +235,7 @@ impl RootView {
             {
                 Some((name.clone(), Arc::clone(rows)))
             }
+
             _ => None,
         };
 
@@ -253,6 +256,7 @@ impl RootView {
                 cx,
             ));
         }
+
         actions = actions.child(self.server_search_field(cx));
 
         let model = self.server.read(cx);
@@ -268,9 +272,11 @@ impl RootView {
                     .map_or_else(|| place.eyebrow().to_owned(), |title| title.clone()),
             ),
             Place::Artist { .. } if network => Some(words::served::media_server().to_owned()),
+
             Place::Album { .. } if network => {
                 Some(words::served::folder_on_the_server().to_owned())
             }
+
             Place::Artist { .. }
             | Place::Album { .. }
             | Place::Mix { .. }
@@ -459,6 +465,7 @@ impl RootView {
             .names(match row {
                 Row::Song(_) if !plays => words::served::not_played_here_hint(),
                 Row::Song(_) => words::served::play_this_hint(),
+
                 Row::Heading(_) | Row::Artist(_) | Row::Album(_) | Row::Mix(_) => {
                     words::served::open_hint()
                 }
@@ -719,6 +726,7 @@ impl RootView {
         if items.is_empty() {
             return;
         }
+
         self.plays_in_order(cx);
         self.library
             .update(cx, |library, _| library.set_playing_playlist(None));
@@ -796,6 +804,7 @@ impl RootView {
                 .await;
             let _ = this.update(cx, |this, cx| match expanded {
                 Ok(songs) => then(this, songs, cx),
+
                 Err(error) => {
                     tracing::warn!(%error, "the Subsonic server did not list what was pressed");
                     this.report(
@@ -891,10 +900,13 @@ fn counted_in(rows: &[Row], place: &Place) -> String {
         Place::Artists if !favourites_in(rows) => {
             words::served::artists(count(|row| matches!(row, Row::Artist(_))))
         }
+
         Place::Artist { .. } => words::served::albums(count(|row| matches!(row, Row::Album(_)))),
+
         Place::Album { .. } | Place::Mix { .. } => {
             words::served::songs(count(|row| matches!(row, Row::Song(_))))
         }
+
         Place::Artists | Place::Found { .. } => format!(
             "{} · {} · {} · {}",
             words::served::artists(count(|row| matches!(row, Row::Artist(_)))),
@@ -1561,6 +1573,7 @@ mod tests {
                     source: std::io::Error::from(std::io::ErrorKind::ConnectionRefused),
                 });
             }
+
             if self.garbled.load(std::sync::atomic::Ordering::SeqCst) {
                 return Err(Error::Unreadable {
                     provider: SourceId::new("dlna").expect("a source"),

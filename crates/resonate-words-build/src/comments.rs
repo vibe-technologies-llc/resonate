@@ -99,6 +99,7 @@ pub fn comments_in(roots: &[PathBuf], skipped: &[&str]) -> Result<BTreeMap<PathB
         })?;
 
         let comments = comments_of(&source, tongue);
+
         if !comments.is_empty() {
             found.insert(path, comments);
         }
@@ -155,16 +156,19 @@ impl Slashed {
                             line += self.newlines(&letters[at..at + letters_passed]);
                             at += letters_passed;
                         }
+
                         Step::Interpolate(letters_passed) => {
                             stack.push(Inside::Code { depth: 0 });
                             at += letters_passed;
                         }
+
                         Step::Close(letters_passed) => {
                             stack.pop();
                             at += letters_passed;
                         }
                     }
                 }
+
                 Some(Inside::Code { depth }) => {
                     let letter = letters[at];
                     let next = letters.get(at + 1).copied();
@@ -173,12 +177,14 @@ impl Slashed {
                             line += 1;
                             at += 1;
                         }
+
                         '/' if next == Some('/') => {
                             let end = self.line_end(&letters, at);
 
                             comments.push(Comment::at(line, &letters[at..end]));
                             at = end;
                         }
+
                         '/' if next == Some('*') => {
                             let end = self.block_end(&letters, at);
 
@@ -186,6 +192,7 @@ impl Slashed {
                             line += self.newlines(&letters[at..end]);
                             at = end;
                         }
+
                         '"' => {
                             let long = letters.get(at + 1) == Some(&'"')
                                 && letters.get(at + 2) == Some(&'"');
@@ -193,6 +200,7 @@ impl Slashed {
                             stack.push(Inside::Text { hashes: 0, long });
                             at += if long { 3 } else { 1 };
                         }
+
                         '#' if self.dialect == Dialect::Swift => {
                             let hashes = self.hashes_from(&letters, at);
                             if letters.get(at + hashes) == Some(&'"') {
@@ -205,36 +213,45 @@ impl Slashed {
                                 at += hashes;
                             }
                         }
+
                         '\'' if self.dialect == Dialect::Kotlin => {
                             at = self.character_end(&letters, at);
                         }
+
                         '(' if self.dialect == Dialect::Swift => {
                             *depth += 1;
                             at += 1;
                         }
+
                         '{' if self.dialect == Dialect::Kotlin => {
                             *depth += 1;
                             at += 1;
                         }
+
                         ')' if self.dialect == Dialect::Swift => {
                             if *depth == 0 && interpolated {
                                 stack.pop();
                             } else {
                                 *depth = depth.saturating_sub(1);
                             }
+
                             at += 1;
                         }
+
                         '}' if self.dialect == Dialect::Kotlin => {
                             if *depth == 0 && interpolated {
                                 stack.pop();
                             } else {
                                 *depth = depth.saturating_sub(1);
                             }
+
                             at += 1;
                         }
+
                         _ => at += 1,
                     }
                 }
+
                 None => break,
             }
         }
@@ -257,15 +274,18 @@ impl Slashed {
                 Step::Close(quotes + hashes)
             };
         }
+
         match self.dialect {
             Dialect::Kotlin => {
                 if letter == '\\' && !long {
                     return Step::Skip(2.min(letters.len() - at));
                 }
+
                 if letter == '$' && letters.get(at + 1) == Some(&'{') {
                     return Step::Interpolate(2);
                 }
             }
+
             Dialect::Swift => {
                 if letter == '\\'
                     && (1..=hashes).all(|offset| letters.get(at + offset) == Some(&'#'))
@@ -301,6 +321,7 @@ impl Slashed {
             } else if letters[at] == '*' && letters.get(at + 1) == Some(&'/') {
                 depth -= 1;
                 at += 2;
+
                 if depth == 0 {
                     return at;
                 }
@@ -332,6 +353,7 @@ impl Slashed {
                 }
                 end + 1
             }
+
             (Some(_), Some('\'')) => at + 3,
             _ => at + 1,
         }
@@ -354,6 +376,7 @@ fn marked_up(source: &str) -> Vec<Comment> {
         if letters[at] == '\n' {
             line += 1;
         }
+
         if letters[at..].starts_with(&['<', '!', '-', '-']) {
             let from = at;
             let started = line;
@@ -362,12 +385,15 @@ fn marked_up(source: &str) -> Vec<Comment> {
                 if letters[at] == '\n' {
                     line += 1;
                 }
+
                 at += 1;
             }
+
             comments.push(Comment::at(started, &letters[from..at.min(letters.len())]));
             at += 3;
             continue;
         }
+
         at += 1;
     }
     comments
@@ -386,6 +412,7 @@ fn hashed_across_lines(source: &str, shebang_allowed: bool) -> Vec<Comment> {
                 line += 1;
                 at += 1;
             }
+
             '#' => {
                 let shebang = shebang_allowed && at == 0 && source.starts_with(SHEBANG);
                 let from = at;
@@ -393,37 +420,46 @@ fn hashed_across_lines(source: &str, shebang_allowed: bool) -> Vec<Comment> {
                 while at < letters.len() && letters[at] != '\n' {
                     at += 1;
                 }
+
                 if !shebang {
                     comments.push(Comment::at(line, &letters[from..at]));
                 }
             }
+
             '"' | '\'' => {
                 let long =
                     letters.get(at + 1) == Some(&letter) && letters.get(at + 2) == Some(&letter);
                 let quotes = if long { 3 } else { 1 };
 
                 at += quotes;
+
                 while at < letters.len() {
                     if letters[at] == '\\' && letter == '"' || letters[at] == '\\' && !long {
                         if letters.get(at + 1) == Some(&'\n') {
                             line += 1;
                         }
+
                         at += 2;
                         continue;
                     }
+
                     if letters[at] == '\n' {
                         if !long {
                             break;
                         }
+
                         line += 1;
                     }
+
                     if (0..quotes).all(|offset| letters.get(at + offset) == Some(&letter)) {
                         at += quotes;
                         break;
                     }
+
                     at += 1;
                 }
             }
+
             _ => at += 1,
         }
     }
@@ -443,6 +479,7 @@ fn led_by_markers(source: &str, markers: &[char], continuable: bool) -> Vec<Comm
 
             comments.push(Comment::at(line, &letters));
         }
+
         continued = continuable && !led && ends_in_odd_backslashes(text);
     }
     comments
@@ -482,9 +519,11 @@ fn rubied(source: &str) -> Vec<Comment> {
                     if letters.get(at + 1) == Some(&'\n') {
                         line += 1;
                     }
+
                     at += 2;
                     continue;
                 }
+
                 if letter == quote {
                     stack.pop();
                 } else if quote == '"' && letter == '#' && letters.get(at + 1) == Some(&'{') {
@@ -493,8 +532,10 @@ fn rubied(source: &str) -> Vec<Comment> {
                 } else if letter == '\n' {
                     line += 1;
                 }
+
                 at += 1;
             }
+
             Some(Within::Code { depth }) => {
                 let letter = letters[at];
 
@@ -506,27 +547,35 @@ fn rubied(source: &str) -> Vec<Comment> {
                     at = end;
                     continue;
                 }
+
                 match letter {
                     '\n' => line += 1,
+
                     '#' => {
                         let from = at;
 
                         while at < letters.len() && letters[at] != '\n' {
                             at += 1;
                         }
+
                         comments.push(Comment::at(line, &letters[from..at]));
                         continue;
                     }
+
                     '"' | '\'' | '`' => stack.push(Within::Quoted { quote: letter }),
                     '{' => *depth += 1,
+
                     '}' if *depth == 0 && nested => {
                         stack.pop();
                     }
+
                     '}' => *depth = depth.saturating_sub(1),
                     _ => {}
                 }
+
                 at += 1;
             }
+
             None => break,
         }
     }
@@ -548,8 +597,10 @@ fn ruby_block_end(letters: &[char], from: usize) -> usize {
             while at < letters.len() && letters[at] != '\n' {
                 at += 1;
             }
+
             return at;
         }
+
         at += 1;
     }
     letters.len()
@@ -565,15 +616,18 @@ fn hashed_by_line(source: &str, shebang_allowed: bool) -> Vec<Comment> {
 
         let letters: Vec<char> = text.chars().collect();
         let mut quote: Option<char> = None;
+
         for (at, letter) in letters.iter().enumerate() {
             match (quote, *letter) {
                 (Some(open), letter) if letter == open => quote = None,
                 (Some(_), _) => {}
                 (None, '"' | '\'') => quote = Some(*letter),
+
                 (None, '#') if at == 0 || letters[at - 1].is_whitespace() => {
                     comments.push(Comment::at(line, &letters[at..]));
                     break;
                 }
+
                 (None, _) => {}
             }
         }

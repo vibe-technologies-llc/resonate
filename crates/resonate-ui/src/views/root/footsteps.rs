@@ -30,6 +30,7 @@ fn kept(steps: &mut Vec<Wayback>, wayback: Wayback) {
     if steps.len() == WAYS_BACK {
         steps.remove(0);
     }
+
     steps.push(wayback);
 }
 
@@ -95,6 +96,7 @@ impl Footsteps {
             if under_it || (!crossed_a_tab && back.left_by == Leaving::ByALink) {
                 return Some(at);
             }
+
             crossed_a_tab |= back.left_by == Leaving::ByATab;
         }
         None

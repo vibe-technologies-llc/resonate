@@ -117,6 +117,7 @@ impl Aiff {
 
         aiff_chunk(&mut body, b"COMM", &common);
         aiff_chunk(&mut body, b"SSND", &sound);
+
         if !self.id3.is_empty() {
             let mut tag = b"ID3\x04\x00\x00".to_vec();
 
@@ -137,6 +138,7 @@ fn aiff_chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_be_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -719,6 +721,7 @@ fn timed_lyrics(lines: &[(&str, u32)]) -> Vec<u8> {
 
     body.extend_from_slice(b"eng");
     body.extend_from_slice(&[STAMPED_IN_MILLISECONDS, CONTENT_OF_LYRICS, 0]);
+
     for (text, at) in lines {
         body.extend_from_slice(text.as_bytes());
         body.push(0);
@@ -1171,7 +1174,9 @@ impl TagSink for Interrupting {
                 location: location.clone(),
             });
         }
+
         self.tags.write(location, writing)?;
+
         if let Some(gate) = self.gate.as_ref().filter(|gate| gate.at == path) {
             gate.reached.send(()).expect("the test waits at the gate");
             gate.released
@@ -1228,6 +1233,7 @@ impl ThreeFilesRetagged {
         let library = Library::open(&database)?;
 
         scan(&library, &options(&tree))?;
+
         for (file, (_, right)) in files.iter().zip(MISSPELT_AND_RIGHT) {
             answer_track(&database, file, right, "The Orbiters", "Orbits");
         }
@@ -1707,6 +1713,7 @@ fn a_write_that_fails_is_not_noted_as_one_to_put_back() -> Result<()> {
     answer_track(&database, &file, "Lantern", "The Orbiters", "Orbits");
 
     forbid_writing(&file);
+
     if can_write(&file) {
         allow_writing(&file);
         eprintln!("skipping: this user writes a file whatever its mode");
@@ -2207,6 +2214,7 @@ fn matroska_named(tree: &Tree, name: &str, tags: &[&str]) -> Option<PathBuf> {
         .args(["-y", "-v", "error", "-i"])
         .arg(&source)
         .args(["-c:a", "flac"]);
+
     for tag in tags {
         command.args(["-metadata", tag]);
     }

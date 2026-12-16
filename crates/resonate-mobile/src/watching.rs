@@ -67,6 +67,7 @@ pub(crate) struct Watching {
 impl Watching {
     pub(crate) fn tell(&self) {
         let watch = self.watch.lock().clone();
+
         if let Some(watch) = watch {
             answered(Callback::PlayerMoved, || watch.moved());
         }
@@ -131,6 +132,7 @@ impl MobilePlayer {
             .transpose()?;
 
         self.take_in(&zoned, events, rows.as_ref());
+
         if moved {
             self.services.watching.tell();
         }
@@ -159,6 +161,7 @@ pub(crate) fn keep(player: &Arc<MobilePlayer>, zone: ZoneId) {
     let started = thread::Builder::new()
         .name("resonate-watch".into())
         .spawn(move || watch(&player, zone, &events));
+
     if let Err(error) = started {
         tracing::warn!(%error, "listening could not be counted in the background");
     }
@@ -194,19 +197,24 @@ pub(crate) fn watch(player: &Weak<MobilePlayer>, zone: ZoneId, events: &Receiver
         if absorbed.as_ref().is_ok_and(|told| *told) {
             pacing.told(woke);
         }
+
         match absorbed.and_then(|_| player.counted_now(zone)) {
             Ok(playback) => {
                 failing = false;
                 playing = playback == PlaybackState::Playing;
             }
+
             Err(Error::Closed | Error::NoZone { .. }) => return,
+
             Err(error) => {
                 if !failing {
                     tracing::warn!(%error, "a listen could not be counted");
                 }
+
                 failing = true;
             }
         }
+
         if pacing.owes(woke, was_playing, playing, told_while_playing()) {
             player.services.watching.tell();
         }

@@ -216,6 +216,7 @@ fn main() -> ExitCode {
     let outcome = if args.hifi_key { mint() } else { run(args) };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             tracing::error!(%error, "the server stopped");
             ExitCode::FAILURE
@@ -264,6 +265,7 @@ fn run(args: Args) -> Result<(), Error> {
         (Some(_), Some(directory)) if args.cache_bytes > 0 => {
             Some(Cache::open(directory, args.cache_bytes)?)
         }
+
         _ => None,
     };
     let keeping = Keeping {
@@ -318,6 +320,7 @@ fn run(args: Args) -> Result<(), Error> {
                 tracing::info!(listen = %hifi.listen, upstream = %hifi.upstream, keys = hifi.keys.len(), "serving hifi-api");
                 Some(Gateway::keeping(hifi.keys, hifi.upstream, keeping).serve(listener, acceptor))
             }
+
             _ => None,
         };
         let web_server = Arc::clone(&server);
@@ -327,14 +330,17 @@ fn run(args: Args) -> Result<(), Error> {
                     let listener = TcpListener::bind(web.listen).await.map_err(Error::Listen)?;
 
                     tracing::info!(listen = %web.listen, forwarded_by = ?web.forwarded_by, "serving sync over web sockets");
+
                     if web.forwarded_by.is_some() && !web.listen.ip().is_loopback() {
                         tracing::warn!(listen = %web.listen, "the proxy's header is trusted only from a peer on this machine; others are counted by their own address");
                     }
+
                     web_server
                         .serve_web_claiming(listener, web.forwarded_by, web.android_certificates)
                         .await;
                     Ok::<(), Error>(())
                 }
+
                 None => std::future::pending().await,
             }
         };
@@ -380,6 +386,7 @@ fn renewals(credentials: Credentials) -> Result<impl Future<Output = ()>, Error>
         while hangups.recv().await.is_some() {
             match credentials.reload() {
                 Ok(()) => tracing::info!("presenting the certificate read again"),
+
                 Err(error) => {
                     tracing::error!(%error, "kept presenting the certificate in use");
                 }

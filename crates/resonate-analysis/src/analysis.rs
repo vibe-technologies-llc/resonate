@@ -232,6 +232,7 @@ pub fn print(
             if frames >= frames_wanted && declared.is_some() {
                 break Ok(());
             }
+
             if watch.stopped() {
                 break Err(Error::Stopped);
             }
@@ -240,8 +241,10 @@ pub fn print(
                     if frames < frames_wanted {
                         to_printing.feed(heard.samples);
                     }
+
                     frames += (heard.samples.len() / channels) as u64;
                 }
+
                 Ok(None) => break Ok(()),
                 Err(error) => break Err(error),
             }
@@ -465,6 +468,7 @@ fn walked<D: Drawing>(
 
                 leveling.note(heard.native, heard.samples);
                 printing.note(heard.samples);
+
                 if feed(heard.samples).is_break() {
                     return Ok(());
                 }
@@ -529,9 +533,11 @@ pub(crate) fn normalise(native: &SampleData, into: &mut Vec<f32>) {
         SampleData::S16(samples) => {
             into.extend(samples.iter().map(|sample| f32::from(*sample) / scale));
         }
+
         SampleData::S24(samples) | SampleData::S32(samples) => {
             into.extend(samples.iter().map(|sample| *sample as f32 / scale));
         }
+
         SampleData::F32(samples) => {
             into.extend(samples.iter().map(|sample| finite_or_silent(*sample)))
         }

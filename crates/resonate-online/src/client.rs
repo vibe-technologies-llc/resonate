@@ -43,6 +43,7 @@ pub(crate) fn passed_over_when_refused<T>(answered: Result<Option<T>>) -> Result
             );
             Ok(None)
         }
+
         answered => answered,
     }
 }
@@ -105,6 +106,7 @@ impl Posted {
                 bytes,
                 authorization: None,
             },
+
             Err(error) => {
                 tracing::debug!(%error, "a form could not be packed and is sent as it stands");
                 Self {
@@ -256,6 +258,7 @@ impl Drop for Listening<'_> {
         if let Some(waiting) = turns.listening.get_mut(&self.host) {
             *waiting = waiting.saturating_sub(1);
         }
+
         turns.listener_answered.insert(self.host, now);
         drop(turns);
         self.pacing.0.answered.notify_all();
@@ -284,6 +287,7 @@ impl Pacing {
             if !may_wait() {
                 return Some(clock.now());
             }
+
             self.0
                 .answered
                 .wait_for(&mut turns, CANCELLATION_CHECK_EVERY);
@@ -295,6 +299,7 @@ impl Pacing {
         if free > now {
             return Some(free);
         }
+
         turns.next.insert(host, now);
         None
     }
@@ -314,6 +319,7 @@ impl Pacing {
         if slot > until {
             return None;
         }
+
         turns.next.insert(host, slot);
         Some(slot)
     }
@@ -353,6 +359,7 @@ impl Pacing {
         let mut turns = self.0.turns.lock();
         if busy(status) {
             turns.stayed_busy.insert(host);
+
             if let Some(wait) = asked_for {
                 turns.cooling.insert(host, now + wait);
             }
@@ -636,6 +643,7 @@ impl Client {
         if !self.pace(host) {
             return Err(self.wait_ended(host, op));
         }
+
         self.reachable(host, op)?;
 
         let response = self
@@ -692,6 +700,7 @@ impl Client {
         if status == StatusCode::NOT_FOUND {
             return Ok(None);
         }
+
         if !status.is_success() {
             return Err(Error::Refused {
                 host,
@@ -716,6 +725,7 @@ impl Client {
             .take((limit as u64).saturating_add(1))
             .read_to_end(&mut read)
             .map_err(|error| Error::from_ureq(host, op, ureq::Error::from(error)))?;
+
         if read.len() > limit {
             return Err(Error::TooLarge { host, op, limit });
         }
@@ -726,6 +736,7 @@ impl Client {
         if !self.is_reaching() {
             return Err(Error::Offline { host, op });
         }
+
         if self.is_held_by_the_meter(host) {
             return Err(Error::Metered { host, op });
         }
@@ -745,13 +756,16 @@ impl Client {
         let mut retried = 0;
         loop {
             self.reachable(host, op)?;
+
             if !self.pace(host) {
                 return Err(self.wait_ended(host, op));
             }
+
             self.reachable(host, op)?;
 
             let sent = match sending {
                 Sending::Get { authorization } => self.got(url, authorization),
+
                 Sending::Post(posted) => {
                     let request = self
                         .agent
@@ -799,6 +813,7 @@ impl Client {
                 retried,
                 "the service is unavailable; trying again"
             );
+
             if wait > PACING_WITHIN || !self.wait(wait) {
                 return Err(self.wait_ended(host, op));
             }
@@ -857,6 +872,7 @@ impl Client {
                 .pacing
                 .reserve(host, now, until)
                 .is_some_and(|slot| self.wait(slot.saturating_duration_since(now))),
+
             Standing::Yielding => {
                 let may_wait = || self.is_reaching() && self.clock.now() < until;
 
@@ -865,6 +881,7 @@ impl Client {
                     else {
                         return true;
                     };
+
                     if free > until || !self.wait(free.saturating_duration_since(self.clock.now()))
                     {
                         return false;
@@ -966,6 +983,7 @@ mod tests {
         if let Some(seconds) = answer.retry_after {
             response.push_str(&format!("Retry-After: {seconds}\r\n"));
         }
+
         response.push_str("Content-Length: 0\r\nConnection: close\r\n\r\n");
         stream.write_all(response.as_bytes()).expect("an answer");
     }
@@ -1507,6 +1525,7 @@ mod tests {
             assert!(!client.is_held_by_the_meter(host), "{host:?}");
             assert_eq!(asked_of(&client, host).expect("asked"), 200, "{host:?}");
         }
+
         for host in [
             Host::MusicBrainz,
             Host::CoverArtArchive,
@@ -2073,6 +2092,7 @@ mod upload_tests {
         ] {
             assert!(super::valid_upload_link(link), "{link}");
         }
+
         for link in [
             "https://0x0.st/",
             "https://0x0.st/s/",

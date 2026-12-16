@@ -83,6 +83,7 @@ impl RootView {
                         cx,
                     );
                 }
+
                 cx.notify();
             });
             let _ = told;

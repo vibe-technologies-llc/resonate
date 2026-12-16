@@ -39,6 +39,7 @@ impl Errands {
     pub(crate) fn start(shared: &Arc<Shared>) -> Option<Self> {
         match Self::new(shared) {
             Ok(errands) => Some(errands),
+
             Err(error) => {
                 tracing::warn!(%error, "the desktop will not be told what is playing");
                 None
@@ -85,6 +86,7 @@ impl Errands {
         if self.noted.replace(wanted) == wanted {
             return;
         }
+
         self.awake.store(wanted, Ordering::Release);
         self.ask(Errand::Grip);
     }
@@ -97,6 +99,7 @@ impl Errands {
 
     pub(crate) fn rest(self) {
         drop(self.asks);
+
         if self.done.recv_timeout(FAREWELL) == Err(RecvTimeoutError::Timeout) {
             tracing::debug!("the desktop was left mid-call rather than waited on");
         }

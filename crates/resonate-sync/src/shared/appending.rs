@@ -40,11 +40,14 @@ pub fn append_frames<'a>(
         let mut sealed = Vec::new();
 
         seal(bundle, &mut sealed)?;
+
         if !frame.takes(&sealed) {
             frames.push(std::mem::take(&mut frame));
         }
+
         frame.add(sealed, bundle.len());
     }
+
     if !frame.blobs.is_empty() {
         frames.push(frame);
     }
@@ -61,6 +64,7 @@ pub fn compaction_pieces<'a>(
 
     for bundle in bundles {
         seal(bundle, &mut sealed)?;
+
         for part in sealed.drain(..) {
             pieces.push(part);
         }
@@ -91,9 +95,11 @@ pub fn compaction_answered(
             CompactionAnswered::Compacted,
             CompactionAnswered::TakesNoParts,
         ),
+
         FromServer::Refused(Refusal::SpaceFull) => {
             CompactionAnswered::SpaceFull(Oversized::found_at(records_since))
         }
+
         FromServer::Refused(refusal) => CompactionAnswered::Refused(refusal),
         _ => CompactionAnswered::Unrelated,
     }
@@ -108,9 +114,11 @@ pub fn owed_sent(owed: &mut Vec<(i64, Vec<SharedOp>)>, sent: usize) {
             ops.drain(..left);
             break;
         }
+
         left -= ops.len();
         whole += 1;
     }
+
     owed.drain(..whole);
 }
 

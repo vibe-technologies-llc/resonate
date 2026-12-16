@@ -42,6 +42,7 @@ fn settings_hold_anything(settings: &Path) -> bool {
             Err(_) => true,
         },
         Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+
         Err(error) => {
             tracing::warn!(%error, "the settings file could not be read to tell a fresh install");
             true
@@ -57,6 +58,7 @@ fn catalog_holds_anything(library: &Library) -> bool {
 
     match (library.roots(), library.tracks(&first)) {
         (Ok(roots), Ok(tracks)) => !roots.is_empty() || !tracks.is_empty(),
+
         (Err(error), _) | (_, Err(error)) => {
             tracing::warn!(%error, "the catalog could not be read to tell a fresh install");
             true

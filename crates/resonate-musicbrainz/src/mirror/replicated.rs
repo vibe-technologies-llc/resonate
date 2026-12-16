@@ -90,14 +90,17 @@ impl<'a> Parser<'a> {
                 if *byte == b'"' || *byte == b'\\' {
                     break;
                 }
+
                 self.at += 1;
             }
+
             text.push_str(std::str::from_utf8(&self.bytes[start..self.at]).ok()?);
             match *self.bytes.get(self.at)? {
                 b'"' => {
                     self.at += 1;
                     return Some(text);
                 }
+
                 _ => {
                     self.at += 1;
 
@@ -113,6 +116,7 @@ impl<'a> Parser<'a> {
                         b'n' => text.push('\n'),
                         b'r' => text.push('\r'),
                         b't' => text.push('\t'),
+
                         b'u' => {
                             let high = self.hex()?;
                             let point = if (0xd800..0xdc00).contains(&high) {
@@ -130,6 +134,7 @@ impl<'a> Parser<'a> {
 
                             text.push(char::from_u32(point).unwrap_or('\u{fffd}'));
                         }
+
                         _ => return None,
                     }
                 }
@@ -154,6 +159,7 @@ impl<'a> Parser<'a> {
         if self.depth >= JSON_DEEPEST {
             return None;
         }
+
         self.depth += 1;
 
         let skipped = self.skipped(open, close);
@@ -165,6 +171,7 @@ impl<'a> Parser<'a> {
     fn skipped(&mut self, open: u8, close: u8) -> Option<()> {
         self.eat(open)?;
         self.space();
+
         if self.eat(close).is_some() {
             return Some(());
         }
@@ -173,10 +180,13 @@ impl<'a> Parser<'a> {
                 self.text()?;
                 self.eat(b':')?;
             }
+
             self.value()?;
+
             if self.eat(b',').is_some() {
                 continue;
             }
+
             return self.eat(close);
         }
     }
@@ -199,6 +209,7 @@ impl<'a> Parser<'a> {
 
         self.eat(b'{').ok_or(self.at)?;
         self.space();
+
         if self.eat(b'}').is_none() {
             loop {
                 let name = self.text().ok_or(self.at)?;
@@ -208,14 +219,18 @@ impl<'a> Parser<'a> {
                 let value = self.value().ok_or(self.at)?;
 
                 fields.push((name, value));
+
                 if self.eat(b',').is_some() {
                     continue;
                 }
+
                 self.eat(b'}').ok_or(self.at)?;
                 break;
             }
         }
+
         self.space();
+
         if self.at != self.bytes.len() {
             return Err(self.at);
         }
@@ -317,18 +332,23 @@ fn pending_in(mut rows: impl BufRead, sequence: u64) -> Result<Vec<Change>> {
 
         match row {
             Row::End => break,
+
             Row::TooLong => {
                 return Err(Error::PacketRowTooLong {
                     sequence,
                     longest: ROW_LONGEST_BYTES,
                 });
             }
+
             Row::Whole | Row::Cut => {}
         }
+
         if line.is_empty() {
             continue;
         }
+
         fields(&line, &mut split);
+
         if split.len() < PENDING_COLUMNS_AT_LEAST {
             return Err(Error::PacketColumns {
                 sequence,
@@ -364,6 +384,7 @@ fn pending_in(mut rows: impl BufRead, sequence: u64) -> Result<Vec<Change>> {
 
         *last = (*last).max(*seq);
     }
+
     pending.sort_by_key(|(xid, seq, _)| (last_of.get(xid).copied().unwrap_or(*seq), *seq));
     Ok(pending.into_iter().map(|(_, _, change)| change).collect())
 }
@@ -371,6 +392,7 @@ fn pending_in(mut rows: impl BufRead, sequence: u64) -> Result<Vec<Change>> {
 #[cfg(fuzzing)]
 pub(crate) fn read_pending_changes(rows: &[u8]) {
     let _ = pending_in(rows, 0);
+
     if let Ok(text) = std::str::from_utf8(rows) {
         let _ = object_of(text);
     }
@@ -391,6 +413,7 @@ impl<R: Read> Read for Unpacked<'_, R> {
             self.exceeded.set(true);
             return Err(io::ErrorKind::FileTooLarge.into());
         }
+
         self.left -= read as u64;
         Ok(read)
     }
@@ -455,6 +478,7 @@ fn packet_in(decoded: impl Read, asked: u64) -> Result<Packet> {
             found: sequence,
         });
     }
+
     if form != Some(DBMIRROR2) {
         return Err(Error::PacketForm { sequence });
     }
@@ -639,11 +663,14 @@ pub(crate) fn touched_by(
     if let (Some(kind), Some(id), Some(gid)) = (main, id, gid) {
         touched.gids.insert((kind.code(), id), gid);
     }
+
     match table.name {
         "artist" => touched.touch(Entity::Artist, id),
+
         "artist_alias" | "artist_tag" => {
             touched.touch(Entity::Artist, integer(table, row, "artist"));
         }
+
         "l_artist_url" => linked(
             tables,
             Entity::Artist,
@@ -656,6 +683,7 @@ pub(crate) fn touched_by(
             integer(table, row, "entity0"),
             touched,
         )?,
+
         "l_release_group_url" => {
             linked(
                 tables,
@@ -664,6 +692,7 @@ pub(crate) fn touched_by(
                 touched,
             )?;
         }
+
         "l_recording_url" => {
             linked(
                 tables,
@@ -672,6 +701,7 @@ pub(crate) fn touched_by(
                 touched,
             )?;
         }
+
         "url" => {
             for (query, kind) in LINKED_TO_A_URL {
                 for entity in ids(tables, query, id)? {
@@ -679,6 +709,7 @@ pub(crate) fn touched_by(
                 }
             }
         }
+
         "artist_credit_name" => {
             let credit = integer(table, row, "artist_credit");
 
@@ -694,10 +725,13 @@ pub(crate) fn touched_by(
                 ids(tables, RELEASES_OF_A_TRACK_CREDIT, credit)?,
             );
         }
+
         "recording" => recordings_and_their_releases(tables, id, touched)?,
+
         "isrc" => {
             recordings_and_their_releases(tables, integer(table, row, "recording"), touched)?;
         }
+
         "track" => {
             touched.touch(
                 Entity::Release,
@@ -705,6 +739,7 @@ pub(crate) fn touched_by(
             );
             touched.touch(Entity::Recording, integer(table, row, "recording"));
         }
+
         "medium" => {
             let release = integer(table, row, "release");
 
@@ -712,18 +747,23 @@ pub(crate) fn touched_by(
             touched.touch(Entity::Group, one(tables, GROUP_OF_A_RELEASE, release)?);
             touched.touch_all(Entity::Recording, ids(tables, RECORDINGS_OF_A_MEDIUM, id)?);
         }
+
         "release" => {
             a_release_and_what_it_stands_in(tables, id, touched)?;
             touched.touch(Entity::Group, integer(table, row, "release_group"));
         }
+
         "release_country" | "release_unknown_country" => {
             a_release_and_what_it_stands_in(tables, integer(table, row, "release"), touched)?;
         }
+
         "release_label" => touched.touch(Entity::Release, integer(table, row, "release")),
         "release_meta" => touched.touch(Entity::Release, id),
         "label" => touched.touch_all(Entity::Release, ids(tables, RELEASES_OF_A_LABEL, id)?),
+
         "release_group" => {
             touched.touch(Entity::Group, id);
+
             for release in ids(tables, RELEASES_OF_A_GROUP, id)? {
                 touched.touch(Entity::Release, Some(release));
                 touched.touch_all(
@@ -736,22 +776,27 @@ pub(crate) fn touched_by(
 
             touched.touch_all(Entity::Artist, ids(tables, ARTISTS_OF_A_CREDIT, credit)?);
         }
+
         "release_group_meta" => {
             touched.touch(Entity::Group, id);
             the_artists_of_a_group(tables, id, touched)?;
         }
+
         "release_group_secondary_type_join" => {
             let group = integer(table, row, "release_group");
 
             touched.touch(Entity::Group, group);
+
             for release in ids(tables, RELEASES_OF_A_GROUP, group)? {
                 touched.touch_all(
                     Entity::Recording,
                     ids(tables, RECORDINGS_OF_A_RELEASE, Some(release))?,
                 );
             }
+
             the_artists_of_a_group(tables, group, touched)?;
         }
+
         _ => {}
     }
     Ok(())
@@ -761,7 +806,9 @@ pub(crate) fn changed(tables: &Connection, change: &Change, touched: &mut Touche
     if let Some(old) = &change.old {
         touched_by(tables, change.table, old, touched)?;
     }
+
     applied(tables, change)?;
+
     if let Some(new) = &change.new {
         touched_by(tables, change.table, new, touched)?;
     }
@@ -782,6 +829,7 @@ pub(crate) fn rewritten(
     let mut rewritten = 0_u64;
 
     replicating.rewriting(touched.documents.len() as u64);
+
     for (code, id) in &touched.documents {
         let Some(kind) = Entity::coded(*code) else {
             continue;
@@ -800,6 +848,7 @@ pub(crate) fn rewritten(
 
         match document {
             Some(document) => amending.rewritten(kind, &document)?,
+
             None => {
                 if let Some(gid) = touched.gids.get(&(*code, *id)) {
                     let built_holds = mirror.holds_built(&mbid_of(*gid), kind)?;
@@ -808,8 +857,10 @@ pub(crate) fn rewritten(
                 }
             }
         }
+
         rewritten += 1;
         replicating.reached(rewritten);
+
         if rewritten.is_multiple_of(1024) {
             building.looked_at()?;
         }
@@ -865,6 +916,7 @@ pub fn replicated(
     let mut ended = false;
 
     replicating.began(kept.sequence);
+
     while !ended {
         building.looked_at()?;
 
@@ -878,6 +930,7 @@ pub fn replicated(
                 Some(read) => {
                     if read.schema != kept.schema {
                         ended = true;
+
                         if batch.is_empty() {
                             return Err(Error::PacketSchema {
                                 sequence: read.sequence,
@@ -885,10 +938,13 @@ pub fn replicated(
                                 reads: kept.schema,
                             });
                         }
+
                         break;
                     }
+
                     batch.push(read);
                 }
+
                 None => {
                     ended = true;
                     break;
@@ -912,11 +968,13 @@ pub fn replicated(
                 let mut applied = 0_u64;
 
                 replicating.applying(read.sequence, read.changes() as u64);
+
                 for change in &read.changes {
                     changed(&tables, change, &mut touched)?;
                     applied += 1;
                     replicating.reached(applied);
                 }
+
                 changes += applied;
                 building.looked_at()?;
                 replicating.applied(read.sequence, applied);
@@ -943,6 +1001,7 @@ pub fn replicated(
                     "replication packets applied to the copy of MusicBrainz"
                 );
             }
+
             Err(error) => {
                 let _ = tables.execute_batch("ROLLBACK");
 
@@ -977,6 +1036,7 @@ mod tests {
         let chunk = vec![byte; MEBIBYTE];
 
         encoder.write_all(header.as_bytes()).expect("a header");
+
         for _ in 0..length / MEBIBYTE as u64 {
             encoder.write_all(&chunk).expect("a chunk");
         }
