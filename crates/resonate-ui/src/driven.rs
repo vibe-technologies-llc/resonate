@@ -10262,6 +10262,8 @@ mod tests {
     struct FakeConnecting {
         soloist: parking_lot::Mutex<crate::SoloistShown>,
         calls: parking_lot::Mutex<Vec<&'static str>>,
+        playing: parking_lot::Mutex<Option<crate::ConnectShown>>,
+        pressed: parking_lot::Mutex<Vec<crate::ConnectKey>>,
         fetched: bool,
     }
 
@@ -10270,8 +10272,14 @@ mod tests {
             Arc::new(Self {
                 soloist: parking_lot::Mutex::new(soloist),
                 calls: parking_lot::Mutex::new(Vec::new()),
+                playing: parking_lot::Mutex::new(None),
+                pressed: parking_lot::Mutex::new(Vec::new()),
                 fetched: true,
             })
+        }
+
+        fn pressed(&self) -> Vec<crate::ConnectKey> {
+            self.pressed.lock().clone()
         }
 
         fn called(&self, call: &'static str) -> usize {
@@ -10285,11 +10293,18 @@ mod tests {
 
     impl crate::Connecting for FakeConnecting {
         fn shown(&self) -> crate::ConnectShown {
-            crate::ConnectShown::resting(self.soloist.lock().clone())
+            match self.playing.lock().clone() {
+                Some(shown) => crate::ConnectShown {
+                    soloist: self.soloist.lock().clone(),
+                    ..shown
+                },
+                None => crate::ConnectShown::resting(self.soloist.lock().clone()),
+            }
         }
 
-        fn press(&self, _: crate::ConnectKey) -> crate::ConnectAnswer {
-            Err(crate::ConnectRefusal::NotTaken)
+        fn press(&self, key: crate::ConnectKey) -> crate::ConnectAnswer {
+            self.pressed.lock().push(key);
+            Ok(())
         }
 
         fn play(
@@ -10311,11 +10326,6 @@ mod tests {
 
         fn start(&self) -> bool {
             self.calls.lock().push("start");
-            true
-        }
-
-        fn stop(&self) -> bool {
-            self.calls.lock().push("stop");
             true
         }
     }
@@ -11564,6 +11574,187 @@ mod tests {
 
         driven.click("bluetooth-wake-track");
         driven.until(|root, cx| !root.player.read(cx).output_settings().bluetooth.on);
+    }
+
+    const A_READ: Duration = Duration::from_secs(1);
+
+    fn a_spotify_song(title: &str) -> crate::ConnectSong {
+        crate::ConnectSong {
+            title: Some(title.to_owned()),
+            artist: Some("An Artist".to_owned()),
+            album: Some("An Album".to_owned()),
+            ..crate::ConnectSong::default()
+        }
+    }
+
+    fn spotify_playing(
+        song: crate::ConnectSong,
+        seekable: bool,
+        skippable: bool,
+    ) -> crate::ConnectShown {
+        crate::ConnectShown {
+            song: Some(song),
+            playing: true,
+            position: Duration::from_secs(20),
+            length: Some(Duration::from_secs(200)),
+            volume: 40,
+            seekable,
+            skippable,
+            upcoming: vec![a_spotify_song("Coming Up")],
+            ..crate::ConnectShown::resting(crate::SoloistShown::Ready {
+                build: None,
+                expires: None,
+            })
+        }
+    }
+
+    fn with_spotify_playing(
+        cx: &mut TestAppContext,
+        shown: crate::ConnectShown,
+    ) -> (Driven, Arc<FakeConnecting>) {
+        let connecting = FakeConnecting::showing(shown.soloist.clone());
+        let mut driven = Driven::open(cx, catalog());
+        let given = Arc::clone(&connecting) as Arc<dyn crate::Connecting>;
+
+        *connecting.playing.lock() = Some(shown);
+        driven.cx.update(|_, cx| {
+            cx.update_global::<ResonateApp, _>(move |global, _| global.connecting = Some(given));
+        });
+        driven.until_ticking(A_READ, |root, cx| {
+            root.zones.read(cx).switcher().spotify_offered()
+        });
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.show_spotify(cx));
+        driven.settle();
+        (driven, connecting)
+    }
+
+    #[gpui::test]
+    fn the_spotify_entry_appears_once_soloist_runs_and_its_transport_drives_connect(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, connecting) = with_spotify_playing(
+            cx,
+            spotify_playing(a_spotify_song("Mirrored Song"), true, true),
+        );
+
+        assert!(driven.read(|root, cx| root.zones.read(cx).switcher().spotify_chosen()));
+        assert_eq!(
+            driven.read(|root, cx| root
+                .zones
+                .read(cx)
+                .switcher()
+                .label()
+                .as_deref()
+                .map(str::to_owned)),
+            Some("Spotify".to_owned())
+        );
+
+        driven.bounds_of("Mirrored Song");
+        driven.bounds_of("spotify-seek");
+        driven.click("next");
+        driven.until_ticking(A_READ, |_, _| {
+            connecting.pressed() == [crate::ConnectKey::Next]
+        });
+        driven.click("play");
+        driven.until_ticking(A_READ, |_, _| {
+            connecting.pressed() == [crate::ConnectKey::Next, crate::ConnectKey::Toggle]
+        });
+    }
+
+    #[gpui::test]
+    fn a_zone_is_shown_again_from_the_spotify_entry_and_spotify_withdrawn_returns_to_the_zone(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, connecting) = with_spotify_playing(
+            cx,
+            spotify_playing(a_spotify_song("Mirrored Song"), true, true),
+        );
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.show_zone(ZoneId::FIRST, cx);
+        });
+        driven.settle();
+
+        assert!(driven.read(|root, cx| {
+            let switcher = root.zones.read(cx).switcher();
+
+            !switcher.spotify_chosen() && switcher.spotify_offered()
+        }));
+
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.show_spotify(cx));
+        *connecting.soloist.lock() = crate::SoloistShown::Stopped;
+        driven.until_ticking(A_READ, |root, cx| {
+            !root.zones.read(cx).switcher().spotify_offered()
+        });
+
+        assert!(driven.read(|root, cx| !root.zones.read(cx).switcher().spotify_chosen()));
+    }
+
+    #[gpui::test]
+    fn an_advert_draws_no_seek_and_no_next(cx: &mut TestAppContext) {
+        let advert = crate::ConnectSong {
+            advert: true,
+            title: Some("Buy Something".to_owned()),
+            ..crate::ConnectSong::default()
+        };
+        let (mut driven, connecting) =
+            with_spotify_playing(cx, spotify_playing(advert, false, false));
+
+        driven.bounds_of(crate::words::transport::advertisement());
+
+        assert!(driven.cx.debug_bounds("spotify-seek").is_none());
+        assert!(driven.cx.debug_bounds("Buy Something").is_none());
+
+        driven.click("next");
+        driven.settle();
+
+        assert_eq!(connecting.pressed(), Vec::new());
+    }
+
+    #[gpui::test]
+    fn the_queue_pane_lists_what_spotify_has_up_next_read_only(cx: &mut TestAppContext) {
+        let (mut driven, _) = with_spotify_playing(
+            cx,
+            spotify_playing(a_spotify_song("Mirrored Song"), true, true),
+        );
+
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.set_pane(Pane::Queue, cx));
+        driven.until_drawn("spotify-up-next-0");
+    }
+
+    #[gpui::test]
+    fn while_spotify_is_shown_a_play_command_never_starts_the_hidden_zone(cx: &mut TestAppContext) {
+        let (mut driven, connecting) = with_spotify_playing(
+            cx,
+            spotify_playing(a_spotify_song("Mirrored Song"), true, true),
+        );
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(resonate_engine::Command::Play, cx);
+            root.send(resonate_engine::Command::Stop, cx);
+            root.send(resonate_engine::Command::Next, cx);
+        });
+        driven.until_ticking(A_READ, |_, _| {
+            connecting.pressed() == [crate::ConnectKey::Toggle, crate::ConnectKey::Next]
+        });
+
+        assert_eq!(
+            driven.read(|root, cx| root
+                .zones
+                .read(cx)
+                .player_of(resonate_core::ZoneId::FIRST)
+                .expect("the first zone is held")
+                .read(cx)
+                .state()
+                .playback),
+            resonate_engine::PlaybackState::Idle
+        );
     }
 
     fn an_album_of_three(folder: &Folder) -> Vec<PathBuf> {

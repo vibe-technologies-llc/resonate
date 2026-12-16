@@ -56,6 +56,7 @@ download-playing-hint = Download this suggested song to your library
 downloaded-playing-hint = Queued for download
 download-to-library = Download to library
 suggested-from = Suggested · { $service }
+advertisement = Advertisement
 speed-at = Playback speed: { $speed }
 speed-held = Playback speed is held at normal here
 pitch-kept = Keep the pitch

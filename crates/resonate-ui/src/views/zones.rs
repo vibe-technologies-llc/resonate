@@ -22,6 +22,7 @@ use crate::{
         menu::{self, Menu},
         root::RootView,
         spoken::Spoken as _,
+        spotifying::Spotifying,
     },
     words,
 };
@@ -37,10 +38,19 @@ pub(crate) struct Shown {
     pub(crate) name: ZoneName,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum SpotifyEntry {
+    #[default]
+    Absent,
+    Offered,
+    Chosen,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Switcher {
     shown: Vec<Shown>,
     selected: ZoneId,
+    spotify: SpotifyEntry,
 }
 
 impl Switcher {
@@ -55,7 +65,42 @@ impl Switcher {
         Self {
             shown,
             selected: ZoneId::FIRST,
+            spotify: SpotifyEntry::Absent,
         }
+    }
+
+    pub(crate) fn offering_spotify(&mut self, offered: bool) -> bool {
+        let now = match (offered, self.spotify) {
+            (false, _) => SpotifyEntry::Absent,
+            (true, SpotifyEntry::Absent) => SpotifyEntry::Offered,
+            (true, held) => held,
+        };
+
+        std::mem::replace(&mut self.spotify, now) != now
+    }
+
+    pub(crate) fn choose_spotify(&mut self) -> bool {
+        if self.spotify != SpotifyEntry::Offered {
+            return false;
+        }
+        self.spotify = SpotifyEntry::Chosen;
+        true
+    }
+
+    pub(crate) fn spotify_offered(&self) -> bool {
+        self.spotify != SpotifyEntry::Absent
+    }
+
+    pub(crate) fn spotify_chosen(&self) -> bool {
+        self.spotify == SpotifyEntry::Chosen
+    }
+
+    pub(crate) fn listing(&self) -> bool {
+        self.several() || self.spotify_offered()
+    }
+
+    fn entries(&self) -> usize {
+        self.shown.len() + usize::from(self.spotify_offered())
     }
 
     pub(crate) const fn selected(&self) -> ZoneId {
@@ -78,15 +123,26 @@ impl Switcher {
     }
 
     pub(crate) fn select(&mut self, id: ZoneId) -> bool {
-        if id == self.selected || self.name_of(id).is_none() {
+        if self.name_of(id).is_none() {
             return false;
         }
 
+        let left_spotify = self.spotify_chosen();
+
+        if left_spotify {
+            self.spotify = SpotifyEntry::Offered;
+        }
+        if id == self.selected {
+            return left_spotify;
+        }
         self.selected = id;
         true
     }
 
     pub(crate) fn added(&mut self, id: ZoneId, name: ZoneName) {
+        if self.spotify_chosen() {
+            self.spotify = SpotifyEntry::Offered;
+        }
         if self.name_of(id).is_none() {
             self.shown.push(Shown { id, name });
             self.shown.sort_by_key(|zone| zone.id);
@@ -135,7 +191,11 @@ impl Switcher {
     }
 
     pub(crate) fn elsewhere(&self) -> impl Iterator<Item = &Shown> {
-        self.shown.iter().filter(|zone| zone.id != self.selected)
+        let chosen = self.spotify_chosen();
+
+        self.shown
+            .iter()
+            .filter(move |zone| !chosen && zone.id != self.selected)
     }
 
     pub(crate) fn moving_to(&self, id: ZoneId) -> Option<String> {
@@ -150,27 +210,41 @@ impl Switcher {
         }
     }
 
-    pub(crate) const fn can_remove(&self) -> bool {
-        !self.selected.is_first()
+    pub(crate) fn can_remove(&self) -> bool {
+        !self.selected.is_first() && !self.spotify_chosen()
     }
 
     pub(crate) fn label(&self) -> Option<SharedString> {
-        self.several()
+        if self.spotify_chosen() {
+            return Some(SharedString::new_static(words::zones::spotify()));
+        }
+        self.listing()
             .then(|| self.name_of(self.selected))
             .flatten()
             .map(|name| SharedString::from(name.as_str().to_owned()))
     }
 
     pub(crate) fn saying(&self) -> String {
+        let count = self.entries();
+
+        if self.spotify_chosen() {
+            return words::zones::ZoneSaying {
+                at: count,
+                count,
+                zone: words::zones::spotify(),
+            }
+            .said();
+        }
+
         let at = self
             .shown
             .iter()
             .position(|zone| zone.id == self.selected)
             .map_or(1, |at| at + 1);
         match self.name_of(self.selected) {
-            Some(name) if self.several() => words::zones::ZoneSaying {
+            Some(name) if self.listing() => words::zones::ZoneSaying {
                 at,
-                count: self.shown.len(),
+                count,
                 zone: name.as_str(),
             }
             .said(),
@@ -224,6 +298,7 @@ pub(crate) struct ZoneNameGiven;
 pub(crate) struct ZoneSwitcher {
     shown: Vec<ZoneShown>,
     switcher: Switcher,
+    spotifying: Spotifying,
     acting_on: Option<ZoneId>,
     naming: Option<ZoneId>,
     pub(crate) name: Entity<Field>,
@@ -245,6 +320,7 @@ impl ZoneSwitcher {
         Self {
             shown,
             switcher,
+            spotifying: Spotifying::resting(),
             acting_on: None,
             naming: None,
             name,
@@ -275,6 +351,14 @@ impl ZoneSwitcher {
 
     pub(crate) const fn selected(&self) -> ZoneId {
         self.switcher.selected()
+    }
+
+    pub(crate) const fn spotifying(&self) -> &Spotifying {
+        &self.spotifying
+    }
+
+    pub(crate) const fn spotifying_mut(&mut self) -> &mut Spotifying {
+        &mut self.spotifying
     }
 
     pub(crate) const fn naming(&self) -> Option<ZoneId> {
@@ -315,6 +399,10 @@ impl ZoneSwitcher {
 
     pub(crate) fn acted_on(&self) -> ZoneId {
         self.acting_on.unwrap_or_else(|| self.switcher.selected())
+    }
+
+    pub(crate) const fn acting_on_another_zone(&self) -> bool {
+        self.acting_on.is_some()
     }
 
     pub(crate) fn player_acted_on(&self) -> Option<Entity<PlayerModel>> {
@@ -371,6 +459,24 @@ impl ZoneSwitcher {
         if self.switcher.select(id) {
             cx.notify();
         }
+    }
+
+    pub(crate) fn offering_spotify(&mut self, offered: bool, cx: &mut Context<Self>) -> bool {
+        let changed = self.switcher.offering_spotify(offered);
+
+        if changed {
+            cx.notify();
+        }
+        changed
+    }
+
+    pub(crate) fn choose_spotify(&mut self, cx: &mut Context<Self>) -> bool {
+        let chosen = self.switcher.choose_spotify();
+
+        if chosen {
+            cx.notify();
+        }
+        chosen
     }
 
     fn added(&mut self, zone: &Zone, cx: &mut Context<Self>) {
@@ -520,7 +626,13 @@ impl RootView {
 
         self.keep_the_volume(cx);
         self.rails.update(cx, |rails, _| rails.stop_settling());
+
+        let was_spotify = self.zones.read(cx).switcher().spotify_chosen();
+
         self.zones.update(cx, |zones, cx| zones.select(id, cx));
+        if was_spotify {
+            self.leave_the_rails(cx);
+        }
 
         if player.entity_id() == self.player.entity_id() {
             return;
@@ -719,7 +831,7 @@ impl RootView {
 
         let label = zones.switcher().label();
         let saying = zones.switcher().saying();
-        let several = zones.switcher().several();
+        let several = zones.switcher().listing();
 
         let control = div()
             .id(SWITCHER)
@@ -783,7 +895,7 @@ impl RootView {
 
         for zone in switcher.shown() {
             let id = zone.id;
-            let icon = match id == switcher.selected() {
+            let icon = match id == switcher.selected() && !switcher.spotify_chosen() {
                 true => Icon::Check,
                 false => Icon::Volume,
             };
@@ -792,10 +904,20 @@ impl RootView {
                 this.show_zone(id, cx);
             });
         }
+        if switcher.spotify_offered() {
+            let icon = match switcher.spotify_chosen() {
+                true => Icon::Check,
+                false => Icon::Volume,
+            };
+
+            menu = menu.does(icon, words::zones::spotify().to_owned(), |this, _, cx| {
+                this.show_spotify(cx);
+            });
+        }
 
         let selected = switcher.selected();
 
-        if switcher.several() {
+        if switcher.several() && !switcher.spotify_chosen() {
             menu = menu.apart();
 
             for zone in switcher.elsewhere() {
@@ -1003,6 +1125,71 @@ mod tests {
         assert_eq!(
             refusal(&Error::DeviceHeld { by: zone(3) }, &switcher),
             "Study plays that device bit-perfect, so it can't be shared"
+        );
+    }
+
+    #[test]
+    fn spotify_is_listed_after_the_zones_once_offered_and_chosen_apart_from_them() {
+        let mut switcher = three();
+
+        assert!(!switcher.spotify_offered());
+        assert!(!switcher.choose_spotify());
+
+        assert!(switcher.offering_spotify(true));
+        assert!(!switcher.offering_spotify(true));
+        assert!(switcher.spotify_offered());
+        assert!(switcher.choose_spotify());
+        assert!(!switcher.choose_spotify());
+        assert!(switcher.spotify_chosen());
+        assert_eq!(switcher.selected(), ZoneId::FIRST);
+        assert_eq!(switcher.label().as_deref(), Some("Spotify"));
+        assert_eq!(
+            switcher.saying(),
+            "Zone: Spotify, 4 of 4. Each zone plays its own queue to its own device"
+        );
+        assert!(!switcher.can_remove());
+        assert_eq!(switcher.elsewhere().count(), 0);
+    }
+
+    #[test]
+    fn choosing_a_zone_leaves_spotify_and_spotify_no_longer_offered_drops_back_to_the_zone() {
+        let mut switcher = three();
+
+        switcher.offering_spotify(true);
+        switcher.choose_spotify();
+
+        assert!(switcher.select(ZoneId::FIRST));
+        assert!(!switcher.spotify_chosen());
+        assert!(switcher.spotify_offered());
+
+        switcher.choose_spotify();
+
+        assert!(switcher.offering_spotify(false));
+        assert!(!switcher.spotify_chosen());
+        assert!(!switcher.spotify_offered());
+        assert_eq!(switcher.selected(), ZoneId::FIRST);
+
+        switcher.offering_spotify(true);
+        switcher.choose_spotify();
+        switcher.added(zone(4), ZoneName::first_given_to(zone(4)));
+
+        assert!(!switcher.spotify_chosen());
+        assert_eq!(switcher.selected(), zone(4));
+    }
+
+    #[test]
+    fn one_zone_and_spotify_make_a_list_with_a_name_to_show() {
+        let mut switcher = Switcher::of([(ZoneId::FIRST, named("Zone 1"))]);
+
+        assert_eq!(switcher.label(), None);
+
+        switcher.offering_spotify(true);
+
+        assert!(switcher.listing());
+        assert_eq!(switcher.label().as_deref(), Some("Zone 1"));
+        assert_eq!(
+            switcher.saying(),
+            "Zone: Zone 1, 1 of 2. Each zone plays its own queue to its own device"
         );
     }
 }

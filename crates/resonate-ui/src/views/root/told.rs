@@ -120,7 +120,14 @@ impl RootView {
         self.zones.update(cx, |zones, _| zones.aim_back(around));
     }
 
+    pub(crate) fn acting_on_another_zone(&self, cx: &App) -> bool {
+        self.zones.read(cx).acting_on_another_zone()
+    }
+
     pub(crate) fn send(&self, command: Command, cx: &mut Context<Self>) {
+        if self.sent_to_spotify(&command, cx) {
+            return;
+        }
         self.send_to(self.zone_acted_on(cx), command, cx);
     }
 
