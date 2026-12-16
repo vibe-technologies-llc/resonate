@@ -82,6 +82,7 @@ pub(crate) struct Located {
     url: String,
     headers: Vec<(HeaderName, HeaderValue)>,
     length: Option<u64>,
+    approximate_length: Option<u64>,
     media_type: &'static str,
 }
 
@@ -94,6 +95,7 @@ impl fmt::Debug for Located {
                 &format_args!("{WITHHELD} x{}", self.headers.len()),
             )
             .field("length", &self.length)
+            .field("approximate_length", &self.approximate_length)
             .field("media_type", &self.media_type)
             .finish()
     }
@@ -146,7 +148,8 @@ impl Tool {
         Ok(Located {
             url,
             headers: headers_of(chosen.http_headers),
-            length: chosen.filesize.or(chosen.filesize_approx),
+            length: chosen.filesize,
+            approximate_length: chosen.filesize_approx,
             media_type,
         })
     }
@@ -182,6 +185,7 @@ pub(crate) struct Lapsing {
     agent: Agent,
     url: String,
     length: Option<u64>,
+    exact_length: Option<u64>,
     media_type: &'static str,
     at: u64,
     reading: Option<Ranged>,
@@ -206,12 +210,13 @@ pub(crate) fn opened(
         });
     }
 
-    let fallback_length = located.length;
+    let fallback_length = located.length.or(located.approximate_length);
     let url = located.url;
     let agent = media_agent(located.headers, trusted);
     let first = Ranged::opened(agent.clone(), url.clone(), resumed_after())
         .map_err(|unfetched| unfetched_as(&provider, unfetched))?;
     let length = first.total().or(fallback_length);
+    let exact_length = first.total().or(located.length);
     let lapsing = Lapsing {
         provider,
         video,
@@ -221,6 +226,7 @@ pub(crate) fn opened(
         agent,
         url,
         length,
+        exact_length,
         media_type,
         at: 0,
         reading: Some(first),
@@ -282,7 +288,7 @@ impl Lapsing {
         let another_file = located.media_type != self.media_type
             || located
                 .length
-                .zip(self.length)
+                .zip(self.exact_length)
                 .is_some_and(|(asked, held)| asked != held);
 
         if another_file {
@@ -414,6 +420,7 @@ mod tests {
                 HeaderValue::from_static("sesame"),
             )],
             length: Some(7),
+            approximate_length: None,
             media_type: "audio/mp4",
         };
         let printed = format!("{located:?}");

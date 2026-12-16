@@ -258,6 +258,48 @@ fn a_url_that_lapses_mid_song_is_asked_for_again_and_read_on_from_the_same_byte(
 }
 
 #[test]
+fn a_url_asked_for_again_that_gives_only_an_approximate_size_is_read_on() {
+    let server = serving(|nth| {
+        if nth == 1 {
+            Treat::Forbid
+        } else {
+            Treat::Whole
+        }
+    });
+    let located = |size: &str| {
+        format!(
+            "echo '{{\"requested_downloads\":[{{\"url\":\"{}\",\"ext\":\"m4a\",{size}}}]}}'",
+            server.url
+        )
+    };
+    let fake = Fake::answering(&format!(
+        "n=$(cat \"$here/n\" 2>/dev/null || echo 0)\necho $((n+1)) > \"$here/n\"\nif [ \"$n\" = 0 ]; then {}; else {}; fi",
+        located(&format!("\"filesize\":{THE_FILE_LASTS}")),
+        located(&format!("\"filesize_approx\":{}", THE_FILE_LASTS + 1_000))
+    ));
+    let file = the_file();
+
+    let mut streamed = music(&fake).streamed(&a_song()).expect("a stream");
+    let mut whole = Vec::new();
+
+    streamed.read_to_end(&mut whole).expect("the whole song");
+    streamed
+        .seek(SeekFrom::Start(SEEKED_TO))
+        .expect("a seek back");
+
+    let mut rest = Vec::new();
+
+    streamed
+        .read_to_end(&mut rest)
+        .expect("the rest after the lapse");
+
+    let from = usize::try_from(SEEKED_TO).expect("a small offset");
+
+    assert_eq!(rest, file[from..]);
+    assert_eq!(located_calls(&fake), 2);
+}
+
+#[test]
 fn a_url_lapsing_twice_in_a_minute_ends_the_stream_as_refused() {
     let server = serving(|nth| {
         if nth >= 1 {
