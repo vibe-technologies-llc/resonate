@@ -105,6 +105,11 @@ impl RootView {
             self.leave_filter(window, cx);
             return;
         }
+        if self.services.read(cx).list_name.read(cx).is_focused(window) {
+            self.services
+                .update(cx, |pane, cx| pane.stop_naming_a_list(window, cx));
+            return;
+        }
         if self.services.read(cx).search.read(cx).is_focused(window) {
             self.clear_the_services_search(cx);
             window.focus(&self.focus, cx);

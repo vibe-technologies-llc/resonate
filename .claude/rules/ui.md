@@ -51,6 +51,20 @@ the root's list:
   the service through (handing the caret back to the window's own focus, which it holds a clone of),
   and the rows' scroll, which `RootView::scroll_of` hands out for `Pane::Server`. `ServerModel`
   stays the root's, since the sidebar asks it whether the Services row stands.
+- **A service that `plays_away` is played through `Connecting`, never the engine's queue.** A song
+  row's *Play* is `Connecting::play(<the album or mix page it is on>, Some(song))`, or `play(song, None)` on
+  the first page and in a search; *Play next* and *Add to queue* are `enqueue` (`play_a_song_away`,
+  `enqueue_away`, `ask_connect`, off the UI thread), and a header's *Play* is `play(location, None)`
+  (`play_away_button`). Where `Connecting` is absent or `soloist_is_ready` is false, the row and the
+  header draw *Set up Soloist to play* and a press opens the Online settings
+  (`open_the_spotify_settings`). Hearts on album and artist headers call `Serves::favour_named`
+  (`header_star`, `favour_a_served_header`) with the song heart's optimistic toggle undone on failure
+  (`keep_a_favourite`). A service that `edits_lists` gives a song row *Add to playlist* (`playlists_menu`:
+  `ServerModel::own_lists`, the first page's `playlist:` mixes, then *New playlist…*, whose name field is
+  `ServicesPane::list_name`, `make_list` then `add_to_list` off the UI thread) and a row of an own
+  playlist *Remove from playlist* (`take_a_song_out_of`). `Failure::SignInAgain` is a `NotGranted`
+  refusal: `Failure::notice` makes it `Notice::SignInAgain`, a toast that says *Sign in to Spotify again
+  to let Resonate change your library* and opens the Online settings when pressed.
 - `QueuePane` (`views/queue.rs`): the rows' scroll (`QueuePane::rows`, which `RootView::scroll_of`,
   `rows_a_page`, `show_row` and `lift_the_playing_row` hand out for the queue) and the height it is
   measured at, the order and reading chosen (`QueuePane::order`, which `queue_sorted` and the Sort

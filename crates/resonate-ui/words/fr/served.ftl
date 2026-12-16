@@ -68,3 +68,18 @@ added-to-the-queue = { $count ->
     [one] { $count } chanson ajoutée à la file d’attente
    *[other] { $count } chansons ajoutées à la file d’attente
 }
+sign-in-again = Reconnectez-vous à Spotify pour que Resonate puisse modifier votre bibliothèque
+sign-in-again-action = Ouvrir les réglages de Spotify
+set-up-soloist-to-play = Configurer Soloist pour lire
+set-up-soloist-hint = Ouvrir les réglages de Spotify pour configurer Soloist
+play-away-hint = Lire ceci sur Spotify
+play-next-away-hint = Lire ceci ensuite sur Spotify
+queue-away-hint = Ajouter ceci à la fin de la file de Spotify
+could-not-play-away = Spotify n’a pas pris cela en compte
+add-to-playlist-hint = Ajouter ce morceau à l’une de vos listes de lecture Spotify
+new-playlist = Nouvelle liste de lecture…
+new-playlist-placeholder = Nommez la nouvelle liste de lecture, puis appuyez sur Entrée
+remove-from-playlist-hint = Retirer ce morceau de la liste de lecture
+added-to-playlist = Ajouté à { $name }
+removed-from-playlist = Retiré de la liste de lecture
+could-not-edit-playlist = Impossible de modifier cette liste de lecture — { $failure }

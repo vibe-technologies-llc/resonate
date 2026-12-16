@@ -237,6 +237,25 @@ impl ServedBy {
         }
     }
 
+    fn list_and_songs(
+        &self,
+        list: &MediaLocation,
+        songs: &[MediaLocation],
+    ) -> resonate_providers::Result<(Id, Vec<Id>)> {
+        let Some(Named::Mix(list)) = self.0.named_by(list) else {
+            return Err(self.unreadable());
+        };
+        let songs = songs
+            .iter()
+            .map(|song| match self.0.named_by(song) {
+                Some(Named::Song(id)) => Ok(id),
+                _ => Err(self.unreadable()),
+            })
+            .collect::<resonate_providers::Result<_>>()?;
+
+        Ok((list, songs))
+    }
+
     fn cover_of(cover: Option<Id>) -> Option<resonate_ui::ServedCover> {
         cover.map(|cover| resonate_ui::ServedCover(cover.as_str().to_owned()))
     }
@@ -428,6 +447,48 @@ impl resonate_ui::Serves for ServedBy {
             Some(Named::Song(id)) => self.0.favour(&id, favoured),
             _ => Err(self.unreadable()),
         }
+    }
+
+    fn plays_away(&self) -> bool {
+        self.0.plays_away()
+    }
+
+    fn favour_named(
+        &self,
+        named: &MediaLocation,
+        favoured: bool,
+    ) -> resonate_providers::Result<()> {
+        match self.0.named_by(named) {
+            Some(named) => self.0.favour_named(&named, favoured),
+            None => Err(self.unreadable()),
+        }
+    }
+
+    fn edits_lists(&self) -> bool {
+        self.0.edits_lists()
+    }
+
+    fn make_list(&self, name: &str) -> resonate_providers::Result<MediaLocation> {
+        let made = self.0.make_list(name)?;
+        Ok(self.0.location_of(&made))
+    }
+
+    fn add_to_list(
+        &self,
+        list: &MediaLocation,
+        songs: &[MediaLocation],
+    ) -> resonate_providers::Result<()> {
+        let (list, songs) = self.list_and_songs(list, songs)?;
+        self.0.add_to_list(&list, &songs)
+    }
+
+    fn remove_from_list(
+        &self,
+        list: &MediaLocation,
+        songs: &[MediaLocation],
+    ) -> resonate_providers::Result<()> {
+        let (list, songs) = self.list_and_songs(list, songs)?;
+        self.0.remove_from_list(&list, &songs)
     }
 
     fn cover(
