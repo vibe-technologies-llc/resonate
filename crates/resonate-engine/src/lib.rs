@@ -37,7 +37,7 @@ pub use resonate_analysis::{
 pub use resonate_audio::{
     AudioSource, Backend, CAST_NODES, CardProfile, Cover, CoverImage, CoverKind, DeviceTime,
     Error as SinkError, GraphTime, HardwareVolume, LatencyRequest, Learning, Learnt, MediaRole,
-    Moment, NodeName, Opener, Plays, Plugged, ProfileIndex, RENDERER_NODES, Reshaped, Reshaper,
+    Moment, NodeName, Opener, Plays, Plugged, ProfileIndex, RECEIVER_IDS_FROM, RENDERER_IDS_FROM, RENDERER_NODES, Reshaped, Reshaper,
     SinkChange, SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SongShown, Stamp,
     StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor,
     Trial, TrialVerdict, Unlearnt, Unplayed, Unreshapable, Words,

@@ -13,6 +13,10 @@ impl SinkId {
     pub const fn get(self) -> u32 {
         self.0
     }
+
+    pub const fn is_on_this_machine(self) -> bool {
+        self.0 < RECEIVER_IDS_FROM
+    }
 }
 
 const FNV_OFFSET: u32 = 0x811C_9DC5;
@@ -662,6 +666,14 @@ mod tests {
 
         assert_eq!(chosen.channels, ChannelLayout::Surround51);
         assert_eq!(chosen.format, SampleFormat::S16);
+    }
+
+    #[test]
+    fn a_sink_is_on_this_machine_below_the_ids_given_to_receivers_and_renderers() {
+        assert!(SinkId::new(1).is_on_this_machine());
+        assert!(SinkId::new(RECEIVER_IDS_FROM - 1).is_on_this_machine());
+        assert!(!SinkId::new(RECEIVER_IDS_FROM).is_on_this_machine());
+        assert!(!SinkId::new(RENDERER_IDS_FROM).is_on_this_machine());
     }
 
     #[test]
