@@ -31,9 +31,6 @@ use crate::{
 };
 
 #[cfg(feature = "online")]
-const NO_SONG_IS_PLAYED_FROM: [&str; 1] = ["ytmusic"];
-
-#[cfg(feature = "online")]
 const PLAYED_IN_PLACE: [&str; 8] = [
     "subsonic",
     "jellyfin",
@@ -46,8 +43,11 @@ const PLAYED_IN_PLACE: [&str; 8] = [
 ];
 
 #[cfg(feature = "online")]
+const NEVER_STREAMED: [&str; 1] = [resonate_spotify::SCHEME];
+
+#[cfg(feature = "online")]
 pub fn is_played_in_place(scheme: &SourceId) -> bool {
-    !NO_SONG_IS_PLAYED_FROM.contains(&scheme.as_str())
+    *scheme == SourceId::local() || PLAYED_IN_PLACE.contains(&scheme.as_str())
 }
 
 #[cfg(not(feature = "online"))]
@@ -100,7 +100,10 @@ impl Served {
     pub fn for_the_window(config: &Config, settings: Option<PathBuf>) -> Self {
         Self {
             settings: settings.clone(),
-            ..Self::over(providers::in_place_named(config, settings), true)
+            ..Self::over(
+                providers::in_place_named_for_the_window(config, settings),
+                true,
+            )
         }
     }
 
@@ -121,6 +124,7 @@ impl Served {
             .read()
             .iter()
             .map(|service| service.scheme().clone())
+            .filter(|scheme| !NEVER_STREAMED.contains(&scheme.as_str()))
             .collect()
     }
 
@@ -145,12 +149,12 @@ impl Served {
         location: &MediaLocation,
         cancelled: &(dyn Fn() -> bool + Sync),
     ) -> Option<Vec<MediaLocation>> {
-        if !is_played_in_place(location.source()) {
+        let service = serving(&self.slot.read(), location.source())?;
+
+        if !service.plays_songs() {
             tracing::warn!(%location, "this service's songs are not played from here");
             return Some(Vec::new());
         }
-
-        let service = serving(&self.slot.read(), location.source())?;
         let named = service.named_by(location)?;
 
         if let Named::Song(_) = named {
@@ -232,6 +236,25 @@ impl ServedBy {
             provider: self.0.scheme().clone(),
             op: resonate_providers::ProviderOp::Browse,
         }
+    }
+
+    fn list_and_songs(
+        &self,
+        list: &MediaLocation,
+        songs: &[MediaLocation],
+    ) -> resonate_providers::Result<(Id, Vec<Id>)> {
+        let Some(Named::Mix(list)) = self.0.named_by(list) else {
+            return Err(self.unreadable());
+        };
+        let songs = songs
+            .iter()
+            .map(|song| match self.0.named_by(song) {
+                Some(Named::Song(id)) => Ok(id),
+                _ => Err(self.unreadable()),
+            })
+            .collect::<resonate_providers::Result<_>>()?;
+
+        Ok((list, songs))
     }
 
     fn cover_of(cover: Option<Id>) -> Option<resonate_ui::ServedCover> {
@@ -425,6 +448,55 @@ impl resonate_ui::Serves for ServedBy {
             Some(Named::Song(id)) => self.0.favour(&id, favoured),
             _ => Err(self.unreadable()),
         }
+    }
+
+    fn plays_away(&self) -> bool {
+        self.0.plays_away()
+    }
+
+    fn favour_named(
+        &self,
+        named: &MediaLocation,
+        favoured: bool,
+    ) -> resonate_providers::Result<()> {
+        match self.0.named_by(named) {
+            Some(named) => self.0.favour_named(&named, favoured),
+            None => Err(self.unreadable()),
+        }
+    }
+
+    fn is_favoured(&self, named: &MediaLocation) -> resonate_providers::Result<Option<bool>> {
+        match self.0.named_by(named) {
+            Some(named) => self.0.is_favoured(&named),
+            None => Err(self.unreadable()),
+        }
+    }
+
+    fn edits_lists(&self) -> bool {
+        self.0.edits_lists()
+    }
+
+    fn make_list(&self, name: &str) -> resonate_providers::Result<MediaLocation> {
+        let made = self.0.make_list(name)?;
+        Ok(self.0.location_of(&made))
+    }
+
+    fn add_to_list(
+        &self,
+        list: &MediaLocation,
+        songs: &[MediaLocation],
+    ) -> resonate_providers::Result<()> {
+        let (list, songs) = self.list_and_songs(list, songs)?;
+        self.0.add_to_list(&list, &songs)
+    }
+
+    fn remove_from_list(
+        &self,
+        list: &MediaLocation,
+        songs: &[MediaLocation],
+    ) -> resonate_providers::Result<()> {
+        let (list, songs) = self.list_and_songs(list, songs)?;
+        self.0.remove_from_list(&list, &songs)
     }
 
     fn cover(
@@ -910,9 +982,15 @@ mod tests {
     }
 
     fn fake(route: impl Fn(&Asked, &str) -> Answer + Send + Sync + 'static) -> String {
+        fake_holding(flac(), route)
+    }
+
+    fn fake_holding(
+        file: Vec<u8>,
+        route: impl Fn(&Asked, &str) -> Answer + Send + Sync + 'static,
+    ) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a local port");
         let url = format!("http://{}", listener.local_addr().expect("a bound address"));
-        let file = flac();
         let own = url.clone();
 
         thread::spawn(move || {
@@ -1556,7 +1634,16 @@ mod tests {
 
     fn kept_only(program: Option<std::path::PathBuf>) -> Served {
         let tool = resonate_ytmusic::Tool::new(program, resonate_ytmusic::Cookies::None);
-        Served::over(vec![Arc::new(resonate_ytmusic::YtMusic::new(tool))], false)
+        Served::over(
+            vec![Arc::new(resonate_providers::Roled::new(
+                Arc::new(resonate_ytmusic::YtMusic::new(tool)),
+                resonate_providers::Roles {
+                    stream: false,
+                    download: true,
+                },
+            ))],
+            false,
+        )
     }
 
     #[test]
@@ -1600,17 +1687,225 @@ mod tests {
         assert!(!asked, "a mix was listed in argument expansion");
     }
 
+    #[cfg(feature = "ui")]
     #[test]
-    fn the_scheme_said_to_play_no_song_is_the_one_whose_service_says_so() {
-        let tool = resonate_ytmusic::Tool::new(None, resonate_ytmusic::Cookies::None);
-        let service = resonate_ytmusic::YtMusic::new(tool);
+    fn a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played() {
+        use resonate_providers::{Roled, Roles};
+        use resonate_ui::Serves as _;
 
-        assert!(!service.plays_songs());
-        assert!(!is_played_in_place(service.scheme()));
-        assert!(is_played_in_place(
-            &SourceId::new("tidal").expect("a scheme")
+        let roled = |roles| {
+            ServedBy(Arc::new(Roled::new(
+                Arc::new(resonate_ytmusic::YtMusic::new(resonate_ytmusic::Tool::new(
+                    None,
+                    resonate_ytmusic::Cookies::None,
+                ))),
+                roles,
+            )))
+        };
+        let stream_off = roled(Roles {
+            stream: false,
+            download: true,
+        });
+        let download_off = roled(Roles {
+            stream: true,
+            download: false,
+        });
+
+        assert!(!stream_off.plays_songs());
+        assert!(stream_off.keeps_songs());
+        assert!(!download_off.keeps_songs());
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_spotify_song_never_reaches_the_engine_or_the_bus_whatever_is_registered() {
+        let spotify = SourceId::new("spotify").expect("a scheme");
+        let service: Arc<dyn PlaysInPlace> = Arc::new(resonate_spotify::Spotify::new(
+            crate::online::spotify_bearer_named("registered", None),
+            None,
         ));
+        let registered = Served::over(vec![service], false);
+
+        assert!(!is_played_in_place(&spotify));
+        assert!(!registered.schemes().contains(&spotify));
+        assert!(!Served::over(Vec::new(), true).schemes().contains(&spotify));
+    }
+
+    #[test]
+    fn a_youtube_music_scheme_is_played_in_place_beside_the_others_and_an_unknown_one_is_not() {
+        for played in ["ytmusic", "tidal", "subsonic", "dlna"] {
+            assert!(
+                is_played_in_place(&SourceId::new(played).expect("a scheme")),
+                "{played}"
+            );
+        }
         assert!(is_played_in_place(&SourceId::local()));
+        assert!(!is_played_in_place(
+            &SourceId::new("elsewhere").expect("a scheme")
+        ));
+    }
+
+    const FFMPEG_REQUIRED_BY: &str = "RESONATE_YTMUSIC_FFMPEG_TESTS";
+    const SECONDS_OF_TONE: u32 = 3;
+    const OPUS_RATE: u64 = 48_000;
+    const BLOCKS_HEARD_FIRST: usize = 20;
+    const LOUD_AT_LEAST: i16 = 1_000;
+
+    #[cfg(unix)]
+    fn youtube_music_serving(file: Vec<u8>, ext: &str) -> (Served, std::path::PathBuf) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let url = fake_holding(file, |asked, _| match asked.path() {
+            "/media/song" => Answer::Song,
+            _ => Answer::Missing,
+        });
+        let folder = std::env::temp_dir().join(format!(
+            "resonate-served-stream-{}-{ext}",
+            std::process::id()
+        ));
+
+        std::fs::create_dir_all(&folder).expect("a folder");
+
+        let program = folder.join("yt-dlp");
+
+        std::fs::write(
+            &program,
+            format!(
+                "#!/bin/sh\necho '{{\"requested_downloads\":[{{\"url\":\"{url}/media/song\",\"ext\":\"{ext}\",\"http_headers\":{{}}}}]}}'\n"
+            ),
+        )
+        .expect("the fake tool");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("the fake tool made executable");
+
+        let music = resonate_ytmusic::YtMusic::new(resonate_ytmusic::Tool::new(
+            Some(program),
+            resonate_ytmusic::Cookies::None,
+        ))
+        .media_from(on_loopback());
+        (Served::over(vec![Arc::new(music)], false), folder)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept() {
+        let (served, folder) = youtube_music_serving(flac(), "m4a");
+        let music = resonate_ytmusic::YtMusic::new(resonate_ytmusic::Tool::new(
+            None,
+            resonate_ytmusic::Cookies::None,
+        ));
+
+        let queued =
+            crate::arguments::queue_items_served(&[OsString::from("ytmusic:track/abc")], &served);
+        let uris: Vec<_> = queued.iter().map(|item| item.location.to_uri()).collect();
+
+        decodes_bit_for_bit_and_seeks_back(&served, "ytmusic:track/abc");
+
+        std::fs::remove_dir_all(&folder).expect("the folder removed");
+
+        assert!(music.plays_songs() && music.keeps_songs());
+        assert_eq!(uris, ["ytmusic:track/abc"]);
+    }
+
+    #[cfg(unix)]
+    fn tone_in(encoder: &[&str], ext: &str, rate: u64) -> Option<Vec<u8>> {
+        let file = std::env::temp_dir().join(format!(
+            "resonate-served-tone-{}-{ext}.{ext}",
+            std::process::id()
+        ));
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+            .arg(format!("sine=frequency=440:duration={SECONDS_OF_TONE}"))
+            .args(["-ac", "2", "-ar"])
+            .arg(rate.to_string())
+            .args(encoder)
+            .arg(&file)
+            .status()
+            .ok()?;
+        let bytes = std::fs::read(&file).ok();
+
+        let _ = std::fs::remove_file(&file);
+        bytes.filter(|bytes| made.success() && !bytes.is_empty())
+    }
+
+    #[cfg(unix)]
+    fn a_real_stream_decodes_and_seeks_back(file: Vec<u8>, ext: &str, rate: u64) {
+        let (served, folder) = youtube_music_serving(file, ext);
+        let sources = served.sources(Sources::local());
+        let location = MediaLocation::from_uri("ytmusic:track/abc").expect("a uri");
+
+        let (mut decoder, opened) = Decoder::open(&sources, &location).expect("the song opens");
+
+        decoder.set_output_format(SampleFormat::S16);
+
+        let mut block = AudioBuffer::empty(decoder.info().spec);
+        let mut heard = Vec::new();
+
+        for _ in 0..BLOCKS_HEARD_FIRST {
+            assert_eq!(
+                decoder.next_block(&mut block).expect("a clean decode"),
+                DecodeStatus::Decoded
+            );
+            if let SampleData::S16(held) = block.data() {
+                heard.extend_from_slice(held);
+            }
+        }
+
+        let landed = decoder
+            .seek(Frames(rate))
+            .expect("a seek back into the song");
+        let rest = decoded(&mut decoder);
+
+        std::fs::remove_dir_all(&folder).expect("the folder removed");
+
+        let seconds = |samples: &[i16]| samples.len() / CHANNELS / rate as usize;
+
+        assert!(opened.is_seekable, "{ext} is seekable by range");
+        assert!(heard.iter().any(|sample| sample.abs() > LOUD_AT_LEAST));
+        assert!(
+            landed.0.abs_diff(rate) <= rate / 2,
+            "{ext} landed at {landed:?}"
+        );
+        assert!(seconds(&rest) >= SECONDS_OF_TONE as usize - 2, "{ext}");
+        assert!(rest.iter().any(|sample| sample.abs() > LOUD_AT_LEAST));
+    }
+
+    #[cfg(unix)]
+    fn ffmpeg_fixture(encoder: &[&str], ext: &str, rate: u64) {
+        let Some(file) = tone_in(encoder, ext, rate) else {
+            assert!(
+                std::env::var(FFMPEG_REQUIRED_BY).as_deref() != Ok("required"),
+                "ffmpeg would not make a {ext} fixture, and {FFMPEG_REQUIRED_BY} asks for it"
+            );
+            tracing::warn!(ext, "skipped: ffmpeg would not make the fixture");
+            return;
+        };
+        a_real_stream_decodes_and_seeks_back(file, ext, rate);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_youtube_music_aac_in_fragmented_mp4_streams_decodes_and_seeks_back() {
+        ffmpeg_fixture(
+            &[
+                "-c:a",
+                "aac",
+                "-f",
+                "mp4",
+                "-movflags",
+                "+frag_keyframe+empty_moov+default_base_moof",
+                "-frag_duration",
+                "1000000",
+            ],
+            "m4a",
+            RATE,
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_youtube_music_opus_in_webm_streams_decodes_and_seeks_back() {
+        ffmpeg_fixture(&["-c:a", "libopus"], "webm", OPUS_RATE);
     }
 
     #[cfg(feature = "ui")]

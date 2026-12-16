@@ -19,7 +19,7 @@ use crate::{
     ResonateApp,
     asking::Underway,
     drawing::Drawer,
-    models::{AtSide, Drawn, Forget as _, Picture, Scale, drawn_within, picture_bytes},
+    models::{AtSide, Drawn, Forget as _, Notice, Picture, Scale, drawn_within, picture_bytes},
     recent::Recent,
     served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedSong, Serves},
     words,
@@ -119,6 +119,33 @@ impl Row {
     }
 }
 
+const OWN_LIST_PREFIX: &str = "playlist:";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct OwnList {
+    pub(crate) location: MediaLocation,
+    pub(crate) name: String,
+}
+
+fn is_an_own_list(location: &MediaLocation) -> bool {
+    matches!(
+        Named::read(location, location.source()),
+        Some(Named::Mix(id)) if id.as_str().starts_with(OWN_LIST_PREFIX)
+    )
+}
+
+fn own_lists_in(rows: &[Row]) -> Vec<OwnList> {
+    rows.iter()
+        .filter_map(|row| match row {
+            Row::Mix(mix) if is_an_own_list(&mix.location) => Some(OwnList {
+                location: mix.location.clone(),
+                name: mix.name.clone(),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
 pub(crate) fn song_to_keep(song: &ServedSong) -> Option<SongToKeep> {
     let source = song.location.source().clone();
     let Some(Named::Song(video)) = Named::read(&song.location, &source) else {
@@ -182,12 +209,16 @@ pub(crate) enum Failure {
     Unwelcome,
     Unreached,
     Unreadable,
+    SignInAgain,
+    Metered,
 }
 
 impl Failure {
     pub(crate) fn of(error: &ProviderError) -> Self {
         match error {
             ProviderError::Unwelcome { .. } => Self::Unwelcome,
+            ProviderError::NotGranted { .. } => Self::SignInAgain,
+            ProviderError::Metered { .. } => Self::Metered,
             error if error.is_the_provider_away() => Self::Unreached,
             _ => Self::Unreadable,
         }
@@ -198,6 +229,17 @@ impl Failure {
             Self::Unwelcome => words::serving::unwelcome(),
             Self::Unreached => words::serving::unreached(),
             Self::Unreadable => words::serving::unreadable(),
+            Self::SignInAgain => words::serving::sign_in_again(),
+            Self::Metered => words::serving::metered(),
+        }
+    }
+
+    pub(crate) fn notice(self, otherwise: impl FnOnce(&'static str) -> String) -> Notice {
+        match self {
+            Self::SignInAgain => Notice::SignInAgain(words::served::sign_in_again().to_owned()),
+            Self::Unwelcome | Self::Unreached | Self::Unreadable | Self::Metered => {
+                Notice::Trouble(otherwise(self.said_after()))
+            }
         }
     }
 
@@ -206,12 +248,16 @@ impl Failure {
             Self::Unwelcome => words::serving::unwelcome_after(),
             Self::Unreached => words::serving::unreached_after(),
             Self::Unreadable => words::serving::unreadable_after(),
+            Self::SignInAgain => words::serving::sign_in_again_after(),
+            Self::Metered => words::serving::metered_after(),
         }
     }
 
     pub(crate) fn advises(self, on_the_network: bool) -> &'static str {
         match self {
             Self::Unwelcome => words::serving::unwelcome_advice(),
+            Self::SignInAgain => words::serving::sign_in_again_advice(),
+            Self::Metered => words::serving::metered_advice(),
             Self::Unreached if on_the_network => words::serving::unreached_on_the_network_advice(),
             Self::Unreached => words::serving::unreached_advice(),
 
@@ -281,6 +327,7 @@ pub(crate) struct ServerModel {
     covers: Recent<AtSide<CoverKey>, Option<Picture>>,
     fetching: Underway<CoverKey>,
     favoured: AHashMap<MediaLocation, bool>,
+    own_lists: Vec<OwnList>,
     explored: VecDeque<(ExploreOffer, ServedSong)>,
     scale: Scale,
     shown: bool,
@@ -306,6 +353,7 @@ impl ServerModel {
             covers: Recent::with_budget(COVERS_HELD, COVERS_BUDGET),
             fetching: Underway::fetching_from_one_server(),
             favoured: AHashMap::new(),
+            own_lists: Vec::new(),
             explored: VecDeque::new(),
             scale: Scale::ONE,
             shown: false,
@@ -388,6 +436,62 @@ impl ServerModel {
     pub(crate) fn keeps_songs(&self, location: &MediaLocation) -> bool {
         self.serving(location)
             .is_some_and(|serves| serves.keeps_songs())
+    }
+
+    pub(crate) fn plays_away(&self, location: &MediaLocation) -> bool {
+        self.serving(location)
+            .is_some_and(|serves| serves.plays_away())
+    }
+
+    pub(crate) fn edits_lists(&self, location: &MediaLocation) -> bool {
+        self.serving(location)
+            .is_some_and(|serves| serves.edits_lists())
+    }
+
+    pub(crate) fn own_lists(&self) -> &[OwnList] {
+        &self.own_lists
+    }
+
+    pub(crate) fn note_list_made(&mut self, location: MediaLocation, name: String) {
+        self.own_lists.push(OwnList { location, name });
+    }
+
+    pub(crate) fn is_an_own_list(&self, location: &MediaLocation) -> bool {
+        self.edits_lists(location) && is_an_own_list(location)
+    }
+
+    pub(crate) fn known_favourite(&self, location: &MediaLocation) -> Option<bool> {
+        self.favoured.get(location).copied()
+    }
+
+    fn ask_if_favoured(&mut self, serves: Arc<dyn Serves>, place: &Place, cx: &mut Context<Self>) {
+        let (Place::Album { location, .. } | Place::Artist { location, .. }) = place else {
+            return;
+        };
+
+        if !serves.keeps_favourites() || self.favoured.contains_key(location) {
+            return;
+        }
+
+        let location = location.clone();
+        let asked = {
+            let location = location.clone();
+            cx.background_executor()
+                .spawn(async move { serves.is_favoured(&location) })
+        };
+
+        cx.spawn(async move |this, cx| {
+            let answer = asked.await;
+            let _ = this.update(cx, |this, cx| match answer {
+                Ok(Some(favoured)) => {
+                    this.favoured.entry(location).or_insert(favoured);
+                    cx.notify();
+                }
+                Ok(None) => {}
+                Err(error) => tracing::debug!(%error, "whether the page is favoured is not known"),
+            });
+        })
+        .detach();
     }
 
     pub(crate) fn remember_explore(&mut self, offer: &ExploreOffer) {
@@ -488,6 +592,7 @@ impl ServerModel {
         self.leaving = Leaving::default();
         self.services = opened;
         self.favoured.clear();
+        self.own_lists.clear();
         self.explored.clear();
         self.trail = vec![Place::Artists];
         self.forget_the_covers(cx);
@@ -551,6 +656,9 @@ impl ServerModel {
         }
 
         let place = self.place().clone();
+
+        self.ask_if_favoured(Arc::clone(&serves), &place, cx);
+
         let read = cx
             .background_executor()
             .spawn(async move { rows_at(serves.as_ref(), &place) });
@@ -563,8 +671,12 @@ impl ServerModel {
                 }
 
                 this.page = match read {
-                    Ok(rows) => Page::Read(rows.into()),
-
+                    Ok(rows) => {
+                        if matches!(this.place(), Place::Artists) {
+                            this.own_lists = own_lists_in(&rows);
+                        }
+                        Page::Read(rows.into())
+                    }
                     Err(error) => {
                         tracing::warn!(%error, "the service could not be browsed");
                         Page::Failed(Failure::of(&error))

@@ -38,6 +38,7 @@ members = [
     "crates/providers/inbox",
     "crates/providers/jellyfin",
     "crates/providers/monochrome",
+    "crates/providers/spotify",
     "crates/providers/subsonic",
     "crates/providers/tidal",
     "crates/providers/ytmusic",
@@ -212,6 +213,7 @@ roxmltree = { version = "0.21.3", default-features = false, features = ["std"] }
 ureq = { version = "3.6.0", default-features = false, features = ["rustls", "gzip"] }
 rustls = { version = "0.23.49", default-features = false, features = ["std"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
 httparse = { version = "1.10.1", default-features = false, features = ["std"] }
@@ -232,6 +234,8 @@ rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
 ring = { version = "0.17.14", default-features = false }
 rustls-pki-types = { version = "1.16.0", default-features = false }
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+tar = { version = "0.4.47", default-features = false }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 hdf5-reader = { version = "0.13.0", default-features = false }
 hdf5-writer = { version = "0.13.0", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
@@ -325,6 +329,7 @@ resonate-dlna = { version = "0.23.0", path = "crates/providers/dlna" }
 resonate-inbox = { version = "0.23.0", path = "crates/providers/inbox" }
 resonate-jellyfin = { version = "0.23.0", path = "crates/providers/jellyfin" }
 resonate-monochrome = { version = "0.23.0", path = "crates/providers/monochrome" }
+resonate-spotify = { version = "0.23.0", path = "crates/providers/spotify" }
 resonate-subsonic = { version = "0.23.0", path = "crates/providers/subsonic" }
 resonate-tidal = { version = "0.23.0", path = "crates/providers/tidal" }
 resonate-ytmusic = { version = "0.23.0", path = "crates/providers/ytmusic" }

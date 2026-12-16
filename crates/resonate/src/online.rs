@@ -2,7 +2,7 @@ use std::sync::{Arc, atomic::AtomicBool};
 #[cfg(feature = "online")]
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{OnceLock, atomic::Ordering},
     time::SystemTime,
 };
@@ -25,9 +25,9 @@ use resonate_online::{
     AcoustId, Application, Audd, AutoEq, ByEar, Client, LastFm, ListenBrainz, Online, Release,
     Releases, Repository, Shazam, SpotifyAccount, SpotifyGrant, SpotifyGrants, SpotifySignIn,
 };
-
 #[cfg(feature = "online")]
-use crate::metered;
+use resonate_providers::Bearer;
+
 use crate::{Error, Result, config::Config};
 #[cfg(feature = "online")]
 use crate::{
@@ -35,9 +35,14 @@ use crate::{
     error::ConfigKey,
     signals,
 };
+#[cfg(feature = "online")]
+use crate::{metered, spotify_bearer::SpotifyBearer};
 
 #[cfg(feature = "online")]
 static CLIENT: OnceLock<Arc<Client>> = OnceLock::new();
+
+#[cfg(feature = "online")]
+static LOOKUPS_SET: std::sync::Once = std::sync::Once::new();
 
 #[cfg(feature = "online")]
 static YIELDING: OnceLock<Arc<Client>> = OnceLock::new();
@@ -55,12 +60,19 @@ pub enum Asking {
 }
 
 #[cfg(feature = "online")]
-fn client(config: &Config) -> Arc<Client> {
-    let client =
-        CLIENT.get_or_init(|| Arc::new(Client::default().gated_by(metered::for_lookups(config))));
+fn standing_client() -> Arc<Client> {
+    let client = CLIENT.get_or_init(|| Arc::new(Client::default().gated_by(metered::lookups())));
 
     client.reach(REACHING.load(Ordering::Relaxed));
     Arc::clone(client)
+}
+
+#[cfg(feature = "online")]
+fn client(config: &Config) -> Arc<Client> {
+    LOOKUPS_SET.call_once(|| {
+        metered::for_lookups(config);
+    });
+    standing_client()
 }
 
 #[cfg(feature = "online")]
@@ -111,6 +123,35 @@ fn spotify(config: &Config) -> Arc<SpotifyAccount> {
         SPOTIFY
             .get_or_init(|| Arc::new(SpotifyAccount::new(Arc::new(KeptInTheSettings::of(config))))),
     )
+}
+
+#[cfg(feature = "online")]
+pub fn spotify_bearer(config: &Config) -> Option<Arc<dyn Bearer>> {
+    let registered = config
+        .spotify_client_id
+        .as_deref()
+        .is_some_and(|id| !id.trim().is_empty());
+
+    registered.then(|| bearer_over(config))
+}
+
+#[cfg(feature = "online")]
+pub fn spotify_bearer_named(client_id: &str, settings: Option<&Path>) -> Arc<dyn Bearer> {
+    let config = Config {
+        spotify_client_id: Some(client_id.to_owned()),
+        read_from: settings.map(Path::to_path_buf),
+        ..Config::default()
+    };
+
+    Arc::new(SpotifyBearer::new(spotify(&config), standing_client()))
+}
+
+#[cfg(feature = "online")]
+fn bearer_over(config: &Config) -> Arc<dyn Bearer> {
+    Arc::new(SpotifyBearer::new(
+        spotify(config),
+        client_for(config, Asking::ForTheListener),
+    ))
 }
 
 #[cfg(feature = "online")]
@@ -595,4 +636,26 @@ pub fn corrections_asked_for(
     _library: Option<Arc<Library>>,
 ) -> Result<Corrected> {
     Err(Error::NoReference)
+}
+
+#[cfg(all(test, feature = "online"))]
+mod tests {
+    use resonate_core::Switches;
+
+    use super::*;
+
+    #[test]
+    fn a_bearer_built_first_leaves_the_listeners_metered_setting_in_force() {
+        let _bearer = spotify_bearer_named("registered", None);
+
+        assert!(CLIENT.get().is_some());
+
+        let listeners = Config {
+            switches: Switches::UNSAID.with(Switch::EnrichOnMetered, true),
+            ..Config::default()
+        };
+        let _client = client(&listeners);
+
+        assert!(!metered::lookups().is_shut_while_metered());
+    }
 }

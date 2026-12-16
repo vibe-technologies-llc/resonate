@@ -1,0 +1,92 @@
+use resonate_library::{Hosting, Reachable, TidalLogin, YoutubeMusicLogin};
+use resonate_providers::{Backends, Roles};
+
+use super::*;
+
+const STREAM_ONLY: Roles = Roles {
+    stream: true,
+    download: false,
+};
+
+#[test]
+fn a_service_missing_from_the_backends_table_keeps_every_role_it_offers() {
+    let config = read("[backends]\ntidal = [\"stream\"]").expect("a well formed document");
+    let youtube_music = Reachable::YoutubeMusic(YoutubeMusicLogin {
+        cookies: String::new(),
+        program: None,
+    });
+
+    assert_eq!(config.roles_of(&youtube_music), youtube_music.offers());
+    assert_eq!(
+        Config::default().roles_of(&youtube_music),
+        youtube_music.offers()
+    );
+}
+
+#[test]
+fn a_role_the_service_does_not_offer_is_ignored() {
+    let config = read("[backends]\nmonochrome = [\"download\"]\ntidal = [\"stream\"]")
+        .expect("a well formed document");
+    let monochrome = Reachable::Monochrome(Hosting::Hosted);
+    let tidal = Reachable::Tidal(TidalLogin {
+        client_id: String::new(),
+        client_secret: None,
+        refresh_token: String::new(),
+    });
+
+    assert_eq!(
+        config.roles_of(&monochrome),
+        Roles {
+            stream: false,
+            download: true
+        }
+    );
+    assert_eq!(config.roles_of(&tidal), STREAM_ONLY);
+}
+
+#[test]
+fn an_unknown_word_in_the_backends_table_is_refused_as_a_config_value() {
+    let refused = read("[backends]\ntidal = [\"listen\"]").expect_err("an unknown role");
+
+    assert!(matches!(
+        refused,
+        Error::ConfigValue {
+            key: ConfigKey::Backends,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_backends_entry_that_is_not_a_list_of_words_is_refused() {
+    let refused = read("[backends]\ntidal = \"stream\"").expect_err("not a list");
+
+    assert!(matches!(
+        refused,
+        Error::ConfigType {
+            key: ConfigKey::Backends,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn the_roles_are_written_back_into_the_backends_table_and_read_again() {
+    let scratch = Scratch::new().seed("quality = \"high\"\n");
+
+    edit(&scratch.path, |editing| {
+        editing.store_roles("tidal", STREAM_ONLY)?;
+        editing.store_roles("ytmusic", Roles::NONE)
+    })
+    .expect("a writable file");
+
+    let text = scratch.text();
+    let config = read(&text).expect("what was written reads back");
+
+    assert!(text.contains("[backends]"), "{text}");
+    assert!(text.contains("quality"), "{text}");
+    assert_eq!(config.backends.chosen("tidal"), STREAM_ONLY);
+    assert_eq!(config.backends.chosen("ytmusic"), Roles::NONE);
+    assert_eq!(config.backends.chosen("subsonic"), Roles::BOTH);
+    assert_ne!(config.backends, Backends::default());
+}

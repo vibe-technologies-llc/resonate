@@ -6,7 +6,7 @@ use std::{
 };
 
 #[cfg(feature = "online")]
-use resonate_core::Switch;
+use resonate_core::{SpotifyQuality, Switch};
 #[cfg(feature = "online")]
 use resonate_dlna::Dlna;
 use resonate_inbox::Inbox;
@@ -14,14 +14,18 @@ use resonate_inbox::Inbox;
 use resonate_jellyfin::Jellyfin;
 #[cfg(feature = "online")]
 use resonate_library::{
-    HostedServices, Hosting, JellyfinLogin, Key, Reachable, ServiceAccount, SubsonicLogin,
-    TidalLogin, YoutubeMusicLogin, reachable,
+    HostedServices, Hosting, JellyfinLogin, Key, Reachable, ServiceAccount, SoloistSetup,
+    SpotifyLogin, SubsonicLogin, TidalLogin, YoutubeMusicLogin, reachable,
 };
 #[cfg(feature = "online")]
 use resonate_monochrome::Monochrome;
-#[cfg(feature = "online")]
-use resonate_providers::PlaysInPlace;
 use resonate_providers::Providers;
+#[cfg(feature = "online")]
+use resonate_providers::{Backends, PlaysInPlace, Roled, Roles};
+#[cfg(all(feature = "ui", feature = "online"))]
+use resonate_spotify::soloist::Launch;
+#[cfg(feature = "online")]
+use resonate_spotify::{Connect, Endpoints, Spotify, soloist::Soloist};
 #[cfg(feature = "online")]
 use resonate_subsonic::{Server, Subsonic};
 #[cfg(feature = "online")]
@@ -29,11 +33,15 @@ use resonate_tidal::{Account, HifiApi, Tidal};
 #[cfg(feature = "online")]
 use resonate_ytmusic::{Cookies, Tool, YtMusic};
 
-#[cfg(feature = "online")]
-use crate::{config, error::ConfigKey, signals};
 use crate::{
     config::Config,
     error::{Error, Result},
+};
+#[cfg(feature = "online")]
+use crate::{
+    config::{self, SoloistFolders},
+    error::ConfigKey,
+    metered, online, signals, spotify,
 };
 
 #[cfg(any(feature = "mcp", test))]
@@ -99,10 +107,49 @@ pub type InPlace = Vec<Arc<dyn PlaysInPlace>>;
 #[cfg(feature = "online")]
 pub fn in_place_named(config: &Config, settings: Option<PathBuf>) -> InPlace {
     in_place(
+        &Accounts::of(config).browsing(),
+        &made_once(settings),
+        config.is_on(Switch::Online),
+    )
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn in_place_named_for_the_window(config: &Config, settings: Option<PathBuf>) -> InPlace {
+    in_place(
         &Accounts::of(config),
         &made_once(settings),
         config.is_on(Switch::Online),
     )
+}
+
+#[cfg(feature = "online")]
+#[cfg_attr(not(any(feature = "ui", test)), expect(dead_code))]
+pub fn spotify_connection(settings: Option<PathBuf>) -> Option<(Soloist, Arc<Connect>)> {
+    made_once(settings).connection()
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn spotify_program(settings: Option<PathBuf>) -> Option<PathBuf> {
+    made_once(settings)
+        .connected
+        .lock()
+        .as_ref()
+        .map(|held| held.launch.program.clone())
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn spotify_played(settings: Option<PathBuf>) -> Option<Arc<Spotify>> {
+    made_once(settings)
+        .spotify
+        .held
+        .lock()
+        .as_ref()
+        .map(|(_, held)| Arc::clone(held))
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn spotify_restarted(settings: Option<PathBuf>) -> bool {
+    made_once(settings).restart_soloist()
 }
 
 #[cfg(feature = "online")]
@@ -124,12 +171,27 @@ pub fn in_place_given(online: &resonate_ui::Online, settings: Option<PathBuf>) -
 #[cfg(feature = "online")]
 fn in_place(accounts: &Accounts, made: &Made, online: bool) -> InPlace {
     let media_servers = online.then(|| Arc::clone(&made.media_servers) as Arc<dyn PlaysInPlace>);
-    accounts
+    let listed = accounts
         .0
         .iter()
-        .map(|reachable| made.built(reachable).in_place())
+        .filter_map(|reachable| {
+            let roles = accounts.roles_of(reachable);
+            roles
+                .any()
+                .then(|| made.roled(made.built(reachable).in_place(), roles))
+        })
         .chain(media_servers)
-        .collect()
+        .collect::<InPlace>();
+    made.roled.lock().retain(|held| {
+        listed
+            .iter()
+            .any(|service| Arc::ptr_eq(service, &held.roled))
+    });
+
+    if !accounts.spotify_is_played() {
+        made.let_go_of_spotify();
+    }
+    listed
 }
 
 #[cfg(feature = "online")]
@@ -141,6 +203,7 @@ enum Built {
     HifiApi(Arc<HifiApi>),
     Monochrome(Arc<Monochrome>),
     YtMusic(Arc<YtMusic>),
+    Spotify(Arc<Spotify>),
 }
 
 #[cfg(feature = "online")]
@@ -153,6 +216,7 @@ impl Built {
             Self::HifiApi(service) => service,
             Self::Monochrome(service) => service,
             Self::YtMusic(service) => service,
+            Self::Spotify(service) => service,
         }
     }
 
@@ -163,7 +227,7 @@ impl Built {
             Self::HifiApi(service) => Some(service),
             Self::Monochrome(service) => Some(service),
             Self::YtMusic(service) => Some(service),
-            Self::Jellyfin(_) => None,
+            Self::Jellyfin(_) | Self::Spotify(_) => None,
         }
     }
 }
@@ -197,6 +261,26 @@ pub fn checks_youtube_music(settings: Option<PathBuf>) -> Option<resonate_ui::Ch
             Connection::CouldNotCheck => resonate_ui::YoutubeMusicConnection::CouldNotCheck,
         })
     }))
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn reaches_services() -> Option<resonate_ui::ReachesServices> {
+    Some(Arc::new(|online: &resonate_ui::Online| {
+        Accounts::given(online)
+            .0
+            .iter()
+            .map(|reachable| resonate_ui::ServiceRoles {
+                scheme: reachable.scheme().to_owned(),
+                title: reachable.title(),
+                offered: reachable.offers(),
+            })
+            .collect()
+    }))
+}
+
+#[cfg(all(feature = "ui", not(feature = "online")))]
+pub const fn reaches_services() -> Option<resonate_ui::ReachesServices> {
+    None
 }
 
 #[cfg(all(feature = "ui", feature = "online"))]
@@ -334,6 +418,7 @@ pub fn checks_youtube_music(_settings: Option<PathBuf>) -> Option<resonate_ui::C
 #[cfg(feature = "online")]
 pub fn stop_the_tools() {
     resonate_ytmusic::stop_the_tools();
+    resonate_spotify::soloist::stop_soloist();
     crate::signing_in::stop_signing_in();
 }
 
@@ -361,7 +446,7 @@ fn sourced_over(made: Arc<Made>) -> (resonate_ui::Registering, resonate_ui::Unke
 
 #[cfg(feature = "online")]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Accounts(Vec<Reachable>);
+struct Accounts(Vec<Reachable>, Backends);
 
 #[cfg(not(feature = "online"))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -375,7 +460,22 @@ struct Typed<'a> {
     hifi_api: [&'a str; 2],
     monochrome: &'a str,
     youtube_music: Option<[&'a str; 2]>,
+    spotify: SpotifyTyped<'a>,
     hosted_services: bool,
+    backends: &'a Backends,
+}
+
+#[cfg(feature = "online")]
+struct SpotifyTyped<'a> {
+    account: [&'a str; 2],
+    soloist: Option<SoloistTyped<'a>>,
+}
+
+#[cfg(feature = "online")]
+struct SoloistTyped<'a> {
+    text: [&'a str; 3],
+    quality: SpotifyQuality,
+    normalise: bool,
 }
 
 #[cfg(feature = "online")]
@@ -419,12 +519,27 @@ impl Typed<'_> {
                     program: owned(program),
                 });
 
-        Accounts(reachable(
-            [subsonic, jellyfin, tidal, hifi_api, monochrome]
-                .into_iter()
-                .chain(youtube_music),
-            HostedServices::allowed(self.hosted_services),
-        ))
+        let [client_id, refresh_token] = self.spotify.account.map(owned);
+        let spotify = ServiceAccount::Spotify {
+            client_id,
+            refresh_token,
+            soloist: self.spotify.soloist.and_then(|soloist| {
+                let [key, program, device] = soloist.text;
+
+                spotify::setup_of(key, program, device, soloist.quality, soloist.normalise)
+            }),
+        };
+
+        Accounts(
+            reachable(
+                [subsonic, jellyfin, tidal, hifi_api, monochrome]
+                    .into_iter()
+                    .chain(youtube_music)
+                    .chain([spotify]),
+                HostedServices::allowed(self.hosted_services),
+            ),
+            self.backends.clone(),
+        )
     }
 }
 
@@ -463,7 +578,23 @@ impl Accounts {
             youtube_music: config
                 .is_on(Switch::YoutubeMusic)
                 .then(|| [text(&config.youtube_music_cookies), text(&config.yt_dlp)]),
+            spotify: SpotifyTyped {
+                account: [
+                    text(&config.spotify_client_id),
+                    text(&config.spotify_refresh_token),
+                ],
+                soloist: config.is_on(Switch::SpotifySoloist).then(|| SoloistTyped {
+                    text: [
+                        text(&config.spotify_soloist_key),
+                        text(&config.spotify_soloist_path),
+                        text(&config.spotify_device),
+                    ],
+                    quality: config.spotify_quality.unwrap_or_default(),
+                    normalise: config.is_on(Switch::SpotifyNormalise),
+                }),
+            },
             hosted_services: config.is_on(Switch::HostedServices),
+            backends: &config.backends,
         }
         .accounts()
     }
@@ -498,15 +629,47 @@ impl Accounts {
                 online.youtube_music_cookies.as_str(),
                 online.yt_dlp.as_str(),
             ]),
+            spotify: SpotifyTyped {
+                account: [&online.spotify_client_id, &online.spotify_refresh_token],
+                soloist: online.spotify_soloist.then(|| SoloistTyped {
+                    text: [
+                        &online.spotify_soloist_key,
+                        &online.spotify_soloist_path,
+                        &online.spotify_device,
+                    ],
+                    quality: online.spotify_quality,
+                    normalise: online.spotify_normalise,
+                }),
+            },
             hosted_services: online.hosted_services,
+            backends: &online.backends,
         }
         .accounts()
+    }
+
+    fn roles_of(&self, reachable: &Reachable) -> Roles {
+        self.1.of(reachable.scheme(), reachable.offers())
     }
 
     fn youtube_music(&self) -> Option<&YoutubeMusicLogin> {
         self.0.iter().find_map(|reachable| match reachable {
             Reachable::YoutubeMusic(login) => Some(login),
             _ => None,
+        })
+    }
+
+    fn browsing(mut self) -> Self {
+        for reachable in &mut self.0 {
+            if let Reachable::Spotify(login) = reachable {
+                login.soloist = None;
+            }
+        }
+        self
+    }
+
+    fn spotify_is_played(&self) -> bool {
+        self.0.iter().any(|reachable| {
+            matches!(reachable, Reachable::Spotify(_)) && self.roles_of(reachable).any()
         })
     }
 }
@@ -532,8 +695,38 @@ struct Made {
     hifi: Kept<Hosting, HifiApi>,
     monochrome: Kept<Hosting, Monochrome>,
     ytmusic: Kept<YoutubeMusicLogin, YtMusic>,
+    spotify: Kept<SpotifyLogin, Spotify>,
+    connected: parking_lot::Mutex<Option<Connected>>,
+    soloist_in: Option<SoloistFolders>,
     media_servers: Arc<Dlna>,
+    roled: parking_lot::Mutex<Vec<Roling>>,
     renewed: Arc<Renewed>,
+}
+
+#[cfg(feature = "online")]
+struct Connected {
+    soloist: Soloist,
+    connect: Arc<Connect>,
+    #[cfg(feature = "ui")]
+    launch: Launch,
+}
+
+#[cfg(feature = "online")]
+fn stopped_apart(held: Connected) {
+    let spawned = std::thread::Builder::new()
+        .name("resonate-soloist-stop".to_owned())
+        .spawn(move || held.soloist.stopped());
+
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "Soloist could not be stopped apart");
+    }
+}
+
+#[cfg(feature = "online")]
+struct Roling {
+    inner: Arc<dyn PlaysInPlace>,
+    roled: Arc<dyn PlaysInPlace>,
+    roles: Roles,
 }
 
 #[cfg(not(feature = "online"))]
@@ -561,7 +754,11 @@ impl Made {
             hifi: Kept::default(),
             monochrome: Kept::default(),
             ytmusic: Kept::default(),
+            spotify: Kept::default(),
+            connected: parking_lot::Mutex::new(None),
+            soloist_in: config::soloist_folders().ok(),
             media_servers: Arc::new(Dlna::on_the_network()),
+            roled: parking_lot::Mutex::new(Vec::new()),
             renewed: Arc::new(Renewed {
                 settings,
                 rotated: parking_lot::Mutex::new(None),
@@ -573,6 +770,24 @@ impl Made {
 
     fn keeping(&self) -> Keeping {
         Keeping(Arc::clone(&self.renewed))
+    }
+
+    fn roled(&self, service: Arc<dyn PlaysInPlace>, roles: Roles) -> Arc<dyn PlaysInPlace> {
+        let mut held = self.roled.lock();
+        let standing = held
+            .iter()
+            .find(|held| Arc::ptr_eq(&held.inner, &service) && held.roles == roles)
+            .map(|held| Arc::clone(&held.roled));
+
+        standing.unwrap_or_else(|| {
+            let roled: Arc<dyn PlaysInPlace> = Arc::new(Roled::new(Arc::clone(&service), roles));
+            held.push(Roling {
+                inner: service,
+                roled: Arc::clone(&roled),
+                roles,
+            });
+            roled
+        })
     }
 
     fn signed_in(&self, login: &TidalLogin) -> Tidal {
@@ -594,6 +809,86 @@ impl Made {
             let (program, cookies) = the_tool_of(login);
             YtMusic::new(Tool::new(program, cookies))
         })
+    }
+
+    fn spotify(&self, login: &SpotifyLogin) -> Arc<Spotify> {
+        self.spotify.made_for(login, |login| {
+            let bearer =
+                online::spotify_bearer_named(&login.client_id, self.renewed.settings.as_deref());
+            let connect = self.connected(login.soloist.as_ref(), &bearer);
+
+            Spotify::new(bearer, connect).gated(metered::lookups())
+        })
+    }
+
+    fn connected(
+        &self,
+        setup: Option<&SoloistSetup>,
+        bearer: &Arc<dyn resonate_providers::Bearer>,
+    ) -> Option<Arc<Connect>> {
+        let mut connected = self.connected.lock();
+        let launch = setup
+            .zip(self.soloist_in.as_ref())
+            .and_then(|(setup, folders)| spotify::launch_of(setup, folders, None));
+
+        let Some(launch) = launch else {
+            if let Some(held) = connected.take() {
+                stopped_apart(held);
+            }
+            return None;
+        };
+
+        let soloist = match connected.take() {
+            Some(held) => {
+                held.soloist.relaunched(launch.clone());
+                held.soloist
+            }
+            None => match Soloist::started(launch.clone()) {
+                Ok(started) => started,
+                Err(error) => {
+                    tracing::warn!(%error, "Soloist could not be started");
+                    return None;
+                }
+            },
+        };
+        let connect = Connect::new(soloist.clone(), Arc::clone(bearer), Endpoints::spotify());
+
+        *connected = Some(Connected {
+            soloist,
+            connect: Arc::clone(&connect),
+            #[cfg(feature = "ui")]
+            launch,
+        });
+        Some(connect)
+    }
+
+    fn connection(&self) -> Option<(Soloist, Arc<Connect>)> {
+        self.connected
+            .lock()
+            .as_ref()
+            .map(|held| (held.soloist.clone(), Arc::clone(&held.connect)))
+    }
+
+    #[cfg(feature = "ui")]
+    fn restart_soloist(&self) -> bool {
+        let restarted = self.connected.lock().as_ref().is_some_and(|held| {
+            held.soloist.relaunched(held.launch.clone());
+            true
+        });
+
+        if !restarted {
+            *self.spotify.held.lock() = None;
+        }
+        restarted
+    }
+
+    fn let_go_of_spotify(&self) {
+        let held = self.connected.lock().take();
+
+        if let Some(held) = held {
+            stopped_apart(held);
+        }
+        *self.spotify.held.lock() = None;
     }
 
     fn built(&self, reachable: &Reachable) -> Built {
@@ -651,6 +946,7 @@ impl Made {
             }
 
             Reachable::YoutubeMusic(login) => Built::YtMusic(self.youtube_music(login)),
+            Reachable::Spotify(login) => Built::Spotify(self.spotify(login)),
         }
     }
 }
@@ -778,17 +1074,22 @@ fn registry(inbox: Option<&Path>, accounts: &Accounts, made: &Made) -> Providers
         .0
         .iter()
         .fold(with_inbox(inbox), |providers, reachable| {
+            let roles = accounts.roles_of(reachable);
+            let namespace = reachable.song_catalog_namespace();
+            let downloads = roles.download && reachable.fetches_for_wants();
+
+            if !roles.any() || (namespace.is_none() && !downloads) {
+                return providers;
+            }
             let built = made.built(reachable);
-            let providers = match reachable.song_catalog_namespace() {
+            let providers = match namespace {
                 Some(namespace) => providers.with_song_catalog(
                     resonate_providers::SongCatalog::new(namespace, built.clone().in_place()),
                 ),
                 None => providers,
             };
 
-            if reachable.fetches_for_wants()
-                && let Some(provider) = built.provider()
-            {
+            if downloads && let Some(provider) = built.provider() {
                 return providers.and(provider);
             }
             providers
@@ -1012,6 +1313,397 @@ mod tests {
         assert!(!schemes(&offline).contains(&"jellyfin".to_owned()));
     }
 
+    #[cfg(all(feature = "online", unix))]
+    fn soloist_folders_in(folder: &Path) -> (SoloistFolders, PathBuf) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let folders = SoloistFolders {
+            bin: folder.join("bin"),
+            data: folder.join("data"),
+            cache: folder.join("cache"),
+        };
+        let program = folder.join("soloist");
+
+        std::fs::create_dir_all(folder).expect("a scratch folder");
+        std::fs::write(&program, "#!/bin/sh\nexec sleep 60\n").expect("a program");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("a program that runs");
+        (folders, program)
+    }
+
+    #[cfg(feature = "online")]
+    fn of_spotify(served: InPlace) -> InPlace {
+        served
+            .into_iter()
+            .filter(|service| service.scheme().as_str() == "spotify")
+            .collect()
+    }
+
+    #[cfg(feature = "online")]
+    fn spotify_with(soloist: Option<&Path>) -> Config {
+        Config {
+            spotify_client_id: Some("registered".to_owned()),
+            spotify_refresh_token: Some("token".to_owned()),
+            switches: Switches::UNSAID.with(Switch::SpotifySoloist, soloist.is_some()),
+            spotify_soloist_key: Some("key".to_owned()),
+            spotify_soloist_path: soloist.map(|path| path.display().to_string()),
+            ..Config::default()
+        }
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_spotify_account_is_registered_in_place_but_never_as_a_provider_and_plays_nothing_away_without_soloist()
+     {
+        let config = spotify_with(None);
+
+        assert!(schemes_in_place(&config).contains(&"spotify".to_owned()));
+        assert!(!named(&config).contains(&"spotify".to_owned()));
+
+        let served = of_spotify(in_place(&Accounts::of(&config), &Made::new(None), true));
+
+        assert!(!served[0].plays_away());
+        assert!(spotify_connection(None).is_none());
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_spotify_account_needs_its_client_and_its_token_and_while_online() {
+        let halfway = Config {
+            spotify_client_id: Some("registered".to_owned()),
+            ..Config::default()
+        };
+        let offline = Config {
+            switches: Switches::UNSAID.with(Switch::Online, false),
+            ..spotify_with(None)
+        };
+
+        assert!(!schemes_in_place(&halfway).contains(&"spotify".to_owned()));
+        assert!(!schemes_in_place(&offline).contains(&"spotify".to_owned()));
+    }
+
+    #[cfg(all(feature = "online", unix))]
+    #[test]
+    fn a_changed_quality_relaunches_the_same_soloist_once_with_the_new_launch() {
+        use std::{
+            os::unix::fs::PermissionsExt as _,
+            time::{Duration, Instant},
+        };
+
+        let folder =
+            std::env::temp_dir().join(format!("resonate-soloist-relaunch-{}", std::process::id()));
+        let (folders, program) = soloist_folders_in(&folder);
+        let starts = folder.join("starts");
+
+        std::fs::write(
+            &program,
+            format!(
+                "#!/bin/sh\necho started >> '{}'\nexec sleep 60\n",
+                starts.display()
+            ),
+        )
+        .expect("a program");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("a program that runs");
+
+        let prefs = folders.data.join("settings").join("prefs");
+        let started = || {
+            std::fs::read_to_string(&starts)
+                .map(|text| text.lines().count())
+                .unwrap_or(0)
+        };
+        let waiting_for = |holds: &dyn Fn() -> bool| {
+            let deadline = Instant::now() + Duration::from_secs(10);
+
+            while !holds() {
+                assert!(Instant::now() < deadline, "Soloist never settled");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let made = Made {
+            soloist_in: Some(folders),
+            ..Made::new(None)
+        };
+        let serving = |config: &Config| of_spotify(in_place(&Accounts::of(config), &made, true));
+
+        let before = spotify_with(Some(&program));
+
+        serving(&before);
+        waiting_for(&|| started() == 1);
+
+        let lossless = Config {
+            spotify_quality: Some(SpotifyQuality::Lossless),
+            ..before
+        };
+
+        serving(&lossless);
+        waiting_for(&|| {
+            started() == 2
+                && std::fs::read_to_string(&prefs)
+                    .is_ok_and(|text| text.contains("audio.play_bitrate_enumeration=5"))
+        });
+        std::thread::sleep(Duration::from_millis(600));
+
+        assert_eq!(started(), 2);
+
+        serving(&lossless);
+        std::thread::sleep(Duration::from_millis(300));
+
+        assert_eq!(started(), 2);
+
+        made.let_go_of_spotify();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[cfg(all(feature = "online", feature = "ui", unix))]
+    #[test]
+    fn a_soloist_fetched_after_spotify_was_built_without_it_is_started_by_the_restart() {
+        let folder =
+            std::env::temp_dir().join(format!("resonate-soloist-late-{}", std::process::id()));
+        let (folders, program) = soloist_folders_in(&folder);
+        let later = folder.join("later");
+        let made = Made {
+            soloist_in: Some(folders),
+            ..Made::new(None)
+        };
+        let config = spotify_with(Some(&later));
+
+        of_spotify(in_place(&Accounts::of(&config), &made, true));
+        assert!(made.connection().is_none());
+
+        std::fs::copy(&program, &later).expect("a fetched program");
+
+        assert!(!made.restart_soloist());
+
+        let served = of_spotify(in_place(&Accounts::of(&config), &made, true));
+
+        assert!(served[0].plays_away());
+        assert!(made.connection().is_some());
+
+        made.let_go_of_spotify();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[cfg(all(feature = "online", unix))]
+    #[test]
+    fn letting_go_of_spotify_never_waits_for_a_soloist_that_ignores_being_asked_to_end() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let folder =
+            std::env::temp_dir().join(format!("resonate-soloist-stuck-{}", std::process::id()));
+        let (folders, program) = soloist_folders_in(&folder);
+
+        std::fs::write(&program, "#!/bin/sh\ntrap '' TERM\nsleep 8\n").expect("a program");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("a program that runs");
+
+        let made = Made {
+            soloist_in: Some(folders),
+            ..Made::new(None)
+        };
+        let config = spotify_with(Some(&program));
+
+        of_spotify(in_place(&Accounts::of(&config), &made, true));
+        assert!(made.connection().is_some());
+        std::thread::sleep(std::time::Duration::from_millis(300));
+
+        let began = std::time::Instant::now();
+
+        made.let_go_of_spotify();
+
+        assert!(began.elapsed() < std::time::Duration::from_millis(1500));
+        assert!(made.connection().is_none());
+
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[cfg(all(feature = "online", unix))]
+    #[test]
+    fn a_spotify_account_is_served_in_place_and_plays_away_only_where_soloist_is_set_up() {
+        let folder =
+            std::env::temp_dir().join(format!("resonate-soloist-set-{}", std::process::id()));
+        let (folders, program) = soloist_folders_in(&folder);
+        let made = Made {
+            soloist_in: Some(folders),
+            ..Made::new(None)
+        };
+        let serving = |config: &Config| of_spotify(in_place(&Accounts::of(config), &made, true));
+
+        let set_up = spotify_with(Some(&program));
+        let served = serving(&set_up);
+
+        assert_eq!(served.len(), 1);
+        assert!(served[0].plays_away());
+        assert!(made.connection().is_some());
+
+        let browsed_only = of_spotify(in_place(&Accounts::of(&set_up).browsing(), &made, true));
+
+        assert!(!browsed_only[0].plays_away());
+        assert!(!browsed_only[0].plays_songs());
+        assert!(!served[0].plays_songs());
+        assert!(made.connection().is_none());
+
+        let again = serving(&set_up);
+
+        assert!(again[0].plays_away());
+        assert!(made.connection().is_some());
+
+        let no_key = Config {
+            spotify_soloist_key: None,
+            ..set_up.clone()
+        };
+
+        assert!(!serving(&no_key)[0].plays_away());
+        assert!(made.connection().is_none());
+
+        let missing = spotify_with(Some(&folder.join("absent")));
+
+        assert!(!serving(&missing)[0].plays_away());
+
+        let mut stream_off = Backends::default();
+        stream_off.choose("spotify", Roles::NONE);
+
+        serving(&set_up);
+        assert!(made.connection().is_some());
+        assert!(
+            of_spotify(in_place(
+                &Accounts::of(&Config {
+                    backends: stream_off,
+                    ..set_up
+                }),
+                &made,
+                true
+            ))
+            .is_empty()
+        );
+        assert!(made.connection().is_none());
+
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[cfg(feature = "online")]
+    fn tidal_with(roles: Option<Roles>) -> Config {
+        let mut backends = Backends::default();
+        if let Some(roles) = roles {
+            backends.choose("tidal", roles);
+        }
+        Config {
+            tidal_client_id: Some("id".to_owned()),
+            tidal_refresh_token: Some("token".to_owned()),
+            backends,
+            ..Config::default()
+        }
+    }
+
+    #[cfg(feature = "online")]
+    fn schemes_in_place(config: &Config) -> Vec<String> {
+        in_place(
+            &Accounts::of(config),
+            &Made::new(None),
+            config.is_on(Switch::Online),
+        )
+        .iter()
+        .map(|served| served.scheme().as_str().to_owned())
+        .collect()
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_service_with_download_turned_off_is_asked_for_no_want() {
+        let stream_only = tidal_with(Some(Roles {
+            stream: true,
+            download: false,
+        }));
+
+        assert!(named(&tidal_with(None)).contains(&"tidal".to_owned()));
+        assert!(!named(&stream_only).contains(&"tidal".to_owned()));
+        assert!(schemes_in_place(&stream_only).contains(&"tidal".to_owned()));
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played() {
+        let config = tidal_with(Some(Roles {
+            stream: false,
+            download: true,
+        }));
+        let services = in_place(
+            &Accounts::of(&config),
+            &Made::new(None),
+            config.is_on(Switch::Online),
+        );
+        let tidal = services
+            .iter()
+            .find(|served| served.scheme().as_str() == "tidal")
+            .expect("tidal is still listed");
+
+        assert!(!tidal.plays_songs());
+        assert!(matches!(
+            tidal.streamed(&resonate_providers::Id::new("1").expect("an id")),
+            Err(resonate_providers::Error::NotOffered {
+                op: resonate_providers::ProviderOp::Stream,
+                ..
+            })
+        ));
+        assert!(named(&config).contains(&"tidal".to_owned()));
+    }
+
+    #[cfg(feature = "online")]
+    fn has_catalog(config: &Config, namespace: &str) -> bool {
+        registered(config, None)
+            .song_catalogs()
+            .iter()
+            .any(|catalog| catalog.namespace() == namespace)
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_jellyfin_server_keeps_its_song_catalog_though_it_downloads_nothing() {
+        let config = Config {
+            jellyfin: Some("http://music.local:8096".to_owned()),
+            jellyfin_user: Some("listener".to_owned()),
+            jellyfin_password: Some("sesame".to_owned()),
+            ..Config::default()
+        };
+
+        assert!(has_catalog(&config, "http://music.local:8096"));
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_service_with_download_off_keeps_its_song_catalog_and_with_both_off_has_none() {
+        let stream_only = tidal_with(Some(Roles {
+            stream: true,
+            download: false,
+        }));
+        let neither = tidal_with(Some(Roles::NONE));
+
+        assert!(has_catalog(&stream_only, "tidal"));
+        assert!(!has_catalog(&neither, "tidal"));
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_service_with_both_roles_off_is_not_listed() {
+        let config = tidal_with(Some(Roles::NONE));
+
+        assert!(!schemes_in_place(&config).contains(&"tidal".to_owned()));
+        assert!(!named(&config).contains(&"tidal".to_owned()));
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_role_the_service_does_not_offer_is_ignored_where_it_is_registered() {
+        let mut config = tidal_with(None);
+        config.backends.choose("jellyfin", Roles::BOTH);
+        config.jellyfin = Some("http://music.local:8096".to_owned());
+        config.jellyfin_user = Some("listener".to_owned());
+        config.jellyfin_password = Some("sesame".to_owned());
+
+        assert!(schemes_in_place(&config).contains(&"jellyfin".to_owned()));
+        assert!(!named(&config).contains(&"jellyfin".to_owned()));
+    }
+
     #[cfg(feature = "online")]
     #[test]
     fn a_jellyfin_account_is_ready_with_a_password_or_a_whole_kept_session() {
@@ -1111,6 +1803,48 @@ mod tests {
         };
 
         assert!(!named(&offline).contains(&"tidal".to_owned()));
+    }
+
+    #[cfg(all(feature = "ui", feature = "online"))]
+    #[test]
+    fn the_window_is_told_each_reachable_service_and_the_roles_it_offers_and_a_role_turned_off_is_not_registered()
+     {
+        let mut online = resonate_ui::Online {
+            enabled: true,
+            tidal_client_id: "client".to_owned(),
+            tidal_client_secret: "secret".to_owned(),
+            tidal_refresh_token: "token".to_owned(),
+            ..resonate_ui::Online::default()
+        };
+        let reaches = reaches_services().expect("a build that can say");
+
+        let told = reaches(&online);
+
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].scheme, "tidal");
+        assert_eq!(told[0].offered, Roles::BOTH);
+
+        let kept = |online: &resonate_ui::Online| {
+            in_place_given(online, None)
+                .iter()
+                .any(|service| service.scheme().as_str() == "tidal")
+        };
+
+        assert!(kept(&online));
+
+        online.backends.choose(
+            "tidal",
+            Roles {
+                stream: true,
+                download: false,
+            },
+        );
+
+        assert!(kept(&online));
+
+        online.backends.choose("tidal", Roles::NONE);
+
+        assert!(!kept(&online));
     }
 
     #[cfg(feature = "online")]

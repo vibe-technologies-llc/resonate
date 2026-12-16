@@ -289,6 +289,9 @@ FLAC מחדש: kept משאיר את הצליל ביט אחר ביט, 96k ו-48k 
 טבלה. ממפה שם של נגן UPnP או של מקלט Google Cast (\fBupnp:\fR וה-UDN, \fBcast:\fR והמזהה שלו) לפורמטים שנשמע מנגן כשנוסה עם \fBresonate sinks \-\-learn\fR או עם \fIלמידת מה שההתקן מנגן\fR בחלונית ההגדרות, מערך של \fBflac-192000\fR, \fBflac-176400\fR (FLAC בסטריאו בקצב הזה), \fBchannels-6\fR ו-\fBchannels-8\fR (5.1 ו-7.1 ב-48 kHz). כל אחד מוצע אז לצד מה שההתקן מציין: הקצבים ב-FLAC שלו, הערוצים באופן שבו הוא מקבל סטריאו ב-48 kHz. מערך ריק הוא התקן שנוסה ולא ניגן אף אחד מהם. כתיב שהבנייה הזו אינה מכירה נדחה בשקט. הסרת רשומה שוכחת את מה שנלמד. ברירת מחדל: ריקה.
 .SH מקוון
 .TP
+.B backends
+טבלה. ממפה את הסכמה של שירות (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) לתפקידים המופעלים עבורו, מערך של \fBstream\fR (השירים שלו מנוגנים במקום) ו-\fBdownload\fR (מבוקש או שמירה מורידים ממנו שירים). שירות שחסר בטבלה שומר על כל תפקיד שהוא מציע; תפקיד שהוא אינו מציע מתעלמים ממנו; מערך ריק מוציא את השירות משני התפקידים, אף שהחשבון נשאר. מילה לא מוכרת נדחית. ברירת מחדל: ריקה.
+.TP
 .B online
 בוליאני. false עוצר כל בקשת רשת. ברירת מחדל: true.
 .TP
@@ -422,6 +425,24 @@ http://127.0.0.1:43879/spotify. כשלא הוגדר, שום חשבון Spotify �
 .TP
 .B spotify-refresh-token
 מחרוזת, סודית. נכתב על ידי resonate\-spotify, ונכתב מחדש כש-Spotify מחליף אותו. ברירת מחדל: אין.
+.TP
+.B spotify-soloist
+בוליאני. ניגון שירי Spotify דרך Soloist, המקלט של Spotify עצמו, שמנגן ישירות לפלט ולעולם לא דרך האקולייזר או העיבוד. דורש את spotify-soloist-key. ברירת מחדל: false.
+.TP
+.B spotify-soloist-key
+מחרוזת, סודית. מפתח Soloist שנוצר ב-developer.spotify.com/dashboard/soloist בידי חשבון Premium. Soloist מקבל אותו בשורת הפקודה שלו ובשום מקום אחר. ברירת מחדל: אין.
+.TP
+.B spotify-soloist-path
+מחרוזת. היכן נמצאת התוכנה Soloist. ברירת מחדל: אין, העותק שהורד לתיקיית הנתונים בידי resonate spotify \-\-fetch\-soloist.
+.TP
+.B spotify-quality
+מחרוזת. האיכות ש-Soloist מבקש מ-Spotify: spotifys (הבחירה של Spotify עצמו), normal, high, very-high או lossless. ברירת מחדל: spotifys.
+.TP
+.B spotify-normalise
+בוליאני. איזון עוצמת הקול של שירי Spotify. ברירת מחדל: true.
+.TP
+.B spotify-device
+מחרוזת. השם ש-Soloist מציג ברשימת המכשירים של Spotify. ברירת מחדל: אין, Resonate ושש ספרות הקסדצימליות שנשמרות להתקנה הזו.
 .TP
 .B hifi-api
 מחרוזת. הכתובת של שרת תואם TIDAL של המאזין. ברירת מחדל: אין.

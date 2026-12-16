@@ -14,6 +14,8 @@ pub enum ProviderOp {
     Stream,
     Cover,
     Favourite,
+    Control,
+    List,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
@@ -97,6 +99,9 @@ pub enum Error {
     )]
     Busy { provider: SourceId, op: ProviderOp },
 
+    #[error("{op:?} was held back from the {provider} provider's server by a metered connection")]
+    Metered { provider: SourceId, op: ProviderOp },
+
     #[error("{op:?} is not offered by the {provider} provider")]
     NotOffered { provider: SourceId, op: ProviderOp },
 
@@ -146,6 +151,21 @@ pub enum Error {
     #[error("{op:?} was cancelled while the {provider} provider's server was being asked")]
     Cancelled { provider: SourceId, op: ProviderOp },
 
+    #[error(
+        "{op:?} needs the {scope} scope, which the {provider} provider's sign-in was not given"
+    )]
+    NotGranted {
+        provider: SourceId,
+        op: ProviderOp,
+        scope: &'static str,
+    },
+
+    #[error("the {provider} provider's tool has expired and must be fetched again")]
+    ToolExpired { provider: SourceId },
+
+    #[error("the {provider} provider's tool is not yet paired with the listener's account")]
+    NotPaired { provider: SourceId },
+
     #[error("a delivery's extension is one to eight ASCII letters and digits")]
     NotAnExtension,
 }
@@ -189,7 +209,8 @@ impl Error {
                 code: THE_SUBSCRIPTION_LAPSED,
                 ..
             } => WhyAway::SubscriptionLapsed,
-            Self::ToolNotRun { .. } => WhyAway::ToolMissing,
+            Self::NotGranted { .. } => WhyAway::SignInLapsed,
+            Self::ToolNotRun { .. } | Self::ToolExpired { .. } => WhyAway::ToolMissing,
             Self::Io { .. }
             | Self::Refused { .. }
             | Self::Unreadable { .. }
@@ -202,11 +223,13 @@ impl Error {
             | Self::Unaddressable { .. }
             | Self::NotTheService { .. }
             | Self::Busy { .. }
+            | Self::Metered { .. }
             | Self::NotOffered { .. }
             | Self::StillArriving { .. }
             | Self::AuthorizationLapsed { .. }
             | Self::AuthorizationDenied { .. }
             | Self::ToolFailed { .. }
+            | Self::NotPaired { .. }
             | Self::TooManyAlbums { .. }
             | Self::TooManySongs { .. }
             | Self::Cancelled { .. }
@@ -224,8 +247,8 @@ impl Error {
             | Self::Unaddressable { .. }
             | Self::NotTheService { .. }
             | Self::ToolFailed { .. }
-            | Self::ToolNotRun { .. } => true,
-
+            | Self::ToolNotRun { .. }
+            | Self::ToolExpired { .. } => true,
             Self::Refused { status, .. } => {
                 *status >= SERVER_TROUBLE || TURNED_AWAY_WHOEVER_ASKS.contains(status)
             }
@@ -235,9 +258,12 @@ impl Error {
             | Self::OffItsHosts { .. }
             | Self::StillArriving { .. }
             | Self::Busy { .. }
+            | Self::Metered { .. }
             | Self::NotOffered { .. }
             | Self::AuthorizationLapsed { .. }
             | Self::AuthorizationDenied { .. }
+            | Self::NotGranted { .. }
+            | Self::NotPaired { .. }
             | Self::TooManyAlbums { .. }
             | Self::TooManySongs { .. }
             | Self::Cancelled { .. }
@@ -415,6 +441,25 @@ mod tests {
         };
 
         assert!(!busy.is_the_provider_away());
+    }
+
+    #[test]
+    fn a_missing_scope_reads_as_a_lapsed_sign_in_and_an_expired_tool_as_a_missing_one() {
+        let provider = SourceId::new("spotify").expect("a nameable source");
+        let not_granted = Error::NotGranted {
+            provider: provider.clone(),
+            op: ProviderOp::Favourite,
+            scope: "user-library-modify",
+        };
+        let expired = Error::ToolExpired {
+            provider: provider.clone(),
+        };
+        let not_paired = Error::NotPaired { provider };
+
+        assert_eq!(not_granted.why_away(), WhyAway::SignInLapsed);
+        assert_eq!(expired.why_away(), WhyAway::ToolMissing);
+        assert_eq!(not_paired.why_away(), WhyAway::NotAnswering);
+        assert!(!not_paired.is_the_provider_away());
     }
 
     #[test]

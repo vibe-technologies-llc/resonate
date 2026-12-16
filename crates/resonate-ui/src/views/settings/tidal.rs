@@ -59,11 +59,10 @@ fn turned_away(error: &Error) -> &'static str {
 
         Error::AuthorizationDenied { .. } => words::settings_tidal::tidal_was_told_not_to_sign(),
         Error::Unwelcome { .. } => words::settings_tidal::tidal_refused_the_client_id(),
-
-        Error::Io { .. } | Error::Unaddressable { .. } | Error::Busy { .. } => {
-            words::settings_tidal::tidal_could_not_be_reached()
-        }
-
+        Error::Io { .. }
+        | Error::Unaddressable { .. }
+        | Error::Busy { .. }
+        | Error::Metered { .. } => words::settings_tidal::tidal_could_not_be_reached(),
         Error::Refused { .. } => words::settings_tidal::tidal_refused_the_sign_in(),
         Error::Untrusted { .. } => words::settings_tidal::tidals_certificate_is_not_one_this(),
 
@@ -77,6 +76,9 @@ fn turned_away(error: &Error) -> &'static str {
         | Error::NotOffered { .. }
         | Error::ToolFailed { .. }
         | Error::ToolNotRun { .. }
+        | Error::NotGranted { .. }
+        | Error::ToolExpired { .. }
+        | Error::NotPaired { .. }
         | Error::TooManyAlbums { .. }
         | Error::TooManySongs { .. }
         | Error::Cancelled { .. }

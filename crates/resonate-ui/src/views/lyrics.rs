@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use gpui::{
     AnyElement, App, Bounds, Canvas, ClickEvent, Context, Div, ElementId, Font, FontWeight,
@@ -13,7 +16,9 @@ use resonate_lyrics::{Credits, Detail, Sweep, Voice, Wanted};
 use crate::{
     clipboard,
     icons::Icon,
-    lyrics::{Asked, Heard, Look, Measures, Reading, rising},
+    lyrics::{
+        Asked, Heard, Look, Measures, Reading, is_a_file_of_its_own, rising, wanted_from_spotify,
+    },
     motion, theme,
     views::{
         focus::by_the_pointer,
@@ -23,7 +28,7 @@ use crate::{
         root::RootView,
         scrollbar::Scrollbars,
         spoken::{Placed, Spoken},
-        transport::Playing,
+        transport::{Playing, playing_on_spotify},
     },
     words,
 };
@@ -79,6 +84,7 @@ pub(crate) struct Followed {
     following: bool,
     sourced: bool,
     quiet: bool,
+    kept_by_file: bool,
 }
 
 impl Followed {
@@ -113,17 +119,31 @@ struct Breath {
 
 impl RootView {
     pub(crate) fn look_for_lyrics(&mut self, cx: &mut Context<Self>) {
-        let model = self.player.read(cx);
-        let state = model.state().clone();
-        let digest = model.digest();
+        let (asked, wanted) = match self.zones.read(cx).switcher().spotify_chosen() {
+            true => {
+                let wanted = self.spotify_wanted_lyrics(cx);
+                let asked = wanted.clone().map(Asked::away);
 
-        let asked = Asked::of(&state, digest.as_deref());
+                if !self.lyrics.read(cx).asks_again(asked.as_ref()) {
+                    return;
+                }
 
-        if !self.lyrics.read(cx).asks_again(asked) {
-            return;
-        }
+                (asked, wanted)
+            }
+            false => {
+                let model = self.player.read(cx);
+                let state = model.state().clone();
+                let digest = model.digest();
+                let asked = Asked::of(&state, digest.as_deref());
 
-        let wanted = self.wanted_lyrics(&state, digest.as_deref(), cx);
+                if !self.lyrics.read(cx).asks_again(asked.as_ref()) {
+                    return;
+                }
+
+                (asked, self.wanted_lyrics(&state, digest.as_deref(), cx))
+            }
+        };
+
         let catalog = self.library.read(cx).catalog();
 
         self.lyrics.update(cx, |model, cx| {
@@ -133,7 +153,13 @@ impl RootView {
     }
 
     fn nudge_the_lyrics(&mut self, ahead: LyricsAhead, cx: &mut Context<Self>) {
-        let Some(wanted) = self.lyrics.read(cx).looked_for().cloned() else {
+        let Some(wanted) = self
+            .lyrics
+            .read(cx)
+            .looked_for()
+            .filter(|wanted| is_a_file_of_its_own(wanted))
+            .cloned()
+        else {
             return;
         };
 
@@ -153,7 +179,17 @@ impl RootView {
         self.seek_to_moment(ahead.back(at), cx);
     }
 
+    fn spotify_wanted_lyrics(&self, cx: &App) -> Option<Wanted> {
+        let shown = self.spotifying(cx).shown();
+
+        wanted_from_spotify(shown.song.as_ref()?, shown.length)
+    }
+
     pub(crate) fn follow_the_words(&mut self, cx: &mut Context<Self>) -> Option<Followed> {
+        if self.zones.read(cx).switcher().spotify_chosen() {
+            return self.follow_the_words_on_spotify(cx);
+        }
+
         let state = self.player.read(cx).state().clone();
         let current = state.current?;
         let now = Instant::now();
@@ -168,6 +204,27 @@ impl RootView {
         let position = self.lyrics.read(cx).ahead().read(heard_at);
         let sounding = heard.is_some_and(|heard| heard.playing);
 
+        Some(self.followed_at(position, sounding, now, cx))
+    }
+
+    fn follow_the_words_on_spotify(&mut self, cx: &mut Context<Self>) -> Option<Followed> {
+        self.spotifying(cx).shown().song.as_ref()?;
+
+        let now = Instant::now();
+        let played = self.spotifying(cx).position_at(now);
+        let position = self.lyrics.read(cx).ahead().read(played);
+        let sounding = self.spotifying(cx).shown().playing;
+
+        Some(self.followed_at(position, sounding, now, cx))
+    }
+
+    fn followed_at(
+        &mut self,
+        position: Duration,
+        sounding: bool,
+        now: Instant,
+        cx: &mut Context<Self>,
+    ) -> Followed {
         let stilled = cx.reduce_motion();
         let moving = self.lyrics.update(cx, |model, _| {
             model.keep_still(stilled);
@@ -180,7 +237,7 @@ impl RootView {
 
         let model = self.lyrics.read(cx);
 
-        Some(Followed {
+        Followed {
             position,
             now,
             synced: model.is_synced(),
@@ -190,7 +247,8 @@ impl RootView {
             following: model.following(now),
             sourced: model.has_a_source(),
             quiet: model.looks_quietly(now),
-        })
+            kept_by_file: model.looks_for_a_file(),
+        }
     }
 
     pub(crate) fn lyrics_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
@@ -204,16 +262,25 @@ impl RootView {
             );
         };
 
-        let model = self.player.read(cx);
-        let state = model.state().clone();
-        let digest = model.digest();
+        let playing = match self.zones.read(cx).switcher().spotify_chosen() {
+            true => match self.spotifying(cx).shown().song.as_ref() {
+                Some(song) => Rc::new(playing_on_spotify(song)),
+                None => return kit::pane().into_any_element(),
+            },
+            false => {
+                let model = self.player.read(cx);
+                let state = model.state().clone();
+                let digest = model.digest();
 
-        let playing = self.playing(&state, digest.as_deref(), cx);
+                self.playing(&state, digest.as_deref(), cx)
+            }
+        };
         let heading = self.lyrics_heading(
             &playing,
             &followed.look,
             followed.synced,
             followed.following,
+            followed.kept_by_file,
             cx,
         );
 
@@ -227,7 +294,9 @@ impl RootView {
             Look::Nothing | Look::Missing if followed.sourced => kit::empty(
                 Icon::Lyrics,
                 words::lyrics_pane::missing(),
-                Some(words::lyrics_pane::sidecar_hint()),
+                followed
+                    .kept_by_file
+                    .then_some(words::lyrics_pane::sidecar_hint()),
             ),
             Look::Nothing | Look::Missing => kit::empty(
                 Icon::Lyrics,
@@ -267,6 +336,7 @@ impl RootView {
         look: &Look,
         synced: bool,
         following: bool,
+        kept_by_file: bool,
         cx: &mut Context<Self>,
     ) -> Div {
         let chosen = self.lyrics.read(cx).reading();
@@ -321,7 +391,7 @@ impl RootView {
                                 ),
                             )
                         })
-                        .when(synced, |actions| {
+                        .when(synced && kept_by_file, |actions| {
                             actions
                                 .child(self.lyric_timing(ahead, cx))
                                 .child(hint::explains(

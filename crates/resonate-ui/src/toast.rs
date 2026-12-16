@@ -132,6 +132,15 @@ fn said_with_its_count(notice: &Notice, times: u32) -> String {
     }
 }
 
+pub(crate) fn said_aloud(notice: &Notice, times: u32) -> String {
+    let said = said_with_its_count(notice, times);
+
+    match notice {
+        Notice::SignInAgain(_) => format!("{said}. {}", words::served::sign_in_again_action()),
+        Notice::Trouble(_) | Notice::Done(_) | Notice::Noted(_) => said,
+    }
+}
+
 impl Toaster {
     fn linger_a_step(&mut self, serial: u64) -> Lingering {
         let others_wait = !self.waiting.is_empty();
@@ -351,6 +360,7 @@ fn withdraw(cx: &mut App) {
 }
 
 pub(crate) fn drawn(
+    root: &RootView,
     lifted: bool,
     window: &Window,
     cx: &mut Context<RootView>,
@@ -373,6 +383,23 @@ pub(crate) fn drawn(
         Tone::Noted => (Icon::Info, theme::accent(), Urgency::Told),
     };
     let said = SharedString::from(said_with_its_count(&toast.notice, toast.times));
+    let aloud = SharedString::from(said_aloud(&toast.notice, toast.times));
+    let action = matches!(toast.notice, Notice::SignInAgain(_)).then(|| {
+        root.in_the_pane_ring(
+            kit::button(
+                "toast-action",
+                None,
+                words::served::sign_in_again_action(),
+                words::served::sign_in_again_action_hint(),
+                kit::Tone::Primary,
+            ),
+            |this, _, cx| {
+                this.open_the_spotify_settings(cx);
+                dismiss(cx);
+            },
+            cx,
+        )
+    });
     let lift = if lifted { ABOVE_ANOTHER_PILL } else { 0.0 };
     let resting = px(theme::transport_height() + theme::type_ahead_lift() + lift);
 
@@ -386,7 +413,7 @@ pub(crate) fn drawn(
             div()
                 .id(("toast", toast.serial as usize))
                 .debug_selector(|| "toast".to_owned())
-                .told(said.clone(), urgency)
+                .told(aloud, urgency)
                 .when_some(toast.focus.as_ref(), |pill, handle| {
                     pill.track_focus(handle)
                         .key_context(CONTROL_CONTEXT)
@@ -419,7 +446,8 @@ pub(crate) fn drawn(
                 )
                 .when_some(toast.offered, |pill, offered| {
                     pill.child(offer_drawn(offered, cx))
-                }),
+                })
+                .children(action),
         );
 
     Some(if toast.leaving {

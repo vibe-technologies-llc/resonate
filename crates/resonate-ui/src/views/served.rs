@@ -8,11 +8,12 @@ use resonate_core::MediaLocation;
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
 
 use crate::{
-    Drawn, Notice, format,
+    ConnectAnswer, ConnectRefusal, Connecting, Drawn, Notice, Pane, ResonateApp, SettingsCategory,
+    SoloistShown, format,
     icons::{self, Icon},
-    served::ServedSong,
-    serving::{Failure, Page, Place, Row, ServerModel, favourites_in},
-    theme,
+    served::{ServedSong, Serves},
+    serving::{Failure, OwnList, Page, Place, Row, ServerModel, favourites_in},
+    theme, toast,
     views::{
         browser::controls_width,
         field::{Field, Submitted},
@@ -31,10 +32,14 @@ const SEGMENTS_AT_MOST: usize = 3;
 
 const SERVER_CONTROLS: usize = 4;
 
+const LIST_NAME_ID: &str = "served-new-list";
+
 const SEARCH_ID: &str = "served-search";
 
 pub(crate) struct ServicesPane {
     pub(crate) search: Entity<Field>,
+    pub(crate) list_name: Entity<Field>,
+    pub(crate) adding: Option<ServedSong>,
     pub(crate) rows: UniformListScrollHandle,
     server: Entity<ServerModel>,
     window_focus: FocusHandle,
@@ -54,8 +59,18 @@ impl ServicesPane {
         })
         .detach();
 
+        let list_name =
+            cx.new(|cx| Field::new(words::served::new_playlist_placeholder, window, cx));
+
+        cx.subscribe_in(&list_name, window, |this, _, _: &Submitted, window, cx| {
+            this.make_the_list(window, cx);
+        })
+        .detach();
+
         Self {
             search,
+            list_name,
+            adding: None,
             rows: UniformListScrollHandle::new(),
             server,
             window_focus,
@@ -72,6 +87,61 @@ impl ServicesPane {
                 server.open(Place::Found { words }, cx);
             }
         });
+        window.focus(&self.window_focus, cx);
+        cx.notify();
+    }
+
+    fn make_the_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = self.list_name.read(cx).text().trim().to_owned();
+        let Some(song) = self.adding.clone() else {
+            return;
+        };
+        let Some(serves) = self.server.read(cx).serves() else {
+            return;
+        };
+
+        if name.is_empty() {
+            return;
+        }
+
+        self.stop_naming_a_list(window, cx);
+
+        let server = self.server.clone();
+        let said = name.clone();
+
+        cx.spawn(async move |_, cx| {
+            let song = song.location;
+            let added = cx
+                .background_executor()
+                .spawn(async move {
+                    let list = serves.make_list(&name)?;
+                    serves.add_to_list(&list, &[song])?;
+                    Ok::<_, resonate_providers::Error>(list)
+                })
+                .await;
+            cx.update(|cx| match added {
+                Ok(list) => {
+                    server.update(cx, |server, _| server.note_list_made(list, said.clone()));
+                    toast::tell(
+                        Notice::Done(words::served::added_to_playlist(said.as_str())),
+                        cx,
+                    );
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "the service did not make the playlist");
+                    toast::tell(
+                        Failure::of(&error).notice(words::served::could_not_edit_playlist),
+                        cx,
+                    );
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(crate) fn stop_naming_a_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.adding = None;
+        self.list_name.update(cx, |name, cx| name.clear(cx));
         window.focus(&self.window_focus, cx);
         cx.notify();
     }
@@ -197,13 +267,23 @@ impl RootView {
 
             _ => place.title(),
         };
+        let away = place
+            .location()
+            .filter(|whole| self.server.read(cx).plays_away(whole))
+            .cloned();
+        let away_header = away
+            .clone()
+            .filter(|_| !matches!(place, Place::Artists | Place::Found { .. }));
         let playable = place
             .location()
-            .filter(|whole| self.server.read(cx).plays_songs(whole))
+            .filter(|whole| away.is_none() && self.server.read(cx).plays_songs(whole))
             .cloned();
 
         let mut actions = kit::actions();
 
+        if let Some(whole) = away_header {
+            actions = actions.child(self.play_away_button(whole, cx));
+        }
         if let Some(whole) = playable {
             let playing = whole.clone();
             let queueing = whole;
@@ -256,7 +336,12 @@ impl RootView {
                 cx,
             ));
         }
-
+        if let Some(star) = self.header_star(place, cx) {
+            actions = actions.child(star);
+        }
+        if self.services.read(cx).adding.is_some() {
+            actions = actions.child(self.list_name_field(cx));
+        }
         actions = actions.child(self.server_search_field(cx));
 
         let model = self.server.read(cx);
@@ -397,7 +482,10 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let shown = rows.len();
-        let songs_here = matches!(place, Place::Album { .. } | Place::Mix { .. });
+        let context = match &place {
+            Place::Album { location, .. } | Place::Mix { location, .. } => Some(location.clone()),
+            Place::Artists | Place::Artist { .. } | Place::Found { .. } => None,
+        };
         let scroll = self.services.read(cx).rows.clone();
 
         Scrollbars::of(cx)
@@ -412,7 +500,7 @@ impl RootView {
                             .filter_map(|index| {
                                 let row = rows.get(index)?;
                                 Some(
-                                    this.server_row(index, row, &rows, songs_here, cx)
+                                    this.server_row(index, row, &rows, context.as_ref(), cx)
                                         .into_any_element(),
                                 )
                             })
@@ -431,7 +519,7 @@ impl RootView {
         index: usize,
         row: &Row,
         rows: &Arc<[Row]>,
-        songs_here: bool,
+        context: Option<&MediaLocation>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(location) = row.location().cloned() else {
@@ -442,10 +530,12 @@ impl RootView {
 
         let said = spoken::joined([title.as_str(), by.as_deref().unwrap_or_default()]);
 
-        let from = songs_here.then(|| songs_from(rows, index)).flatten();
+        let from = context.and_then(|_| songs_from(rows, index));
         let pressed = row.clone();
         let plays = self.server.read(cx).plays_songs(&location);
-        let press_does_nothing = row.song().is_some() && !plays;
+        let away = row.song().is_some() && self.server.read(cx).plays_away(&location);
+        let press_does_nothing = row.song().is_some() && !plays && !away;
+        let pressed_in = context.cloned();
         let song_number = row
             .song()
             .and_then(|song| song.track)
@@ -463,6 +553,7 @@ impl RootView {
             .when(!press_does_nothing, |open| open.cursor_pointer())
             .listed_as(move || said.clone())
             .names(match row {
+                Row::Song(_) if away => words::served::play_away_hint(),
                 Row::Song(_) if !plays => words::served::not_played_here_hint(),
                 Row::Song(_) => words::served::play_this_hint(),
 
@@ -503,19 +594,24 @@ impl RootView {
             )
             .when_some(figure, |open, figure| open.child(kit::figure(figure)))
             .on_click(cx.listener(move |this, _, _, cx| {
-                if !press_does_nothing {
-                    this.press_a_row_of_the_server(pressed.clone(), from.clone(), cx);
+                if press_does_nothing {
+                    return;
+                }
+                match (&pressed, away) {
+                    (Row::Song(song), true) => {
+                        this.play_a_song_away(song.location.clone(), pressed_in.clone(), cx);
+                    }
+                    _ => this.press_a_row_of_the_server(pressed.clone(), from.clone(), cx),
                 }
             }));
 
-        let favourite = row.song().cloned();
         row_frame()
             .group(crate::views::playlists::ROW_GROUP)
             .when(!press_does_nothing, |row| {
                 row.hover(|row| row.bg(rgb(theme::hover())))
             })
             .child(open)
-            .child(self.server_controls(index, location, favourite, cx))
+            .child(self.server_controls(index, row, context, cx))
             .into_any_element()
     }
 
@@ -529,10 +625,14 @@ impl RootView {
     fn server_controls(
         &self,
         index: usize,
-        location: MediaLocation,
-        favourite: Option<ServedSong>,
+        row: &Row,
+        context: Option<&MediaLocation>,
         cx: &mut Context<Self>,
     ) -> Div {
+        let Some(location) = row.location().cloned() else {
+            return div();
+        };
+        let favourite = row.song().cloned();
         let keepable = favourite
             .clone()
             .filter(|song| self.server.read(cx).keeps_songs(&song.location));
@@ -567,56 +667,380 @@ impl RootView {
                 cx,
             )
         });
-        let plays = self.server.read(cx).plays_songs(&location);
+        let away = self.server.read(cx).plays_away(&location);
+        let plays = self.server.read(cx).plays_songs(&location) && !away;
         let playing = location.clone();
         let next = location.clone();
-        let queued = location;
+        let queued = location.clone();
+
+        let listing = row
+            .song()
+            .filter(|song| self.server.read(cx).edits_lists(&song.location))
+            .cloned()
+            .map(|song| self.add_to_playlist_button(index, song, cx));
+        let removing = row
+            .song()
+            .zip(context)
+            .filter(|(_, list)| self.server.read(cx).is_an_own_list(list))
+            .map(|(song, list)| (song.location.clone(), list.clone()))
+            .map(|(song, list)| {
+                self.in_the_pane_ring(
+                    kit::icon_button(
+                        ("server-row-remove", index),
+                        Icon::Minus,
+                        words::served::remove_from_playlist_hint(),
+                    ),
+                    move |this, _, cx| this.take_a_song_out_of(list.clone(), song.clone(), cx),
+                    cx,
+                )
+            });
+
+        let mut slots = usize::from(star.is_some())
+            + usize::from(keep.is_some())
+            + usize::from(listing.is_some())
+            + usize::from(removing.is_some());
 
         let controls = self
             .row_controls(("server-controls", index), cx)
             .children(star)
+            .children(listing)
+            .children(removing)
             .children(keep);
 
-        div()
-            .flex_in_reading_order()
-            .flex_none()
-            .items_center()
-            .justify_at_the_end()
-            .w(px(controls_width(SERVER_CONTROLS)))
-            .child(controls.when(plays, |controls| {
+        let controls = if away {
+            let is_a_song = row.song().is_some();
+            let whole_row = matches!(row, Row::Album(_) | Row::Mix(_));
+            let context = context.cloned();
+
+            if !soloist_is_ready(cx) && (is_a_song || whole_row) {
+                slots += 1;
+                controls.child(self.in_the_pane_ring(
+                    kit::icon_button(
+                        ("server-row-set-up", index),
+                        Icon::Settings,
+                        words::served::set_up_soloist_hint(),
+                    ),
+                    |this, _, cx| this.open_the_spotify_settings(cx),
+                    cx,
+                ))
+            } else if is_a_song {
+                slots += 3;
                 controls
                     .child(self.in_the_pane_ring(
                         kit::icon_button(
                             ("server-row-play", index),
                             Icon::Play,
-                            words::served::play_hint(),
+                            words::served::play_away_hint(),
                         ),
-                        move |this, _, cx| this.play_what_the_server_holds(playing.clone(), cx),
+                        move |this, _, cx| {
+                            this.play_a_song_away(playing.clone(), context.clone(), cx);
+                        },
                         cx,
                     ))
                     .child(self.in_the_pane_ring(
                         kit::icon_button(
                             ("server-row-next", index),
                             Icon::QueueNext,
-                            words::served::next_hint(),
+                            words::served::play_next_away_hint(),
                         ),
-                        move |this, _, cx| {
-                            this.queue_what_the_server_holds(next.clone(), Placement::Next, cx);
-                        },
+                        move |this, _, cx| this.enqueue_away(next.clone(), cx),
                         cx,
                     ))
                     .child(self.in_the_pane_ring(
                         kit::icon_button(
                             ("server-row-queue", index),
                             Icon::QueueLast,
-                            words::served::queue_hint(),
+                            words::served::queue_away_hint(),
                         ),
-                        move |this, _, cx| {
-                            this.queue_what_the_server_holds(queued.clone(), Placement::Queued, cx);
-                        },
+                        move |this, _, cx| this.enqueue_away(queued.clone(), cx),
                         cx,
                     ))
-            }))
+            } else if whole_row {
+                slots += 1;
+                controls.child(self.in_the_pane_ring(
+                    kit::icon_button(
+                        ("server-row-play", index),
+                        Icon::Play,
+                        words::served::play_away_hint(),
+                    ),
+                    move |this, _, cx| this.play_away(playing.clone(), None, cx),
+                    cx,
+                ))
+            } else {
+                controls
+            }
+        } else if plays {
+            slots += 3;
+            controls
+                .child(self.in_the_pane_ring(
+                    kit::icon_button(
+                        ("server-row-play", index),
+                        Icon::Play,
+                        words::served::play_hint(),
+                    ),
+                    move |this, _, cx| this.play_what_the_server_holds(playing.clone(), cx),
+                    cx,
+                ))
+                .child(self.in_the_pane_ring(
+                    kit::icon_button(
+                        ("server-row-next", index),
+                        Icon::QueueNext,
+                        words::served::next_hint(),
+                    ),
+                    move |this, _, cx| {
+                        this.queue_what_the_server_holds(next.clone(), Placement::Next, cx);
+                    },
+                    cx,
+                ))
+                .child(self.in_the_pane_ring(
+                    kit::icon_button(
+                        ("server-row-queue", index),
+                        Icon::QueueLast,
+                        words::served::queue_hint(),
+                    ),
+                    move |this, _, cx| {
+                        this.queue_what_the_server_holds(queued.clone(), Placement::Queued, cx);
+                    },
+                    cx,
+                ))
+        } else {
+            controls
+        };
+
+        div()
+            .flex_in_reading_order()
+            .flex_none()
+            .items_center()
+            .justify_at_the_end()
+            .w(px(controls_width(SERVER_CONTROLS.max(slots))))
+            .child(controls)
+    }
+
+    fn add_to_playlist_button(
+        &self,
+        index: usize,
+        song: ServedSong,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        self.in_the_pane_ring_at(
+            kit::icon_button(
+                ("server-row-list", index),
+                Icon::Playlists,
+                words::served::add_to_playlist_hint(),
+            ),
+            move |this, at, cx| {
+                let lists = this.server.read(cx).own_lists().to_vec();
+                let menu = playlists_menu(at, &lists, &song);
+
+                this.open_a_menu(menu, cx);
+            },
+            cx,
+        )
+    }
+
+    fn play_away_button(&self, whole: MediaLocation, cx: &mut Context<Self>) -> Stateful<Div> {
+        let ready = soloist_is_ready(cx);
+        let (id, icon, label, saying) = if ready {
+            (
+                "server-play",
+                Icon::Play,
+                words::served::play(),
+                words::served::play_away_hint(),
+            )
+        } else {
+            (
+                "server-set-up",
+                Icon::Settings,
+                words::served::set_up_soloist_to_play(),
+                words::served::set_up_soloist_hint(),
+            )
+        };
+
+        self.in_the_pane_ring(
+            kit::button(id, Some(icon), label, saying, Tone::Primary),
+            move |this, _, cx| this.play_away(whole.clone(), None, cx),
+            cx,
+        )
+    }
+
+    fn header_star(&self, place: &Place, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let (Place::Album { location, .. } | Place::Artist { location, .. }) = place else {
+            return None;
+        };
+        let model = self.server.read(cx);
+
+        if !model.keeps_favourites(location) {
+            return None;
+        }
+
+        let favoured = model.known_favourite(location)?;
+        let saying = if favoured {
+            words::browser::unfavour_hint()
+        } else {
+            words::browser::favour_hint()
+        };
+        let which = SharedString::from(location.to_uri());
+        let location = location.clone();
+
+        Some(self.in_the_pane_ring(
+            kit::star("server-header-favourite", favoured, which, saying),
+            move |this, _, cx| this.favour_a_served_header(location.clone(), cx),
+            cx,
+        ))
+    }
+
+    fn list_name_field(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        kit::framed_field(LIST_NAME_ID, false)
+            .w(theme::width(theme::picker_width()))
+            .child(self.services.read(cx).list_name.clone())
+    }
+
+    pub(crate) fn open_the_spotify_settings(&mut self, cx: &mut Context<Self>) {
+        self.set_pane(Pane::Settings, cx);
+        self.show_settings(SettingsCategory::Online, cx);
+    }
+
+    fn name_a_list_for(&mut self, song: ServedSong, window: &mut Window, cx: &mut Context<Self>) {
+        self.services.update(cx, |pane, cx| {
+            pane.adding = Some(song);
+            pane.list_name.update(cx, |name, cx| {
+                name.clear(cx);
+                name.take_focus(window, cx);
+            });
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    fn play_a_song_away(
+        &mut self,
+        song: MediaLocation,
+        context: Option<MediaLocation>,
+        cx: &mut Context<Self>,
+    ) {
+        match context {
+            Some(whole) => self.play_away(whole, Some(song), cx),
+            None => self.play_away(song, None, cx),
+        }
+    }
+
+    fn play_away(
+        &mut self,
+        what: MediaLocation,
+        from: Option<MediaLocation>,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_connect(move |connecting| connecting.play(&what, from.as_ref()), cx);
+    }
+
+    fn enqueue_away(&mut self, song: MediaLocation, cx: &mut Context<Self>) {
+        self.ask_connect(move |connecting| connecting.enqueue(&song), cx);
+    }
+
+    fn ask_connect(
+        &mut self,
+        ask: impl FnOnce(&dyn Connecting) -> ConnectAnswer + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let connecting = cx.global::<ResonateApp>().connecting.clone();
+
+        let Some(connecting) = connecting.filter(|_| soloist_is_ready(cx)) else {
+            self.open_the_spotify_settings(cx);
+            return;
+        };
+
+        cx.spawn(async move |this, cx| {
+            let answer = cx
+                .background_executor()
+                .spawn(async move { ask(connecting.as_ref()) })
+                .await;
+            let _ = this.update(cx, |this, cx| this.connect_answered(answer, cx));
+        })
+        .detach();
+    }
+
+    pub(crate) fn connect_answered(&mut self, answer: ConnectAnswer, cx: &mut Context<Self>) {
+        match answer {
+            Ok(()) => {}
+            Err(ConnectRefusal::SignInAgain) => self.report(
+                Notice::SignInAgain(words::served::sign_in_again().to_owned()),
+                cx,
+            ),
+            Err(ConnectRefusal::NotPaired) => self.open_the_spotify_settings(cx),
+            Err(ConnectRefusal::NotTaken) => self.report(
+                Notice::Trouble(words::served::could_not_play_away().to_owned()),
+                cx,
+            ),
+        }
+    }
+
+    fn add_a_song_to(&mut self, list: OwnList, song: MediaLocation, cx: &mut Context<Self>) {
+        self.edit_a_list(
+            list.location.clone(),
+            song,
+            true,
+            Some(words::served::added_to_playlist(list.name.as_str())),
+            cx,
+        );
+    }
+
+    fn take_a_song_out_of(
+        &mut self,
+        list: MediaLocation,
+        song: MediaLocation,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_a_list(
+            list,
+            song,
+            false,
+            Some(words::served::removed_from_playlist().to_owned()),
+            cx,
+        );
+    }
+
+    fn edit_a_list(
+        &mut self,
+        list: MediaLocation,
+        song: MediaLocation,
+        adding: bool,
+        told: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(serves) = self.server.read(cx).serves() else {
+            return;
+        };
+
+        cx.spawn(async move |this, cx| {
+            let edited = cx
+                .background_executor()
+                .spawn(async move {
+                    if adding {
+                        serves.add_to_list(&list, &[song])
+                    } else {
+                        serves.remove_from_list(&list, &[song])
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| match edited {
+                Ok(()) => {
+                    if let Some(told) = told {
+                        this.report(Notice::Done(told), cx);
+                    }
+                    if !adding {
+                        this.server.update(cx, |server, cx| server.read_again(cx));
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "the service did not change the playlist");
+                    this.report(
+                        Failure::of(&error).notice(words::served::could_not_edit_playlist),
+                        cx,
+                    );
+                }
+            });
+        })
+        .detach();
     }
 
     fn served_cover(
@@ -674,11 +1098,42 @@ impl RootView {
     }
 
     fn favour_a_served_song(&mut self, song: ServedSong, cx: &mut Context<Self>) {
+        let favoured = !self.server.read(cx).is_favoured(&song);
+
+        self.keep_a_favourite(
+            song.location,
+            favoured,
+            |serves, location, favoured| serves.favour(location, favoured),
+            cx,
+        );
+    }
+
+    fn favour_a_served_header(&mut self, location: MediaLocation, cx: &mut Context<Self>) {
+        let Some(known) = self.server.read(cx).known_favourite(&location) else {
+            return;
+        };
+        let favoured = !known;
+
+        self.keep_a_favourite(
+            location,
+            favoured,
+            |serves, location, favoured| serves.favour_named(location, favoured),
+            cx,
+        );
+    }
+
+    fn keep_a_favourite(
+        &mut self,
+        location: MediaLocation,
+        favoured: bool,
+        ask: impl Fn(&dyn Serves, &MediaLocation, bool) -> resonate_providers::Result<()>
+        + Send
+        + 'static,
+        cx: &mut Context<Self>,
+    ) {
         let Some(serves) = self.server.read(cx).serves() else {
             return;
         };
-        let favoured = !self.server.read(cx).is_favoured(&song);
-        let location = song.location;
 
         self.server.update(cx, |server, cx| {
             server.note_favoured(location.clone(), favoured);
@@ -688,7 +1143,7 @@ impl RootView {
             let kept = {
                 let location = location.clone();
                 cx.background_executor()
-                    .spawn(async move { serves.favour(&location, favoured) })
+                    .spawn(async move { ask(serves.as_ref(), &location, favoured) })
                     .await
             };
             let _ = this.update(cx, |this, cx| {
@@ -700,9 +1155,7 @@ impl RootView {
                 this.server
                     .update(cx, |server, _| server.note_favoured(location, !favoured));
                 this.report(
-                    Notice::Trouble(words::served::favourite_unchanged(
-                        Failure::of(&error).said_after(),
-                    )),
+                    Failure::of(&error).notice(words::served::favourite_unchanged),
                     cx,
                 );
             });
@@ -807,15 +1260,40 @@ impl RootView {
 
                 Err(error) => {
                     tracing::warn!(%error, "the Subsonic server did not list what was pressed");
-                    this.report(
-                        Notice::Trouble(words::served::unread(Failure::of(&error).said_after())),
-                        cx,
-                    );
+                    this.report(Failure::of(&error).notice(words::served::unread), cx);
                 }
             });
         })
         .detach();
     }
+}
+
+fn soloist_is_ready(cx: &App) -> bool {
+    cx.global::<ResonateApp>()
+        .connecting
+        .as_ref()
+        .is_some_and(|connecting| matches!(connecting.shown().soloist, SoloistShown::Ready { .. }))
+}
+
+fn playlists_menu(at: Point<Pixels>, lists: &[OwnList], song: &ServedSong) -> Menu {
+    let named = song.clone();
+
+    lists
+        .iter()
+        .fold(Menu::at(at), |menu, list| {
+            let list = list.clone();
+            let adding = song.location.clone();
+
+            menu.does(Icon::Playlists, list.name.clone(), move |this, _, cx| {
+                this.add_a_song_to(list.clone(), adding.clone(), cx);
+            })
+        })
+        .apart()
+        .does(
+            Icon::Plus,
+            words::served::new_playlist(),
+            move |this, window, cx| this.name_a_list_for(named.clone(), window, cx),
+        )
 }
 
 fn row_frame() -> Div {
@@ -2201,5 +2679,535 @@ mod tests {
         assert_eq!(left_the_field.1, "days");
         assert!(window_focused);
         assert_eq!(cleared, "");
+    }
+
+    type Log = Arc<parking_lot::Mutex<Vec<String>>>;
+
+    fn spotify_uri(key: &str) -> MediaLocation {
+        MediaLocation::from_uri(&format!("spotify:{key}")).expect("a location")
+    }
+
+    fn spotify_song(key: &str, title: &str) -> ServedSong {
+        ServedSong {
+            location: spotify_uri(key),
+            favourite: Some(true),
+            ..song("sp-1", title, 1)
+        }
+    }
+
+    struct Away {
+        log: Log,
+        refuses: bool,
+        known: Option<bool>,
+    }
+
+    impl Away {
+        fn refusing(&self) -> Result<()> {
+            if self.refuses {
+                return Err(Error::NotGranted {
+                    provider: self.scheme().clone(),
+                    op: ProviderOp::List,
+                    scope: "playlist-modify-private",
+                });
+            }
+            Ok(())
+        }
+    }
+
+    impl Serves for Away {
+        fn scheme(&self) -> &SourceId {
+            static SPOTIFY: std::sync::LazyLock<SourceId> =
+                std::sync::LazyLock::new(|| SourceId::new("spotify").expect("a source"));
+            &SPOTIFY
+        }
+
+        fn title(&self) -> &str {
+            "Spotify"
+        }
+
+        fn names(&self, location: &MediaLocation) -> bool {
+            location.source() == self.scheme()
+        }
+
+        fn artists(&self) -> Result<Vec<ServedArtist>> {
+            Ok(Vec::new())
+        }
+
+        fn first_page(&self) -> Result<ServedFound> {
+            Ok(ServedFound {
+                albums: vec![ServedAlbum {
+                    location: spotify_uri("album/a1"),
+                    name: "Low Tide".to_owned(),
+                    artist: None,
+                    year: None,
+                    songs: None,
+                    cover: None,
+                }],
+                mixes: vec![ServedAlbum {
+                    location: spotify_uri("mix/playlist:p1"),
+                    name: "Mine".to_owned(),
+                    artist: None,
+                    year: None,
+                    songs: None,
+                    cover: None,
+                }],
+                songs: vec![spotify_song("track/t9", "Liked")],
+                ..ServedFound::default()
+            })
+        }
+
+        fn albums_of(&self, _: &MediaLocation) -> Result<Vec<ServedAlbum>> {
+            Ok(Vec::new())
+        }
+
+        fn songs_of(&self, _: &MediaLocation) -> Result<Vec<ServedSong>> {
+            Ok(vec![spotify_song("track/t1", "First")])
+        }
+
+        fn search(&self, _: &str) -> Result<ServedFound> {
+            Ok(ServedFound::default())
+        }
+
+        fn expand(
+            &self,
+            named: &MediaLocation,
+            _: &(dyn Fn() -> bool + Sync),
+        ) -> Result<Vec<MediaLocation>> {
+            Ok(vec![named.clone()])
+        }
+
+        fn keeps_favourites(&self) -> bool {
+            true
+        }
+
+        fn plays_away(&self) -> bool {
+            true
+        }
+
+        fn edits_lists(&self) -> bool {
+            true
+        }
+
+        fn is_favoured(&self, _: &MediaLocation) -> Result<Option<bool>> {
+            Ok(self.known)
+        }
+
+        fn favour_named(&self, named: &MediaLocation, favoured: bool) -> Result<()> {
+            self.log
+                .lock()
+                .push(format!("favour {} {favoured}", named.to_uri()));
+            Ok(())
+        }
+
+        fn make_list(&self, name: &str) -> Result<MediaLocation> {
+            self.refusing()?;
+            self.log.lock().push(format!("make {name}"));
+            Ok(spotify_uri("mix/playlist:new"))
+        }
+
+        fn add_to_list(&self, list: &MediaLocation, songs: &[MediaLocation]) -> Result<()> {
+            self.refusing()?;
+            self.log
+                .lock()
+                .push(format!("add {} {}", list.to_uri(), songs[0].to_uri()));
+            Ok(())
+        }
+
+        fn remove_from_list(&self, list: &MediaLocation, songs: &[MediaLocation]) -> Result<()> {
+            self.log
+                .lock()
+                .push(format!("remove {} {}", list.to_uri(), songs[0].to_uri()));
+            Ok(())
+        }
+
+        fn cover(&self, _: &MediaLocation, _: Option<&ServedCover>, _: u32) -> Result<Vec<u8>> {
+            Err(Error::Unreadable {
+                provider: self.scheme().clone(),
+                op: ProviderOp::Cover,
+            })
+        }
+    }
+
+    struct Soloist {
+        log: Log,
+        ready: bool,
+        refusal: Option<ConnectRefusal>,
+    }
+
+    impl Soloist {
+        fn answer(&self) -> ConnectAnswer {
+            self.refusal.map_or(Ok(()), Err)
+        }
+    }
+
+    impl crate::Connecting for Soloist {
+        fn shown(&self) -> crate::ConnectShown {
+            crate::ConnectShown::resting(if self.ready {
+                crate::SoloistShown::Ready {
+                    build: None,
+                    expires: None,
+                }
+            } else {
+                crate::SoloistShown::Stopped
+            })
+        }
+
+        fn press(&self, _: crate::ConnectKey) -> ConnectAnswer {
+            Err(ConnectRefusal::NotTaken)
+        }
+
+        fn play(&self, what: &MediaLocation, from: Option<&MediaLocation>) -> ConnectAnswer {
+            self.log.lock().push(format!(
+                "play {} {:?}",
+                what.to_uri(),
+                from.map(MediaLocation::to_uri)
+            ));
+            self.answer()
+        }
+
+        fn enqueue(&self, song: &MediaLocation) -> ConnectAnswer {
+            self.log.lock().push(format!("enqueue {}", song.to_uri()));
+            self.answer()
+        }
+
+        fn fetch(&self) -> bool {
+            false
+        }
+
+        fn start(&self) -> bool {
+            false
+        }
+    }
+
+    struct Setup {
+        ready: bool,
+        refuses: bool,
+        refusal: Option<ConnectRefusal>,
+        known: Option<bool>,
+    }
+
+    impl Default for Setup {
+        fn default() -> Self {
+            Self {
+                ready: true,
+                refuses: false,
+                refusal: None,
+                known: Some(false),
+            }
+        }
+    }
+
+    fn spotify_driven(cx: &mut TestAppContext, ready: bool, refuses: bool) -> (Driven, Log, Log) {
+        spotify_driven_with(
+            cx,
+            Setup {
+                ready,
+                refuses,
+                ..Setup::default()
+            },
+        )
+    }
+
+    fn spotify_driven_with(cx: &mut TestAppContext, setup: Setup) -> (Driven, Log, Log) {
+        let service_log = Log::default();
+        let connect_log = Log::default();
+        let mut driven = Driven::serving(
+            cx,
+            vec![Arc::new(Away {
+                log: Arc::clone(&service_log),
+                refuses: setup.refuses,
+                known: setup.known,
+            })],
+            an_account(),
+        );
+        let connecting: Arc<dyn crate::Connecting> = Arc::new(Soloist {
+            log: Arc::clone(&connect_log),
+            ready: setup.ready,
+            refusal: setup.refusal,
+        });
+
+        driven.cx.update(|_, cx| {
+            gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+                global.connecting = Some(connecting);
+            });
+        });
+        open_the_server(&mut driven);
+        driven.until(
+            |root, cx| matches!(root.server.read(cx).page(), Page::Read(rows) if rows.len() == 6),
+        );
+        driven.settle();
+        (driven, service_log, connect_log)
+    }
+
+    fn the_album_opened(driven: &mut Driven) {
+        driven.click("server-row-1");
+        driven.until(|root, cx| {
+            matches!(root.server.read(cx).place(), Place::Album { .. })
+                && matches!(root.server.read(cx).page(), Page::Read(rows) if rows.len() == 1)
+        });
+        driven.settle();
+    }
+
+    #[gpui::test]
+    fn playing_a_spotify_song_plays_its_album_from_that_song_on_spotify_and_leaves_the_queue_alone(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _, played) = spotify_driven(cx, true, false);
+
+        driven.click("server-row-play-5");
+        driven.until(|_, _| played.lock().len() == 1);
+        the_album_opened(&mut driven);
+        driven.click("server-row-play-0");
+        driven.until(|_, _| played.lock().len() == 2);
+        driven.click("server-row-next-0");
+        driven.until(|_, _| played.lock().len() == 3);
+        driven.click("server-row-queue-0");
+        driven.until(|_, _| played.lock().len() == 4);
+        driven.click("server-play");
+        driven.until(|_, _| played.lock().len() == 5);
+
+        assert_eq!(
+            *played.lock(),
+            [
+                "play spotify:track/t9 None",
+                "play spotify:album/a1 Some(\"spotify:track/t1\")",
+                "enqueue spotify:track/t1",
+                "enqueue spotify:track/t1",
+                "play spotify:album/a1 None",
+            ]
+        );
+        assert!(driven.queue().is_empty());
+        assert!(!driven.cx.debug_bounds("server-queue").is_some());
+    }
+
+    #[gpui::test]
+    fn a_song_played_away_with_soloist_not_ready_offers_to_set_it_up(cx: &mut TestAppContext) {
+        let (mut driven, _, played) = spotify_driven(cx, false, false);
+
+        assert!(driven.cx.debug_bounds("server-row-set-up-5").is_some());
+        assert!(driven.cx.debug_bounds("server-row-play-5").is_none());
+
+        driven.click("server-row-set-up-5");
+        driven.settle();
+
+        assert!(played.lock().is_empty());
+        assert_eq!(driven.read(|root, _| root.pane), crate::Pane::Settings);
+    }
+
+    #[gpui::test]
+    fn an_album_header_heart_favours_the_album(cx: &mut TestAppContext) {
+        let (mut driven, kept, _) = spotify_driven(cx, true, false);
+
+        the_album_opened(&mut driven);
+        driven.click("server-header-favourite");
+        driven.until(|_, _| kept.lock().len() == 1);
+        driven.settle();
+        driven.click("server-header-favourite");
+        driven.until(|_, _| kept.lock().len() == 2);
+
+        assert_eq!(
+            *kept.lock(),
+            [
+                "favour spotify:album/a1 true",
+                "favour spotify:album/a1 false"
+            ]
+        );
+    }
+
+    #[gpui::test]
+    fn a_song_is_added_to_a_new_playlist_named_by_the_listener(cx: &mut TestAppContext) {
+        let (mut driven, kept, _) = spotify_driven(cx, true, false);
+
+        driven.click("server-row-list-5");
+        driven.settle();
+        driven.click("menu-entry-2");
+        driven.settle();
+        driven.cx.simulate_input("Road");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until(|_, _| kept.lock().len() == 2);
+
+        assert_eq!(
+            *kept.lock(),
+            [
+                "make Road",
+                "add spotify:mix/playlist%3Anew spotify:track/t9"
+            ]
+        );
+    }
+
+    #[gpui::test]
+    fn a_song_is_added_to_one_of_the_accounts_own_playlists_and_taken_out_of_one_opened(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, kept, _) = spotify_driven(cx, true, false);
+
+        driven.click("server-row-list-5");
+        driven.settle();
+        driven.click("menu-entry-0");
+        driven.until(|_, _| kept.lock().len() == 1);
+
+        driven.click("server-row-3");
+        driven.until(|root, cx| matches!(root.server.read(cx).place(), Place::Mix { .. }));
+        driven.until(
+            |root, cx| matches!(root.server.read(cx).page(), Page::Read(rows) if rows.len() == 1),
+        );
+        driven.settle();
+        driven.click("server-row-remove-0");
+        driven.until(|_, _| kept.lock().len() == 2);
+
+        assert_eq!(
+            *kept.lock(),
+            [
+                "add spotify:mix/playlist%3Ap1 spotify:track/t9",
+                "remove spotify:mix/playlist%3Ap1 spotify:track/t1"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_metered_refusal_is_told_apart_from_a_server_that_could_not_be_read() {
+        let metered = Error::Metered {
+            provider: SourceId::new("spotify").expect("a source"),
+            op: ProviderOp::Search,
+        };
+
+        assert_eq!(Failure::of(&metered), Failure::Metered);
+        assert_ne!(Failure::Metered.says(), Failure::Unreadable.says());
+        assert!(matches!(
+            Failure::Metered.notice(words::served::unread),
+            Notice::Trouble(_)
+        ));
+    }
+
+    #[test]
+    fn a_write_spotify_did_not_grant_is_told_apart_and_names_no_server_trouble() {
+        let source = SourceId::new("spotify").expect("a source");
+        let refused = Error::NotGranted {
+            provider: source,
+            op: ProviderOp::Favourite,
+            scope: "user-library-modify",
+        };
+
+        assert_eq!(Failure::of(&refused), Failure::SignInAgain);
+        assert!(matches!(
+            Failure::of(&refused).notice(words::served::unread),
+            Notice::SignInAgain(_)
+        ));
+    }
+
+    #[gpui::test]
+    fn a_write_spotify_did_not_grant_asks_to_sign_in_again(cx: &mut TestAppContext) {
+        let (mut driven, _, _) = spotify_driven(cx, true, true);
+
+        driven.click("server-row-list-5");
+        driven.settle();
+        driven.click("menu-entry-2");
+        driven.settle();
+        driven.cx.simulate_input("Road");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until_said(|said| said.contains("Sign in to Spotify again"));
+    }
+
+    #[gpui::test]
+    fn a_play_spotify_refuses_for_want_of_a_grant_asks_to_sign_in_again(cx: &mut TestAppContext) {
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                refusal: Some(ConnectRefusal::SignInAgain),
+                ..Setup::default()
+            },
+        );
+
+        driven.click("server-row-play-5");
+        driven.until_said(|said| said.contains("Sign in to Spotify again"));
+
+        assert!(driven.cx.debug_bounds("toast-action").is_some());
+    }
+
+    #[gpui::test]
+    fn a_play_refused_for_want_of_a_pairing_opens_the_settings_and_one_not_taken_is_told(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                refusal: Some(ConnectRefusal::NotPaired),
+                ..Setup::default()
+            },
+        );
+
+        driven.click("server-row-play-5");
+        driven.until(|root, _| root.pane == crate::Pane::Settings);
+
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                refusal: Some(ConnectRefusal::NotTaken),
+                ..Setup::default()
+            },
+        );
+
+        driven.click("server-row-play-5");
+        driven.until_said(|said| said.contains("did not take"));
+    }
+
+    #[gpui::test]
+    fn a_saved_albums_heart_is_drawn_full_and_none_is_drawn_before_it_is_known(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                known: Some(true),
+                ..Setup::default()
+            },
+        );
+
+        the_album_opened(&mut driven);
+        driven.until(|root, cx| {
+            let location = spotify_uri("album/a1");
+            root.server.read(cx).known_favourite(&location) == Some(true)
+        });
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("server-header-favourite").is_some());
+
+        let (mut unknown, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                known: None,
+                ..Setup::default()
+            },
+        );
+
+        the_album_opened(&mut unknown);
+        unknown.settle();
+
+        assert!(unknown.cx.debug_bounds("server-header-favourite").is_none());
+    }
+
+    #[test]
+    fn the_sign_in_toast_names_its_action_aloud_and_a_plain_one_does_not() {
+        let told = Notice::SignInAgain(words::served::sign_in_again().to_owned());
+        let plain = Notice::Trouble("Nothing".to_owned());
+
+        assert!(toast::said_aloud(&told, 1).contains(words::served::sign_in_again_action()));
+        assert_eq!(toast::said_aloud(&plain, 1), "Nothing");
+    }
+
+    #[gpui::test]
+    fn the_sign_in_toasts_button_opens_the_spotify_settings(cx: &mut TestAppContext) {
+        let (mut driven, _, _) = spotify_driven(cx, true, true);
+
+        driven.click("server-row-list-5");
+        driven.settle();
+        driven.click("menu-entry-2");
+        driven.settle();
+        driven.cx.simulate_input("Road");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until_said(|said| said.contains("Sign in to Spotify again"));
+        driven.until_drawn("toast-action");
+        driven.click("toast-action");
+        driven.until(|root, _| root.pane == crate::Pane::Settings);
     }
 }

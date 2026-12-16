@@ -1072,9 +1072,11 @@ pub(crate) fn named(name: impl Into<SharedString>, under: impl Into<SharedString
 
 pub(crate) fn note(text: impl Into<SharedString>) -> Stateful<Div> {
     let text = text.into();
+    let id = ElementId::from(text.clone());
 
     div()
-        .id(text.clone())
+        .id(id.clone())
+        .found_as(&id)
         .read_plainly(&text)
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::faint()))

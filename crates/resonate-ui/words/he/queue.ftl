@@ -52,3 +52,5 @@ mixed-in-suggestions = { $count ->
    *[other] { $count } שירים מוצעים שולבו בתור
 }
 no-queue-suggestions = לא נמצאו שירים מוצעים חדשים לתור הזה
+up-next-on-spotify = הבא ב-Spotify
+nothing-up-next-on-spotify = אין שום דבר בתור אחרי זה ב-Spotify.

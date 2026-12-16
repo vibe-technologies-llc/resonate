@@ -256,6 +256,12 @@ impl Rails {
         self.volume_settled = Task::ready(());
     }
 
+    pub(crate) const fn let_go_of_every_rail(&mut self) {
+        self.volume_aimed = None;
+        self.grabbed = None;
+        self.seek_pointed = None;
+    }
+
     pub(crate) const fn another_zone_shown(&mut self) {
         self.volume_aimed = None;
         self.muted_from = None;

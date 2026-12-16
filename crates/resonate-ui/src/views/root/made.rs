@@ -349,6 +349,8 @@ impl RootView {
 
         cx.observe(&creep, |_, _, cx| cx.notify()).detach();
 
+        Self::watch_spotify(&zones, cx);
+
         let view = Self {
             player,
             library,

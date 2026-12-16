@@ -1,4 +1,4 @@
-use std::{fmt, time::Duration};
+use std::{collections::BTreeSet, fmt, time::Duration};
 
 use resonate_core::SourceId;
 
@@ -102,6 +102,49 @@ pub trait SignsIn: Send + Sync {
     ) -> Result<Option<RefreshToken>>;
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Granted(BTreeSet<Box<str>>);
+
+impl Granted {
+    #[must_use]
+    pub fn of(scopes: &str) -> Self {
+        Self(scopes.split_whitespace().map(Box::from).collect())
+    }
+
+    #[must_use]
+    pub fn allows(&self, scope: &str) -> bool {
+        self.0.contains(scope)
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Bearing {
+    pub token: String,
+    pub granted: Granted,
+}
+
+impl fmt::Debug for Bearing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Bearing")
+            .field("token", &Withheld)
+            .field("granted", &self.granted)
+            .finish()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unbearing {
+    SignedOut,
+    Lapsed,
+    Unreached,
+}
+
+pub trait Bearer: Send + Sync {
+    fn bearing(&self) -> std::result::Result<Bearing, Unbearing>;
+
+    fn refused(&self, token: &str);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +169,28 @@ mod tests {
         assert!(printed.contains("ABCDE"));
         assert!(!printed.contains("hush"));
         assert!(!printed.contains("sesame"));
+    }
+
+    #[test]
+    fn granted_scopes_are_read_from_spotifys_space_separated_list() {
+        let granted = Granted::of("user-library-read  playlist-read-private");
+
+        assert!(granted.allows("user-library-read"));
+        assert!(granted.allows("playlist-read-private"));
+        assert!(!granted.allows("user-library-modify"));
+        assert!(!Granted::of("").allows("user-library-read"));
+    }
+
+    #[test]
+    fn a_bearings_token_never_reaches_its_debug() {
+        let bearing = Bearing {
+            token: "sekrit".to_owned(),
+            granted: Granted::of("user-library-read"),
+        };
+
+        let printed = format!("{bearing:?}");
+
+        assert!(!printed.contains("sekrit"));
+        assert!(printed.contains("user-library-read"));
     }
 }

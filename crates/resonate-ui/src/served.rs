@@ -106,6 +106,34 @@ pub trait Serves: Send + Sync {
         Err(not_offered(self.scheme(), ProviderOp::Favourite))
     }
 
+    fn plays_away(&self) -> bool {
+        false
+    }
+
+    fn favour_named(&self, _named: &MediaLocation, _favoured: bool) -> Result<()> {
+        Err(not_offered(self.scheme(), ProviderOp::Favourite))
+    }
+
+    fn is_favoured(&self, _named: &MediaLocation) -> Result<Option<bool>> {
+        Ok(None)
+    }
+
+    fn edits_lists(&self) -> bool {
+        false
+    }
+
+    fn make_list(&self, _name: &str) -> Result<MediaLocation> {
+        Err(not_offered(self.scheme(), ProviderOp::List))
+    }
+
+    fn add_to_list(&self, _list: &MediaLocation, _songs: &[MediaLocation]) -> Result<()> {
+        Err(not_offered(self.scheme(), ProviderOp::List))
+    }
+
+    fn remove_from_list(&self, _list: &MediaLocation, _songs: &[MediaLocation]) -> Result<()> {
+        Err(not_offered(self.scheme(), ProviderOp::List))
+    }
+
     fn cover(&self, of: &MediaLocation, known: Option<&ServedCover>, side: u32) -> Result<Vec<u8>>;
 }
 

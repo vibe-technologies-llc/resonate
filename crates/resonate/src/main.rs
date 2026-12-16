@@ -84,6 +84,8 @@ mod signing_in;
 mod sinks;
 mod sleep;
 mod spotify;
+#[cfg(feature = "online")]
+mod spotify_bearer;
 #[cfg(feature = "ui")]
 mod starting;
 mod stats;
@@ -453,16 +455,26 @@ fn run() -> Result<()> {
         Some(Sub::Spotify(args)) => {
             let settings = settings_path(&cli)?;
             reloading::delivering(&settings, Some(Reloadable::Spotify), || {
-                match (args.follow, args.move_once, args.forget) {
+                match (
+                    args.follow,
+                    args.move_once,
+                    args.forget,
+                    args.fetch_soloist,
+                    args.pair,
+                    args.play.as_deref(),
+                    args.status,
+                ) {
                     (true, ..) => {
                         spotify::follow(&open_library(&cli, &config)?, &config, Upkeep::InStep)
                     }
-
-                    (_, true, _) => {
+                    (_, true, ..) => {
                         spotify::follow(&open_library(&cli, &config)?, &config, Upkeep::Once)
                     }
-
-                    (.., true) => spotify::sign_out(&open_library(&cli, &config)?, &settings),
+                    (_, _, true, ..) => spotify::sign_out(&open_library(&cli, &config)?, &settings),
+                    (.., true, _, None, false) => spotify::fetch_soloist(&config),
+                    (.., true, None, false) => spotify::pair(&config),
+                    (.., Some(uri), false) => spotify::play(&config, uri),
+                    (.., true) => spotify::status(&config),
                     _ => spotify::sign_in(&config, &settings),
                 }
             })

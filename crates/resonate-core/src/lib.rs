@@ -40,6 +40,7 @@ mod setups;
 mod share_hosts;
 mod span;
 mod speed;
+mod spotify_quality;
 mod stamp;
 mod synced;
 pub mod text;
@@ -103,6 +104,7 @@ pub use crate::{
     share_hosts::ShareHosts,
     span::Span,
     speed::{PlaybackSpeed, Speed, SpeedPitch},
+    spotify_quality::SpotifyQuality,
     stamp::{QueueStamp, RowStamp},
     synced::SyncedSongs,
     text::{LegacyEncoding, TextEncoding},

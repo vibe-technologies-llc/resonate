@@ -345,6 +345,9 @@ tableau vide indique que l’appareil a été testé sans en lire aucun. Les val
 ignorées. Supprimez une entrée pour effacer les résultats du test. Par défaut : table vide.
 .SH SERVICES EN LIGNE
 .TP
+.B backends
+Table associant le schéma d’un service (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) aux rôles activés pour lui, un tableau de \fBstream\fR (ses morceaux sont lus sur place) et \fBdownload\fR (une envie ou une conservation en récupère les morceaux). Un service absent de la table garde tous les rôles qu’il offre ; un rôle qu’il n’offre pas est ignoré ; un tableau vide ne liste le service pour aucun rôle, son compte restant en place. Un mot inconnu est refusé. Par défaut : table vide.
+.TP
 .B online
 Booléen. False arrête toutes les requêtes réseau. Par défaut: true.
 .TP
@@ -512,6 +515,30 @@ set, aucun compte Spotify n’est offert ou demandé. Par défaut : none.
 .B spotify-refresh-token
 Chaîne, secret. Ecrit par resonate\-spotify, et réécrit lorsque Spotify la tourne. Par défaut:
 none.
+.TP
+.B spotify-soloist
+Booléen. Jouer les morceaux Spotify par Soloist, le récepteur de Spotify, qui joue directement vers
+la sortie sans passer par l’égaliseur ni le traitement du signal. Demande spotify-soloist-key. Par
+défaut : false.
+.TP
+.B spotify-soloist-key
+Chaîne, secret. Une clé Soloist créée sur developer.spotify.com/dashboard/soloist par un compte
+Premium. Soloist la reçoit sur sa ligne de commande et nulle part ailleurs. Par défaut : aucune.
+.TP
+.B spotify-soloist-path
+Chaîne. L’emplacement du programme Soloist. Par défaut : aucun, la copie récupérée dans le dossier
+de données par resonate spotify \-\-fetch\-soloist.
+.TP
+.B spotify-quality
+Chaîne. La qualité que Soloist demande à Spotify : spotifys (le choix de Spotify), normal, high,
+very-high ou lossless. Par défaut : spotifys.
+.TP
+.B spotify-normalise
+Booléen. Égaliser le volume des morceaux Spotify. Par défaut : true.
+.TP
+.B spotify-device
+Chaîne. Le nom que Soloist affiche dans la liste des appareils de Spotify. Par défaut : aucun,
+Resonate et six chiffres hexadécimaux gardés pour cette installation.
 .TP
 .B hifi-api
 Chaîne. L’adresse d’un serveur compatible TIDAL de l’auditeur. Par défaut : none.

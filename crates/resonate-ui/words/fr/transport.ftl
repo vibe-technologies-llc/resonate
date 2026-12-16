@@ -55,6 +55,7 @@ download-playing-hint = Télécharger ce morceau suggéré dans votre bibliothè
 downloaded-playing-hint = Ajouté aux téléchargements
 download-to-library = Télécharger dans la bibliothèque
 suggested-from = Suggestion · { $service }
+advertisement = Publicité
 speed-normal = Vitesse de lecture : normale
 speed-at = Vitesse de lecture : { $speed }
 speed-held = La vitesse de lecture reste normale ici

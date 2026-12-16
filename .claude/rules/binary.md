@@ -122,6 +122,22 @@ paths:
   `SpotifySignInLapsed`. `--forget` clears the token and `Library::let_go_of_the_profile`: each
   playlist kept from the account keeps its rows and forgets its link, or the next refresh of a public
   one would mirror what the public page holds (`online.md`'s *A Spotify account*).
+- **`spotify --fetch-soloist`, `--pair`, `--play URI` and `--status` fetch and run Soloist**
+  (`spotify.rs`; one of the flags at a time, `--play` beside none: `the_spotify_flags_parse_and_conflict_as_the_grammar_says`).
+  Each is `OnlineOff` first. `--fetch-soloist` is a download: `Target::here` (`NoSoloistHere`), the
+  `download-on-metered` gate (`Error::Metered`), then `resonate_spotify::soloist::fetched_by_default`
+  from `SOLOIST_CDN` alone into `SoloistFolders::bin` (`the_soloist_is_fetched_from_spotifys_cdn_alone`),
+  printing the build and the day it lapses. `ready_launch` is what the other three share:
+  `NoSoloistKey`, `SoloistMissing` and `SoloistExpired` before anything runs
+  (`a_fetch_or_pairing_with_online_off_or_no_key_is_refused_before_anything_is_asked`). `--pair`
+  starts Soloist, names the device in the sentence and waits for `Running::Ready`, the first interrupt
+  or `A_PAIRING_LAPSES_AFTER` (`SoloistNotPaired`); `--play` needs a signed-in account
+  (`NotSignedInToSpotify`), a link `SpotifyUri` reads (`NotASpotifyUri`), plays it through `Connect` and
+  prints each song as it changes until interrupted; `--status` is passive and starts nothing: it prints
+  the build, the device, whether the pidfile names a living Soloist (`resonate_spotify::soloist::running_in`,
+  `a_status_run_leaves_a_running_soloist_alone`) and whether the grant allows playback. `--pair` and
+  `--play` stop the Soloist they started, and starting one sweeps another process's, so a window
+  running at the time loses its Soloist and starts it again.
 - **`jellyfin [--forget]` signs in to the `jellyfin` server with Quick Connect** (`jellyfin.rs`):
   `OnlineOff`, `NoJellyfinServer` and `QuickConnectOff` (Emby, or Quick Connect off) before a code is
   asked; the code is printed with where to approve it, the first interrupt cancels
@@ -650,6 +666,12 @@ subject.
   one takes the key out of the file) and applied at once through `Renderers::vouch`, off the window's
   thread (`upnp.md`).
   A flag would name a device for one run only.
+- `backends` (empty unless set): a table of a service's scheme (`subsonic`, `jellyfin`, `tidal`,
+  `resonate`, `hifi-api`, `monochrome`, `ytmusic`) to an array of the roles turned on for it,
+  `stream` and `download` (`Roles::read`, `Backends`). A scheme missing from the table keeps every
+  role it offers, a role it does not offer is ignored with a warning, and a word that is neither
+  role refuses the key (`Config::roles_of`; `Editing::store_roles` through `store_in_table`,
+  written by the pane's `Setting::Roles`; `providers.md`).
 - `formats-learnt-for` (empty unless set): a table of a renderer's or receiver's node name
   (`upnp:` and the UDN, `cast:` and its id) to an array of the trials it played (`Trial::spelling`:
   `flac-192000`, `flac-176400`, `flac-384000`, `flac-352800`, `channels-6`, `channels-8`,
@@ -747,6 +769,28 @@ subject.
   Spotify rotates it (`online::KeptInTheSettings`, one for the process, which reads both keys again
   where the file's mtime moved, so a sign-in elsewhere is heard at the next read), cleared by
   `--forget`; `Config`'s `Debug` withholds it.
+- `spotify-soloist` (off), `spotify-soloist-key`, `spotify-soloist-path` (empty: the copy
+  fetched into `SoloistFolders::bin`), `spotify-quality` (`spotifys`, `normal`, `high`, `very-high` or
+  `lossless`, `SpotifyQuality`; another spelling is a `ConfigValue` refusal), `spotify-normalise` (on)
+  and `spotify-device` (empty: `Resonate (<hex>)` kept in the data folder): read by
+  `each_spotify_setting_is_read_from_the_file_and_a_quality_it_does_not_name_is_refused`, held by
+  `Config` and `resonate_ui::Online`, and `Config`'s `Debug` withholds the key. `Reachable::Spotify`
+  is reached where `spotify-client-id` and `spotify-refresh-token` are set and `online` is on, a stream
+  backend alone; `providers::Made` builds the `Spotify` with the bearer and the lookups' `Gate`
+  (`Spotify::gated`: a metered connection holds its Web API reads as `Error::Metered`), and a `Connect`
+  over one `Soloist` only where `spotify-soloist` is on, a key is given and the program is a file
+  (`a_spotify_account_is_served_in_place_and_plays_away_only_where_soloist_is_set_up`); a
+  headless command browses with no Soloist (`Accounts::browsing`), the window plays
+  (`in_place_named_for_the_window`), turning Soloist off or the account away stops it
+  (`Made::let_go_of_spotify`), and `stop_the_tools` ends it for good with every other tool. The `spotify`
+  scheme is in neither `PLAYED_IN_PLACE` nor the bus's list: its songs never reach the engine
+  (`a_spotify_song_never_reaches_the_engine_or_the_bus_whatever_is_registered`).
+  The settings pane draws the six keys under the Spotify account's `Group::Spotify`
+  (`spotify_playing`: the Soloist switch, key, own copy, device name, *Fetch Soloist*, the quality and
+  *Even out loudness*; `ui.md`), and the `backends` table as `Group::Backends`, a *Stream* and a
+  *Download* switch for each reachable service (`backends_group`, `Setting::Roles`); each group's
+  *reset* puts its keys back (`forget_the_spotify_account` signs out, clears the client ID and
+  `forget_soloist` clears the Soloist keys; `put_the_backends_back` clears the table).
 - `lastfm-key`, `lastfm-secret`: an API account the listener registered (empty by default);
   `lastfm-session`: written by `resonate lastfm` or the Accounts category's *Last.fm* group,
   cleared by `--forget` or *Sign out of Last.fm*. All three are needed before anything is

@@ -12,8 +12,8 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode,
     SetupName, Setups, Shown, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls,
-    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim,
-    Valued, Volume,
+    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SpotifyQuality, Switch, SyncedSongs, TextSize,
+    Theme, Trim, Valued, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, Plays, Quality,
@@ -22,6 +22,7 @@ use resonate_engine::{
 use resonate_eq::{Binding, ProfileName};
 use resonate_library::{Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions};
 use resonate_listen::Listening;
+use resonate_providers::{Backends, Roles};
 use resonate_upnp::{Located, ServerName};
 use resonate_words::{Language, LanguageChoice, RegionChoice};
 use toml_edit::{DocumentMut, Item};
@@ -475,7 +476,16 @@ impl Config {
             Valued::SpotifyRefreshToken => {
                 config.spotify_refresh_token = given(at.string(value)?);
             }
-
+            Valued::SpotifySoloistKey => {
+                config.spotify_soloist_key = given(at.string(value)?);
+            }
+            Valued::SpotifySoloistPath => {
+                config.spotify_soloist_path = given(at.string(value)?);
+            }
+            Valued::SpotifyQuality => {
+                config.spotify_quality = Some(at.one_of(value, SpotifyQuality::parse)?);
+            }
+            Valued::SpotifyDevice => config.spotify_device = given(at.string(value)?),
             Valued::HifiApi => config.hifi_api = given(at.string(value)?),
             Valued::HifiSecret => config.hifi_secret = given(at.string(value)?),
             Valued::Monochrome => config.monochrome = given(at.string(value)?),
@@ -486,6 +496,7 @@ impl Config {
 
             Valued::YtDlp => config.yt_dlp = given(at.string(value)?),
             Valued::FlacAbove96kFor => config.flac_above_96k_for = node_names(at, value)?,
+            Valued::Backends => config.backends = backends(at, value)?,
             Valued::FormatsLearntFor => config.formats_learnt_for = learnt(at, value)?,
             Valued::RenderersAt => config.renderers_at = renderer_addresses(at, value)?,
             Valued::CastAt => config.cast_at = cast_addresses(at, value)?,
@@ -957,6 +968,25 @@ fn measurers(at: At<'_>, value: &Item) -> Result<BTreeMap<NodeName, String>> {
         by_sink.insert(NodeName::new(named), measurer);
     }
     Ok(by_sink)
+}
+
+fn backends(at: At<'_>, value: &Item) -> Result<Backends> {
+    let mut backends = Backends::default();
+
+    for (scheme, chosen) in at.table(value)?.iter() {
+        let words = chosen
+            .as_array()
+            .ok_or_else(|| at.mistyped(ValueKind::Array))?
+            .iter()
+            .map(|word| word.as_str().ok_or_else(|| at.mistyped(ValueKind::Text)))
+            .collect::<Result<Vec<_>>>()?;
+
+        backends.choose(
+            scheme.trim(),
+            Roles::read(&words).ok_or_else(|| at.rejected())?,
+        );
+    }
+    Ok(backends)
 }
 
 fn given(text: &str) -> Option<String> {

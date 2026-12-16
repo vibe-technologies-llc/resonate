@@ -1,0 +1,12 @@
+top-songs-short = Your top songs this month
+top-songs-short-subtitle = What you played most over the last four weeks
+top-songs-medium = Your top songs this half-year
+top-songs-medium-subtitle = What you played most over the last six months
+top-songs-long = Your top songs of all time
+top-songs-long-subtitle = What you have played most since you began
+recently-played = Recently played
+recently-played-subtitle = The last songs you heard, newest first
+new-from-followed = New from artists you follow
+new-from-followed-subtitle = Releases of the last eight weeks
+discover-albums = Albums from your top artists you have not saved
+discover-albums-subtitle = One recent album each, not yet in your library

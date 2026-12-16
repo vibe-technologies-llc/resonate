@@ -661,13 +661,20 @@ mod tests {
 
     #[cfg(feature = "online")]
     #[test]
-    fn the_bus_is_offered_no_scheme_nothing_can_be_played_from() {
+    fn the_bus_is_offered_every_scheme_played_in_place_and_none_besides() {
         let scheme = |name: &str| SourceId::new(name).expect("a scheme");
 
-        let offered =
-            offered_on_the_bus(vec![SourceId::local(), scheme("tidal"), scheme("ytmusic")]);
+        let offered = offered_on_the_bus(vec![
+            SourceId::local(),
+            scheme("tidal"),
+            scheme("ytmusic"),
+            scheme("elsewhere"),
+        ]);
 
-        assert_eq!(offered, [SourceId::local(), scheme("tidal")]);
+        assert_eq!(
+            offered,
+            [SourceId::local(), scheme("tidal"), scheme("ytmusic")]
+        );
     }
 
     fn entry_mime_types() -> Vec<&'static str> {

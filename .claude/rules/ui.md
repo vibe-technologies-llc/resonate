@@ -69,6 +69,25 @@ the root's list:
   the service through (handing the caret back to the window's own focus, which it holds a clone of),
   and the rows' scroll, which `RootView::scroll_of` hands out for `Pane::Server`. `ServerModel`
   stays the root's, since the sidebar asks it whether the Services row stands.
+- **A service that `plays_away` is played through `Connecting`, never the engine's queue.** A song
+  row's *Play* is `Connecting::play(<the album or mix page it is on>, Some(song))`, or `play(song, None)` on
+  the first page and in a search; *Play next* and *Add to queue* are `enqueue` (`play_a_song_away`,
+  `enqueue_away`, `ask_connect`, off the UI thread), and a header's *Play* is `play(location, None)`
+  (`play_away_button`). Where `Connecting` is absent or `soloist_is_ready` is false, the row and the
+  header draw *Set up Soloist to play* and a press opens the Online settings
+  (`open_the_spotify_settings`). Hearts on album and artist headers call `Serves::favour_named`
+  (`header_star`, `favour_a_served_header`) with the song heart's optimistic toggle undone on failure
+  (`keep_a_favourite`). A service that `edits_lists` gives a song row *Add to playlist* (`playlists_menu`:
+  `ServerModel::own_lists`, the first page's `playlist:` mixes, then *New playlist…*, whose name field is
+  `ServicesPane::list_name`, `make_list` then `add_to_list` off the UI thread) and a row of an own
+  playlist *Remove from playlist* (`take_a_song_out_of`). `Failure::SignInAgain` is a `NotGranted`
+  refusal: `Failure::notice` makes it `Notice::SignInAgain`, a toast that says *Sign in to Spotify again
+  to let Resonate change your library* and carries a labelled `toast-action` button (in the pane ring, so
+  it is focusable; `said_aloud` adds its words to what a reader hears) that opens the Online settings.
+  `Connecting::{press, play, enqueue}` answer `ConnectAnswer`: `ConnectRefusal::SignInAgain` (that toast),
+  `NotPaired` (the Online settings opened) or `NotTaken` (*Spotify did not take that*). A header heart
+  is drawn only once `PlaysInPlace::is_favoured` has answered `Some` (`ask_if_favoured`,
+  `known_favourite`); an artist page's header *Play* plays the artist.
 - `QueuePane` (`views/queue.rs`): the rows' scroll (`QueuePane::rows`, which `RootView::scroll_of`,
   `rows_a_page`, `show_row` and `lift_the_playing_row` hand out for the queue) and the height it is
   measured at, the order and reading chosen (`QueuePane::order`, which `queue_sorted` and the Sort
@@ -608,6 +627,29 @@ so `editing` sees it.
   rows. `resonate spotify` reaches a running window (`Followed::Spotify`, `Reloadable::Spotify`)
   (`a_spotify_account_is_signed_in_to_followed_and_let_go_from_its_group_and_offered_only_with_a_client`,
   `a_spotify_sign_in_made_at_the_terminal_reaches_the_window`).
+- **The Spotify group's *Playing* rows set up Soloist and read it through `Connecting`.** The seam
+  (`connecting.rs`, installed as `ResonateApp::connecting` beside `syncing`; the binary's is
+  `spotify/connecting.rs` over `Connect` and `Soloist`, the window naming no Spotify crate) answers
+  `ConnectShown`: `SoloistShown` (`Unoffered` where `Target::here()` refuses, `Missing`, `Fetching`,
+  `Stopped`, `Pairing { device }`, `Ready { build, expires }` (both optional while the build is read), `Expired { expired }`, `Failed`), the song as
+  `ConnectSong` (an ad has `advert` and no location), the mirror's position already advanced
+  (`Position::now`), `seekable` and `skippable`. `spotify_playing` draws a switch (*Play through
+  Soloist*), the key, own-copy path and device name as `SoloistField`s (the key masked, the note saying
+  Soloist is given it on its command line), *Fetch Soloist* or *Fetch again* (`fetch` runs on a
+  background task, always from Spotify's CDN, refused offline or on a metered connection that may not
+  download), the standing with the build's date as the region writes it (`day_month_and_year`), the
+  quality choice (`SpotifyQuality`) and *Even out loudness*. Every change stores its key and calls
+  `the_sources_moved`, the one rebuild path, which relaunches the same Soloist once with the new
+  launch (`a_changed_quality_relaunches_the_same_soloist_once_with_the_new_launch`); `start` is
+  asked only after a fresh fetch. The build is read off the window's thread and cached by the
+  program's file stamp (`fetching_again_shows_the_new_build_and_its_new_lapse`), `Expired` carrying
+  the date it lapsed when known. `Unoffered` draws only its note. The six keys sit in `Group::Spotify`, so a search
+  for *lossless* or *soloist* finds it
+  (`choosing_lossless_writes_the_setting_and_relaunches_soloist`,
+  `an_expired_soloist_offers_to_fetch_again_and_says_when_it_lapsed`,
+  `the_soloist_key_is_never_drawn_in_the_clear`,
+  `a_computer_spotify_offers_no_soloist_for_sees_only_the_note`,
+  `the_spotify_playing_settings_are_found_by_search`).
 - **Last.fm is signed in to on its own page; no password is typed in the window.**
   `views/settings/lastfm.rs` holds two `Field`s (`LastfmAccount`): API key and secret, kept as
   `lastfm-key`/`lastfm-secret`. *Sign in to Last.fm* asks `Scrobblers::lastfm_approval` on the
@@ -1088,6 +1130,22 @@ so `editing` sees it.
   memory, seek grab, queue selection (`reach`, `landed_by_a_jump`), queue names and take-out offer, which belong to one queue). Adding and removing
   run on the background executor (a player opens its own PipeWire client). Renaming swaps the control
   for a `Field` (`ZoneSwitcher`'s `name`, in `text_fields`): `enter` names it, escape or a press outside leaves it.
+- **Spotify is a zone-like entry in the switcher, never a zone.** While `Connecting::shown` says
+  `SoloistShown::Pairing`, `Ready` or `Expired` (`spotifying::offers`) the `Switcher` (held by `ZoneSwitcher`, which notifies on a change) lists *Spotify*
+  after the zones (`offering_spotify`, `choose_spotify`, `spotify_chosen`; choosing a zone, adding
+  one or Soloist stopping leaves it, and `can_remove` and `elsewhere` stand down while it is shown).
+  `RootView::watch_spotify` reads `Connecting::shown` off the UI thread every `READ_EVERY` (1 s) into
+  `Spotifying` and redraws four times a read while it plays; `Spotifying::position_at` plays the
+  position on between reads as the remote card does, to the length at most. A chosen Spotify draws
+  `spotify_transport` in place of `transport`: title, artist and album, the cover through the served
+  cover loader only where `cover_name` finds an `https://i.scdn.co/image/<name>` (any other host or
+  form is never fetched), previous and next greyed unless `skippable`, play/pause, a seek rail only
+  where `seekable` (otherwise a plain track), shuffle, repeat cycling off, context, track, and the
+  volume rail. An advert draws *Advertisement*, no artist and no seek. A press is
+  `press_spotify`; `send` hands a play, pause, next, previous, shuffle or repeat command to it while
+  Spotify is shown (`sent_to_spotify`, `verdict_on`: a command that would not change what Spotify does, and every seek, jump or volume command, is swallowed), and seeking and volume do the same, so keys and the palette
+  drive it too and no transport command reaches the hidden zone; a refusal is told as the Services pane tells it (`connect_answered`). `queue_pane`
+  shows `ConnectShown::upcoming` read-only under *Up next on Spotify* (`spotify_queue`).
   `RootView::send` goes through `Zones::send`, and a refusal is a toast naming the zone in the way
   (`zones::refusal`). **A command lands on the zone it was asked on, not the one shown when an await
   ends**: `send` addresses `zone_acted_on`, the zone shown unless `act_on_the_zone` aims it
@@ -2174,12 +2232,19 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `look_for_lyrics` runs on `RootView`'s observer of `PlayerModel`, so a track change searches whatever
   pane is in front. `RootView::wanted_lyrics` builds a `Wanted` from the queue row and `StreamDigest`
   tags, filling title, artist, album, length off the scanned row until the digest lands. A redraw
-  compares `lyrics::Asked` (`Copy`); `LyricsModel::asks_again` gates building `Wanted`. `follow` resets
+  compares `lyrics::Asked` (`Track` for a queued song, `Away` for one with no `TrackId`); `LyricsModel::asks_again` gates building `Wanted`. `follow` resets
   the pane only where the *track* moved; `worth_looking_again` asks on a track change, else only where
   `Wanted` differs from the last searched. The look runs on the background executor; lines become
   `SharedString`s once, when it lands. `attribution` ends the heading: a `SYNCED`/`UNSYNCED`/
   `WORD-SYNCED` badge, the provider's name as a `kit::figure`, and one figure for the most particular
   credit (`[by:]`, else `[au:]`, else the editor) whose hint carries the rest.
+  **While the switcher shows Spotify the pane follows Spotify's song**: `RootView::spotify_wanted_lyrics`
+  builds the `Wanted` through `wanted_from_spotify` (title, artist, album and length, `None` for an
+  advert or a song with no title or no location), asked as `Asked::away`; the lit line reads
+  `Spotifying::position_at`, the played-on position of the one poll, and the heading is
+  `playing_on_spotify`. A song of none shows the pane's *nothing playing*, an advert its *no lyrics*
+  state. Choosing a zone again asks `Asked::of` the zone, which `is_the_same_song_as` nothing away, so
+  the pane returns to the zone's song.
 - **Sing along is switched beside the lit lines.** The heading's actions open on *Sing along*, a
   `Role::Switch` with a `kit::switch` (`sing_along_switch`), drawn whenever a song plays: it reads
   `PlayerState::sing_along`, so it is the zone shown's. A press goes to `RootView::set_sing_along`,

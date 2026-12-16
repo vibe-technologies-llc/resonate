@@ -83,6 +83,7 @@ pub enum Command {
     Order(Vec<usize>),
     Play,
     Pause,
+    Release,
     TogglePlayPause,
     Stop,
     Seek(Frames),
@@ -142,6 +143,7 @@ pub enum CommandKind {
     Order,
     Play,
     Pause,
+    Release,
     TogglePlayPause,
     Stop,
     Seek,
@@ -201,6 +203,7 @@ impl CommandKind {
             Self::Order => "the reordering",
             Self::Play => "play",
             Self::Pause => "pause",
+            Self::Release => "releasing the device",
             Self::TogglePlayPause => "play/pause",
             Self::Stop => "stop",
             Self::Seek | Self::SeekBy => "the seek",
@@ -261,6 +264,7 @@ impl CommandKind {
             | Self::Order
             | Self::Play
             | Self::Pause
+            | Self::Release
             | Self::TogglePlayPause
             | Self::Stop
             | Self::Seek
@@ -328,6 +332,7 @@ impl Command {
             Self::Order(_) => CommandKind::Order,
             Self::Play => CommandKind::Play,
             Self::Pause => CommandKind::Pause,
+            Self::Release => CommandKind::Release,
             Self::TogglePlayPause => CommandKind::TogglePlayPause,
             Self::Stop => CommandKind::Stop,
             Self::Seek(_) | Self::SeekToMoment(_) => CommandKind::Seek,

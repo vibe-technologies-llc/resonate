@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use resonate_core::SourceId;
 use resonate_fetch::is_a_document;
 use resonate_providers::{
@@ -6,7 +8,7 @@ use resonate_providers::{
 };
 use ureq::http::Uri;
 
-use crate::{YtMusic, playlists::LIKED_SONGS_ID, search::Row, words};
+use crate::{VideoId, YtMusic, playlists::LIKED_SONGS_ID, search::Row, streamed, words};
 
 const THE_TITLE: &str = "YouTube Music";
 const PICTURES_ARE_ON: [&str; 3] = [
@@ -136,12 +138,18 @@ impl PlaysInPlace for YtMusic {
         })
     }
 
-    fn streamed(&self, _song: &Id) -> Result<Streamed> {
-        Err(not_offered(&self.source, ProviderOp::Stream))
-    }
+    fn streamed(&self, song: &Id) -> Result<Streamed> {
+        let video =
+            VideoId::read(song.as_str()).ok_or_else(|| self.tool.unreadable(ProviderOp::Stream))?;
+        let located = self.tool.located(&video)?;
 
-    fn plays_songs(&self) -> bool {
-        false
+        streamed::opened(
+            Arc::clone(&self.tool),
+            self.media.clone(),
+            self.trusted,
+            video,
+            located,
+        )
     }
 
     fn keeps_songs(&self) -> bool {

@@ -9,8 +9,8 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
     ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls,
-    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, Switches, SyncedSongs, TextSize, Theme,
-    Trim, Volume,
+    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SpotifyQuality, Switch, Switches, SyncedSongs,
+    TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};
@@ -23,6 +23,7 @@ use resonate_library::{
     Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions, MusicFilters,
 };
 use resonate_listen::Listening;
+use resonate_providers::Backends;
 use resonate_upnp::{Located, ServerName, Udn, Vouched};
 use resonate_words::{Language, LanguageChoice, RegionChoice};
 
@@ -33,12 +34,12 @@ mod writing;
 
 #[cfg(feature = "ui")]
 pub use places::analyses_dir;
-#[cfg(feature = "online")]
-pub use places::data_dir;
 #[cfg(all(feature = "ui", unix, not(target_os = "macos")))]
 pub use places::icon_theme_dir;
 #[cfg(feature = "sync")]
 pub use places::private_store;
+#[cfg(feature = "online")]
+pub use places::{SoloistFolders, data_dir, soloist_folders};
 pub use places::{config_path, equaliser_dir, library_path, private_data_dir, vault_dir};
 #[cfg(feature = "online")]
 pub use reading::a_path;
@@ -114,6 +115,7 @@ pub struct Config {
     pub output_setups: BTreeMap<NodeName, resonate_core::Setups<SetupSaid>>,
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
+    pub backends: Backends,
     pub renderers_at: BTreeSet<Located>,
     pub cast_at: BTreeSet<Given>,
     pub offer_name: Option<ServerName>,
@@ -161,6 +163,10 @@ pub struct Config {
     pub tidal_refresh_token: Option<String>,
     pub spotify_client_id: Option<String>,
     pub spotify_refresh_token: Option<String>,
+    pub spotify_soloist_key: Option<String>,
+    pub spotify_soloist_path: Option<String>,
+    pub spotify_quality: Option<SpotifyQuality>,
+    pub spotify_device: Option<String>,
     pub hifi_api: Option<String>,
     pub hifi_secret: Option<String>,
     pub monochrome: Option<String>,
@@ -264,6 +270,7 @@ impl fmt::Debug for Config {
             output_setups,
             flac_above_96k_for,
             formats_learnt_for,
+            backends,
             renderers_at,
             cast_at,
             offer_name,
@@ -311,6 +318,10 @@ impl fmt::Debug for Config {
             tidal_refresh_token,
             spotify_client_id,
             spotify_refresh_token,
+            spotify_soloist_key,
+            spotify_soloist_path,
+            spotify_quality,
+            spotify_device,
             hifi_api,
             hifi_secret,
             monochrome,
@@ -396,6 +407,7 @@ impl fmt::Debug for Config {
             .field("output_setups", output_setups)
             .field("flac_above_96k_for", flac_above_96k_for)
             .field("formats_learnt_for", formats_learnt_for)
+            .field("backends", backends)
             .field("renderers_at", renderers_at)
             .field("cast_at", cast_at)
             .field("offer_name", offer_name)
@@ -452,6 +464,13 @@ impl fmt::Debug for Config {
                 "spotify_refresh_token",
                 &withheld(spotify_refresh_token.as_ref()),
             )
+            .field(
+                "spotify_soloist_key",
+                &withheld(spotify_soloist_key.as_ref()),
+            )
+            .field("spotify_soloist_path", spotify_soloist_path)
+            .field("spotify_quality", spotify_quality)
+            .field("spotify_device", spotify_device)
             .field("hifi_api", hifi_api)
             .field("hifi_secret", &withheld(hifi_secret.as_ref()))
             .field("monochrome", monochrome)
@@ -639,6 +658,11 @@ impl Config {
 
     pub const fn formats_learnt_for(&self) -> &Learnt {
         &self.formats_learnt_for
+    }
+
+    #[cfg(test)]
+    pub fn roles_of(&self, reachable: &resonate_library::Reachable) -> resonate_providers::Roles {
+        self.backends.of(reachable.scheme(), reachable.offers())
     }
 
     pub const fn renderers_at(&self) -> &BTreeSet<Located> {

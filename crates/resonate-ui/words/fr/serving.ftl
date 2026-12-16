@@ -19,3 +19,10 @@ unreadable-on-the-network-advice = Ses dossiers ont peut-être changé depuis qu
 unwelcome-after = le serveur a refusé le compte
 unreached-after = le serveur est injoignable
 unreadable-after = la réponse du serveur est illisible
+
+sign-in-again = Spotify demande de vous reconnecter
+sign-in-again-advice = Reconnectez-vous à Spotify dans Paramètres, sous Online.
+sign-in-again-after = Spotify demande de vous reconnecter
+metered = La connexion est limitée
+metered-advice = Les recherches sont retenues sur une connexion limitée. Autorisez-les dans Paramètres, sous Online, ou réessayez sur une autre connexion.
+metered-after = la connexion est limitée

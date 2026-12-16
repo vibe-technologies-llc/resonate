@@ -77,3 +77,19 @@ added-to-the-queue = { $count ->
     [two] שני שירים נוספו לתור
    *[other] { $count } שירים נוספו לתור
 }
+sign-in-again = יש להתחבר ל-Spotify שוב כדי ש-Resonate יוכל לשנות את הספרייה שלך
+sign-in-again-action = פתיחת הגדרות Spotify
+set-up-soloist-to-play = הגדרת Soloist לניגון
+set-up-soloist-hint = פתיחת הגדרות Spotify כדי להגדיר את Soloist
+play-away-hint = ניגון ב-Spotify
+play-next-away-hint = ניגון הבא ב-Spotify
+queue-away-hint = הוספה לסוף התור של Spotify
+could-not-play-away = Spotify לא קיבל את זה
+add-to-playlist-hint = הוספת השיר לאחת מרשימות ההשמעה שלך ב-Spotify
+new-playlist = רשימת השמעה חדשה…
+new-playlist-placeholder = יש לתת שם לרשימת ההשמעה החדשה ואז ללחוץ Enter
+remove-from-playlist-hint = הוצאת השיר מרשימת ההשמעה
+added-to-playlist = נוסף אל { $name }
+removed-from-playlist = הוצא מרשימת ההשמעה
+could-not-edit-playlist = לא ניתן היה לשנות את רשימת ההשמעה — { $failure }
+sign-in-again-action-hint = פתיחת הגדרות Spotify כדי להתחבר שוב

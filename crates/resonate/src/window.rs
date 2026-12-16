@@ -33,6 +33,22 @@ use crate::{
 };
 
 #[cfg(feature = "online")]
+fn connecting_for_the_window(
+    settings: Option<std::path::PathBuf>,
+    zones: &Arc<Zones>,
+) -> Option<Arc<dyn resonate_ui::Connecting>> {
+    Some(crate::spotify::connecting(settings, zones))
+}
+
+#[cfg(not(feature = "online"))]
+fn connecting_for_the_window(
+    _settings: Option<std::path::PathBuf>,
+    _zones: &Arc<Zones>,
+) -> Option<Arc<dyn resonate_ui::Connecting>> {
+    None
+}
+
+#[cfg(feature = "online")]
 fn mirroring(config: &Config) -> Option<Arc<dyn resonate_ui::Mirroring>> {
     Some(crate::musicbrainz::Mirroring::of(config))
 }
@@ -259,6 +275,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             signs_in: providers::signs_in(),
             spotify: online::signs_in_to_spotify(&config),
             checks_youtube_music: providers::checks_youtube_music(settings_path(&cli).ok()),
+            reaches_services: providers::reaches_services(),
             signs_in_to_youtube_music: providers::signs_in_to_youtube_music(),
             signs_in_to_jellyfin: providers::signs_in_to_jellyfin(),
             corrections: Arc::new(online::corrections(&config, Some(Arc::clone(&library)))),
@@ -301,6 +318,12 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                 tidal_refresh_token: config.tidal_refresh_token.clone().unwrap_or_default(),
                 spotify_client_id: config.spotify_client_id.clone().unwrap_or_default(),
                 spotify_refresh_token: config.spotify_refresh_token.clone().unwrap_or_default(),
+                spotify_soloist: config.is_on(Switch::SpotifySoloist),
+                spotify_soloist_key: config.spotify_soloist_key.clone().unwrap_or_default(),
+                spotify_soloist_path: config.spotify_soloist_path.clone().unwrap_or_default(),
+                spotify_quality: config.spotify_quality.unwrap_or_default(),
+                spotify_normalise: config.is_on(Switch::SpotifyNormalise),
+                spotify_device: config.spotify_device.clone().unwrap_or_default(),
                 hifi_api: config.hifi_api.clone().unwrap_or_default(),
                 hifi_secret: config.hifi_secret.clone().unwrap_or_default(),
                 monochrome: config.monochrome.clone().unwrap_or_default(),
@@ -309,6 +332,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                 youtube_music_cookies: config.youtube_music_cookies.clone().unwrap_or_default(),
                 yt_dlp: config.yt_dlp.clone().unwrap_or_default(),
                 youtube_music_keep_order: config.is_on(Switch::YoutubeMusicKeepOrder),
+                backends: config.backends.clone(),
             },
             serving: served.serving(),
             sourcing: {
@@ -375,6 +399,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                 takes_deletions: config.is_on(Switch::SyncDeletionsFromOthers),
             },
             syncing: syncing_for_the_window,
+            connecting: connecting_for_the_window(settings_path(&cli).ok(), &zones),
             together: together_for_the_window,
             reads_as_a_code: sync::code_reader(),
             launcher: Arc::new(crate::launcher::Icons::start()),

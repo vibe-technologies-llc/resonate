@@ -7,6 +7,10 @@ use crate::{Setting, SettingChange};
 
 impl RootView {
     pub(crate) fn volume_by(&mut self, delta: f32, cx: &mut Context<Self>) {
+        if self.spotify_shown(cx) {
+            self.spotify_volume(self.spotify_volume_now(cx) + delta, cx);
+            return;
+        }
         let current = self
             .muted_at(cx)
             .map_or_else(|| self.volume_now(cx), |muted_from| muted_from.get());
@@ -76,6 +80,10 @@ impl RootView {
     }
 
     pub(crate) fn set_volume(&mut self, position: f32, cx: &mut Context<Self>) {
+        if self.spotify_shown(cx) {
+            self.spotify_volume(position, cx);
+            return;
+        }
         let Ok(volume) = Volume::new(position.clamp(0.0, 1.0)) else {
             return;
         };

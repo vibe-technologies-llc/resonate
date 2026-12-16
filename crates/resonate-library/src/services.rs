@@ -1,5 +1,8 @@
 use std::fmt;
 
+use resonate_core::SpotifyQuality;
+use resonate_providers::Roles;
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum ServiceAccount {
     Subsonic {
@@ -31,6 +34,11 @@ pub enum ServiceAccount {
         cookies: String,
         program: String,
     },
+    Spotify {
+        client_id: String,
+        refresh_token: String,
+        soloist: Option<SoloistSetup>,
+    },
 }
 
 impl fmt::Debug for ServiceAccount {
@@ -42,6 +50,7 @@ impl fmt::Debug for ServiceAccount {
             Self::HifiApi { .. } => "ServiceAccount::HifiApi",
             Self::Monochrome { .. } => "ServiceAccount::Monochrome",
             Self::YoutubeMusic { .. } => "ServiceAccount::YoutubeMusic",
+            Self::Spotify { .. } => "ServiceAccount::Spotify",
         })
     }
 }
@@ -115,6 +124,21 @@ pub struct YoutubeMusicLogin {
     pub program: Option<String>,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub struct SoloistSetup {
+    pub key: String,
+    pub program: Option<String>,
+    pub device: Option<String>,
+    pub quality: SpotifyQuality,
+    pub normalise: bool,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct SpotifyLogin {
+    pub client_id: String,
+    pub soloist: Option<SoloistSetup>,
+}
+
 macro_rules! withheld {
     ($($login:ident),*) => {
         $(impl fmt::Debug for $login {
@@ -131,7 +155,9 @@ withheld!(
     JellyfinLogin,
     TidalLogin,
     Key,
-    YoutubeMusicLogin
+    YoutubeMusicLogin,
+    SoloistSetup,
+    SpotifyLogin
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,6 +169,7 @@ pub enum Reachable {
     HifiApi(Hosting),
     Monochrome(Hosting),
     YoutubeMusic(YoutubeMusicLogin),
+    Spotify(SpotifyLogin),
 }
 
 impl Reachable {
@@ -156,6 +183,7 @@ impl Reachable {
             Self::HifiApi(_) => "hifi-api",
             Self::Monochrome(_) => "monochrome",
             Self::YoutubeMusic(_) => "ytmusic",
+            Self::Spotify(_) => "spotify",
         }
     }
 
@@ -173,15 +201,44 @@ impl Reachable {
             Self::HifiApi(Hosting::Custom(url)) | Self::Monochrome(Hosting::Custom(url)) => {
                 endpoint(url)
             }
-
-            Self::YoutubeMusic(_) => None,
+            Self::YoutubeMusic(_) | Self::Spotify(_) => None,
             _ => Some(self.scheme().to_owned()),
         }
     }
 
     #[must_use]
+    pub const fn title(&self) -> &'static str {
+        match self {
+            Self::Subsonic(_) => "Subsonic",
+            Self::Jellyfin(_) => "Jellyfin",
+            Self::Tidal(_) => "TIDAL",
+            Self::Resonate(_) => "Resonate server",
+            Self::HifiApi(_) => "hifi-api",
+            Self::Monochrome(_) => "Monochrome",
+            Self::YoutubeMusic(_) => "YouTube Music",
+            Self::Spotify(_) => "Spotify",
+        }
+    }
+
+    #[must_use]
+    pub const fn offers(&self) -> Roles {
+        match self {
+            Self::Jellyfin(_) | Self::Spotify(_) => Roles {
+                stream: true,
+                download: false,
+            },
+            Self::Subsonic(_)
+            | Self::Tidal(_)
+            | Self::Resonate(_)
+            | Self::HifiApi(_)
+            | Self::Monochrome(_)
+            | Self::YoutubeMusic(_) => Roles::BOTH,
+        }
+    }
+
+    #[must_use]
     pub const fn fetches_for_wants(&self) -> bool {
-        !matches!(self, Self::Jellyfin(_))
+        self.offers().download
     }
 
     const fn rank(&self) -> u8 {
@@ -193,6 +250,7 @@ impl Reachable {
             Self::HifiApi(_) => 4,
             Self::Monochrome(_) => 5,
             Self::YoutubeMusic(_) => 6,
+            Self::Spotify(_) => 7,
         }
     }
 }
@@ -263,6 +321,20 @@ impl ServiceAccount {
                     program: given(program),
                 })]
             }
+            Self::Spotify {
+                client_id,
+                refresh_token,
+                soloist,
+            } => given(client_id)
+                .zip(given(refresh_token))
+                .map(|(client_id, _)| {
+                    Reachable::Spotify(SpotifyLogin {
+                        client_id,
+                        soloist: soloist.clone(),
+                    })
+                })
+                .into_iter()
+                .collect(),
         }
     }
 }
@@ -352,6 +424,76 @@ mod tests {
 
     fn schemes(services: &[Reachable]) -> Vec<&'static str> {
         services.iter().map(Reachable::scheme).collect()
+    }
+
+    #[test]
+    fn each_service_offers_the_roles_it_plays_today() {
+        let login = || YoutubeMusicLogin {
+            cookies: String::new(),
+            program: None,
+        };
+
+        assert_eq!(Reachable::YoutubeMusic(login()).offers(), Roles::BOTH);
+        assert_eq!(Reachable::Monochrome(Hosting::Hosted).offers(), Roles::BOTH);
+    }
+
+    fn spotify(client_id: &str, refresh_token: &str) -> ServiceAccount {
+        ServiceAccount::Spotify {
+            client_id: client_id.to_owned(),
+            refresh_token: refresh_token.to_owned(),
+            soloist: None,
+        }
+    }
+
+    #[test]
+    fn a_spotify_account_is_reachable_only_signed_in_and_offers_a_stream_alone() {
+        for unreached in [spotify("", "token"), spotify("client", "  ")] {
+            assert!(reachable([unreached], HostedServices::Declined).is_empty());
+        }
+
+        let reached = reachable([spotify("client", "token")], HostedServices::Declined);
+
+        assert_eq!(schemes(&reached), ["spotify"]);
+        assert_eq!(
+            reached[0].offers(),
+            Roles {
+                stream: true,
+                download: false,
+            }
+        );
+        assert_eq!(reached[0].song_catalog_namespace(), None);
+        assert!(!reached[0].fetches_for_wants());
+    }
+
+    #[test]
+    fn spotify_ranks_after_youtube_music() {
+        let youtube = ServiceAccount::YoutubeMusic {
+            cookies: String::new(),
+            program: String::new(),
+        };
+        let reached = reachable(
+            [spotify("client", "token"), youtube],
+            HostedServices::Declined,
+        );
+
+        assert_eq!(schemes(&reached), ["ytmusic", "spotify"]);
+    }
+
+    #[test]
+    fn a_soloist_setup_never_shows_its_key_in_debug() {
+        let setup = SoloistSetup {
+            key: "sesame-key".to_owned(),
+            program: None,
+            device: None,
+            quality: SpotifyQuality::Lossless,
+            normalise: true,
+        };
+        let login = SpotifyLogin {
+            client_id: "client".to_owned(),
+            soloist: Some(setup.clone()),
+        };
+
+        assert!(!format!("{setup:?}{login:?}").contains("sesame"));
     }
 
     fn hifi(server: &str, key: &str) -> ServiceAccount {

@@ -1,0 +1,28 @@
+{
+  "tracks": {"items": [
+    {"id": "4uLU6hMCjMI75M1A2tKUQC", "name": "Slow Water", "artists": [{"name": "Ada Lind"}, {"name": "Bo Park"}], "disc_number": 1, "track_number": 3, "duration_ms": 215000, "explicit": true,
+     "album": {"id": "1DFixLWuPkv3KT3TnV35m3", "name": "Low Tide", "artists": [{"name": "Ada Lind"}], "release_date": "2021-05-07", "total_tracks": 11,
+               "images": [{"url": "https://i.scdn.co/image/ab67616d0000b2731111111111111111111111aa", "width": 640}, {"url": "https://i.scdn.co/image/ab67616d000048511111111111111111111111aa", "width": 64}]}},
+    null
+  ], "next": null},
+  "albums": {"items": [
+    {"id": "1DFixLWuPkv3KT3TnV35m3", "name": "Low Tide", "artists": [{"name": "Ada Lind"}], "release_date": "2021-05-07", "total_tracks": 11,
+     "images": [{"url": "https://i.scdn.co/image/ab67616d0000b2731111111111111111111111aa", "width": 640}]}
+  ], "next": null},
+  "artists": {"items": [
+    {"id": "0TnOYISbd1XYRBk9myaseg", "name": "Ada Lind", "images": [{"url": "https://i.scdn.co/image/ab6761610000e5eb2222222222222222222222bb", "width": 640}]}
+  ], "next": null},
+  "playlists": {"items": [
+    null,
+    {"id": "37i9dQZF1DXcBWIGoYBM5M", "name": "Quiet Hours", "owner": {"display_name": "A Curator"}, "images": []}
+  ], "next": null},
+  "shows": {"items": [
+    {"id": "5CfCWKI5pZ28U0uOzXkDHe", "name": "Signal Notes", "publisher": "Notes Radio", "total_episodes": 42,
+     "images": [{"url": "https://i.scdn.co/image/ab6765630000ba8a3333333333333333333333cc", "width": 640}]}
+  ], "next": null},
+  "episodes": {"items": [
+    {"id": "512ojhOuo1ktJprKbVcKyQ", "name": "On Tape Hiss", "duration_ms": 1800000, "release_date": "2026-11-01", "explicit": false,
+     "images": [{"url": "https://i.scdn.co/image/ab6765630000ba8a4444444444444444444444dd", "width": 640}],
+     "show": {"id": "5CfCWKI5pZ28U0uOzXkDHe", "name": "Signal Notes", "publisher": "Notes Radio"}}
+  ], "next": null}
+}

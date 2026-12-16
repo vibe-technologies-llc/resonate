@@ -27,7 +27,7 @@ use resonate_engine::{
 use resonate_eq::Binding;
 use resonate_library::{Ceiling, Cut, HistoryKept, MinimumLength, MusicExtensions};
 use resonate_listen::Listening;
-use resonate_providers::Providers;
+use resonate_providers::{Providers, Roles};
 use resonate_words::{LanguageChoice, RegionChoice};
 
 use crate::{Launcher, Notice, Result, equaliser::Curve, words};
@@ -171,6 +171,17 @@ impl WindowSize {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub struct SoloistKeyGiven(pub String);
+
+impl fmt::Debug for SoloistKeyGiven {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple(stringify!(SoloistKeyGiven))
+            .field(&withheld(&self.0))
+            .finish()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Setting {
     Switched(Switch, bool),
@@ -281,11 +292,19 @@ pub enum Setting {
     TidalRefreshToken(String),
     SpotifyClientId(String),
     SpotifyRefreshToken(String),
+    SpotifySoloistKey(SoloistKeyGiven),
+    SpotifySoloistPath(String),
+    SpotifyQuality(resonate_core::SpotifyQuality),
+    SpotifyDevice(String),
     HifiApi(String),
     HifiSecret(String),
     Monochrome(String),
     YoutubeMusicCookies(String),
     YtDlp(String),
+    Roles {
+        scheme: String,
+        roles: Roles,
+    },
     Discord(bool),
     DiscordApp(Option<AppId>),
     DiscordShows(Shown),
@@ -423,11 +442,16 @@ impl Setting {
             Self::TidalRefreshToken(_) => ConfigKey::TidalRefreshToken,
             Self::SpotifyClientId(_) => ConfigKey::SpotifyClientId,
             Self::SpotifyRefreshToken(_) => ConfigKey::SpotifyRefreshToken,
+            Self::SpotifySoloistKey(_) => ConfigKey::SpotifySoloistKey,
+            Self::SpotifySoloistPath(_) => ConfigKey::SpotifySoloistPath,
+            Self::SpotifyQuality(_) => ConfigKey::SpotifyQuality,
+            Self::SpotifyDevice(_) => ConfigKey::SpotifyDevice,
             Self::HifiApi(_) => ConfigKey::HifiApi,
             Self::HifiSecret(_) => ConfigKey::HifiSecret,
             Self::Monochrome(_) => ConfigKey::Monochrome,
             Self::YoutubeMusicCookies(_) => ConfigKey::YoutubeMusicCookies,
             Self::YtDlp(_) => ConfigKey::YtDlp,
+            Self::Roles { .. } => ConfigKey::Backends,
             Self::Discord(_) => ConfigKey::Discord,
             Self::DiscordApp(_) => ConfigKey::DiscordApp,
             Self::DiscordShows(_) => ConfigKey::DiscordShows,
@@ -482,6 +506,12 @@ pub struct Online {
     pub tidal_refresh_token: String,
     pub spotify_client_id: String,
     pub spotify_refresh_token: String,
+    pub spotify_soloist: bool,
+    pub spotify_soloist_key: String,
+    pub spotify_soloist_path: String,
+    pub spotify_quality: resonate_core::SpotifyQuality,
+    pub spotify_normalise: bool,
+    pub spotify_device: String,
     pub hifi_api: String,
     pub hifi_secret: String,
     pub monochrome: String,
@@ -490,6 +520,7 @@ pub struct Online {
     pub youtube_music_cookies: String,
     pub yt_dlp: String,
     pub youtube_music_keep_order: bool,
+    pub backends: resonate_providers::Backends,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -588,6 +619,12 @@ impl fmt::Debug for Online {
             tidal_refresh_token,
             spotify_client_id,
             spotify_refresh_token,
+            spotify_soloist,
+            spotify_soloist_key,
+            spotify_soloist_path,
+            spotify_quality,
+            spotify_normalise,
+            spotify_device,
             hifi_api,
             hifi_secret,
             monochrome,
@@ -596,6 +633,7 @@ impl fmt::Debug for Online {
             youtube_music_cookies,
             yt_dlp,
             youtube_music_keep_order,
+            backends,
         } = self;
 
         f.debug_struct(stringify!(Online))
@@ -634,6 +672,12 @@ impl fmt::Debug for Online {
             .field("tidal_refresh_token", &withheld(tidal_refresh_token))
             .field("spotify_client_id", spotify_client_id)
             .field("spotify_refresh_token", &withheld(spotify_refresh_token))
+            .field("spotify_soloist", spotify_soloist)
+            .field("spotify_soloist_key", &withheld(spotify_soloist_key))
+            .field("spotify_soloist_path", spotify_soloist_path)
+            .field("spotify_quality", spotify_quality)
+            .field("spotify_normalise", spotify_normalise)
+            .field("spotify_device", spotify_device)
             .field("hifi_api", hifi_api)
             .field("hifi_secret", &withheld(hifi_secret))
             .field("monochrome", monochrome)
@@ -642,6 +686,7 @@ impl fmt::Debug for Online {
             .field("youtube_music_cookies", &withheld(youtube_music_cookies))
             .field("yt_dlp", yt_dlp)
             .field("youtube_music_keep_order", youtube_music_keep_order)
+            .field("backends", backends)
             .finish()
     }
 }
@@ -673,6 +718,15 @@ pub enum YoutubeMusicConnection {
     CheckSongGone,
     CouldNotCheck,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServiceRoles {
+    pub scheme: String,
+    pub title: &'static str,
+    pub offered: Roles,
+}
+
+pub type ReachesServices = Arc<dyn Fn(&Online) -> Vec<ServiceRoles> + Send + Sync>;
 
 pub type ChecksYoutubeMusic = Arc<dyn Fn(&Online) -> Option<YoutubeMusicConnection> + Send + Sync>;
 
@@ -976,6 +1030,7 @@ pub struct Stored {
     pub catalog_shared: Option<Arc<dyn CatalogShared>>,
     pub synchronised: Synchronised,
     pub syncing: Option<Arc<dyn Syncing>>,
+    pub connecting: Option<Arc<dyn crate::Connecting>>,
     pub together: Option<Arc<dyn crate::Together>>,
     pub reads_as_a_code: Option<fn(&str) -> bool>,
     pub launcher: Arc<dyn Launcher>,
@@ -1626,6 +1681,7 @@ mod tests {
             tidal_client_secret: "tidal-hush".to_owned(),
             tidal_refresh_token: "tidal-sesame".to_owned(),
             spotify_refresh_token: "spotify-sesame".to_owned(),
+            spotify_soloist_key: "soloist-sesame".to_owned(),
             lastfm_secret: "lastfm-hush".to_owned(),
             lastfm_session: "lastfm-sesame".to_owned(),
             listenbrainz_token: "listenbrainz-sesame".to_owned(),

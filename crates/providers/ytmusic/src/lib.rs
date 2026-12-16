@@ -2,6 +2,7 @@ mod connection;
 mod in_place;
 mod playlists;
 mod search;
+mod streamed;
 mod tool;
 
 mod words {
@@ -16,7 +17,7 @@ use std::{
 
 use parking_lot::{Condvar, Mutex};
 use resonate_core::{MediaLocation, Service, SourceId};
-use resonate_fetch::{Patience, Trusted, asking_agent};
+use resonate_fetch::{MediaHosts, Patience, Trusted, asking_agent};
 use resonate_providers::{
     Choosing, Delivery, Error, Extension, Id, Identity, Obtained, Opened, Opening, Pacing,
     PlaysInPlace, Provider, ProviderOp, Result, Song, THE_SUBSCRIPTION_LAPSED,
@@ -27,6 +28,7 @@ use crate::search::Row;
 pub use crate::{
     connection::Connection,
     playlists::{Playlist, playlist_id},
+    streamed::youtube_media,
     tool::{Cookies, Formats, Tier, Tool, VideoId, interrupt_the_tools, stop_the_tools},
 };
 
@@ -165,6 +167,8 @@ pub struct YtMusic {
     account: Arc<Account>,
     downloads: Arc<OneAtATime>,
     turn_within: Duration,
+    media: MediaHosts,
+    trusted: Trusted,
 }
 
 impl YtMusic {
@@ -187,6 +191,8 @@ impl YtMusic {
             account: Arc::default(),
             downloads: Arc::default(),
             turn_within: A_TURN_IS_WAITED_ON_FOR,
+            media: youtube_media(),
+            trusted,
         }
     }
 
@@ -196,6 +202,11 @@ impl YtMusic {
             pacing: Arc::new(Pacing::new(apart)),
             ..self
         }
+    }
+
+    #[must_use]
+    pub fn media_from(self, media: MediaHosts) -> Self {
+        Self { media, ..self }
     }
 
     #[must_use]

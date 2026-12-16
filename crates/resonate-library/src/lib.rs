@@ -256,7 +256,8 @@ pub use crate::{
     },
     services::{
         HostedServices, Hosting, JellyfinLogin, JellyfinSession, Key, Reachable, ServiceAccount,
-        SubsonicLogin, TidalLogin, YoutubeMusicLogin, planned, reachable,
+        SoloistSetup, SpotifyLogin, SubsonicLogin, TidalLogin, YoutubeMusicLogin, planned,
+        reachable,
     },
     share::Shared,
     sheet::{

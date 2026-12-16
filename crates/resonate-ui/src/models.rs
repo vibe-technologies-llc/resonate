@@ -646,18 +646,22 @@ pub enum Notice {
     Trouble(String),
     Done(String),
     Noted(String),
+    SignInAgain(String),
 }
 
 impl Notice {
     pub fn text(&self) -> &str {
         match self {
-            Self::Trouble(text) | Self::Done(text) | Self::Noted(text) => text,
+            Self::Trouble(text)
+            | Self::Done(text)
+            | Self::Noted(text)
+            | Self::SignInAgain(text) => text,
         }
     }
 
     pub const fn tone(&self) -> Tone {
         match self {
-            Self::Trouble(_) => Tone::Trouble,
+            Self::Trouble(_) | Self::SignInAgain(_) => Tone::Trouble,
             Self::Done(_) => Tone::Done,
             Self::Noted(_) => Tone::Noted,
         }

@@ -12,6 +12,7 @@ mod clipboard;
 #[cfg(not(target_os = "linux"))]
 #[path = "clipboard_gpui.rs"]
 mod clipboard;
+mod connecting;
 mod downloads;
 mod drawing;
 #[cfg(test)]
@@ -60,6 +61,10 @@ pub(crate) use resonate_core::ConfigKey;
 pub use crate::staged::{Staged, lab_root, stage};
 pub use crate::{
     app::{Bus, Leaving, Lookups, PlayerModel, ResonateApp, run},
+    connecting::{
+        ConnectAnswer, ConnectKey, ConnectRefusal, ConnectRepeat, ConnectShown, ConnectSong,
+        Connecting, SoloistShown, SpotifyQuality,
+    },
     equaliser::{Curve, EqualiserModel, Sounding},
     error::{Error, Result, WindowKind},
     keymap::{ChordSpelling, KeyAction, KeyHolder, KeySpelling, Rebinding},
@@ -76,12 +81,12 @@ pub use crate::{
         Asking, Bindings, CaretBlink, CatalogShared, ChecksYoutubeMusic, Continuing, Ephemeral,
         Followed, HandedOff, JellyfinBegun, JellyfinSession, JellyfinSignIn, ListOffered,
         Measurers, MirrorFollowed, MirrorFollows, MirrorStep, MirrorTold, Mirroring, Newer, Online,
-        Places, Present, Registering, RemoteKey, RemoteRowShown, RemoteShown, RemoteZoneShown,
-        Renderers, Setting, SettingChange, Settings, SettingsCategory, SignsInToJellyfin,
-        SignsInToYoutubeMusic, Sourcing, SpotifySignIn, Stored, Supplying, SyncShown, SyncStanding,
-        SyncedDevice, SyncedPlatform, Synchronised, Syncing, Tabs, TidalSignIn, Unkept,
-        UpdateStanding, UpdateStep, UpdateUnmade, Updates, WindowButtons, WindowSize,
-        YoutubeMusicConnection, YoutubeMusicSignIn,
+        Places, Present, ReachesServices, Registering, RemoteKey, RemoteRowShown, RemoteShown,
+        RemoteZoneShown, Renderers, ServiceRoles, Setting, SettingChange, Settings,
+        SettingsCategory, SignsInToJellyfin, SignsInToYoutubeMusic, SoloistKeyGiven, Sourcing,
+        SpotifySignIn, Stored, Supplying, SyncShown, SyncStanding, SyncedDevice, SyncedPlatform,
+        Synchronised, Syncing, Tabs, TidalSignIn, Unkept, UpdateStanding, UpdateStep, UpdateUnmade,
+        Updates, WindowButtons, WindowSize, YoutubeMusicConnection, YoutubeMusicSignIn,
     },
     setups::{OutputSetup, SetupsHeld, Standard},
     together::{

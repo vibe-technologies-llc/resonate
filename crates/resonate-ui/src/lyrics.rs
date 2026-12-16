@@ -12,7 +12,7 @@ use resonate_engine::{PlaybackState, PlayerState, Seeks, StreamDigest};
 use resonate_library::{Library, LyricsAhead};
 use resonate_lyrics::{Lyricists, Lyrics, Sweep, Timing, Voice, Waiting, Wanted};
 
-use crate::{models::Scale, theme, views::kit, words};
+use crate::{connecting::ConnectSong, models::Scale, theme, views::kit, words};
 
 pub(crate) fn near_the_words(
     pointer: Point<Pixels>,
@@ -185,22 +185,54 @@ enum Reads {
     Spent(Option<usize>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Asked {
-    track: TrackId,
-    duration: Option<Frames>,
-    tagged: bool,
+#[derive(Clone, Debug, PartialEq)]
+pub enum Asked {
+    Track {
+        track: TrackId,
+        duration: Option<Frames>,
+        tagged: bool,
+    },
+    Away(Box<Wanted>),
 }
 
 impl Asked {
     pub fn of(state: &PlayerState, digest: Option<&StreamDigest>) -> Option<Self> {
         let current = state.current?;
-        Some(Self {
+        Some(Self::Track {
             track: current.id,
             duration: current.duration,
             tagged: digest.is_some_and(|digest| digest.track == current.id),
         })
     }
+
+    pub fn away(wanted: Wanted) -> Self {
+        Self::Away(Box::new(wanted))
+    }
+
+    pub fn is_the_same_song_as(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Track { track, .. }, Self::Track { track: other, .. }) => track == other,
+            (Self::Away(wanted), Self::Away(other)) => wanted.location == other.location,
+            _ => false,
+        }
+    }
+}
+
+pub(crate) fn is_a_file_of_its_own(wanted: &Wanted) -> bool {
+    wanted.location.is_local()
+}
+
+pub(crate) fn wanted_from_spotify(song: &ConnectSong, length: Option<Duration>) -> Option<Wanted> {
+    let title = song.title.as_ref().filter(|title| !title.is_empty())?;
+    let location = song.location.clone().filter(|_| !song.advert)?;
+
+    Some(Wanted {
+        title: Some(title.clone()),
+        artist: song.artist.clone().filter(|artist| !artist.is_empty()),
+        album: song.album.clone().filter(|album| !album.is_empty()),
+        duration: length,
+        ..Wanted::for_media(location)
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -691,6 +723,7 @@ impl LyricsModel {
         catalog: Arc<Library>,
         cx: &mut Context<Self>,
     ) {
+        let wanted = wanted.filter(is_a_file_of_its_own);
         let nudged = wanted.as_ref().map(Nudged::of);
 
         if self.ahead_for == nudged {
@@ -744,6 +777,10 @@ impl LyricsModel {
         });
     }
 
+    pub fn looks_for_a_file(&self) -> bool {
+        self.looked_for.as_ref().is_none_or(is_a_file_of_its_own)
+    }
+
     pub const fn looked_for(&self) -> Option<&Wanted> {
         self.looked_for.as_ref()
     }
@@ -752,8 +789,8 @@ impl LyricsModel {
         &self.look
     }
 
-    pub fn asks_again(&self, asked: Option<Asked>) -> bool {
-        self.asked_about != asked
+    pub fn asks_again(&self, asked: Option<&Asked>) -> bool {
+        self.asked_about.as_ref() != asked
     }
 
     pub const fn scroll(&self) -> &ScrollHandle {
@@ -1264,7 +1301,11 @@ impl LyricsModel {
             return;
         }
 
-        let moved_on = self.asked_about.map(|held| held.track) != asked.map(|asked| asked.track);
+        let moved_on = match (&self.asked_about, &asked) {
+            (Some(held), Some(asked)) => !held.is_the_same_song_as(asked),
+            (None, None) => false,
+            _ => true,
+        };
 
         self.asked_about = asked;
 
@@ -1426,6 +1467,79 @@ mod tests {
             title: title.map(ToOwned::to_owned),
             ..Wanted::for_media(MediaLocation::local("/music/slow water.flac"))
         }
+    }
+
+    fn spotify_song(title: Option<&str>, advert: bool) -> ConnectSong {
+        ConnectSong {
+            title: title.map(ToOwned::to_owned),
+            artist: Some("Mara Vell".to_owned()),
+            album: Some("Slow Water".to_owned()),
+            advert,
+            location: MediaLocation::from_uri("spotify:track:4uLU6hMCjMI75M1A2tKUQC"),
+            ..ConnectSong::default()
+        }
+    }
+
+    #[test]
+    fn a_song_spotify_plays_is_looked_up_by_title_artist_and_length() {
+        let length = Duration::from_secs(213);
+        let wanted = wanted_from_spotify(&spotify_song(Some("Tidewrack"), false), Some(length))
+            .expect("a song to look up");
+
+        assert_eq!(wanted.title.as_deref(), Some("Tidewrack"));
+        assert_eq!(wanted.artist.as_deref(), Some("Mara Vell"));
+        assert_eq!(wanted.album.as_deref(), Some("Slow Water"));
+        assert_eq!(wanted.duration, Some(length));
+        assert_eq!(wanted.span, None);
+        assert!(!wanted.location.is_local());
+        assert_eq!(
+            Some(wanted.location),
+            MediaLocation::from_uri("spotify:track:4uLU6hMCjMI75M1A2tKUQC")
+        );
+    }
+
+    #[test]
+    fn a_song_away_has_no_file_to_keep_its_timing_by() {
+        let away = wanted_from_spotify(
+            &spotify_song(Some("Tidewrack"), false),
+            Some(Duration::from_secs(213)),
+        )
+        .expect("a song to look up");
+
+        assert!(!is_a_file_of_its_own(&away));
+        assert!(is_a_file_of_its_own(&wanting(None)));
+    }
+
+    #[test]
+    fn an_advert_asks_for_no_lyrics() {
+        let length = Some(Duration::from_secs(30));
+
+        assert!(wanted_from_spotify(&spotify_song(Some("Tidewrack"), true), length).is_none());
+        assert!(wanted_from_spotify(&spotify_song(None, false), length).is_none());
+        assert!(wanted_from_spotify(&spotify_song(Some(""), false), length).is_none());
+        assert!(
+            wanted_from_spotify(
+                &ConnectSong {
+                    location: None,
+                    ..spotify_song(Some("Tidewrack"), false)
+                },
+                length
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn a_song_away_is_asked_about_by_its_location_and_moves_on_with_it() {
+        let first = Asked::away(Wanted::for_media(
+            MediaLocation::from_uri("spotify:track:one").expect("a uri"),
+        ));
+        let second = Asked::away(Wanted::for_media(
+            MediaLocation::from_uri("spotify:track:two").expect("a uri"),
+        ));
+
+        assert!(first.is_the_same_song_as(&first.clone()));
+        assert!(!first.is_the_same_song_as(&second));
     }
 
     fn pane_of(top: f32, bottom: f32) -> Bounds<Pixels> {

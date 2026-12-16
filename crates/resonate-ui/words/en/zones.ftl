@@ -13,3 +13,4 @@ nothing-to-hand-over = There's nothing in this zone's queue to move
 handover-unheard-by = { $zone } didn't start playing, so the music stayed where it was and its own queue was put back
 handover-unheard-by-the-other-zone = The other zone didn't start playing, so the music stayed where it was and its own queue was put back
 zone-added = { $zone } added
+spotify = Spotify

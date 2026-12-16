@@ -27,7 +27,10 @@ use crate::{
     words,
 };
 
-const SCOPES: &str = "playlist-read-private playlist-read-collaborative user-library-read";
+const SCOPES: &str = "playlist-read-private playlist-read-collaborative playlist-modify-private \
+     playlist-modify-public user-library-read user-library-modify user-follow-read \
+     user-follow-modify user-top-read user-read-recently-played user-read-playback-state \
+     user-modify-playback-state user-read-playback-position";
 const REDIRECT_PATH: &str = "/spotify";
 const REDIRECT_PORT: u16 = 43_879;
 const A_TRACK: &str = "track";
@@ -84,6 +87,12 @@ impl SpotifyEndpoints {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gating {
+    ForLookups,
+    ForPlayback,
+}
+
 struct Access {
     token: String,
     until: Instant,
@@ -93,6 +102,7 @@ struct Session {
     given: SpotifyGrant,
     refresh_token: String,
     access: Option<Access>,
+    granted: String,
 }
 
 impl Session {
@@ -304,7 +314,11 @@ impl SpotifyAccount {
         }
     }
 
-    fn lapse(&self, token: &str) {
+    pub fn bearing(&self, client: &Client) -> Result<Option<(String, String)>> {
+        self.access_granted(client, Gating::ForPlayback)
+    }
+
+    pub fn lapse(&self, token: &str) {
         if let Some(session) = self.session.lock().as_mut()
             && session
                 .access
@@ -316,6 +330,12 @@ impl SpotifyAccount {
     }
 
     fn access(&self, client: &Client) -> Result<Option<String>> {
+        Ok(self
+            .access_granted(client, Gating::ForLookups)?
+            .map(|(token, _)| token))
+    }
+
+    fn access_granted(&self, client: &Client, gating: Gating) -> Result<Option<(String, String)>> {
         let mut session = self.session.lock();
         let Some(grant) = self.grants.grant() else {
             *session = None;
@@ -327,6 +347,7 @@ impl SpotifyAccount {
                 refresh_token: grant.refresh_token.clone(),
                 given: grant,
                 access: None,
+                granted: String::new(),
             });
         }
 
@@ -339,10 +360,9 @@ impl SpotifyAccount {
             .as_ref()
             .filter(|access| access.until > Instant::now())
         {
-            return Ok(Some(access.token.clone()));
+            return Ok(Some((access.token.clone(), held.granted.clone())));
         }
-
-        if client.is_held_by_the_meter(Host::SpotifyApi) {
+        if gating == Gating::ForLookups && client.is_held_by_the_meter(Host::SpotifyApi) {
             return Err(Error::Metered {
                 host: Host::SpotifyApi,
                 op: LookupOp::FollowLink,
@@ -368,9 +388,13 @@ impl SpotifyAccount {
 
         let token = access.token.clone();
 
+        if let Some(scope) = answer.scope {
+            held.granted = scope;
+        }
+
         held.access = Some(access);
 
-        Ok(Some(token))
+        Ok(Some((token, held.granted.clone())))
     }
 }
 
@@ -402,6 +426,7 @@ struct Tokens {
     access_token: Option<String>,
     refresh_token: Option<String>,
     expires_in: Option<u64>,
+    scope: Option<String>,
 }
 
 impl Tokens {
@@ -1648,6 +1673,115 @@ mod tests {
     }
 
     #[test]
+    fn a_sign_in_asks_for_every_scope_playback_and_the_library_need() {
+        let fake = serving(Box::new(|_| (200, TOKEN.to_owned())));
+        let authorizing = sign_in_over(&fake, Duration::from_secs(60))
+            .authorizing("registered")
+            .expect("a place to listen");
+        let asked = read_back(&authorizing.authorize_at, "scope").expect("a scope");
+        let asked: Vec<&str> = asked.split(' ').collect();
+
+        assert_eq!(asked, SCOPES.split_whitespace().collect::<Vec<_>>());
+        for needed in [
+            "playlist-modify-private",
+            "playlist-modify-public",
+            "user-library-modify",
+            "user-follow-read",
+            "user-follow-modify",
+            "user-top-read",
+            "user-read-recently-played",
+            "user-read-playback-state",
+            "user-modify-playback-state",
+            "user-read-playback-position",
+        ] {
+            assert!(asked.contains(&needed), "{needed} is asked");
+        }
+    }
+
+    #[test]
+    fn the_scopes_a_refresh_grants_are_handed_out_with_the_token() {
+        let fake = serving(Box::new(|_| {
+            (
+                200,
+                r#"{"access_token":"held","expires_in":3600,"scope":"user-library-read"}"#
+                    .to_owned(),
+            )
+        }));
+        let account = SpotifyAccount::at(Given::signed_in(), fake.endpoints.clone());
+
+        assert_eq!(
+            account.bearing(&plain_client()).expect("a bearing"),
+            Some(("held".to_owned(), "user-library-read".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_refresh_that_names_no_scope_still_hands_out_its_token_with_nothing_granted() {
+        let fake = serving(Box::new(|_| {
+            (
+                200,
+                r#"{"access_token":"held","expires_in":3600}"#.to_owned(),
+            )
+        }));
+        let account = SpotifyAccount::at(Given::signed_in(), fake.endpoints.clone());
+
+        assert_eq!(
+            account.bearing(&plain_client()).expect("a bearing"),
+            Some(("held".to_owned(), String::new()))
+        );
+    }
+
+    #[test]
+    fn an_answer_naming_no_scopes_keeps_the_ones_last_named() {
+        let answers = Arc::new(Mutex::new(VecDeque::from([
+            r#"{"access_token":"one","expires_in":3600,"scope":"user-top-read"}"#,
+            r#"{"access_token":"two","expires_in":3600}"#,
+        ])));
+        let held = Arc::clone(&answers);
+        let fake = serving(Box::new(move |_| {
+            (200, held.lock().pop_front().unwrap_or_default().to_owned())
+        }));
+        let account = SpotifyAccount::at(Given::signed_in(), fake.endpoints.clone());
+        let client = plain_client();
+
+        let (first, _) = account
+            .bearing(&client)
+            .expect("a bearing")
+            .expect("signed in");
+
+        account.lapse(&first);
+
+        assert_eq!(
+            account.bearing(&client).expect("a bearing"),
+            Some(("two".to_owned(), "user-top-read".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_lapse_of_a_token_already_replaced_leaves_the_new_one() {
+        let fake = serving(Box::new(|_| {
+            (
+                200,
+                r#"{"access_token":"held","expires_in":3600}"#.to_owned(),
+            )
+        }));
+        let account = SpotifyAccount::at(Given::signed_in(), fake.endpoints.clone());
+        let client = plain_client();
+
+        account.bearing(&client).expect("a bearing");
+        account.lapse("an older token");
+        account.bearing(&client).expect("a bearing");
+
+        let tokened = fake
+            .paths()
+            .into_iter()
+            .filter(|path| path.ends_with("/api/token"))
+            .count();
+
+        assert_eq!(tokened, 1);
+    }
+
+    #[test]
     fn a_refresh_token_refused_is_said_as_the_accounts_refusal() {
         let fake = serving(Box::new(|asked| {
             if asked.path.ends_with("/api/token") {
@@ -1673,6 +1807,7 @@ mod tests {
             access_token: None,
             refresh_token: None,
             expires_in: Some(3600),
+            scope: None,
         };
 
         assert!(matches!(answer.access(), Err(Error::Unreadable { .. })));
@@ -1681,9 +1816,41 @@ mod tests {
             access_token: Some("token".to_owned()),
             refresh_token: None,
             expires_in: Some(u64::MAX),
+            scope: None,
         };
 
         assert!(matches!(forever.access(), Err(Error::Unreadable { .. })));
+    }
+
+    #[test]
+    fn a_bearing_for_playback_is_renewed_on_a_metered_connection_and_a_lookup_is_not() {
+        let fake = serving(Box::new(|_| {
+            (
+                200,
+                r#"{"access_token":"held","expires_in":3600}"#.to_owned(),
+            )
+        }));
+        let metering = Metering::new();
+
+        metering.report(Meter::Metered);
+
+        let gated = Client::on_clock(Arc::new(NoWaiting), Carried::Plain)
+            .gated_by(Gate::new(metering, true));
+        let account = SpotifyAccount::at(Given::signed_in(), fake.endpoints.clone());
+
+        assert!(matches!(account.access(&gated), Err(Error::Metered { .. })));
+        assert_eq!(
+            account.bearing(&gated).expect("a bearing"),
+            Some(("held".to_owned(), String::new()))
+        );
+
+        gated.reach(false);
+        account.lapse("held");
+
+        assert!(matches!(
+            account.bearing(&gated),
+            Err(Error::Offline { .. })
+        ));
     }
 
     #[test]

@@ -6,6 +6,7 @@ mod in_place;
 mod listing;
 mod pacing;
 mod provider;
+mod roles;
 mod sign_in;
 mod song_catalog;
 
@@ -24,8 +25,9 @@ pub use crate::{
     },
     identity::Identity,
     in_place::{
-        Album, AlbumSongs, Artist, ArtistAlbums, Found, Id, Mix, MixSongs, Named, PlaysInPlace,
-        SeekingBytes, Song, Streamed, found_exactly, not_offered, songs_of_an_artist,
+        ALBUMS_OF_AN_ARTIST_EXPANDED_AT_MOST, Album, AlbumSongs, Artist, ArtistAlbums, Found, Id,
+        Mix, MixSongs, Named, PlaysInPlace, SeekingBytes, Song, Streamed, found_exactly,
+        not_offered, songs_of_an_artist,
     },
     listing::{
         A_LISTING_NAMED_ALIKE_MAY_DIFFER_BY, Choosing, LENGTHS_AGREE_WITHIN, Listed, Taken, led_by,
@@ -36,5 +38,6 @@ pub use crate::{
         ANSWERED_ALONE_WITHIN, Answer, Asking, Away, Provider, Providers, TURNED_TO_APART,
         Unprovided, WAITED_ON_AFTER_AN_OFFER,
     },
-    sign_in::{Authorizing, Client, RefreshToken, SignsIn},
+    roles::{Backends, Role, Roled, Roles},
+    sign_in::{Authorizing, Bearer, Bearing, Client, Granted, RefreshToken, SignsIn, Unbearing},
 };

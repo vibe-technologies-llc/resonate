@@ -280,7 +280,9 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::EqualiserFor { sink, binding } => {
             return written_as_a_binding(setting, bound(editing, sink, binding.as_ref()));
         }
-
+        Setting::Roles { scheme, roles } => {
+            return written_as_a_binding(setting, editing.store_roles(scheme, *roles));
+        }
         Setting::EqualiserMeasurerFor { sink, measurer } => {
             return written_as_a_binding(setting, preferred(editing, sink, measurer.as_deref()));
         }
@@ -497,6 +499,10 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TidalRefreshToken(given) => given_or_cleared(given),
         Setting::SpotifyClientId(given) => given_or_cleared(given),
         Setting::SpotifyRefreshToken(given) => given_or_cleared(given),
+        Setting::SpotifySoloistKey(given) => given_or_cleared(&given.0),
+        Setting::SpotifySoloistPath(given) => given_or_cleared(given),
+        Setting::SpotifyQuality(quality) => Some(quality.as_str().into()),
+        Setting::SpotifyDevice(given) => given_or_cleared(given),
         Setting::HifiApi(given) => given_or_cleared(given),
         Setting::HifiSecret(given) => given_or_cleared(given),
         Setting::Monochrome(given) => given_or_cleared(given),
@@ -737,6 +743,57 @@ mod tests {
     }
 
     #[test]
+    fn every_soloist_setting_the_pane_writes_reads_back_as_itself() {
+        let folder = env::temp_dir().join(format!("resonate-settings-soloist-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+
+        file.apply(&[
+            SettingChange::Store(Setting::Switched(Switch::SpotifySoloist, true)),
+            SettingChange::Store(Setting::SpotifySoloistKey(resonate_ui::SoloistKeyGiven(
+                "a-key".to_owned(),
+            ))),
+            SettingChange::Store(Setting::SpotifySoloistPath("/opt/soloist".to_owned())),
+            SettingChange::Store(Setting::SpotifyQuality(
+                resonate_core::SpotifyQuality::Lossless,
+            )),
+            SettingChange::Store(Setting::Switched(Switch::SpotifyNormalise, false)),
+            SettingChange::Store(Setting::SpotifyDevice("Study".to_owned())),
+        ])
+        .expect("a writable temporary directory");
+
+        let written = config::load(Some(&path)).expect("the file reads back");
+
+        file.apply(&[
+            SettingChange::Store(Setting::SpotifySoloistKey(resonate_ui::SoloistKeyGiven(
+                String::new(),
+            ))),
+            SettingChange::Store(Setting::SpotifySoloistPath(String::new())),
+            SettingChange::Store(Setting::SpotifyDevice(String::new())),
+        ])
+        .expect("a writable temporary directory");
+
+        let cleared = config::load(Some(&path)).expect("the file reads back");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(written.switches.said(Switch::SpotifySoloist), Some(true));
+        assert_eq!(written.spotify_soloist_key.as_deref(), Some("a-key"));
+        assert_eq!(
+            written.spotify_soloist_path.as_deref(),
+            Some("/opt/soloist")
+        );
+        assert_eq!(
+            written.spotify_quality,
+            Some(resonate_core::SpotifyQuality::Lossless)
+        );
+        assert_eq!(written.switches.said(Switch::SpotifyNormalise), Some(false));
+        assert_eq!(written.spotify_device.as_deref(), Some("Study"));
+        assert_eq!(cleared.spotify_soloist_key, None);
+        assert_eq!(cleared.spotify_soloist_path, None);
+        assert_eq!(cleared.spotify_device, None);
+    }
+
+    #[test]
     fn every_youtube_music_setting_the_pane_writes_reads_back_as_itself() {
         let folder = env::temp_dir().join(format!("resonate-settings-ytmusic-{}", process::id()));
         let path = folder.join("config.toml");
@@ -770,6 +827,44 @@ mod tests {
         );
         assert_eq!(cleared.youtube_music_cookies, None);
         assert_eq!(cleared.yt_dlp, None);
+    }
+
+    #[test]
+    fn the_roles_the_pane_writes_read_back_as_the_backends_table() {
+        let folder = env::temp_dir().join(format!("resonate-settings-roles-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+        let stream_only = resonate_providers::Roles {
+            stream: true,
+            download: false,
+        };
+
+        file.apply(&[
+            SettingChange::Store(Setting::Roles {
+                scheme: "tidal".to_owned(),
+                roles: stream_only,
+            }),
+            SettingChange::Store(Setting::Roles {
+                scheme: "ytmusic".to_owned(),
+                roles: resonate_providers::Roles::NONE,
+            }),
+        ])
+        .expect("a writable temporary directory");
+
+        let written = config::load(Some(&path)).expect("the file reads back");
+
+        file.apply(&[SettingChange::Forget(ConfigKey::Backends)])
+            .expect("a writable temporary directory");
+
+        let cleared = config::load(Some(&path)).expect("the file reads back");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(written.backends.chosen("tidal"), stream_only);
+        assert_eq!(
+            written.backends.chosen("ytmusic"),
+            resonate_providers::Roles::NONE
+        );
+        assert_eq!(cleared.backends, resonate_providers::Backends::default());
     }
 
     #[test]

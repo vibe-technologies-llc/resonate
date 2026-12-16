@@ -4,7 +4,9 @@ use crate::{
     ResonateApp,
     views::{
         field::{Blurred, Field, Submitted},
-        settings::{Account, LastfmAccount, Service, TidalAccount, YoutubeMusicField, spotify},
+        settings::{
+            Account, LastfmAccount, Service, SoloistField, TidalAccount, YoutubeMusicField, spotify,
+        },
     },
     words,
 };
@@ -19,6 +21,7 @@ pub(crate) enum Entered {
     Tidal(TidalAccount),
     Lastfm(LastfmAccount),
     SpotifyClient,
+    Soloist(SoloistField),
     YoutubeMusic(YoutubeMusicField),
     DiscordApp,
     DiscordIcon,
@@ -57,6 +60,7 @@ pub(crate) struct SettingsFields {
     pub(crate) tidal: [Entity<Field>; 6],
     pub(crate) lastfm: [Entity<Field>; 2],
     pub(crate) spotify_client: Entity<Field>,
+    pub(crate) spotify_soloist: [Entity<Field>; 3],
     pub(crate) youtube_music: [Entity<Field>; 2],
     pub(crate) discord_app: Entity<Field>,
     pub(crate) discord_icon: Entity<Field>,
@@ -160,6 +164,7 @@ impl SettingsFields {
             tidal: TidalAccount::fields(&online, window, cx),
             lastfm: LastfmAccount::fields(&online, window, cx),
             spotify_client: spotify::field(&online, window, cx),
+            spotify_soloist: SoloistField::fields(&online, window, cx),
             youtube_music: YoutubeMusicField::fields(&online, window, cx),
             discord_app: holding(
                 words::root::discord_app_placeholder,
@@ -293,5 +298,6 @@ impl SettingsFields {
         .chain(&self.tidal)
         .chain(&self.lastfm)
         .chain(&self.youtube_music)
+        .chain(&self.spotify_soloist)
     }
 }

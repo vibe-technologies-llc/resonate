@@ -762,6 +762,9 @@ impl RootView {
     }
 
     pub(crate) fn queue_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        if self.spotify_shown(cx) {
+            return self.spotify_queue(cx);
+        }
         let _ = self.names_in_the_queue(cx);
         let queue = self.player.read(cx).queue();
 

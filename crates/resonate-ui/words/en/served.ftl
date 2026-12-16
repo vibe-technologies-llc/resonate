@@ -68,3 +68,19 @@ added-to-the-queue = { $count ->
     [one] { $count } song added to the queue
    *[other] { $count } songs added to the queue
 }
+sign-in-again = Sign in to Spotify again to let Resonate change your library
+sign-in-again-action = Open Spotify settings
+set-up-soloist-to-play = Set up Soloist to play
+set-up-soloist-hint = Open the Spotify settings to set up Soloist
+play-away-hint = Play this on Spotify
+play-next-away-hint = Play this next on Spotify
+queue-away-hint = Add this to the end of Spotify's queue
+could-not-play-away = Spotify did not take that
+add-to-playlist-hint = Add this song to one of your Spotify playlists
+new-playlist = New playlist…
+new-playlist-placeholder = Name the new playlist, then press enter
+remove-from-playlist-hint = Take this song out of the playlist
+added-to-playlist = Added to { $name }
+removed-from-playlist = Taken out of the playlist
+could-not-edit-playlist = Couldn't change that playlist — { $failure }
+sign-in-again-action-hint = Open the Spotify settings to sign in again

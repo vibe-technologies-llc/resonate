@@ -1,0 +1,46 @@
+[package]
+name = "resonate-spotify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+flate2.workspace = true
+parking_lot.workspace = true
+resonate-core.workspace = true
+resonate-fetch.workspace = true
+resonate-providers.workspace = true
+resonate-words.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar.workspace = true
+tracing.workspace = true
+tungstenite.workspace = true
+ureq.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+zip.workspace = true
+
+[build-dependencies]
+resonate-words-build.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+zip.workspace = true
+
+[dev-dependencies]
+resonate-words-build.workspace = true
+tracing-subscriber.workspace = true
+
+[[test]]
+name = "suite"
+path = "tests/suite.rs"
+
+[lints]
+workspace = true
