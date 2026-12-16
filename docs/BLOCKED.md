@@ -29,6 +29,9 @@ and ordering are in [ROADMAP.md](ROADMAP.md).
 - [M · blocked: symphonia] A file embedding a huge picture still costs one materialisation:
   symphonia 0.6.1 reads it into its own buffer before `probe_cover_art` can weigh it; its
   `limit_visual_bytes` is honoured by no reader
+- [M · blocked: symphonia] A song of fragmented MP4 (YouTube Music's AAC) cannot be sought once its
+  decoder has read to the end: isomp4 answers "no atom pending read"; a seek in mid-song works, and a
+  seek back after the end does not
 
 ### Window
 
@@ -182,6 +185,10 @@ and ordering are in [ROADMAP.md](ROADMAP.md).
   playlists needs a MusicKit developer token, issued only to a paid Apple Developer membership, and
   a user token only Apple's own sign-in hands out, which neither the desktop nor Android can show;
   a public playlist's link is followed as it is
+- [M · blocked: service] Spotify recommendations, related artists and the new releases beyond a
+  followed artist's last eight weeks: the Personal tier removed `/recommendations`, related artists,
+  audio features and `/browse/*` for apps made now, so *Discover* is only the top songs, the recently
+  played, the followed artists' new albums and albums by the top artists not yet saved
 
 ### Search
 
@@ -415,6 +422,11 @@ and ordering are in [ROADMAP.md](ROADMAP.md).
   seed alone for a radio, signed out, so what `recommended` reads is proved against pages written as
   the site's own player is served them (`resonate-ytmusic`'s `tests/provider.rs`); nor has a song
   been played in place through a real `yt-dlp` and its media host from here
+- [S · blocked: a registered app] No real Soloist build, API key or Premium account has driven
+  `resonate-spotify`: its suite runs against a fake `soloist`, a fake WebSocket and a loopback Web
+  API. Quality level 5 (*Lossless*) is the only one confirmed to move the client's prefs; levels 2 to
+  4 (*Normal*, *High*, *Very high*) are inferred from Spotifast's documentation and unmeasured, and
+  the format Soloist delivers cannot be read from it
 
 ### Testing
 

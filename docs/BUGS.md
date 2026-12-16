@@ -27,6 +27,23 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   transient price that the kept song figures can support, or determine what the study needs to
   keep to support one (`eq.md`)
 
+## Providers and network
+- [S · 0.27.1] Spotify's Soloist keeps playing when Resonate is killed with `SIGKILL` (or loses power
+  to a crash that skips `stop_the_tools`): it is a child of its own, and only the next start sweeps
+  it through its pidfile, so music goes on with no window
+- [S · 0.27.1] The pause a Resonate zone is sent for Spotify, and Spotify's for a zone, can overlap
+  for a moment: the watcher polls the zones every 100 ms, and a zone a listener restarts within 300 ms
+  of Spotify's play is taken for the one Resonate itself paused and stays in the set it counts as
+  sounding, so both sound; a zone started between Spotify's play being sent and the mirror's
+  `playback_state` showing it playing is not seen as beginning either
+- [S · 0.27.1] The window's Pause and Stop on a shown Spotify send `Key::Toggle`, not `Key::Pause`,
+  so a mirror that is stale (Soloist has paused and the event is not yet in) can start Spotify
+  instead of pausing it
+- [S · 0.27.1] A *Load*, *Insert* or *Clear* of the queue still reaches the hidden zone while Spotify
+  is shown, and a *Load* that autoplays starts that zone, which the watcher then answers by pausing
+  Spotify
+
+
 ## Later: Lossy restoration
 
 - [M] Lossy restoration leaves a cut far under the encoder's declared lowpass unrestored,

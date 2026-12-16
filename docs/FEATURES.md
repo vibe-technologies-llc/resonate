@@ -11,6 +11,19 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.28.0] A Cast receiver or UPnP renderer is shown only the cover a song's own file carries:
   art the library fetched, a picture in the album's folder and the vault's covers never reach it
 
+## Providers and network
+- [L · 0.27.0] The phones do not browse Spotify or drive a Connect device: the desktop's Spotify
+  (browse, search, library, playlists, shelves, Soloist) is the first plan, and Android and iOS take
+  the Web API crate and a Connect device of the listener's next, since Soloist itself runs only on
+  the desktop targets
+- [M · 0.27.0] A Spotify device is not its own MPRIS player and Discord activity: its song, position
+  and transport are drawn in the window from Soloist's mirror alone, so the desktop's media keys,
+  the shell's now-playing and Discord (`mpris.md`, `discord.md`) do not know what it plays
+- [S · 0.27.0] The window's Soloist is started with no output (`Launch::output` is `None`), so it
+  follows the system's default sink; the PipeWire node of the zone shown should be passed as
+  `--pipewire-device` so Spotify plays where the zone does
+
+
 ## Library
 
 - [M · 0.27.0] Organise names a file from eight fields only (`Field`, `organise.rs`): no genre,
@@ -20,6 +33,9 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 - [M] Nothing downloads through TorBox yet: `resonate-torbox` adds, follows, fetches and deletes
   downloads and the settings hold its key, but no part of the app calls it
+- [L] Soloist's output is not captured through the engine on Linux, so the equaliser, DSP and
+  zones' sinks never touch Spotify: capture would put the stream through `resonate-listen` and the
+  engine, to be weighed against Spotify's Developer Policy before it is built
 
 ## Later: Equaliser and DSP extras
 
