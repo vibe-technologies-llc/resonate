@@ -9,6 +9,7 @@ autotests = false
 doctest = false
 
 [dependencies]
+flate2.workspace = true
 parking_lot.workspace = true
 resonate-core.workspace = true
 resonate-fetch.workspace = true
@@ -16,11 +17,18 @@ resonate-providers.workspace = true
 resonate-words.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tar.workspace = true
 tracing.workspace = true
 ureq.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+zip.workspace = true
+
 [build-dependencies]
 resonate-words-build.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+zip.workspace = true
 
 [dev-dependencies]
 resonate-words-build.workspace = true

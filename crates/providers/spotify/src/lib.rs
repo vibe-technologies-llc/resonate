@@ -1,5 +1,6 @@
 mod connect;
 mod in_place;
+pub mod soloist;
 mod uri;
 mod web;
 
