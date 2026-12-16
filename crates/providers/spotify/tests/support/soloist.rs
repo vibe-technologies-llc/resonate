@@ -109,3 +109,93 @@ pub fn written_script(folder: &std::path::Path, body: &[u8]) -> std::path::PathB
         .expect("a script made executable");
     program
 }
+
+#[cfg(unix)]
+pub struct FakeSoloist {
+    pub program: std::path::PathBuf,
+    pub control: std::path::PathBuf,
+    data: std::path::PathBuf,
+    before: String,
+    after: String,
+}
+
+#[cfg(unix)]
+impl FakeSoloist {
+    pub fn lingering(folder: &std::path::Path, data: &std::path::Path) -> Self {
+        let control = folder.join("control");
+
+        std::fs::create_dir_all(&control).expect("a control folder");
+
+        let fake = Self {
+            program: folder.join("soloist"),
+            control,
+            data: data.to_owned(),
+            before: String::new(),
+            after: "while :; do sleep 0.05; done\n".to_owned(),
+        };
+
+        fake.written()
+    }
+
+    fn written(self) -> Self {
+        let body = format!(
+            "#!/bin/sh\n\
+             CONTROL='{control}'\n\
+             DATA='{data}'\n\
+             echo x >> \"$CONTROL/starts\"\n\
+             printf '%s\\n' \"$@\" >> \"$CONTROL/argv\"\n\
+             echo -- >> \"$CONTROL/argv\"\n\
+             cat \"$DATA/settings/prefs\" >> \"$CONTROL/prefs_seen\" 2>/dev/null\n\
+             echo -- >> \"$CONTROL/prefs_seen\"\n\
+             echo \"$@\" >&2\n\
+             {before}{after}",
+            control = self.control.display(),
+            data = self.data.display(),
+            before = self.before,
+            after = self.after,
+        );
+
+        written_script(self.program.parent().expect("a folder"), body.as_bytes());
+        self
+    }
+
+    pub fn writing_its_port(mut self, port: u16, after_ms: u32) -> Self {
+        self.before.push_str(&format!(
+            "sleep {}\nprintf '%s' {port} > \"$DATA/ws.port\"\nprintf '127.0.0.1:%s' {port} > \"$DATA/ws.addr\"\n",
+            f64::from(after_ms) / 1000.0
+        ));
+        self.written()
+    }
+
+    pub fn exiting(mut self, code: i32) -> Self {
+        self.after = format!("exit {code}\n");
+        self.written()
+    }
+
+    pub fn ignoring_term(mut self) -> Self {
+        self.before.insert_str(0, "trap '' TERM\n");
+        self.written()
+    }
+
+    pub fn starts(&self) -> usize {
+        std::fs::read_to_string(self.control.join("starts")).map_or(0, |text| text.lines().count())
+    }
+
+    pub fn arguments(&self) -> Vec<Vec<String>> {
+        let text = std::fs::read_to_string(self.control.join("argv")).unwrap_or_default();
+
+        text.split("--\n")
+            .filter(|run| !run.is_empty())
+            .map(|run| run.lines().map(str::to_owned).collect())
+            .collect()
+    }
+
+    pub fn prefs_seen(&self) -> Vec<String> {
+        let text = std::fs::read_to_string(self.control.join("prefs_seen")).unwrap_or_default();
+
+        let mut runs: Vec<String> = text.split("--\n").map(str::to_owned).collect();
+
+        runs.pop();
+        runs
+    }
+}

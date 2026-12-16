@@ -1,7 +1,10 @@
 mod catalog;
+mod daemon;
 mod discovery;
 mod library;
+mod prefs;
 mod release;
 mod socket;
 mod support;
 mod web;
+mod withheld;

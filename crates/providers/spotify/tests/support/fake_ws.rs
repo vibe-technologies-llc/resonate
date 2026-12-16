@@ -1,6 +1,10 @@
 use std::{
+    io::ErrorKind,
     net::{SocketAddr, TcpListener},
-    sync::Arc,
+    sync::{
+        Arc,
+        mpsc::{self, Sender},
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -11,10 +15,17 @@ use tungstenite::{Message, accept};
 pub struct Fake {
     addr: SocketAddr,
     frames: Arc<Mutex<Vec<String>>>,
+    #[cfg_attr(not(unix), allow(dead_code))]
+    later: Sender<String>,
     _server: JoinHandle<()>,
 }
 
 impl Fake {
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub fn open() -> Self {
+        Self::serving(Vec::new(), false)
+    }
+
     pub fn playing(script: Vec<String>) -> Self {
         Self::serving(script, false)
     }
@@ -28,6 +39,7 @@ impl Fake {
         let addr = listener.local_addr().expect("a bound address");
         let frames = Arc::new(Mutex::new(Vec::new()));
         let kept = Arc::clone(&frames);
+        let (later, said_later) = mpsc::channel::<String>();
 
         let server = thread::spawn(move || {
             let Ok((stream, _)) = listener.accept() else {
@@ -49,9 +61,24 @@ impl Fake {
                 return;
             }
 
-            while let Ok(message) = socket.read() {
-                if let Message::Text(text) = message {
-                    kept.lock().push(text.as_str().to_owned());
+            socket
+                .get_ref()
+                .set_read_timeout(Some(Duration::from_millis(10)))
+                .expect("a read timeout");
+
+            loop {
+                while let Ok(event) = said_later.try_recv() {
+                    if socket.send(Message::text(event)).is_err() {
+                        return;
+                    }
+                }
+
+                match socket.read() {
+                    Ok(Message::Text(text)) => kept.lock().push(text.as_str().to_owned()),
+                    Ok(_) => {}
+                    Err(tungstenite::Error::Io(error))
+                        if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                    Err(_) => return,
                 }
             }
         });
@@ -59,8 +86,16 @@ impl Fake {
         Self {
             addr,
             frames,
+            later,
             _server: server,
         }
+    }
+
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub fn say(&self, frame: &str) {
+        self.later
+            .send(frame.to_owned())
+            .expect("a server still serving");
     }
 
     pub fn addr(&self) -> SocketAddr {
