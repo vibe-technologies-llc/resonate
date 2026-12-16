@@ -40,6 +40,10 @@ fn pid_left_in(data: &Path) -> Option<u32> {
     pid.parse().ok().filter(|pid| *pid != 0)
 }
 
+pub fn running_in(data: &Path, program: &Path) -> bool {
+    pid_left_in(data).is_some_and(|pid| lives(pid) && is_the_program(pid, program))
+}
+
 pub(super) fn ended(data: &Path, program: &Path, within: Duration) {
     let Some(pid) = pid_left_in(data) else {
         return;

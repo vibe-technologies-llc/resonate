@@ -11,7 +11,7 @@ use std::{
 use resonate_providers::Error;
 use resonate_spotify::soloist::{
     Command as Order, Launch, Quality, Running, Soloist, SoloistKey, Timings, device_name,
-    stop_soloist,
+    running_in, stop_soloist,
 };
 
 use crate::support::{fake_ws::Fake, soloist::FakeSoloist};
@@ -479,4 +479,31 @@ fn a_pidfile_cut_short_is_ignored_and_left_in_place_of_nothing() {
 
     other.kill().expect("ended");
     other.wait().expect("reaped");
+}
+
+#[test]
+fn a_running_soloist_is_read_from_the_pidfile_without_being_touched() {
+    let (folder, data) = setup("read");
+    let server = Fake::open();
+    let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
+
+    assert!(!running_in(&data, &fake.program));
+
+    let mut left: Child = Command::new(&fake.program).spawn().expect("a left soloist");
+    until("the left soloist to start", || fake.starts() == 1);
+
+    fs::write(
+        data.join("resonate.pid"),
+        format!("{} {}", left.id(), fake.program.display()),
+    )
+    .expect("a pidfile");
+
+    assert!(running_in(&data, &fake.program));
+    assert!(!running_in(&data, Path::new("/bin/sleep")));
+    assert!(left.try_wait().expect("a status").is_none());
+    assert!(data.join("resonate.pid").exists());
+
+    left.kill().expect("ended");
+    left.wait().expect("reaped");
+    assert!(!running_in(&data, &fake.program));
 }
