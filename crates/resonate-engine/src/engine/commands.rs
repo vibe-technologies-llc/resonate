@@ -266,6 +266,10 @@ impl Engine {
             }
             Command::Play => self.play(),
             Command::Pause => self.pause(),
+            Command::Release => {
+                self.release();
+                Ok(())
+            }
             Command::TogglePlayPause => {
                 if self.playing && !self.is_stranded() {
                     self.pause()

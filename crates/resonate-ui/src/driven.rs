@@ -9620,4 +9620,26 @@ mod tests {
             .update(&mut driven.cx, |root, cx| root.set_pane(Pane::Queue, cx));
         driven.until_drawn("spotify-up-next-0");
     }
+
+    #[gpui::test]
+    fn while_spotify_is_shown_a_play_command_never_starts_the_hidden_zone(cx: &mut TestAppContext) {
+        let (mut driven, connecting) = with_spotify_playing(
+            cx,
+            spotify_playing(a_spotify_song("Mirrored Song"), true, true),
+        );
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(resonate_engine::Command::Play, cx);
+            root.send(resonate_engine::Command::Stop, cx);
+            root.send(resonate_engine::Command::Next, cx);
+        });
+        driven.until_ticking(A_READ, |_, _| {
+            connecting.pressed() == [crate::ConnectKey::Toggle, crate::ConnectKey::Next]
+        });
+
+        assert_eq!(
+            driven.read(|root, cx| root.zones[0].player.read(cx).state().playback),
+            resonate_engine::PlaybackState::Idle
+        );
+    }
 }

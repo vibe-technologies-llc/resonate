@@ -99,18 +99,42 @@ impl Spotifying {
     }
 }
 
-fn key_of(command: &Command, shown: &ConnectShown) -> Option<ConnectKey> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verdict {
+    Press(ConnectKey),
+    Swallow,
+    NotTransport,
+}
+
+fn verdict_on(command: &Command, shown: &ConnectShown) -> Verdict {
+    let toggle_where = |wanted: bool| match shown.playing == wanted {
+        true => Verdict::Press(ConnectKey::Toggle),
+        false => Verdict::Swallow,
+    };
+
     match command {
-        Command::TogglePlayPause => Some(ConnectKey::Toggle),
-        Command::Play if !shown.playing => Some(ConnectKey::Toggle),
-        Command::Pause if shown.playing => Some(ConnectKey::Toggle),
-        Command::Next => Some(ConnectKey::Next),
-        Command::Previous => Some(ConnectKey::Previous),
-        Command::SetShuffle(on) => Some(ConnectKey::Shuffle(*on)),
-        Command::SetRepeat(RepeatMode::Off) => Some(ConnectKey::Repeat(ConnectRepeat::Off)),
-        Command::SetRepeat(RepeatMode::Queue) => Some(ConnectKey::Repeat(ConnectRepeat::Context)),
-        Command::SetRepeat(RepeatMode::Track) => Some(ConnectKey::Repeat(ConnectRepeat::Track)),
-        _ => None,
+        Command::TogglePlayPause => Verdict::Press(ConnectKey::Toggle),
+        Command::Play => toggle_where(false),
+        Command::Pause | Command::Stop => toggle_where(true),
+        Command::Next => Verdict::Press(ConnectKey::Next),
+        Command::Previous => Verdict::Press(ConnectKey::Previous),
+        Command::SetShuffle(on) => Verdict::Press(ConnectKey::Shuffle(*on)),
+        Command::SetRepeat(RepeatMode::Off) => {
+            Verdict::Press(ConnectKey::Repeat(ConnectRepeat::Off))
+        }
+        Command::SetRepeat(RepeatMode::Queue) => {
+            Verdict::Press(ConnectKey::Repeat(ConnectRepeat::Context))
+        }
+        Command::SetRepeat(RepeatMode::Track) => {
+            Verdict::Press(ConnectKey::Repeat(ConnectRepeat::Track))
+        }
+        Command::Seek(_)
+        | Command::SeekToMoment(_)
+        | Command::SeekBy(_)
+        | Command::JumpTo(_)
+        | Command::SetVolume(_)
+        | Command::Release => Verdict::Swallow,
+        _ => Verdict::NotTransport,
     }
 }
 
@@ -231,12 +255,14 @@ impl RootView {
         if !self.switcher.spotify_chosen() || self.acting_on_another_zone() {
             return false;
         }
-        let Some(key) = key_of(command, self.spotifying.shown()) else {
-            return false;
-        };
-
-        self.press_spotify(key, cx);
-        true
+        match verdict_on(command, self.spotifying.shown()) {
+            Verdict::Press(key) => {
+                self.press_spotify(key, cx);
+                true
+            }
+            Verdict::Swallow => true,
+            Verdict::NotTransport => false,
+        }
     }
 
     pub(crate) fn spotify_volume(&self, share: f32, cx: &mut Context<Self>) {
@@ -843,7 +869,8 @@ mod tests {
     }
 
     #[test]
-    fn the_keys_a_zone_would_take_become_spotifys_and_the_rest_are_left_alone() {
+    fn the_keys_a_zone_would_take_become_spotifys_and_no_transport_command_reaches_the_hidden_zone()
+    {
         let playing = playing_at(Duration::ZERO, None);
         let paused = ConnectShown {
             playing: false,
@@ -851,18 +878,30 @@ mod tests {
         };
 
         assert_eq!(
-            key_of(&Command::TogglePlayPause, &paused),
-            Some(ConnectKey::Toggle)
+            verdict_on(&Command::TogglePlayPause, &paused),
+            Verdict::Press(ConnectKey::Toggle)
         );
-        assert_eq!(key_of(&Command::Play, &playing), None);
-        assert_eq!(key_of(&Command::Play, &paused), Some(ConnectKey::Toggle));
-        assert_eq!(key_of(&Command::Pause, &paused), None);
-        assert_eq!(key_of(&Command::Next, &paused), Some(ConnectKey::Next));
+        assert_eq!(verdict_on(&Command::Play, &playing), Verdict::Swallow);
         assert_eq!(
-            key_of(&Command::SetRepeat(RepeatMode::Queue), &paused),
-            Some(ConnectKey::Repeat(ConnectRepeat::Context))
+            verdict_on(&Command::Play, &paused),
+            Verdict::Press(ConnectKey::Toggle)
         );
-        assert_eq!(key_of(&Command::Stop, &paused), None);
+        assert_eq!(verdict_on(&Command::Pause, &paused), Verdict::Swallow);
+        assert_eq!(
+            verdict_on(&Command::Stop, &playing),
+            Verdict::Press(ConnectKey::Toggle)
+        );
+        assert_eq!(verdict_on(&Command::Stop, &paused), Verdict::Swallow);
+        assert_eq!(
+            verdict_on(&Command::Next, &paused),
+            Verdict::Press(ConnectKey::Next)
+        );
+        assert_eq!(
+            verdict_on(&Command::SetRepeat(RepeatMode::Queue), &paused),
+            Verdict::Press(ConnectKey::Repeat(ConnectRepeat::Context))
+        );
+        assert_eq!(verdict_on(&Command::SeekBy(5), &paused), Verdict::Swallow);
+        assert_eq!(verdict_on(&Command::Clear, &paused), Verdict::NotTransport);
         assert_eq!(volume_key(0.504), ConnectKey::Volume(50));
         assert_eq!(volume_key(4.0), ConnectKey::Volume(100));
         assert_eq!(repeat_after(ConnectRepeat::Track), ConnectRepeat::Off);

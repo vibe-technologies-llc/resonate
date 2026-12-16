@@ -116,6 +116,18 @@ impl Engine {
         output.activate(false)
     }
 
+    pub(super) fn release(&mut self) {
+        if self.playing || self.track.is_none() || self.output.is_none() {
+            return;
+        }
+
+        let at = self.heard_position();
+
+        self.retire_the_output();
+        self.unbound = Some(at);
+        self.transport = TransportState::Paused;
+    }
+
     pub(super) fn set_active(&mut self, active: bool) -> Result<()> {
         let Some(output) = self.output.as_mut() else {
             return Ok(());

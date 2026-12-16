@@ -500,6 +500,26 @@ fn toggling_plays_a_silent_player_and_pauses_a_playing_one() {
 }
 
 #[test]
+fn a_pause_is_always_a_pause_whatever_the_mirror_says() {
+    let rig = ready("pause", listing_one_device);
+
+    rig.connect.press(Key::Pause).expect("sent");
+    rig.server.say(PLAYING);
+    until("playing", || {
+        rig.connect.mirror().status == resonate_spotify::soloist::Status::Playing
+    });
+    rig.connect.press(Key::Pause).expect("sent");
+
+    assert_eq!(
+        commands_said(&rig, 2),
+        [
+            r#"{"type":"command","command":"pause"}"#,
+            r#"{"type":"command","command":"pause"}"#,
+        ]
+    );
+}
+
+#[test]
 fn an_artist_plays_its_first_album() {
     let rig = ready("artist", |asked, _| match asked.path.as_str() {
         "/v1/artists/6sFIWsNpZYqfjUpaCgueju/albums" => {

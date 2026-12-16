@@ -663,8 +663,8 @@ so `editing` sees it.
   where `seekable` (otherwise a plain track), shuffle, repeat cycling off, context, track, and the
   volume rail. An advert draws *Advertisement*, no artist and no seek. A press is
   `press_spotify`; `send` hands a play, pause, next, previous, shuffle or repeat command to it while
-  Spotify is shown (`sent_to_spotify`), and seeking and volume do the same, so keys and the palette
-  drive it too; a refusal is told as the Services pane tells it (`connect_answered`). `queue_pane`
+  Spotify is shown (`sent_to_spotify`, `verdict_on`: a command that would not change what Spotify does, and every seek, jump or volume command, is swallowed), and seeking and volume do the same, so keys and the palette
+  drive it too and no transport command reaches the hidden zone; a refusal is told as the Services pane tells it (`connect_answered`). `queue_pane`
   shows `ConnectShown::upcoming` read-only under *Up next on Spotify* (`spotify_queue`).
   `RootView::send` goes through `Zones::send`, and a refusal is a toast naming the zone in the way
   (`zones::refusal`). **A command lands on the zone it was asked on, not the one shown when an await

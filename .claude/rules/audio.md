@@ -1063,9 +1063,15 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `spotify::exclusive::Exclusive` holds both sides: `Connecting::play` (and a `Toggle` that would start
   Spotify) first sends `Command::Pause` to every zone that is `Playing` or `Buffering`
   (`zones_paused`; Soloist's own sink is not known when it follows the system default, so every zone
-  is paused), and for a zone whose output `holds_its_device` it waits up to `RELEASED_WITHIN` (1 s)
-  for the published output to go. `Exclusive::watch` polls the zones every `WATCHED_EVERY` and, when
-  one begins to sound while Spotify does, presses *pause* on Soloist through `Away`.
+  is paused). A zone whose output `holds_its_device` is also sent `Command::Release`, since a pause
+  only fades and quiets the stream: `Release` (a paused zone only) retires the output and keeps the
+  place as `unbound`, as a lost graph does, so the output is published `None` and the stream is
+  closed once its fade ends, and `Play` binds a new one where the zone was left. `zones_paused` waits
+  up to `RELEASED_WITHIN` (1 s) for that output to go
+  (`a_zone_holding_its_device_lets_go_of_it_well_within_the_wait`). `Exclusive::watch` polls the zones
+  every `WATCHED_EVERY` and, when one begins to sound while Spotify does, sends Soloist a real pause
+  (`Key::Pause`, through `Away`); a zone `zones_paused` paused within `PAUSED_BY_US_FOR` never counts
+  as having begun (`zones_that_began`).
   **A device another zone holds bit-perfect is refused**: `Zones::holding` reads each other zone's
   published output, and one whose settings prefer bit-perfect and whose mode is `BitPerfect` or
   `Repacked` holds its sink (`holds_its_device`); `SetSink` naming that sink, or following the
