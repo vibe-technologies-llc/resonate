@@ -233,7 +233,17 @@ fn ready_launch(config: &Config, folders: &SoloistFolders) -> Result<Launch> {
         return Err(Error::SoloistExpired);
     }
 
-    launch_of(&setup, folders, config.sink.as_ref()).ok_or(Error::SoloistMissing)
+    launch_of(&setup, folders, pipewire_node_of(config)).ok_or(Error::SoloistMissing)
+}
+
+#[cfg(all(feature = "online", target_os = "linux"))]
+fn pipewire_node_of(config: &Config) -> Option<&NodeName> {
+    config.sink.as_ref()
+}
+
+#[cfg(all(feature = "online", not(target_os = "linux")))]
+const fn pipewire_node_of(_config: &Config) -> Option<&NodeName> {
+    None
 }
 
 #[cfg(feature = "online")]
