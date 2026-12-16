@@ -170,6 +170,17 @@ impl WindowSize {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub struct SoloistKeyGiven(pub String);
+
+impl fmt::Debug for SoloistKeyGiven {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple(stringify!(SoloistKeyGiven))
+            .field(&withheld(&self.0))
+            .finish()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Setting {
     Switched(Switch, bool),
@@ -273,7 +284,7 @@ pub enum Setting {
     TidalRefreshToken(String),
     SpotifyClientId(String),
     SpotifyRefreshToken(String),
-    SpotifySoloistKey(String),
+    SpotifySoloistKey(SoloistKeyGiven),
     SpotifySoloistPath(String),
     SpotifyQuality(resonate_core::SpotifyQuality),
     SpotifyDevice(String),

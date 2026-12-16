@@ -1,6 +1,10 @@
 use std::{
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -28,16 +32,44 @@ struct ConfigRead {
     config: Config,
 }
 
-struct BuildRead {
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ProgramStamp {
     program: PathBuf,
+    modified: Option<SystemTime>,
+    length: u64,
+}
+
+impl ProgramStamp {
+    fn of(program: &Path) -> Option<Self> {
+        let facts = program.metadata().ok()?;
+
+        Some(Self {
+            program: program.to_path_buf(),
+            modified: facts.modified().ok(),
+            length: facts.len(),
+        })
+    }
+}
+
+struct BuildRead {
+    stamp: ProgramStamp,
     build: Option<Build>,
+}
+
+struct Fetching<'a>(&'a AtomicBool);
+
+impl Drop for Fetching<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 pub(super) struct Connecting {
     settings: Option<PathBuf>,
     fetching: AtomicBool,
     config: Mutex<Option<ConfigRead>>,
-    build: Mutex<Option<BuildRead>>,
+    build: Arc<Mutex<Option<BuildRead>>>,
+    reading: Arc<AtomicBool>,
 }
 
 fn source() -> SourceId {
@@ -101,12 +133,13 @@ fn song_named(location: &MediaLocation) -> Option<Id> {
 }
 
 impl Connecting {
-    pub(super) const fn over(settings: Option<PathBuf>) -> Self {
+    pub(super) fn over(settings: Option<PathBuf>) -> Self {
         Self {
             settings,
             fetching: AtomicBool::new(false),
             config: Mutex::new(None),
-            build: Mutex::new(None),
+            build: Arc::new(Mutex::new(None)),
+            reading: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -163,31 +196,70 @@ impl Connecting {
         }
     }
 
-    fn build_of(&self, program: &Path) -> Option<Build> {
-        let mut held = self.build.lock();
+    fn read_build(held: &Mutex<Option<BuildRead>>, program: &Path) {
+        let Some(stamp) = ProgramStamp::of(program) else {
+            return;
+        };
 
-        if let Some(read) = held.as_ref()
-            && read.program == program
-        {
-            return read.build.clone();
+        if held.lock().as_ref().is_some_and(|read| read.stamp == stamp) {
+            return;
         }
 
         let build = build_of(program).ok();
 
-        *held = Some(BuildRead {
-            program: program.to_path_buf(),
-            build: build.clone(),
-        });
-        build
+        *held.lock() = Some(BuildRead { stamp, build });
+    }
+
+    fn built(&self, program: &Path) -> Option<Build> {
+        let stamp = ProgramStamp::of(program)?;
+        let held = self.build.lock();
+
+        match held.as_ref() {
+            Some(read) if read.stamp == stamp => read.build.clone(),
+            _ => {
+                drop(held);
+                self.read_in_the_background(program);
+                None
+            }
+        }
+    }
+
+    fn read_in_the_background(&self, program: &Path) {
+        if self.reading.swap(true, Ordering::AcqRel) {
+            return;
+        }
+
+        let held = Arc::clone(&self.build);
+        let reading = Arc::clone(&self.reading);
+        let program = program.to_path_buf();
+        let spawned = thread::Builder::new()
+            .name("resonate-soloist-build".to_owned())
+            .spawn(move || {
+                Self::read_build(&held, &program);
+                reading.store(false, Ordering::Release);
+            });
+
+        if let Err(error) = spawned {
+            tracing::warn!(%error, "Soloist's build could not be read");
+            self.reading.store(false, Ordering::Release);
+        }
     }
 
     fn ready(&self) -> SoloistShown {
         providers::spotify_program(self.settings.clone())
-            .and_then(|program| self.build_of(&program))
-            .map_or(SoloistShown::Failed, |build| SoloistShown::Ready {
+            .and_then(|program| self.built(&program))
+            .map_or(SoloistShown::Stopped, |build| SoloistShown::Ready {
                 build: build.version.to_string(),
                 expires: build.expires(),
             })
+    }
+
+    fn expired(&self) -> SoloistShown {
+        SoloistShown::Expired {
+            expired: providers::spotify_program(self.settings.clone())
+                .and_then(|program| self.built(&program))
+                .map(|build| build.expires()),
+        }
     }
 
     fn standing(&self, soloist: Option<&Soloist>) -> SoloistShown {
@@ -211,7 +283,7 @@ impl Connecting {
                 device: soloist.device(),
             },
             Running::Ready => self.ready(),
-            Running::Expired => SoloistShown::Expired,
+            Running::Expired => self.expired(),
             Running::Failed => SoloistShown::Failed,
         }
     }
@@ -297,11 +369,16 @@ impl ConnectingSeam for Connecting {
             return false;
         }
 
-        let fetched = spotify::fetch_soloist_quietly(&self.config_now());
+        let _fetching = Fetching(&self.fetching);
 
-        self.fetching.store(false, Ordering::Release);
-        match fetched {
-            Ok(()) => true,
+        match spotify::fetch_soloist_quietly(&self.config_now()) {
+            Ok(()) => {
+                *self.build.lock() = None;
+                if let Some(program) = self.program_when_stopped() {
+                    Self::read_build(&self.build, &program);
+                }
+                true
+            }
             Err(error) => {
                 tracing::warn!(%error, "Soloist was not fetched");
                 false
@@ -310,6 +387,9 @@ impl ConnectingSeam for Connecting {
     }
 
     fn start(&self) -> bool {
+        if let Some(program) = providers::spotify_program(self.settings.clone()) {
+            self.read_in_the_background(&program);
+        }
         providers::spotify_restarted(self.settings.clone())
     }
 
@@ -382,5 +462,54 @@ mod tests {
         assert!(!connecting.enqueue(&local));
         assert!(!connecting.enqueue(&spotify));
         assert!(!connecting.press(ConnectKey::Toggle));
+    }
+
+    #[cfg(unix)]
+    fn program_saying(folder: &Path, line: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let program = folder.join("soloist");
+
+        std::fs::create_dir_all(folder).expect("a scratch folder");
+        std::fs::write(&program, format!("#!/bin/sh\necho '{line}'\n")).expect("a program");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("a program that runs");
+        program
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fetching_again_shows_the_new_build_and_its_new_lapse() {
+        let folder = std::env::temp_dir().join(format!("resonate-build-{}", std::process::id()));
+        let held = Mutex::new(None);
+
+        let program = program_saying(
+            &folder,
+            "soloist 1.3.7.296 build 1786989713 (20260817) (gb24005ef46) (linux/x86_64)",
+        );
+        Connecting::read_build(&held, &program);
+        let first = held.lock().as_ref().and_then(|read| read.build.clone());
+
+        let program = program_saying(
+            &folder,
+            "soloist 1.4.0.300 build 1790000000 (20261001) (gb24005ef46) (linux/x86_64) again",
+        );
+        Connecting::read_build(&held, &program);
+        let second = held.lock().as_ref().and_then(|read| read.build.clone());
+
+        let _ = std::fs::remove_dir_all(&folder);
+
+        assert_eq!(first.expect("a build").version.as_ref(), "1.3.7.296");
+        let second = second.expect("a build");
+
+        assert_eq!(second.version.as_ref(), "1.4.0.300");
+        assert_ne!(second.expires(), first_expiry());
+    }
+
+    #[cfg(unix)]
+    fn first_expiry() -> resonate_core::CivilDate {
+        Build::read("soloist 1.3.7.296 build 1786989713 (20260817) (x)")
+            .expect("a build")
+            .expires()
     }
 }

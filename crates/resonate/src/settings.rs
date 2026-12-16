@@ -422,7 +422,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TidalRefreshToken(given) => given_or_cleared(given),
         Setting::SpotifyClientId(given) => given_or_cleared(given),
         Setting::SpotifyRefreshToken(given) => given_or_cleared(given),
-        Setting::SpotifySoloistKey(given) => given_or_cleared(given),
+        Setting::SpotifySoloistKey(given) => given_or_cleared(&given.0),
         Setting::SpotifySoloistPath(given) => given_or_cleared(given),
         Setting::SpotifyQuality(quality) => Some(quality.as_str().into()),
         Setting::SpotifyDevice(given) => given_or_cleared(given),
@@ -670,7 +670,9 @@ mod tests {
 
         file.apply(&[
             SettingChange::Store(Setting::Switched(Switch::SpotifySoloist, true)),
-            SettingChange::Store(Setting::SpotifySoloistKey("a-key".to_owned())),
+            SettingChange::Store(Setting::SpotifySoloistKey(resonate_ui::SoloistKeyGiven(
+                "a-key".to_owned(),
+            ))),
             SettingChange::Store(Setting::SpotifySoloistPath("/opt/soloist".to_owned())),
             SettingChange::Store(Setting::SpotifyQuality(
                 resonate_core::SpotifyQuality::Lossless,
@@ -683,7 +685,9 @@ mod tests {
         let written = config::load(Some(&path)).expect("the file reads back");
 
         file.apply(&[
-            SettingChange::Store(Setting::SpotifySoloistKey(String::new())),
+            SettingChange::Store(Setting::SpotifySoloistKey(resonate_ui::SoloistKeyGiven(
+                String::new(),
+            ))),
             SettingChange::Store(Setting::SpotifySoloistPath(String::new())),
             SettingChange::Store(Setting::SpotifyDevice(String::new())),
         ])

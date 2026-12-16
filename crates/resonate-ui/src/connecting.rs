@@ -11,7 +11,7 @@ pub enum SoloistShown {
     Stopped,
     Pairing { device: String },
     Ready { build: String, expires: CivilDate },
-    Expired,
+    Expired { expired: Option<CivilDate> },
     Failed,
 }
 

@@ -8282,7 +8282,7 @@ mod tests {
             driven.read(|_, cx| cx.global::<ResonateApp>().online.spotify_quality),
             resonate_core::SpotifyQuality::Lossless
         );
-        assert_eq!(connecting.called("start"), 1);
+        assert_eq!(connecting.called("start"), 0);
 
         let deadline = Instant::now() + PATIENCE;
 
@@ -8308,18 +8308,13 @@ mod tests {
         };
         let (mut driven, connecting) = soloist_shown(
             cx,
-            crate::SoloistShown::Ready {
-                build: "1.3.7.296".to_owned(),
-                expires: lapsed,
+            crate::SoloistShown::Expired {
+                expired: Some(lapsed),
             },
         );
         let said: &'static str = Box::leak(
-            crate::words::settings_spotify::SoloistLapsed {
-                build: "1.3.7.296",
-                date: lapsed.day_month_and_year(),
-            }
-            .said()
-            .into_boxed_str(),
+            crate::words::settings_spotify::soloist_lapsed_on(lapsed.day_month_and_year())
+                .into_boxed_str(),
         );
 
         driven.bounds_of(said);
@@ -8329,7 +8324,7 @@ mod tests {
         assert_eq!(connecting.called("fetch"), 1);
         assert_eq!(connecting.called("start"), 1);
 
-        *connecting.soloist.lock() = crate::SoloistShown::Expired;
+        *connecting.soloist.lock() = crate::SoloistShown::Expired { expired: None };
         driven.root.update(&mut driven.cx, |_, cx| cx.notify());
         driven.settle();
 

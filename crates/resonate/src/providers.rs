@@ -1358,6 +1358,79 @@ mod tests {
 
     #[cfg(all(feature = "online", unix))]
     #[test]
+    fn a_changed_quality_relaunches_the_same_soloist_once_with_the_new_launch() {
+        use std::{
+            os::unix::fs::PermissionsExt as _,
+            time::{Duration, Instant},
+        };
+
+        let folder =
+            std::env::temp_dir().join(format!("resonate-soloist-relaunch-{}", std::process::id()));
+        let (folders, program) = soloist_folders_in(&folder);
+        let starts = folder.join("starts");
+
+        std::fs::write(
+            &program,
+            format!(
+                "#!/bin/sh\necho started >> '{}'\nexec sleep 60\n",
+                starts.display()
+            ),
+        )
+        .expect("a program");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("a program that runs");
+
+        let prefs = folders.data.join("settings").join("prefs");
+        let started = || {
+            std::fs::read_to_string(&starts)
+                .map(|text| text.lines().count())
+                .unwrap_or(0)
+        };
+        let waiting_for = |holds: &dyn Fn() -> bool| {
+            let deadline = Instant::now() + Duration::from_secs(10);
+
+            while !holds() {
+                assert!(Instant::now() < deadline, "Soloist never settled");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let made = Made {
+            soloist_in: Some(folders),
+            ..Made::new(None)
+        };
+        let serving = |config: &Config| of_spotify(in_place(&Accounts::of(config), &made, true));
+
+        let before = spotify_with(Some(&program));
+
+        serving(&before);
+        waiting_for(&|| started() == 1);
+
+        let lossless = Config {
+            spotify_quality: Some(SpotifyQuality::Lossless),
+            ..before
+        };
+
+        serving(&lossless);
+        waiting_for(&|| {
+            started() == 2
+                && std::fs::read_to_string(&prefs)
+                    .is_ok_and(|text| text.contains("audio.play_bitrate_enumeration=5"))
+        });
+        std::thread::sleep(Duration::from_millis(600));
+
+        assert_eq!(started(), 2);
+
+        serving(&lossless);
+        std::thread::sleep(Duration::from_millis(300));
+
+        assert_eq!(started(), 2);
+
+        made.let_go_of_spotify();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[cfg(all(feature = "online", unix))]
+    #[test]
     fn a_spotify_account_is_served_in_place_and_plays_away_only_where_soloist_is_set_up() {
         let folder =
             std::env::temp_dir().join(format!("resonate-soloist-set-{}", std::process::id()));

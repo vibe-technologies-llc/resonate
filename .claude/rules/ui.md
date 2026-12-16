@@ -387,16 +387,19 @@ so `editing` sees it.
   (`connecting.rs`, installed as `ResonateApp::connecting` beside `syncing`; the binary's is
   `spotify/connecting.rs` over `Connect` and `Soloist`, the window naming no Spotify crate) answers
   `ConnectShown`: `SoloistShown` (`Unoffered` where `Target::here()` refuses, `Missing`, `Fetching`,
-  `Stopped`, `Pairing { device }`, `Ready { build, expires }`, `Expired`, `Failed`), the song as
+  `Stopped`, `Pairing { device }`, `Ready { build, expires }`, `Expired { expired }`, `Failed`), the song as
   `ConnectSong` (an ad has `advert` and no location), the mirror's position already advanced
   (`Position::now`), `seekable` and `skippable`. `spotify_playing` draws a switch (*Play through
   Soloist*), the key, own-copy path and device name as `SoloistField`s (the key masked, the note saying
   Soloist is given it on its command line), *Fetch Soloist* or *Fetch again* (`fetch` runs on a
   background task, always from Spotify's CDN, refused offline or on a metered connection that may not
   download), the standing with the build's date as the region writes it (`day_month_and_year`), the
-  quality choice (`SpotifyQuality`) and *Even out loudness*. Every change stores its key, calls
-  `the_sources_moved` (the one rebuild path, which relaunches the same Soloist) and `start`; switching
-  off calls `stop`. `Unoffered` draws only its note. The six keys sit in `Group::Spotify`, so a search
+  quality choice (`SpotifyQuality`) and *Even out loudness*. Every change stores its key and calls
+  `the_sources_moved`, the one rebuild path, which relaunches the same Soloist once with the new
+  launch (`a_changed_quality_relaunches_the_same_soloist_once_with_the_new_launch`); `start` is
+  asked only after a fresh fetch. The build is read off the window's thread and cached by the
+  program's file stamp (`fetching_again_shows_the_new_build_and_its_new_lapse`), `Expired` carrying
+  the date it lapsed when known. `Unoffered` draws only its note. The six keys sit in `Group::Spotify`, so a search
   for *lossless* or *soloist* finds it
   (`choosing_lossless_writes_the_setting_and_relaunches_soloist`,
   `an_expired_soloist_offers_to_fetch_again_and_says_when_it_lapsed`,

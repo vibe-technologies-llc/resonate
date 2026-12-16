@@ -1,15 +1,13 @@
-use std::time::SystemTime;
-
 use gpui::{
     AppContext as _, BorrowAppContext as _, Context, Entity, ParentElement as _, SharedString,
     Window,
 };
-use resonate_core::{CivilDate, ConfigKey, Switch};
+use resonate_core::{ConfigKey, Switch};
 
 use crate::{
     Notice, ResonateApp, Setting, SoloistShown, SpotifyQuality,
     icons::Icon,
-    settings::Online,
+    settings::{Online, SoloistKeyGiven},
     views::{
         field::Field,
         kit,
@@ -79,7 +77,7 @@ impl SoloistField {
 
     fn setting(self, given: String) -> Setting {
         match self {
-            Self::Key => Setting::SpotifySoloistKey(given),
+            Self::Key => Setting::SpotifySoloistKey(SoloistKeyGiven(given)),
             Self::Path => Setting::SpotifySoloistPath(given),
             Self::Device => Setting::SpotifyDevice(given),
         }
@@ -143,7 +141,7 @@ impl Choice for SpotifyQuality {
     }
 }
 
-fn standing(shown: &SoloistShown, today: CivilDate) -> String {
+fn standing(shown: &SoloistShown) -> String {
     match shown {
         SoloistShown::Unoffered => words::settings_spotify::soloist_unoffered().to_owned(),
         SoloistShown::Missing => words::settings_spotify::soloist_missing().to_owned(),
@@ -152,19 +150,17 @@ fn standing(shown: &SoloistShown, today: CivilDate) -> String {
         SoloistShown::Pairing { device } => {
             words::settings_spotify::soloist_pairing(device.as_str())
         }
-        SoloistShown::Ready { build, expires } if *expires < today => {
-            words::settings_spotify::SoloistLapsed {
-                build: build.as_str(),
-                date: expires.day_month_and_year(),
-            }
-            .said()
-        }
         SoloistShown::Ready { build, expires } => words::settings_spotify::SoloistReady {
             build: build.as_str(),
             date: expires.day_month_and_year(),
         }
         .said(),
-        SoloistShown::Expired => words::settings_spotify::soloist_expired().to_owned(),
+        SoloistShown::Expired {
+            expired: Some(date),
+        } => words::settings_spotify::soloist_lapsed_on(date.day_month_and_year()),
+        SoloistShown::Expired { expired: None } => {
+            words::settings_spotify::soloist_expired().to_owned()
+        }
         SoloistShown::Failed => words::settings_spotify::soloist_failed().to_owned(),
     }
 }
@@ -179,6 +175,10 @@ impl RootView {
     }
 
     fn soloist_moved(&mut self, cx: &mut Context<Self>) {
+        self.the_sources_moved(cx);
+    }
+
+    fn soloist_fetched(&mut self, cx: &mut Context<Self>) {
         self.the_sources_moved(cx);
         if Self::soloist_is_on(cx)
             && let Some(connecting) = cx.global::<ResonateApp>().connecting.clone()
@@ -247,13 +247,6 @@ impl RootView {
         cx.update_global::<ResonateApp, _>(|global, _| global.online.spotify_soloist = on);
         self.store(&Setting::Switched(Switch::SpotifySoloist, on), cx);
         self.the_sources_moved(cx);
-        if let Some(connecting) = cx.global::<ResonateApp>().connecting.clone() {
-            if on {
-                connecting.start();
-            } else {
-                connecting.stop();
-            }
-        }
         cx.notify();
     }
 
@@ -296,9 +289,6 @@ impl RootView {
             self.forget(key, cx);
         }
         self.the_sources_moved(cx);
-        if let Some(connecting) = cx.global::<ResonateApp>().connecting.clone() {
-            connecting.stop();
-        }
     }
 
     fn fetch_soloist(&mut self, cx: &mut Context<Self>) {
@@ -331,7 +321,7 @@ impl RootView {
                     cx,
                 );
                 if fetched {
-                    this.soloist_moved(cx);
+                    this.soloist_fetched(cx);
                 }
                 cx.notify();
             });
@@ -363,7 +353,7 @@ impl RootView {
         let fetching = self.settings_pane.read(cx).accounts.spotify.fetching
             || shown == SoloistShown::Fetching;
         let fetched = !matches!(shown, SoloistShown::Missing);
-        let standing = standing(&shown, CivilDate::at(SystemTime::now()));
+        let standing = standing(&shown);
 
         let mut body = rows.child(self.in_the_ring(
             "spotify-soloist",
