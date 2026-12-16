@@ -29,6 +29,7 @@ const ADDRESS_FILE: &str = "ws.addr";
 const QUEUE_LIMIT: u8 = 10;
 const POLLED_EVERY: Duration = Duration::from_millis(20);
 const CONNECTED_WITHIN: Duration = Duration::from_secs(2);
+const EXIT_AWAITED_AFTER_A_LOST_SOCKET: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Running {
@@ -350,9 +351,7 @@ fn supervise(shared: &Shared) {
 fn run(shared: &Shared, launch: &Launch, launches: u64) -> Outcome {
     let timings = shared.timings;
 
-    if let Err(error) =
-        fs::create_dir_all(&launch.data).and_then(|()| fs::create_dir_all(&launch.cache))
-    {
+    if let Err(error) = private_folder(&launch.data).and_then(|()| private_folder(&launch.cache)) {
         tracing::warn!(%error, "soloist's folders could not be made");
         return Outcome::Failed;
     }
@@ -406,12 +405,46 @@ fn served(shared: &Shared, launch: &Launch, launches: u64, reaped: &Reaped) -> O
         Err(over) => over,
     };
 
+    let over = match over {
+        Over::Lost => exit_awaited(reaped).map_or(Over::Lost, Over::Exited),
+        other => other,
+    };
+
     match over {
         Over::Interrupted(Interruption::Stop) => Outcome::Stopped,
         Over::Interrupted(Interruption::Relaunch) => Outcome::Relaunched,
         _ if stopped_for_good() => Outcome::Stopped,
         Over::Exited(Some(EXPIRED_EXIT_CODE)) => Outcome::Expired,
         Over::Exited(_) | Over::Lost => Outcome::Failed,
+    }
+}
+
+#[cfg(unix)]
+fn private_folder(folder: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt as _;
+
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(folder)
+}
+
+#[cfg(not(unix))]
+fn private_folder(folder: &std::path::Path) -> std::io::Result<()> {
+    fs::create_dir_all(folder)
+}
+
+fn exit_awaited(reaped: &Reaped) -> Option<Option<i32>> {
+    let began = Instant::now();
+
+    loop {
+        if let Ok(Some(status)) = reaped.exit() {
+            return Some(status.code());
+        }
+        if began.elapsed() >= EXIT_AWAITED_AFTER_A_LOST_SOCKET {
+            return None;
+        }
+        thread::sleep(POLLED_EVERY);
     }
 }
 
