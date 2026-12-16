@@ -32,7 +32,7 @@ impl Default for Mirror {
 }
 
 impl Mirror {
-    pub fn apply(&mut self, event: Event) {
+    pub fn apply(&mut self, event: Event, now_ms: u64) {
         match event {
             Event::Auth { logged_in, active } => {
                 self.logged_in = logged_in;
@@ -41,7 +41,8 @@ impl Mirror {
             Event::Playback(playback) => self.apply_playback(*playback),
             Event::Track(item) => {
                 self.item = item;
-                self.bound_the_position();
+                let length = self.item.as_ref().and_then(|item| item.length);
+                self.position = Some(Position::nought(now_ms, length));
             }
             Event::Status(status) => self.status = status,
             Event::Position(position) => {
@@ -49,7 +50,7 @@ impl Mirror {
                 self.bound_the_position();
             }
             Event::Queue { upcoming } => self.upcoming = upcoming,
-            Event::Volume(volume) => self.volume = volume,
+            Event::Volume(volume) => self.volume = volume.unwrap_or(self.volume),
             Event::Device { active } => self.active = active,
             Event::Context(context) => self.context = context,
             Event::Options { shuffle, repeat } => {
@@ -58,6 +59,10 @@ impl Mirror {
             }
             Event::Accepted | Event::Refused => {}
         }
+
+        if self.status != Status::Playing {
+            self.position = self.position.map(|position| position.frozen(now_ms));
+        }
     }
 
     fn apply_playback(&mut self, playback: Playback) {
@@ -65,7 +70,7 @@ impl Mirror {
         self.item = playback.item;
         self.context = playback.context;
         self.position = playback.position;
-        self.volume = playback.volume;
+        self.volume = playback.volume.unwrap_or(self.volume);
         self.active = playback.active;
         self.shuffle = playback.shuffle;
         self.repeat = playback.repeat;
