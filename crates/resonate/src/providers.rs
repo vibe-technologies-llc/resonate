@@ -152,11 +152,6 @@ pub fn spotify_restarted(settings: Option<PathBuf>) -> bool {
     made_once(settings).restart_soloist()
 }
 
-#[cfg(all(feature = "ui", feature = "online"))]
-pub fn spotify_let_go(settings: Option<PathBuf>) {
-    made_once(settings).let_go_of_spotify();
-}
-
 #[cfg(feature = "online")]
 pub fn youtube_music_named(config: &Config, settings: Option<PathBuf>) -> Option<Arc<YtMusic>> {
     let accounts = Accounts::of(config);

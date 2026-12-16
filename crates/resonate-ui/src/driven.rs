@@ -8253,11 +8253,6 @@ mod tests {
             self.calls.lock().push("start");
             true
         }
-
-        fn stop(&self) -> bool {
-            self.calls.lock().push("stop");
-            true
-        }
     }
 
     fn soloist_shown(

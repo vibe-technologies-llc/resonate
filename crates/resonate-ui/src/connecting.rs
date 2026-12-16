@@ -105,6 +105,4 @@ pub trait Connecting: Send + Sync {
     fn fetch(&self) -> bool;
 
     fn start(&self) -> bool;
-
-    fn stop(&self) -> bool;
 }
