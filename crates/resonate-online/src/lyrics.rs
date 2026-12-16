@@ -1,6 +1,7 @@
-use std::{sync::Arc, time::SystemTime};
+use std::{collections::VecDeque, sync::Arc, time::SystemTime};
 
-use resonate_core::SourceId;
+use parking_lot::Mutex;
+use resonate_core::{MediaLocation, SourceId};
 use resonate_library::{KeptLyrics, Library, LyricText, LyricsAsked};
 use resonate_lyrics::{
     Detail, LyricOp, LyricProvider, Lyrics, Voice, Wanted, read_document, read_lyrics,
@@ -183,10 +184,13 @@ fn asked_of(wanted: &Wanted) -> Option<LyricsAsked> {
     })
 }
 
+const AWAY_SHEETS_HELD: usize = 32;
+
 pub struct OnlineLyrics {
     client: Arc<Client>,
     library: Option<Arc<Library>>,
     source: SourceId,
+    away: Mutex<VecDeque<(MediaLocation, Option<LyricText>)>>,
 }
 
 impl OnlineLyrics {
@@ -195,10 +199,32 @@ impl OnlineLyrics {
             client,
             library,
             source: SourceId::new(ONLINE_LYRICS).unwrap_or_else(|_| SourceId::local()),
+            away: Mutex::new(VecDeque::new()),
         }
     }
 
+    fn held_away(&self, location: &MediaLocation) -> Option<Option<LyricText>> {
+        self.away
+            .lock()
+            .iter()
+            .find(|(held, _)| held == location)
+            .map(|(_, told)| told.clone())
+    }
+
+    fn hold_away(&self, location: &MediaLocation, told: Option<&LyricText>) {
+        let mut away = self.away.lock();
+
+        away.retain(|(held, _)| held != location);
+        if away.len() == AWAY_SHEETS_HELD {
+            away.pop_front();
+        }
+        away.push_back((location.clone(), told.cloned()));
+    }
+
     fn remembered(&self, wanted: &Wanted) -> Option<KeptLyrics> {
+        if !wanted.location.is_local() {
+            return None;
+        }
         let library = self.library.as_ref()?;
         match library.kept_lyrics(&wanted.location, wanted.span) {
             Ok(kept) => kept,
@@ -210,6 +236,10 @@ impl OnlineLyrics {
     }
 
     fn keep(&self, wanted: &Wanted, told: Option<&LyricText>) {
+        if !wanted.location.is_local() {
+            self.hold_away(&wanted.location, told);
+            return;
+        }
         let Some(library) = self.library.as_ref() else {
             return;
         };
@@ -228,6 +258,12 @@ impl LyricProvider for OnlineLyrics {
         let Some(asked) = asked_of(wanted) else {
             return Ok(None);
         };
+
+        if !wanted.location.is_local()
+            && let Some(held) = self.held_away(&wanted.location)
+        {
+            return held.as_ref().map_or(Ok(None), set_of);
+        }
 
         let kept = self.remembered(wanted);
 
@@ -349,5 +385,49 @@ mod tests {
         ));
 
         assert!(provider.lyrics(&bare).expect("nothing was asked").is_none());
+    }
+
+    #[test]
+    fn a_sheet_told_for_a_song_away_is_held_and_never_asked_for_again() {
+        let provider = OnlineLyrics::new(
+            Arc::new(Client::default()),
+            Some(Arc::new(
+                Library::open_in_memory().expect("an in-memory catalog"),
+            )),
+        );
+        let away = Wanted {
+            title: Some("Tidewrack".to_owned()),
+            artist: Some("Mara Vell".to_owned()),
+            ..Wanted::for_media(
+                MediaLocation::from_uri("spotify:track:4uLU6hMCjMI75M1A2tKUQC")
+                    .expect("a spotify location"),
+            )
+        };
+
+        provider.keep(&away, Some(&lined("[00:01.00]la")));
+
+        let lyrics = provider
+            .lyrics(&away)
+            .expect("the held sheet answers")
+            .expect("its lines are there");
+
+        assert_eq!(lyrics.source().as_str(), "lrclib");
+        assert_eq!(provider.remembered(&away), None);
+    }
+
+    #[test]
+    fn the_sheets_held_for_songs_away_are_bounded_and_the_oldest_goes_first() {
+        let provider = OnlineLyrics::new(Arc::new(Client::default()), None);
+        let location = |at: usize| {
+            MediaLocation::from_uri(&format!("spotify:track:{at}")).expect("a spotify location")
+        };
+
+        for at in 0..=AWAY_SHEETS_HELD {
+            provider.hold_away(&location(at), None);
+        }
+
+        assert!(provider.held_away(&location(0)).is_none());
+        assert!(provider.held_away(&location(1)).is_some());
+        assert!(provider.held_away(&location(AWAY_SHEETS_HELD)).is_some());
     }
 }

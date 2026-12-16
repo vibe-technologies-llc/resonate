@@ -13,7 +13,9 @@ use resonate_lyrics::{Credits, Detail, Sweep, Voice, Wanted};
 use crate::{
     clipboard,
     icons::Icon,
-    lyrics::{Asked, Heard, Look, Measures, Reading, rising, wanted_from_spotify},
+    lyrics::{
+        Asked, Heard, Look, Measures, Reading, is_a_file_of_its_own, rising, wanted_from_spotify,
+    },
     motion, theme,
     views::{
         focus::by_the_pointer,
@@ -88,8 +90,13 @@ impl RootView {
         let (asked, wanted) = match self.switcher.spotify_chosen() {
             true => {
                 let wanted = self.spotify_wanted_lyrics();
+                let asked = wanted.clone().map(Asked::away);
 
-                (wanted.clone().map(Asked::away), wanted)
+                if !self.lyrics.read(cx).asks_again(asked.as_ref()) {
+                    return;
+                }
+
+                (asked, wanted)
             }
             false => {
                 let model = self.player.read(cx);
@@ -105,10 +112,6 @@ impl RootView {
             }
         };
 
-        if !self.lyrics.read(cx).asks_again(asked.as_ref()) {
-            return;
-        }
-
         let catalog = self.library.read(cx).catalog();
 
         self.lyrics.update(cx, |model, cx| {
@@ -118,7 +121,13 @@ impl RootView {
     }
 
     fn nudge_the_lyrics(&mut self, ahead: LyricsAhead, cx: &mut Context<Self>) {
-        let Some(wanted) = self.lyrics.read(cx).looked_for().cloned() else {
+        let Some(wanted) = self
+            .lyrics
+            .read(cx)
+            .looked_for()
+            .filter(|wanted| is_a_file_of_its_own(wanted))
+            .cloned()
+        else {
             return;
         };
 
@@ -213,7 +222,7 @@ impl RootView {
             placing || model.is_turning(now)
         });
 
-        let (look, synced, following, sourced, quiet) = {
+        let (look, synced, following, sourced, quiet, kept_by_file) = {
             let model = self.lyrics.read(cx);
             (
                 model.look().clone(),
@@ -221,10 +230,11 @@ impl RootView {
                 model.following(now),
                 model.has_a_source(),
                 model.looks_quietly(now),
+                model.looks_for_a_file(),
             )
         };
 
-        let heading = self.lyrics_heading(playing, &look, synced, following, cx);
+        let heading = self.lyrics_heading(playing, &look, synced, following, kept_by_file, cx);
 
         let body = match &look {
             Look::Searching if quiet => quietly(moving),
@@ -236,7 +246,7 @@ impl RootView {
             Look::Nothing | Look::Missing if sourced => kit::empty(
                 Icon::Lyrics,
                 words::lyrics_pane::missing(),
-                Some(words::lyrics_pane::sidecar_hint()),
+                kept_by_file.then_some(words::lyrics_pane::sidecar_hint()),
             ),
             Look::Nothing | Look::Missing => kit::empty(
                 Icon::Lyrics,
@@ -262,6 +272,7 @@ impl RootView {
         look: &Look,
         synced: bool,
         following: bool,
+        kept_by_file: bool,
         cx: &mut Context<Self>,
     ) -> Div {
         let chosen = self.lyrics.read(cx).reading();
@@ -314,7 +325,7 @@ impl RootView {
                                 ),
                             )
                         })
-                        .when(synced, |actions| {
+                        .when(synced && kept_by_file, |actions| {
                             actions
                                 .child(self.lyric_timing(ahead, cx))
                                 .child(hint::explains(

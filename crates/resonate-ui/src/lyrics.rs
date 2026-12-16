@@ -218,6 +218,10 @@ impl Asked {
     }
 }
 
+pub(crate) fn is_a_file_of_its_own(wanted: &Wanted) -> bool {
+    wanted.location.is_local()
+}
+
 pub(crate) fn wanted_from_spotify(song: &ConnectSong, length: Option<Duration>) -> Option<Wanted> {
     let title = song.title.as_ref().filter(|title| !title.is_empty())?;
     let location = song.location.clone().filter(|_| !song.advert)?;
@@ -699,6 +703,7 @@ impl LyricsModel {
         catalog: Arc<Library>,
         cx: &mut Context<Self>,
     ) {
+        let wanted = wanted.filter(is_a_file_of_its_own);
         let nudged = wanted.as_ref().map(Nudged::of);
 
         if self.ahead_for == nudged {
@@ -733,6 +738,10 @@ impl LyricsModel {
             });
             let _ = landed;
         });
+    }
+
+    pub fn looks_for_a_file(&self) -> bool {
+        self.looked_for.as_ref().is_none_or(is_a_file_of_its_own)
     }
 
     pub const fn looked_for(&self) -> Option<&Wanted> {
@@ -1440,6 +1449,18 @@ mod tests {
             Some(wanted.location),
             MediaLocation::from_uri("spotify:track:4uLU6hMCjMI75M1A2tKUQC")
         );
+    }
+
+    #[test]
+    fn a_song_away_has_no_file_to_keep_its_timing_by() {
+        let away = wanted_from_spotify(
+            &spotify_song(Some("Tidewrack"), false),
+            Some(Duration::from_secs(213)),
+        )
+        .expect("a song to look up");
+
+        assert!(!is_a_file_of_its_own(&away));
+        assert!(is_a_file_of_its_own(&wanting(None)));
     }
 
     #[test]

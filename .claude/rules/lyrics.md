@@ -188,6 +188,14 @@ dependency (tested without a window).
   `file_to_save_beside` answers a path only for a whole local file, so *Save the lyrics* never
   reaches a `spotify:` location
   (`spotify_lyrics_are_never_saved_beside_a_file`).
+  **Its timing is not kept**: the stepper and the sidecar hint are drawn only where
+  `LyricsModel::looks_for_a_file` (`is_a_file_of_its_own`), since a nudge is kept by a file's path and a
+  song away has none; hiding the stepper, rather than holding the nudge in memory, keeps one meaning
+  for a nudge (kept with the file) and no failure toast. `OnlineLyrics` skips the catalog for a
+  location that is not local and holds each sheet it told for one in a bounded in-memory list
+  (`AWAY_SHEETS_HELD`, 32, oldest first out, a miss held too), so a track change or an advert's return
+  within the session asks LRCLIB and Better Lyrics once
+  (`a_sheet_told_for_a_song_away_is_held_and_never_asked_for_again`).
 
 - **Fetched words leave the catalog only when the listener asks, as a sidecar the reader takes
   back first** (`beside.rs`: `plan_beside`, `write_beside`). The form is what the catalog keeps:
