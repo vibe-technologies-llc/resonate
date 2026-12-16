@@ -89,28 +89,19 @@ fn signalled(pid: u32, signal: rustix::process::Signal) {
 
 #[cfg(windows)]
 pub(super) fn asked_to_end(pid: u32) {
-    taskkill(pid, false);
+    killed(pid);
 }
 
 #[cfg(windows)]
 fn killed(pid: u32) {
-    taskkill(pid, true);
-}
-
-#[cfg(windows)]
-fn taskkill(pid: u32, forced: bool) {
     use std::{os::windows::process::CommandExt, process::Command};
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    let mut command = Command::new("taskkill");
-
-    command.args(["/PID", &pid.to_string()]);
-    if forced {
-        command.arg("/F");
-    }
-    command.creation_flags(CREATE_NO_WINDOW);
-    let _ = command.output();
+    let _ = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/F"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
 }
 
 #[cfg(target_os = "linux")]

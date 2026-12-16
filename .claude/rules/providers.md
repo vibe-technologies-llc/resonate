@@ -1320,6 +1320,8 @@ so the scheme is in neither `PLAYED_IN_PLACE` nor the bus's list and `Spotify::s
 `NotOffered` under `ProviderOp::Stream` (`a_spotify_song_is_never_streamed_and_a_browse_only_account_plays_nothing_away`).
 `PlaysInPlace::plays_away` is true only where a `Connect` was given (`Roled` ANDs it with the stream
 role); a `Spotify` with none browses, searches, favourites and edits playlists and plays nothing.
+`plays_songs` is false whatever it holds, so no zone is ever handed a `spotify:` row (the engine
+cannot open one): Play and Queue show only through `plays_away` and `Connecting`.
 
 - **The token comes through a seam, never a client.** `Bearer::bearing` answers a `Bearing` (the
   access token and what it is `Granted`, as scope words) or an `Unbearing` (`SignedOut`, `Lapsed`,
@@ -1455,7 +1457,15 @@ role); a `Spotify` with none browses, searches, favourites and edits playlists a
   touching it, which is how `spotify --status` stays passive. **`stop_soloist` is permanent for the
   process and is called only from the binary's `stop_the_tools`**, with the other tools' stops, never
   from a settings switch (turning Soloist off or the account away is `Soloist::stopped` through
-  `Made::let_go_of_spotify`, which a later switch can undo).
+  `Made::let_go_of_spotify`, which a later switch can undo). **A stop never waits where the window
+  draws**: `stopped_apart` takes the `Connected` out under the lock and ends it on a thread of its
+  own, since `Soloist::stopped` joins the supervisor, which waits up to `Timings::ended_within`
+  for the process to exit; on Windows a request to end is `taskkill /F` at once, since a process with
+  no window cannot be asked politely
+  (`letting_go_of_spotify_never_waits_for_a_soloist_that_ignores_being_asked_to_end`). The first
+  *Fetch Soloist* starts it: `Made::restart_soloist`, finding nothing connected, forgets the built
+  Spotify so the next build reaches the program
+  (`a_soloist_fetched_after_spotify_was_built_without_it_is_started_by_the_restart`).
 - **`Connect` plays and keys through Soloist, and the Web API where Soloist cannot.** `Connect::play`
   sends `Command::Play` for a track, an episode, or an album, playlist or show without a start song;
   for a start song it asks `/me/player/play` on the device with `context_uri` and an `offset` (a
@@ -1472,7 +1482,10 @@ role); a `Spotify` with none browses, searches, favourites and edits playlists a
   context and track is on. **Connect's reads are not gated by metering**: the device list, an artist's
   first album and an episode's resume point serve a song played in place, which is neither switch's
   (`CLAUDE.md`'s metered invariant), so `Connect`'s `WebAsker` is built with no gate where
-  `Spotify`'s is gated; the listener's press is what asks. Playback and the library's writes need
+  `Spotify`'s is gated; the listener's press is what asks. The access token Connect's Web API calls
+  carry is renewed through `SpotifyAccount::bearing`, which does not read the metered gate that
+  `access` (the lookups) does, while `online = false` still stops it
+  (`a_bearing_for_playback_is_renewed_on_a_metered_connection_and_a_lookup_is_not`). Playback and the library's writes need
   `user-modify-playback-state`, `NotGranted` where the account lacks it
   (`a_write_without_the_scope_is_refused_before_anything_is_asked`).
 - **A zone and Spotify never sound together** (`audio.md`: `spotify::exclusive::Exclusive`).

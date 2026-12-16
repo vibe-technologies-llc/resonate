@@ -711,6 +711,17 @@ struct Connected {
 }
 
 #[cfg(feature = "online")]
+fn stopped_apart(held: Connected) {
+    let spawned = std::thread::Builder::new()
+        .name("resonate-soloist-stop".to_owned())
+        .spawn(move || held.soloist.stopped());
+
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "Soloist could not be stopped apart");
+    }
+}
+
+#[cfg(feature = "online")]
 struct Roling {
     inner: Arc<dyn PlaysInPlace>,
     roled: Arc<dyn PlaysInPlace>,
@@ -821,7 +832,7 @@ impl Made {
 
         let Some(launch) = launch else {
             if let Some(held) = connected.take() {
-                held.soloist.stopped();
+                stopped_apart(held);
             }
             return None;
         };
@@ -871,8 +882,10 @@ impl Made {
     }
 
     fn let_go_of_spotify(&self) {
-        if let Some(held) = self.connected.lock().take() {
-            held.soloist.stopped();
+        let held = self.connected.lock().take();
+
+        if let Some(held) = held {
+            stopped_apart(held);
         }
         *self.spotify.held.lock() = None;
     }
@@ -1460,6 +1473,39 @@ mod tests {
         assert!(made.connection().is_some());
 
         made.let_go_of_spotify();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[cfg(all(feature = "online", unix))]
+    #[test]
+    fn letting_go_of_spotify_never_waits_for_a_soloist_that_ignores_being_asked_to_end() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let folder =
+            std::env::temp_dir().join(format!("resonate-soloist-stuck-{}", std::process::id()));
+        let (folders, program) = soloist_folders_in(&folder);
+
+        std::fs::write(&program, "#!/bin/sh\ntrap '' TERM\nsleep 8\n").expect("a program");
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+            .expect("a program that runs");
+
+        let made = Made {
+            soloist_in: Some(folders),
+            ..Made::new(None)
+        };
+        let config = spotify_with(Some(&program));
+
+        of_spotify(in_place(&Accounts::of(&config), &made, true));
+        assert!(made.connection().is_some());
+        std::thread::sleep(std::time::Duration::from_millis(300));
+
+        let began = std::time::Instant::now();
+
+        made.let_go_of_spotify();
+
+        assert!(began.elapsed() < std::time::Duration::from_millis(1500));
+        assert!(made.connection().is_none());
+
         let _ = std::fs::remove_dir_all(&folder);
     }
 
