@@ -859,10 +859,15 @@ impl Made {
 
     #[cfg(feature = "ui")]
     fn restart_soloist(&self) -> bool {
-        self.connected.lock().as_ref().is_some_and(|held| {
+        let restarted = self.connected.lock().as_ref().is_some_and(|held| {
             held.soloist.relaunched(held.launch.clone());
             true
-        })
+        });
+
+        if !restarted {
+            *self.spotify.held.lock() = None;
+        }
+        restarted
     }
 
     fn let_go_of_spotify(&self) {
@@ -1424,6 +1429,35 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
 
         assert_eq!(started(), 2);
+
+        made.let_go_of_spotify();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[cfg(all(feature = "online", feature = "ui", unix))]
+    #[test]
+    fn a_soloist_fetched_after_spotify_was_built_without_it_is_started_by_the_restart() {
+        let folder =
+            std::env::temp_dir().join(format!("resonate-soloist-late-{}", std::process::id()));
+        let (folders, program) = soloist_folders_in(&folder);
+        let later = folder.join("later");
+        let made = Made {
+            soloist_in: Some(folders),
+            ..Made::new(None)
+        };
+        let config = spotify_with(Some(&later));
+
+        of_spotify(in_place(&Accounts::of(&config), &made, true));
+        assert!(made.connection().is_none());
+
+        std::fs::copy(&program, &later).expect("a fetched program");
+
+        assert!(!made.restart_soloist());
+
+        let served = of_spotify(in_place(&Accounts::of(&config), &made, true));
+
+        assert!(served[0].plays_away());
+        assert!(made.connection().is_some());
 
         made.let_go_of_spotify();
         let _ = std::fs::remove_dir_all(&folder);

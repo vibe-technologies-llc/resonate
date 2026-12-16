@@ -188,12 +188,12 @@ impl RootView {
     }
 
     fn soloist_fetched(&mut self, cx: &mut Context<Self>) {
-        self.the_sources_moved(cx);
         if Self::soloist_is_on(cx)
             && let Some(connecting) = cx.global::<ResonateApp>().connecting.clone()
         {
             connecting.start();
         }
+        self.the_sources_moved(cx);
     }
 
     pub(crate) fn soloist_given(
