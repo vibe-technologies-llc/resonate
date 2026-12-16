@@ -7,7 +7,7 @@ use std::{
 
 use parking_lot::Mutex;
 use resonate_providers::{Bearer, Bearing, Granted, Unbearing};
-use resonate_spotify::{Endpoints, WebAsker};
+use resonate_spotify::{Endpoints, Spotify, WebAsker};
 
 pub struct Canned {
     pub status: u16,
@@ -76,13 +76,19 @@ impl Fake {
         Self { url, heard }
     }
 
+    fn endpoints(&self) -> Endpoints {
+        Endpoints {
+            api: format!("{}/v1/", self.url),
+            images: format!("{}/image/", self.url),
+        }
+    }
+
     pub fn asker(&self, bearer: Arc<dyn Bearer>) -> WebAsker {
-        WebAsker::new(
-            bearer,
-            Endpoints {
-                api: format!("{}/v1/", self.url),
-            },
-        )
+        WebAsker::new(bearer, self.endpoints())
+    }
+
+    pub fn spotify(&self, bearer: Arc<dyn Bearer>) -> Spotify {
+        Spotify::at(bearer, self.endpoints(), None)
     }
 
     pub fn heard(&self) -> Vec<Asked> {

@@ -1,5 +1,12 @@
+mod connect;
+mod in_place;
 mod uri;
 mod web;
+
+use std::sync::Arc;
+
+use resonate_core::SourceId;
+use resonate_providers::Bearer;
 
 #[allow(dead_code)]
 mod words {
@@ -7,9 +14,37 @@ mod words {
 }
 
 pub use crate::{
+    connect::Connect,
     uri::{Kind, SCHEME, SpotifyUri},
     web::{Endpoints, Method, WebAsker},
 };
+
+pub struct Spotify {
+    source: SourceId,
+    asker: WebAsker,
+    #[allow(dead_code)]
+    connect: Option<Arc<Connect>>,
+}
+
+impl Spotify {
+    #[must_use]
+    pub fn new(bearer: Arc<dyn Bearer>, connect: Option<Arc<Connect>>) -> Self {
+        Self::at(bearer, Endpoints::spotify(), connect)
+    }
+
+    #[must_use]
+    pub fn at(
+        bearer: Arc<dyn Bearer>,
+        endpoints: Endpoints,
+        connect: Option<Arc<Connect>>,
+    ) -> Self {
+        Self {
+            source: SourceId::new(SCHEME).expect("a source name that is usable"),
+            asker: WebAsker::new(bearer, endpoints),
+            connect,
+        }
+    }
+}
 
 #[cfg(test)]
 mod said_through_the_catalog {
