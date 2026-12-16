@@ -1202,8 +1202,7 @@ the listener's, by `Tool`; searching does not. It works with no cookies at the f
   (`a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept`), with real AAC in
   fragmented MP4 and Opus in WebM made by ffmpeg (`RESONATE_YTMUSIC_FFMPEG_TESTS`:
   `a_youtube_music_aac_in_fragmented_mp4_streams_decodes_and_seeks_back`,
-  `a_youtube_music_opus_in_webm_streams_decodes_and_seeks_back`; the decoder cannot seek a fragmented
-  MP4 once it has read to the end, mid-song seeks work), the bytes, headers and re-asks
+  `a_youtube_music_opus_in_webm_streams_decodes_and_seeks_back`), the bytes, headers and re-asks
   in the crate (`a_song_is_streamed_from_the_url_yt_dlp_names_with_its_headers_and_seeks`,
   `an_opus_in_webm_song_streams_where_no_m4a_is_offered`). Playing is not keeping: a keep is still
   `download` (*What lands is the stream as served*), and each role is turned off on its own.
@@ -1309,6 +1308,179 @@ dependency; the layering job refuses `wry`, `tao`, `webkit2gtk` and `webview2-co
   through, and `yt-dlp` read the jar the window wrote: the account's *Liked Music* and the Premium
   formats 774 and 141 of `CHECKED_WITH`. WebView2 is cross-checked only; the sign-in there waits on
   a Windows machine (`docs/FEATURES.md`). How long a jar lasts is not known.
+
+## A Spotify account played through Soloist
+
+`resonate-spotify` (`crates/providers/spotify`) is a **stream backend whose playback happens away
+from the engine** (it offers `Roles` of stream alone: `Reachable::Spotify`). It reaches the seam,
+core, `resonate-fetch` and `resonate-words` alone; the Web API gives it the catalog and Spotify's
+official **Soloist** receiver (a closed binary, run as a child process and driven over a loopback
+WebSocket) plays the audio straight to an output. A song never reaches the decoder, DSP or equaliser,
+so the scheme is in neither `PLAYED_IN_PLACE` nor the bus's list and `Spotify::streamed` is
+`NotOffered` under `ProviderOp::Stream` (`a_spotify_song_is_never_streamed_and_a_browse_only_account_plays_nothing_away`).
+`PlaysInPlace::plays_away` is true only where a `Connect` was given (`Roled` ANDs it with the stream
+role); a `Spotify` with none browses, searches, favourites and edits playlists and plays nothing.
+
+- **The token comes through a seam, never a client.** `Bearer::bearing` answers a `Bearing` (the
+  access token and what it is `Granted`, as scope words) or an `Unbearing` (`SignedOut`, `Lapsed`,
+  `Unreached`); `Bearer::refused` says the token just given was turned away. The crate holds no
+  refresh token and no client ID: the binary's `SpotifyBearer` fills the seam from `resonate-online`'s
+  PKCE account (`online.md`). A `Bearing` and a `Granted` print no token. `WebAsker` is the one Web
+  API client: the bearer and `resonate`'s User-Agent on every ask, `Pacing` at `ASKED_APART` (100 ms,
+  overlapping asks allowed), a `429` waited out by `Retry-After` up to `WAITED_AT_MOST` and then
+  turned away as `Busy`, a `401` asked once more with the next token and then
+  `Error::AuthorizationLapsed` (`a_token_refused_once_is_lapsed_and_asked_with_the_next`,
+  `a_token_refused_twice_is_a_lapsed_authorization`), a `403` a plain `Refused`, a `404` typed.
+  **A read never checks the grant**; a write and playback ask `WebAsker::requiring` first, which is
+  `Error::NotGranted { scope }` where an account signed in before the scopes widened lacks it, so
+  the window says *sign in again* rather than meeting a bare 403
+  (`a_read_never_checks_the_grant_and_a_403_or_404_is_typed`,
+  `a_write_the_grant_does_not_allow_is_refused_before_it_is_asked`,
+  `an_account_signed_in_with_the_old_scopes_is_told_to_sign_in_again_before_a_write`).
+  A read is held by a metered connection (`Spotify::gated`, `Error::Metered`; a write still goes:
+  `a_read_held_by_a_metered_connection_asks_nothing_and_a_write_still_goes`).
+- **A Spotify URI is `SpotifyUri`** (`spotify:track:<id>` or `https://open.spotify.com/<kind>/<id>`,
+  a 22-character id), and the seam's `Id` carries a bare id for a track, an album, an artist, and
+  `episode:`, `show:` or `playlist:` before one of the others (`SpotifyUri::seam_id`,
+  `SpotifyUri::of`): a track and an episode are `Named::Song`, an album and a show `Named::Album`
+  (a podcast is an album of its episodes, newest first), a playlist `Named::Mix`
+  (`every_kind_survives_the_seams_ids_and_back`).
+- **What the Personal tier offers, and what it lacks.** Offered and used: search (at most 10 an
+  ask, one for every kind: `searched`), tracks, albums, artists, shows and episodes, an artist's
+  albums, an album's tracks and a show's episodes, the saved songs, albums and shows, the followed
+  artists, the `/me/library` writes and `contains` by URI, `/me/playlists` and a playlist's `items`,
+  every `/me/player*` route, the top songs and artists and the recently played. **Gone for a new
+  app**: `/recommendations`, related artists, audio features, `/browse/*`, an artist's top tracks,
+  the `PUT` and `DELETE` writes on `/me/tracks` and `/me/following`, the `/playlists/{id}/tracks`
+  paths and popularity. So there is no *similar to* and no *top tracks* of an artist, an artist
+  page lists its albums, singles and compilations but not its appearances, and a favourite is
+  `/me/library` (`favoured`: a song, an album or an artist; a playlist cannot be favoured). A
+  song's heart is known through `known_favoured` (`/me/library/contains`, forty URIs an ask,
+  `URIS_AN_ASK`) and the marks a page draws are asked for the songs it lists; a failed mark leaves
+  the songs unmarked and the browse whole (`a_failed_mark_leaves_the_songs_unmarked_and_the_browse_whole`).
+  **An account with the old three scopes browses**: a refused `/me/following` leaves the first page
+  without followed artists, and a shelf the grant cannot read is not offered
+  (`an_account_signed_in_before_follows_were_asked_still_browses_its_saved_albums_songs_and_playlists`,
+  `a_shelf_the_grant_cannot_read_is_not_offered`,
+  `opening_a_shelf_the_grant_cannot_read_says_to_sign_in_again`). Listings are bounded
+  (`FAVOURITES_AT_MOST`, `PLAYLIST_SONGS_AT_MOST`, `EPISODES_AT_MOST`, `PAGES_AT_MOST`; a page that
+  repeats its next link ends when it adds nothing). Covers come from `https://i.scdn.co/image/` by
+  name alone, any other host never asked (`a_cover_from_any_host_but_spotifys_image_host_is_never_asked`).
+  Lyrics are not Spotify's: they come from Resonate's own providers by title, artist and length
+  (`lyrics.md`).
+- **Shelves are built from what remains.** `Shelf` is a mix the first page lists after the saved
+  items, read as `Named::Mix` by the shelf's id (`top:short`, `top:medium`, `top:long`, `recent`,
+  `new`, `discover:albums`): the top songs over the three spans, the recently played (consecutive
+  repeats folded), the albums released in the last `NEW_WITHIN_DAYS` (56) by the artists the listener
+  follows (the newest first, at most `NEW_SONGS_AT_MOST`) and albums by their top artists they have
+  not saved. Each names the scope it reads (`user-top-read`, `user-read-recently-played`,
+  `user-follow-read`) and is offered only where the grant holds it
+  (`new_from_followed_keeps_only_releases_of_the_last_eight_weeks_newest_first`,
+  `discovery_never_offers_an_album_already_saved`,
+  `recently_played_folds_consecutive_repeats_and_a_top_shelf_asks_its_time_range`).
+  **A shelf queues best-effort**: `Spotify::played` of a shelf plays its first song through Soloist and
+  queues the rest one at a time, at most `QUEUED_FROM_A_SHELF_AT_MOST` (50); once the first song plays
+  a failed enqueue stops the queueing, is logged at `warn` with the count queued, and the play
+  answers `Ok`, since the listener hears what they asked for
+  (`a_shelf_plays_its_first_song_and_queues_the_rest_up_to_fifty`,
+  `a_shelf_whose_queueing_fails_midway_still_plays_its_first_song_and_answers_ok`); a shelf started from a
+  song it does not hold plays nothing (`a_shelf_asked_to_start_from_a_song_it_does_not_hold_plays_nothing`).
+- **Soloist is fetched on the listener's request and never redistributed.** `soloist::Target::here`
+  names the archive of the machine (`Target::archive`: `soloist_release_x86_64.tar.gz`, `_arm64`,
+  `_arm32`, `_osx_arm64.tar.gz`, `_windows_x86_64.zip`; `Target::program`), and
+  `soloist::fetched_by_default` fetches it from `SOLOIST_CDN` (`https://soloist-builds.spotifycdn.com/`)
+  alone, into the data folder, only on the listener's press or command (`spotify --fetch-soloist`, the
+  settings pane's *Fetch Soloist*), a download that `download-on-metered` gates and `online = false`
+  stops (`binary.md`). The archive is read through `ureq` and unpacked by `tar` and `flate2`
+  (`rust_backend`), or `zip` with `deflate-flate2` on Windows (`dependencies.md`); only the program is
+  kept, made executable, an entry climbing out of the folder or past `PROGRAM_BYTES_AT_MOST` refused, the
+  archive capped at `ARCHIVE_BYTES_AT_MOST`, a `.partial` of an earlier fetch never spliced onto a new
+  archive and a second fetch refused while one holds it
+  (`the_archive_for_this_machine_is_fetched_and_only_its_program_kept_executable`,
+  `an_archive_entry_climbing_out_of_the_folder_or_past_the_size_bound_is_refused`,
+  `a_partial_left_by_an_earlier_fetch_is_never_spliced_onto_a_new_archive`,
+  `a_second_fetch_while_one_holds_the_archive_is_refused_and_touches_nothing`). There is no checksum
+  to hold it to; the listener's own copy (`spotify-soloist-path`) is used as it stands.
+- **A build lapses after ninety days.** `soloist::build_of` runs `soloist --version` and reads the
+  `Build` (version and the date in parentheses; `Build::expires` is `A_BUILD_LASTS_DAYS` (90) later,
+  `Build::fetch_again` is true within `FETCHED_AGAIN_WITHIN_DAYS` (7) of it), and a program that
+  exits `10` is an expired build (`a_program_that_exits_ten_on_its_version_is_an_expired_build`).
+  **An expired Soloist is shown and never respawned**: the supervisor ends in `Running::Expired`
+  (exit `10`, at start or mid-session) and offers *Fetch again*
+  (`an_expired_build_is_not_restarted_and_says_so`); any other exit is restarted by `Timings`
+  (`restarted_after`, at most `restarts_at_most` within `restarts_counted_over`) and then
+  `Running::Failed` (`a_soloist_that_keeps_failing_is_given_up_after_three_restarts`).
+- **Quality and loudness are the Spotify client's prefs, not the API's.** `soloist::prefs_written`
+  rewrites `settings/prefs` and every `settings/Users/*/prefs` under the data folder before Soloist
+  starts: `Quality::level` is 2 (`Normal`), 3 (`High`), 4 (`VeryHigh`) or 5 (`Lossless`) written to
+  both `audio.play_bitrate_enumeration` and `audio.play_bitrate_non_metered_enumeration`, both keys
+  removed for `Quality::Spotifys` (Spotify's own default), every other line kept, and
+  `audio.normalize_v2` always written; a file already as wanted is not written again
+  (`lossless_writes_level_five_to_both_bitrate_keys_in_every_users_prefs`,
+  `spotifys_own_quality_removes_both_bitrate_keys_and_keeps_every_other_line`,
+  `normalisation_is_always_written`, `unchanged_prefs_are_not_written_again`). Only level 5 is
+  confirmed; 2 to 4 follow Spotify's own client and are unmeasured (`TESTING.md`). Changing either
+  setting relaunches Soloist with the prefs written first
+  (`changing_the_quality_restarts_soloist_with_the_prefs_written_first`). Soloist offers no PCM, no
+  delivered format, no gapless, no crossfade, no autoplay and no removing or reordering of its queue.
+- **Soloist is supervised by one thread.** `Soloist::started` spawns the program with `Launch`
+  (`--device-name`, `--api-key`, `--data-dir`, `--cache-dir`, `--cache-size`, `--ws 127.0.0.1:0`,
+  `--pipewire-device` only where `output` names a node; `the_arguments_are_given_in_the_documented_order_and_name_the_pipewire_node_only_where_one_is_chosen`),
+  reads `ws.port` and connects `Socket`, which opens loopback addresses alone
+  (`a_socket_to_any_address_but_loopback_is_never_opened`). **The key is in Soloist's argv**, the one
+  place it goes (the settings note says so); `SoloistKey` prints nothing of it and a line Soloist
+  writes with it in is logged without (`the_api_key_never_reaches_debug_or_a_logged_line`).
+  `Mirror` is Soloist's state folded from its events (`playback_state`, `track_changed`, `position_sync`,
+  `queue_changed`, `volume_changed`), with `Position::now` playing the position on at its speed and
+  to the length at most; an item with no decorations is still an item, an advert (`EntityKind`) is
+  neither seekable nor skippable, and the reader passes over an event type a later build adds. A
+  `Status` or `Track` event is followed by `get_state`, so a resume after a freeze is read again.
+  `Soloist::relaunched` replaces the launch, `Soloist::stopped` ends it. The window's Soloist
+  names no output (`output` is `None`), so it follows the system default; passing the zone's sink
+  node is open work (`FEATURES.md`).
+- **Pairing is the listener's, in an official Spotify app.** The device name is `Resonate (<hex>)`
+  kept in the data folder (`device_name`, `a_device_with_no_name_chosen_keeps_one_name_across_runs`);
+  `Running::Pairing` holds until `auth_state` says logged in, then `Running::Ready`, and the data
+  folder keeps the session. `Connect::device_id` finds the device in `/me/player/devices` by that
+  name; one not listed is `Error::NotPaired` (`a_device_spotify_does_not_list_is_one_not_paired_yet`),
+  and a play route that forgets the device asks for the devices once more.
+- **A hard-killed Resonate must not leave Soloist's port and name taken.** Each start writes a
+  pidfile (`resonate.pid`, the pid and the program) and the next start's sweep ends the process it
+  names, only where it is alive and is the program (`TERM`, then `KILL` after `Timings::ended_within`):
+  a pager or editor opened on the program, or a pid reused by another program, is never swept
+  (`a_soloist_left_by_a_run_that_was_killed_is_ended_before_a_new_one_starts`,
+  `a_pidfile_naming_another_program_is_left_alone`,
+  `a_pager_or_editor_opened_on_the_program_is_never_swept`). Until that next start a hard-killed
+  Resonate leaves Soloist playing (`BUGS.md`). `soloist::running_in` reads the pidfile without
+  touching it, which is how `spotify --status` stays passive. **`stop_soloist` is permanent for the
+  process and is called only from the binary's `stop_the_tools`**, with the other tools' stops, never
+  from a settings switch (turning Soloist off or the account away is `Soloist::stopped` through
+  `Made::let_go_of_spotify`, which a later switch can undo).
+- **`Connect` plays and keys through Soloist, and the Web API where Soloist cannot.** `Connect::play`
+  sends `Command::Play` for a track, an episode, or an album, playlist or show without a start song;
+  for a start song it asks `/me/player/play` on the device with `context_uri` and an `offset` (a
+  song of an album from its third song, `an_album_from_its_third_song_is_played_on_this_device_with_an_offset`),
+  an episode resumes where it was left unless fully heard, and an artist plays its first album.
+  `Connect::enqueue` queues a track through `Command::enqueue` and an episode through
+  `/me/player/queue` (Soloist's queue takes tracks alone:
+  `an_episode_or_album_cannot_be_put_in_soloists_queue`). `Connect::press` is a `Key`: `Key::Pause`
+  is always a pause, but **`Key::Toggle` reads the mirror, which may be a moment stale**, and sends
+  `Pause` where it shows playing and `Play` otherwise
+  (`toggling_plays_a_silent_player_and_pauses_a_playing_one`,
+  `a_pause_is_always_a_pause_whatever_the_mirror_says`); a seek or a skip is refused while an advert
+  plays (`no_seek_or_skip_is_sent_while_an_advert_plays`), and repeat is two `Command`s so only one of
+  context and track is on. **Connect's reads are not gated by metering**: the device list, an artist's
+  first album and an episode's resume point serve a song played in place, which is neither switch's
+  (`CLAUDE.md`'s metered invariant), so `Connect`'s `WebAsker` is built with no gate where
+  `Spotify`'s is gated; the listener's press is what asks. Playback and the library's writes need
+  `user-modify-playback-state`, `NotGranted` where the account lacks it
+  (`a_write_without_the_scope_is_refused_before_anything_is_asked`).
+- **A zone and Spotify never sound together** (`audio.md`: `spotify::exclusive::Exclusive`).
+  Starting Spotify pauses every zone that is playing, and releases (`Command::Release`) one whose
+  output holds its device, so a WASAPI-exclusive zone lets go of it before Soloist plays; a zone that
+  begins while Spotify sounds sends Soloist `Key::Pause`, found by a watcher thread polling the zones
+  every `WATCHED_EVERY` (100 ms) rather than a hook in `Zones::send`, which MPRIS and sync control
+  would bypass. What it leaves is listed in `BUGS.md`.
 
 ## Keeping a song from a service
 

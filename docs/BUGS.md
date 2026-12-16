@@ -25,6 +25,25 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Sync
 
+## Providers and network
+- [S · 0.20.1] Spotify's Soloist keeps playing when Resonate is killed with `SIGKILL` (or loses power
+  to a crash that skips `stop_the_tools`): it is a child of its own, and only the next start sweeps
+  it through its pidfile, so music goes on with no window
+- [S · 0.20.1] The pause a Resonate zone is sent for Spotify, and Spotify's for a zone, can overlap
+  for a moment: the watcher polls the zones every 100 ms, and a zone a listener restarts within 300 ms
+  of Spotify's play is taken for the one Resonate itself paused and stays in the set it counts as
+  sounding, so both sound; a zone started between Spotify's play being sent and the mirror's
+  `playback_state` showing it playing is not seen as beginning either
+- [S · 0.20.1] The window's Pause and Stop on a shown Spotify send `Key::Toggle`, not `Key::Pause`,
+  so a mirror that is stale (Soloist has paused and the event is not yet in) can start Spotify
+  instead of pausing it
+- [S · 0.20.1] A *Load*, *Insert* or *Clear* of the queue still reaches the hidden zone while Spotify
+  is shown, and a *Load* that autoplays starts that zone, which the watcher then answers by pausing
+  Spotify
+- [M · blocked: symphonia] A song of fragmented MP4 (YouTube Music's AAC) cannot be sought once its
+  decoder has read to the end: isomp4 answers "no atom pending read"; a seek in mid-song works, and a
+  seek back after the end does not
+
 ## Equaliser
 
 ## Formats

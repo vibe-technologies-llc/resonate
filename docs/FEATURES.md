@@ -124,10 +124,24 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   has no way to take a picture back out
 
 ## Providers and network
+- [L · 0.21.0] The phones do not browse Spotify or drive a Connect device: the desktop's Spotify
+  (browse, search, library, playlists, shelves, Soloist) is the first plan, and Android and iOS take
+  the Web API crate and a Connect device of the listener's next, since Soloist itself runs only on
+  the desktop targets
+- [M · 0.21.0] A Spotify device is not its own MPRIS player and Discord activity: its song, position
+  and transport are drawn in the window from Soloist's mirror alone, so the desktop's media keys,
+  the shell's now-playing and Discord (`mpris.md`, `discord.md`) do not know what it plays
+- [S · 0.21.0] The window's Soloist is started with no output (`Launch::output` is `None`), so it
+  follows the system's default sink; the PipeWire node of the zone shown should be passed as
+  `--pipewire-device` so Spotify plays where the zone does
 - [L · blocked: Apple] An Apple Music library cannot be synced: reading a listener's library and
   playlists needs a MusicKit developer token, issued only to a paid Apple Developer membership, and
   a user token only Apple's own sign-in hands out, which neither the desktop nor Android can show;
   a public playlist's link is followed as it is
+- [M · blocked: service] Spotify recommendations, related artists and the new releases beyond a
+  followed artist's last eight weeks: the Personal tier removed `/recommendations`, related artists,
+  audio features and `/browse/*` for apps made now, so *Discover* is only the top songs, the recently
+  played, the followed artists' new albums and albums by the top artists not yet saved
 
 ## Equaliser and DSP
 
@@ -155,6 +169,9 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   desktop controls and panes, and verify mixed-direction text and navigation on each platform.
 
 ## Later: Sources and providers
+- [L] Soloist's output is not captured through the engine on Linux, so the equaliser, DSP and
+  zones' sinks never touch Spotify: capture would put the stream through `resonate-listen` and the
+  engine, to be weighed against Spotify's Developer Policy before it is built
 - [M · blocked: service] A Spotify playlist the account only follows is read off its public page,
   at most a hundred songs with no ISRC and nothing where it is private: Spotify's development mode
   answers `403` on `/playlists/<id>/items` unless the account owns or collaborates on it, and extended

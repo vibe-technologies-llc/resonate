@@ -102,6 +102,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   registered and the rotation of its refresh tokens are as Spotify documents them, unmeasured; on a
   phone, the browser reaching the boundary's loopback listener (an `ASWebAuthenticationSession` on
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
+- [S · blocked: a registered app] No real Soloist build, API key or Premium account has driven
+  `resonate-spotify`: its suite runs against a fake `soloist`, a fake WebSocket and a loopback Web
+  API. Quality level 5 (*Lossless*) is the only one confirmed to move the client's prefs; levels 2 to
+  4 (*Normal*, *High*, *Very high*) are inferred from Spotifast's documentation and unmeasured, and
+  the format Soloist delivers cannot be read from it
 
 ## Testing
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor

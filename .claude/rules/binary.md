@@ -734,6 +734,12 @@ subject.
   (`Made::let_go_of_spotify`), and `stop_the_tools` ends it for good with every other tool. The `spotify`
   scheme is in neither `PLAYED_IN_PLACE` nor the bus's list: its songs never reach the engine
   (`a_spotify_song_never_reaches_the_engine_or_the_bus_whatever_is_registered`).
+  The settings pane draws the six keys under the Spotify account's `Group::Spotify`
+  (`spotify_playing`: the Soloist switch, key, own copy, device name, *Fetch Soloist*, the quality and
+  *Even out loudness*; `ui.md`), and the `backends` table as `Group::Backends`, a *Stream* and a
+  *Download* switch for each reachable service (`backends_group`, `Setting::Roles`); each group's
+  *reset* puts its keys back (`forget_the_spotify_account` signs out, clears the client ID and
+  `forget_soloist` clears the Soloist keys; `put_the_backends_back` clears the table).
 - `lastfm-key`, `lastfm-secret`: an API account the listener registered (empty by default);
   `lastfm-session`: written by `resonate lastfm` or the Accounts category's *Last.fm* group,
   cleared by `--forget` or *Sign out of Last.fm*. All three are needed before anything is

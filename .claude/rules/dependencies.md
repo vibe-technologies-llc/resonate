@@ -241,6 +241,17 @@ here, add it there.
 - `resonate-driven`: core, the engine and `resonate-sync` alone among what it names, the one crate
   seeing both sides of `Controlled`; no gpui, library, `ureq` or serde; reached by the binary (behind
   `sync`) and `resonate-mobile` alone.
+- `resonate-spotify`: core, `resonate-providers`, `resonate-fetch` and `resonate-words` alone among
+  workspace crates, reached by the binary alone (behind `online`); no gpui, library, engine,
+  `resonate-online` or `resonate-upnp` (the layering job's `only` line). Its HTTP is `ureq` through
+  `resonate-fetch`, its JSON `serde` and `serde_json`, its locks `parking_lot`. Four dependencies are
+  Soloist's: **`tungstenite`** (`handshake` only, pure Rust, blocking: the loopback WebSocket the
+  receiver is driven over, the blocking sibling of `tokio-tungstenite`, no tokio in this crate),
+  **`tar`** (`default-features = false`, now in `[workspace.dependencies]` and shared with
+  `resonate-musicbrainz`) and **`flate2`** (`rust_backend`) for the Unix archives, and **`zip`**
+  (`deflate-flate2` alone, default features off, so only the pure-Rust deflate) under `cfg(windows)`
+  for the Windows one; **`rustix`** (Unix) signals the process a stale pidfile names, with no
+  `unsafe`.
 - `resonate-codec` is a *dev*-dependency of `resonate-mpris` alone (`tests/bus.rs` implements a
   `MediaProvider`).
 
