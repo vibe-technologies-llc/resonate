@@ -1451,6 +1451,8 @@ mod tests {
         let browsed_only = of_spotify(in_place(&Accounts::of(&set_up).browsing(), &made, true));
 
         assert!(!browsed_only[0].plays_away());
+        assert!(!browsed_only[0].plays_songs());
+        assert!(!served[0].plays_songs());
         assert!(made.connection().is_none());
 
         let again = serving(&set_up);

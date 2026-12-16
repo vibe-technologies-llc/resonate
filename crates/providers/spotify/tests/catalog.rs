@@ -292,7 +292,7 @@ fn a_spotify_song_is_never_streamed_and_a_browse_only_account_plays_nothing_away
         })
     ));
     assert!(!spotify.plays_away());
-    assert!(spotify.plays_songs());
+    assert!(!spotify.plays_songs());
     assert!(!spotify.keeps_songs());
     assert_eq!(spotify.title(), "Spotify");
     assert_eq!(spotify.artists().expect("none").len(), 0);

@@ -102,6 +102,10 @@ impl PlaysInPlace for Spotify {
         self.cover_named(named)
     }
 
+    fn plays_songs(&self) -> bool {
+        false
+    }
+
     fn plays_away(&self) -> bool {
         self.connect.is_some()
     }
