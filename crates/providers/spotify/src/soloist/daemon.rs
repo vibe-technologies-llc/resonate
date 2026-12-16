@@ -237,6 +237,11 @@ impl Soloist {
     }
 
     #[must_use]
+    pub fn device(&self) -> String {
+        self.inner.shared.state.lock().launch.device.clone()
+    }
+
+    #[must_use]
     pub fn mirror(&self) -> Mirror {
         self.inner.shared.state.lock().mirror.clone()
     }

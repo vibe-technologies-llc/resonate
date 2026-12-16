@@ -76,7 +76,7 @@ impl Fake {
         Self { url, heard }
     }
 
-    fn endpoints(&self) -> Endpoints {
+    pub fn endpoints(&self) -> Endpoints {
         Endpoints {
             api: format!("{}/v1/", self.url),
             images: format!("{}/image/", self.url),
