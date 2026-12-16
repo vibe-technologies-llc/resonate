@@ -1,5 +1,5 @@
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
     process::{Command, ExitStatus, Stdio},
@@ -23,7 +23,6 @@ pub const PROGRAM_BYTES_AT_MOST: u64 = 200 * 1024 * 1024;
 const VERSION_ASKED_WITHIN: Duration = Duration::from_secs(10);
 const LOOKED_AT_EVERY: Duration = Duration::from_millis(20);
 const RESUMED_AFTER: Duration = Duration::from_secs(2);
-const RANGE_PAST_THE_END: u16 = 416;
 const EXPIRED_EXIT_CODE: i32 = 10;
 const COPIED_AT_ONCE: usize = 256 * 1024;
 const PARTIAL_EXTENSION: &str = ".partial";
@@ -238,40 +237,22 @@ pub fn fetched(agent: &Agent, cdn: &str, target: Target, into: &Path) -> Result<
     let url = format!("{}/{}", cdn.trim_end_matches('/'), target.archive());
     let partial = into.join(format!("{}{PARTIAL_EXTENSION}", target.archive()));
 
-    downloaded(agent, &url, &partial)?;
+    let held = Held::taken_over(&partial).map_err(|source| {
+        if source.kind() == io::ErrorKind::WouldBlock {
+            Error::Busy {
+                provider: provider(),
+                op: ProviderOp::Download,
+            }
+        } else {
+            io_failed(source)
+        }
+    })?;
 
-    let kept = unpacked(target, &partial, into);
+    let kept = downloaded(agent, &url, held.file()).and_then(|()| unpacked(target, &partial, into));
+
+    drop(held);
     let _ = fs::remove_file(&partial);
     kept
-}
-
-fn downloaded(agent: &Agent, url: &str, partial: &Path) -> Result<()> {
-    let mut started_over = false;
-
-    loop {
-        let from = fs::metadata(partial).map_or(0, |meta| meta.len());
-
-        match copied(agent, url, partial, from) {
-            Ok(()) => return Ok(()),
-            Err(Copying::Stale) if !started_over => {
-                started_over = true;
-                let _ = fs::remove_file(partial);
-            }
-            Err(Copying::Stale) => return Err(unreadable()),
-            Err(Copying::Failed(error)) => return Err(error),
-        }
-    }
-}
-
-enum Copying {
-    Stale,
-    Failed(Error),
-}
-
-impl From<Error> for Copying {
-    fn from(error: Error) -> Self {
-        Self::Failed(error)
-    }
 }
 
 fn unfetched(unfetched: Unfetched) -> Error {
@@ -290,50 +271,36 @@ fn unfetched(unfetched: Unfetched) -> Error {
     }
 }
 
-fn copied(agent: &Agent, url: &str, partial: &Path, from: u64) -> std::result::Result<(), Copying> {
-    let mut source = match Ranged::opened_from(agent.clone(), url.to_owned(), from, RESUMED_AFTER) {
-        Ok(source) => source,
-        Err(Unfetched::Refused(RANGE_PAST_THE_END)) if from > 0 => return Ok(()),
-        Err(Unfetched::Changed | Unfetched::Misranged) if from > 0 => return Err(Copying::Stale),
-        Err(other) => return Err(unfetched(other).into()),
-    };
+fn downloaded(agent: &Agent, url: &str, mut file: &File) -> Result<()> {
+    let mut source =
+        Ranged::opened_from(agent.clone(), url.to_owned(), 0, RESUMED_AFTER).map_err(unfetched)?;
 
-    let announced = source
-        .total()
-        .or_else(|| source.length().map(|to_come| to_come + from));
+    let announced = source.total().or_else(|| source.length());
 
     if announced.is_some_and(|size| size > ARCHIVE_BYTES_AT_MOST) {
-        return Err(unreadable().into());
+        return Err(unreadable());
     }
 
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(partial)
-        .map_err(io_failed)?;
-    let _held = Held::over(file.try_clone().map_err(io_failed)?);
-
     let mut buffer = vec![0_u8; COPIED_AT_ONCE];
-    let mut written = from;
+    let mut written = 0_u64;
 
     loop {
         let read = match source.read(&mut buffer) {
             Ok(0) => break,
             Ok(read) => read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(io_failed(error).into()),
+            Err(error) => return Err(io_failed(error)),
         };
 
         written += read as u64;
 
         if written > ARCHIVE_BYTES_AT_MOST {
-            return Err(unreadable().into());
+            return Err(unreadable());
         }
         file.write_all(&buffer[..read]).map_err(io_failed)?;
     }
 
-    file.sync_all().map_err(io_failed)?;
-    Ok(())
+    file.sync_all().map_err(io_failed)
 }
 
 fn unpacked(target: Target, archive: &Path, into: &Path) -> Result<PathBuf> {
