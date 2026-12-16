@@ -1277,6 +1277,31 @@ pub struct SpotifyArgs {
         help = words::grammar::spotify_args_forget()
     )]
     pub forget: bool,
+
+    #[arg(
+        long,
+        help = words::grammar::spotify_args_fetch_soloist()
+    )]
+    pub fetch_soloist: bool,
+
+    #[arg(
+        long,
+        help = words::grammar::spotify_args_pair()
+    )]
+    pub pair: bool,
+
+    #[arg(
+        long,
+        value_name = "URI",
+        help = words::grammar::spotify_args_play()
+    )]
+    pub play: Option<String>,
+
+    #[arg(
+        long,
+        help = words::grammar::spotify_args_status()
+    )]
+    pub status: bool,
 }
 
 #[derive(Debug, Args)]

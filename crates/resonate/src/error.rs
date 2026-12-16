@@ -614,6 +614,32 @@ pub enum Error {
     #[error("no Spotify account is signed in; `resonate spotify` signs in")]
     NotSignedInToSpotify,
 
+    #[cfg(feature = "online")]
+    #[error(
+        "spotify-soloist-key is not set in the settings; make a key at developer.spotify.com/dashboard/soloist and name it there"
+    )]
+    NoSoloistKey,
+
+    #[cfg(feature = "online")]
+    #[error("Spotify offers no Soloist for this system")]
+    NoSoloistHere,
+
+    #[cfg(feature = "online")]
+    #[error("no Soloist is here; `resonate spotify --fetch-soloist` fetches it")]
+    SoloistMissing,
+
+    #[cfg(feature = "online")]
+    #[error("this Soloist has lapsed; `resonate spotify --fetch-soloist` fetches a newer one")]
+    SoloistExpired,
+
+    #[cfg(feature = "online")]
+    #[error("Soloist was not paired from a Spotify app before the wait ended")]
+    SoloistNotPaired,
+
+    #[cfg(feature = "online")]
+    #[error("{uri:?} is not a Spotify link or URI")]
+    NotASpotifyUri { uri: String },
+
     #[error("Spotify refused the account's refresh token; `resonate spotify` signs in again")]
     SpotifySignInLapsed,
 

@@ -27,6 +27,7 @@ online = [
     "dep:resonate-musicbrainz",
     "dep:resonate-online",
     "dep:resonate-signin",
+    "dep:resonate-spotify",
     "dep:resonate-subsonic",
     "dep:resonate-tidal",
     "dep:resonate-ytmusic"
@@ -58,6 +59,7 @@ resonate-mpris.workspace = true
 resonate-musicbrainz = { workspace = true, optional = true, features = ["download"] }
 resonate-online = { workspace = true, optional = true }
 resonate-jellyfin = { workspace = true, optional = true }
+resonate-spotify = { workspace = true, optional = true }
 resonate-subsonic = { workspace = true, optional = true }
 resonate-sync = { workspace = true, optional = true, features = ["device"] }
 resonate-tidal = { workspace = true, optional = true }

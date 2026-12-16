@@ -26,6 +26,11 @@ fn shut_while_metered(gate: &Gate, shut: bool) {
 }
 
 #[cfg(feature = "online")]
+pub fn lookups() -> Gate {
+    LOOKUPS.clone()
+}
+
+#[cfg(feature = "online")]
 pub fn for_lookups(config: &Config) -> Gate {
     shut_while_metered(&LOOKUPS, !config.is_on(Switch::EnrichOnMetered));
     LOOKUPS.clone()

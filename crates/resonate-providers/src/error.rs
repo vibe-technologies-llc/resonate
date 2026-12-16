@@ -99,6 +99,9 @@ pub enum Error {
     )]
     Busy { provider: SourceId, op: ProviderOp },
 
+    #[error("{op:?} was held back from the {provider} provider's server by a metered connection")]
+    Metered { provider: SourceId, op: ProviderOp },
+
     #[error("{op:?} is not offered by the {provider} provider")]
     NotOffered { provider: SourceId, op: ProviderOp },
 
@@ -220,6 +223,7 @@ impl Error {
             | Self::Unaddressable { .. }
             | Self::NotTheService { .. }
             | Self::Busy { .. }
+            | Self::Metered { .. }
             | Self::NotOffered { .. }
             | Self::StillArriving { .. }
             | Self::AuthorizationLapsed { .. }
@@ -253,6 +257,7 @@ impl Error {
             | Self::OffItsHosts { .. }
             | Self::StillArriving { .. }
             | Self::Busy { .. }
+            | Self::Metered { .. }
             | Self::NotOffered { .. }
             | Self::AuthorizationLapsed { .. }
             | Self::AuthorizationDenied { .. }

@@ -2,7 +2,7 @@ use std::sync::{Arc, atomic::AtomicBool};
 #[cfg(feature = "online")]
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{OnceLock, atomic::Ordering},
     time::SystemTime,
 };
@@ -102,19 +102,30 @@ fn spotify(config: &Config) -> Arc<SpotifyAccount> {
 }
 
 #[cfg(feature = "online")]
-#[cfg_attr(not(test), expect(dead_code))]
 pub fn spotify_bearer(config: &Config) -> Option<Arc<dyn Bearer>> {
     let registered = config
         .spotify_client_id
         .as_deref()
         .is_some_and(|id| !id.trim().is_empty());
 
-    registered.then(|| {
-        Arc::new(SpotifyBearer::new(
-            spotify(config),
-            client_for(config, Asking::ForTheListener),
-        )) as Arc<dyn Bearer>
+    registered.then(|| bearer_over(config))
+}
+
+#[cfg(feature = "online")]
+pub fn spotify_bearer_named(client_id: &str, settings: Option<&Path>) -> Arc<dyn Bearer> {
+    bearer_over(&Config {
+        spotify_client_id: Some(client_id.to_owned()),
+        read_from: settings.map(Path::to_path_buf),
+        ..Config::default()
     })
+}
+
+#[cfg(feature = "online")]
+fn bearer_over(config: &Config) -> Arc<dyn Bearer> {
+    Arc::new(SpotifyBearer::new(
+        spotify(config),
+        client_for(config, Asking::ForTheListener),
+    ))
 }
 
 #[cfg(feature = "online")]

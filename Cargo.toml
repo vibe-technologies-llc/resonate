@@ -323,6 +323,7 @@ resonate-dlna = { version = "0.20.0", path = "crates/providers/dlna" }
 resonate-inbox = { version = "0.20.0", path = "crates/providers/inbox" }
 resonate-jellyfin = { version = "0.20.0", path = "crates/providers/jellyfin" }
 resonate-monochrome = { version = "0.20.0", path = "crates/providers/monochrome" }
+resonate-spotify = { version = "0.20.0", path = "crates/providers/spotify" }
 resonate-subsonic = { version = "0.20.0", path = "crates/providers/subsonic" }
 resonate-tidal = { version = "0.20.0", path = "crates/providers/tidal" }
 resonate-ytmusic = { version = "0.20.0", path = "crates/providers/ytmusic" }

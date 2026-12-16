@@ -6972,6 +6972,7 @@ dependencies = [
  "resonate-online",
  "resonate-providers",
  "resonate-signin",
+ "resonate-spotify",
  "resonate-subsonic",
  "resonate-sync",
  "resonate-tidal",

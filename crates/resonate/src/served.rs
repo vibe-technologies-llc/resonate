@@ -43,6 +43,9 @@ const PLAYED_IN_PLACE: [&str; 8] = [
 ];
 
 #[cfg(feature = "online")]
+const NEVER_STREAMED: [&str; 1] = [resonate_spotify::SCHEME];
+
+#[cfg(feature = "online")]
 pub fn is_played_in_place(scheme: &SourceId) -> bool {
     *scheme == SourceId::local() || PLAYED_IN_PLACE.contains(&scheme.as_str())
 }
@@ -97,7 +100,10 @@ impl Served {
     pub fn for_the_window(config: &Config, settings: Option<PathBuf>) -> Self {
         Self {
             settings: settings.clone(),
-            ..Self::over(providers::in_place_named(config, settings), true)
+            ..Self::over(
+                providers::in_place_named_for_the_window(config, settings),
+                true,
+            )
         }
     }
 
@@ -118,6 +124,7 @@ impl Served {
             .read()
             .iter()
             .map(|service| service.scheme().clone())
+            .filter(|scheme| !NEVER_STREAMED.contains(&scheme.as_str()))
             .collect()
     }
 
@@ -1622,6 +1629,21 @@ mod tests {
         assert!(!stream_off.plays_songs());
         assert!(stream_off.keeps_songs());
         assert!(!download_off.keeps_songs());
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_spotify_song_never_reaches_the_engine_or_the_bus_whatever_is_registered() {
+        let spotify = SourceId::new("spotify").expect("a scheme");
+        let service: Arc<dyn PlaysInPlace> = Arc::new(resonate_spotify::Spotify::new(
+            crate::online::spotify_bearer_named("registered", None),
+            None,
+        ));
+        let registered = Served::over(vec![service], false);
+
+        assert!(!is_played_in_place(&spotify));
+        assert!(!registered.schemes().contains(&spotify));
+        assert!(!Served::over(Vec::new(), true).schemes().contains(&spotify));
     }
 
     #[test]

@@ -453,6 +453,12 @@ pub struct Online {
     pub tidal_refresh_token: String,
     pub spotify_client_id: String,
     pub spotify_refresh_token: String,
+    pub spotify_soloist: bool,
+    pub spotify_soloist_key: String,
+    pub spotify_soloist_path: String,
+    pub spotify_quality: resonate_core::SpotifyQuality,
+    pub spotify_normalise: bool,
+    pub spotify_device: String,
     pub hifi_api: String,
     pub hifi_secret: String,
     pub monochrome: String,
@@ -558,6 +564,12 @@ impl fmt::Debug for Online {
             tidal_refresh_token,
             spotify_client_id,
             spotify_refresh_token,
+            spotify_soloist,
+            spotify_soloist_key,
+            spotify_soloist_path,
+            spotify_quality,
+            spotify_normalise,
+            spotify_device,
             hifi_api,
             hifi_secret,
             monochrome,
@@ -603,6 +615,12 @@ impl fmt::Debug for Online {
             .field("tidal_refresh_token", &withheld(tidal_refresh_token))
             .field("spotify_client_id", spotify_client_id)
             .field("spotify_refresh_token", &withheld(spotify_refresh_token))
+            .field("spotify_soloist", spotify_soloist)
+            .field("spotify_soloist_key", &withheld(spotify_soloist_key))
+            .field("spotify_soloist_path", spotify_soloist_path)
+            .field("spotify_quality", spotify_quality)
+            .field("spotify_normalise", spotify_normalise)
+            .field("spotify_device", spotify_device)
             .field("hifi_api", hifi_api)
             .field("hifi_secret", &withheld(hifi_secret))
             .field("monochrome", monochrome)
@@ -1582,6 +1600,7 @@ mod tests {
             tidal_client_secret: "tidal-hush".to_owned(),
             tidal_refresh_token: "tidal-sesame".to_owned(),
             spotify_refresh_token: "spotify-sesame".to_owned(),
+            spotify_soloist_key: "soloist-sesame".to_owned(),
             lastfm_secret: "lastfm-hush".to_owned(),
             lastfm_session: "lastfm-sesame".to_owned(),
             listenbrainz_token: "listenbrainz-sesame".to_owned(),

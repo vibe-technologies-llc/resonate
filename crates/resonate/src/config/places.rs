@@ -72,6 +72,28 @@ pub fn data_dir() -> Result<PathBuf> {
         .ok_or(Error::NoDataDir)
 }
 
+#[cfg(feature = "online")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SoloistFolders {
+    pub bin: PathBuf,
+    pub data: PathBuf,
+    pub cache: PathBuf,
+}
+
+#[cfg(feature = "online")]
+pub fn soloist_folders() -> Result<SoloistFolders> {
+    let own = data_dir()?.join("soloist");
+    let cache = xdg_dir("XDG_CACHE_HOME", ".cache")
+        .map(|dir| dir.join("resonate").join("soloist"))
+        .ok_or(Error::NoDataDir)?;
+
+    Ok(SoloistFolders {
+        bin: own.join("bin"),
+        data: own.join("data"),
+        cache,
+    })
+}
+
 #[cfg(all(feature = "ui", unix, not(target_os = "macos")))]
 pub fn icon_theme_dir() -> Result<PathBuf> {
     xdg_dir("XDG_DATA_HOME", ".local/share")

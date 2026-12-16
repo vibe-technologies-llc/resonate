@@ -9,7 +9,7 @@ use std::{
 
 use flate2::read::GzDecoder;
 use resonate_core::{CivilDate, SourceId, writer::Held};
-use resonate_fetch::{Ranged, Unfetched};
+use resonate_fetch::{Patience, Ranged, Trusted, Unfetched, configured, downloading_agent};
 use resonate_providers::{Error, ProviderOp, Result};
 use ureq::Agent;
 
@@ -230,6 +230,16 @@ fn without_a_console_window(command: &mut Command) {
 
 #[cfg(not(windows))]
 fn without_a_console_window(_command: &mut Command) {}
+
+pub fn fetched_by_default(cdn: &str, target: Target, into: &Path) -> Result<PathBuf> {
+    let patience = Patience::default();
+    let agent = downloading_agent(
+        configured(patience.answered_within, Trusted::BuiltInRoots),
+        patience.broken_off_after,
+    );
+
+    fetched(&agent, cdn, target, into)
+}
 
 pub fn fetched(agent: &Agent, cdn: &str, target: Target, into: &Path) -> Result<PathBuf> {
     fs::create_dir_all(into).map_err(io_failed)?;

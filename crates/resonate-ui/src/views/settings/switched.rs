@@ -32,6 +32,8 @@ impl RootView {
             Switch::HostedServices => app.online.hosted_services,
             Switch::YoutubeMusic => app.online.youtube_music,
             Switch::YoutubeMusicKeepOrder => app.online.youtube_music_keep_order,
+            Switch::SpotifySoloist => app.online.spotify_soloist,
+            Switch::SpotifyNormalise => app.online.spotify_normalise,
             Switch::IdentifyBySound => app.by_sound.load(Ordering::Acquire),
             Switch::LyricsLanguageFromLocale => app.lyrics_by_the_locale.load(Ordering::Acquire),
             Switch::Notify => app.notify.load(Ordering::Acquire),
@@ -75,6 +77,14 @@ impl RootView {
             Switch::HostedServices => self.set_hosted_services(on, cx),
             Switch::YoutubeMusic => self.turn_youtube_music(on, cx),
             Switch::YoutubeMusicKeepOrder => self.keep_youtubes_order(on, cx),
+            Switch::SpotifySoloist => {
+                cx.update_global::<ResonateApp, _>(|global, _| global.online.spotify_soloist = on);
+            }
+            Switch::SpotifyNormalise => {
+                cx.update_global::<ResonateApp, _>(|global, _| {
+                    global.online.spotify_normalise = on
+                });
+            }
             Switch::IdentifyBySound => self.set_by_sound(on, cx),
             Switch::LyricsLanguageFromLocale => self.set_lyrics_by_the_locale(on, cx),
             Switch::Notify => self.set_notify(on, cx),

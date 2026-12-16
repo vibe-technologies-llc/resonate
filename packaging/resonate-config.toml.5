@@ -388,6 +388,29 @@ http://127.0.0.1:43879/spotify. With none set, no Spotify account is offered or 
 .B spotify-refresh-token
 String, secret. Written by resonate\-spotify, and rewritten when Spotify rotates it. Default: none.
 .TP
+.B spotify-soloist
+Boolean. Play Spotify songs through Soloist, Spotify's own receiver, which plays straight to the
+output and never through the equaliser or DSP. Needs spotify-soloist-key. Default: false.
+.TP
+.B spotify-soloist-key
+String, secret. A Soloist key made at developer.spotify.com/dashboard/soloist by a Premium account.
+Soloist is given it on its command line and nowhere else. Default: none.
+.TP
+.B spotify-soloist-path
+String. Where the Soloist program is. Default: none, the copy fetched into the data folder by
+resonate spotify \-\-fetch\-soloist.
+.TP
+.B spotify-quality
+String. The quality Soloist asks Spotify for: spotifys (Spotify's own choice), normal, high,
+very-high or lossless. Default: spotifys.
+.TP
+.B spotify-normalise
+Boolean. Even out the loudness of Spotify songs. Default: true.
+.TP
+.B spotify-device
+String. The name Soloist shows in Spotify's list of devices. Default: none, Resonate and six hex
+digits kept for this install.
+.TP
 .B hifi-api
 String. The address of a TIDAL-compatible server of the listener's. Default: none.
 .TP

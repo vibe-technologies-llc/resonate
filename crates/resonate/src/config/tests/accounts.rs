@@ -38,6 +38,7 @@ fn no_key_holding_a_secret_is_printed_by_debug() {
          jellyfin-user = \"listener\"\njellyfin-password = \"jellyfin-sesame\"\ntidal-client-id = \"client\"\n\
          tidal-client-secret = \"tidal-hush\"\ntidal-refresh-token = \"tidal-sesame\"\n\
          spotify-refresh-token = \"spotify-sesame\"\n\
+         spotify-soloist-key = \"soloist-sesame\"\n\
          audd-token = \"audd-sesame\"\nlistenbrainz-token = \"listenbrainz-sesame\"\n\
          acoustid-key = \"acoustid-sesame\"\n\
          sync-key = \"sync-sesame\"\nmusicbrainz-replication-token = \"metabrainz-sesame\"\n",
@@ -56,6 +57,7 @@ fn no_key_holding_a_secret_is_printed_by_debug() {
         "tidal-hush",
         "tidal-sesame",
         "spotify-sesame",
+        "soloist-sesame",
         "audd-sesame",
         "listenbrainz-sesame",
         "acoustid-sesame",
@@ -192,4 +194,33 @@ fn online_and_metered_switches_are_read() {
         ),
         "{error:?}"
     );
+}
+
+#[test]
+fn each_spotify_setting_is_read_from_the_file_and_a_quality_it_does_not_name_is_refused() {
+    let config = read(
+        "spotify-soloist = true\nspotify-soloist-key = \" key \"\n\
+         spotify-soloist-path = \"/opt/soloist\"\nspotify-quality = \"very-high\"\n\
+         spotify-normalise = false\nspotify-device = \" Kitchen \"\n",
+    )
+    .expect("a well formed document");
+
+    assert!(config.is_on(Switch::SpotifySoloist));
+    assert!(!config.is_on(Switch::SpotifyNormalise));
+    assert_eq!(config.spotify_soloist_key.as_deref(), Some("key"));
+    assert_eq!(config.spotify_soloist_path.as_deref(), Some("/opt/soloist"));
+    assert_eq!(config.spotify_quality, Some(SpotifyQuality::VeryHigh));
+    assert_eq!(config.spotify_device.as_deref(), Some("Kitchen"));
+
+    let defaults = read("").expect("an empty document");
+
+    assert!(!defaults.is_on(Switch::SpotifySoloist));
+    assert!(defaults.is_on(Switch::SpotifyNormalise));
+    assert_eq!(defaults.spotify_quality, None);
+    assert_eq!(defaults.spotify_soloist_key, None);
+
+    assert!(matches!(
+        read("spotify-quality = \"studio\""),
+        Err(Error::ConfigValue { .. })
+    ));
 }

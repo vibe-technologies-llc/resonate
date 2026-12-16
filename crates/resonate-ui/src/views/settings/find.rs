@@ -986,7 +986,16 @@ impl Group {
                 title: words::settings_find::a_spotify_account(),
                 hint: words::settings_find::spotify_hint(),
                 also_called: words::settings_find::spotify_account_sign_in_playlists_liked(),
-                keys: &[ConfigKey::SpotifyClientId, ConfigKey::SpotifyRefreshToken],
+                keys: &[
+                    ConfigKey::SpotifyClientId,
+                    ConfigKey::SpotifyRefreshToken,
+                    ConfigKey::SpotifySoloist,
+                    ConfigKey::SpotifySoloistKey,
+                    ConfigKey::SpotifySoloistPath,
+                    ConfigKey::SpotifyQuality,
+                    ConfigKey::SpotifyNormalise,
+                    ConfigKey::SpotifyDevice,
+                ],
             },
             Self::Backends => Described {
                 category: Category::Accounts,

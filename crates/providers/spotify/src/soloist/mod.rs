@@ -14,6 +14,6 @@ pub use prefs::{Quality, prefs_written};
 pub use reaped::stop_soloist;
 pub use release::{
     A_BUILD_LASTS_DAYS, ARCHIVE_BYTES_AT_MOST, Build, FETCHED_AGAIN_WITHIN_DAYS,
-    PROGRAM_BYTES_AT_MOST, SOLOIST_CDN, Target, build_of, fetched,
+    PROGRAM_BYTES_AT_MOST, SOLOIST_CDN, Target, build_of, fetched, fetched_by_default,
 };
 pub use socket::{Command, EntityKind, Event, Item, Playback, Position, Repeat, Socket, Status};

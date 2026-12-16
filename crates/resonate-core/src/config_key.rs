@@ -194,6 +194,12 @@ keys! {
     TidalRefreshToken = "tidal-refresh-token";
     SpotifyClientId = "spotify-client-id";
     SpotifyRefreshToken = "spotify-refresh-token";
+    SpotifySoloist = "spotify-soloist", off;
+    SpotifySoloistKey = "spotify-soloist-key";
+    SpotifySoloistPath = "spotify-soloist-path";
+    SpotifyQuality = "spotify-quality";
+    SpotifyNormalise = "spotify-normalise", on;
+    SpotifyDevice = "spotify-device";
     HifiApi = "hifi-api";
     HifiSecret = "hifi-secret";
     Monochrome = "monochrome";

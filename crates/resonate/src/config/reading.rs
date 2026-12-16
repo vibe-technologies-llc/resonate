@@ -12,7 +12,7 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode, Shown,
     Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls, SpectrumFloor,
-    SpectrumTilt, Switch, SyncedSongs, TextSize, Theme, Trim, Valued, Volume,
+    SpectrumTilt, SpotifyQuality, Switch, SyncedSongs, TextSize, Theme, Trim, Valued, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, Plays, Quality,
@@ -409,6 +409,16 @@ impl Config {
             Valued::SpotifyRefreshToken => {
                 config.spotify_refresh_token = given(at.string(value)?);
             }
+            Valued::SpotifySoloistKey => {
+                config.spotify_soloist_key = given(at.string(value)?);
+            }
+            Valued::SpotifySoloistPath => {
+                config.spotify_soloist_path = given(at.string(value)?);
+            }
+            Valued::SpotifyQuality => {
+                config.spotify_quality = Some(at.one_of(value, SpotifyQuality::parse)?);
+            }
+            Valued::SpotifyDevice => config.spotify_device = given(at.string(value)?),
             Valued::HifiApi => config.hifi_api = given(at.string(value)?),
             Valued::HifiSecret => config.hifi_secret = given(at.string(value)?),
             Valued::Monochrome => config.monochrome = given(at.string(value)?),
