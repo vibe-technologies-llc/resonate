@@ -87,6 +87,12 @@ impl SpotifyEndpoints {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gating {
+    ForLookups,
+    ForPlayback,
+}
+
 struct Access {
     token: String,
     until: Instant,
@@ -302,7 +308,7 @@ impl SpotifyAccount {
     }
 
     pub fn bearing(&self, client: &Client) -> Result<Option<(String, String)>> {
-        self.access_granted(client)
+        self.access_granted(client, Gating::ForPlayback)
     }
 
     pub fn lapse(&self, token: &str) {
@@ -317,10 +323,12 @@ impl SpotifyAccount {
     }
 
     fn access(&self, client: &Client) -> Result<Option<String>> {
-        Ok(self.access_granted(client)?.map(|(token, _)| token))
+        Ok(self
+            .access_granted(client, Gating::ForLookups)?
+            .map(|(token, _)| token))
     }
 
-    fn access_granted(&self, client: &Client) -> Result<Option<(String, String)>> {
+    fn access_granted(&self, client: &Client, gating: Gating) -> Result<Option<(String, String)>> {
         let mut session = self.session.lock();
         let Some(grant) = self.grants.grant() else {
             *session = None;
@@ -347,7 +355,7 @@ impl SpotifyAccount {
         {
             return Ok(Some((access.token.clone(), held.granted.clone())));
         }
-        if client.is_held_by_the_meter(Host::SpotifyApi) {
+        if gating == Gating::ForLookups && client.is_held_by_the_meter(Host::SpotifyApi) {
             return Err(Error::Metered {
                 host: Host::SpotifyApi,
                 op: LookupOp::FollowLink,
@@ -1789,6 +1797,37 @@ mod tests {
         };
 
         assert!(matches!(forever.access(), Err(Error::Unreadable { .. })));
+    }
+
+    #[test]
+    fn a_bearing_for_playback_is_renewed_on_a_metered_connection_and_a_lookup_is_not() {
+        let fake = serving(Box::new(|_| {
+            (
+                200,
+                r#"{"access_token":"held","expires_in":3600}"#.to_owned(),
+            )
+        }));
+        let metering = Metering::new();
+
+        metering.report(Meter::Metered);
+
+        let gated = Client::on_clock(Arc::new(NoWaiting), Carried::Plain)
+            .gated_by(Gate::new(metering, true));
+        let account = SpotifyAccount::at(Given::signed_in(), fake.endpoints.clone());
+
+        assert!(matches!(account.access(&gated), Err(Error::Metered { .. })));
+        assert_eq!(
+            account.bearing(&gated).expect("a bearing"),
+            Some(("held".to_owned(), String::new()))
+        );
+
+        gated.reach(false);
+        account.lapse("held");
+
+        assert!(matches!(
+            account.bearing(&gated),
+            Err(Error::Offline { .. })
+        ));
     }
 
     #[test]
