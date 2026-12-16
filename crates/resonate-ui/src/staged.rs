@@ -204,6 +204,7 @@ pub(crate) fn app_over(parts: Parts) -> ResonateApp {
         catalog_shared: None,
         synchronised: crate::Synchronised::default(),
         syncing: None,
+        connecting: None,
         together,
         reads_as_a_code: None,
         launcher: unseen,

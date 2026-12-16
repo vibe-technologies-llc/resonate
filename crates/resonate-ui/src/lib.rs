@@ -12,6 +12,7 @@ mod clipboard;
 #[cfg(not(target_os = "linux"))]
 #[path = "clipboard_gpui.rs"]
 mod clipboard;
+mod connecting;
 mod downloads;
 mod drawing;
 #[cfg(test)]
@@ -62,6 +63,10 @@ pub(crate) use resonate_core::ConfigKey;
 pub use crate::staged::{Staged, lab_root, stage};
 pub use crate::{
     app::{Bus, Leaving, Lookups, PlayerModel, ResonateApp, run},
+    connecting::{
+        ConnectKey, ConnectRepeat, ConnectShown, ConnectSong, Connecting, SoloistShown,
+        SpotifyQuality,
+    },
     equaliser::{Curve, EqualiserModel, Sounding},
     error::{Error, Result, WindowKind},
     keymap::{ChordSpelling, KeyAction, KeyHolder, KeySpelling, Rebinding},
