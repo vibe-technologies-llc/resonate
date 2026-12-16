@@ -207,6 +207,10 @@ impl PlaysInPlace for Roled {
         self.service.favour_named(named, favoured)
     }
 
+    fn is_favoured(&self, named: &Named) -> Result<Option<bool>> {
+        self.service.is_favoured(named)
+    }
+
     fn edits_lists(&self) -> bool {
         self.service.edits_lists()
     }

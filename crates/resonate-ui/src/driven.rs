@@ -8213,20 +8213,20 @@ mod tests {
             crate::ConnectShown::resting(self.soloist.lock().clone())
         }
 
-        fn press(&self, _: crate::ConnectKey) -> bool {
-            false
+        fn press(&self, _: crate::ConnectKey) -> crate::ConnectAnswer {
+            Err(crate::ConnectRefusal::NotTaken)
         }
 
         fn play(
             &self,
             _: &resonate_core::MediaLocation,
             _: Option<&resonate_core::MediaLocation>,
-        ) -> bool {
-            false
+        ) -> crate::ConnectAnswer {
+            Err(crate::ConnectRefusal::NotTaken)
         }
 
-        fn enqueue(&self, _: &resonate_core::MediaLocation) -> bool {
-            false
+        fn enqueue(&self, _: &resonate_core::MediaLocation) -> crate::ConnectAnswer {
+            Err(crate::ConnectRefusal::NotTaken)
         }
 
         fn fetch(&self) -> bool {

@@ -362,6 +362,10 @@ pub trait PlaysInPlace: Send + Sync {
         }
     }
 
+    fn is_favoured(&self, _named: &Named) -> Result<Option<bool>> {
+        Ok(None)
+    }
+
     fn edits_lists(&self) -> bool {
         false
     }

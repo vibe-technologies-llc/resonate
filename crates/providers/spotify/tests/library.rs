@@ -409,3 +409,27 @@ fn the_marks_the_library_answers_land_on_the_songs_they_were_asked_for() {
     assert_eq!(marks, [Some(true), Some(false), Some(true)]);
     assert_eq!(uris_of(&asked), wanted);
 }
+
+#[test]
+fn an_album_is_known_to_be_saved_through_the_library_route() {
+    let fake = Fake::serving(|asked, _| match asked.path.trim_start_matches("/v1/") {
+        "me/library/contains" => Canned::json("[true]"),
+        _ => Canned::status(404),
+    });
+    let spotify = fake.spotify(Tokens::granting(OLD_SCOPES));
+
+    let album = spotify
+        .is_favoured(&Named::Album(id(ALBUM_ID)))
+        .expect("an answer");
+    let playlist = spotify
+        .is_favoured(&Named::Mix(id(&format!("playlist:{PLAYLIST_ID}"))))
+        .expect("an answer");
+
+    let heard = fake.heard();
+
+    assert_eq!(album, Some(true));
+    assert_eq!(playlist, None);
+    assert_eq!(heard.len(), 1);
+    assert_eq!(heard[0].method, "GET");
+    assert_eq!(uris_of(&heard[0]), [format!("spotify:album:{ALBUM_ID}")]);
+}

@@ -441,8 +441,38 @@ impl ServerModel {
         self.edits_lists(location) && is_an_own_list(location)
     }
 
-    pub(crate) fn is_location_favoured(&self, location: &MediaLocation) -> bool {
-        self.favoured.get(location).copied().unwrap_or(false)
+    pub(crate) fn known_favourite(&self, location: &MediaLocation) -> Option<bool> {
+        self.favoured.get(location).copied()
+    }
+
+    fn ask_if_favoured(&mut self, serves: Arc<dyn Serves>, place: &Place, cx: &mut Context<Self>) {
+        let (Place::Album { location, .. } | Place::Artist { location, .. }) = place else {
+            return;
+        };
+
+        if !serves.keeps_favourites() || self.favoured.contains_key(location) {
+            return;
+        }
+
+        let location = location.clone();
+        let asked = {
+            let location = location.clone();
+            cx.background_executor()
+                .spawn(async move { serves.is_favoured(&location) })
+        };
+
+        cx.spawn(async move |this, cx| {
+            let answer = asked.await;
+            let _ = this.update(cx, |this, cx| match answer {
+                Ok(Some(favoured)) => {
+                    this.favoured.entry(location).or_insert(favoured);
+                    cx.notify();
+                }
+                Ok(None) => {}
+                Err(error) => tracing::debug!(%error, "whether the page is favoured is not known"),
+            });
+        })
+        .detach();
     }
 
     pub(crate) fn remember_explore(&mut self, offer: &ExploreOffer) {
@@ -604,6 +634,9 @@ impl ServerModel {
         }
 
         let place = self.place().clone();
+
+        self.ask_if_favoured(Arc::clone(&serves), &place, cx);
+
         let read = cx
             .background_executor()
             .spawn(async move { rows_at(serves.as_ref(), &place) });

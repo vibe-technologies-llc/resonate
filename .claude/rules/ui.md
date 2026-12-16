@@ -64,7 +64,12 @@ the root's list:
   `ServicesPane::list_name`, `make_list` then `add_to_list` off the UI thread) and a row of an own
   playlist *Remove from playlist* (`take_a_song_out_of`). `Failure::SignInAgain` is a `NotGranted`
   refusal: `Failure::notice` makes it `Notice::SignInAgain`, a toast that says *Sign in to Spotify again
-  to let Resonate change your library* and opens the Online settings when pressed.
+  to let Resonate change your library* and carries a labelled `toast-action` button (in the pane ring, so
+  it is focusable; `said_aloud` adds its words to what a reader hears) that opens the Online settings.
+  `Connecting::{press, play, enqueue}` answer `ConnectAnswer`: `ConnectRefusal::SignInAgain` (that toast),
+  `NotPaired` (the Online settings opened) or `NotTaken` (*Spotify did not take that*). A header heart
+  is drawn only once `PlaysInPlace::is_favoured` has answered `Some` (`ask_if_favoured`,
+  `known_favourite`); an artist page's header *Play* plays the artist.
 - `QueuePane` (`views/queue.rs`): the rows' scroll (`QueuePane::rows`, which `RootView::scroll_of`,
   `rows_a_page`, `show_row` and `lift_the_playing_row` hand out for the queue) and the height it is
   measured at, the order and reading chosen (`QueuePane::order`, which `queue_sorted` and the Sort

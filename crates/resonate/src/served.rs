@@ -464,6 +464,13 @@ impl resonate_ui::Serves for ServedBy {
         }
     }
 
+    fn is_favoured(&self, named: &MediaLocation) -> resonate_providers::Result<Option<bool>> {
+        match self.0.named_by(named) {
+            Some(named) => self.0.is_favoured(&named),
+            None => Err(self.unreadable()),
+        }
+    }
+
     fn edits_lists(&self) -> bool {
         self.0.edits_lists()
     }

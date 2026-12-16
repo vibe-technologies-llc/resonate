@@ -52,8 +52,8 @@ pub(crate) use resonate_core::ConfigKey;
 pub use crate::{
     app::{Bus, Leaving, Lookups, PlayerModel, ResonateApp, run},
     connecting::{
-        ConnectKey, ConnectRepeat, ConnectShown, ConnectSong, Connecting, SoloistShown,
-        SpotifyQuality,
+        ConnectAnswer, ConnectKey, ConnectRefusal, ConnectRepeat, ConnectShown, ConnectSong,
+        Connecting, SoloistShown, SpotifyQuality,
     },
     equaliser::{Curve, EqualiserModel, Sounding},
     error::{Error, Result, WindowKind},

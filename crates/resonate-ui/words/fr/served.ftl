@@ -83,3 +83,4 @@ remove-from-playlist-hint = Retirer ce morceau de la liste de lecture
 added-to-playlist = Ajouté à { $name }
 removed-from-playlist = Retiré de la liste de lecture
 could-not-edit-playlist = Impossible de modifier cette liste de lecture — { $failure }
+sign-in-again-action-hint = Ouvrir les réglages de Spotify pour se reconnecter

@@ -83,3 +83,4 @@ remove-from-playlist-hint = Take this song out of the playlist
 added-to-playlist = Added to { $name }
 removed-from-playlist = Taken out of the playlist
 could-not-edit-playlist = Couldn't change that playlist — { $failure }
+sign-in-again-action-hint = Open the Spotify settings to sign in again

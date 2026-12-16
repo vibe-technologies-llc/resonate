@@ -1010,7 +1010,7 @@ impl Render for RootView {
             .child(self.composition_watch(cx))
             .when_some(self.announcement(), ParentElement::child)
             .when_some(
-                toast::drawn(self.typing.ahead.typed().is_some(), window, cx),
+                toast::drawn(self, self.typing.ahead.typed().is_some(), window, cx),
                 ParentElement::child,
             )
             .when_some(self.focused_control_named(window, cx), |app, name| {

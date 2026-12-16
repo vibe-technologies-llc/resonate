@@ -170,6 +170,14 @@ impl Spotify {
         Ok(held)
     }
 
+    pub(crate) fn known_favoured(&self, named: &Named) -> Result<Option<bool>> {
+        let Some(uri) = SpotifyUri::of(named).filter(|_| !matches!(named, Named::Mix(_))) else {
+            return Ok(None);
+        };
+
+        Ok(self.held(&[uri.to_string()])?.first().copied())
+    }
+
     pub(crate) fn marked(&self, songs: Vec<Song>) -> Vec<Song> {
         let uris: Vec<String> = songs
             .iter()

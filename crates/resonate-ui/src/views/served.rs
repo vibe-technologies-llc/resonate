@@ -8,7 +8,8 @@ use resonate_core::MediaLocation;
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
 
 use crate::{
-    Connecting, Drawn, Notice, Pane, ResonateApp, SettingsCategory, SoloistShown, format,
+    ConnectAnswer, ConnectRefusal, Connecting, Drawn, Notice, Pane, ResonateApp, SettingsCategory,
+    SoloistShown, format,
     icons::{self, Icon},
     served::{ServedSong, Serves},
     serving::{Failure, OwnList, Page, Place, Row, ServerModel, favourites_in},
@@ -270,7 +271,7 @@ impl RootView {
             .cloned();
         let away_header = away
             .clone()
-            .filter(|_| matches!(place, Place::Album { .. } | Place::Mix { .. }));
+            .filter(|_| !matches!(place, Place::Artists | Place::Found { .. }));
         let playable = place
             .location()
             .filter(|whole| away.is_none() && self.server.read(cx).plays_songs(whole))
@@ -863,7 +864,7 @@ impl RootView {
             return None;
         }
 
-        let favoured = model.is_location_favoured(location);
+        let favoured = model.known_favourite(location)?;
         let saying = if favoured {
             words::browser::unfavour_hint()
         } else {
@@ -929,7 +930,7 @@ impl RootView {
 
     fn ask_connect(
         &mut self,
-        ask: impl FnOnce(&dyn Connecting) -> bool + Send + 'static,
+        ask: impl FnOnce(&dyn Connecting) -> ConnectAnswer + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         let connecting = cx.global::<ResonateApp>().connecting.clone();
@@ -940,17 +941,21 @@ impl RootView {
         };
 
         cx.spawn(async move |this, cx| {
-            let taken = cx
+            let answer = cx
                 .background_executor()
                 .spawn(async move { ask(connecting.as_ref()) })
                 .await;
-            let _ = this.update(cx, |this, cx| {
-                if !taken {
-                    this.report(
-                        Notice::Trouble(words::served::could_not_play_away().to_owned()),
-                        cx,
-                    );
-                }
+            let _ = this.update(cx, |this, cx| match answer {
+                Ok(()) => {}
+                Err(ConnectRefusal::SignInAgain) => this.report(
+                    Notice::SignInAgain(words::served::sign_in_again().to_owned()),
+                    cx,
+                ),
+                Err(ConnectRefusal::NotPaired) => this.open_the_spotify_settings(cx),
+                Err(ConnectRefusal::NotTaken) => this.report(
+                    Notice::Trouble(words::served::could_not_play_away().to_owned()),
+                    cx,
+                ),
             });
         })
         .detach();
@@ -1091,7 +1096,10 @@ impl RootView {
     }
 
     fn favour_a_served_header(&mut self, location: MediaLocation, cx: &mut Context<Self>) {
-        let favoured = !self.server.read(cx).is_location_favoured(&location);
+        let Some(known) = self.server.read(cx).known_favourite(&location) else {
+            return;
+        };
+        let favoured = !known;
 
         self.keep_a_favourite(
             location,
@@ -2676,6 +2684,7 @@ mod tests {
     struct Away {
         log: Log,
         refuses: bool,
+        known: Option<bool>,
     }
 
     impl Away {
@@ -2765,6 +2774,10 @@ mod tests {
             true
         }
 
+        fn is_favoured(&self, _: &MediaLocation) -> Result<Option<bool>> {
+            Ok(self.known)
+        }
+
         fn favour_named(&self, named: &MediaLocation, favoured: bool) -> Result<()> {
             self.log
                 .lock()
@@ -2804,6 +2817,13 @@ mod tests {
     struct Soloist {
         log: Log,
         ready: bool,
+        refusal: Option<ConnectRefusal>,
+    }
+
+    impl Soloist {
+        fn answer(&self) -> ConnectAnswer {
+            self.refusal.map_or(Ok(()), Err)
+        }
     }
 
     impl crate::Connecting for Soloist {
@@ -2818,22 +2838,22 @@ mod tests {
             })
         }
 
-        fn press(&self, _: crate::ConnectKey) -> bool {
-            false
+        fn press(&self, _: crate::ConnectKey) -> ConnectAnswer {
+            Err(ConnectRefusal::NotTaken)
         }
 
-        fn play(&self, what: &MediaLocation, from: Option<&MediaLocation>) -> bool {
+        fn play(&self, what: &MediaLocation, from: Option<&MediaLocation>) -> ConnectAnswer {
             self.log.lock().push(format!(
                 "play {} {:?}",
                 what.to_uri(),
                 from.map(MediaLocation::to_uri)
             ));
-            true
+            self.answer()
         }
 
-        fn enqueue(&self, song: &MediaLocation) -> bool {
+        fn enqueue(&self, song: &MediaLocation) -> ConnectAnswer {
             self.log.lock().push(format!("enqueue {}", song.to_uri()));
-            true
+            self.answer()
         }
 
         fn fetch(&self) -> bool {
@@ -2849,20 +2869,51 @@ mod tests {
         }
     }
 
+    struct Setup {
+        ready: bool,
+        refuses: bool,
+        refusal: Option<ConnectRefusal>,
+        known: Option<bool>,
+    }
+
+    impl Default for Setup {
+        fn default() -> Self {
+            Self {
+                ready: true,
+                refuses: false,
+                refusal: None,
+                known: Some(false),
+            }
+        }
+    }
+
     fn spotify_driven(cx: &mut TestAppContext, ready: bool, refuses: bool) -> (Driven, Log, Log) {
+        spotify_driven_with(
+            cx,
+            Setup {
+                ready,
+                refuses,
+                ..Setup::default()
+            },
+        )
+    }
+
+    fn spotify_driven_with(cx: &mut TestAppContext, setup: Setup) -> (Driven, Log, Log) {
         let service_log = Log::default();
         let connect_log = Log::default();
         let mut driven = Driven::serving(
             cx,
             vec![Arc::new(Away {
                 log: Arc::clone(&service_log),
-                refuses,
+                refuses: setup.refuses,
+                known: setup.known,
             })],
             an_account(),
         );
         let connecting: Arc<dyn crate::Connecting> = Arc::new(Soloist {
             log: Arc::clone(&connect_log),
-            ready,
+            ready: setup.ready,
+            refusal: setup.refusal,
         });
 
         driven.cx.update(|_, cx| {
@@ -3030,10 +3081,108 @@ mod tests {
         driven.cx.simulate_input("Road");
         driven.cx.simulate_keystrokes("enter");
         driven.until_said(|said| said.contains("Sign in to Spotify again"));
+    }
 
-        driven.click("toast");
+    #[gpui::test]
+    fn a_play_spotify_refuses_for_want_of_a_grant_asks_to_sign_in_again(cx: &mut TestAppContext) {
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                refusal: Some(ConnectRefusal::SignInAgain),
+                ..Setup::default()
+            },
+        );
+
+        driven.click("server-row-play-5");
+        driven.until_said(|said| said.contains("Sign in to Spotify again"));
+
+        assert!(driven.cx.debug_bounds("toast-action").is_some());
+    }
+
+    #[gpui::test]
+    fn a_play_refused_for_want_of_a_pairing_opens_the_settings_and_one_not_taken_is_told(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                refusal: Some(ConnectRefusal::NotPaired),
+                ..Setup::default()
+            },
+        );
+
+        driven.click("server-row-play-5");
+        driven.until(|root, _| root.pane == crate::Pane::Settings);
+
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                refusal: Some(ConnectRefusal::NotTaken),
+                ..Setup::default()
+            },
+        );
+
+        driven.click("server-row-play-5");
+        driven.until_said(|said| said.contains("did not take"));
+    }
+
+    #[gpui::test]
+    fn a_saved_albums_heart_is_drawn_full_and_none_is_drawn_before_it_is_known(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                known: Some(true),
+                ..Setup::default()
+            },
+        );
+
+        the_album_opened(&mut driven);
+        driven.until(|root, cx| {
+            let location = spotify_uri("album/a1");
+            root.server.read(cx).known_favourite(&location) == Some(true)
+        });
         driven.settle();
 
-        assert_eq!(driven.read(|root, _| root.pane), crate::Pane::Settings);
+        assert!(driven.cx.debug_bounds("server-header-favourite").is_some());
+
+        let (mut unknown, _, _) = spotify_driven_with(
+            cx,
+            Setup {
+                known: None,
+                ..Setup::default()
+            },
+        );
+
+        the_album_opened(&mut unknown);
+        unknown.settle();
+
+        assert!(unknown.cx.debug_bounds("server-header-favourite").is_none());
+    }
+
+    #[test]
+    fn the_sign_in_toast_names_its_action_aloud_and_a_plain_one_does_not() {
+        let told = Notice::SignInAgain(words::served::sign_in_again().to_owned());
+        let plain = Notice::Trouble("Nothing".to_owned());
+
+        assert!(toast::said_aloud(&told, 1).contains(words::served::sign_in_again_action()));
+        assert_eq!(toast::said_aloud(&plain, 1), "Nothing");
+    }
+
+    #[gpui::test]
+    fn the_sign_in_toasts_button_opens_the_spotify_settings(cx: &mut TestAppContext) {
+        let (mut driven, _, _) = spotify_driven(cx, true, true);
+
+        driven.click("server-row-list-5");
+        driven.settle();
+        driven.click("menu-entry-2");
+        driven.settle();
+        driven.cx.simulate_input("Road");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until_said(|said| said.contains("Sign in to Spotify again"));
+        driven.until_drawn("toast-action");
+        driven.click("toast-action");
+        driven.until(|root, _| root.pane == crate::Pane::Settings);
     }
 }
