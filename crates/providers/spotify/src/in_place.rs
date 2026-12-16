@@ -66,6 +66,10 @@ impl PlaysInPlace for Spotify {
         self.favoured(named, favoured)
     }
 
+    fn is_favoured(&self, named: &Named) -> Result<Option<bool>> {
+        self.known_favoured(named)
+    }
+
     fn edits_lists(&self) -> bool {
         true
     }

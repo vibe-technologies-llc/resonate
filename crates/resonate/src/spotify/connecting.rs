@@ -16,8 +16,8 @@ use resonate_spotify::{
     soloist::{Build, EntityKind, Item, Repeat, Running, Soloist, Status, Target, build_of},
 };
 use resonate_ui::{
-    ConnectKey, ConnectRepeat, ConnectShown, ConnectSong, Connecting as ConnectingSeam,
-    SoloistShown,
+    ConnectAnswer, ConnectKey, ConnectRefusal, ConnectRepeat, ConnectShown, ConnectSong,
+    Connecting as ConnectingSeam, SoloistShown,
 };
 
 use crate::{
@@ -312,13 +312,18 @@ enum Asked {
     Enqueue,
 }
 
-fn answered<T>(asked: Asked, result: resonate_providers::Result<T>) -> bool {
-    match result {
-        Ok(_) => true,
-        Err(error) => {
-            tracing::warn!(%error, ?asked, "Spotify did not take the window's request");
-            false
-        }
+fn answered<T>(asked: Asked, result: resonate_providers::Result<T>) -> ConnectAnswer {
+    result.map(|_| ()).map_err(|error| {
+        tracing::debug!(%error, ?asked, "Spotify did not take the window's request");
+        refusal_of(&error)
+    })
+}
+
+fn refusal_of(error: &resonate_providers::Error) -> ConnectRefusal {
+    match error {
+        resonate_providers::Error::NotGranted { .. } => ConnectRefusal::SignInAgain,
+        resonate_providers::Error::NotPaired { .. } => ConnectRefusal::NotPaired,
+        _ => ConnectRefusal::NotTaken,
     }
 }
 
@@ -351,27 +356,24 @@ impl ConnectingSeam for Connecting {
         }
     }
 
-    fn press(&self, key: ConnectKey) -> bool {
-        self.connect()
-            .is_some_and(|connect| answered(Asked::Key, connect.press(key_pressed(key))))
+    fn press(&self, key: ConnectKey) -> ConnectAnswer {
+        let connect = self.connect().ok_or(ConnectRefusal::NotPaired)?;
+
+        answered(Asked::Key, connect.press(key_pressed(key)))
     }
 
-    fn play(&self, what: &MediaLocation, from: Option<&MediaLocation>) -> bool {
-        let Some(named) = Named::read(what, &source()) else {
-            return false;
-        };
+    fn play(&self, what: &MediaLocation, from: Option<&MediaLocation>) -> ConnectAnswer {
+        let named = Named::read(what, &source()).ok_or(ConnectRefusal::NotTaken)?;
         let from = from.and_then(song_named);
-        let Some(spotify) = providers::spotify_played(self.settings.clone()) else {
-            return false;
-        };
+        let spotify =
+            providers::spotify_played(self.settings.clone()).ok_or(ConnectRefusal::NotPaired)?;
 
         answered(Asked::Play, spotify.played(&named, from.as_ref()))
     }
 
-    fn enqueue(&self, song: &MediaLocation) -> bool {
-        let (Some(id), Some(connect)) = (song_named(song), self.connect()) else {
-            return false;
-        };
+    fn enqueue(&self, song: &MediaLocation) -> ConnectAnswer {
+        let id = song_named(song).ok_or(ConnectRefusal::NotTaken)?;
+        let connect = self.connect().ok_or(ConnectRefusal::NotPaired)?;
 
         answered(Asked::Enqueue, connect.enqueue(&id))
     }
@@ -461,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn a_location_that_is_not_spotifys_or_a_computer_with_no_soloist_answers_false() {
+    fn a_location_that_is_not_spotifys_is_not_taken_and_a_computer_with_no_soloist_is_not_paired() {
         let connecting = Connecting::over(None);
         let local = MediaLocation::local("/music/song.flac");
         let spotify = SpotifyUri::parse(A_TRACK)
@@ -469,11 +471,44 @@ mod tests {
             .named()
             .location(&source());
 
-        assert!(!connecting.play(&local, None));
-        assert!(!connecting.play(&spotify, None));
-        assert!(!connecting.enqueue(&local));
-        assert!(!connecting.enqueue(&spotify));
-        assert!(!connecting.press(ConnectKey::Toggle));
+        assert_eq!(connecting.play(&local, None), Err(ConnectRefusal::NotTaken));
+        assert_eq!(
+            connecting.play(&spotify, None),
+            Err(ConnectRefusal::NotPaired)
+        );
+        assert_eq!(connecting.enqueue(&local), Err(ConnectRefusal::NotTaken));
+        assert_eq!(connecting.enqueue(&spotify), Err(ConnectRefusal::NotPaired));
+        assert_eq!(
+            connecting.press(ConnectKey::Toggle),
+            Err(ConnectRefusal::NotPaired)
+        );
+    }
+
+    #[test]
+    fn a_missing_grant_and_a_missing_pairing_are_told_apart_from_any_other_refusal() {
+        let provider = source();
+
+        assert_eq!(
+            refusal_of(&resonate_providers::Error::NotGranted {
+                provider: provider.clone(),
+                op: resonate_providers::ProviderOp::Playback,
+                scope: "user-modify-playback-state",
+            }),
+            ConnectRefusal::SignInAgain
+        );
+        assert_eq!(
+            refusal_of(&resonate_providers::Error::NotPaired {
+                provider: provider.clone()
+            }),
+            ConnectRefusal::NotPaired
+        );
+        assert_eq!(
+            refusal_of(&resonate_providers::Error::Unreadable {
+                provider,
+                op: resonate_providers::ProviderOp::Playback
+            }),
+            ConnectRefusal::NotTaken
+        );
     }
 
     #[cfg(unix)]

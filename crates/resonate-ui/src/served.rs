@@ -118,6 +118,10 @@ pub trait Serves: Send + Sync {
         Err(not_offered(self.scheme(), ProviderOp::Favourite))
     }
 
+    fn is_favoured(&self, _named: &MediaLocation) -> Result<Option<bool>> {
+        Ok(None)
+    }
+
     fn edits_lists(&self) -> bool {
         false
     }

@@ -64,8 +64,8 @@ pub use crate::staged::{Staged, lab_root, stage};
 pub use crate::{
     app::{Bus, Leaving, Lookups, PlayerModel, ResonateApp, run},
     connecting::{
-        ConnectKey, ConnectRepeat, ConnectShown, ConnectSong, Connecting, SoloistShown,
-        SpotifyQuality,
+        ConnectAnswer, ConnectKey, ConnectRefusal, ConnectRepeat, ConnectShown, ConnectSong,
+        Connecting, SoloistShown, SpotifyQuality,
     },
     equaliser::{Curve, EqualiserModel, Sounding},
     error::{Error, Result, WindowKind},

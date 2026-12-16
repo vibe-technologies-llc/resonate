@@ -84,14 +84,23 @@ impl ConnectShown {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConnectRefusal {
+    SignInAgain,
+    NotPaired,
+    NotTaken,
+}
+
+pub type ConnectAnswer = Result<(), ConnectRefusal>;
+
 pub trait Connecting: Send + Sync {
     fn shown(&self) -> ConnectShown;
 
-    fn press(&self, key: ConnectKey) -> bool;
+    fn press(&self, key: ConnectKey) -> ConnectAnswer;
 
-    fn play(&self, what: &MediaLocation, from: Option<&MediaLocation>) -> bool;
+    fn play(&self, what: &MediaLocation, from: Option<&MediaLocation>) -> ConnectAnswer;
 
-    fn enqueue(&self, song: &MediaLocation) -> bool;
+    fn enqueue(&self, song: &MediaLocation) -> ConnectAnswer;
 
     fn fetch(&self) -> bool;
 
