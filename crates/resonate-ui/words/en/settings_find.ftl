@@ -278,3 +278,6 @@ organising-hint = Where the files themselves are kept, written as a template of 
 the-catalog-on-the-network = The catalog on the network
 shared-catalog-hint = Offer the catalog to other devices on the local network as a UPnP and DLNA media server, so a streamer, a phone or a television can browse it and play its songs. A name typed here tells this computer apart from another offering its own.
 upnp-dlna-media-server-share-browse-kodi-vlc = upnp dlna media server share serve offer browse network name rename streamer kodi vlc bubbleupnp television
+stream-and-download = Stream and download
+backends-hint = Which services play their songs here without keeping them, and which keep their songs in your library for wants and Keep. Each service offers either or both, and a service with both turned off is left out.
+stream-download-backends-keep-play-in-place = stream download backends keep play in place service wants roles turn off on

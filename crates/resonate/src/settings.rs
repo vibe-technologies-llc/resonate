@@ -241,6 +241,9 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::EqualiserFor { sink, binding } => {
             return written_as_a_binding(setting, bound(editing, sink, binding.as_ref()));
         }
+        Setting::Roles { scheme, roles } => {
+            return written_as_a_binding(setting, editing.store_roles(scheme, *roles));
+        }
         Setting::EqualiserMeasurerFor { sink, measurer } => {
             return written_as_a_binding(setting, preferred(editing, sink, measurer.as_deref()));
         }
@@ -689,6 +692,44 @@ mod tests {
         );
         assert_eq!(cleared.youtube_music_cookies, None);
         assert_eq!(cleared.yt_dlp, None);
+    }
+
+    #[test]
+    fn the_roles_the_pane_writes_read_back_as_the_backends_table() {
+        let folder = env::temp_dir().join(format!("resonate-settings-roles-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+        let stream_only = resonate_providers::Roles {
+            stream: true,
+            download: false,
+        };
+
+        file.apply(&[
+            SettingChange::Store(Setting::Roles {
+                scheme: "tidal".to_owned(),
+                roles: stream_only,
+            }),
+            SettingChange::Store(Setting::Roles {
+                scheme: "ytmusic".to_owned(),
+                roles: resonate_providers::Roles::NONE,
+            }),
+        ])
+        .expect("a writable temporary directory");
+
+        let written = config::load(Some(&path)).expect("the file reads back");
+
+        file.apply(&[SettingChange::Forget(ConfigKey::Backends)])
+            .expect("a writable temporary directory");
+
+        let cleared = config::load(Some(&path)).expect("the file reads back");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(written.backends.chosen("tidal"), stream_only);
+        assert_eq!(
+            written.backends.chosen("ytmusic"),
+            resonate_providers::Roles::NONE
+        );
+        assert_eq!(cleared.backends, resonate_providers::Backends::default());
     }
 
     #[test]

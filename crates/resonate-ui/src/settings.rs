@@ -26,7 +26,7 @@ use resonate_engine::{
 use resonate_eq::Binding;
 use resonate_library::{Ceiling, Cut, HistoryKept, MinimumLength, MusicExtensions};
 use resonate_listen::Listening;
-use resonate_providers::Providers;
+use resonate_providers::{Providers, Roles};
 use resonate_words::{LanguageChoice, RegionChoice};
 
 use crate::{Launcher, Notice, Result, equaliser::Curve, words};
@@ -278,6 +278,10 @@ pub enum Setting {
     Monochrome(String),
     YoutubeMusicCookies(String),
     YtDlp(String),
+    Roles {
+        scheme: String,
+        roles: Roles,
+    },
     Discord(bool),
     DiscordApp(Option<AppId>),
     DiscordShows(Shown),
@@ -398,6 +402,7 @@ impl Setting {
             Self::Monochrome(_) => ConfigKey::Monochrome,
             Self::YoutubeMusicCookies(_) => ConfigKey::YoutubeMusicCookies,
             Self::YtDlp(_) => ConfigKey::YtDlp,
+            Self::Roles { .. } => ConfigKey::Backends,
             Self::Discord(_) => ConfigKey::Discord,
             Self::DiscordApp(_) => ConfigKey::DiscordApp,
             Self::DiscordShows(_) => ConfigKey::DiscordShows,
@@ -638,6 +643,15 @@ pub enum YoutubeMusicConnection {
     CheckSongGone,
     CouldNotCheck,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServiceRoles {
+    pub scheme: String,
+    pub title: &'static str,
+    pub offered: Roles,
+}
+
+pub type ReachesServices = Arc<dyn Fn(&Online) -> Vec<ServiceRoles> + Send + Sync>;
 
 pub type ChecksYoutubeMusic = Arc<dyn Fn(&Online) -> Option<YoutubeMusicConnection> + Send + Sync>;
 

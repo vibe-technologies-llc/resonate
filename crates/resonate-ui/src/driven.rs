@@ -532,6 +532,7 @@ impl Driven {
                 signs_in: None,
                 spotify: None,
                 checks_youtube_music: None,
+                reaches_services: None,
                 signs_in_to_youtube_music: None,
                 signs_in_to_jellyfin: None,
                 attention,

@@ -335,7 +335,11 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    catalog only where download is on, `in_place` lists a service where either is on, wrapped in
    `Roled`, which answers `plays_songs` and `keeps_songs` by the roles and opens a song whose
    stream role is off as `Error::NotOffered` under `ProviderOp::Stream`, so a queue row of it is
-   skipped as an unplayable one is. A role off outranks every other reason to use it
+   skipped as an unplayable one is. The settings pane's *Stream and download* group
+   (`Group::Backends`, `backends_group`) draws a switch for each role each reachable service offers
+   (`ReachesServices`, filled by `providers::reaches_services` off `Accounts::given`), writes
+   `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
+   the registry at once. A role off outranks every other reason to use it
    (`a_service_with_download_turned_off_is_asked_for_no_want`,
    `a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played`)
    (`a_key_is_the_resonate_server_beside_whatever_hifi_api_the_account_names`,

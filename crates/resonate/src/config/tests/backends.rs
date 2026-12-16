@@ -74,8 +74,11 @@ fn a_backends_entry_that_is_not_a_list_of_words_is_refused() {
 fn the_roles_are_written_back_into_the_backends_table_and_read_again() {
     let scratch = Scratch::new().seed("quality = \"high\"\n");
 
-    store_roles(&scratch.path, "tidal", STREAM_ONLY).expect("a writable file");
-    store_roles(&scratch.path, "ytmusic", Roles::NONE).expect("a writable file");
+    edit(&scratch.path, |editing| {
+        editing.store_roles("tidal", STREAM_ONLY)?;
+        editing.store_roles("ytmusic", Roles::NONE)
+    })
+    .expect("a writable file");
 
     let text = scratch.text();
     let config = read(&text).expect("what was written reads back");

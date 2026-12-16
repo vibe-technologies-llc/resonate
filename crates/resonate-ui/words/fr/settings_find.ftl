@@ -278,3 +278,6 @@ organising-hint = Lorsque les fichiers eux-mêmes sont conservés, écrits comme
 the-catalog-on-the-network = Le catalogue sur le réseau
 shared-catalog-hint = Offrez le catalogue à d’autres appareils sur le réseau local en tant que serveur multimédia UPnP et DLNA, afin qu’un diffuseur, un téléphone ou une télévision puisse le parcourir et jouer ses chansons.
 upnp-dlna-media-server-share-browse-kodi-vlc = upnp dlna media serve serve offre navigation nom du réseau renommer streamer kodi vlc bubbleupnp télévision
+stream-and-download = Écoute et téléchargement
+backends-hint = Quels services jouent leurs chansons ici sans les garder, et lesquels gardent leurs chansons dans votre bibliothèque pour les souhaits et Garder. Chaque service offre l’un ou l’autre, ou les deux, et un service dont les deux sont éteints est laissé de côté.
+stream-download-backends-keep-play-in-place = écoute écouter télécharger téléchargement backends garder jouer sur place service souhaits rôles éteindre allumer
