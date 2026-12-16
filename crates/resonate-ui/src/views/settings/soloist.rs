@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use gpui::{
     AppContext as _, BorrowAppContext as _, Context, Entity, ParentElement as _, SharedString,
     Window,
@@ -16,6 +18,9 @@ use crate::{
     },
     words,
 };
+
+const BUILD_LOOKED_FOR_EVERY: Duration = Duration::from_millis(400);
+const BUILD_LOOKED_FOR_AT_MOST: u8 = 25;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SoloistField {
@@ -150,11 +155,15 @@ fn standing(shown: &SoloistShown) -> String {
         SoloistShown::Pairing { device } => {
             words::settings_spotify::soloist_pairing(device.as_str())
         }
-        SoloistShown::Ready { build, expires } => words::settings_spotify::SoloistReady {
+        SoloistShown::Ready {
+            build: Some(build),
+            expires: Some(expires),
+        } => words::settings_spotify::SoloistReady {
             build: build.as_str(),
             date: expires.day_month_and_year(),
         }
         .said(),
+        SoloistShown::Ready { .. } => words::settings_spotify::soloist_running().to_owned(),
         SoloistShown::Expired {
             expired: Some(date),
         } => words::settings_spotify::soloist_lapsed_on(date.day_month_and_year()),
@@ -332,6 +341,31 @@ impl RootView {
             .update(cx, |pane, _| pane.accounts.spotify.fetch_task = task);
     }
 
+    fn look_again_for_the_build(&mut self, unread: bool, cx: &mut Context<Self>) {
+        if !unread {
+            self.settings_pane
+                .update(cx, |pane, _| pane.accounts.spotify.rereads = 0);
+            return;
+        }
+
+        let state = &self.settings_pane.read(cx).accounts.spotify;
+
+        if state.rereads >= BUILD_LOOKED_FOR_AT_MOST {
+            return;
+        }
+
+        let task = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(BUILD_LOOKED_FOR_EVERY).await;
+            let told = this.update(cx, |_, cx| cx.notify());
+            let _ = told;
+        });
+
+        self.settings_pane.update(cx, |pane, _| {
+            pane.accounts.spotify.rereads += 1;
+            pane.accounts.spotify.reread = task;
+        });
+    }
+
     pub(super) fn spotify_playing(&mut self, rows: Rows, cx: &mut Context<Self>) -> Rows {
         let app = cx.global::<ResonateApp>();
         let shown = app
@@ -345,6 +379,14 @@ impl RootView {
             return rows.note(words::settings_spotify::soloist_unoffered());
         }
 
+        let build_unread = matches!(
+            shown,
+            SoloistShown::Ready { build: None, .. } | SoloistShown::Ready { expires: None, .. }
+        );
+
+        self.look_again_for_the_build(build_unread, cx);
+
+        let app = cx.global::<ResonateApp>();
         let online = &app.online;
         let on = online.spotify_soloist;
         let normalise = online.spotify_normalise;

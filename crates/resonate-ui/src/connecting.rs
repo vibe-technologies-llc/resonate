@@ -9,9 +9,16 @@ pub enum SoloistShown {
     Missing,
     Fetching,
     Stopped,
-    Pairing { device: String },
-    Ready { build: String, expires: CivilDate },
-    Expired { expired: Option<CivilDate> },
+    Pairing {
+        device: String,
+    },
+    Ready {
+        build: Option<String>,
+        expires: Option<CivilDate>,
+    },
+    Expired {
+        expired: Option<CivilDate>,
+    },
     Failed,
 }
 

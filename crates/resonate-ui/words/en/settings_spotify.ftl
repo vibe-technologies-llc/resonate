@@ -66,3 +66,4 @@ even-out-loudness = Even out loudness
 even-out-loudness-off = Off: songs play at the level they were made at
 soloist-note = Soloist is Spotify's own receiver, run by Resonate and playing straight to the sound output. Resonate's equaliser and processing do not touch what it plays.
 soloist-lapsed-on = This copy of Soloist lapsed on { $date }: fetch it again
+soloist-running = Soloist is running

@@ -387,7 +387,7 @@ so `editing` sees it.
   (`connecting.rs`, installed as `ResonateApp::connecting` beside `syncing`; the binary's is
   `spotify/connecting.rs` over `Connect` and `Soloist`, the window naming no Spotify crate) answers
   `ConnectShown`: `SoloistShown` (`Unoffered` where `Target::here()` refuses, `Missing`, `Fetching`,
-  `Stopped`, `Pairing { device }`, `Ready { build, expires }`, `Expired { expired }`, `Failed`), the song as
+  `Stopped`, `Pairing { device }`, `Ready { build, expires }` (both optional while the build is read), `Expired { expired }`, `Failed`), the song as
   `ConnectSong` (an ad has `advert` and no location), the mirror's position already advanced
   (`Position::now`), `seekable` and `skippable`. `spotify_playing` draws a switch (*Play through
   Soloist*), the key, own-copy path and device name as `SoloistField`s (the key masked, the note saying

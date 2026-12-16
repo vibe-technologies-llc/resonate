@@ -8333,6 +8333,77 @@ mod tests {
     }
 
     #[gpui::test]
+    fn a_ready_soloist_whose_build_is_not_yet_read_is_still_ready(cx: &mut TestAppContext) {
+        let (mut driven, _) = soloist_shown(
+            cx,
+            crate::SoloistShown::Ready {
+                build: None,
+                expires: None,
+            },
+        );
+
+        driven.bounds_of(crate::words::settings_spotify::soloist_running());
+        assert!(
+            driven
+                .cx
+                .debug_bounds(crate::words::settings_spotify::soloist_stopped())
+                .is_none()
+        );
+    }
+
+    #[gpui::test]
+    fn an_unreadable_build_leaves_soloist_ready_without_a_build_line(cx: &mut TestAppContext) {
+        let (mut driven, _) = soloist_shown(
+            cx,
+            crate::SoloistShown::Ready {
+                build: None,
+                expires: None,
+            },
+        );
+
+        for _ in 0..30 {
+            driven.cx.executor().advance_clock(Duration::from_secs(1));
+            driven.settle();
+        }
+
+        driven.bounds_of(crate::words::settings_spotify::soloist_running());
+    }
+
+    #[gpui::test]
+    fn the_pane_shows_the_build_once_it_has_been_read(cx: &mut TestAppContext) {
+        let lapses = resonate_core::CivilDate {
+            year: 2026,
+            month: 11,
+            day: 15,
+        };
+        let (mut driven, connecting) = soloist_shown(
+            cx,
+            crate::SoloistShown::Ready {
+                build: None,
+                expires: None,
+            },
+        );
+
+        *connecting.soloist.lock() = crate::SoloistShown::Ready {
+            build: Some("1.3.7.296".to_owned()),
+            expires: Some(lapses),
+        };
+        driven.cx.executor().advance_clock(Duration::from_secs(1));
+        driven.settle();
+
+        let said: &'static str = Box::leak(
+            crate::words::settings_spotify::SoloistReady {
+                build: "1.3.7.296",
+                date: lapses.day_month_and_year(),
+            }
+            .said()
+            .into_boxed_str(),
+        );
+
+        driven.bounds_of(said);
+    }
+
+    #[gpui::test]
     fn the_soloist_key_is_never_drawn_in_the_clear(cx: &mut TestAppContext) {
         let (mut driven, _) = soloist_shown(cx, crate::SoloistShown::Stopped);
 

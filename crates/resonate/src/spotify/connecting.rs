@@ -132,6 +132,13 @@ fn song_named(location: &MediaLocation) -> Option<Id> {
     }
 }
 
+fn ready_with(build: Option<&Build>) -> SoloistShown {
+    SoloistShown::Ready {
+        build: build.map(|build| build.version.to_string()),
+        expires: build.map(Build::expires),
+    }
+}
+
 impl Connecting {
     pub(super) fn over(settings: Option<PathBuf>) -> Self {
         Self {
@@ -246,12 +253,17 @@ impl Connecting {
     }
 
     fn ready(&self) -> SoloistShown {
-        providers::spotify_program(self.settings.clone())
-            .and_then(|program| self.built(&program))
-            .map_or(SoloistShown::Stopped, |build| SoloistShown::Ready {
-                build: build.version.to_string(),
-                expires: build.expires(),
-            })
+        ready_with(
+            providers::spotify_program(self.settings.clone())
+                .and_then(|program| self.built(&program))
+                .as_ref(),
+        )
+    }
+
+    pub(super) fn read_at_startup(&self) {
+        if let Some(program) = self.program_when_stopped() {
+            self.read_in_the_background(&program);
+        }
     }
 
     fn expired(&self) -> SoloistShown {
@@ -511,5 +523,46 @@ mod tests {
         Build::read("soloist 1.3.7.296 build 1786989713 (20260817) (x)")
             .expect("a build")
             .expires()
+    }
+
+    #[test]
+    fn a_ready_soloist_whose_build_is_not_known_is_still_ready_with_no_build() {
+        assert_eq!(
+            ready_with(None),
+            SoloistShown::Ready {
+                build: None,
+                expires: None
+            }
+        );
+
+        let build =
+            Build::read("soloist 1.3.7.296 build 1786989713 (20260817) (x)").expect("a build");
+
+        assert_eq!(
+            ready_with(Some(&build)),
+            SoloistShown::Ready {
+                build: Some("1.3.7.296".to_owned()),
+                expires: Some(build.expires())
+            }
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_build_is_cached_as_unknown_and_reads_as_ready_without_a_build() {
+        let folder = std::env::temp_dir().join(format!("resonate-unread-{}", std::process::id()));
+        let held = Mutex::new(None);
+        let program = program_saying(&folder, "not a version line");
+
+        Connecting::read_build(&held, &program);
+
+        let read = held.lock().as_ref().map(|read| read.build.clone());
+        let _ = std::fs::remove_dir_all(&folder);
+
+        assert_eq!(read, Some(None));
+        assert!(matches!(
+            ready_with(None),
+            SoloistShown::Ready { build: None, .. }
+        ));
     }
 }
