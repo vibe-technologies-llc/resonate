@@ -892,9 +892,15 @@ mod tests {
     }
 
     fn fake(route: impl Fn(&Asked, &str) -> Answer + Send + Sync + 'static) -> String {
+        fake_holding(flac(), route)
+    }
+
+    fn fake_holding(
+        file: Vec<u8>,
+        route: impl Fn(&Asked, &str) -> Answer + Send + Sync + 'static,
+    ) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a local port");
         let url = format!("http://{}", listener.local_addr().expect("a bound address"));
-        let file = flac();
         let own = url.clone();
 
         thread::spawn(move || {
@@ -1632,17 +1638,24 @@ mod tests {
         ));
     }
 
+    const FFMPEG_REQUIRED_BY: &str = "RESONATE_YTMUSIC_FFMPEG_TESTS";
+    const SECONDS_OF_TONE: u32 = 3;
+    const OPUS_RATE: u64 = 48_000;
+    const BLOCKS_HEARD_FIRST: usize = 20;
+    const LOUD_AT_LEAST: i16 = 1_000;
+
     #[cfg(unix)]
-    #[test]
-    fn a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept() {
+    fn youtube_music_serving(file: Vec<u8>, ext: &str) -> (Served, std::path::PathBuf) {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let url = fake(|asked, _| match asked.path() {
-            "/media/song.m4a" => Answer::Song,
+        let url = fake_holding(file, |asked, _| match asked.path() {
+            "/media/song" => Answer::Song,
             _ => Answer::Missing,
         });
-        let folder =
-            std::env::temp_dir().join(format!("resonate-served-stream-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!(
+            "resonate-served-stream-{}-{ext}",
+            std::process::id()
+        ));
 
         std::fs::create_dir_all(&folder).expect("a folder");
 
@@ -1651,7 +1664,7 @@ mod tests {
         std::fs::write(
             &program,
             format!(
-                "#!/bin/sh\necho '{{\"requested_downloads\":[{{\"url\":\"{url}/media/song.m4a\",\"ext\":\"m4a\",\"http_headers\":{{}}}}]}}'\n"
+                "#!/bin/sh\necho '{{\"requested_downloads\":[{{\"url\":\"{url}/media/song\",\"ext\":\"{ext}\",\"http_headers\":{{}}}}]}}'\n"
             ),
         )
         .expect("the fake tool");
@@ -1662,13 +1675,18 @@ mod tests {
             Some(program),
             resonate_ytmusic::Cookies::None,
         ))
-        .media_from(resonate_ytmusic::MediaHosts {
-            scheme: "http".to_owned(),
-            domain: "127.0.0.1".to_owned(),
-        });
-        let plays = music.plays_songs();
-        let keeps = music.keeps_songs();
-        let served = Served::over(vec![Arc::new(music)], false);
+        .media_from(on_loopback());
+        (Served::over(vec![Arc::new(music)], false), folder)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept() {
+        let (served, folder) = youtube_music_serving(flac(), "m4a");
+        let music = resonate_ytmusic::YtMusic::new(resonate_ytmusic::Tool::new(
+            None,
+            resonate_ytmusic::Cookies::None,
+        ));
 
         let queued =
             crate::arguments::queue_items_served(&[OsString::from("ytmusic:track/abc")], &served);
@@ -1678,8 +1696,109 @@ mod tests {
 
         std::fs::remove_dir_all(&folder).expect("the folder removed");
 
-        assert!(plays && keeps);
+        assert!(music.plays_songs() && music.keeps_songs());
         assert_eq!(uris, ["ytmusic:track/abc"]);
+    }
+
+    #[cfg(unix)]
+    fn tone_in(encoder: &[&str], ext: &str, rate: u64) -> Option<Vec<u8>> {
+        let file = std::env::temp_dir().join(format!(
+            "resonate-served-tone-{}-{ext}.{ext}",
+            std::process::id()
+        ));
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+            .arg(format!("sine=frequency=440:duration={SECONDS_OF_TONE}"))
+            .args(["-ac", "2", "-ar"])
+            .arg(rate.to_string())
+            .args(encoder)
+            .arg(&file)
+            .status()
+            .ok()?;
+        let bytes = std::fs::read(&file).ok();
+
+        let _ = std::fs::remove_file(&file);
+        bytes.filter(|bytes| made.success() && !bytes.is_empty())
+    }
+
+    #[cfg(unix)]
+    fn a_real_stream_decodes_and_seeks_back(file: Vec<u8>, ext: &str, rate: u64) {
+        let (served, folder) = youtube_music_serving(file, ext);
+        let sources = served.sources(Sources::local());
+        let location = MediaLocation::from_uri("ytmusic:track/abc").expect("a uri");
+
+        let (mut decoder, opened) = Decoder::open(&sources, &location).expect("the song opens");
+
+        decoder.set_output_format(SampleFormat::S16);
+
+        let mut block = AudioBuffer::empty(decoder.info().spec);
+        let mut heard = Vec::new();
+
+        for _ in 0..BLOCKS_HEARD_FIRST {
+            assert_eq!(
+                decoder.next_block(&mut block).expect("a clean decode"),
+                DecodeStatus::Decoded
+            );
+            if let SampleData::S16(held) = block.data() {
+                heard.extend_from_slice(held);
+            }
+        }
+
+        let landed = decoder
+            .seek(Frames(rate))
+            .expect("a seek back into the song");
+        let rest = decoded(&mut decoder);
+
+        std::fs::remove_dir_all(&folder).expect("the folder removed");
+
+        let seconds = |samples: &[i16]| samples.len() / CHANNELS / rate as usize;
+
+        assert!(opened.is_seekable, "{ext} is seekable by range");
+        assert!(heard.iter().any(|sample| sample.abs() > LOUD_AT_LEAST));
+        assert!(
+            landed.0.abs_diff(rate) <= rate / 2,
+            "{ext} landed at {landed:?}"
+        );
+        assert!(seconds(&rest) >= SECONDS_OF_TONE as usize - 2, "{ext}");
+        assert!(rest.iter().any(|sample| sample.abs() > LOUD_AT_LEAST));
+    }
+
+    #[cfg(unix)]
+    fn ffmpeg_fixture(encoder: &[&str], ext: &str, rate: u64) {
+        let Some(file) = tone_in(encoder, ext, rate) else {
+            assert!(
+                std::env::var(FFMPEG_REQUIRED_BY).as_deref() != Ok("required"),
+                "ffmpeg would not make a {ext} fixture, and {FFMPEG_REQUIRED_BY} asks for it"
+            );
+            tracing::warn!(ext, "skipped: ffmpeg would not make the fixture");
+            return;
+        };
+        a_real_stream_decodes_and_seeks_back(file, ext, rate);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_youtube_music_aac_in_fragmented_mp4_streams_decodes_and_seeks_back() {
+        ffmpeg_fixture(
+            &[
+                "-c:a",
+                "aac",
+                "-f",
+                "mp4",
+                "-movflags",
+                "+frag_keyframe+empty_moov+default_base_moof",
+                "-frag_duration",
+                "1000000",
+            ],
+            "m4a",
+            RATE,
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_youtube_music_opus_in_webm_streams_decodes_and_seeks_back() {
+        ffmpeg_fixture(&["-c:a", "libopus"], "webm", OPUS_RATE);
     }
 
     #[cfg(feature = "ui")]

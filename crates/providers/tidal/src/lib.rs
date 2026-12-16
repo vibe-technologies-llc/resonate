@@ -27,7 +27,7 @@ use ureq::{
 
 #[cfg(fuzzing)]
 pub fn read_a_manifest(bytes: &[u8]) {
-    let hosts = MediaHosts::tidal();
+    let hosts = crate::account::tidal_media();
     for mime in ["application/vnd.tidal.bts", "application/dash+xml"] {
         let _ = crate::manifest::read_document(mime, bytes, &hosts);
     }

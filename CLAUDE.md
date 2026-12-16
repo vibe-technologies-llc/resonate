@@ -298,7 +298,8 @@ Invariants the layering protects (the rules files have the rest):
   (ffmpeg; `RESONATE_DSP_RESTORATION_TESTS`, CI); `resonate-library`'s `cues::`, `keeps::`,
   `lossless::` and `retag::` (ffmpeg; `RESONATE_LIBRARY_FFMPEG_TESTS`, CI); `resonate-vault`
   (ffmpeg, `flac`; `RESONATE_VAULT_TESTS`, CI); `resonate-engine`'s ffmpeg tests
-  (`RESONATE_ENGINE_FFMPEG_TESTS`, CI); `resonate-analysis`'s `references::` and `turns::` (ffmpeg with
+  (`RESONATE_ENGINE_FFMPEG_TESTS`, CI); `resonate`'s YouTube Music streams of AAC in fragmented MP4 and
+  Opus in WebM (ffmpeg with libopus; `RESONATE_YTMUSIC_FFMPEG_TESTS`, CI); `resonate-analysis`'s `references::` and `turns::` (ffmpeg with
   libvorbis, `fpcalc`, `lame`, and `faac`, `fdkaac`, `twolame` and ffmpeg's libopus where present, each
   skipped without; `RESONATE_ANALYSIS_REFERENCES_TESTS`, CI); `resonate-online`'s `live`
   (`RESONATE_ONLINE_TESTS`, the opt-in gate itself); `resonate`'s `terminal::` (`setsid`, a

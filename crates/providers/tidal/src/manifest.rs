@@ -408,7 +408,7 @@ mod tests {
     }
 
     fn hosts() -> MediaHosts {
-        MediaHosts::tidal()
+        crate::account::tidal_media()
     }
 
     fn read(mime: &str, encoded: &str) -> Result<Manifest, Unread> {

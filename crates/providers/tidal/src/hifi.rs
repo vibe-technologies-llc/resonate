@@ -422,7 +422,7 @@ impl HifiApi {
     }
 
     pub fn at(server: &str) -> Self {
-        Self::building(server, MediaHosts::tidal(), None)
+        Self::building(server, crate::account::tidal_media(), None)
     }
 
     pub fn with_secret(self, secret: &str) -> Self {
@@ -434,7 +434,7 @@ impl HifiApi {
     }
 
     pub fn hosted() -> Self {
-        Self::hosted_through(Hosting::live(), MediaHosts::tidal())
+        Self::hosted_through(Hosting::live(), crate::account::tidal_media())
     }
 
     pub fn hosted_through(hosting: Hosting, hosts: MediaHosts) -> Self {
@@ -1100,7 +1100,7 @@ mod tests {
                 .expect("an answer");
             head
         });
-        let hifi = HifiApi::fetching_from("http://127.0.0.1:1", MediaHosts::tidal());
+        let hifi = HifiApi::fetching_from("http://127.0.0.1:1", crate::account::tidal_media());
 
         let bearer = hifi
             .token(ProviderOp::Search, &endpoint, TokenService::Tidal)

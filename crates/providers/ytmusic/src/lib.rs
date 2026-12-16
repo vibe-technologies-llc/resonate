@@ -17,7 +17,7 @@ use std::{
 
 use parking_lot::{Condvar, Mutex};
 use resonate_core::{MediaLocation, Service, SourceId};
-use resonate_fetch::{Patience, Trusted, asking_agent};
+use resonate_fetch::{MediaHosts, Patience, Trusted, asking_agent};
 use resonate_providers::{
     Choosing, Delivery, Error, Extension, Id, Identity, Obtained, Opened, Opening, Pacing,
     PlaysInPlace, Provider, ProviderOp, Result, Song, THE_SUBSCRIPTION_LAPSED,
@@ -28,7 +28,7 @@ use crate::search::Row;
 pub use crate::{
     connection::Connection,
     playlists::{Playlist, playlist_id},
-    streamed::MediaHosts,
+    streamed::youtube_media,
     tool::{Cookies, Formats, Tier, Tool, VideoId, interrupt_the_tools, stop_the_tools},
 };
 
@@ -188,7 +188,7 @@ impl YtMusic {
             account: Arc::default(),
             downloads: Arc::default(),
             turn_within: A_TURN_IS_WAITED_ON_FOR,
-            media: MediaHosts::youtube(),
+            media: youtube_media(),
             trusted,
         }
     }
