@@ -71,7 +71,7 @@ mod said_through_the_catalog {
     use std::{fs, path::Path};
 
     const PROPER: [&str; 8] = [
-        "playlist-read-private playlist-read-collaborative user-library-read",
+        "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-library-read user-library-modify user-follow-read user-follow-modify user-top-read user-read-recently-played user-read-playback-state user-modify-playback-state user-read-playback-position",
         "SpotifyGrant",
         "SpotifyAuthorizing",
         "SpotifySignedIn",
