@@ -48,6 +48,7 @@ use crate::{
         settings::{Category, Entered, Left, SettingsFields, SettingsPane},
         sheets::{self},
         slider::Rail,
+        spotifying::Spotifying,
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
         typing::TypeAhead,
@@ -328,7 +329,7 @@ impl RootView {
 
         let command_palette = command_palette::make_command_palette(window, cx);
 
-        let view = Self {
+        let mut view = Self {
             player,
             library,
             lyrics,
@@ -372,6 +373,7 @@ impl RootView {
             earlier_plays_asked: false,
             zones: shown_zones,
             switcher,
+            spotifying: Spotifying::resting(),
             acting_on: None,
             naming_the_zone: None,
             came_from: Vec::new(),
@@ -496,6 +498,8 @@ impl RootView {
         .detach();
         cx.on_release(|this, _| this.keep_what_the_window_leaves())
             .detach();
+
+        view.spotifying.reading = Self::watch_spotify(cx);
 
         let opened_on_statistics = view.pane == Pane::Statistics;
 

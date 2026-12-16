@@ -48,3 +48,5 @@ mixed-in-suggestions = { $count ->
 }
 no-queue-suggestions = No new suggested songs were found for this queue
 
+up-next-on-spotify = Up next on Spotify
+nothing-up-next-on-spotify = Nothing is queued after this on Spotify.

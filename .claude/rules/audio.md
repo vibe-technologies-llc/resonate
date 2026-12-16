@@ -1059,6 +1059,13 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   device mute, sleep) to the zone, `Within::EveryZone` (every output setting, the equaliser, room
   correction, `Relocate`) to all of them, so the settings file stays one set for every zone and the
   equaliser binding follows each zone's own device (`Equalisation` is bound per sink).
+  **A zone and Spotify never sound together.** Soloist plays away from the engine, so the binary's
+  `spotify::exclusive::Exclusive` holds both sides: `Connecting::play` (and a `Toggle` that would start
+  Spotify) first sends `Command::Pause` to every zone that is `Playing` or `Buffering`
+  (`zones_paused`; Soloist's own sink is not known when it follows the system default, so every zone
+  is paused), and for a zone whose output `holds_its_device` it waits up to `RELEASED_WITHIN` (1 s)
+  for the published output to go. `Exclusive::watch` polls the zones every `WATCHED_EVERY` and, when
+  one begins to sound while Spotify does, presses *pause* on Soloist through `Away`.
   **A device another zone holds bit-perfect is refused**: `Zones::holding` reads each other zone's
   published output, and one whose settings prefer bit-perfect and whose mode is `BitPerfect` or
   `Repacked` holds its sink (`holds_its_device`); `SetSink` naming that sink, or following the

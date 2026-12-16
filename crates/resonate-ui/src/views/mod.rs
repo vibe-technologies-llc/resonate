@@ -44,6 +44,7 @@ mod sheets;
 pub(crate) mod slider;
 pub(crate) mod sorting;
 pub(crate) mod spoken;
+mod spotifying;
 pub(crate) mod statistics;
 mod suggestions;
 pub(crate) mod transport;

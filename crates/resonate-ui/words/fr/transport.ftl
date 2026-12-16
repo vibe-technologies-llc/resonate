@@ -55,3 +55,4 @@ download-playing-hint = Téléchargez cette chanson suggérée dans votre biblio
 downloaded-playing-hint = En attente de téléchargement
 download-to-library = Télécharger dans la bibliothèque
 suggested-from = Suggestion · { $service }
+advertisement = Publicité

@@ -37,6 +37,8 @@ use crate::{metered, signals};
 
 #[cfg(all(feature = "ui", feature = "online"))]
 mod connecting;
+#[cfg(all(feature = "ui", feature = "online"))]
+mod exclusive;
 
 #[cfg(feature = "online")]
 const A_PAIRING_LAPSES_AFTER: Duration = Duration::from_secs(10 * 60);
@@ -74,8 +76,16 @@ pub fn sign_out(library: &Library, settings: &Path) -> Result<()> {
 }
 
 #[cfg(all(feature = "ui", feature = "online"))]
-pub fn connecting(settings: Option<PathBuf>) -> std::sync::Arc<dyn resonate_ui::Connecting> {
-    let connecting = connecting::Connecting::over(settings);
+pub fn connecting(
+    settings: Option<PathBuf>,
+    zones: &std::sync::Arc<resonate_engine::Zones>,
+) -> std::sync::Arc<dyn resonate_ui::Connecting> {
+    let away = std::sync::Arc::new(exclusive::SoloistAway::over(settings.clone()));
+    let exclusive = exclusive::Exclusive::over(zones, away);
+
+    exclusive.watch();
+
+    let connecting = connecting::Connecting::over(settings).exclusive(exclusive);
 
     connecting.read_at_startup();
     std::sync::Arc::new(connecting)

@@ -47,3 +47,5 @@ mixed-in-suggestions = { $count ->
    *[other] Mixte { $count } a suggéré des chansons dans la file d’attente
 }
 no-queue-suggestions = Aucune nouvelle chanson suggérée n’a été trouvée pour cette file d’attente
+up-next-on-spotify = À suivre sur Spotify
+nothing-up-next-on-spotify = Rien n’est en attente après celui-ci sur Spotify.

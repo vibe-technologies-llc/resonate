@@ -13,3 +13,4 @@ nothing-to-hand-over = Il n’y a rien dans la file d’attente de cette zone à
 handover-unheard-by = { $zone } n’a pas commencé à jouer, donc la musique est restée là où elle était et sa propre file d’attente a été remise en place.
 handover-unheard-by-the-other-zone = L’autre zone n’a pas commencé à jouer, donc la musique est restée là où elle était et sa propre file d’attente a été remise en place.
 zone-added = { $zone } ajouté
+spotify = Spotify

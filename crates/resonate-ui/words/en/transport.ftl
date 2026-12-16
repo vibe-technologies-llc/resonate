@@ -56,3 +56,4 @@ downloaded-playing-hint = Queued for download
 download-to-library = Download to library
 suggested-from = Suggested · { $service }
 
+advertisement = Advertisement

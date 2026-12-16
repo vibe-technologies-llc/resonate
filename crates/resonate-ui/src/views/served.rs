@@ -945,20 +945,24 @@ impl RootView {
                 .background_executor()
                 .spawn(async move { ask(connecting.as_ref()) })
                 .await;
-            let _ = this.update(cx, |this, cx| match answer {
-                Ok(()) => {}
-                Err(ConnectRefusal::SignInAgain) => this.report(
-                    Notice::SignInAgain(words::served::sign_in_again().to_owned()),
-                    cx,
-                ),
-                Err(ConnectRefusal::NotPaired) => this.open_the_spotify_settings(cx),
-                Err(ConnectRefusal::NotTaken) => this.report(
-                    Notice::Trouble(words::served::could_not_play_away().to_owned()),
-                    cx,
-                ),
-            });
+            let _ = this.update(cx, |this, cx| this.connect_answered(answer, cx));
         })
         .detach();
+    }
+
+    pub(crate) fn connect_answered(&mut self, answer: ConnectAnswer, cx: &mut Context<Self>) {
+        match answer {
+            Ok(()) => {}
+            Err(ConnectRefusal::SignInAgain) => self.report(
+                Notice::SignInAgain(words::served::sign_in_again().to_owned()),
+                cx,
+            ),
+            Err(ConnectRefusal::NotPaired) => self.open_the_spotify_settings(cx),
+            Err(ConnectRefusal::NotTaken) => self.report(
+                Notice::Trouble(words::served::could_not_play_away().to_owned()),
+                cx,
+            ),
+        }
     }
 
     fn add_a_song_to(&mut self, list: OwnList, song: MediaLocation, cx: &mut Context<Self>) {

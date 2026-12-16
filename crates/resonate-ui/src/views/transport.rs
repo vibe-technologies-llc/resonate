@@ -234,6 +234,10 @@ impl Cover {
 
 impl RootView {
     pub(crate) fn seek_by(&self, seconds: i64, cx: &mut Context<Self>) {
+        if self.switcher.spotify_chosen() {
+            self.spotify_seek_by(seconds, cx);
+            return;
+        }
         let Some(track) = self.player.read(cx).state().current else {
             return;
         };
@@ -243,6 +247,10 @@ impl RootView {
     }
 
     pub(crate) fn seek_to(&self, fraction: f32, cx: &mut Context<Self>) {
+        if self.switcher.spotify_chosen() {
+            self.spotify_seek_to(fraction, cx);
+            return;
+        }
         let Some(duration) = self
             .player
             .read(cx)
@@ -258,6 +266,10 @@ impl RootView {
     }
 
     pub(crate) fn seek_to_moment(&self, at: Duration, cx: &mut Context<Self>) {
+        if self.switcher.spotify_chosen() {
+            self.spotify_seek_to_moment(at, cx);
+            return;
+        }
         let Some(track) = self.player.read(cx).state().current else {
             return;
         };
@@ -288,7 +300,15 @@ impl RootView {
         )
     }
 
-    pub(crate) fn transport(&self, corners: Corners<Pixels>, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn transport(
+        &mut self,
+        corners: Corners<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if self.switcher.spotify_chosen() {
+            return self.spotify_transport(corners, cx);
+        }
+
         let model = self.player.read(cx);
         let state = model.state().clone();
         let shown_position = model.shown_position();
@@ -1438,7 +1458,7 @@ impl RootView {
         )
     }
 
-    fn play_button(&self, playing: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn play_button(&self, playing: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let glyph = if playing { Icon::Pause } else { Icon::Play };
         let saying = if playing {
             words::transport::pause_hint(key!(play_pause))
@@ -1448,6 +1468,7 @@ impl RootView {
 
         let button = div()
             .id("play")
+            .debug_selector(|| "play".to_owned())
             .flex()
             .flex_none()
             .items_center()
@@ -1472,7 +1493,7 @@ impl RootView {
         )
     }
 
-    fn queue_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn queue_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let open = self.pane == Pane::Queue;
 
         let toggle = self.toggle(
@@ -1490,7 +1511,7 @@ impl RootView {
         self.in_the_standing_ring("queue", toggle, |this, _, cx| this.toggle_queue(cx), cx)
     }
 
-    fn toggle(
+    pub(super) fn toggle(
         &self,
         id: &'static str,
         named: &'static str,
@@ -1545,14 +1566,14 @@ impl RootView {
     }
 }
 
-fn volume_reading(level: f32, muted: bool) -> SharedString {
+pub(super) fn volume_reading(level: f32, muted: bool) -> SharedString {
     if muted {
         return SharedString::new_static(words::transport::muted());
     }
     SharedString::from(format!("{:.0}%", level * 100.0))
 }
 
-fn spoken_position(elapsed: &str, length: Option<String>) -> SharedString {
+pub(super) fn spoken_position(elapsed: &str, length: Option<String>) -> SharedString {
     match length {
         Some(length) => SharedString::from(words::transport::Position { elapsed, length }.said()),
         None => SharedString::from(elapsed.to_owned()),
@@ -1714,7 +1735,7 @@ fn sleeping_says(sleeping: Option<Asleep>) -> &'static str {
     }
 }
 
-fn shuffling(shuffle: bool) -> String {
+pub(super) fn shuffling(shuffle: bool) -> String {
     if shuffle {
         words::transport::shuffle_is_on(key!(shuffle))
     } else {
@@ -1722,7 +1743,7 @@ fn shuffling(shuffle: bool) -> String {
     }
 }
 
-fn repeating(repeat: RepeatMode) -> String {
+pub(super) fn repeating(repeat: RepeatMode) -> String {
     match repeat {
         RepeatMode::Off => words::transport::repeat_is_off(key!(repeat)),
         RepeatMode::Queue => words::transport::repeating_the_queue(key!(repeat)),
@@ -1739,14 +1760,14 @@ fn lit(glyph: Icon, colour: u32, active: bool) -> Svg {
     }
 }
 
-fn clock(reading: String) -> Div {
+pub(super) fn clock(reading: String) -> Div {
     kit::figure(reading)
         .flex_none()
         .min_w(px(theme::clock_width()))
         .text_color(rgb(theme::faint()))
 }
 
-fn bar_inset() -> f32 {
+pub(super) fn bar_inset() -> f32 {
     (theme::transport_height() - theme::now_playing_cover()) / 2.0
 }
 

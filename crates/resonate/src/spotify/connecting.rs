@@ -23,6 +23,7 @@ use resonate_ui::{
 use crate::{
     config::{self, Config},
     providers, spotify,
+    spotify::exclusive::Exclusive,
 };
 
 const VOLUME_AT_MOST: u16 = 100;
@@ -70,6 +71,7 @@ pub(super) struct Connecting {
     config: Mutex<Option<ConfigRead>>,
     build: Arc<Mutex<Option<BuildRead>>>,
     reading: Arc<AtomicBool>,
+    exclusive: Option<Arc<Exclusive>>,
 }
 
 fn source() -> SourceId {
@@ -147,7 +149,25 @@ impl Connecting {
             config: Mutex::new(None),
             build: Arc::new(Mutex::new(None)),
             reading: Arc::new(AtomicBool::new(false)),
+            exclusive: None,
         }
+    }
+
+    pub(super) fn exclusive(mut self, exclusive: Arc<Exclusive>) -> Self {
+        self.exclusive = Some(exclusive);
+        self
+    }
+
+    fn zones_paused(&self) {
+        if let Some(exclusive) = self.exclusive.as_ref() {
+            exclusive.zones_paused();
+        }
+    }
+
+    fn spotify_sounds(&self) -> bool {
+        self.exclusive
+            .as_ref()
+            .is_some_and(|exclusive| exclusive.sounding_away())
     }
 
     fn config_now(&self) -> Config {
@@ -359,6 +379,9 @@ impl ConnectingSeam for Connecting {
     fn press(&self, key: ConnectKey) -> ConnectAnswer {
         let connect = self.connect().ok_or(ConnectRefusal::NotPaired)?;
 
+        if key == ConnectKey::Toggle && !self.spotify_sounds() {
+            self.zones_paused();
+        }
         answered(Asked::Key, connect.press(key_pressed(key)))
     }
 
@@ -368,6 +391,7 @@ impl ConnectingSeam for Connecting {
         let spotify =
             providers::spotify_played(self.settings.clone()).ok_or(ConnectRefusal::NotPaired)?;
 
+        self.zones_paused();
         answered(Asked::Play, spotify.played(&named, from.as_ref()))
     }
 

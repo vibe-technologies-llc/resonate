@@ -117,7 +117,14 @@ impl RootView {
         self.acting_on = around;
     }
 
+    pub(crate) const fn acting_on_another_zone(&self) -> bool {
+        self.acting_on.is_some()
+    }
+
     pub(crate) fn send(&self, command: Command, cx: &mut Context<Self>) {
+        if self.sent_to_spotify(&command, cx) {
+            return;
+        }
         self.send_to(self.zone_acted_on(), command, cx);
     }
 

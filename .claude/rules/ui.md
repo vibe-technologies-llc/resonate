@@ -650,6 +650,22 @@ so `editing` sees it.
   memory, seek grab, queue selection (`reach`, `landed_by_a_jump`), queue names and take-out offer, which belong to one queue). Adding and removing
   run on the background executor (a player opens its own PipeWire client). Renaming swaps the control
   for a `Field` (`zone_name`, in `text_fields`): `enter` names it, escape or a press outside leaves it.
+- **Spotify is a zone-like entry in the switcher, never a zone.** While `Connecting::shown` says
+  `SoloistShown::Pairing`, `Ready` or `Expired` (`spotifying::offers`) the `Switcher` lists *Spotify*
+  after the zones (`offering_spotify`, `choose_spotify`, `spotify_chosen`; choosing a zone, adding
+  one or Soloist stopping leaves it, and `can_remove` and `elsewhere` stand down while it is shown).
+  `RootView::watch_spotify` reads `Connecting::shown` off the UI thread every `READ_EVERY` (1 s) into
+  `Spotifying` and redraws four times a read while it plays; `Spotifying::position_at` plays the
+  position on between reads as the remote card does, to the length at most. A chosen Spotify draws
+  `spotify_transport` in place of `transport`: title, artist and album, the cover through the served
+  cover loader only where `cover_name` finds an `https://i.scdn.co/image/<name>` (any other host or
+  form is never fetched), previous and next greyed unless `skippable`, play/pause, a seek rail only
+  where `seekable` (otherwise a plain track), shuffle, repeat cycling off, context, track, and the
+  volume rail. An advert draws *Advertisement*, no artist and no seek. A press is
+  `press_spotify`; `send` hands a play, pause, next, previous, shuffle or repeat command to it while
+  Spotify is shown (`sent_to_spotify`), and seeking and volume do the same, so keys and the palette
+  drive it too; a refusal is told as the Services pane tells it (`connect_answered`). `queue_pane`
+  shows `ConnectShown::upcoming` read-only under *Up next on Spotify* (`spotify_queue`).
   `RootView::send` goes through `Zones::send`, and a refusal is a toast naming the zone in the way
   (`zones::refusal`). **A command lands on the zone it was asked on, not the one shown when an await
   ends**: `send` addresses `zone_acted_on`, the zone shown unless `act_on_the_zone` aims it
