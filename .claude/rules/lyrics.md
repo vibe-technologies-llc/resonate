@@ -183,6 +183,12 @@ dependency (tested without a window).
 
 ## Writing a fetched sheet beside the track
 
+- **A song Spotify plays is looked up and never written.** The window asks the providers by title,
+  artist, album and length (`wanted_from_spotify`), its location a `spotify:` one with no file.
+  `file_to_save_beside` answers a path only for a whole local file, so *Save the lyrics* never
+  reaches a `spotify:` location
+  (`spotify_lyrics_are_never_saved_beside_a_file`).
+
 - **Fetched words leave the catalog only when the listener asks, as a sidecar the reader takes
   back first** (`beside.rs`: `plan_beside`, `write_beside`). The form is what the catalog keeps:
   a Lyricsfile (`LyricText::lyricsfile` that is not TTML) as `<stem>.lyricsfile.yaml`, the richest

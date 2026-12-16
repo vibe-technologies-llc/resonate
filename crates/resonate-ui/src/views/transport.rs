@@ -21,7 +21,9 @@ use resonate_library::{Codec, Favoured};
 use crate::{
     Drawn, ResonateApp, RootView, Selection, SettingsCategory,
     app::Grain,
-    clipboard, format,
+    clipboard,
+    connecting::ConnectSong,
+    format,
     icons::{self, Icon},
     models::{Notice, Picture},
     motion::{self, HANDS_OVER, Handover},
@@ -1804,6 +1806,22 @@ fn nothing_playing() -> Playing {
         codec: None,
         cover: Cover::default(),
         heard: None,
+    }
+}
+
+pub(crate) fn playing_on_spotify(song: &ConnectSong) -> Playing {
+    let (title, artist) = match song.advert {
+        true => (words::transport::advertisement().to_owned(), String::new()),
+        false => (
+            song.title.clone().unwrap_or_default(),
+            song.artist.clone().unwrap_or_default(),
+        ),
+    };
+
+    Playing {
+        title: SharedString::from(title),
+        artist: SharedString::from(artist),
+        ..nothing_playing()
     }
 }
 

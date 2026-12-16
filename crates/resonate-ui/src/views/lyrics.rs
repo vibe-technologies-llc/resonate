@@ -13,7 +13,7 @@ use resonate_lyrics::{Credits, Detail, Sweep, Voice, Wanted};
 use crate::{
     clipboard,
     icons::Icon,
-    lyrics::{Asked, Heard, Look, Measures, Reading, rising},
+    lyrics::{Asked, Heard, Look, Measures, Reading, rising, wanted_from_spotify},
     motion, theme,
     views::{
         focus::by_the_pointer,
@@ -23,7 +23,7 @@ use crate::{
         root::RootView,
         scrollbar::Scrollbars,
         spoken::{Placed, Spoken},
-        transport::Playing,
+        transport::{Playing, playing_on_spotify},
     },
     words,
 };
@@ -85,17 +85,30 @@ struct Breath {
 
 impl RootView {
     pub(crate) fn look_for_lyrics(&mut self, cx: &mut Context<Self>) {
-        let model = self.player.read(cx);
-        let state = model.state().clone();
-        let digest = model.digest();
+        let (asked, wanted) = match self.switcher.spotify_chosen() {
+            true => {
+                let wanted = self.spotify_wanted_lyrics();
 
-        let asked = Asked::of(&state, digest.as_deref());
+                (wanted.clone().map(Asked::away), wanted)
+            }
+            false => {
+                let model = self.player.read(cx);
+                let state = model.state().clone();
+                let digest = model.digest();
+                let asked = Asked::of(&state, digest.as_deref());
 
-        if !self.lyrics.read(cx).asks_again(asked) {
+                if !self.lyrics.read(cx).asks_again(asked.as_ref()) {
+                    return;
+                }
+
+                (asked, self.wanted_lyrics(&state, digest.as_deref(), cx))
+            }
+        };
+
+        if !self.lyrics.read(cx).asks_again(asked.as_ref()) {
             return;
         }
 
-        let wanted = self.wanted_lyrics(&state, digest.as_deref(), cx);
         let catalog = self.library.read(cx).catalog();
 
         self.lyrics.update(cx, |model, cx| {
@@ -125,8 +138,18 @@ impl RootView {
         self.seek_to_moment(ahead.back(at), cx);
     }
 
+    fn spotify_wanted_lyrics(&self) -> Option<Wanted> {
+        let shown = self.spotifying.shown();
+
+        wanted_from_spotify(shown.song.as_ref()?, shown.length)
+    }
+
     pub(crate) fn lyrics_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
         self.look_for_lyrics(cx);
+
+        if self.switcher.spotify_chosen() {
+            return self.spotify_lyrics_pane(cx);
+        }
 
         let model = self.player.read(cx);
         let state = model.state().clone();
@@ -152,6 +175,34 @@ impl RootView {
         let position = self.lyrics.read(cx).ahead().read(heard_at);
         let sounding = heard.is_some_and(|heard| heard.playing);
 
+        self.lyrics_of(&playing, position, sounding, now, cx)
+    }
+
+    fn spotify_lyrics_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(song) = self.spotifying.shown().song.clone() else {
+            return kit::empty(
+                Icon::Lyrics,
+                words::lyrics_pane::nothing_playing(),
+                Some(words::lyrics_pane::play_to_follow()),
+            );
+        };
+        let now = Instant::now();
+        let playing = playing_on_spotify(&song);
+        let played = self.spotifying.position_at(now);
+        let position = self.lyrics.read(cx).ahead().read(played);
+        let sounding = self.spotifying.shown().playing;
+
+        self.lyrics_of(&playing, position, sounding, now, cx)
+    }
+
+    fn lyrics_of(
+        &mut self,
+        playing: &Playing,
+        position: Duration,
+        sounding: bool,
+        now: Instant,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let stilled = cx.reduce_motion();
         let moving = self.lyrics.update(cx, |model, _| {
             model.keep_still(stilled);
@@ -173,7 +224,7 @@ impl RootView {
             )
         };
 
-        let heading = self.lyrics_heading(&playing, &look, synced, following, cx);
+        let heading = self.lyrics_heading(playing, &look, synced, following, cx);
 
         let body = match &look {
             Look::Searching if quiet => quietly(moving),

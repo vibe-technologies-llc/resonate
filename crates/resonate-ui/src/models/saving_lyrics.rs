@@ -1,7 +1,7 @@
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use gpui::Context;
-use resonate_core::TrackId;
+use resonate_core::{FrameSpan, MediaLocation, TrackId};
 use resonate_library::Library;
 use resonate_lyrics::{Beside, KeptSheet, Standing, write_beside};
 
@@ -67,11 +67,7 @@ fn saved(library: &Library, id: TrackId, standing: Standing) -> Saved {
             return Saved::Unwritten;
         }
     };
-    let Some(path) = track
-        .location
-        .as_path()
-        .filter(|_| track.span.is_none() && track.location.is_local())
-    else {
+    let Some(path) = file_to_save_beside(&track.location, track.span) else {
         return Saved::NotAFileOfItsOwn;
     };
     let sung = match library.kept_lyrics(&track.location, None) {
@@ -99,6 +95,12 @@ fn saved(library: &Library, id: TrackId, standing: Standing) -> Saved {
             Saved::Unwritten
         }
     }
+}
+
+fn file_to_save_beside(location: &MediaLocation, span: Option<FrameSpan>) -> Option<&Path> {
+    location
+        .as_path()
+        .filter(|_| span.is_none() && location.is_local())
 }
 
 impl SavedLyrics {
@@ -154,6 +156,8 @@ impl SavedLyrics {
 
 #[cfg(test)]
 mod tests {
+    use resonate_core::Frames;
+
     use super::*;
 
     fn counted(saved: &[Saved]) -> SavedLyrics {
@@ -188,5 +192,19 @@ mod tests {
         let told = counted(&[Saved::Written, Saved::Unwritten]).told();
 
         assert!(matches!(told, Notice::Trouble(_)), "{told:?}");
+    }
+
+    #[test]
+    fn spotify_lyrics_are_never_saved_beside_a_file() {
+        let spotify = MediaLocation::from_uri("spotify:track:4uLU6hMCjMI75M1A2tKUQC")
+            .expect("a spotify location");
+        let local = MediaLocation::local("/music/slow water.flac");
+
+        assert_eq!(file_to_save_beside(&spotify, None), None);
+        assert!(file_to_save_beside(&local, None).is_some());
+        assert_eq!(
+            file_to_save_beside(&local, Some(FrameSpan::starting(Frames::ZERO))),
+            None
+        );
     }
 }

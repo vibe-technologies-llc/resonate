@@ -1575,12 +1575,19 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `look_for_lyrics` runs on `RootView`'s observer of `PlayerModel`, so a track change searches whatever
   pane is in front. `RootView::wanted_lyrics` builds a `Wanted` from the queue row and `StreamDigest`
   tags, filling title, artist, album, length off the scanned row until the digest lands. A redraw
-  compares `lyrics::Asked` (`Copy`); `LyricsModel::asks_again` gates building `Wanted`. `follow` resets
+  compares `lyrics::Asked` (`Track` for a queued song, `Away` for one with no `TrackId`); `LyricsModel::asks_again` gates building `Wanted`. `follow` resets
   the pane only where the *track* moved; `worth_looking_again` asks on a track change, else only where
   `Wanted` differs from the last searched. The look runs on the background executor; lines become
   `SharedString`s once, when it lands. `attribution` ends the heading: a `SYNCED`/`UNSYNCED`/
   `WORD-SYNCED` badge, the provider's name as a `kit::figure`, and one figure for the most particular
   credit (`[by:]`, else `[au:]`, else the editor) whose hint carries the rest.
+  **While the switcher shows Spotify the pane follows Spotify's song**: `RootView::spotify_wanted_lyrics`
+  builds the `Wanted` through `wanted_from_spotify` (title, artist, album and length, `None` for an
+  advert or a song with no title or no location), asked as `Asked::away`; the lit line reads
+  `Spotifying::position_at`, the played-on position of the one poll, and the heading is
+  `playing_on_spotify`. A song of none shows the pane's *nothing playing*, an advert its *no lyrics*
+  state. Choosing a zone again asks `Asked::of` the zone, which `is_the_same_song_as` nothing away, so
+  the pane returns to the zone's song.
 - **The pane always draws and scrolls the whole sheet; a reading is only how far the light reaches.**
   `Falloff::Around` looks only forward (`Reading::InPlay`); `Falloff::Across` steps down gently both ways
   (tail 0.16) for `Reading::Whole`. Drawing every line either way is what lets lines slide, not swap.
