@@ -3,7 +3,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Child, Command},
+    process::{Child, Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
@@ -407,4 +407,76 @@ fn a_device_with_no_name_chosen_keeps_one_name_across_runs() {
 
     assert_eq!(device_name(&data, "Living room"), "Living room");
     assert_eq!(device_name(&data, ""), first);
+}
+
+#[test]
+fn a_pager_or_editor_opened_on_the_program_is_never_swept() {
+    for (index, shape) in ["tail", "shell-c", "shell-more"].into_iter().enumerate() {
+        let (folder, data) = setup(&format!("pager-{index}"));
+        let server = Fake::open();
+        let fake =
+            FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
+        let program = fake.program.display().to_string();
+
+        let mut naming = match shape {
+            "tail" => {
+                let mut tail = Command::new("tail");
+                tail.args(["-f", &program]);
+                tail
+            }
+            "shell-c" => {
+                let mut shell = Command::new("sh");
+                shell.args(["-c", "sleep 30", &program]);
+                shell
+            }
+            _ => {
+                let mut shell = Command::new("sh");
+                shell.args(["-c", "sleep 30; :", "--", &program]);
+                shell
+            }
+        };
+        let mut other = naming
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("a process naming the program");
+
+        fs::write(
+            data.join("resonate.pid"),
+            format!("{} {program}", other.id()),
+        )
+        .expect("a pidfile");
+
+        let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
+
+        until_running(&soloist, Running::Pairing);
+        assert!(other.try_wait().expect("a status").is_none(), "{shape}");
+
+        soloist.stopped();
+        other.kill().expect("ended");
+        other.wait().expect("reaped");
+    }
+}
+
+#[test]
+fn a_pidfile_cut_short_is_ignored_and_left_in_place_of_nothing() {
+    let (folder, data) = setup("cut");
+    let server = Fake::open();
+    let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
+
+    let mut other = Command::new("sleep")
+        .arg("30")
+        .spawn()
+        .expect("another program");
+
+    fs::write(data.join("resonate.pid"), other.id().to_string()).expect("a cut pidfile");
+
+    let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
+
+    until_running(&soloist, Running::Pairing);
+    assert!(other.try_wait().expect("a status").is_none());
+    assert!(!data.join("resonate.pid.staged").exists());
+
+    other.kill().expect("ended");
+    other.wait().expect("reaped");
 }

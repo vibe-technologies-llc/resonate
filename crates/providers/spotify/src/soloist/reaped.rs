@@ -92,11 +92,23 @@ impl Reaped {
         let mut child = command.spawn()?;
         let pid = child.id();
 
-        if let Some(stdout) = child.stdout.take() {
-            drained(stdout, key.clone())?;
-        }
-        if let Some(stderr) = child.stderr.take() {
-            drained(stderr, key.clone())?;
+        let draining = child
+            .stdout
+            .take()
+            .map(|stdout| drained(stdout, key.clone()))
+            .into_iter()
+            .chain(
+                child
+                    .stderr
+                    .take()
+                    .map(|stderr| drained(stderr, key.clone())),
+            )
+            .collect::<io::Result<Vec<()>>>();
+
+        if let Err(error) = draining {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
         }
 
         let child = Arc::new(Mutex::new(child));
