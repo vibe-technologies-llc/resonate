@@ -1196,8 +1196,10 @@ the listener's, by `Tool`; searching does not. It works with no cookies at the f
   recovered on the reopen, mid-read (`a_connection_that_dies_mid_read_resumes_on_a_fresh_url_from_the_same_byte`)
   and in a short forward skip, which drops the reader and reopens at the target
   (`a_short_skip_over_a_lapsed_url_asks_again_and_lands_on_the_right_byte`); a url asked for again that
-  names another container or length is refused, not read from
-  (`a_url_asked_for_again_that_names_another_file_ends_the_stream_as_refused`).
+  names another container or another exact length is refused, not read from
+  (`a_url_asked_for_again_that_names_another_file_ends_the_stream_as_refused`); an approximate
+  size (`filesize_approx`) is a fallback length for the first open and never a reason to refuse
+  (`a_url_asked_for_again_that_gives_only_an_approximate_size_is_read_on`).
   The decode and seek of a queued song is proved in the binary
   (`a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept`), with real AAC in
   fragmented MP4 and Opus in WebM made by ffmpeg (`RESONATE_YTMUSIC_FFMPEG_TESTS`:
