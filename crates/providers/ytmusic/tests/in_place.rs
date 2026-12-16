@@ -511,14 +511,12 @@ fn a_playlist_id_that_would_leave_the_address_is_never_asked() {
 }
 
 #[test]
-fn a_song_is_not_offered_for_playing_in_place() {
+fn a_song_is_played_in_place_and_still_kept() {
     let fake = Fake::answering("exit 1");
     let music = music(&fake, cookies());
-    let id = an_id("9RfVp-GhKfs");
 
-    assert!(!music.plays_songs());
+    assert!(music.plays_songs());
     assert!(music.keeps_songs());
-    assert!(matches!(music.streamed(&id), Err(Error::NotOffered { .. })));
     assert!(fake.calls().is_empty());
 }
 

@@ -742,6 +742,10 @@ impl Tool {
         }
     }
 
+    pub(crate) fn provider(&self) -> &SourceId {
+        &self.provider
+    }
+
     pub(crate) fn holds_cookies(&self) -> bool {
         self.cookies != Cookies::None
     }
@@ -866,9 +870,17 @@ impl Tool {
     }
 
     pub(crate) fn video_listed(&self, video: &VideoId) -> Result<Option<Vec<u8>>> {
-        let op = ProviderOp::Search;
+        self.video_listed_asking(ProviderOp::Search, &["-J", "--skip-download"], video)
+    }
+
+    pub(crate) fn video_listed_asking(
+        &self,
+        op: ProviderOp,
+        asked: &[&str],
+        video: &VideoId,
+    ) -> Result<Option<Vec<u8>>> {
         let by = Instant::now() + self.asked_within;
-        let arguments = self.arguments(&["-J", "--skip-download"], video);
+        let arguments = self.arguments(asked, video);
 
         let mut running = self.running(op, &arguments)?;
 
