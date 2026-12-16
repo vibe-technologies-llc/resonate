@@ -826,7 +826,8 @@ fn registry(inbox: Option<&Path>, accounts: &Accounts, made: &Made) -> Providers
         .0
         .iter()
         .fold(with_inbox(inbox), |providers, reachable| {
-            if !accounts.roles_of(reachable).download {
+            let roles = accounts.roles_of(reachable);
+            if !roles.any() {
                 return providers;
             }
             let built = made.built(reachable);
@@ -837,7 +838,8 @@ fn registry(inbox: Option<&Path>, accounts: &Accounts, made: &Made) -> Providers
                 None => providers,
             };
 
-            if reachable.fetches_for_wants()
+            if roles.download
+                && reachable.fetches_for_wants()
                 && let Some(provider) = built.provider()
             {
                 return providers.and(provider);
@@ -1105,11 +1107,10 @@ mod tests {
     #[cfg(feature = "online")]
     #[test]
     fn a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played() {
-        let download_only = tidal_with(Some(Roles {
+        let config = tidal_with(Some(Roles {
             stream: false,
             download: true,
         }));
-        let config = download_only;
         let services = in_place(
             &Accounts::of(&config),
             &Made::new(None),
@@ -1129,6 +1130,40 @@ mod tests {
             })
         ));
         assert!(named(&config).contains(&"tidal".to_owned()));
+    }
+
+    #[cfg(feature = "online")]
+    fn has_catalog(config: &Config, namespace: &str) -> bool {
+        registered(config, None)
+            .song_catalogs()
+            .iter()
+            .any(|catalog| catalog.namespace() == namespace)
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_jellyfin_server_keeps_its_song_catalog_though_it_downloads_nothing() {
+        let config = Config {
+            jellyfin: Some("http://music.local:8096".to_owned()),
+            jellyfin_user: Some("listener".to_owned()),
+            jellyfin_password: Some("sesame".to_owned()),
+            ..Config::default()
+        };
+
+        assert!(has_catalog(&config, "http://music.local:8096"));
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_service_with_download_off_keeps_its_song_catalog_and_with_both_off_has_none() {
+        let stream_only = tidal_with(Some(Roles {
+            stream: true,
+            download: false,
+        }));
+        let neither = tidal_with(Some(Roles::NONE));
+
+        assert!(has_catalog(&stream_only, "tidal"));
+        assert!(!has_catalog(&neither, "tidal"));
     }
 
     #[cfg(feature = "online")]
