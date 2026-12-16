@@ -25,7 +25,7 @@ use resonate_spotify::{
     Connect, Endpoints, SCHEME, SpotifyUri,
     soloist::{
         Launch, Quality, Running, SOLOIST_CDN, Soloist, SoloistKey, Target, build_of, device_name,
-        fetched_by_default,
+        fetched_by_default, running_in as soloist_running_in,
     },
 };
 
@@ -37,8 +37,6 @@ use crate::{metered, signals};
 
 #[cfg(feature = "online")]
 const A_PAIRING_LAPSES_AFTER: Duration = Duration::from_secs(10 * 60);
-#[cfg(feature = "online")]
-const STATUS_WAITS_FOR: Duration = Duration::from_secs(15);
 #[cfg(feature = "online")]
 const WATCHED_EVERY: Duration = Duration::from_millis(500);
 #[cfg(feature = "online")]
@@ -342,8 +340,11 @@ fn followed_until(soloist: &Soloist, interrupted: &AtomicBool) {
 #[cfg(feature = "online")]
 pub fn status(config: &Config) -> Result<()> {
     online_or_refused(config)?;
+    status_in(config, &config::soloist_folders()?)
+}
 
-    let folders = config::soloist_folders()?;
+#[cfg(feature = "online")]
+fn status_in(config: &Config, folders: &SoloistFolders) -> Result<()> {
     let setup = setup_of(
         config.spotify_soloist_key.as_deref().unwrap_or_default(),
         config.spotify_soloist_path.as_deref().unwrap_or_default(),
@@ -353,7 +354,7 @@ pub fn status(config: &Config) -> Result<()> {
     );
     let program = setup
         .as_ref()
-        .and_then(|setup| program_of(setup, &folders))
+        .and_then(|setup| program_of(setup, folders))
         .or_else(|| {
             let fetched = folders.bin.join(Target::here()?.program());
             fetched.is_file().then_some(fetched)
@@ -372,24 +373,26 @@ pub fn status(config: &Config) -> Result<()> {
         None => said!("{}", words::spotify::status_not_fetched()),
     }
 
-    let running = match setup
-        .as_ref()
-        .and_then(|setup| launch_of(setup, &folders, config.sink.as_ref()))
-    {
-        Some(launch) => {
-            let device = launch.device.clone();
-            let soloist = Soloist::started(launch)?;
-            let _ = waited_for(&soloist, STATUS_WAITS_FOR, &AtomicBool::new(false), || {});
-            let running = soloist.running();
+    match &setup {
+        Some(setup) => said!(
+            "{}",
+            words::spotify::status_device(device_name(
+                &folders.data,
+                setup.device.as_deref().unwrap_or_default()
+            ))
+        ),
+        None => said!("{}", words::spotify::status_no_key()),
+    }
 
-            soloist.stopped();
-            said!("{}", words::spotify::status_device(device));
-            running
-        }
-        None => Running::Stopped,
-    };
+    let running = program
+        .as_deref()
+        .is_some_and(|program| soloist_running_in(&folders.data, program));
 
-    said!("{}", running_said(running));
+    if running {
+        said!("{}", words::spotify::status_running());
+    } else {
+        said!("{}", words::spotify::status_stopped());
+    }
 
     let allowed = online::spotify_bearer(config)
         .and_then(|bearer| bearer.bearing().ok())
@@ -401,18 +404,6 @@ pub fn status(config: &Config) -> Result<()> {
         said!("{}", words::spotify::status_playback_not_granted());
     }
     Ok(())
-}
-
-#[cfg(feature = "online")]
-fn running_said(running: Running) -> &'static str {
-    match running {
-        Running::Stopped => words::spotify::status_stopped(),
-        Running::Starting => words::spotify::status_starting(),
-        Running::Pairing => words::spotify::status_pairing(),
-        Running::Ready => words::spotify::status_ready(),
-        Running::Expired => words::spotify::status_expired(),
-        Running::Failed => words::spotify::status_failed(),
-    }
 }
 
 #[cfg(not(feature = "online"))]
@@ -536,6 +527,48 @@ mod tests {
             play(&keyed, "spotify:album:4uLU6hMCjMI75M1A2tKUQC"),
             Err(Error::NotSignedInToSpotify)
         ));
+    }
+
+    #[cfg(all(feature = "online", unix))]
+    #[test]
+    fn a_status_run_leaves_a_running_soloist_alone() {
+        use std::{os::unix::fs::PermissionsExt as _, process::Command};
+
+        let folders = soloist_folders_in("status");
+        let program = folders.bin.join("soloist-program");
+
+        fs::create_dir_all(&folders.bin).expect("a folder");
+        fs::create_dir_all(&folders.data).expect("a folder");
+        fs::write(
+            &program,
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then\necho 'soloist 1.3.7.296 build 1786989713 (20260817) (gb24005ef46) (linux/x86_64)'\nexit 0\nfi\nsleep 60\n",
+        )
+        .expect("a program");
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("it runs");
+
+        let mut running = Command::new(&program).spawn().expect("a running soloist");
+
+        std::thread::sleep(Duration::from_millis(300));
+        fs::write(
+            folders.data.join("resonate.pid"),
+            format!("{} {}", running.id(), program.display()),
+        )
+        .expect("a pidfile");
+
+        let config = Config {
+            spotify_soloist_key: Some("key".to_owned()),
+            spotify_soloist_path: Some(program.display().to_string()),
+            ..Config::default()
+        };
+
+        status_in(&config, &folders).expect("a status");
+
+        assert!(running.try_wait().expect("a status").is_none());
+        assert!(folders.data.join("resonate.pid").exists());
+
+        running.kill().expect("ended");
+        running.wait().expect("reaped");
+        let _ = fs::remove_dir_all(folders.bin.parent().expect("a folder"));
     }
 
     #[cfg(all(feature = "online", unix))]

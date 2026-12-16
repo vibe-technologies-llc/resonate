@@ -126,10 +126,11 @@ paths:
   starts Soloist, names the device in the sentence and waits for `Running::Ready`, the first interrupt
   or `A_PAIRING_LAPSES_AFTER` (`SoloistNotPaired`); `--play` needs a signed-in account
   (`NotSignedInToSpotify`), a link `SpotifyUri` reads (`NotASpotifyUri`), plays it through `Connect` and
-  prints each song as it changes until interrupted; `--status` prints the build, the device, what
-  `Running` reads after a short start and whether the grant allows playback. Each stops the Soloist it
-  started, and starting one sweeps another process's (the crate's pidfile), so a window running at
-  the time loses its Soloist and starts it again.
+  prints each song as it changes until interrupted; `--status` is passive and starts nothing: it prints
+  the build, the device, whether the pidfile names a living Soloist (`resonate_spotify::soloist::running_in`,
+  `a_status_run_leaves_a_running_soloist_alone`) and whether the grant allows playback. `--pair` and
+  `--play` stop the Soloist they started, and starting one sweeps another process's, so a window
+  running at the time loses its Soloist and starts it again.
 - **`jellyfin [--forget]` signs in to the `jellyfin` server with Quick Connect** (`jellyfin.rs`):
   `OnlineOff`, `NoJellyfinServer` and `QuickConnectOff` (Emby, or Quick Connect off) before a code is
   asked; the code is printed with where to approve it, the first interrupt cancels

@@ -42,6 +42,9 @@ use crate::{metered, spotify_bearer::SpotifyBearer};
 static CLIENT: OnceLock<Arc<Client>> = OnceLock::new();
 
 #[cfg(feature = "online")]
+static LOOKUPS_SET: std::sync::Once = std::sync::Once::new();
+
+#[cfg(feature = "online")]
 static YIELDING: OnceLock<Arc<Client>> = OnceLock::new();
 
 #[cfg(feature = "online")]
@@ -57,12 +60,19 @@ pub enum Asking {
 }
 
 #[cfg(feature = "online")]
-fn client(config: &Config) -> Arc<Client> {
-    let client =
-        CLIENT.get_or_init(|| Arc::new(Client::default().gated_by(metered::for_lookups(config))));
+fn standing_client() -> Arc<Client> {
+    let client = CLIENT.get_or_init(|| Arc::new(Client::default().gated_by(metered::lookups())));
 
     client.reach(REACHING.load(Ordering::Relaxed));
     Arc::clone(client)
+}
+
+#[cfg(feature = "online")]
+fn client(config: &Config) -> Arc<Client> {
+    LOOKUPS_SET.call_once(|| {
+        metered::for_lookups(config);
+    });
+    standing_client()
 }
 
 #[cfg(feature = "online")]
@@ -113,11 +123,13 @@ pub fn spotify_bearer(config: &Config) -> Option<Arc<dyn Bearer>> {
 
 #[cfg(feature = "online")]
 pub fn spotify_bearer_named(client_id: &str, settings: Option<&Path>) -> Arc<dyn Bearer> {
-    bearer_over(&Config {
+    let config = Config {
         spotify_client_id: Some(client_id.to_owned()),
         read_from: settings.map(Path::to_path_buf),
         ..Config::default()
-    })
+    };
+
+    Arc::new(SpotifyBearer::new(spotify(&config), standing_client()))
 }
 
 #[cfg(feature = "online")]
@@ -594,4 +606,26 @@ pub fn corrections_asked_for(
     _library: Option<Arc<Library>>,
 ) -> Result<Corrected> {
     Err(Error::NoReference)
+}
+
+#[cfg(all(test, feature = "online"))]
+mod tests {
+    use resonate_core::Switches;
+
+    use super::*;
+
+    #[test]
+    fn a_bearer_built_first_leaves_the_listeners_metered_setting_in_force() {
+        let _bearer = spotify_bearer_named("registered", None);
+
+        assert!(CLIENT.get().is_some());
+
+        let listeners = Config {
+            switches: Switches::UNSAID.with(Switch::EnrichOnMetered, true),
+            ..Config::default()
+        };
+        let _client = client(&listeners);
+
+        assert!(!metered::lookups().is_shut_while_metered());
+    }
 }
