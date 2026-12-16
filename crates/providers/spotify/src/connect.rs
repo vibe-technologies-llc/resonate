@@ -25,6 +25,7 @@ const ALBUMS_ONLY: &str = "album";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
     Toggle,
+    Pause,
     Next,
     Previous,
     Seek(Duration),
@@ -170,6 +171,7 @@ impl Connect {
                 Status::Playing | Status::Buffering => Command::Pause,
                 Status::Idle | Status::Paused => Command::Play(None),
             }),
+            Key::Pause => self.soloist.send(Command::Pause),
             Key::Next => self.skipped(&mirror, Command::Next),
             Key::Previous => self.skipped(&mirror, Command::Previous),
             Key::Seek(to) if mirror.seekable() => self.soloist.send(Command::Seek(to)),

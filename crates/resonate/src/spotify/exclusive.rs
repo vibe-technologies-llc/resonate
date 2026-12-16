@@ -6,6 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use parking_lot::Mutex;
 use resonate_core::ZoneId;
 use resonate_engine::{Command, PlaybackState, Zone, Zones, holds_its_device};
 use resonate_spotify::{Key, soloist::Status};
@@ -15,6 +16,7 @@ use crate::providers;
 const RELEASED_WITHIN: Duration = Duration::from_secs(1);
 const WATCHED_EVERY: Duration = Duration::from_millis(100);
 const LOOKED_AGAIN_AFTER: Duration = Duration::from_millis(10);
+const PAUSED_BY_US_FOR: Duration = Duration::from_millis(300);
 
 pub(super) trait Away: Send + Sync {
     fn sounding(&self) -> bool;
@@ -44,7 +46,7 @@ impl Away for SoloistAway {
             return;
         };
 
-        if let Err(error) = connect.press(Key::Toggle) {
+        if let Err(error) = connect.press(Key::Pause) {
             tracing::warn!(%error, "Spotify was not paused for a zone that began to play");
         }
     }
@@ -53,6 +55,7 @@ impl Away for SoloistAway {
 pub(super) struct Exclusive {
     zones: Weak<Zones>,
     away: Arc<dyn Away>,
+    paused: Mutex<Vec<(ZoneId, Instant)>>,
 }
 
 fn means_to_sound(zone: &Zone) -> bool {
@@ -74,6 +77,7 @@ impl Exclusive {
         Arc::new(Self {
             zones: Arc::downgrade(zones),
             away,
+            paused: Mutex::new(Vec::new()),
         })
     }
 
@@ -92,9 +96,17 @@ impl Exclusive {
             .filter(|zone| holds_its_device_now(zone))
             .collect();
 
+        let now = Instant::now();
+
         for zone in &sounding {
+            self.paused.lock().push((zone.id, now));
             if let Err(error) = zones.send(zone.id, Command::Pause) {
                 tracing::warn!(%error, zone = %zone.id, "a zone was not paused for Spotify");
+            }
+        }
+        for zone in &holding {
+            if let Err(error) = zones.send(zone.id, Command::Release) {
+                tracing::warn!(%error, zone = %zone.id, "a zone did not let go of its device for Spotify");
             }
         }
 
@@ -107,6 +119,30 @@ impl Exclusive {
         {
             thread::sleep(LOOKED_AGAIN_AFTER);
         }
+    }
+
+    fn zones_that_began(&self, sounding: &mut BTreeSet<ZoneId>) -> bool {
+        let Some(zones) = self.zones.upgrade() else {
+            return false;
+        };
+
+        let now: BTreeSet<ZoneId> = zones
+            .listed()
+            .iter()
+            .filter(|zone| means_to_sound(zone))
+            .map(|zone| zone.id)
+            .collect();
+
+        let ours: BTreeSet<ZoneId> = {
+            let mut paused = self.paused.lock();
+
+            paused.retain(|(_, at)| at.elapsed() < PAUSED_BY_US_FOR);
+            paused.iter().map(|(id, _)| *id).collect()
+        };
+        let began = now.difference(sounding).any(|zone| !ours.contains(zone));
+
+        *sounding = now;
+        began
     }
 
     pub(super) fn watch(self: &Arc<Self>) {
@@ -122,19 +158,8 @@ impl Exclusive {
                     let Some(this) = watched.upgrade() else {
                         return;
                     };
-                    let Some(zones) = this.zones.upgrade() else {
-                        return;
-                    };
+                    let began = this.zones_that_began(&mut sounding);
 
-                    let now: BTreeSet<ZoneId> = zones
-                        .listed()
-                        .iter()
-                        .filter(|zone| means_to_sound(zone))
-                        .map(|zone| zone.id)
-                        .collect();
-                    let began = now.difference(&sounding).next().is_some();
-
-                    sounding = now;
                     if began && this.away.sounding() {
                         this.away.pause();
                     }
@@ -257,7 +282,9 @@ mod tests {
         }
     }
 
-    struct Pulled;
+    struct Pulled {
+        closes: Arc<AtomicUsize>,
+    }
 
     impl Surveyor for Pulled {
         fn enumerate_sinks(&self, _: Duration) -> SinkResult<Vec<SinkInfo>> {
@@ -275,6 +302,7 @@ mod tests {
             let active = Arc::new(AtomicBool::new(false));
             let closed = Arc::new(AtomicBool::new(false));
             let (pulling, ending) = (Arc::clone(&active), Arc::clone(&closed));
+            let closes = Arc::clone(&self.closes);
 
             thread::spawn(move || {
                 let _announces = announces;
@@ -294,7 +322,10 @@ mod tests {
                 Box::new(move |command| {
                     match command {
                         StreamCommand::SetActive(on) => active.store(on, Ordering::Release),
-                        StreamCommand::Close => closed.store(true, Ordering::Release),
+                        StreamCommand::Close => {
+                            closes.fetch_add(1, Ordering::AcqRel);
+                            closed.store(true, Ordering::Release);
+                        }
                         StreamCommand::Drain => {}
                     }
                     Ok(())
@@ -304,6 +335,7 @@ mod tests {
     }
 
     struct Sink {
+        closes: Arc<AtomicUsize>,
         _announces: Sender<SinkChange>,
         changes: Receiver<SinkChange>,
     }
@@ -314,11 +346,15 @@ mod tests {
         }
 
         fn surveyor(&self) -> Arc<dyn Surveyor> {
-            Arc::new(Pulled)
+            Arc::new(Pulled {
+                closes: Arc::clone(&self.closes),
+            })
         }
 
         fn opener(&self) -> Arc<dyn Opener> {
-            Arc::new(Pulled)
+            Arc::new(Pulled {
+                closes: Arc::clone(&self.closes),
+            })
         }
 
         fn set_device_volume(&self, _: SinkId, _: Gain) -> SinkResult<()> {
@@ -358,33 +394,36 @@ mod tests {
         }
     }
 
-    fn a_zone_over_a_pulled_sink() -> Arc<Player> {
+    fn a_zone_over_a_pulled_sink() -> (Arc<Player>, Arc<AtomicUsize>) {
         let (announces, changes) = unbounded();
+        let closes = Arc::new(AtomicUsize::new(0));
         let backend = Sink {
+            closes: Arc::clone(&closes),
             _announces: announces,
             changes,
         };
 
-        Arc::new(
-            Player::with_backend(EngineConfig::default(), move |_| Ok(Box::new(backend)))
-                .expect("a player over the fake backend"),
+        (
+            Arc::new(
+                Player::with_backend(EngineConfig::default(), move |_| Ok(Box::new(backend)))
+                    .expect("a player over the fake backend"),
+            ),
+            closes,
         )
     }
 
-    fn eventually(what: &str, done: impl Fn() -> bool) {
-        let deadline = Instant::now() + SETTLES_WITHIN;
-
-        while !done() {
-            assert!(Instant::now() < deadline, "{what} never happened");
-
-            thread::sleep(LOOKED_AGAIN_AFTER);
-        }
+    struct Rig {
+        _folder: Folder,
+        player: Arc<Player>,
+        zones: Arc<Zones>,
+        closes: Arc<AtomicUsize>,
+        soloist: Arc<Soloist>,
+        exclusive: Arc<Exclusive>,
     }
 
-    #[test]
-    fn playing_on_spotify_pauses_the_zone_sounding_and_a_zone_started_pauses_spotify() {
+    fn rig_with_a_zone_playing() -> Rig {
         let folder = Folder::new();
-        let player = a_zone_over_a_pulled_sink();
+        let (player, closes) = a_zone_over_a_pulled_sink();
         let zones = Zones::start(
             Arc::clone(&player),
             ZoneName::first_given_to(ZoneId::FIRST),
@@ -396,7 +435,6 @@ mod tests {
         });
         let exclusive = Exclusive::over(&zones, Arc::clone(&soloist) as Arc<dyn Away>);
 
-        exclusive.watch();
         player
             .settle(Command::Load {
                 items: vec![folder.song(1)],
@@ -405,8 +443,39 @@ mod tests {
             })
             .expect("the queue loaded");
         eventually("the zone playing", || {
-            player.state().playback == PlaybackState::Playing
+            player.state().playback == PlaybackState::Playing && player.state().output.is_some()
         });
+        Rig {
+            _folder: folder,
+            player,
+            zones,
+            closes,
+            soloist,
+            exclusive,
+        }
+    }
+
+    fn eventually(what: &str, mut done: impl FnMut() -> bool) {
+        let deadline = Instant::now() + SETTLES_WITHIN;
+
+        while !done() {
+            assert!(Instant::now() < deadline, "{what} never happened");
+
+            thread::sleep(LOOKED_AGAIN_AFTER);
+        }
+    }
+
+    #[test]
+    fn playing_on_spotify_pauses_the_zone_sounding_and_a_zone_started_pauses_spotify() {
+        let Rig {
+            player,
+            zones,
+            soloist,
+            exclusive,
+            ..
+        } = rig_with_a_zone_playing();
+
+        exclusive.watch();
         eventually("the watcher to have seen the zone sound", || {
             thread::sleep(WATCHED_EVERY * 3);
             true
@@ -419,6 +488,7 @@ mod tests {
         eventually("the zone paused", || {
             player.state().playback == PlaybackState::Paused
         });
+        thread::sleep(PAUSED_BY_US_FOR * 2);
 
         assert!(exclusive.sounding_away());
         assert_eq!(soloist.pauses.load(Ordering::Acquire), 0);
@@ -438,5 +508,57 @@ mod tests {
         thread::sleep(WATCHED_EVERY * 4);
 
         assert_eq!(soloist.pauses.load(Ordering::Acquire), 1);
+    }
+
+    #[test]
+    fn a_zone_holding_its_device_lets_go_of_it_well_within_the_wait() {
+        let rig = rig_with_a_zone_playing();
+
+        assert!(holds_its_device_now(&rig.zones.first()));
+
+        let began = Instant::now();
+
+        rig.exclusive.zones_paused();
+
+        assert!(
+            began.elapsed() < RELEASED_WITHIN / 2,
+            "{:?}",
+            began.elapsed()
+        );
+        assert!(rig.player.state().output.is_none());
+        eventually("the stream closed", || {
+            rig.closes.load(Ordering::Acquire) == 1
+        });
+
+        rig.zones
+            .send(ZoneId::FIRST, Command::Play)
+            .expect("play again");
+        eventually("the zone to play from where it was left", || {
+            let state = rig.player.state();
+
+            state.playback == PlaybackState::Playing && state.output.is_some()
+        });
+    }
+
+    #[test]
+    fn a_zone_spotifys_play_just_paused_never_counts_as_a_zone_that_began() {
+        let rig = rig_with_a_zone_playing();
+        let mut sounding = BTreeSet::new();
+
+        rig.soloist.sounding.store(true, Ordering::Release);
+        rig.exclusive.zones_paused();
+
+        assert!(!rig.exclusive.zones_that_began(&mut sounding));
+        thread::sleep(WATCHED_EVERY);
+        assert!(!rig.exclusive.zones_that_began(&mut sounding));
+        assert!(!rig.exclusive.zones_that_began(&mut sounding));
+
+        thread::sleep(PAUSED_BY_US_FOR * 2);
+        rig.zones
+            .send(ZoneId::FIRST, Command::Play)
+            .expect("a zone started");
+        eventually("the zone to sound", || {
+            rig.exclusive.zones_that_began(&mut sounding)
+        });
     }
 }
