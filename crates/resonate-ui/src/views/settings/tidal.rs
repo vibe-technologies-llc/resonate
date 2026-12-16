@@ -73,6 +73,9 @@ fn turned_away(error: &Error) -> &'static str {
         | Error::NotOffered { .. }
         | Error::ToolFailed { .. }
         | Error::ToolNotRun { .. }
+        | Error::NotGranted { .. }
+        | Error::ToolExpired { .. }
+        | Error::NotPaired { .. }
         | Error::TooManyAlbums { .. }
         | Error::TooManySongs { .. }
         | Error::Cancelled { .. }

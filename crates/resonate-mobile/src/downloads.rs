@@ -446,6 +446,8 @@ pub(crate) fn failure_of(provider: MusicProvider, error: &resonate_providers::Er
         | Refusal::Busy { .. }
         | Refusal::ToolFailed { .. }
         | Refusal::ToolNotRun { .. }
+        | Refusal::ToolExpired { .. }
+        | Refusal::NotPaired { .. }
         | Refusal::Cancelled { .. } => Error::ProviderAway { provider },
         Refusal::Unreadable { .. }
         | Refusal::OffItsHosts { .. }
@@ -453,7 +455,9 @@ pub(crate) fn failure_of(provider: MusicProvider, error: &resonate_providers::Er
         | Refusal::TooManyAlbums { .. }
         | Refusal::TooManySongs { .. }
         | Refusal::NotAnExtension => Error::ProviderUnreadable { provider },
-        Refusal::AuthorizationLapsed { .. } => Error::SignInLapsed { provider },
+        Refusal::AuthorizationLapsed { .. } | Refusal::NotGranted { .. } => {
+            Error::SignInLapsed { provider }
+        }
         Refusal::AuthorizationDenied { .. } => Error::SignInDenied { provider },
     }
 }

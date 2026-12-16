@@ -349,6 +349,35 @@ pub trait PlaysInPlace: Send + Sync {
         Err(not_offered(self.scheme(), ProviderOp::Favourite))
     }
 
+    fn plays_away(&self) -> bool {
+        false
+    }
+
+    fn favour_named(&self, named: &Named, favoured: bool) -> Result<()> {
+        match named {
+            Named::Song(id) => self.favour(id, favoured),
+            Named::Album(_) | Named::Artist(_) | Named::Mix(_) => {
+                Err(not_offered(self.scheme(), ProviderOp::Favourite))
+            }
+        }
+    }
+
+    fn edits_lists(&self) -> bool {
+        false
+    }
+
+    fn make_list(&self, _name: &str) -> Result<Named> {
+        Err(not_offered(self.scheme(), ProviderOp::List))
+    }
+
+    fn add_to_list(&self, _list: &Id, _songs: &[Id]) -> Result<()> {
+        Err(not_offered(self.scheme(), ProviderOp::List))
+    }
+
+    fn remove_from_list(&self, _list: &Id, _songs: &[Id]) -> Result<()> {
+        Err(not_offered(self.scheme(), ProviderOp::List))
+    }
+
     fn first_page(&self) -> Result<Found> {
         let artists = self.artists()?;
 
@@ -773,5 +802,104 @@ mod tests {
         let found = found_exactly(&[kept_only, played], &wanted()).expect("the song is offered");
 
         assert_eq!(found.to_uri(), "subsonic:track/played");
+    }
+
+    struct Favouring {
+        scheme: SourceId,
+        favoured: Mutex<Vec<(Id, bool)>>,
+    }
+
+    impl Favouring {
+        fn new() -> Self {
+            Self {
+                scheme: SourceId::new("shop").expect("a scheme"),
+                favoured: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl PlaysInPlace for Favouring {
+        fn scheme(&self) -> &SourceId {
+            &self.scheme
+        }
+
+        fn title(&self) -> &'static str {
+            "a shop"
+        }
+
+        fn artists(&self) -> Result<Vec<Artist>> {
+            Err(not_offered(&self.scheme, ProviderOp::Browse))
+        }
+
+        fn artist(&self, _id: &Id) -> Result<ArtistAlbums> {
+            Err(not_offered(&self.scheme, ProviderOp::Browse))
+        }
+
+        fn album(&self, _id: &Id) -> Result<AlbumSongs> {
+            Err(not_offered(&self.scheme, ProviderOp::Browse))
+        }
+
+        fn search(&self, _words: &str) -> Result<Found> {
+            Ok(Found::default())
+        }
+
+        fn streamed(&self, _song: &Id) -> Result<Streamed> {
+            Err(not_offered(&self.scheme, ProviderOp::Stream))
+        }
+
+        fn cover(&self, _cover: &Id, _side: u32) -> Result<Vec<u8>> {
+            Err(not_offered(&self.scheme, ProviderOp::Cover))
+        }
+
+        fn cover_of(&self, _named: &Named) -> Result<Id> {
+            Err(not_offered(&self.scheme, ProviderOp::Cover))
+        }
+
+        fn favour(&self, song: &Id, favoured: bool) -> Result<()> {
+            self.favoured.lock().push((song.clone(), favoured));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_service_that_edits_no_lists_refuses_each_edit_as_not_offered() {
+        let service = Favouring::new();
+        let list = Id::new("list").expect("an id");
+        let song = Id::new("song").expect("an id");
+
+        let made = service.make_list("Road trip");
+        let added = service.add_to_list(&list, std::slice::from_ref(&song));
+        let removed = service.remove_from_list(&list, std::slice::from_ref(&song));
+
+        assert!(!service.edits_lists());
+        assert!(!service.plays_away());
+        for refused in [made.map(drop), added, removed] {
+            assert!(matches!(
+                refused,
+                Err(Error::NotOffered {
+                    op: ProviderOp::List,
+                    ..
+                })
+            ));
+        }
+    }
+
+    #[test]
+    fn favouring_an_album_where_only_songs_are_kept_is_not_offered() {
+        let service = Favouring::new();
+        let id = Id::new("a1").expect("an id");
+
+        let album = service.favour_named(&Named::Album(id.clone()), true);
+        let song = service.favour_named(&Named::Song(id.clone()), true);
+
+        assert!(matches!(
+            album,
+            Err(Error::NotOffered {
+                op: ProviderOp::Favourite,
+                ..
+            })
+        ));
+        assert!(song.is_ok());
+        assert_eq!(*service.favoured.lock(), [(id, true)]);
     }
 }

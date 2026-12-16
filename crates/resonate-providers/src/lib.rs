@@ -36,5 +36,5 @@ pub use crate::{
         Unprovided, WAITED_ON_AFTER_AN_OFFER,
     },
     roles::{Backends, Role, Roled, Roles},
-    sign_in::{Authorizing, Client, RefreshToken, SignsIn},
+    sign_in::{Authorizing, Bearer, Bearing, Client, Granted, RefreshToken, SignsIn, Unbearing},
 };

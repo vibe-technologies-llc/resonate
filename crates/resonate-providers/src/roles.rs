@@ -199,6 +199,30 @@ impl PlaysInPlace for Roled {
         self.service.favour(song, favoured)
     }
 
+    fn plays_away(&self) -> bool {
+        self.service.plays_away() && self.roles.stream
+    }
+
+    fn favour_named(&self, named: &Named, favoured: bool) -> Result<()> {
+        self.service.favour_named(named, favoured)
+    }
+
+    fn edits_lists(&self) -> bool {
+        self.service.edits_lists()
+    }
+
+    fn make_list(&self, name: &str) -> Result<Named> {
+        self.service.make_list(name)
+    }
+
+    fn add_to_list(&self, list: &Id, songs: &[Id]) -> Result<()> {
+        self.service.add_to_list(list, songs)
+    }
+
+    fn remove_from_list(&self, list: &Id, songs: &[Id]) -> Result<()> {
+        self.service.remove_from_list(list, songs)
+    }
+
     fn first_page(&self) -> Result<Found> {
         self.service.first_page()
     }
@@ -282,6 +306,115 @@ mod tests {
                 stream: true,
                 download: false
             }
+        );
+    }
+
+    struct Away {
+        scheme: SourceId,
+    }
+
+    impl PlaysInPlace for Away {
+        fn scheme(&self) -> &SourceId {
+            &self.scheme
+        }
+
+        fn title(&self) -> &'static str {
+            "away"
+        }
+
+        fn artists(&self) -> Result<Vec<Artist>> {
+            Ok(Vec::new())
+        }
+
+        fn artist(&self, _id: &Id) -> Result<ArtistAlbums> {
+            Err(not_offered(&self.scheme, ProviderOp::Browse))
+        }
+
+        fn album(&self, _id: &Id) -> Result<AlbumSongs> {
+            Err(not_offered(&self.scheme, ProviderOp::Browse))
+        }
+
+        fn search(&self, _words: &str) -> Result<Found> {
+            Ok(Found::default())
+        }
+
+        fn streamed(&self, _song: &Id) -> Result<Streamed> {
+            Err(not_offered(&self.scheme, ProviderOp::Stream))
+        }
+
+        fn cover(&self, _cover: &Id, _side: u32) -> Result<Vec<u8>> {
+            Err(not_offered(&self.scheme, ProviderOp::Cover))
+        }
+
+        fn cover_of(&self, _named: &Named) -> Result<Id> {
+            Err(not_offered(&self.scheme, ProviderOp::Cover))
+        }
+
+        fn plays_away(&self) -> bool {
+            true
+        }
+
+        fn favour_named(&self, _named: &Named, _favoured: bool) -> Result<()> {
+            Ok(())
+        }
+
+        fn edits_lists(&self) -> bool {
+            true
+        }
+
+        fn make_list(&self, name: &str) -> Result<Named> {
+            Ok(Named::Mix(Id::new(name).expect("an id")))
+        }
+
+        fn add_to_list(&self, _list: &Id, _songs: &[Id]) -> Result<()> {
+            Ok(())
+        }
+
+        fn remove_from_list(&self, _list: &Id, _songs: &[Id]) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_wrapped_services_away_playback_favourites_and_list_edits_pass_through() {
+        let service: Arc<dyn PlaysInPlace> = Arc::new(Away {
+            scheme: SourceId::new("away").expect("a scheme"),
+        });
+        let id = Id::new("x").expect("an id");
+
+        let streaming = Roled::new(
+            service.clone(),
+            Roles {
+                stream: true,
+                download: false,
+            },
+        );
+        let not_streaming = Roled::new(
+            service,
+            Roles {
+                stream: false,
+                download: true,
+            },
+        );
+
+        assert!(streaming.plays_away());
+        assert!(!not_streaming.plays_away());
+        assert!(streaming.edits_lists());
+        assert!(
+            streaming
+                .favour_named(&Named::Album(id.clone()), true)
+                .is_ok()
+        );
+        assert!(streaming.make_list("road").is_ok());
+        assert!(
+            streaming
+                .add_to_list(&id, std::slice::from_ref(&id))
+                .is_ok()
+        );
+        assert!(
+            streaming
+                .remove_from_list(&id, std::slice::from_ref(&id))
+                .is_ok()
         );
     }
 }
