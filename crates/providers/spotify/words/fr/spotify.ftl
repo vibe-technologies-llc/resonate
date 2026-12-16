@@ -9,4 +9,4 @@ recently-played-subtitle = Les derniers titres entendus, du plus récent au plus
 new-from-followed = Nouveautés des artistes que vous suivez
 new-from-followed-subtitle = Les sorties des huit dernières semaines
 discover-albums = Albums de vos artistes préférés que vous n'avez pas enregistrés
-discover-albums-subtitle = Un album récent chacun, absent de votre bibliothèque
+discover-albums-subtitle = Un album récent par artiste, absent de votre bibliothèque

@@ -11,6 +11,7 @@ const SHOW_ID: &str = "5CfCWKI5pZ28U0uOzXkDHe";
 const PLAYLIST_ID: &str = "37i9dQZF1DXcBWIGoYBM5M";
 const TRACK_ID: &str = "4uLU6hMCjMI75M1A2tKUQC";
 const MODIFYING: &str = "user-library-modify user-follow-modify playlist-modify-private";
+const READING: &str = "user-library-read user-follow-read user-top-read user-read-recently-played";
 const OLD_SCOPES: &str = "playlist-read-private playlist-read-collaborative user-library-read";
 
 fn id(text: &str) -> Id {
@@ -97,7 +98,7 @@ fn account(asked: &Asked, _heard: usize) -> Canned {
 fn the_first_page_is_followed_artists_saved_albums_and_shows_liked_songs_then_shelves_and_playlists()
  {
     let fake = Fake::serving(account);
-    let spotify = fake.spotify(Tokens::granting(OLD_SCOPES));
+    let spotify = fake.spotify(Tokens::granting(READING));
 
     let page = spotify.first_page().expect("a first page");
 
@@ -316,4 +317,95 @@ fn a_failed_mark_leaves_the_songs_unmarked_and_the_browse_whole() {
 
     assert_eq!(album.songs.len(), 3);
     assert!(album.songs.iter().all(|song| song.favourite.is_none()));
+    assert!(
+        fake.heard()
+            .iter()
+            .any(|asked| asked.path == "/v1/me/library/contains")
+    );
+}
+
+#[test]
+fn an_account_signed_in_before_follows_were_asked_still_browses_its_saved_albums_songs_and_playlists()
+ {
+    let fake = Fake::serving(|asked, heard| match asked.path.trim_start_matches("/v1/") {
+        "me/following" | "me/top/tracks" | "me/top/artists" | "me/player/recently-played" => {
+            Canned::status(403)
+        }
+        _ => account(asked, heard),
+    });
+    let spotify = fake.spotify(Tokens::granting(OLD_SCOPES));
+
+    let page = spotify.first_page().expect("a first page");
+
+    assert!(page.artists.is_empty());
+    assert_eq!(page.albums.len(), 2);
+    assert_eq!(page.songs.len(), 1);
+    assert_eq!(page.mixes.len(), 1);
+    assert_eq!(page.mixes[0].id.as_str(), format!("playlist:{PLAYLIST_ID}"));
+}
+
+#[test]
+fn a_shelf_the_grant_cannot_read_is_not_offered() {
+    let fake = Fake::serving(account);
+    let spotify = fake.spotify(Tokens::granting("user-library-read user-top-read"));
+
+    let page = spotify.first_page().expect("a first page");
+    let shelves: Vec<&str> = page.mixes.iter().map(|mix| mix.id.as_str()).collect();
+
+    assert_eq!(
+        shelves,
+        [
+            "top:short",
+            "top:medium",
+            "top:long",
+            "discover:albums",
+            &format!("playlist:{PLAYLIST_ID}"),
+        ]
+    );
+}
+
+#[test]
+fn opening_a_shelf_the_grant_cannot_read_says_to_sign_in_again() {
+    let fake = Fake::serving(account);
+    let spotify = fake.spotify(Tokens::granting(OLD_SCOPES));
+
+    let opened = spotify.mix(&id("top:short"));
+
+    assert!(matches!(
+        opened,
+        Err(Error::NotGranted {
+            op: ProviderOp::Browse,
+            scope: "user-top-read",
+            ..
+        })
+    ));
+    assert!(fake.heard().is_empty());
+}
+
+#[test]
+fn the_marks_the_library_answers_land_on_the_songs_they_were_asked_for() {
+    let fake = Fake::serving(|asked, _| match asked.path.trim_start_matches("/v1/") {
+        "albums/1DFixLWuPkv3KT3TnV35m3" => Canned::json(ALBUM),
+        "albums/1DFixLWuPkv3KT3TnV35m3/tracks" => {
+            Canned::json(&json!({"items": tracks(0, 3), "next": null}).to_string())
+        }
+        "me/library/contains" => Canned::json("[true, false, true]"),
+        _ => Canned::status(404),
+    });
+    let spotify = fake.spotify(Tokens::granting(OLD_SCOPES));
+
+    let album = spotify.album(&id(ALBUM_ID)).expect("an album");
+
+    let marks: Vec<Option<bool>> = album.songs.iter().map(|song| song.favourite).collect();
+    let asked = fake
+        .heard()
+        .into_iter()
+        .find(|asked| asked.path == "/v1/me/library/contains")
+        .expect("a contains ask");
+    let wanted: Vec<String> = (0..3)
+        .map(|at| format!("spotify:track:{at:0>22}"))
+        .collect();
+
+    assert_eq!(marks, [Some(true), Some(false), Some(true)]);
+    assert_eq!(uris_of(&asked), wanted);
 }
