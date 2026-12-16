@@ -201,6 +201,28 @@ fn an_expired_build_is_not_restarted_and_says_so() {
     ));
 }
 
+#[cfg(unix)]
+#[test]
+fn the_folders_soloist_keeps_its_session_in_are_the_listeners_alone() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (folder, data) = setup("private");
+    let fresh = data.join("fresh");
+    let fake = FakeSoloist::lingering(&folder, &fresh);
+    let soloist = Soloist::started_with(launch(&fake, &fresh), quick()).expect("started");
+
+    until("the folder to be made", || fresh.is_dir());
+
+    let mode = std::fs::metadata(&fresh)
+        .expect("a folder")
+        .permissions()
+        .mode();
+
+    assert_eq!(mode & 0o077, 0);
+
+    drop(soloist);
+}
+
 #[test]
 fn a_soloist_that_keeps_failing_is_given_up_after_three_restarts() {
     let (folder, data) = setup("failing");
