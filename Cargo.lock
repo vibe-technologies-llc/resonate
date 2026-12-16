@@ -7577,6 +7577,7 @@ dependencies = [
  "serde_json",
  "tar",
  "tracing",
+ "tungstenite",
  "ureq",
  "zip",
 ]

@@ -209,6 +209,7 @@ roxmltree = { version = "0.21.2", default-features = false, features = ["std"] }
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip"] }
 rustls = { version = "0.23.47", default-features = false, features = ["std"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
 httparse = { version = "1.10.1", default-features = false, features = ["std"] }
