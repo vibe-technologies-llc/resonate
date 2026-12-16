@@ -12,7 +12,8 @@ use tungstenite::{Message, WebSocket};
 use crate::{SCHEME, SpotifyUri, uri::Kind};
 
 const SMALLEST_READ: Duration = Duration::from_millis(1);
-const LARGE_COVER: &str = "large";
+const COVER_SIZES_BEST_FIRST: [&str; 4] = ["xlarge", "large", "default", "small"];
+const SPEED_AT_MOST: f32 = 4.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -148,10 +149,8 @@ impl Item {
                 .flatten()
                 .filter_map(creator_name)
                 .collect(),
-            parent: decorations["parent"]["entity"]["decorations"]["identity"]["name"]
-                .as_str()
-                .or_else(|| decorations["parent"]["name"].as_str())
-                .map(str::to_owned),
+            parent: spoken(&decorations["parent"]["entity"]["decorations"]["identity"]["name"])
+                .or_else(|| spoken(&decorations["parent"]["name"])),
             length: decorations["playback"]["duration_ms"]
                 .as_u64()
                 .map(Duration::from_millis),
@@ -160,31 +159,41 @@ impl Item {
     }
 }
 
+fn spoken(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
+}
+
 fn identity_name(decorations: &Value) -> Option<String> {
-    decorations["identity"]["name"].as_str().map(str::to_owned)
+    spoken(&decorations["identity"]["name"])
 }
 
 fn creator_name(creator: &Value) -> Option<String> {
     identity_name(&creator["entity"]["decorations"])
         .or_else(|| identity_name(&creator["decorations"]))
-        .or_else(|| creator["name"].as_str().map(str::to_owned))
+        .or_else(|| spoken(&creator["name"]))
+}
+
+fn cover_rank(cover: &Value) -> usize {
+    match &cover["size"] {
+        Value::String(name) => COVER_SIZES_BEST_FIRST
+            .iter()
+            .position(|known| known == name)
+            .unwrap_or(COVER_SIZES_BEST_FIRST.len()),
+        other => usize::MAX - other.as_u64().map_or(0, |size| size as usize),
+    }
 }
 
 fn cover_of(covers: &Value) -> Option<String> {
-    let covers = covers.as_array()?;
-    let url = |cover: &Value| cover["url"].as_str().map(str::to_owned);
-
     covers
+        .as_array()?
         .iter()
-        .find(|cover| cover["size"].as_str() == Some(LARGE_COVER))
-        .and_then(url)
-        .or_else(|| {
-            covers
-                .iter()
-                .filter(|cover| cover["url"].is_string())
-                .max_by_key(|cover| cover["size"].as_u64().unwrap_or(0))
-                .and_then(url)
-        })
+        .filter(|cover| spoken(&cover["url"]).is_some())
+        .min_by_key(|cover| cover_rank(cover))
+        .and_then(|cover| spoken(&cover["url"]))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -197,24 +206,52 @@ pub struct Position {
 
 impl Position {
     fn read(position: &Value) -> Option<Self> {
+        let stamp = position["timestamp_ms"].as_u64();
+        let speed = position["speed"].as_f64().unwrap_or(0.0) as f32;
+
         position.is_object().then(|| Self {
             at: Duration::from_millis(position["position_ms"].as_u64().unwrap_or(0)),
-            stamped_ms: position["timestamp_ms"].as_u64().unwrap_or(0),
-            speed: position["speed"].as_f64().unwrap_or(0.0) as f32,
+            stamped_ms: stamp.unwrap_or(0),
+            speed: if stamp.is_some() { sane(speed) } else { 0.0 },
             length: None,
         })
     }
 
     #[must_use]
     pub fn now(&self, now_ms: u64) -> Duration {
-        let advanced = if self.speed > 0.0 {
-            Duration::from_millis(now_ms.saturating_sub(self.stamped_ms)).mul_f32(self.speed)
-        } else {
-            Duration::ZERO
-        };
+        let elapsed_ms = now_ms.saturating_sub(self.stamped_ms) as f64;
+        let advanced =
+            Duration::try_from_secs_f64(elapsed_ms * f64::from(sane(self.speed)) / 1000.0)
+                .unwrap_or(Duration::ZERO);
         let at = self.at.saturating_add(advanced);
 
         self.length.map_or(at, |length| at.min(length))
+    }
+
+    pub(crate) fn frozen(&self, now_ms: u64) -> Self {
+        Self {
+            at: self.now(now_ms),
+            stamped_ms: now_ms,
+            speed: 0.0,
+            length: self.length,
+        }
+    }
+
+    pub(crate) fn nought(now_ms: u64, length: Option<Duration>) -> Self {
+        Self {
+            at: Duration::ZERO,
+            stamped_ms: now_ms,
+            speed: 0.0,
+            length,
+        }
+    }
+}
+
+fn sane(speed: f32) -> f32 {
+    if speed.is_finite() {
+        speed.clamp(0.0, SPEED_AT_MOST)
+    } else {
+        0.0
     }
 }
 
@@ -224,7 +261,7 @@ pub struct Playback {
     pub item: Option<Item>,
     pub context: Option<Item>,
     pub position: Option<Position>,
-    pub volume: u8,
+    pub volume: Option<u8>,
     pub active: bool,
     pub shuffle: bool,
     pub repeat: Repeat,
@@ -238,7 +275,7 @@ pub enum Event {
     Status(Status),
     Position(Position),
     Queue { upcoming: Vec<Item> },
-    Volume(u8),
+    Volume(Option<u8>),
     Device { active: bool },
     Context(Option<Item>),
     Options { shuffle: bool, repeat: Repeat },
@@ -250,10 +287,8 @@ fn entity(value: &Value) -> Option<Item> {
     value.is_object().then(|| Item::read(value))
 }
 
-fn volume(value: &Value) -> u8 {
-    value["volume"]
-        .as_u64()
-        .map_or(0, |volume| volume.min(100) as u8)
+fn volume(value: &Value) -> Option<u8> {
+    value["volume"].as_u64().map(|volume| volume.min(100) as u8)
 }
 
 fn active(value: &Value) -> bool {

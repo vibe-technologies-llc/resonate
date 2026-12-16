@@ -99,7 +99,7 @@ fn a_playback_state_is_read_whole_into_the_mirror() {
     let event = Event::read(PLAYBACK_STATE).expect("an event");
     let mut mirror = Mirror::default();
 
-    mirror.apply(event);
+    mirror.apply(event, 1000);
 
     let item = mirror.item.as_ref().expect("an item");
     assert_eq!(mirror.status, Status::Playing);
@@ -127,7 +127,7 @@ fn a_playback_state_is_read_whole_into_the_mirror() {
     assert_eq!(position.now(1000), Duration::from_secs(30));
 
     let queue = Event::read(QUEUE_CHANGED).expect("an event");
-    mirror.apply(queue);
+    mirror.apply(queue, 1000);
     assert_eq!(mirror.upcoming.len(), 2);
 }
 
@@ -146,7 +146,7 @@ fn an_item_with_no_decorations_is_still_an_item_and_an_ad_is_neither_seekable_no
     assert!(!mirror.seekable());
     assert!(mirror.skippable());
 
-    mirror.apply(Event::Track(Some(item)));
+    mirror.apply(Event::Track(Some(item)), 1000);
     assert!(!mirror.seekable());
     assert!(!mirror.skippable());
 }
@@ -261,7 +261,7 @@ fn commands_reach_a_live_socket_and_events_come_back_in_order() {
             ..
         }
     ));
-    assert!(matches!(events[1], Event::Volume(33)));
+    assert!(matches!(events[1], Event::Volume(Some(33))));
     assert!(matches!(events[2], Event::Status(Status::Paused)));
 
     assert_eq!(
@@ -281,6 +281,96 @@ fn a_socket_the_other_end_closed_is_an_error() {
     let first = socket.next(Duration::from_secs(5)).expect("a read");
     let second = socket.next(Duration::from_secs(5));
 
-    assert!(matches!(first, Some(Event::Volume(5))));
+    assert!(matches!(first, Some(Event::Volume(Some(5)))));
     assert!(matches!(second, Err(Error::Io { .. })));
+}
+
+#[test]
+fn an_item_whose_names_arrive_empty_names_nothing_and_lists_no_creator() {
+    let text = r#"{"type":"track_changed","item":{"uri":"spotify:track:4uLU6hMCjMI75M1A2tKUQC","entity_type":"track","decorations":{"identity":{"name":""},"creators":[{"entity":{"decorations":{"identity":{"name":"  "}}}},{"entity":{"decorations":{"identity":{"name":"Real"}}}}],"parent":{"entity":{"decorations":{"identity":{"name":""}}}},"visual_identity":{"cover":[{"url":"","size":"large"}]}}}}"#;
+
+    let Some(Event::Track(Some(item))) = Event::read(text) else {
+        panic!("a track change");
+    };
+
+    assert_eq!(item.name, None);
+    assert_eq!(item.creators, ["Real"]);
+    assert_eq!(item.parent, None);
+    assert_eq!(item.cover, None);
+}
+
+#[test]
+fn a_cover_of_named_sizes_is_chosen_in_the_documented_order() {
+    let text = r#"{"type":"track_changed","item":{"entity_type":"track","decorations":{"visual_identity":{"cover":[{"url":"s","size":"small"},{"url":"d","size":"default"},{"url":"x","size":"xlarge"}]}}}}"#;
+
+    let Some(Event::Track(Some(item))) = Event::read(text) else {
+        panic!("a track change");
+    };
+
+    assert_eq!(item.cover.as_deref(), Some("x"));
+}
+
+#[test]
+fn a_position_whose_speed_is_absurd_or_not_a_number_never_panics_and_does_not_run_away() {
+    let base = Position {
+        at: Duration::from_secs(1),
+        stamped_ms: 0,
+        speed: 1.0,
+        length: None,
+    };
+
+    for speed in [f32::MAX, f32::INFINITY, f32::NAN, -3.0, 1e30] {
+        let position = Position { speed, ..base };
+        let _ = position.now(u64::MAX);
+        assert!(position.now(10_000) <= Duration::from_secs(41), "{speed}");
+    }
+
+    let read = Event::read(
+        r#"{"type":"position_sync","position":{"position_ms":5,"timestamp_ms":0,"speed":1e300}}"#,
+    );
+    let Some(Event::Position(position)) = read else {
+        panic!("a position");
+    };
+    assert!(position.speed <= 4.0);
+}
+
+#[test]
+fn a_position_with_no_stamp_stays_where_it_was_told() {
+    let read =
+        Event::read(r#"{"type":"position_sync","position":{"position_ms":7000,"speed":1.0}}"#);
+    let Some(Event::Position(position)) = read else {
+        panic!("a position");
+    };
+
+    assert_eq!(position.now(9_000_000), Duration::from_secs(7));
+}
+
+#[test]
+fn a_new_track_starts_from_nought_until_soloist_says_otherwise() {
+    let mut mirror = Mirror::default();
+    mirror.apply(Event::read(PLAYBACK_STATE).expect("an event"), 1000);
+    assert_eq!(
+        mirror.position.expect("a position").now(31_000),
+        Duration::from_secs(60)
+    );
+
+    let next = Event::read(AD).expect("an event");
+    mirror.apply(next, 40_000);
+
+    assert_eq!(
+        mirror.position.expect("a position").now(50_000),
+        Duration::ZERO
+    );
+}
+
+#[test]
+fn a_paused_position_stays_where_it_paused() {
+    let mut mirror = Mirror::default();
+    mirror.apply(Event::read(PLAYBACK_STATE).expect("an event"), 1000);
+
+    mirror.apply(Event::Status(Status::Paused), 11_000);
+
+    let position = mirror.position.expect("a position");
+    assert_eq!(position.now(11_000), Duration::from_secs(40));
+    assert_eq!(position.now(99_000), Duration::from_secs(40));
 }
