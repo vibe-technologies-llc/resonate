@@ -51,8 +51,6 @@ pub use setups::SetupSaid;
 pub use writing::Editing;
 #[cfg(any(feature = "online", feature = "ui"))]
 pub use writing::edit;
-#[cfg(test)]
-pub use writing::store_roles;
 pub use writing::{clear, clear_in_table, learnt_written, store, store_in_table, written};
 
 #[cfg(test)]

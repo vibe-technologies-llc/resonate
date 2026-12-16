@@ -71,6 +71,7 @@ pub(crate) struct Standing {
     pub(crate) spotify_given: bool,
     pub(crate) resonate_key_given: bool,
     pub(crate) youtube_music_given: bool,
+    pub(crate) backends_moved: bool,
     pub(crate) convolving: bool,
     pub(crate) speakers_moved: bool,
     pub(crate) keys_rebound: bool,
@@ -116,6 +117,7 @@ impl Standing {
             spotify_given: false,
             resonate_key_given: false,
             youtube_music_given: false,
+            backends_moved: false,
             convolving: false,
             speakers_moved: false,
             keys_rebound: false,
@@ -224,6 +226,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::Tidal => standing.tidal_given,
         Group::Spotify => standing.spotify_given,
         Group::YoutubeMusic => standing.youtube_music_given,
+        Group::Backends => standing.backends_moved,
 
         Group::Colour => {
             standing.appearance.theme != Appearance::DEFAULT.theme

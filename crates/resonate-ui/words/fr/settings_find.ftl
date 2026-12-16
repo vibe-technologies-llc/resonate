@@ -293,3 +293,6 @@ output-setups-also-called = configuration configurations préréglage prérégla
 channels = Canaux
 channels-hint = Le nombre de canaux demandés au périphérique. Les canaux du fichier jouent le surround en surround là où le périphérique l’accepte ; réduire en stéréo ou en mono mélange d’abord un fichier plus large, pour qu’un casque sur un DAC surround entende tous les canaux sur deux.
 channels-also-called = canaux réduction mixage surround 5.1 7.1 stéréo mono disposition enceintes casque downmix channels fold
+stream-and-download = Écoute et téléchargement
+backends-hint = Quels services jouent leurs chansons ici sans les garder, et lesquels gardent leurs chansons dans votre bibliothèque pour les souhaits et Garder. Chaque service offre l’un ou l’autre, ou les deux, et un service dont les deux sont éteints est laissé de côté.
+stream-download-backends-keep-play-in-place = écoute écouter télécharger téléchargement backends garder jouer sur place service souhaits rôles éteindre allumer

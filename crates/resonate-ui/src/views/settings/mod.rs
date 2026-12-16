@@ -1,6 +1,7 @@
 mod about;
 mod abx;
 mod appearance;
+mod backends;
 pub(crate) mod curve;
 mod defaults;
 mod desktop;
@@ -650,6 +651,7 @@ impl RootView {
             Group::ResonateKey => self.resonate_key_group(cx),
             Group::Tidal => self.tidal_group(cx),
             Group::Spotify => self.spotify_group(cx),
+            Group::Backends => self.backends_group(cx),
             Group::Resuming => self.resuming_group(cx),
             Group::History => self.history_group(cx),
             Group::Shuffling => self.shuffling_group(cx),
@@ -846,6 +848,7 @@ impl RootView {
             Group::Tidal => self.forget_the_tidal_account(cx),
             Group::Spotify => self.forget_the_spotify_account(cx),
             Group::YoutubeMusic => self.forget_youtube_music(cx),
+            Group::Backends => self.put_the_backends_back(cx),
             Group::RoomCorrection => self.correct_the_room(None, cx),
 
             Group::Speakers => {
@@ -995,6 +998,8 @@ impl RootView {
                 .spotify_refresh_token
                 .trim()
                 .is_empty();
+        let backends_moved =
+            cx.global::<ResonateApp>().online.backends != resonate_providers::Backends::default();
         let youtube_music_given = {
             let online = &cx.global::<ResonateApp>().online;
             online.youtube_music
@@ -1045,6 +1050,7 @@ impl RootView {
             spotify_given,
             resonate_key_given,
             youtube_music_given,
+            backends_moved,
             convolving,
             speakers_moved,
             keys_rebound: !cx.global::<ResonateApp>().keys.is_empty(),

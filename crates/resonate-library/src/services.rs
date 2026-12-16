@@ -182,6 +182,19 @@ impl Reachable {
     }
 
     #[must_use]
+    pub const fn title(&self) -> &'static str {
+        match self {
+            Self::Subsonic(_) => "Subsonic",
+            Self::Jellyfin(_) => "Jellyfin",
+            Self::Tidal(_) => "TIDAL",
+            Self::Resonate(_) => "Resonate server",
+            Self::HifiApi(_) => "hifi-api",
+            Self::Monochrome(_) => "Monochrome",
+            Self::YoutubeMusic(_) => "YouTube Music",
+        }
+    }
+
+    #[must_use]
     pub const fn offers(&self) -> Roles {
         match self {
             Self::Jellyfin(_) => Roles {

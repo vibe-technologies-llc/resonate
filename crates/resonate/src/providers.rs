@@ -211,6 +211,26 @@ pub fn checks_youtube_music(settings: Option<PathBuf>) -> Option<resonate_ui::Ch
 }
 
 #[cfg(all(feature = "ui", feature = "online"))]
+pub fn reaches_services() -> Option<resonate_ui::ReachesServices> {
+    Some(Arc::new(|online: &resonate_ui::Online| {
+        Accounts::given(online)
+            .0
+            .iter()
+            .map(|reachable| resonate_ui::ServiceRoles {
+                scheme: reachable.scheme().to_owned(),
+                title: reachable.title(),
+                offered: reachable.offers(),
+            })
+            .collect()
+    }))
+}
+
+#[cfg(all(feature = "ui", not(feature = "online")))]
+pub const fn reaches_services() -> Option<resonate_ui::ReachesServices> {
+    None
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
 #[derive(Default)]
 struct QuickConnects {
     waiting: parking_lot::Mutex<std::collections::HashMap<String, Waiting>>,
@@ -1287,6 +1307,48 @@ mod tests {
         };
 
         assert!(!named(&offline).contains(&"tidal".to_owned()));
+    }
+
+    #[cfg(all(feature = "ui", feature = "online"))]
+    #[test]
+    fn the_window_is_told_each_reachable_service_and_the_roles_it_offers_and_a_role_turned_off_is_not_registered()
+     {
+        let mut online = resonate_ui::Online {
+            enabled: true,
+            tidal_client_id: "client".to_owned(),
+            tidal_client_secret: "secret".to_owned(),
+            tidal_refresh_token: "token".to_owned(),
+            ..resonate_ui::Online::default()
+        };
+        let reaches = reaches_services().expect("a build that can say");
+
+        let told = reaches(&online);
+
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].scheme, "tidal");
+        assert_eq!(told[0].offered, Roles::BOTH);
+
+        let kept = |online: &resonate_ui::Online| {
+            in_place_given(online, None)
+                .iter()
+                .any(|service| service.scheme().as_str() == "tidal")
+        };
+
+        assert!(kept(&online));
+
+        online.backends.choose(
+            "tidal",
+            Roles {
+                stream: true,
+                download: false,
+            },
+        );
+
+        assert!(kept(&online));
+
+        online.backends.choose("tidal", Roles::NONE);
+
+        assert!(!kept(&online));
     }
 
     #[cfg(feature = "online")]

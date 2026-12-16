@@ -293,3 +293,6 @@ output-setups-also-called = setup setups preset presets profile profiles headpho
 channels = Channels
 channels-hint = How many channels are asked of the device. The file's own channels plays surround as surround where the device takes it; folding to stereo or mono mixes a wider file down first, so headphones on a surround DAC hear every channel in two.
 channels-also-called = channels downmix fold surround 5.1 7.1 stereo mono layout speakers headphones mix down
+stream-and-download = Stream and download
+backends-hint = Which services play their songs here without keeping them, and which keep their songs in your library for wants and Keep. Each service offers either or both, and a service with both turned off is left out.
+stream-download-backends-keep-play-in-place = stream download backends keep play in place service wants roles turn off on

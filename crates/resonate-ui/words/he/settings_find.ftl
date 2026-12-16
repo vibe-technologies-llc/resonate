@@ -293,3 +293,6 @@ output-setups-also-called = תצורה תצורות פרופיל אוזניות 
 channels = ערוצים
 channels-hint = כמה ערוצים מתבקשים מההתקן. הערוצים של הקובץ עצמו מנגנים סראונד כסראונד היכן שההתקן מקבל אותו; קיפול לסטריאו או למונו מערבב קודם קובץ רחב יותר, כך שאוזניות על DAC סראונד שומעות כל ערוץ בשניים.
 channels-also-called = ערוצים קיפול מיקס סראונד 5.1 7.1 סטריאו מונו פריסה רמקולים אוזניות channels downmix fold surround stereo mono layout
+stream-and-download = הזרמה והורדה
+backends-hint = אילו שירותים מנגנים את השירים שלהם כאן בלי לשמור אותם, ואילו שומרים את השירים שלהם בספרייה שלך עבור מבוקשים ושמירה. כל שירות מציע אחד מהם או את שניהם, ושירות ששניהם כבויים בו מושמט.
+stream-download-backends-keep-play-in-place = הזרמה הורדה שירותים שמירה ניגון במקום שירות מבוקשים תפקידים כיבוי הפעלה stream download backends keep play in place service wants roles turn off on

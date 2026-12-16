@@ -657,8 +657,8 @@ subject.
   `resonate`, `hifi-api`, `monochrome`, `ytmusic`) to an array of the roles turned on for it,
   `stream` and `download` (`Roles::read`, `Backends`). A scheme missing from the table keeps every
   role it offers, a role it does not offer is ignored with a warning, and a word that is neither
-  role refuses the key (`Config::roles_of`, `store_roles` through `store_in_table`;
-  `providers.md`).
+  role refuses the key (`Config::roles_of`; `Editing::store_roles` through `store_in_table`,
+  written by the pane's `Setting::Roles`; `providers.md`).
 - `formats-learnt-for` (empty unless set): a table of a renderer's or receiver's node name
   (`upnp:` and the UDN, `cast:` and its id) to an array of the trials it played (`Trial::spelling`:
   `flac-192000`, `flac-176400`, `flac-384000`, `flac-352800`, `channels-6`, `channels-8`,

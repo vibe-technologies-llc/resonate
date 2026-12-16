@@ -9,7 +9,7 @@ use std::{
 use resonate_core::file_facts;
 use resonate_engine::{Plays, Trial};
 use resonate_eq::Binding;
-#[cfg(test)]
+#[cfg(any(feature = "ui", test))]
 use resonate_providers::Roles;
 use toml_edit::{DocumentMut, Item, Table};
 
@@ -68,6 +68,13 @@ impl Editing<'_> {
         for spelt in Retired::spellings_of(key) {
             self.changed |= self.document.remove(spelt).is_some();
         }
+    }
+
+    #[cfg(any(feature = "ui", test))]
+    pub fn store_roles(&mut self, scheme: &str, roles: Roles) -> Result<()> {
+        let words: toml_edit::Array = roles.words().into_iter().collect();
+
+        self.store_in_table(ConfigKey::Backends, scheme, words)
     }
 
     pub fn store_in_table(
@@ -180,13 +187,6 @@ pub fn store_in_table(
     value: impl Into<toml_edit::Value>,
 ) -> Result<()> {
     edit(path, |editing| editing.store_in_table(key, entry, value))
-}
-
-#[cfg(test)]
-pub fn store_roles(path: &Path, scheme: &str, roles: Roles) -> Result<()> {
-    let words: toml_edit::Array = roles.words().into_iter().collect();
-
-    store_in_table(path, ConfigKey::Backends, scheme, words)
 }
 
 pub fn clear_in_table(path: &Path, key: ConfigKey, entry: &str) -> Result<()> {
