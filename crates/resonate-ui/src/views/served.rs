@@ -2867,10 +2867,6 @@ mod tests {
         fn start(&self) -> bool {
             false
         }
-
-        fn stop(&self) -> bool {
-            false
-        }
     }
 
     struct Setup {
@@ -3056,6 +3052,21 @@ mod tests {
                 "remove spotify:mix/playlist%3Ap1 spotify:track/t1"
             ]
         );
+    }
+
+    #[test]
+    fn a_metered_refusal_is_told_apart_from_a_server_that_could_not_be_read() {
+        let metered = Error::Metered {
+            provider: SourceId::new("spotify").expect("a source"),
+            op: ProviderOp::Search,
+        };
+
+        assert_eq!(Failure::of(&metered), Failure::Metered);
+        assert_ne!(Failure::Metered.says(), Failure::Unreadable.says());
+        assert!(matches!(
+            Failure::Metered.notice(words::served::unread),
+            Notice::Trouble(_)
+        ));
     }
 
     #[test]

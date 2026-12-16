@@ -200,6 +200,7 @@ pub(crate) enum Failure {
     Unreached,
     Unreadable,
     SignInAgain,
+    Metered,
 }
 
 impl Failure {
@@ -207,6 +208,7 @@ impl Failure {
         match error {
             ProviderError::Unwelcome { .. } => Self::Unwelcome,
             ProviderError::NotGranted { .. } => Self::SignInAgain,
+            ProviderError::Metered { .. } => Self::Metered,
             error if error.is_the_provider_away() => Self::Unreached,
             _ => Self::Unreadable,
         }
@@ -218,13 +220,14 @@ impl Failure {
             Self::Unreached => words::serving::unreached(),
             Self::Unreadable => words::serving::unreadable(),
             Self::SignInAgain => words::serving::sign_in_again(),
+            Self::Metered => words::serving::metered(),
         }
     }
 
     pub(crate) fn notice(self, otherwise: impl FnOnce(&'static str) -> String) -> Notice {
         match self {
             Self::SignInAgain => Notice::SignInAgain(words::served::sign_in_again().to_owned()),
-            Self::Unwelcome | Self::Unreached | Self::Unreadable => {
+            Self::Unwelcome | Self::Unreached | Self::Unreadable | Self::Metered => {
                 Notice::Trouble(otherwise(self.said_after()))
             }
         }
@@ -236,6 +239,7 @@ impl Failure {
             Self::Unreached => words::serving::unreached_after(),
             Self::Unreadable => words::serving::unreadable_after(),
             Self::SignInAgain => words::serving::sign_in_again_after(),
+            Self::Metered => words::serving::metered_after(),
         }
     }
 
@@ -243,6 +247,7 @@ impl Failure {
         match self {
             Self::Unwelcome => words::serving::unwelcome_advice(),
             Self::SignInAgain => words::serving::sign_in_again_advice(),
+            Self::Metered => words::serving::metered_advice(),
             Self::Unreached if on_the_network => words::serving::unreached_on_the_network_advice(),
             Self::Unreached => words::serving::unreached_advice(),
             Self::Unreadable if on_the_network => {

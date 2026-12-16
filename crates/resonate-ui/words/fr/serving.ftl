@@ -22,3 +22,6 @@ unreadable-after = le serveur n’a pas répondu d’une manière qui pourrait �
 sign-in-again = Spotify demande de vous reconnecter
 sign-in-again-advice = Reconnectez-vous à Spotify dans Paramètres, sous Online.
 sign-in-again-after = Spotify demande de vous reconnecter
+metered = La connexion est limitée
+metered-advice = Les recherches sont retenues sur une connexion limitée. Autorisez-les dans Paramètres, sous Online, ou réessayez sur une autre connexion.
+metered-after = la connexion est limitée
