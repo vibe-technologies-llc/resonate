@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use resonate_core::SourceId;
+use resonate_core::{Gate, SourceId};
 use resonate_fetch::{Patience, Trusted, asking_agent, escaped, retry_after_of, unreached};
 use resonate_providers::{Bearer, Bearing, Error, Pacing, ProviderOp, Result, Unbearing};
 use serde::de::DeserializeOwned;
@@ -80,6 +80,7 @@ pub struct WebAsker {
     bearer: Arc<dyn Bearer>,
     agent: Agent,
     endpoints: Endpoints,
+    reads: Gate,
 }
 
 impl WebAsker {
@@ -90,7 +91,23 @@ impl WebAsker {
             bearer,
             agent: asking_agent(Patience::default(), Trusted::BuiltInRoots),
             endpoints,
+            reads: Gate::open(),
         }
+    }
+
+    #[must_use]
+    pub fn gated(self, reads: Gate) -> Self {
+        Self { reads, ..self }
+    }
+
+    fn held_by_the_meter(&self, op: ProviderOp) -> Result<()> {
+        if self.reads.is_shut() {
+            return Err(Error::Metered {
+                provider: self.source.clone(),
+                op,
+            });
+        }
+        Ok(())
     }
 
     pub fn get<T: DeserializeOwned>(
@@ -99,6 +116,8 @@ impl WebAsker {
         path: &str,
         query: &[(&str, &str)],
     ) -> Result<T> {
+        self.held_by_the_meter(op)?;
+
         let bytes = self.asked(op, None, path, query, None)?;
         serde_json::from_slice(&bytes).map_err(|error| {
             tracing::debug!(%error, ?op, "Spotify's answer was not the document expected");
@@ -138,6 +157,8 @@ impl WebAsker {
                 op,
             });
         }
+
+        self.held_by_the_meter(op)?;
 
         let url = format!("{}{cover}", self.endpoints.images);
 

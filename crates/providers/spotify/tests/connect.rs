@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use resonate_providers::{Error, Id, Named, ProviderOp};
+use resonate_providers::{Error, Id, Named, PlaysInPlace, ProviderOp};
 use resonate_spotify::{
     Connect, Key, Spotify,
     soloist::{Launch, Quality, Repeat, Running, Soloist, SoloistKey, Timings},
@@ -295,6 +295,8 @@ fn a_shelf_plays_its_first_song_and_queues_the_rest_up_to_fifty() {
     spotify
         .played(&Named::Mix(id("top:short")), None)
         .expect("played");
+
+    assert!(spotify.plays_away());
 
     let said = commands_said(&rig, 51);
 

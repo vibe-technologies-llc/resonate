@@ -278,7 +278,7 @@ fn an_artist_lists_its_albums_singles_and_compilations_but_not_its_appearances()
 }
 
 #[test]
-fn a_spotify_song_is_never_streamed_and_says_it_plays_away() {
+fn a_spotify_song_is_never_streamed_and_a_browse_only_account_plays_nothing_away() {
     let fake = Fake::serving(fixtures);
     let spotify = fake.spotify(Tokens::granting(""));
 
@@ -291,7 +291,7 @@ fn a_spotify_song_is_never_streamed_and_says_it_plays_away() {
             ..
         })
     ));
-    assert!(spotify.plays_away());
+    assert!(!spotify.plays_away());
     assert!(spotify.plays_songs());
     assert!(!spotify.keeps_songs());
     assert_eq!(spotify.title(), "Spotify");

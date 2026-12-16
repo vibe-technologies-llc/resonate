@@ -9,7 +9,7 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
     ScrollbarMode, Shown, SidebarWidth, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SuggestionAlgorithm, Switch,
+    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SpotifyQuality, SuggestionAlgorithm, Switch,
     Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
@@ -34,12 +34,12 @@ mod writing;
 
 #[cfg(feature = "ui")]
 pub use places::analyses_dir;
-#[cfg(feature = "online")]
-pub use places::data_dir;
 #[cfg(all(feature = "ui", unix, not(target_os = "macos")))]
 pub use places::icon_theme_dir;
 #[cfg(feature = "sync")]
 pub use places::private_store;
+#[cfg(feature = "online")]
+pub use places::{SoloistFolders, data_dir, soloist_folders};
 pub use places::{config_path, equaliser_dir, library_path, private_data_dir, vault_dir};
 #[cfg(feature = "online")]
 pub use reading::a_path;
@@ -166,6 +166,10 @@ pub struct Config {
     pub tidal_refresh_token: Option<String>,
     pub spotify_client_id: Option<String>,
     pub spotify_refresh_token: Option<String>,
+    pub spotify_soloist_key: Option<String>,
+    pub spotify_soloist_path: Option<String>,
+    pub spotify_quality: Option<SpotifyQuality>,
+    pub spotify_device: Option<String>,
     pub hifi_api: Option<String>,
     pub hifi_secret: Option<String>,
     pub torbox_key: Option<String>,
@@ -321,6 +325,10 @@ impl fmt::Debug for Config {
             tidal_refresh_token,
             spotify_client_id,
             spotify_refresh_token,
+            spotify_soloist_key,
+            spotify_soloist_path,
+            spotify_quality,
+            spotify_device,
             hifi_api,
             hifi_secret,
             torbox_key,
@@ -467,6 +475,13 @@ impl fmt::Debug for Config {
                 "spotify_refresh_token",
                 &withheld(spotify_refresh_token.as_ref()),
             )
+            .field(
+                "spotify_soloist_key",
+                &withheld(spotify_soloist_key.as_ref()),
+            )
+            .field("spotify_soloist_path", spotify_soloist_path)
+            .field("spotify_quality", spotify_quality)
+            .field("spotify_device", spotify_device)
             .field("hifi_api", hifi_api)
             .field("hifi_secret", &withheld(hifi_secret.as_ref()))
             .field("torbox_key", &withheld(torbox_key.as_ref()))

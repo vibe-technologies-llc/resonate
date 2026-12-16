@@ -475,6 +475,7 @@ pub(crate) fn failure_of(provider: MusicProvider, error: &resonate_providers::Er
         Refusal::StillQueued { .. }
         | Refusal::StillArriving { .. }
         | Refusal::Busy { .. }
+        | Refusal::Metered { .. }
         | Refusal::ToolFailed { .. }
         | Refusal::ToolNotRun { .. }
         | Refusal::ToolExpired { .. }
@@ -844,8 +845,7 @@ impl Downloads {
             Reachable::HifiApi(Hosting::Hosted) => {
                 Reached::HifiApi(resonate_tidal::HifiApi::hosted())
             }
-
-            Reachable::YoutubeMusic(_) => return None,
+            Reachable::YoutubeMusic(_) | Reachable::Spotify(_) => return None,
         })
     }
 

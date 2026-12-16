@@ -257,3 +257,56 @@ fn a_signed_out_or_lapsed_account_asks_nothing_and_an_unreached_one_is_busy() {
 
     assert!(matches!(busy, Error::Busy { provider, .. } if provider == source));
 }
+
+#[test]
+fn a_read_held_by_a_metered_connection_asks_nothing_and_a_write_still_goes() {
+    use resonate_core::{Gate, Meter, Metering};
+
+    let fake = Fake::serving(|_, _| Canned::json("{}"));
+    let metering = Metering::new();
+    let gate = Gate::new(metering.clone(), true);
+    let asker = fake
+        .asker(Tokens::granting("playlist-modify-private"))
+        .gated(gate.clone());
+
+    metering.report(Meter::Metered);
+
+    let held = asker
+        .get::<Value>(ProviderOp::Browse, "me/tracks", &[])
+        .expect_err("held by the meter");
+    let cover = asker.picture("ab67616d0000b273").expect_err("held too");
+
+    assert!(matches!(
+        held,
+        Error::Metered {
+            op: ProviderOp::Browse,
+            ..
+        }
+    ));
+    assert!(matches!(
+        cover,
+        Error::Metered {
+            op: ProviderOp::Cover,
+            ..
+        }
+    ));
+    assert!(fake.heard().is_empty());
+
+    asker
+        .send(
+            ProviderOp::List,
+            Method::Put,
+            "playlists/x/items",
+            &[],
+            None,
+            "playlist-modify-private",
+        )
+        .expect("a write the listener asked for is not held");
+
+    gate.shut_while_metered(false);
+
+    asker
+        .get::<Value>(ProviderOp::Browse, "me/tracks", &[])
+        .expect("read once the gate lets metered reads through");
+    assert_eq!(fake.heard().len(), 2);
+}

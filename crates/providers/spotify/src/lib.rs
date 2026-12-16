@@ -6,7 +6,7 @@ mod web;
 
 use std::{sync::Arc, time::SystemTime};
 
-use resonate_core::{CivilDate, SourceId};
+use resonate_core::{CivilDate, Gate, SourceId};
 use resonate_providers::Bearer;
 
 mod words {
@@ -43,6 +43,14 @@ impl Spotify {
             asker: WebAsker::new(bearer, endpoints),
             today: today_by_the_clock,
             connect,
+        }
+    }
+
+    #[must_use]
+    pub fn gated(self, reads: Gate) -> Self {
+        Self {
+            asker: self.asker.gated(reads),
+            ..self
         }
     }
 

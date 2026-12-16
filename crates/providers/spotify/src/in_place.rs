@@ -99,6 +99,6 @@ impl PlaysInPlace for Spotify {
     }
 
     fn plays_away(&self) -> bool {
-        true
+        self.connect.is_some()
     }
 }

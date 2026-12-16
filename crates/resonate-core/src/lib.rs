@@ -41,6 +41,7 @@ mod share_hosts;
 mod sidebar;
 mod span;
 mod speed;
+mod spotify_quality;
 mod stamp;
 mod suggesting;
 mod synced;
@@ -106,6 +107,7 @@ pub use crate::{
     sidebar::{Sidebar, SidebarWidth},
     span::Span,
     speed::{PlaybackSpeed, Speed, SpeedPitch},
+    spotify_quality::SpotifyQuality,
     stamp::{QueueStamp, RowStamp},
     suggesting::SuggestionAlgorithm,
     synced::SyncedSongs,
