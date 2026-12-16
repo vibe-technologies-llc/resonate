@@ -109,9 +109,13 @@ impl Connect {
 
         self.play(&Named::Song(first.clone()), None)?;
 
-        rest.iter()
-            .take(QUEUED_FROM_A_SHELF_AT_MOST)
-            .try_for_each(|song| self.enqueue(song))
+        for (queued, song) in rest.iter().take(QUEUED_FROM_A_SHELF_AT_MOST).enumerate() {
+            if let Err(error) = self.enqueue(song) {
+                tracing::warn!(%error, queued, "a shelf's queue stopped short of its songs");
+                break;
+            }
+        }
+        Ok(())
     }
 
     pub fn device_id(&self) -> Result<String> {
@@ -230,6 +234,8 @@ impl Connect {
     }
 
     fn played_from(&self, context: &SpotifyUri, song: &Id) -> Result<()> {
+        self.asker.requiring(MODIFY, ProviderOp::Playback)?;
+
         let song = self.uri_of(&Named::Song(song.clone()))?;
 
         let mut body = json!({
@@ -306,9 +312,13 @@ impl Spotify {
                     .into_iter()
                     .map(|song| song.id)
                     .collect();
-                let begun = from
-                    .and_then(|from| songs.iter().position(|song| song == from))
-                    .unwrap_or_default();
+                let begun = match from {
+                    Some(from) => songs
+                        .iter()
+                        .position(|song| song == from)
+                        .ok_or_else(|| not_offered(&self.source, ProviderOp::Control))?,
+                    None => 0,
+                };
 
                 connect.play_songs(&songs[begun..])
             }

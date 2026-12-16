@@ -432,6 +432,17 @@ fn a_write_without_the_scope_is_refused_before_anything_is_asked() {
         "{played:?}"
     );
     assert!(rig.api.heard().is_empty());
+
+    let from_an_episode = rig.connect.play(
+        &Named::Album(id(&format!("show:{SHOW}"))),
+        Some(&id(&format!("episode:{EPISODE}"))),
+    );
+
+    assert!(
+        matches!(from_an_episode, Err(Error::NotGranted { .. })),
+        "{from_an_episode:?}"
+    );
+    assert!(rig.api.heard().is_empty());
 }
 
 #[test]
@@ -505,4 +516,62 @@ fn an_artist_plays_its_first_album() {
             r#"{{"type":"command","command":"play","uri":"spotify:album:{ALBUM}"}}"#
         )]
     );
+}
+
+#[test]
+fn a_shelf_whose_queueing_fails_midway_still_plays_its_first_song_and_answers_ok() {
+    let rig = ready("midway", |asked, _| match asked.method.as_str() {
+        "POST" => Canned::status(500),
+        _ => listing_one_device(asked, 0),
+    });
+
+    let songs = [
+        id(THIRD_SONG),
+        id(&format!("episode:{EPISODE}")),
+        id(&format!("{:022}", 7)),
+    ];
+
+    rig.connect.play_songs(&songs).expect("answered ok");
+    thread::sleep(Duration::from_millis(200));
+
+    assert_eq!(
+        commands_said(&rig, 1),
+        [format!(
+            r#"{{"type":"command","command":"play","uri":"spotify:track:{THIRD_SONG}"}}"#
+        )]
+    );
+}
+
+#[test]
+fn a_shelf_asked_to_start_from_a_song_it_does_not_hold_plays_nothing() {
+    let tracks = json!({
+        "items": [{"id": format!("{:022}", 1), "name": "Song", "artists": [{"name": "Ada"}]}],
+        "next": null
+    })
+    .to_string();
+
+    let (rig, tokens) = ready_with(
+        "absent",
+        "user-modify-playback-state user-top-read",
+        move |asked, _| match asked.path.as_str() {
+            "/v1/me/top/tracks" => Canned::json(&tracks),
+            _ => listing_one_device(asked, 0),
+        },
+    );
+    let spotify = Spotify::at(tokens, rig.api.endpoints(), Some(Arc::clone(&rig.connect)));
+
+    let played = spotify.played(&Named::Mix(id("top:short")), Some(&id(THIRD_SONG)));
+    thread::sleep(Duration::from_millis(200));
+
+    assert!(
+        matches!(
+            played,
+            Err(Error::NotOffered {
+                op: ProviderOp::Control,
+                ..
+            })
+        ),
+        "{played:?}"
+    );
+    assert!(commands_said(&rig, 0).is_empty());
 }
