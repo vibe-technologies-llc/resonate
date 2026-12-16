@@ -75,7 +75,10 @@ pub fn sign_out(library: &Library, settings: &Path) -> Result<()> {
 
 #[cfg(all(feature = "ui", feature = "online"))]
 pub fn connecting(settings: Option<PathBuf>) -> std::sync::Arc<dyn resonate_ui::Connecting> {
-    std::sync::Arc::new(connecting::Connecting::over(settings))
+    let connecting = connecting::Connecting::over(settings);
+
+    connecting.read_at_startup();
+    std::sync::Arc::new(connecting)
 }
 
 #[cfg(feature = "online")]

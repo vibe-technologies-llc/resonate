@@ -66,3 +66,4 @@ even-out-loudness = Uniformiser le volume
 even-out-loudness-off = Désactivé : les chansons sont lues au niveau où elles ont été faites
 soloist-note = Soloist est le récepteur de Spotify lui-même, lancé par Resonate et jouant directement vers la sortie sonore. L’égaliseur et les traitements de Resonate n’y touchent pas.
 soloist-lapsed-on = Cette copie de Soloist a expiré le { $date } : téléchargez-la à nouveau
+soloist-running = Soloist tourne

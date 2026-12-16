@@ -35,6 +35,8 @@ pub(crate) struct SpotifyState {
     pub(crate) reading: bool,
     pub(crate) fetching: bool,
     pub(crate) fetch_task: Task<()>,
+    pub(crate) rereads: u8,
+    pub(crate) reread: Task<()>,
     stopped: Arc<AtomicBool>,
     task: Task<()>,
 }
@@ -46,6 +48,8 @@ impl Default for SpotifyState {
             reading: false,
             fetching: false,
             fetch_task: Task::ready(()),
+            rereads: 0,
+            reread: Task::ready(()),
             stopped: Arc::new(AtomicBool::new(false)),
             task: Task::ready(()),
         }
