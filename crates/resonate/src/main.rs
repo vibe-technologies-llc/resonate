@@ -81,6 +81,9 @@ mod signing_in;
 mod sinks;
 mod sleep;
 mod spotify;
+#[cfg(feature = "online")]
+#[cfg_attr(not(test), expect(dead_code))]
+mod spotify_bearer;
 #[cfg(feature = "ui")]
 mod starting;
 mod stats;

@@ -372,7 +372,10 @@ nothing asked** (`no_account_asks_nothing_of_the_api_and_a_pasted_link_keeps_its
   once: Spotify refuses `localhost` and wants an exact match, and a bound port that is taken is
   `SpotifySignInError::NoPlaceToComeBack` before anything is asked), writes the `authorize` address
   (`S256` challenge, a fresh `state`, `SCOPES`: `playlist-read-private playlist-read-collaborative
-  user-library-read`), and `authorized` answers the browser's one request and posts the code with its
+  playlist-modify-private playlist-modify-public user-library-read user-library-modify
+  user-follow-read user-follow-modify user-top-read user-read-recently-played
+  user-read-playback-state user-modify-playback-state user-read-playback-position`, what playback and
+  the library's writes need: `a_sign_in_asks_for_every_scope_playback_and_the_library_need`), and `authorized` answers the browser's one request and posts the code with its
   verifier to `/api/token` (no secret, no `Authorization`). A request of any other path or `state` is
   answered and waited past, so another page cannot end or feed the sign-in
   (`a_sign_in_asks_with_pkce_catches_the_redirect_and_keeps_the_refresh_token`). **No socket holds
@@ -393,6 +396,19 @@ nothing asked** (`no_account_asks_nothing_of_the_api_and_a_pasted_link_keeps_its
   (`a_refresh_token_refused_is_said_as_the_accounts_refusal`). The token's host is no enrichment and
   a sign-in goes through a metered connection; a *read* is, so `access` weighs the API host's gate
   before refreshing (`a_switch_off_or_a_metered_connection_sends_nothing`).
+- **`SpotifyAccount::bearing` hands a token out with the scopes it carries** as plain text: the
+  token answer's `scope`, kept in the session and, where a later answer names none, the ones last
+  named stand (`the_scopes_a_refresh_grants_are_handed_out_with_the_token`,
+  `an_answer_naming_no_scopes_keeps_the_ones_last_named`). `resonate-online` does not reach
+  `resonate-providers`, so the binary's `SpotifyBearer` (`spotify_bearer.rs`) is the `Bearer` over it:
+  no account is `Unbearing::SignedOut`, a refused refresh `Lapsed`, anything else `Unreached`,
+  logged (`a_refused_refresh_is_a_lapsed_bearer_and_no_client_is_none`); `Bearer::refused` is
+  `SpotifyAccount::lapse`, which drops the access token only while it is the one refused, so a
+  token renewed meanwhile is kept (`a_lapse_of_a_token_already_replaced_leaves_the_new_one`).
+  `online::spotify_bearer` is `None` with no client ID. An account signed in before the scopes
+  widened holds a refresh token granting the old three: its `Granted` lacks the new ones, and each
+  caller says *sign in again* rather than meeting a bare 403.
+
 - **`Reference::profile_linked(ProfileLink::SpotifyAccount)` names the account** (`/me`'s
   `display_name`, else its `id`) with the liked songs first (`PlaylistLink::SpotifyLiked`,
   `https://open.spotify.com/collection/tracks`), then every playlist `/me/playlists` lists, owned or

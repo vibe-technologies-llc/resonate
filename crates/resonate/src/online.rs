@@ -25,9 +25,9 @@ use resonate_online::{
     AcoustId, Application, Audd, AutoEq, ByEar, Client, LastFm, ListenBrainz, Online, Release,
     Releases, Repository, Shazam, SpotifyAccount, SpotifyGrant, SpotifyGrants, SpotifySignIn,
 };
-
 #[cfg(feature = "online")]
-use crate::metered;
+use resonate_providers::Bearer;
+
 use crate::{Error, Result, config::Config};
 #[cfg(feature = "online")]
 use crate::{
@@ -35,6 +35,8 @@ use crate::{
     error::ConfigKey,
     signals,
 };
+#[cfg(feature = "online")]
+use crate::{metered, spotify_bearer::SpotifyBearer};
 
 #[cfg(feature = "online")]
 static CLIENT: OnceLock<Arc<Client>> = OnceLock::new();
@@ -97,6 +99,22 @@ fn spotify(config: &Config) -> Arc<SpotifyAccount> {
         SPOTIFY
             .get_or_init(|| Arc::new(SpotifyAccount::new(Arc::new(KeptInTheSettings::of(config))))),
     )
+}
+
+#[cfg(feature = "online")]
+#[cfg_attr(not(test), expect(dead_code))]
+pub fn spotify_bearer(config: &Config) -> Option<Arc<dyn Bearer>> {
+    let registered = config
+        .spotify_client_id
+        .as_deref()
+        .is_some_and(|id| !id.trim().is_empty());
+
+    registered.then(|| {
+        Arc::new(SpotifyBearer::new(
+            spotify(config),
+            client_for(config, Asking::ForTheListener),
+        )) as Arc<dyn Bearer>
+    })
 }
 
 #[cfg(feature = "online")]
