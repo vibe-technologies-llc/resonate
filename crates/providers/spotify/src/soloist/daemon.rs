@@ -111,13 +111,18 @@ impl Shared {
         }
     }
 
-    fn interrupted_within(&self, launches: u64, within: Duration) -> Option<Interruption> {
-        let deadline = Instant::now() + within;
+    fn interrupted_within(&self, launches: u64, within: Option<Duration>) -> Option<Interruption> {
+        let deadline = within.and_then(|within| Instant::now().checked_add(within));
         let mut state = self.state.lock();
 
         while !state.stopping && state.launches == launches {
-            if self.changed.wait_until(&mut state, deadline).timed_out() {
-                break;
+            match deadline {
+                Some(deadline) => {
+                    if self.changed.wait_until(&mut state, deadline).timed_out() {
+                        break;
+                    }
+                }
+                None => self.changed.wait(&mut state),
             }
         }
 
@@ -325,11 +330,7 @@ fn supervise(shared: &Shared) {
             }
         };
 
-        let wait = if parked {
-            Duration::MAX / 4
-        } else {
-            timings.restarted_after
-        };
+        let wait = (!parked).then_some(timings.restarted_after);
 
         match shared.interrupted_within(launches, wait) {
             Some(Interruption::Stop) => break,

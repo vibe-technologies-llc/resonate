@@ -6,6 +6,7 @@ use std::{
 };
 
 const PIDFILE: &str = "resonate.pid";
+const STAGED_PIDFILE: &str = "resonate.pid.staged";
 const LOOKED_AT_EVERY: Duration = Duration::from_millis(10);
 
 pub(super) fn pidfile_in(data: &Path) -> PathBuf {
@@ -15,7 +16,11 @@ pub(super) fn pidfile_in(data: &Path) -> PathBuf {
 pub(super) fn written(data: &Path, pid: u32, program: &Path) {
     let text = format!("{pid} {}", program.display());
 
-    if let Err(error) = fs::write(pidfile_in(data), text) {
+    let staged = data.join(STAGED_PIDFILE);
+    let outcome = fs::write(&staged, text).and_then(|()| fs::rename(&staged, pidfile_in(data)));
+
+    if let Err(error) = outcome {
+        let _ = fs::remove_file(&staged);
         tracing::debug!(%error, "the soloist's pidfile could not be written");
     }
 }
@@ -27,11 +32,12 @@ pub(super) fn forgotten(data: &Path) {
 fn pid_left_in(data: &Path) -> Option<u32> {
     let text = fs::read_to_string(pidfile_in(data)).ok()?;
 
-    text.split_whitespace()
-        .next()?
-        .parse()
-        .ok()
-        .filter(|pid| *pid != 0)
+    let (pid, program) = text.split_once(' ')?;
+
+    if program.trim().is_empty() {
+        return None;
+    }
+    pid.parse().ok().filter(|pid| *pid != 0)
 }
 
 pub(super) fn ended(data: &Path, program: &Path, within: Duration) {
@@ -142,16 +148,26 @@ fn is_the_program(pid: u32, program: &Path) -> bool {
 
 #[cfg(target_os = "linux")]
 fn runs_as_a_script(pid: u32, wanted: &Path) -> bool {
-    const INTERPRETERS_ARGUMENTS: usize = 3;
+    const SHELLS: [&str; 3] = ["sh", "bash", "dash"];
 
-    fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|bytes| {
-        bytes
-            .split(|byte| *byte == 0)
-            .take(INTERPRETERS_ARGUMENTS)
-            .skip(1)
-            .filter_map(|argument| std::str::from_utf8(argument).ok())
-            .any(|argument| fs::canonicalize(argument).is_ok_and(|named| named == wanted))
-    })
+    let by_a_shell = fs::read_link(format!("/proc/{pid}/exe")).is_ok_and(|exe| {
+        exe.file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| SHELLS.contains(&name))
+    });
+
+    by_a_shell
+        && fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|bytes| {
+            let arguments: Vec<&[u8]> = bytes
+                .strip_suffix(&[0])
+                .unwrap_or(&bytes)
+                .split(|byte| *byte == 0)
+                .collect();
+
+            matches!(arguments.as_slice(), [_, script]
+                if std::str::from_utf8(script)
+                    .is_ok_and(|script| fs::canonicalize(script).is_ok_and(|named| named == wanted)))
+        })
 }
 
 #[cfg(target_os = "macos")]
