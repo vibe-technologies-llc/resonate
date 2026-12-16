@@ -14,7 +14,7 @@ mod words {
 }
 
 pub use crate::{
-    connect::Connect,
+    connect::{Connect, Key},
     uri::{Kind, SCHEME, SpotifyUri},
     web::{Endpoints, Method, WebAsker},
 };
@@ -23,7 +23,6 @@ pub struct Spotify {
     source: SourceId,
     asker: WebAsker,
     today: fn() -> CivilDate,
-    #[allow(dead_code)]
     connect: Option<Arc<Connect>>,
 }
 

@@ -1,4 +1,5 @@
 mod catalog;
+mod connect;
 mod daemon;
 mod discovery;
 mod library;
