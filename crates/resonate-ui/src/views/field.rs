@@ -267,6 +267,11 @@ impl Field {
         self
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_masked(&self) -> bool {
+        self.shown == Shown::Masked
+    }
+
     pub(crate) const fn searching(mut self) -> Self {
         self.typed_into = Role::SearchInput;
         self

@@ -422,6 +422,10 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TidalRefreshToken(given) => given_or_cleared(given),
         Setting::SpotifyClientId(given) => given_or_cleared(given),
         Setting::SpotifyRefreshToken(given) => given_or_cleared(given),
+        Setting::SpotifySoloistKey(given) => given_or_cleared(given),
+        Setting::SpotifySoloistPath(given) => given_or_cleared(given),
+        Setting::SpotifyQuality(quality) => Some(quality.as_str().into()),
+        Setting::SpotifyDevice(given) => given_or_cleared(given),
         Setting::HifiApi(given) => given_or_cleared(given),
         Setting::HifiSecret(given) => given_or_cleared(given),
         Setting::Monochrome(given) => given_or_cleared(given),
@@ -656,6 +660,53 @@ mod tests {
         }
 
         let _ = fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn every_soloist_setting_the_pane_writes_reads_back_as_itself() {
+        let folder = env::temp_dir().join(format!("resonate-settings-soloist-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+
+        file.apply(&[
+            SettingChange::Store(Setting::Switched(Switch::SpotifySoloist, true)),
+            SettingChange::Store(Setting::SpotifySoloistKey("a-key".to_owned())),
+            SettingChange::Store(Setting::SpotifySoloistPath("/opt/soloist".to_owned())),
+            SettingChange::Store(Setting::SpotifyQuality(
+                resonate_core::SpotifyQuality::Lossless,
+            )),
+            SettingChange::Store(Setting::Switched(Switch::SpotifyNormalise, false)),
+            SettingChange::Store(Setting::SpotifyDevice("Study".to_owned())),
+        ])
+        .expect("a writable temporary directory");
+
+        let written = config::load(Some(&path)).expect("the file reads back");
+
+        file.apply(&[
+            SettingChange::Store(Setting::SpotifySoloistKey(String::new())),
+            SettingChange::Store(Setting::SpotifySoloistPath(String::new())),
+            SettingChange::Store(Setting::SpotifyDevice(String::new())),
+        ])
+        .expect("a writable temporary directory");
+
+        let cleared = config::load(Some(&path)).expect("the file reads back");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(written.switches.said(Switch::SpotifySoloist), Some(true));
+        assert_eq!(written.spotify_soloist_key.as_deref(), Some("a-key"));
+        assert_eq!(
+            written.spotify_soloist_path.as_deref(),
+            Some("/opt/soloist")
+        );
+        assert_eq!(
+            written.spotify_quality,
+            Some(resonate_core::SpotifyQuality::Lossless)
+        );
+        assert_eq!(written.switches.said(Switch::SpotifyNormalise), Some(false));
+        assert_eq!(written.spotify_device.as_deref(), Some("Study"));
+        assert_eq!(cleared.spotify_soloist_key, None);
+        assert_eq!(cleared.spotify_soloist_path, None);
+        assert_eq!(cleared.spotify_device, None);
     }
 
     #[test]

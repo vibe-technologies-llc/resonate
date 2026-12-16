@@ -383,6 +383,26 @@ so `editing` sees it.
   rows. `resonate spotify` reaches a running window (`Followed::Spotify`, `Reloadable::Spotify`)
   (`a_spotify_account_is_signed_in_to_followed_and_let_go_from_its_group_and_offered_only_with_a_client`,
   `a_spotify_sign_in_made_at_the_terminal_reaches_the_window`).
+- **The Spotify group's *Playing* rows set up Soloist and read it through `Connecting`.** The seam
+  (`connecting.rs`, installed as `ResonateApp::connecting` beside `syncing`; the binary's is
+  `spotify/connecting.rs` over `Connect` and `Soloist`, the window naming no Spotify crate) answers
+  `ConnectShown`: `SoloistShown` (`Unoffered` where `Target::here()` refuses, `Missing`, `Fetching`,
+  `Stopped`, `Pairing { device }`, `Ready { build, expires }`, `Expired`, `Failed`), the song as
+  `ConnectSong` (an ad has `advert` and no location), the mirror's position already advanced
+  (`Position::now`), `seekable` and `skippable`. `spotify_playing` draws a switch (*Play through
+  Soloist*), the key, own-copy path and device name as `SoloistField`s (the key masked, the note saying
+  Soloist is given it on its command line), *Fetch Soloist* or *Fetch again* (`fetch` runs on a
+  background task, always from Spotify's CDN, refused offline or on a metered connection that may not
+  download), the standing with the build's date as the region writes it (`day_month_and_year`), the
+  quality choice (`SpotifyQuality`) and *Even out loudness*. Every change stores its key, calls
+  `the_sources_moved` (the one rebuild path, which relaunches the same Soloist) and `start`; switching
+  off calls `stop`. `Unoffered` draws only its note. The six keys sit in `Group::Spotify`, so a search
+  for *lossless* or *soloist* finds it
+  (`choosing_lossless_writes_the_setting_and_relaunches_soloist`,
+  `an_expired_soloist_offers_to_fetch_again_and_says_when_it_lapsed`,
+  `the_soloist_key_is_never_drawn_in_the_clear`,
+  `a_computer_spotify_offers_no_soloist_for_sees_only_the_note`,
+  `the_spotify_playing_settings_are_found_by_search`).
 - **Last.fm is signed in to on its own page; no password is typed in the window.**
   `views/settings/lastfm.rs` holds two `Field`s (`LastfmAccount`): API key and secret, kept as
   `lastfm-key`/`lastfm-secret`. *Sign in to Last.fm* asks `Scrobblers::lastfm_approval` on the

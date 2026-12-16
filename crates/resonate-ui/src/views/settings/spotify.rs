@@ -33,6 +33,8 @@ pub(crate) enum SpotifySigning {
 pub(crate) struct SpotifyState {
     pub(crate) shown: SpotifySigning,
     pub(crate) reading: bool,
+    pub(crate) fetching: bool,
+    pub(crate) fetch_task: Task<()>,
     stopped: Arc<AtomicBool>,
     task: Task<()>,
 }
@@ -42,6 +44,8 @@ impl Default for SpotifyState {
         Self {
             shown: SpotifySigning::Idle,
             reading: false,
+            fetching: false,
+            fetch_task: Task::ready(()),
             stopped: Arc::new(AtomicBool::new(false)),
             task: Task::ready(()),
         }
@@ -177,6 +181,7 @@ impl RootView {
             global.online.spotify_client_id = String::new();
         });
         self.store(&Setting::SpotifyClientId(String::new()), cx);
+        self.forget_soloist(cx);
     }
 
     pub(crate) fn sign_in_to_spotify(&mut self, cx: &mut Context<Self>) {
@@ -382,6 +387,12 @@ impl RootView {
     }
 
     pub(super) fn spotify_group(&mut self, cx: &mut Context<Self>) -> Rows {
+        let account = self.spotify_account_rows(cx);
+
+        self.spotify_playing(account, cx)
+    }
+
+    fn spotify_account_rows(&mut self, cx: &mut Context<Self>) -> Rows {
         let app = cx.global::<ResonateApp>();
         let reachable = app.spotify.is_some() && app.online.enabled;
         let client_given = !app.online.spotify_client_id.trim().is_empty();

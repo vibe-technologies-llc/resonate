@@ -17,6 +17,7 @@ mod online;
 mod output;
 mod pane;
 mod processing;
+mod soloist;
 pub(crate) mod spotify;
 mod storage;
 mod subsonic;
@@ -48,6 +49,7 @@ pub(crate) use crate::views::{
         jellyfin::QuickConnecting,
         lastfm::{LastfmAccount, LastfmSigning},
         pane::SettingsPane,
+        soloist::SoloistField,
         spotify::SpotifyState,
         subsonic::{Account, Service},
         tending::{Tend, Tending},
@@ -966,12 +968,21 @@ impl RootView {
             .text()
             .trim()
             .is_empty()
-            || !cx
-                .global::<ResonateApp>()
-                .online
-                .spotify_refresh_token
-                .trim()
-                .is_empty();
+            || {
+                let online = &cx.global::<ResonateApp>().online;
+
+                !online.spotify_refresh_token.trim().is_empty()
+                    || online.spotify_soloist
+                    || !online.spotify_normalise
+                    || online.spotify_quality != resonate_core::SpotifyQuality::default()
+                    || [
+                        &online.spotify_soloist_key,
+                        &online.spotify_soloist_path,
+                        &online.spotify_device,
+                    ]
+                    .iter()
+                    .any(|held| !held.trim().is_empty())
+            };
         let backends_moved =
             cx.global::<ResonateApp>().online.backends != resonate_providers::Backends::default();
         let youtube_music_given = {

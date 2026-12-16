@@ -32,6 +32,20 @@ use crate::{
 };
 
 #[cfg(feature = "online")]
+fn connecting_for_the_window(
+    settings: Option<std::path::PathBuf>,
+) -> Option<Arc<dyn resonate_ui::Connecting>> {
+    Some(crate::spotify::connecting(settings))
+}
+
+#[cfg(not(feature = "online"))]
+fn connecting_for_the_window(
+    _settings: Option<std::path::PathBuf>,
+) -> Option<Arc<dyn resonate_ui::Connecting>> {
+    None
+}
+
+#[cfg(feature = "online")]
 fn mirroring(config: &Config) -> Option<Arc<dyn resonate_ui::Mirroring>> {
     Some(crate::musicbrainz::Mirroring::of(config))
 }
@@ -365,6 +379,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                 takes_deletions: config.is_on(Switch::SyncDeletionsFromOthers),
             },
             syncing: syncing_for_the_window,
+            connecting: connecting_for_the_window(settings_path(&cli).ok()),
             together: together_for_the_window,
             reads_as_a_code: sync::code_reader(),
             launcher: Arc::new(crate::launcher::Icons::start()),

@@ -77,14 +77,8 @@ impl RootView {
             Switch::HostedServices => self.set_hosted_services(on, cx),
             Switch::YoutubeMusic => self.turn_youtube_music(on, cx),
             Switch::YoutubeMusicKeepOrder => self.keep_youtubes_order(on, cx),
-            Switch::SpotifySoloist => {
-                cx.update_global::<ResonateApp, _>(|global, _| global.online.spotify_soloist = on);
-            }
-            Switch::SpotifyNormalise => {
-                cx.update_global::<ResonateApp, _>(|global, _| {
-                    global.online.spotify_normalise = on
-                });
-            }
+            Switch::SpotifySoloist => self.turn_spotify_soloist(on, cx),
+            Switch::SpotifyNormalise => self.even_out_spotify(on, cx),
             Switch::IdentifyBySound => self.set_by_sound(on, cx),
             Switch::LyricsLanguageFromLocale => self.set_lyrics_by_the_locale(on, cx),
             Switch::Notify => self.set_notify(on, cx),

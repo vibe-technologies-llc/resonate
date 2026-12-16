@@ -580,6 +580,7 @@ impl Driven {
                 catalog_shared: None,
                 synchronised: crate::Synchronised::default(),
                 syncing: None,
+                connecting: None,
                 together: None,
                 reads_as_a_code: None,
                 launcher: unseen,
@@ -8181,6 +8182,228 @@ mod tests {
                 .clone()),
             "a refresh token"
         );
+    }
+
+    struct FakeConnecting {
+        soloist: parking_lot::Mutex<crate::SoloistShown>,
+        calls: parking_lot::Mutex<Vec<&'static str>>,
+        fetched: bool,
+    }
+
+    impl FakeConnecting {
+        fn showing(soloist: crate::SoloistShown) -> Arc<Self> {
+            Arc::new(Self {
+                soloist: parking_lot::Mutex::new(soloist),
+                calls: parking_lot::Mutex::new(Vec::new()),
+                fetched: true,
+            })
+        }
+
+        fn called(&self, call: &'static str) -> usize {
+            self.calls
+                .lock()
+                .iter()
+                .filter(|held| **held == call)
+                .count()
+        }
+    }
+
+    impl crate::Connecting for FakeConnecting {
+        fn shown(&self) -> crate::ConnectShown {
+            crate::ConnectShown::resting(self.soloist.lock().clone())
+        }
+
+        fn press(&self, _: crate::ConnectKey) -> bool {
+            false
+        }
+
+        fn play(
+            &self,
+            _: &resonate_core::MediaLocation,
+            _: Option<&resonate_core::MediaLocation>,
+        ) -> bool {
+            false
+        }
+
+        fn enqueue(&self, _: &resonate_core::MediaLocation) -> bool {
+            false
+        }
+
+        fn fetch(&self) -> bool {
+            self.calls.lock().push("fetch");
+            self.fetched
+        }
+
+        fn start(&self) -> bool {
+            self.calls.lock().push("start");
+            true
+        }
+
+        fn stop(&self) -> bool {
+            self.calls.lock().push("stop");
+            true
+        }
+    }
+
+    fn soloist_shown(
+        cx: &mut TestAppContext,
+        soloist: crate::SoloistShown,
+    ) -> (Driven, Arc<FakeConnecting>) {
+        let connecting = FakeConnecting::showing(soloist);
+        let mut driven = Driven::open(cx, catalog());
+        let given = Arc::clone(&connecting) as Arc<dyn crate::Connecting>;
+
+        driven.cx.update(|_, cx| {
+            cx.update_global::<ResonateApp, _>(move |global, _| {
+                global.online.enabled = true;
+                global.online.spotify_soloist = true;
+                global.connecting = Some(given);
+            });
+        });
+        driven.click("tab-settings");
+        driven.focus_on(|root, cx| root.settings_fields.read(cx).finding.clone());
+        driven.cx.simulate_input("spotify soloist");
+        driven.settle();
+        (driven, connecting)
+    }
+
+    #[gpui::test]
+    fn choosing_lossless_writes_the_setting_and_relaunches_soloist(cx: &mut TestAppContext) {
+        let (mut driven, connecting) = soloist_shown(cx, crate::SoloistShown::Stopped);
+        let recorded = recording_what_is_stored(&mut driven);
+        let lossless = resonate_core::SpotifyQuality::ALL
+            .iter()
+            .position(|quality| *quality == resonate_core::SpotifyQuality::Lossless)
+            .expect("lossless offered");
+
+        driven.click(named("spotify-quality", lossless));
+
+        assert_eq!(
+            driven.read(|_, cx| cx.global::<ResonateApp>().online.spotify_quality),
+            resonate_core::SpotifyQuality::Lossless
+        );
+        assert_eq!(connecting.called("start"), 1);
+
+        let deadline = Instant::now() + PATIENCE;
+
+        while !recorded.lock().iter().any(|change| {
+            *change
+                == crate::settings::SettingChange::Store(crate::settings::Setting::SpotifyQuality(
+                    resonate_core::SpotifyQuality::Lossless,
+                ))
+        }) {
+            assert!(Instant::now() < deadline, "the quality was never kept");
+
+            driven.settle();
+            thread::sleep(FRAME);
+        }
+    }
+
+    #[gpui::test]
+    fn an_expired_soloist_offers_to_fetch_again_and_says_when_it_lapsed(cx: &mut TestAppContext) {
+        let lapsed = resonate_core::CivilDate {
+            year: 2020,
+            month: 3,
+            day: 4,
+        };
+        let (mut driven, connecting) = soloist_shown(
+            cx,
+            crate::SoloistShown::Ready {
+                build: "1.3.7.296".to_owned(),
+                expires: lapsed,
+            },
+        );
+        let said: &'static str = Box::leak(
+            crate::words::settings_spotify::SoloistLapsed {
+                build: "1.3.7.296",
+                date: lapsed.day_month_and_year(),
+            }
+            .said()
+            .into_boxed_str(),
+        );
+
+        driven.bounds_of(said);
+        driven.click("spotify-soloist-fetch");
+        driven.until(|_, _| true);
+
+        assert_eq!(connecting.called("fetch"), 1);
+        assert_eq!(connecting.called("start"), 1);
+
+        *connecting.soloist.lock() = crate::SoloistShown::Expired;
+        driven.root.update(&mut driven.cx, |_, cx| cx.notify());
+        driven.settle();
+
+        driven.bounds_of(crate::words::settings_spotify::soloist_expired());
+        driven.bounds_of("spotify-soloist-fetch");
+    }
+
+    #[gpui::test]
+    fn the_soloist_key_is_never_drawn_in_the_clear(cx: &mut TestAppContext) {
+        let (mut driven, _) = soloist_shown(cx, crate::SoloistShown::Stopped);
+
+        driven.focus_on(|root, cx| root.settings_fields.read(cx).spotify_soloist[0].clone());
+        driven.cx.simulate_input("a-secret-key");
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| {
+            root.settings_fields.read(cx).spotify_soloist[0]
+                .read(cx)
+                .is_masked()
+        }));
+        assert!(driven.read(|root, cx| {
+            !root.settings_fields.read(cx).spotify_soloist[1]
+                .read(cx)
+                .is_masked()
+        }));
+        assert_eq!(
+            driven.read(|_, cx| cx
+                .global::<ResonateApp>()
+                .online
+                .spotify_soloist_key
+                .clone()),
+            "a-secret-key"
+        );
+        assert!(
+            !format!(
+                "{:?}",
+                driven.read(|_, cx| cx.global::<ResonateApp>().online.clone())
+            )
+            .contains("a-secret-key")
+        );
+    }
+
+    #[gpui::test]
+    fn a_computer_spotify_offers_no_soloist_for_sees_only_the_note(cx: &mut TestAppContext) {
+        let (mut driven, _) = soloist_shown(cx, crate::SoloistShown::Unoffered);
+
+        driven.bounds_of(crate::words::settings_spotify::soloist_unoffered());
+
+        for absent in [
+            "spotify-soloist",
+            "spotify-soloist-key",
+            "spotify-soloist-fetch",
+            "spotify-quality-0",
+            "spotify-normalise",
+            "spotify-device",
+        ] {
+            assert!(
+                driven.cx.debug_bounds(absent).is_none(),
+                "{absent} is drawn"
+            );
+        }
+    }
+
+    #[gpui::test]
+    fn the_spotify_playing_settings_are_found_by_search(cx: &mut TestAppContext) {
+        let mut driven = Driven::open(cx, catalog());
+
+        driven.click("tab-settings");
+        driven.focus_on(|root, cx| root.settings_fields.read(cx).finding.clone());
+        driven.cx.simulate_input("lossless soloist");
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("spotify-client-id").is_some());
     }
 
     #[gpui::test]

@@ -22,6 +22,8 @@ use resonate_monochrome::Monochrome;
 use resonate_providers::Providers;
 #[cfg(feature = "online")]
 use resonate_providers::{Backends, PlaysInPlace, Roled, Roles};
+#[cfg(all(feature = "ui", feature = "online"))]
+use resonate_spotify::soloist::Launch;
 #[cfg(feature = "online")]
 use resonate_spotify::{Connect, Endpoints, Spotify, soloist::Soloist};
 #[cfg(feature = "online")]
@@ -121,9 +123,38 @@ pub fn in_place_named_for_the_window(config: &Config, settings: Option<PathBuf>)
 }
 
 #[cfg(feature = "online")]
-#[cfg_attr(not(test), expect(dead_code))]
+#[cfg_attr(not(any(feature = "ui", test)), expect(dead_code))]
 pub fn spotify_connection(settings: Option<PathBuf>) -> Option<(Soloist, Arc<Connect>)> {
     made_once(settings).connection()
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn spotify_program(settings: Option<PathBuf>) -> Option<PathBuf> {
+    made_once(settings)
+        .connected
+        .lock()
+        .as_ref()
+        .map(|held| held.launch.program.clone())
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn spotify_played(settings: Option<PathBuf>) -> Option<Arc<Spotify>> {
+    made_once(settings)
+        .spotify
+        .held
+        .lock()
+        .as_ref()
+        .map(|(_, held)| Arc::clone(held))
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn spotify_restarted(settings: Option<PathBuf>) -> bool {
+    made_once(settings).restart_soloist()
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn spotify_let_go(settings: Option<PathBuf>) {
+    made_once(settings).let_go_of_spotify();
 }
 
 #[cfg(feature = "online")]
@@ -675,6 +706,8 @@ struct Made {
 struct Connected {
     soloist: Soloist,
     connect: Arc<Connect>,
+    #[cfg(feature = "ui")]
+    launch: Launch,
 }
 
 #[cfg(feature = "online")]
@@ -795,10 +828,10 @@ impl Made {
 
         let soloist = match connected.take() {
             Some(held) => {
-                held.soloist.relaunched(launch);
+                held.soloist.relaunched(launch.clone());
                 held.soloist
             }
-            None => match Soloist::started(launch) {
+            None => match Soloist::started(launch.clone()) {
                 Ok(started) => started,
                 Err(error) => {
                     tracing::warn!(%error, "Soloist could not be started");
@@ -811,6 +844,8 @@ impl Made {
         *connected = Some(Connected {
             soloist,
             connect: Arc::clone(&connect),
+            #[cfg(feature = "ui")]
+            launch,
         });
         Some(connect)
     }
@@ -820,6 +855,14 @@ impl Made {
             .lock()
             .as_ref()
             .map(|held| (held.soloist.clone(), Arc::clone(&held.connect)))
+    }
+
+    #[cfg(feature = "ui")]
+    fn restart_soloist(&self) -> bool {
+        self.connected.lock().as_ref().is_some_and(|held| {
+            held.soloist.relaunched(held.launch.clone());
+            true
+        })
     }
 
     fn let_go_of_spotify(&self) {

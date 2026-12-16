@@ -24,8 +24,8 @@ use resonate_providers::{ProviderOp, Result as ProviderResult};
 use resonate_spotify::{
     Connect, Endpoints, SCHEME, SpotifyUri,
     soloist::{
-        Launch, Quality, Running, SOLOIST_CDN, Soloist, SoloistKey, Target, build_of, device_name,
-        fetched_by_default, running_in as soloist_running_in,
+        Build, Launch, Quality, Running, SOLOIST_CDN, Soloist, SoloistKey, Target, build_of,
+        device_name, fetched_by_default, running_in as soloist_running_in,
     },
 };
 
@@ -34,6 +34,9 @@ use crate::config::SoloistFolders;
 use crate::{Error, Result, config, config::Config, error::ConfigKey, followed, online, words};
 #[cfg(feature = "online")]
 use crate::{metered, signals};
+
+#[cfg(all(feature = "ui", feature = "online"))]
+mod connecting;
 
 #[cfg(feature = "online")]
 const A_PAIRING_LAPSES_AFTER: Duration = Duration::from_secs(10 * 60);
@@ -68,6 +71,11 @@ pub fn sign_out(library: &Library, settings: &Path) -> Result<()> {
 
     said!("{}", words::spotify::signed_out(let_go));
     Ok(())
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn connecting(settings: Option<PathBuf>) -> std::sync::Arc<dyn resonate_ui::Connecting> {
+    std::sync::Arc::new(connecting::Connecting::over(settings))
 }
 
 #[cfg(feature = "online")]
@@ -147,12 +155,36 @@ pub fn fetch_soloist(config: &Config) -> Result<()> {
     fetching(config, &config::soloist_folders()?, fetched_by_default)
 }
 
+#[cfg(all(feature = "ui", feature = "online"))]
+pub fn fetch_soloist_quietly(config: &Config) -> Result<()> {
+    fetched_quietly(config, &config::soloist_folders()?, fetched_by_default).map(drop)
+}
+
 #[cfg(feature = "online")]
 fn fetching(
     config: &Config,
     folders: &SoloistFolders,
     fetch: impl FnOnce(&str, Target, &Path) -> ProviderResult<PathBuf>,
 ) -> Result<()> {
+    let build = fetched_quietly(config, folders, fetch)?;
+
+    said!(
+        "{}",
+        words::spotify::SoloistFetched {
+            build: build.version.to_string(),
+            expires: build.expires().day_month_and_year(),
+        }
+        .said()
+    );
+    Ok(())
+}
+
+#[cfg(feature = "online")]
+fn fetched_quietly(
+    config: &Config,
+    folders: &SoloistFolders,
+    fetch: impl FnOnce(&str, Target, &Path) -> ProviderResult<PathBuf>,
+) -> Result<Build> {
     online_or_refused(config)?;
 
     let target = Target::here().ok_or(Error::NoSoloistHere)?;
@@ -166,17 +198,8 @@ fn fetching(
     }
 
     let program = fetch(SOLOIST_CDN, target, &folders.bin)?;
-    let build = build_of(&program)?;
 
-    said!(
-        "{}",
-        words::spotify::SoloistFetched {
-            build: build.version.to_string(),
-            expires: build.expires().day_month_and_year(),
-        }
-        .said()
-    );
-    Ok(())
+    Ok(build_of(&program)?)
 }
 
 #[cfg(feature = "online")]
