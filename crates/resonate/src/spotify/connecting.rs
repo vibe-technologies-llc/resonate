@@ -430,11 +430,6 @@ impl ConnectingSeam for Connecting {
         }
         providers::spotify_restarted(self.settings.clone())
     }
-
-    fn stop(&self) -> bool {
-        providers::spotify_let_go(self.settings.clone());
-        true
-    }
 }
 
 #[cfg(test)]
