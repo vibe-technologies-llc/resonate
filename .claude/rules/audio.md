@@ -1061,9 +1061,14 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   equaliser binding follows each zone's own device (`Equalisation` is bound per sink).
   **A zone and Spotify never sound together.** Soloist plays away from the engine, so the binary's
   `spotify::exclusive::Exclusive` holds both sides: `Connecting::play` (and a `Toggle` that would start
-  Spotify) first sends `Command::Pause` to every zone that is `Playing` or `Buffering`
-  (`zones_paused`; Soloist's own sink is not known when it follows the system default, so every zone
-  is paused). A zone whose output `holds_its_device` is also sent `Command::Release`, since a pause
+  Spotify) first sends `Command::Pause` to every zone that is `Playing` or `Buffering` to a local audio
+  device (`zones_paused`; Soloist's own sink is not known when it follows the system default, so
+  every such zone is paused). **Only zones sounding on this machine count, in both directions**: a
+  zone whose published output names a sink id below `RECEIVER_IDS_FROM`
+  (`SinkId::is_on_this_machine`: PipeWire, WASAPI, Core Audio) is paused by Spotify's play and
+  pauses Spotify, while a zone playing to a UPnP renderer or a Google Cast receiver is neither, so a
+  listener can hear Spotify at the desk and another room on the network at once
+  (`a_zone_on_a_network_renderer_is_neither_paused_by_spotify_nor_pauses_it`). A zone whose output `holds_its_device` is also sent `Command::Release`, since a pause
   only fades and quiets the stream: `Release` (a paused zone only) retires the output and keeps the
   place as `unbound`, as a lost graph does, so the output is published `None` and the stream is
   closed once its fade ends, and `Play` binds a new one where the zone was left. `zones_paused` waits

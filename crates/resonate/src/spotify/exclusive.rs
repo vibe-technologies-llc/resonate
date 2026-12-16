@@ -58,11 +58,15 @@ pub(super) struct Exclusive {
     paused: Mutex<Vec<(ZoneId, Instant)>>,
 }
 
-fn means_to_sound(zone: &Zone) -> bool {
+fn means_to_sound_here(zone: &Zone) -> bool {
+    let state = zone.player.state();
+
     matches!(
-        zone.player.state().playback,
+        state.playback,
         PlaybackState::Playing | PlaybackState::Buffering
-    )
+    ) && state
+        .output
+        .is_some_and(|output| output.sink.is_on_this_machine())
 }
 
 fn holds_its_device_now(zone: &Zone) -> bool {
@@ -90,7 +94,11 @@ impl Exclusive {
             return;
         };
 
-        let sounding: Vec<Zone> = zones.listed().into_iter().filter(means_to_sound).collect();
+        let sounding: Vec<Zone> = zones
+            .listed()
+            .into_iter()
+            .filter(means_to_sound_here)
+            .collect();
         let holding: Vec<&Zone> = sounding
             .iter()
             .filter(|zone| holds_its_device_now(zone))
@@ -129,7 +137,7 @@ impl Exclusive {
         let now: BTreeSet<ZoneId> = zones
             .listed()
             .iter()
-            .filter(|zone| means_to_sound(zone))
+            .filter(|zone| means_to_sound_here(zone))
             .map(|zone| zone.id)
             .collect();
 
@@ -185,8 +193,8 @@ mod tests {
     };
     use resonate_engine::{
         AudioSource, Backend, EngineConfig, NodeName, Opener, Opening, Opens, Player, QueueItem,
-        SinkChange, SinkFormats, SinkId, SinkInfo, SinkResult, SinkStream, StreamClock,
-        StreamCommand, StreamRequest, Surveyor, Words, ZoneName,
+        RENDERER_IDS_FROM, SinkChange, SinkFormats, SinkId, SinkInfo, SinkResult, SinkStream,
+        StreamClock, StreamCommand, StreamRequest, Surveyor, Words, ZoneName,
     };
 
     use super::*;
@@ -260,10 +268,10 @@ mod tests {
         file
     }
 
-    fn speakers() -> SinkInfo {
+    fn speakers(id: SinkId) -> SinkInfo {
         let rate = SampleRate::new(RATE).expect("a rate");
         SinkInfo {
-            id: SinkId::new(1),
+            id,
             name: NodeName::new("test.speakers"),
             aliases: Vec::new(),
             description: "Test speakers".to_owned(),
@@ -284,11 +292,12 @@ mod tests {
 
     struct Pulled {
         closes: Arc<AtomicUsize>,
+        sink: SinkId,
     }
 
     impl Surveyor for Pulled {
         fn enumerate_sinks(&self, _: Duration) -> SinkResult<Vec<SinkInfo>> {
-            Ok(vec![speakers()])
+            Ok(vec![speakers(self.sink)])
         }
     }
 
@@ -336,6 +345,7 @@ mod tests {
 
     struct Sink {
         closes: Arc<AtomicUsize>,
+        sink: SinkId,
         _announces: Sender<SinkChange>,
         changes: Receiver<SinkChange>,
     }
@@ -348,12 +358,14 @@ mod tests {
         fn surveyor(&self) -> Arc<dyn Surveyor> {
             Arc::new(Pulled {
                 closes: Arc::clone(&self.closes),
+                sink: self.sink,
             })
         }
 
         fn opener(&self) -> Arc<dyn Opener> {
             Arc::new(Pulled {
                 closes: Arc::clone(&self.closes),
+                sink: self.sink,
             })
         }
 
@@ -394,11 +406,12 @@ mod tests {
         }
     }
 
-    fn a_zone_over_a_pulled_sink() -> (Arc<Player>, Arc<AtomicUsize>) {
+    fn a_zone_over_a_pulled_sink(sink: SinkId) -> (Arc<Player>, Arc<AtomicUsize>) {
         let (announces, changes) = unbounded();
         let closes = Arc::new(AtomicUsize::new(0));
         let backend = Sink {
             closes: Arc::clone(&closes),
+            sink,
             _announces: announces,
             changes,
         };
@@ -422,8 +435,12 @@ mod tests {
     }
 
     fn rig_with_a_zone_playing() -> Rig {
+        rig_over(SinkId::new(1))
+    }
+
+    fn rig_over(sink: SinkId) -> Rig {
         let folder = Folder::new();
-        let (player, closes) = a_zone_over_a_pulled_sink();
+        let (player, closes) = a_zone_over_a_pulled_sink(sink);
         let zones = Zones::start(
             Arc::clone(&player),
             ZoneName::first_given_to(ZoneId::FIRST),
@@ -508,6 +525,42 @@ mod tests {
         thread::sleep(WATCHED_EVERY * 4);
 
         assert_eq!(soloist.pauses.load(Ordering::Acquire), 1);
+    }
+
+    #[test]
+    fn a_zone_on_a_network_renderer_is_neither_paused_by_spotify_nor_pauses_it() {
+        let Rig {
+            player,
+            zones,
+            soloist,
+            exclusive,
+            ..
+        } = rig_over(SinkId::new(RENDERER_IDS_FROM));
+
+        exclusive.watch();
+        thread::sleep(WATCHED_EVERY * 3);
+        soloist.sounding.store(true, Ordering::Release);
+        exclusive.zones_paused();
+        thread::sleep(WATCHED_EVERY * 3);
+
+        assert_eq!(player.state().playback, PlaybackState::Playing);
+
+        zones
+            .send(ZoneId::FIRST, Command::Pause)
+            .expect("the zone paused");
+        eventually("the zone paused", || {
+            player.state().playback == PlaybackState::Paused
+        });
+        zones
+            .send(ZoneId::FIRST, Command::Play)
+            .expect("the zone started again");
+        eventually("the zone to play on", || {
+            player.state().playback == PlaybackState::Playing
+        });
+        thread::sleep(WATCHED_EVERY * 4);
+
+        assert_eq!(soloist.pauses.load(Ordering::Acquire), 0);
+        assert!(exclusive.sounding_away());
     }
 
     #[test]

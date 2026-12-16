@@ -1489,7 +1489,8 @@ cannot open one): Play and Queue show only through `plays_away` and `Connecting`
   `user-modify-playback-state`, `NotGranted` where the account lacks it
   (`a_write_without_the_scope_is_refused_before_anything_is_asked`).
 - **A zone and Spotify never sound together** (`audio.md`: `spotify::exclusive::Exclusive`).
-  Starting Spotify pauses every zone that is playing, and releases (`Command::Release`) one whose
+  Starting Spotify pauses every zone that is playing to a local audio device (never a network
+  renderer or a Cast receiver, `SinkId::is_on_this_machine`), and releases (`Command::Release`) one whose
   output holds its device, so a WASAPI-exclusive zone lets go of it before Soloist plays; a zone that
   begins while Spotify sounds sends Soloist `Key::Pause`, found by a watcher thread polling the zones
   every `WATCHED_EVERY` (100 ms) rather than a hook in `Zones::send`, which MPRIS and sync control
