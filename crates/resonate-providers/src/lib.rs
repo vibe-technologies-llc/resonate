@@ -6,6 +6,7 @@ mod in_place;
 mod listing;
 mod pacing;
 mod provider;
+mod roles;
 mod sign_in;
 mod song_catalog;
 
@@ -36,5 +37,6 @@ pub use crate::{
         ANSWERED_ALONE_WITHIN, Answer, Asking, Away, Provider, Providers, TURNED_TO_APART,
         Unprovided, WAITED_ON_AFTER_AN_OFFER,
     },
+    roles::{Backends, Role, Roled, Roles},
     sign_in::{Authorizing, Client, RefreshToken, SignsIn},
 };

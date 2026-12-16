@@ -309,6 +309,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                 youtube_music_cookies: config.youtube_music_cookies.clone().unwrap_or_default(),
                 yt_dlp: config.yt_dlp.clone().unwrap_or_default(),
                 youtube_music_keep_order: config.is_on(Switch::YoutubeMusicKeepOrder),
+                backends: config.backends.clone(),
             },
             serving: served.serving(),
             sourcing: {

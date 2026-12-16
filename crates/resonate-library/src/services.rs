@@ -1,5 +1,7 @@
 use std::fmt;
 
+use resonate_providers::Roles;
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum ServiceAccount {
     Subsonic {
@@ -180,8 +182,27 @@ impl Reachable {
     }
 
     #[must_use]
+    pub const fn offers(&self) -> Roles {
+        match self {
+            Self::Jellyfin(_) => Roles {
+                stream: true,
+                download: false,
+            },
+            Self::YoutubeMusic(_) => Roles {
+                stream: false,
+                download: true,
+            },
+            Self::Subsonic(_)
+            | Self::Tidal(_)
+            | Self::Resonate(_)
+            | Self::HifiApi(_)
+            | Self::Monochrome(_) => Roles::BOTH,
+        }
+    }
+
+    #[must_use]
     pub const fn fetches_for_wants(&self) -> bool {
-        !matches!(self, Self::Jellyfin(_))
+        self.offers().download
     }
 
     const fn rank(&self) -> u8 {
@@ -352,6 +373,23 @@ mod tests {
 
     fn schemes(services: &[Reachable]) -> Vec<&'static str> {
         services.iter().map(Reachable::scheme).collect()
+    }
+
+    #[test]
+    fn each_service_offers_the_roles_it_plays_today() {
+        let login = || YoutubeMusicLogin {
+            cookies: String::new(),
+            program: None,
+        };
+
+        assert_eq!(
+            Reachable::YoutubeMusic(login()).offers(),
+            Roles {
+                stream: false,
+                download: true
+            }
+        );
+        assert_eq!(Reachable::Monochrome(Hosting::Hosted).offers(), Roles::BOTH);
     }
 
     fn hifi(server: &str, key: &str) -> ServiceAccount {

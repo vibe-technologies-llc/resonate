@@ -23,6 +23,7 @@ use resonate_library::{
     Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions, MusicFilters,
 };
 use resonate_listen::Listening;
+use resonate_providers::Backends;
 use resonate_upnp::{Located, ServerName, Udn, Vouched};
 use resonate_words::{Language, LanguageChoice, RegionChoice};
 
@@ -50,6 +51,8 @@ pub use setups::SetupSaid;
 pub use writing::Editing;
 #[cfg(any(feature = "online", feature = "ui"))]
 pub use writing::edit;
+#[cfg(test)]
+pub use writing::store_roles;
 pub use writing::{clear, clear_in_table, learnt_written, store, store_in_table, written};
 
 #[cfg(test)]
@@ -114,6 +117,7 @@ pub struct Config {
     pub output_setups: BTreeMap<NodeName, resonate_core::Setups<SetupSaid>>,
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
+    pub backends: Backends,
     pub renderers_at: BTreeSet<Located>,
     pub cast_at: BTreeSet<Given>,
     pub offer_name: Option<ServerName>,
@@ -266,6 +270,7 @@ impl fmt::Debug for Config {
             output_setups,
             flac_above_96k_for,
             formats_learnt_for,
+            backends,
             renderers_at,
             cast_at,
             offer_name,
@@ -400,6 +405,7 @@ impl fmt::Debug for Config {
             .field("output_setups", output_setups)
             .field("flac_above_96k_for", flac_above_96k_for)
             .field("formats_learnt_for", formats_learnt_for)
+            .field("backends", backends)
             .field("renderers_at", renderers_at)
             .field("cast_at", cast_at)
             .field("offer_name", offer_name)
@@ -645,6 +651,11 @@ impl Config {
 
     pub const fn formats_learnt_for(&self) -> &Learnt {
         &self.formats_learnt_for
+    }
+
+    #[cfg(test)]
+    pub fn roles_of(&self, reachable: &resonate_library::Reachable) -> resonate_providers::Roles {
+        self.backends.of(reachable.scheme(), reachable.offers())
     }
 
     pub const fn renderers_at(&self) -> &BTreeSet<Located> {

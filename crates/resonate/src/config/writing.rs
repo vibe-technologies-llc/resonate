@@ -9,6 +9,8 @@ use std::{
 use resonate_core::file_facts;
 use resonate_engine::{Plays, Trial};
 use resonate_eq::Binding;
+#[cfg(test)]
+use resonate_providers::Roles;
 use toml_edit::{DocumentMut, Item, Table};
 
 #[cfg(unix)]
@@ -178,6 +180,13 @@ pub fn store_in_table(
     value: impl Into<toml_edit::Value>,
 ) -> Result<()> {
     edit(path, |editing| editing.store_in_table(key, entry, value))
+}
+
+#[cfg(test)]
+pub fn store_roles(path: &Path, scheme: &str, roles: Roles) -> Result<()> {
+    let words: toml_edit::Array = roles.words().into_iter().collect();
+
+    store_in_table(path, ConfigKey::Backends, scheme, words)
 }
 
 pub fn clear_in_table(path: &Path, key: ConfigKey, entry: &str) -> Result<()> {
