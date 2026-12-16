@@ -78,7 +78,7 @@ impl SpotifyUri {
         })
     }
 
-    fn seam_id(&self) -> Id {
+    pub(crate) fn seam_id(&self) -> Id {
         let prefix = match self.kind {
             Kind::Episode => EPISODE_PREFIX,
             Kind::Show => SHOW_PREFIX,

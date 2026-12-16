@@ -17,8 +17,11 @@ use ureq::{
     },
 };
 
+use crate::web::read::is_a_cover_name;
+
 const SPOTIFY: &str = "spotify";
 const API: &str = "https://api.spotify.com/v1/";
+const IMAGES: &str = "https://i.scdn.co/image/";
 const ASKED_APART: Duration = Duration::from_millis(100);
 const WAITED_AT_MOST: Duration = Duration::from_secs(30);
 const RETRIES_AT_MOST: u32 = 3;
@@ -37,6 +40,7 @@ static PACING: LazyLock<Pacing> = LazyLock::new(|| Pacing::new(ASKED_APART));
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Endpoints {
     pub api: String,
+    pub images: String,
 }
 
 impl Endpoints {
@@ -44,6 +48,7 @@ impl Endpoints {
     pub fn spotify() -> Self {
         Self {
             api: API.to_owned(),
+            images: IMAGES.to_owned(),
         }
     }
 }
@@ -122,6 +127,42 @@ impl WebAsker {
             tracing::debug!(%error, ?op, "Spotify's answer was not the document expected");
             self.unreadable(op)
         })
+    }
+
+    pub fn picture(&self, cover: &str) -> Result<Vec<u8>> {
+        let op = ProviderOp::Cover;
+
+        if !is_a_cover_name(cover) {
+            return Err(Error::Unreadable {
+                provider: self.source.clone(),
+                op,
+            });
+        }
+
+        let url = format!("{}{cover}", self.endpoints.images);
+
+        PACING.paced();
+
+        let response = self
+            .agent
+            .get(&url)
+            .call()
+            .map_err(|error| unreached(self.source.clone(), op, error))?;
+        let status = response.status().as_u16();
+
+        if !(200..=299).contains(&status) {
+            return Err(Error::Refused {
+                provider: self.source.clone(),
+                op,
+                status,
+            });
+        }
+        response
+            .into_body()
+            .with_config()
+            .limit(LARGEST_ANSWER)
+            .read_to_vec()
+            .map_err(|error| unreached(self.source.clone(), op, error))
     }
 
     pub fn requiring(&self, scope: &'static str, op: ProviderOp) -> Result<()> {

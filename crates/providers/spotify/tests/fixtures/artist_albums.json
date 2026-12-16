@@ -1,0 +1,5 @@
+{"items": [
+  {"id": "1DFixLWuPkv3KT3TnV35m3", "name": "Low Tide", "album_type": "album", "artists": [{"name": "Ada Lind"}], "release_date": "2021-05-07", "total_tracks": 11, "images": []},
+  {"id": "2UFixLWuPkv3KT3TnV35m4", "name": "Slow Water", "album_type": "single", "artists": [{"name": "Ada Lind"}], "release_date": "2022", "total_tracks": 1, "images": []},
+  {"id": "3VFixLWuPkv3KT3TnV35m5", "name": "Collected", "album_type": "compilation", "artists": [{"name": "Ada Lind"}], "release_date": "2023-01-01", "total_tracks": 20, "images": []}
+], "next": null}
