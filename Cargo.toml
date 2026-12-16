@@ -239,6 +239,8 @@ rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
 ring = { version = "0.17.14", default-features = false }
 rustls-pki-types = { version = "1.16.0", default-features = false }
 flate2 = { version = "1.2.0", default-features = false, features = ["rust_backend"] }
+tar = { version = "0.4.47", default-features = false }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 hdf5-reader = { version = "0.13.1", default-features = false }
 hdf5-writer = { version = "0.13.1", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }

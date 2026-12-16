@@ -19,7 +19,7 @@ resonate-fetch = { workspace = true, optional = true }
 resonate-library.workspace = true
 rusqlite.workspace = true
 sha2 = { workspace = true, optional = true }
-tar = { version = "0.4.47", default-features = false }
+tar.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 ureq = { workspace = true, optional = true }
