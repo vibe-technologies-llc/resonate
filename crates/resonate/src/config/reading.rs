@@ -21,6 +21,7 @@ use resonate_engine::{
 use resonate_eq::{Binding, ProfileName};
 use resonate_library::{Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions};
 use resonate_listen::Listening;
+use resonate_providers::{Backends, Roles};
 use resonate_upnp::{Located, ServerName};
 use resonate_words::{Language, LanguageChoice, RegionChoice};
 use toml_edit::{DocumentMut, Item};
@@ -416,6 +417,7 @@ impl Config {
             }
             Valued::YtDlp => config.yt_dlp = given(at.string(value)?),
             Valued::FlacAbove96kFor => config.flac_above_96k_for = node_names(at, value)?,
+            Valued::Backends => config.backends = backends(at, value)?,
             Valued::FormatsLearntFor => config.formats_learnt_for = learnt(at, value)?,
             Valued::RenderersAt => config.renderers_at = renderer_addresses(at, value)?,
             Valued::CastAt => config.cast_at = cast_addresses(at, value)?,
@@ -732,6 +734,25 @@ fn measurers(at: At<'_>, value: &Item) -> Result<BTreeMap<NodeName, String>> {
         by_sink.insert(NodeName::new(named), measurer);
     }
     Ok(by_sink)
+}
+
+fn backends(at: At<'_>, value: &Item) -> Result<Backends> {
+    let mut backends = Backends::default();
+
+    for (scheme, chosen) in at.table(value)?.iter() {
+        let words = chosen
+            .as_array()
+            .ok_or_else(|| at.mistyped(ValueKind::Array))?
+            .iter()
+            .map(|word| word.as_str().ok_or_else(|| at.mistyped(ValueKind::Text)))
+            .collect::<Result<Vec<_>>>()?;
+
+        backends.choose(
+            scheme.trim(),
+            Roles::read(&words).ok_or_else(|| at.rejected())?,
+        );
+    }
+    Ok(backends)
 }
 
 fn given(text: &str) -> Option<String> {

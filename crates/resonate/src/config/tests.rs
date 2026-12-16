@@ -47,6 +47,7 @@ use crate::{
 
 mod accounts;
 mod appearance;
+mod backends;
 mod equaliser;
 mod man_page;
 mod places;

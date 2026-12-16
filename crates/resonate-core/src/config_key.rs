@@ -199,6 +199,7 @@ keys! {
     Monochrome = "monochrome";
     HostedServices = "hosted-services", on;
     YoutubeMusic = "youtube-music", off;
+    Backends = "backends";
     YoutubeMusicCookies = "youtube-music-cookies";
     YtDlp = "yt-dlp";
     YoutubeMusicKeepOrder = "youtube-music-keep-order", on;

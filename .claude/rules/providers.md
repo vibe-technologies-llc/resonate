@@ -327,7 +327,17 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    account's key the `resonate` service *beside* whatever its server names (a hosted one only while
    `HostedServices::Allowed`), then the fixed rank (Subsonic, Jellyfin, TIDAL, `resonate`, hifi-api,
    Monochrome, YouTube Music), the first account of a scheme kept;
-   `Reachable::fetches_for_wants` is false for Jellyfin alone
+   `Reachable::fetches_for_wants` is false for Jellyfin alone, **and a service offers two roles**
+   (`Reachable::offers` answers `Roles`): *stream* (`PlaysInPlace` plays its songs) and *download*
+   (its `Provider` fetches a want or a keep). Browsing belongs to the service whichever is on.
+   `Backends` (the settings file's `[backends]`, `binary.md`) turns a role off per scheme and
+   `Accounts::roles_of` is `offers` ANDed with it: `registry` registers a `Provider` and a song
+   catalog only where download is on, `in_place` lists a service where either is on, wrapped in
+   `Roled`, which answers `plays_songs` and `keeps_songs` by the roles and opens a song whose
+   stream role is off as `Error::NotOffered` under `ProviderOp::Stream`, so a queue row of it is
+   skipped as an unplayable one is. A role off outranks every other reason to use it
+   (`a_service_with_download_turned_off_is_asked_for_no_want`,
+   `a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played`)
    (`a_key_is_the_resonate_server_beside_whatever_hifi_api_the_account_names`,
    `services_are_planned_in_one_order_whatever_order_the_accounts_were_given_in`). The binary's
    `Accounts` is that plan: `Accounts::of` off `Config` for a headless run (`providers::registered`),

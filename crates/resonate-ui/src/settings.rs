@@ -456,6 +456,7 @@ pub struct Online {
     pub youtube_music_cookies: String,
     pub yt_dlp: String,
     pub youtube_music_keep_order: bool,
+    pub backends: resonate_providers::Backends,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -560,6 +561,7 @@ impl fmt::Debug for Online {
             youtube_music_cookies,
             yt_dlp,
             youtube_music_keep_order,
+            backends,
         } = self;
 
         f.debug_struct(stringify!(Online))
@@ -604,6 +606,7 @@ impl fmt::Debug for Online {
             .field("youtube_music_cookies", &withheld(youtube_music_cookies))
             .field("yt_dlp", yt_dlp)
             .field("youtube_music_keep_order", youtube_music_keep_order)
+            .field("backends", backends)
             .finish()
     }
 }

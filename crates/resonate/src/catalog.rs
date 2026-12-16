@@ -24,6 +24,7 @@ mod tests {
         "error.rs",
         "config/tests/accounts.rs",
         "config/tests/appearance.rs",
+        "config/tests/backends.rs",
         "config/tests/equaliser.rs",
         "config/tests/man_page.rs",
         "config/tests/reading.rs",

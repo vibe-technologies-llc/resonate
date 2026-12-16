@@ -145,12 +145,12 @@ impl Served {
         location: &MediaLocation,
         cancelled: &(dyn Fn() -> bool + Sync),
     ) -> Option<Vec<MediaLocation>> {
-        if !is_played_in_place(location.source()) {
+        let service = serving(&self.slot.read(), location.source())?;
+
+        if !service.plays_songs() {
             tracing::warn!(%location, "this service's songs are not played from here");
             return Some(Vec::new());
         }
-
-        let service = serving(&self.slot.read(), location.source())?;
         let named = service.named_by(location)?;
 
         if let Named::Song(_) = named {
@@ -1581,6 +1581,35 @@ mod tests {
 
         assert_eq!(songs, Some(Vec::new()));
         assert!(!asked, "a mix was listed in argument expansion");
+    }
+
+    #[cfg(feature = "ui")]
+    #[test]
+    fn a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played() {
+        use resonate_providers::{Roled, Roles};
+        use resonate_ui::Serves as _;
+
+        let roled = |roles| {
+            ServedBy(Arc::new(Roled::new(
+                Arc::new(resonate_ytmusic::YtMusic::new(resonate_ytmusic::Tool::new(
+                    None,
+                    resonate_ytmusic::Cookies::None,
+                ))),
+                roles,
+            )))
+        };
+        let stream_off = roled(Roles {
+            stream: false,
+            download: true,
+        });
+        let download_off = roled(Roles {
+            stream: true,
+            download: false,
+        });
+
+        assert!(!stream_off.plays_songs());
+        assert!(stream_off.keeps_songs());
+        assert!(!download_off.keeps_songs());
     }
 
     #[test]
