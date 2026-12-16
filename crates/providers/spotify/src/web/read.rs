@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use resonate_core::CivilDate;
 use resonate_providers::{Album, Artist, Id, Mix, Rating, Song};
 use serde::Deserialize;
 use serde_json::Value;
@@ -12,6 +13,9 @@ const ARTIST_SEPARATOR: &str = ", ";
 const YEAR_DIGITS: usize = 4;
 const TRACK: &str = "track";
 const EPISODE: &str = "episode";
+const DAY_PRECISION: &str = "day";
+const MONTH_PRECISION: &str = "month";
+const FIRST_OF_THE_MONTH: i64 = 1;
 
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct Image {
@@ -79,6 +83,8 @@ pub(crate) struct AlbumRead {
     pub images: Vec<Image>,
     #[serde(default)]
     release_date: Option<String>,
+    #[serde(default)]
+    release_date_precision: Option<String>,
     #[serde(default)]
     total_tracks: Option<u32>,
 }
@@ -210,6 +216,27 @@ impl ArtistRead {
 }
 
 impl AlbumRead {
+    pub(crate) fn released(&self) -> &str {
+        self.release_date.as_deref().unwrap_or_default()
+    }
+
+    pub(crate) fn release_day(&self) -> Option<i64> {
+        let date = self.release_date.as_deref()?;
+        let mut parts = date.split('-');
+
+        let year = parts.next()?.parse().ok()?;
+        let month = match self.release_date_precision.as_deref()? {
+            DAY_PRECISION | MONTH_PRECISION => parts.next()?.parse().ok()?,
+            _ => return None,
+        };
+        let day = match self.release_date_precision.as_deref()? {
+            DAY_PRECISION => parts.next()?.parse().ok()?,
+            _ => FIRST_OF_THE_MONTH,
+        };
+
+        CivilDate { year, month, day }.day_since_the_epoch()
+    }
+
     pub(crate) fn album(&self) -> Option<Album> {
         Some(Album {
             id: id_of(Kind::Album, self.id.as_deref())?,

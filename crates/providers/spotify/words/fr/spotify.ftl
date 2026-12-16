@@ -1,0 +1,12 @@
+top-songs-short = Vos titres préférés ce mois-ci
+top-songs-short-subtitle = Ce que vous avez le plus écouté ces quatre dernières semaines
+top-songs-medium = Vos titres préférés ces six derniers mois
+top-songs-medium-subtitle = Ce que vous avez le plus écouté ces six derniers mois
+top-songs-long = Vos titres préférés de tous les temps
+top-songs-long-subtitle = Ce que vous avez le plus écouté depuis vos débuts
+recently-played = Écoutés récemment
+recently-played-subtitle = Les derniers titres entendus, du plus récent au plus ancien
+new-from-followed = Nouveautés des artistes que vous suivez
+new-from-followed-subtitle = Les sorties des huit dernières semaines
+discover-albums = Albums de vos artistes préférés que vous n'avez pas enregistrés
+discover-albums-subtitle = Un album récent chacun, absent de votre bibliothèque
