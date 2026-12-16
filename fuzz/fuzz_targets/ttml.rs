@@ -25,6 +25,7 @@ fn document_of(data: &[u8]) -> String {
         (Some(element), Some(&[low, high])) => {
             nested(element, usize::from(u16::from_le_bytes([low, high])))
         }
+
         _ => String::from_utf8_lossy(data).into_owned(),
     }
 }

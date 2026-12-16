@@ -58,6 +58,7 @@ pub fn cost(subject: &dyn Subject, pair: Pair, layout: ChannelLayout) -> Result<
             stream.push(black_box(block), &mut output)?;
             black_box(&output);
         }
+
         fastest = fastest.min(started.elapsed());
     }
 

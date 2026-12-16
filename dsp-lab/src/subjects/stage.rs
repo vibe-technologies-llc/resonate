@@ -106,13 +106,16 @@ impl Running for Driven {
     fn push(&mut self, input: &[f64], output: &mut Vec<f64>) -> Result<()> {
         for block in input.chunks(self.most_in * self.channels_in) {
             let mut rest = block;
+
             while !rest.is_empty() {
                 let count = self.processor.process(rest, &mut self.scratch);
 
                 output.extend_from_slice(&self.scratch[..count.frames_out * self.channels_out]);
+
                 if count.frames_in == 0 && count.frames_out == 0 {
                     break;
                 }
+
                 rest = &rest[count.frames_in * self.channels_in..];
             }
         }

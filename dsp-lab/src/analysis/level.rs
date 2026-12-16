@@ -57,6 +57,7 @@ pub fn null_db(heard: &[f64], wanted: &[f64]) -> f64 {
     if ideal == 0.0 {
         return f64::NAN;
     }
+
     if error + missing == 0.0 {
         return f64::NEG_INFINITY;
     }

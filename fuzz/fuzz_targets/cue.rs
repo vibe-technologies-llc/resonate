@@ -65,6 +65,7 @@ fn edited_as_a_sheet(bytes: &[u8], tracks: u32) {
                 value: VALUES[at % VALUES.len()].map(str::to_owned),
             })
             .collect();
+
         if let Ok(written) = text.edited(&location, &edits) {
             let _ = SheetText::read(&written);
             let _ = read_cue(&written);

@@ -86,6 +86,7 @@ impl Metric {
         if now == then || (now.is_nan() && then.is_nan()) {
             return false;
         }
+
         if now.is_nan() || then.is_nan() {
             return true;
         }

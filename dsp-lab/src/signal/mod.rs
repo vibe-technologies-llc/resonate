@@ -157,15 +157,19 @@ pub fn walled(samples: &[f64], rate: f64, wall_hz: f64) -> Vec<f64> {
     if forward.process(&mut input, &mut bins).is_err() {
         return samples.to_vec();
     }
+
     for bin in bins.iter_mut().skip(first_cut) {
         *bin = realfft::num_complex::Complex::new(0.0, 0.0);
     }
+
     if let Some(last) = bins.last_mut() {
         last.im = 0.0;
     }
+
     if let Some(first) = bins.first_mut() {
         first.im = 0.0;
     }
+
     if inverse.process(&mut bins, &mut output).is_err() {
         return samples.to_vec();
     }

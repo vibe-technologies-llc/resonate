@@ -78,6 +78,7 @@ pub fn by_pair(
         let _ = writeln!(text, "### {title}, {pair}\n");
 
         text.push_str(&header(&columns));
+
         for case in rows {
             let mut cells = vec![named(&case.subject, case.is_ours())];
 
@@ -88,6 +89,7 @@ pub fn by_pair(
             );
             text.push_str(&row(&cells));
         }
+
         text.push('\n');
     }
     text
@@ -132,9 +134,11 @@ pub fn costs(
         columns.push(format!("First, {pair}"));
         columns.push(format!("Again, {pair}"));
     }
+
     text.push_str(&header(
         &columns.iter().map(String::as_str).collect::<Vec<_>>(),
     ));
+
     for subject in subjects {
         let name = subject.name();
         let mut cells = vec![named(&name, subject.is_ours())];
@@ -145,11 +149,14 @@ pub fn costs(
                     cells.push(duration(cost.first_build));
                     cells.push(duration(cost.rebuilt));
                 }
+
                 None => cells.extend([DASH.to_owned(), DASH.to_owned()]),
             }
         }
+
         text.push_str(&row(&cells));
     }
+
     text.push('\n');
     text
 }

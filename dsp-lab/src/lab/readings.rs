@@ -151,6 +151,7 @@ pub fn weighed<'a>(measured: &'a [Measured], kept: &'a [Kept]) -> Weighed<'a> {
         };
 
         weighed.compared += 1;
+
         if reading.metric.is_worse(reading.value, then.value) {
             weighed.regressions.push(Regression {
                 case,

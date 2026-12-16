@@ -75,6 +75,7 @@ impl fmt::Display for Resonate {
                 params.window.get(1).copied().unwrap_or_default(),
                 params.window.len()
             ),
+
             Self::Level { quality, phase } => {
                 let quality = level(quality);
                 let phase = match phase {

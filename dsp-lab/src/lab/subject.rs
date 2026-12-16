@@ -118,9 +118,11 @@ pub fn ran_again_after_a_reset(
 
     running.push(input, &mut first)?;
     running.finish(&mut first)?;
+
     if !running.starts_over() {
         return Ok(None);
     }
+
     running.push(input, &mut again)?;
     running.finish(&mut again)?;
     Ok(Some((first, again)))

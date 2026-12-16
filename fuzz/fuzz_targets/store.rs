@@ -25,9 +25,11 @@ fn read_back(path: &Path, bytes: &[u8]) {
 
             stage::holds_under_full_scale(&kept.profile);
         }
+
         Err(Error::PeakTooHigh { peak_db, .. }) => {
             assert!(peak_db > f64::from(BOOST_AT_MOST_DB));
         }
+
         Err(_) => {}
     }
 }

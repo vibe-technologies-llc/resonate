@@ -52,6 +52,7 @@ impl fmt::Display for Rubato {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Fft => f.write_str("rubato FFT"),
+
             Self::Sinc {
                 taps,
                 interpolation,
@@ -62,6 +63,7 @@ impl fmt::Display for Rubato {
                 };
                 write!(f, "rubato sinc {taps}, {interpolation}")
             }
+
             Self::Polynomial => f.write_str("rubato polynomial, cubic"),
         }
     }
@@ -84,6 +86,7 @@ impl Rubato {
                 channels,
                 FixedSync::Input,
             )?),
+
             Self::Sinc {
                 taps,
                 interpolation,
@@ -106,6 +109,7 @@ impl Rubato {
                     FixedAsync::Input,
                 )?)
             }
+
             Self::Polynomial => Box::new(Async::<f64>::new_poly(
                 ratio,
                 RATIO_HELD,
@@ -204,9 +208,11 @@ impl Streamed {
         let mut kept = frames - trimmed;
 
         self.to_trim -= trimmed;
+
         if let Some(wanted) = wanted {
             kept = kept.min(wanted.saturating_sub(self.emitted));
         }
+
         output.extend_from_slice(
             &self.scratch[trimmed * self.channels..(trimmed + kept) * self.channels],
         );
@@ -246,12 +252,14 @@ impl Running for Streamed {
             let (_, made) = self.chunk(Some(0))?;
 
             empty_in_a_row = if made == 0 { empty_in_a_row + 1 } else { 0 };
+
             if empty_in_a_row > EMPTY_PUMPS_AT_MOST {
                 return Err(Error::RubatoStalled {
                     subject: self.subject.clone(),
                     pair: self.pair,
                 });
             }
+
             self.emit(made, Some(wanted), output);
         }
         Ok(())

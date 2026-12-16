@@ -265,6 +265,7 @@ fn laid(generated: &Generated, channels: usize, rate: f64, silent_after: usize) 
                 *sample = 2.0 * noise.unit() - 1.0;
             }
         }
+
         Generated::Sounding(samples) => {
             for (frame, &sample) in whole.chunks_exact_mut(channels).zip(samples) {
                 frame.fill(sample);
@@ -392,6 +393,7 @@ impl Suite for Stressing {
             non_finite_count += non_finite(&heard.output);
             loudest = loudest.max(peak(&heard.output));
             tail_db = tail_db.max(tail(&heard, output_hz));
+
             if matches!(generated, Generated::Noise) {
                 let frames_in = input.len() / channels;
 

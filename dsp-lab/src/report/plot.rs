@@ -157,6 +157,7 @@ pub fn chart(title: &str, frame: &Frame, markers: &[(f64, &str)], series: &[Seri
                 khz += khz_step;
             }
         }
+
         Across::Octaves => {
             for hz in OCTAVE_MARKS_HZ
                 .into_iter()

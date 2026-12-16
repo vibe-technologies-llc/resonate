@@ -117,6 +117,7 @@ pub fn sweep(pair: Pair) -> Vec<f64> {
             PAST_NYQUIST_NEAR_POINTS,
             false,
         ));
+
         if near < top {
             hz.extend(spaced(near, top, PAST_NYQUIST_FAR_POINTS, false));
         }
@@ -241,6 +242,7 @@ pub fn latency(subject: &dyn Subject, pair: Pair) -> Result<f64> {
         stream.push(slice::from_ref(sample), &mut produced)?;
         fed_when.resize(produced.len(), index + 1);
     }
+
     stream.finish(&mut produced)?;
     fed_when.resize(produced.len(), frames);
 

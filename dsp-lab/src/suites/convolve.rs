@@ -65,6 +65,7 @@ pub fn decaying(seconds: f64, seed: u64, level: f64, delay_frames: usize) -> Vec
         let time = index as f64 / f64::from(MEASURED_AT.hz());
         level * (2.0 * noise.unit() - 1.0) * (-time / DECAY_SECONDS).exp()
     }));
+
     if let Some(first) = taps.get_mut(delay_frames) {
         *first = level;
     }
@@ -114,6 +115,7 @@ fn convolved(input: &[f64], taps: &[f64]) -> Vec<f64> {
         if sample == 0.0 {
             continue;
         }
+
         for (slot, tap) in output[at..].iter_mut().zip(taps) {
             *slot += sample * tap;
         }

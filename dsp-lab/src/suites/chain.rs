@@ -401,6 +401,7 @@ impl Suite for Chains {
         let mut text = String::from("### What each chain is\n\n");
 
         text.push_str(&header(&["Chain", "From", "To", "Mode", "Stages"]));
+
         for played in scenarios.iter().filter(|played| {
             subjects
                 .iter()
@@ -435,6 +436,7 @@ impl Suite for Chains {
         let _ = writeln!(text, "\n### What each chain does\n");
 
         text.push_str(&header(&columns));
+
         for played in &scenarios {
             let Some(case) = find(measured, &played.name(), played.pair()) else {
                 continue;
@@ -448,6 +450,7 @@ impl Suite for Chains {
             );
             text.push_str(&row(&cells));
         }
+
         text.push('\n');
         text
     }

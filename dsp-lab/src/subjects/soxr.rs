@@ -195,9 +195,11 @@ impl<F: Framed> Running for SoxrStream<F> {
 
             output.extend_from_slice(&self.scratch[..produced]);
             rest = &rest[done.input_frames * F::CHANNELS..];
+
             if rest.is_empty() && produced < self.scratch.len() {
                 return Ok(());
             }
+
             if done.input_frames == 0 && done.output_frames == 0 {
                 return Err(self.refused(SoxrOp::Stall));
             }
@@ -214,6 +216,7 @@ impl<F: Framed> Running for SoxrStream<F> {
             if drained == 0 {
                 return Ok(());
             }
+
             output.extend_from_slice(&self.scratch[..drained * F::CHANNELS]);
         }
     }

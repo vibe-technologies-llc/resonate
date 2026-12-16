@@ -88,6 +88,7 @@ pub fn measured_everywhere(
     for done in finished {
         all.extend(done?);
     }
+
     all.sort_by_key(|(index, measured)| {
         (pairs.iter().position(|pair| *pair == measured.pair), *index)
     });

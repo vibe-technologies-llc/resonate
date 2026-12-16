@@ -397,6 +397,7 @@ fn quality(subjects: &[Box<dyn Subject>], pair: Pair, measured: &[Measured]) -> 
         NULL_WIDE.title,
         NULL_NARROW.title,
     ]));
+
     for case in &rows {
         text.push_str(&row(&[
             named(&case.subject, case.is_ours()),
@@ -426,6 +427,7 @@ fn quality(subjects: &[Box<dyn Subject>], pair: Pair, measured: &[Measured]) -> 
         PRE_ECHO.title,
         LATENCY.title,
     ]));
+
     for case in &rows {
         text.push_str(&row(&[
             named(&case.subject, case.is_ours()),
@@ -438,6 +440,7 @@ fn quality(subjects: &[Box<dyn Subject>], pair: Pair, measured: &[Measured]) -> 
             milliseconds(case.value(&LATENCY)),
         ]));
     }
+
     text.push('\n');
     text
 }

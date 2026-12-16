@@ -41,8 +41,10 @@ impl Window<'_> {
             self.basis(hz, offset, &mut row);
 
             let flat = row.as_flattened();
+
             for (across, &left) in flat.iter().enumerate() {
                 projected[across] += left * sample;
+
                 for (down, &right) in flat.iter().enumerate() {
                     normal[across * width + down] += left * right;
                 }
@@ -96,16 +98,19 @@ fn solved(normal: &mut [f64], projected: &mut [f64], width: usize) -> Vec<f64> {
             for column in 0..width {
                 normal.swap(pivot * width + column, largest * width + column);
             }
+
             projected.swap(pivot, largest);
         }
 
         let lead = normal[pivot * width + pivot];
+
         for below in pivot + 1..width {
             let factor = normal[below * width + pivot] / lead;
 
             for column in pivot..width {
                 normal[below * width + column] -= factor * normal[pivot * width + column];
             }
+
             projected[below] -= factor * projected[pivot];
         }
     }

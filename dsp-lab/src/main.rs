@@ -60,6 +60,7 @@ fn listed() -> Result<()> {
         let pairs: Vec<String> = suite.pairs().iter().map(ToString::to_string).collect();
 
         println!("  at {}", pairs.join(", "));
+
         for subject in suite.subjects()? {
             println!("  {}", subject.name());
         }
@@ -78,15 +79,18 @@ fn measured(measuring: &Measuring) -> Result<()> {
             source,
         })?;
     }
+
     for suite in chosen(suites)? {
         let subjects = subjects_of(suite, only.as_deref())?;
         let measured = measured_everywhere(suite, &subjects)?;
 
         println!("## {}\n", suite.title());
         print!("{}", suite.report(&subjects, &measured));
+
         if let Some(directory) = &measuring.plots {
             suite.plotted(directory, &measured)?;
         }
+
         ran.push(suite.name());
         everything.extend(measured);
     }
@@ -96,9 +100,11 @@ fn measured(measuring: &Measuring) -> Result<()> {
     if let Some(path) = &measuring.tsv {
         written(path, &lines)?;
     }
+
     if let Some(path) = &measuring.record {
         written(path, &lines)?;
     }
+
     if let Some(path) = &measuring.against {
         held_to(path, &everything, &ran, only.as_deref())?;
     }
@@ -123,6 +129,7 @@ fn held_to(path: &Path, measured: &[Measured], ran: &[&str], only: Option<&str>)
             gone.suite, gone.subject, gone.pair, gone.key
         );
     }
+
     for regression in &weighed.regressions {
         eprintln!(
             "worse: {} {} at {}: {} was {} and is {}",
@@ -134,22 +141,26 @@ fn held_to(path: &Path, measured: &[Measured], ran: &[&str], only: Option<&str>)
             regression.now
         );
     }
+
     eprintln!(
         "{} readings held to {}, {} worse",
         weighed.compared,
         path.display(),
         weighed.regressions.len()
     );
+
     if !weighed.regressions.is_empty() {
         return Err(Error::Regressed {
             count: weighed.regressions.len(),
         });
     }
+
     if !weighed.gone.is_empty() {
         return Err(Error::Unmeasured {
             count: weighed.gone.len(),
         });
     }
+
     if weighed.compared == 0 {
         return Err(Error::NothingHeld {
             file: path.to_owned(),
@@ -187,6 +198,7 @@ fn run() -> Result<()> {
         Command::List => listed(),
         Command::Measure(measuring) => measured(&measuring),
         Command::Time(timing) => timed_suites(&timing.chosen),
+
         Command::Candidates(candidates) => {
             weighed_candidates(&candidates.file, !candidates.no_timing)
         }
@@ -196,6 +208,7 @@ fn run() -> Result<()> {
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             eprintln!("{error}");
 

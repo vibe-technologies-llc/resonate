@@ -88,36 +88,45 @@ impl Played {
                 None => format!("remix {from:?} to {to:?}"),
             });
         }
+
         if let Some(restoring) = plan.restoration {
             stages.push(format!("restore {}", restoring.restoration.as_str()));
         }
+
         if plan.resample.is_some() {
             stages.push(format!(
                 "resample {:?} {:?}",
                 self.config.quality, self.config.filter_phase
             ));
         }
+
         if plan.convolution.is_some() {
             stages.push("convolve".to_owned());
         }
+
         if let Some(crossfeed) = plan.crossfeed {
             stages.push(format!("crossfeed {}", crossfeed.as_str()));
         }
+
         if plan.equalisation.is_some() {
             stages.push("equalise".to_owned());
         }
+
         if let Some(gain) = plan.gain {
             stages.push(format!("gain ×{:.3}", gain.amplitude()));
         }
+
         if plan.true_peak {
             stages.push("guard".to_owned());
         }
+
         if let Some(depth) = plan.dither_to {
             stages.push(format!(
                 "dither {:?} {:?} to {depth}",
                 self.config.dither, plan.shaping
             ));
         }
+
         if stages.is_empty() {
             stages.push("none".to_owned());
         }
@@ -209,13 +218,16 @@ impl Running for Playing {
 
         for block in decoded.chunks(self.block * self.channels_in) {
             let mut rest = block;
+
             while !rest.is_empty() {
                 let count = self.chain.process(rest, &mut self.room);
 
                 self.heard(count.frames_out, output);
+
                 if count.frames_in == 0 && count.frames_out == 0 {
                     break;
                 }
+
                 rest = &rest[count.frames_in * self.channels_in..];
             }
         }
