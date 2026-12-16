@@ -1,6 +1,6 @@
 use std::{cell::Cell, future, rc::Rc, sync::Arc, time::SystemTime};
 
-use gpui::{App, Context, ScrollHandle, Window, prelude::*, px};
+use gpui::{App, Context, Entity, ScrollHandle, Window, prelude::*, px};
 use resonate_core::ZoneId;
 use resonate_engine::{Command, Watched};
 use resonate_library::is_a_followed_link;
@@ -159,33 +159,8 @@ impl RootView {
         .detach();
         cx.observe_global::<Toaster>(|_, cx| cx.notify()).detach();
         player.read(cx).listen_in(true);
-        cx.observe_in(&library, window, |this, library, window, cx| {
-            this.forget_what_has_gone(&library, cx);
-            this.let_go_of_a_reach_the_rows_left(cx);
-
-            let (relocated, arrived, streamed) = library.update(cx, |model, _| {
-                (
-                    model.take_relocations(),
-                    model.take_arrival(),
-                    model.take_streamed(),
-                )
-            });
-
-            if !relocated.is_empty() {
-                this.send(Command::Relocate(relocated), cx);
-            }
-
-            this.follow_what_arrives(streamed, cx);
-
-            if let Some(Arrival { track, zone }) = arrived {
-                this.play_what_was_downloaded(track, zone, cx);
-            }
-
-            this.read_the_shares(cx);
-            this.take_the_results_waited_for(window, cx);
-            cx.notify();
-        })
-        .detach();
+        cx.observe_in(&library, window, Self::library_moved)
+            .detach();
         cx.observe(&lyrics, |_, _, cx| cx.notify()).detach();
 
         attend(&attention, window.is_window_active());
@@ -461,6 +436,38 @@ impl RootView {
             library.panes_shown(opened == Pane::Statistics, opened == Pane::Albums, cx);
         });
         view
+    }
+
+    fn library_moved(
+        &mut self,
+        library: Entity<LibraryModel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.forget_what_has_gone(&library, cx);
+        self.let_go_of_a_reach_the_rows_left(cx);
+
+        let (relocated, arrived, streamed) = library.update(cx, |model, _| {
+            (
+                model.take_relocations(),
+                model.take_arrival(),
+                model.take_streamed(),
+            )
+        });
+
+        if !relocated.is_empty() {
+            self.send(Command::Relocate(relocated), cx);
+        }
+
+        self.follow_what_arrives(streamed, cx);
+
+        if let Some(Arrival { track, zone }) = arrived {
+            self.play_what_was_downloaded(track, zone, cx);
+        }
+
+        self.read_the_shares(cx);
+        self.take_the_results_waited_for(window, cx);
+        cx.notify();
     }
 
     pub(crate) const fn drawn_at(&self) -> SystemTime {

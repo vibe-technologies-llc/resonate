@@ -367,7 +367,7 @@ mod held {
     use std::{fs, path::PathBuf};
 
     const ROOT_FIELDS_AT_MOST: usize = 77;
-    const ROOT_MADE_IN_LINES_AT_MOST: usize = 400;
+    const ROOT_MADE_IN_LINES_AT_MOST: usize = 380;
 
     fn views() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/views")
