@@ -1405,8 +1405,8 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   over the two powers) raised to `COHERENCE_STEEPNESS`. **As one coherent source** (a voice
   ruling its bin): it is taken whole from both channels where the two powers lie within
   `TAKEN_WHOLE_WITHIN_DB` (3 dB) of each other, fading to nothing at `KEPT_FROM_DB` (6 dB), so an
-  instrument panned further keeps its place (`share_taken_off_the_centre`), whatever the phase
-  between the channels. **As a centre beside parts in each channel alone, uncorrelated with it**:
+  instrument panned further keeps its place (`share_taken_off_the_centre`). **As a centre beside
+  parts in each channel alone, uncorrelated with it**:
   `Heard::shared_centre` is the least-squares estimate of `C` from both channels
   (`C·(P_R·L + P_L·R) / (C·(P_L + P_R) + P_L·P_R)`), the centre's power being the cross-spectrum's
   in-step part, turned towards its whole magnitude and phase as far as the bin is coherent, held
@@ -1420,12 +1420,35 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   (`a_high_voice_off_balance_or_late_in_one_channel_is_cancelled_as_well_as_a_low_one`,
   `a_centred_tone_off_balance_or_a_little_late_in_one_channel_is_cancelled`). Turning only as far
   as the bin is coherent keeps two unrelated channels from reading as a centre at a chance phase.
+  **Coherence alone also finds the sides.** Equal and opposite channels are perfectly coherent
+  and used to disappear. `Heard::centre_present` weighs the current hop over the same seven bins.
+  It fades the cut out as the sum of the channels vanishes or the quieter channel falls below
+  a fifth of their combined power. A quieter instrument entering on one side at the singer's
+  last pitch then keeps its place while the 0.1 s estimate still holds the voice
+  (`opposite_polarities_keep_the_side_of_the_mix`,
+  `a_quieter_instrument_on_one_side_follows_a_voice_on_the_same_note`). The phase a delay of
+  `CENTRE_DELAY_SECONDS` (0.25 ms) can account for grows with frequency up to half a turn.
+  The cut eases off past that angle and where phase and coherence together suggest diffuse sound
+  (`a_wide_low_note_is_not_taken_for_a_slightly_delayed_voice`).
+  **A drum hit can sit dead centre too.** `Band::attack` looks out to `ATTACK_REACH_HZ` (220 Hz)
+  either side. Each bin votes by its power now over the sum of that and its recent power, so
+  a single loud note gets one vote. The band's total magnitude must rise too, since the faint
+  bins between steady notes beat against one another. A broad rise keeps up to 95 % of a hit,
+  less at peaks standing above their neighbours so a sustained voice over it stays down
+  (`a_centred_drum_hit_survives_under_a_sustained_voice`). Cumulative sums built once a hop
+  give every bin its band with two reads and no further delay.
+  On 129 of the 144 seven-second MUSDB18 sample mixes, the output came closer to the backing
+  alone by squared sample error. Applying each mix's weights to its stems shows the cost. On
+  the 142 with vocals within 20 dB of the backing or louder, median drum error fell from
+  −7.6 to −9.2 dB relative to the drums, with the voice down 9.1 dB against 10.4 before.
+  A voice mixed into the sides can pass almost untouched. In the worst of the 144, the vocal
+  channels had a correlation of −0.92 and the voice fell by just 0.03 dB.
   Taking the side signal instead (`L − R` into the left, inverted into the right) cancels the centre as
   exactly but puts every instrument of one channel into the other inverted, so the mix sounds
   hollow and out of phase and a wide mix rises by up to 6 dB. Under `CROSSOVER_HZ` (150 Hz, a
   raised-cosine ramp in log frequency across 1.35 times either side of it) nothing is taken.
   A centred tone cancels exactly (about 159 dB in the lab), a centred bass passes untouched, a
-  hard-panned source passes bit for bit with the other channel left silent, a source 6 dB off the
+  hard-panned source keeps its level with the other channel left silent, a source 6 dB off the
   centre keeps its level within 0.5 dB, and a centred noise beside a hard-panned one is cancelled
   by about 14 dB with the panned one kept in place
   (`a_centred_voice_above_the_crossover_is_cancelled_by_more_than_forty_decibels`,

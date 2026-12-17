@@ -13,6 +13,15 @@ const SYNTHESIS_GAIN: f64 = 2.0 / HOPS_A_FRAME as f64;
 const HEARD_OVER_SECONDS: f64 = 0.1;
 const NEIGHBOURS_WEIGHED: [f64; 7] = [1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0];
 const NEIGHBOURS_REACH: usize = NEIGHBOURS_WEIGHED.len() / 2;
+const ATTACK_REACH_HZ: f64 = 220.0;
+const ATTACK_RISE: f64 = 0.52;
+const FULL_ATTACK_RISE: f64 = 0.70;
+const PEAK_OVER_BAND_POWER: f64 = 3.0;
+const ATTACK_MAGNITUDE_RATIO: f64 = 1.1;
+const QUIETER_CHANNEL_SHARE: f64 = 0.2;
+const MINIMUM_SUM_POWER_SHARE: f64 = 0.01;
+const KEEP_OF_AN_ATTACK: f64 = 0.95;
+const CENTRE_DELAY_SECONDS: f64 = 0.00025;
 const TAKEN_WHOLE_WITHIN_DB: f64 = 3.0;
 const KEPT_FROM_DB: f64 = 6.0;
 const COHERENCE_STEEPNESS: i32 = 8;
@@ -94,26 +103,44 @@ impl Heard {
         }
     }
 
-    fn taken(self) -> Taken {
+    fn power(self) -> f64 {
+        self.left + self.right
+    }
+
+    fn centre_present(self) -> f64 {
+        let power = self.power().max(SILENT_POWER);
+        let balanced = self.left.min(self.right) / (QUIETER_CHANNEL_SHARE * power);
+        let in_both = (1.0 + 2.0 * self.between.re / power) / MINIMUM_SUM_POWER_SHARE;
+
+        balanced.min(in_both).clamp(0.0, 1.0)
+    }
+
+    fn taken(self, least_alignment: f64, share: f64) -> Taken {
         let total = self.left + self.right;
         let lesser = self.left.min(self.right);
-        let alike = self.between.norm();
+        let alike = self.between.norm_sqr().sqrt();
 
         if !(total > SILENT_POWER && alike > 0.0 && lesser > 0.0) {
             return Taken::NOTHING;
         }
 
         let coherence = (alike * alike / (self.left * self.right)).min(1.0);
+        let alignment = self.between.re / alike;
+        let too_late = ((least_alignment - alignment) * 2.0).clamp(0.0, 1.0);
+
+        let diffuse = (1.0 - coherence) * ((1.0 - alignment) * 3.0).clamp(0.0, 1.0);
         let in_step = Complex::new(self.between.re.max(0.0), 0.0);
 
         let aligned = in_step + (self.between - in_step) * coherence;
         let together = in_step.re + (alike - in_step.re) * coherence;
 
-        if together <= 0.0 || aligned.norm() <= 0.0 {
+        let length = aligned.norm_sqr().sqrt();
+
+        if together <= 0.0 || length <= 0.0 {
             return Taken::NOTHING;
         }
 
-        let turned = aligned / aligned.norm();
+        let turned = aligned / length;
 
         let one_source = coherence.powi(COHERENCE_STEEPNESS);
 
@@ -132,6 +159,7 @@ impl Heard {
             left_from_right: turned * from_right,
             right_from_left: turned.conj() * from_left,
         }
+        .scaled(share * (1.0 - too_late.max(diffuse)))
     }
 
     fn shared_centre(self, lesser: f64, together: f64) -> [f64; CHANNELS] {
@@ -191,6 +219,41 @@ fn share_taken_off_the_centre(decibels: f64) -> f64 {
     0.5 + 0.5 * (PI * across.clamp(0.0, 1.0)).cos()
 }
 
+#[derive(Clone, Copy, Default)]
+struct Band {
+    rise: f64,
+    magnitude: f64,
+    recent: f64,
+}
+
+impl Band {
+    fn include(&mut self, power: f64, recent: f64) {
+        self.rise += power / (power + recent + SILENT_POWER);
+        self.magnitude += power.sqrt();
+        self.recent += recent.sqrt();
+    }
+
+    fn attack(self, before: Self, bins: usize, power: f64) -> f64 {
+        let rise = (self.rise - before.rise) / bins as f64;
+        let onset = ((rise - ATTACK_RISE) / (FULL_ATTACK_RISE - ATTACK_RISE)).clamp(0.0, 1.0);
+        let magnitude = self.magnitude - before.magnitude;
+        let growth = magnitude / (self.recent - before.recent).max(SILENT_POWER);
+        let rising = ((growth - ATTACK_MAGNITUDE_RATIO) * 4.0).clamp(0.0, 1.0);
+        let average = magnitude / bins as f64;
+        let broadband =
+            (PEAK_OVER_BAND_POWER * average * average / power.max(SILENT_POWER)).min(1.0);
+
+        KEEP_OF_AN_ATTACK * onset * rising * broadband
+    }
+}
+
+struct Bin {
+    cancelled: f64,
+    least_alignment: f64,
+    now: Heard,
+    recent: Heard,
+}
+
 struct Ear {
     history: Vec<f64>,
     accumulated: Vec<f64>,
@@ -217,14 +280,15 @@ pub struct SingAlong {
     size: usize,
     hop: usize,
     window: Vec<f64>,
-    cancelled: Vec<f64>,
+    bins: Vec<Bin>,
+    bands: Vec<Band>,
+    reach: usize,
     forward: Option<Arc<dyn RealToComplex<f64>>>,
     inverse: Option<Arc<dyn ComplexToReal<f64>>>,
     forward_scratch: Vec<Complex<f64>>,
     inverse_scratch: Vec<Complex<f64>>,
     frame: Vec<f64>,
     ears: [Ear; CHANNELS],
-    heard: Vec<Heard>,
     taking: Vec<Taken>,
     step: f64,
     filled: usize,
@@ -243,14 +307,15 @@ impl SingAlong {
             size: 0,
             hop: 0,
             window: Vec::new(),
-            cancelled: Vec::new(),
+            bins: Vec::new(),
+            bands: Vec::new(),
+            reach: 0,
             forward: None,
             inverse: None,
             forward_scratch: Vec::new(),
             inverse_scratch: Vec::new(),
             frame: Vec::new(),
             ears: [Ear::sized(0, 0), Ear::sized(0, 0)],
-            heard: Vec::new(),
             taking: Vec::new(),
             step: 1.0,
             filled: 0,
@@ -332,38 +397,56 @@ impl SingAlong {
 
     fn listen(&mut self) {
         let [left, right] = &self.ears;
-        let step = self.step;
+        let mut band = Band::default();
 
-        for ((heard, left), right) in self
-            .heard
+        for (((bin, through), left), right) in self
+            .bins
             .iter_mut()
+            .zip(self.bands.iter_mut().skip(1))
             .zip(&left.spectrum)
             .zip(&right.spectrum)
         {
-            *heard = heard.eased_towards(Heard::of(*left, *right), step);
+            bin.now = Heard::of(*left, *right);
+            bin.recent = bin.recent.eased_towards(bin.now, self.step);
+            band.include(bin.now.power(), bin.recent.power());
+            *through = band;
         }
     }
 
     fn weigh(&mut self) {
-        let last = self.heard.len().saturating_sub(1);
+        let last = self.bins.len().saturating_sub(1);
 
-        for (bin, (taken, cancelled)) in self.taking.iter_mut().zip(&self.cancelled).enumerate() {
-            if *cancelled <= 0.0 {
+        for (at, (taken, bin)) in self.taking.iter_mut().zip(&self.bins).enumerate() {
+            if bin.cancelled <= 0.0 {
                 *taken = Taken::NOTHING;
                 continue;
             }
 
-            let heard = NEIGHBOURS_WEIGHED
-                .iter()
-                .enumerate()
-                .filter_map(|(offset, weight)| {
-                    let at = (bin + offset).saturating_sub(NEIGHBOURS_REACH).min(last);
+            let mut now = Heard::default();
+            let mut recent = Heard::default();
 
-                    self.heard.get(at).map(|heard| heard.weighed(*weight))
-                })
-                .fold(Heard::default(), Heard::plus);
+            for (offset, weight) in NEIGHBOURS_WEIGHED.iter().enumerate() {
+                let index = (at + offset).saturating_sub(NEIGHBOURS_REACH).min(last);
 
-            *taken = heard.taken().scaled(*cancelled);
+                if let Some(neighbour) = self.bins.get(index) {
+                    now = now.plus(neighbour.now.weighed(*weight));
+                    recent = recent.plus(neighbour.recent.weighed(*weight));
+                }
+            }
+
+            let start = at.saturating_sub(self.reach);
+            let end = (at + self.reach + 1).min(self.bins.len());
+
+            let attack = match (self.bands.get(start), self.bands.get(end)) {
+                (Some(before), Some(through)) => {
+                    through.attack(*before, end - start, bin.now.power())
+                }
+
+                _ => 0.0,
+            };
+            let share = bin.cancelled * now.centre_present() * (1.0 - attack);
+
+            *taken = recent.taken(bin.least_alignment, share);
         }
     }
 
@@ -471,8 +554,21 @@ impl Processor for SingAlong {
         self.size = size;
         self.hop = hop;
         self.window = sine_window(size);
-        self.cancelled = (0..bins)
-            .map(|bin| share_cancelled_at(bin as f64 * rate / size as f64))
+
+        let bin_hz = rate / size as f64;
+
+        self.reach = (ATTACK_REACH_HZ / bin_hz).round() as usize;
+        self.bands = vec![Band::default(); bins + 1];
+        self.bins = (0..bins)
+            .map(|bin| {
+                let hz = bin as f64 * bin_hz;
+                Bin {
+                    cancelled: share_cancelled_at(hz),
+                    least_alignment: (2.0 * PI * CENTRE_DELAY_SECONDS * hz).min(PI).cos(),
+                    now: Heard::default(),
+                    recent: Heard::default(),
+                }
+            })
             .collect();
         self.forward_scratch = forward.make_scratch_vec();
         self.inverse_scratch = inverse.make_scratch_vec();
@@ -480,7 +576,6 @@ impl Processor for SingAlong {
         self.inverse = Some(inverse);
         self.frame = vec![0.0; size];
         self.ears = [Ear::sized(size, bins), Ear::sized(size, bins)];
-        self.heard = vec![Heard::default(); bins];
         self.taking = vec![Taken::NOTHING; bins];
         self.step = 1.0 - (-(hop as f64) / (HEARD_OVER_SECONDS * rate)).exp();
         self.reset();
@@ -500,7 +595,10 @@ impl Processor for SingAlong {
             ear.clear();
         }
 
-        self.heard.fill(Heard::default());
+        for bin in &mut self.bins {
+            bin.recent = Heard::default();
+        }
+
         self.taking.fill(Taken::NOTHING);
         self.filled = 0;
         self.taken = 0;
@@ -868,6 +966,76 @@ mod tests {
             power_decibels(settled_power(&difference(&out, &input)) / settled_power(&input));
 
         assert!(changed < -14.0, "{changed} dB");
+    }
+
+    #[test]
+    fn a_centred_drum_hit_survives_under_a_sustained_voice() {
+        for rate in [SampleRate::HZ_44100, RATE, SampleRate::HZ_192000] {
+            let second = rate.hz() as usize;
+            let mut drums = vec![0.0; second * SECONDS];
+            let hit = noise(second / 100, SEED);
+
+            for start in [second, second + second / 4, second + second / 2] {
+                drums[start..start + hit.len()].copy_from_slice(&hit);
+            }
+
+            let voice = tone(1_000.0, rate, [0.2; CHANNELS]);
+            let drums = interleaved(&drums, &drums);
+
+            let mix: Vec<_> = drums.iter().zip(&voice).map(|(d, v)| d + v).collect();
+            let out = sung(rate, &mix);
+            let error = difference(&out, &drums);
+            let relative = power_decibels(settled_power(&error) / settled_power(&drums));
+
+            assert!(relative < -10.0, "{rate}: {relative} dB");
+        }
+    }
+
+    #[test]
+    fn a_wide_low_note_is_not_taken_for_a_slightly_delayed_voice() {
+        let input: Vec<_> = (0..RATE.hz() * SECONDS as u32)
+            .flat_map(|at| {
+                let phase = TAU * 500.0 * f64::from(at) / f64::from(RATE.hz());
+                [phase.sin(), phase.cos()]
+            })
+            .collect();
+
+        let out = sung(RATE, &input);
+        let error =
+            power_decibels(settled_power(&difference(&out, &input)) / settled_power(&input));
+
+        assert!(error < -40.0, "{error} dB");
+    }
+
+    #[test]
+    fn opposite_polarities_keep_the_side_of_the_mix() {
+        for hz in [440.0, 3_000.0, 8_000.0] {
+            let input = tone(hz, RATE, [0.5, -0.5]);
+            let out = sung(RATE, &input);
+
+            assert!(settled_power(&difference(&out, &input)) < 1e-18, "{hz} Hz");
+        }
+    }
+
+    #[test]
+    fn a_quieter_instrument_on_one_side_follows_a_voice_on_the_same_note() {
+        let mut input = tone(880.0, RATE, [0.5; CHANNELS]);
+
+        let turn = input.len() / 2;
+
+        for [left, right] in input[turn..].as_chunks_mut::<CHANNELS>().0 {
+            *left *= 0.1;
+            *right = 0.0;
+        }
+
+        let out = sung(RATE, &input);
+        let start = turn + RATE.hz() as usize / 10 * CHANNELS;
+        let end = start + RATE.hz() as usize / 5 * CHANNELS;
+
+        let error = difference(&out[start..end], &input[start..end]);
+        let relative = power_decibels(settled_power(&error) / settled_power(&input[start..end]));
+
+        assert!(relative < -40.0, "{relative} dB");
     }
 
     #[test]
