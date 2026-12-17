@@ -4,7 +4,7 @@ use gpui::{
 };
 use resonate_core::AlbumId;
 
-use super::{Magnified, PANE_GROUP, PANE_REGION, Pane, RootView, chosen_ground, framed_cover};
+use super::{Magnified, PANE_REGION, Pane, RootView, framed_cover};
 use crate::{
     Drawn, format,
     icons::{self, Icon},
@@ -16,6 +16,7 @@ use crate::{
         kit::{self, EndsInAnEllipsis, Reading as _},
         listing::Pictured,
         part::Region,
+        scrollbar::Scrollbars,
         settings::Page,
         spoken::Spoken,
     },
@@ -85,48 +86,8 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let chosen = pane == self.in_front(cx);
-        let colour = if chosen {
-            theme::text()
-        } else {
-            theme::muted()
-        };
-        let mark = if chosen {
-            theme::accent()
-        } else {
-            theme::muted()
-        };
-
-        let row = div()
-            .id(SharedString::new_static(pane.label()))
+        let row = kit::navigation_row(pane.label(), pane.about(), pane.icon(), chosen)
             .debug_selector(|| format!("tab-{}", pane.as_str()))
-            .group(PANE_GROUP)
-            .relative()
-            .flex_in_reading_order()
-            .items_center()
-            .gap_2p5()
-            .h(px(theme::sidebar_row()))
-            .px_3()
-            .rounded_md()
-            .cursor_pointer()
-            .text_size(px(theme::text_sm()))
-            .when(chosen, |row| row.font_weight(gpui::FontWeight::MEDIUM))
-            .hover(|row| row.bg(rgb(theme::hover())))
-            .text_color(rgb(colour))
-            .child(chosen_ground(chosen))
-            .child(icons::lit_on_hover(
-                icons::icon(pane.icon(), theme::pane_icon(), mark),
-                PANE_GROUP,
-            ))
-            .child(
-                div()
-                    .flex_1()
-                    .truncate()
-                    .ends_in_an_ellipsis()
-                    .child(pane.label()),
-            )
-            .named_as(Role::Tab, pane.label(), pane.about())
-            .chosen(chosen)
-            .names(pane.about())
             .when_some(count, |row, count| {
                 row.child(kit::figure(format::count(count)).text_color(rgb(theme::faint())))
             });
@@ -296,7 +257,7 @@ impl RootView {
                         .size_full()
                         .flex()
                         .flex_col()
-                        .child(self.content(cx)),
+                        .child(self.pane_within(window, cx)),
                     shown,
                     motion::ARRIVES_OVER,
                 )
@@ -307,6 +268,50 @@ impl RootView {
             Region::Backdrop => self.listening_backdrop(window, cx),
             Region::Stage => self.listening_stage_drawn(window, cx),
         }
+    }
+
+    fn pane_within(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let content = self.content(cx);
+        let room = window.viewport_size();
+        let across = room.width < px(theme::sidebar_width() + theme::pane_min_width());
+        let down = room.height
+            < px(theme::header_height() + theme::pane_min_height() + theme::transport_height());
+        let scroll = &self.scrolls(cx).pane;
+
+        if !across && !down {
+            scroll.set_offset(Default::default());
+            return content;
+        }
+
+        let bars = Scrollbars::of(cx);
+
+        div()
+            .relative()
+            .size_full()
+            .child(
+                div()
+                    .id("pane-scroll")
+                    .debug_selector(|| "pane-scroll".to_owned())
+                    .size_full()
+                    .overflow_scroll()
+                    .track_scroll(scroll)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .size_full()
+                            .min_w(px(theme::pane_min_width()))
+                            .min_h(px(theme::pane_min_height()))
+                            .child(content),
+                    ),
+            )
+            .when(across, |pane| {
+                pane.child(bars.horizontal("pane-across", scroll.clone()))
+            })
+            .when(down, |pane| {
+                pane.child(bars.vertical("pane-down", scroll.clone()))
+            })
+            .into_any_element()
     }
 
     pub(super) fn pane_shown(&self, cx: &mut Context<Self>) -> SharedString {

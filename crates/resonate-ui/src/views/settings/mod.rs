@@ -32,9 +32,8 @@ use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 pub(crate) use abx::{ListeningTest, Setup};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, MouseButton,
-    Pixels, Point, Role, SharedString, Stateful, Window, canvas, div, prelude::*, px, relative,
-    rems, rgb,
+    AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, MouseButton, Pixels, Point,
+    Role, SharedString, Stateful, Window, canvas, div, prelude::*, px, relative, rems, rgb,
 };
 use resonate_core::{Appearance, Following, HeadYaw, SpeakerAngle, SpeakerElevation};
 use resonate_library::{DEFAULT_LAYOUT, HistoryKept};
@@ -68,7 +67,7 @@ use crate::{
         field::Field,
         focus::{self, by_the_pointer},
         hint::{self, Names},
-        kit::{self, EndsInAnEllipsis as _, Press, Reading as _, Tone},
+        kit::{self, Press, Reading as _, Tone},
         root::RootView,
         scrollbar::Scrollbars,
         settings::{
@@ -330,62 +329,27 @@ impl RootView {
         for category in Category::ALL {
             let selected = !narrowing.narrows() && category == chosen;
             let found = narrowing.narrows().then(|| narrowing.found(category));
-            let ink = if selected {
-                theme::text()
-            } else {
-                theme::muted()
-            };
 
             rail = rail.child(
                 self.in_the_ring(
                     category.label(),
-                    div()
-                        .id(SharedString::new_static(category.label()))
-                        .debug_selector(|| format!("category-{}", category.label()))
-                        .named_as(Role::Tab, category.label(), category.about())
-                        .chosen(selected)
-                        .flex_in_reading_order()
-                        .items_center()
-                        .gap_2p5()
-                        .h(px(theme::sidebar_row()))
-                        .px_3()
-                        .rounded_md()
-                        .text_size(px(theme::text_sm()))
-                        .whitespace_nowrap()
-                        .cursor_pointer()
-                        .relative()
-                        .text_color(rgb(ink))
-                        .child(motion::shown_while(
-                            focus::beneath_the_ring(div())
-                                .rounded_md()
-                                .bg(rgb(theme::hover())),
-                            "chosen",
-                            selected,
-                        ))
-                        .when_else(
-                            selected,
-                            |row| row.font_weight(FontWeight::MEDIUM),
-                            |row| row.hover(|row| row.bg(rgb(theme::hover()))),
-                        )
-                        .names(category.about())
-                        .child(icons::icon(category.icon(), theme::root_icon(), ink))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(0.0))
-                                .truncate()
-                                .ends_in_an_ellipsis()
-                                .child(category.label()),
-                        )
-                        .when_some(found, |row, found| {
-                            row.child(kit::figure(format::count(found)).text_color(rgb(
-                                if found == 0 {
-                                    theme::faint()
-                                } else {
-                                    theme::accent()
-                                },
-                            )))
-                        }),
+                    kit::navigation_row(
+                        category.label(),
+                        category.about(),
+                        category.icon(),
+                        selected,
+                    )
+                    .flex_none()
+                    .debug_selector(|| format!("category-{}", category.label()))
+                    .when_some(found, |row, found| {
+                        row.child(kit::figure(format::count(found)).text_color(rgb(
+                            if found == 0 {
+                                theme::faint()
+                            } else {
+                                theme::accent()
+                            },
+                        )))
+                    }),
                     move |this, _, cx| this.show_settings(category, cx),
                     cx,
                 ),

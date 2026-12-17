@@ -120,7 +120,8 @@ the root's list:
   a handler that stores a setting, toasts or sends a command stays the root's and updates the pane
   for its part (`this.settings_pane.update(…)`), a task it spawns stored on the pane once spawned.
 - `BrowsePanes` (`views/browsing.rs`): what the browse panes hold between frames, in seven parts:
-  `Scrolls` (the listings' and opened playlist's rows, an artist's records, the search page, the
+  `Scrolls` (the pane enlarged to fit its text, the listings' and opened playlist's rows, an
+  artist's records, the search page, the
   Sort pop-up's list, the shelves and strips by id, `BrowsePanes::shelf`, and each playlist's rows
   where it was left, `left_at`), `Orders` (an opened playlist's row order and whether it is kept, a
   saved search's order and cap, and the Sort pop-up: what it sorts, where it stands, what was typed
@@ -410,7 +411,10 @@ so `editing` sees it.
     *Resonate* drops `WORDMARK_CAPITALS_CENTRED_BY` to centre capitals on the accent square. The square
     is `theme::wordmark_mark()` and grows with the text size, as the chosen tab's accent bar
     (`theme::chosen_mark()`, centred in its `sidebar_row`) does: fixed, both read as left behind
-    beside text drawn twice as large.
+    beside text drawn twice as large. When two sidebar widths leave less than `theme::heading_name()`
+    for search, the square stands alone and the controls take their own width, so even the largest
+    text leaves the window controls in reach. A hover lights the search field's edge and keeps
+    its fill steady while typing.
   - `views/chrome.rs` owns the frame: `theme::RESIZE_BORDER` gutter outside the painted window
     (resize edges, shadow); rounded corners on non-tiled edges. **Shadow is cast by a rim**:
     `shadow_rim` casts the `BoxShadow` from four strips under the content along its edges (gpui's
@@ -489,12 +493,22 @@ so `editing` sees it.
   of a group hidden somewhere asks `Group::is_offered` first and, where it is not, holds that the
   control is not drawn (`the_window_page_writes_the_button_switch`). The sound system a sentence
   names is `system::sound_system!`: *PipeWire*, *Windows* or *Core Audio*.
+- **A pane squeezed past its heading and rows scrolls as a whole.** `RootView::pane_within`
+  keeps `theme::pane_min_width()` by `theme::pane_min_height()` (400 by 250, scaled with the
+  text) for the heading, its actions, the column names and at least one row. At double size in
+  the smallest window the actions alone could push every track below the playback bar. Only
+  while short of room does the pane scroll inside the fixed header, sidebar and playback bar.
+  `Scrolls::pane` returns to the start on a pane change or once the pane fits
+  (`the_smallest_window_can_reach_the_listing_at_the_largest_size`).
 - **The sidebar scrolls its middle and keeps its foot.** `RootView::sidebar` holds the tabs in an
   `overflow_y_scroll` region tracked by `WindowScrolls::sidebar`, with a `Scrollbars` bar over its edge; the
   download and enrichment status and *Settings* stand below it, never scrolled, so a window squeezed
   vertically scrolls the tabs and leaves the foot above the playback bar. The two status rows are a
   pane row's height and inset with a `theme::pane_icon()` mark, so their marks and words line up
   with the tabs above and *Settings* below; a pinned playlist's row is `theme::pinned_row()`.
+  A rule separates the fixed foot from the tabs. `kit::navigation_row` draws a tab here and on the
+  Settings rail. The chosen tab has a semibold name, an accent mark and a bar at the reading
+  start over `theme::selection()`, so it stays distinct from a row under the pointer.
 - **A long menu nests what a row rarely needs, one level deep.** `Menu::nests(icon, label, fill)`
   hangs a panel off a row with a chevron (`Takes::Opens`, nothing when `fill` offers nothing): every
   menu is the same groups in the same order, a line between each: what plays (*Play*, *Play
@@ -1219,7 +1233,7 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
     colour, one meaning in every palette. `theme::tinted` makes a colour a wash; `theme::selection` is
     the accent worn thin.
 - **Seventeen themes are dark and two are light; contrast tests hold each readable.** Nineteen
-  (`Theme::ALL`), the two light ones last: dark are Resonate's own warm near-black, Midnight,
+  (`Theme::ALL`), the two light ones last: dark are Resonate's own charcoal with warm white type, Midnight,
   Graphite, AMOLED, Plum, Rosé Pine, Rosé Pine Moon, Catppuccin Mocha, Macchiato, Frappé, Nord,
   Gruvbox Dark, Tokyo Night, Dracula, One Dark, Solarized Dark and High Contrast (pure black
   ground, white text, every bar below at 7:1, drawn edges at 4.5:1; `high-contrast`); light are
@@ -1278,6 +1292,7 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   start; neither ladder offers a family the other does (test); a machine with none keeps the wanted
   family. Not a setting; the About card reports the two (`fonts::drawn_in`, *Body face* and *Codes*). `theme::text_xs()`
   through `text_title()` and `text_lyric()` are the whole type scale, set via `text_size`.
+  At the usual size figures and the smaller notes take 12 px, labels 13, body 13.5 and pane titles 23.
 - **A sheet and a pop-up are each one surface from the kit.** A sheet's card is `kit::sheet`
   (`surface`, `border`, `rounded_xl`, the long shadow) over `kit::over_a_scrim`, headed by
   `kit::sheet_heading` (an 18 px mark in its colour beside a level-2 title at `text_lg`) and ending
@@ -1307,7 +1322,9 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
 - **A control is a `kit::button` in one of four tones; nothing draws its own.** `Tone::Primary` =
   accent fill, the one gesture a heading leads with (*Play*). `Tone::Outlined` = raised secondary
   (*Play next*/*Add to queue*, one pair one tone). `Tone::Destructive` = failure-edged, only for
-  losing something for good. `Tone::Ghost` = everything else. `kit::icon_button` = the square
+  losing something for good. `Tone::Ghost` = everything else. Primary and ghost edges take
+  `rgba(theme::UNMARKED)` directly. Giving the primary edge the fill's alpha drew a black rim.
+  `kit::icon_button` = the square
   version; `kit::badge` = a word in its colour (body face, `text_xs`, medium), never a tinted pill,
   in sentence case (*Default*, *In use*, *Pinned*); `kit::format_badge` = the codec in the lossless
   or lossy colour beside depth and rate from `format::quality` in `faint` (*24-bit / 96 kHz*, never
@@ -1316,7 +1333,8 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   at runtime.
 - **A choice is drawn by what it is, never a row of pills.** A few short values, one held:
   `kit::segmented` over `kit::segment`s (a statistics window, a Wrapped year, a lyric reading, a row
-  cap, a speaker's place). A list with a long name or an open end: `kit::pick`, the held value and a
+  cap, a speaker's place). The held segment wears the chosen tab's wash and weight.
+  A list with a long name or an open end: `kit::pick`, the held value and a
   chevron, its press opening a `Menu` of `Menu::chooses` entries, a check on the held one and room kept
   on the rest (*Fit toward*, *Preferred measurer*, *Heard through*; `pick` on a band's kind opens the
   segments under its row). What switches the whole pane between
@@ -1409,7 +1427,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `kit::heading` holds a `kit::heading_row`: an eyebrow only where it says something the title does
   not (*Album*, *Playlist*, *Add songs*, *Settings*, *Search*; never the sidebar group a pane sits
   under, nor *Lyrics*, *Visualiser*, *Analysis* or *Inspector* over the song's title), `kit::title`,
-  `kit::subtitle` (counts, total length), `kit::actions` on the right; under it the *Reads* chips
+  `kit::subtitle` (counts, total length), `kit::actions` centred vertically beside them; under it the *Reads* chips
   (`listing::reads`) and a naming row where a pane has one.
   - **A body under the heading pads one measure on every side**: `p_6`, the heading's own `px_6`,
     so statistics, the visualiser, analysis, the inspector, the party page and the suggestion shelves
@@ -1465,10 +1483,15 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
 - **A track row is the same cells wherever drawn: number, cover, title, artist, album, format, length.**
   `listing::columns` = the header the tracks pane, queue and opened playlist put over their rows;
   `number_cell`, `title_cell`, `artist_cell`, `album_cell`, `format_cell`, `length_cell` the cells under
-  it, so no two disagree about a width. There is no heard cell: how often a song was heard is the
+  it, so no two disagree about a width. The column labels share the pane's ground with the
+  heading and the tracks. Hairlines separate them without a band of colour across the listing.
+  The header leaves `REACH_EDGE` at the reading start for the border `reorder::marked` keeps on
+  each row. Each sort target is the header's full
+  height. There is no heard cell: how often a song was heard is the
   Sort pop-up's plays and last-played orders and the inspector's card. Title, artist and album give way
-  together (`title_room` and `artist_room` start from `theme::row_artist()`, `album_room` is the
-  artist's, all shrink, only the title growing). The album cell is a link like the artist's
+  together (`artist_room` and `album_room` start from `theme::row_artist()`, `title_room` a quarter
+  wider, all shrink, only the title growing). The title is medium, semibold while playing.
+  The album cell is a link like the artist's
   (`RootView::album_link`: `listing::matched` lights a search match in `Column::Album`,
   `RootView::opens` gives the pointer lighting, the link role and `Selection::Album`); a row's album
   title is read through `RootView::album_titled` (the library's cached `album_title`) for a held
@@ -1492,7 +1515,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     order. The Sort pop-up offers both, *Album order* and *Album name*.
   - **A listing narrower than its columns gives up FORMAT, then ALBUM, before the names.**
     `listing::Shown::within` weighs the width the header measured into `Rooms::columns_fit` (a
-    `listing::Fitting`) against the fixed cells, `NAMES_AT_LEAST`, `ALBUM_AT_LEAST` and the controls; `columns`
+    `listing::Fitting`) against the fixed cells, `NAMES_AT_LEAST` and `ALBUM_AT_LEAST` scaled with
+    the text, the controls and one gap between each pair of neighbours. `columns`
     publishes the choice and every row reads it back; an unmeasured header draws every column
     (`a_narrowing_listing_gives_up_the_format_then_the_album_before_the_names`).
 - **Whatever a gesture takes out of the queue is kept; a toast says so.** `TakenOut` = what the last
@@ -1564,10 +1588,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `absolute` and sized by the container, so it measures the same with the list there or not. A cell's
   cover is `Drawn::InAGrid`.
 - **An empty pane says what is missing and what to do, in the Listening Party welcome's shape**
-  (`kit::empty`): the pane's icon drawn bare in `faint` (`kit::empty_mark`, the same mark the
+  (`kit::empty`): the pane's icon drawn bare in `accent` (`kit::empty_mark`, the same mark the
   party's welcome draws; no disc, no wash behind it), a short headline naming the state (a level-2
-  heading at `text_lg`, no full stop: *No playlists yet*, *Nothing playing*, *No albums match*), and
-  a sentence naming the gesture that fills it (`text_sm`, muted, ending in a full stop), every empty
+  heading at `text_xl`, no full stop: *No playlists yet*, *Nothing playing*, *No albums match*), and
+  a sentence naming the gesture that fills it (`text_base`, muted, ending in a full stop), every empty
   state having one. A pane whose heading already leads with the gesture offers it again in the
   empty state as `Tone::Outlined`, never a second primary (*New playlist*), and counts nothing in
   its subtitle while it holds nothing. A failure (the library unread, a decode that stopped, a server or MusicBrainz out of reach,
@@ -1882,8 +1906,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   puts a fill under the control. `focus::ring_of` is an inset shadow: gpui's shader paints an outset
   shadow as a solid rectangle behind the element, so a control with no ground of its own (a rail
   row, a segment, a ghost button) was filled with the ring colour. An inset shadow is painted before
-  the element's children, so an opaque ground child (the `shown_while` wash of the settings rail,
-  `kit::segment`) is laid by `focus::beneath_the_ring`, inside the ring's
+  the element's children, so the wash of a `kit::navigation_row` or a `kit::segment`
+  is laid by `focus::beneath_the_ring`, inside the ring's
   width. A field holding the caret still lights its border, since a click into it is where typing
   goes, read from `Field::is_focused` (`SettingsShown::finding_holds_the_caret`, set as the pane is
   drawn), never gpui's `in_focus`, which lights what stands *inside* the focused element: the
@@ -1891,7 +1915,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   control held it.
 - **What is drawn at rest wears a soft edge; `outline` is for the two marks that are nothing but
   their edge.** `outline` (`Ladder::drawn_edge`, 3:1) now draws only a switch's track and a radio's ring. A
-  button's edge is `border`; everything else that once took `outline` (the search field at rest, a
+  secondary button's edge is `border`; everything else that once took `outline` (the search field at rest, a
   menu, hint, toast, the record card, the seek and volume rails' and a scan's track, a
   meter's ground, a plot's zero line, a day with no plays) takes `theme::soft_edge()`, `border` a
   quarter of the way to `outline`: at 3:1 each drew a hard bright line, and a surface that floats is
@@ -2081,8 +2105,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     poll.
 - **Playback bar = three columns, transport in the middle.** Now-playing panel and status cluster:
   `flex_1`, zero basis, ≥ `SIDE_AT_LEAST` (180 px), equal halves of what the centre leaves, so the
-  buttons sit on the window's centre line. Centre: basis `theme::transport_centre()` (560), shrinks to
-  `CENTRE_AT_LEAST` (260), gives way first. A press on the total clock toggles time left
+  buttons sit on the window's centre line. The centre takes `CENTRE_SHARE` (35%) of the width
+  inside the insets, between `CENTRE_AT_LEAST` (260) and `theme::transport_centre()` (560).
+  Taking all 560 first cut a short title down to a few letters and hid the speed at ordinary
+  window sizes. A press on the total clock toggles time left
   (`Shows::time_left`, not kept; `format::left` subtracts whole seconds so elapsed plus left is the length shown, and a row opening (`Buffering`) draws and acts as *Pause*); the rail fills its row (`Handle::fills_its_row`). Both
   sides `overflow_hidden`. **The seek rail names the time under the pointer** in a bubble
   (`slider::Pointed`, `Rails::seek_pointed`; drawn, not a `hint::Names` tooltip; nothing where
@@ -2113,7 +2139,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `status_kept` drops volume reading, speed control, sleep control, repeat, shuffle, then volume rail, until the
     rest fits; never the queue button or the speaker. `signal_kept` likewise against `Rooms::playing`
     (`kit::width_of`): depth and rate give way; the codec badge stays.
-  - **The bar is `theme::transport_height()` (88) on `surface` under a `soft_edge` rule, inset on each side by what the cover leaves above and below it (`bar_inset`, 16), and the centre column is padded at its top by the rail's room under the track (`RAIL_ROOM_UNDER_THE_TRACK`), so the play disc and the drawn track sit as far from the bar's top as from its bottom.** The play
+  - **The bar is `theme::transport_height()` (92) on `surface` under a `soft_edge` rule, inset on each side by what the cover leaves above and below it (`bar_inset`, 16), and the centre column is padded at its top by the rail's room under the track (`RAIL_ROOM_UNDER_THE_TRACK`), so the play disc and the drawn track sit as far from the bar's top as from its bottom.** The play
     button is a 40 px disc in `text` with the glyph in `background`, dimmed to `kit::LIT` under the
     pointer (never turned to the accent); the steps are bare glyphs lit on hover. Shuffle, repeat and
     the queue are a glyph in the accent over a 4 px accent dot (`TOGGLE_DOT`) while on, the dot faded
@@ -2126,8 +2152,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `RootView::shuffle_as`, which the Playback category's *Shuffle* group uses too: one
     `Command::SetSmartShuffle` and a `Setting` per key that moved
     (`a_right_or_shift_press_on_shuffle_opens_how_it_shuffles_and_a_plain_press_still_toggles`).
-  - **Now-playing panel**: cover (`theme::now_playing_cover()`, 56, rounded by `cover_rounding`),
-    title, artist, album, signal path: the codec word in the lossless or lossy colour then depth and
+  - **Now-playing panel**: cover (`theme::now_playing_cover()`, 60, rounded by `cover_rounding`),
+    title, artist, album, signal path. `played_title` measures the title in the semibold face it
+    draws and keeps room only for the marks drawn beside it. The path is the codec word in the lossless or lossy colour then depth and
     rate in `faint` (`kit::format_badge`'s shape, no pill; the quality lights to `muted` under the
     pointer, no wash), and nothing of the output: the bar names no mode (*Bit-perfect*, *Converted*),
     which the inspector's Output column spells out. A press opens the inspector. **The path is as wide as what it says**: `self_at_the_start` (the start of the column, the right in a right-to-left language)
@@ -2238,9 +2265,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   (`the_measures_of_a_line_are_whole_device_pixels_at_any_scale`).
 - **A line far from the pane is held open at its height, not laid out.** `LyricsModel::resting_height`
   answers the height `bounds_for_item` last gave a line more than `DRAWN_WITHIN_PANES` away, only while
-  `LyricsModel::steady` (pane size and `Measures` equal two frames running: gating on the frame's own
-  size let a zero-wide first layout hold thousand-pixel heights;
-  `a_line_is_held_open_only_once_two_layouts_running_were_measured_alike`). `lyric` draws it as an empty
+  `LyricsModel::steady` (pane size, device scale and `Measures` equal two frames running). Two
+  scales may snap every measure alike, and a zero-wide first layout can hold thousand-pixel heights
+  (`a_line_is_held_open_only_once_two_layouts_running_were_measured_alike`). `lyric` draws it as an empty
   box, so the child indices `centre_of` reads stay put.
 - **A pane is drawn nowhere until placed; a row is as wide as the pane says.** Spacers are measured off
   `ScrollHandle::bounds`, a frame behind; `place` reveals nothing (body `opacity(0)`) until `steady`,
@@ -2326,7 +2353,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   scrolling container's content but outside its viewport (`Scrolling::of` reads a `ScrollHandle`).
   **Every scrolling pane that tracks a `ScrollHandle` is a known container** (`driven/containers.rs`,
   `known`): the settings body and its rail, analysis, inspector, statistics, the party page,
-  suggestions and the opened Explore playlist, the lyric sheet, the sidebar, the artist overview and
+  suggestions and the opened Explore playlist, the lyric sheet, the sidebar, the enlarged pane, the artist overview and
   records, the order choices, every horizontal shelf (`Scrolls::shelves`), search's results, the
   match, download and replacing lists, the command palette's results, the remote devices, the
   Listen sheet's earlier hearings and its microphones, the welcome body, Wrapped's slide body and
@@ -3517,14 +3544,14 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   twice, every page to groups of its own category, every group drawn once and every category to a
   mark of its own. Rail = `theme::settings_rail()`, a tab list a reader hears (`Role::TabList`, each
   category a `Role::Tab`, selected where open), its rows the sidebar's own (`theme::sidebar_row()`
-  tall, `rounded_md`, the label ending in an ellipsis); `RootView` remembers the open category for
+  tall even when the rail must scroll, `rounded_lg`, the label ending in an ellipsis); `RootView` remembers the open category for
   the run. A filter that finds nothing is a `kit::empty`.
   Body = a column `theme::settings_column()` (720) wide at most, centred in the pane with a measure of
   padding on every side, of `kit::group`s a measure apart, then *Reset <category>* right-aligned at
   its end. Body scrolls under `SettingsShown::scroll`; `show_settings` resets it on category or
   page change (gpui keys scroll offset by element id).
 - **A group is a title above a card of rows.** `kit::group(heading, rows)`: `kit::group_heading`
-  holds `kit::group_title` (`text_sm`, semibold, in `text`, a level-2 heading), the *Experimental*
+  holds `kit::group_title` (`text_base`, semibold, in `text`, a level-2 heading), the *Experimental*
   badge, the revert mark and the info mark; under it a `kit::Rows` (`kit::rows()`), a card on
   `surface` with a `soft_edge` border whose every child is a row, laid in a padded cell with a
   `soft_edge` hairline before each but the first (`Rows` is a `ParentElement`, so `.child` is the

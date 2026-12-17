@@ -394,10 +394,18 @@ pub(crate) fn button_when(
     tone: Tone,
 ) -> Stateful<Div> {
     let (fill, ink, edge) = match tone {
-        Tone::Ghost => (theme::UNMARKED, theme::muted(), theme::UNMARKED),
-        Tone::Outlined => (theme::raised(), theme::text(), theme::border()),
-        Tone::Primary => (theme::accent(), theme::accent_ink(), theme::UNMARKED),
-        Tone::Destructive => (theme::raised(), theme::failure(), theme::failure()),
+        Tone::Ghost => (rgba(theme::UNMARKED), theme::muted(), rgba(theme::UNMARKED)),
+        Tone::Outlined => (rgb(theme::raised()), theme::text(), rgb(theme::border())),
+        Tone::Primary => (
+            rgb(theme::accent()),
+            theme::accent_ink(),
+            rgba(theme::UNMARKED),
+        ),
+        Tone::Destructive => (
+            rgb(theme::raised()),
+            theme::failure(),
+            rgb(theme::failure()),
+        ),
     };
     let hovered = match tone {
         Tone::Ghost | Tone::Outlined | Tone::Destructive => theme::hover(),
@@ -423,14 +431,14 @@ pub(crate) fn button_when(
         .items_center()
         .gap_1p5()
         .h(px(theme::button_height()))
-        .px_2p5()
-        .rounded_md()
+        .px_3()
+        .rounded_lg()
         .text_size(px(theme::text_sm()))
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
-        .bg(theme::tinted(fill, fill_alpha(tone)))
+        .bg(fill)
         .border_1()
-        .border_color(theme::tinted(edge, fill_alpha(tone)))
+        .border_color(edge)
         .text_color(rgb(ink))
         .when_else(
             press.takes(),
@@ -464,13 +472,6 @@ pub(crate) fn button_when(
             })
         })
         .child(label)
-}
-
-const fn fill_alpha(tone: Tone) -> u8 {
-    match tone {
-        Tone::Ghost => 0x00,
-        Tone::Outlined | Tone::Primary | Tone::Destructive => 0xff,
-    }
 }
 
 const fn hover_alpha(tone: Tone) -> u8 {
@@ -1171,7 +1172,7 @@ pub(crate) fn group_title(text: impl Into<SharedString>) -> Stateful<Div> {
         .headed(2, &text)
         .flex_1()
         .min_w(px(0.0))
-        .text_size(px(theme::text_sm()))
+        .text_size(px(theme::text_base()))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::text()))
         .child(paragraph(text))
@@ -1260,6 +1261,83 @@ pub(crate) fn switch_row(
         .hover(|row| row.bg(rgb(theme::hover())))
         .child(named(label, under))
         .child(switch(SharedString::from(format!("{id}-track")), on))
+}
+
+pub(crate) fn navigation_row(
+    label: &'static str,
+    about: &'static str,
+    icon: Icon,
+    chosen: bool,
+) -> Stateful<Div> {
+    let ink = if chosen {
+        theme::text()
+    } else {
+        theme::muted()
+    };
+    let mark = if chosen {
+        theme::accent()
+    } else {
+        theme::muted()
+    };
+
+    div()
+        .id(SharedString::new_static(label))
+        .named_as(Role::Tab, label, about)
+        .chosen(chosen)
+        .names(about)
+        .group(NAV_ROW_GROUP)
+        .relative()
+        .flex_in_reading_order()
+        .items_center()
+        .gap_2p5()
+        .h(px(theme::sidebar_row()))
+        .px_3()
+        .rounded_lg()
+        .cursor_pointer()
+        .text_size(px(theme::text_base()))
+        .text_color(rgb(ink))
+        .when_else(
+            chosen,
+            |row| row.font_weight(FontWeight::SEMIBOLD),
+            |row| row.hover(|row| row.bg(rgb(theme::hover()))),
+        )
+        .child(chosen_ground(chosen))
+        .child(icons::lit_on_hover(
+            icons::icon(icon, theme::pane_icon(), mark),
+            NAV_ROW_GROUP,
+        ))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .ends_in_an_ellipsis()
+                .child(label),
+        )
+}
+
+fn chosen_ground(chosen: bool) -> impl IntoElement {
+    motion::flips(
+        focus::beneath_the_ring(div())
+            .flex_in_reading_order()
+            .items_center()
+            .rounded_md()
+            .bg(rgba(theme::selection())),
+        "chosen",
+        chosen,
+        move |ground, from, to, share| {
+            let at = motion::turned(from, to, share);
+            let grown = theme::chosen_mark() * at;
+
+            ground.opacity(at).child(
+                div()
+                    .w(px(3.0))
+                    .h(px(grown))
+                    .rounded_full()
+                    .bg(rgb(theme::accent())),
+            )
+        },
+    )
 }
 
 pub(crate) fn nav_row(
@@ -1409,7 +1487,7 @@ pub(crate) fn segment(
         .child(motion::shown_while(
             focus::beneath_the_ring(div())
                 .rounded_md()
-                .bg(rgb(theme::hover())),
+                .bg(rgba(theme::selection())),
             "chosen",
             chosen,
         ))
@@ -1418,7 +1496,7 @@ pub(crate) fn segment(
             |option| {
                 option
                     .text_color(rgb(theme::text()))
-                    .font_weight(FontWeight::MEDIUM)
+                    .font_weight(FontWeight::SEMIBOLD)
             },
             |option| {
                 option
@@ -2100,7 +2178,7 @@ pub(crate) fn heading_row() -> Div {
     div()
         .flex_in_reading_order()
         .flex_wrap()
-        .items_end()
+        .items_center()
         .gap_4()
 }
 
@@ -2121,13 +2199,14 @@ pub(crate) fn column_header() -> Div {
         .w_full()
         .items_center()
         .gap(px(listing::COLUMN_GAP))
-        .px(px(listing::ROW_INSET))
+        .start_padding(px(listing::ROW_INSET + listing::REACH_EDGE))
+        .end_padding(px(listing::ROW_INSET))
         .h(px(theme::column_header_height()))
         .border_b_1()
         .border_color(rgb(theme::border()))
         .text_size(px(theme::text_xs()))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(rgb(theme::faint()))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(theme::muted()))
 }
 
 pub(crate) fn pane() -> Div {
@@ -2181,7 +2260,7 @@ pub(crate) fn empty_mark(icon: Icon, shade: u32) -> Div {
 }
 
 fn nothing_here(icon: Icon, message: &'static str, more: Option<&'static str>) -> Div {
-    stands_empty(icon, theme::faint(), message, more)
+    stands_empty(icon, theme::accent(), message, more)
 }
 
 fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'static str>) -> Div {
@@ -2201,7 +2280,7 @@ fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'st
                 .headed(2, message)
                 .pt_3()
                 .max_w(px(EMPTY_WORDS_AT_MOST))
-                .text_size(px(theme::text_lg()))
+                .text_size(px(theme::text_xl()))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme::text()))
                 .text_center()
@@ -2214,7 +2293,7 @@ fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'st
                     .read_plainly(more)
                     .max_w(px(EMPTY_WORDS_AT_MOST))
                     .pb_3()
-                    .text_size(px(theme::text_sm()))
+                    .text_size(px(theme::text_base()))
                     .text_color(rgb(theme::muted()))
                     .text_center()
                     .child(paragraph(more)),

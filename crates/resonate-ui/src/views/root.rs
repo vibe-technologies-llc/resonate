@@ -150,8 +150,6 @@ fn unsaved(written: Result<crate::Result<()>, oneshot::Canceled>) -> Option<Noti
     }
 }
 
-const PANE_GROUP: &str = "pane";
-
 const PANE_REGION: &str = "pane-region";
 
 const PINNED_INSET: f32 = 22.0;
@@ -1250,31 +1248,4 @@ pub(crate) fn tall_row(selected: bool) -> Div {
 
 pub(crate) fn empty(icon: Icon, message: &'static str, more: Option<&'static str>) -> AnyElement {
     kit::empty(icon, message, more)
-}
-
-fn chosen_ground(chosen: bool) -> impl IntoElement {
-    motion::flips(
-        div()
-            .absolute()
-            .inset_0()
-            .rounded_md()
-            .bg(rgb(theme::raised())),
-        "chosen",
-        chosen,
-        move |ground, from, to, share| {
-            let at = motion::turned(from, to, share);
-            let grown = theme::chosen_mark() * at;
-
-            ground.opacity(at).child(
-                div()
-                    .absolute()
-                    .inset_at_the_start(px(0.0))
-                    .top(px((theme::sidebar_row() - grown) / 2.0))
-                    .w(px(2.0))
-                    .h(px(grown))
-                    .rounded_full()
-                    .bg(rgb(theme::accent())),
-            )
-        },
-    )
 }

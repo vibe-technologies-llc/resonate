@@ -7,7 +7,8 @@ use std::{
 use gpui::{
     Animation, AnimationElement, AnimationExt as _, AnyElement, App, Context, Corners, Div,
     ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Rems, Role, ScrollDelta,
-    ScrollEvent, SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rems, rgb,
+    ScrollEvent, SharedString, Stateful, Svg, Window, div, img, prelude::*, px, relative, rems,
+    rgb,
 };
 use resonate_core::{
     AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, SampleRate, Speed, SpeedPitch, TrackId,
@@ -53,6 +54,8 @@ const VOLUME_ICON_GROUP: &str = "volume-icon";
 const TITLE_GAP: f32 = 4.0;
 
 const SIDE_AT_LEAST: f32 = 180.0;
+
+const CENTRE_SHARE: f32 = 0.35;
 
 const CENTRE_AT_LEAST: f32 = 260.0;
 
@@ -294,7 +297,7 @@ impl RootView {
                 div()
                     .flex_in_reading_order()
                     .items_center()
-                    .gap_6()
+                    .gap_4()
                     .h(px(theme::transport_height()))
                     .px(px(bar_inset()))
                     .child(now_playing)
@@ -302,7 +305,8 @@ impl RootView {
                         div()
                             .flex()
                             .flex_col()
-                            .flex_basis(px(theme::transport_centre()))
+                            .flex_basis(relative(CENTRE_SHARE))
+                            .max_w(px(theme::transport_centre()))
                             .flex_shrink(1.0)
                             .min_w(px(CENTRE_AT_LEAST))
                             .items_center()
@@ -569,6 +573,7 @@ impl RootView {
 
         let control = div()
             .id("speed")
+            .debug_selector(|| "speed".to_owned())
             .group(CONTROL_GROUP)
             .flex_in_reading_order()
             .flex_none()
@@ -776,7 +781,8 @@ impl RootView {
         let explored_queued = explored
             .as_ref()
             .is_some_and(|offer| self.library.read(cx).is_explored_queued(&offer.location));
-        let beside = if idle { 1.0 } else { 2.0 };
+
+        let beside = usize::from(!idle) + usize::from(favouring.is_some() || explored.is_some());
 
         div()
             .flex_in_reading_order()
@@ -784,7 +790,7 @@ impl RootView {
             .gap(px(TITLE_GAP))
             .min_w(px(0.0))
             .text_size(px(theme::text_base()))
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(if idle { theme::muted() } else { theme::text() }))
             .child(
                 opens_what_plays_menu(
@@ -793,8 +799,8 @@ impl RootView {
                         kit::cut_to_fit(
                             playing.title.clone(),
                             self.rooms.playing.get()
-                                - px(beside * (theme::row_control() + TITLE_GAP)),
-                            theme::ui(FontWeight::MEDIUM),
+                                - px(beside as f32 * (theme::row_control() + TITLE_GAP)),
+                            theme::ui(FontWeight::SEMIBOLD),
                             px(theme::text_base()),
                             cx,
                         ),
@@ -1568,6 +1574,7 @@ impl RootView {
 
         let button = div()
             .id("play")
+            .debug_selector(|| "play".to_owned())
             .flex_in_reading_order()
             .flex_none()
             .items_center()

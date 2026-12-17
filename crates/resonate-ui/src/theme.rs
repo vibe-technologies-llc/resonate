@@ -221,27 +221,27 @@ fn ramp(recipe: &Recipe) -> Flavour {
 
 static RESONATE: LazyLock<Flavour> = LazyLock::new(|| Flavour {
     native: Accent::Mauve,
-    background: 0x0c0c0e,
-    surface: 0x121215,
-    raised: 0x1a1a1f,
-    hover: 0x222228,
-    border: 0x222227,
-    outline: 0x656577,
-    text: 0xf1efe9,
-    muted: 0x9f9d97,
-    faint: 0x85827b,
+    background: 0x0f0f12,
+    surface: 0x17171c,
+    raised: 0x212128,
+    hover: 0x2a2a33,
+    border: 0x292930,
+    outline: 0x727287,
+    text: 0xf5f4f1,
+    muted: 0xb4b2b9,
+    faint: 0x94919d,
     pitch: 0x0b0a10,
     paper: 0xf6f4ee,
     scrim: 0x08080aea,
     alarm: 0xb4373a,
     accents: Accents {
-        mauve: 0xb98ef0,
+        mauve: 0xc09af7,
         blue: 0x7cb6ea,
         teal: 0x5ecfc0,
         green: 0x5ccb92,
         amber: 0xe4a960,
         peach: 0xe8875f,
-        red: 0xe36f6f,
+        red: 0xea7676,
     },
 });
 
@@ -1116,11 +1116,11 @@ const RING_STANDS_APART: f32 = 3.0;
 
 pub const UNMARKED: u32 = 0x00000000;
 
-const TEXT_XS: f32 = 11.0;
-const TEXT_SM: f32 = 12.5;
+const TEXT_XS: f32 = 12.0;
+const TEXT_SM: f32 = 13.0;
 const TEXT_BASE: f32 = 13.5;
 const TEXT_LG: f32 = 16.0;
-const TEXT_XL: f32 = 21.0;
+const TEXT_XL: f32 = 23.0;
 const TEXT_TITLE: f32 = 26.0;
 const TEXT_LYRIC: f32 = 36.0;
 
@@ -1129,21 +1129,23 @@ pub const WINDOW_MIN_HEIGHT: f32 = 520.0;
 
 const HEADER_HEIGHT: f32 = 52.0;
 const SIDEBAR_WIDTH: f32 = 216.0;
+const PANE_MIN_WIDTH: f32 = 400.0;
+const PANE_MIN_HEIGHT: f32 = 250.0;
 const SEARCH_WIDTH: f32 = 560.0;
-const TRANSPORT_HEIGHT: f32 = 88.0;
+const TRANSPORT_HEIGHT: f32 = 92.0;
 const TRANSPORT_CENTRE: f32 = 560.0;
-const TRANSPORT_STEP: Control = Control::of(36.0, 18.0);
-const TRANSPORT_PLAY: Control = Control::of(40.0, 20.0);
+const TRANSPORT_STEP: Control = Control::of(36.0, 22.0);
+const TRANSPORT_PLAY: Control = Control::of(40.0, 23.0);
 const TOGGLE: Control = Control::of(32.0, 16.0);
 const VOLUME_READING: f32 = 34.0;
 const SLEEP_READING: f32 = 34.0;
 const SPEED_READING: f32 = 38.0;
 const TYPE_AHEAD_LIFT: f32 = 22.0;
-const PANE_ICON: f32 = 16.0;
-const SEARCH_ICON: f32 = 15.0;
-const ROW_MARKER_ICON: f32 = 11.0;
-const COLUMN_MARK: f32 = 10.0;
-const ROW_CONTROL: Control = Control::of(26.0, 14.0);
+const PANE_ICON: f32 = 18.0;
+const SEARCH_ICON: f32 = 17.0;
+const ROW_MARKER_ICON: f32 = 14.0;
+const COLUMN_MARK: f32 = 12.0;
+const ROW_CONTROL: Control = Control::of(26.0, 16.0);
 const PICKER_WIDTH: f32 = 400.0;
 const LISTEN_WIDTH: f32 = 460.0;
 
@@ -1167,27 +1169,27 @@ const CONFIRM_WIDTH: f32 = 420.0;
 const DOWNLOADS_HEIGHT: f32 = 420.0;
 const DOWNLOADS_WIDTH: f32 = 440.0;
 const CLOCK_WIDTH: f32 = 44.0;
-const NOW_PLAYING_COVER: f32 = 56.0;
+const NOW_PLAYING_COVER: f32 = 60.0;
 const GRID_COVER: f32 = 164.0;
 const SHELF_COVER: f32 = 104.0;
 const GRID_GAP: f32 = 20.0;
-const GRID_ROW: f32 = 230.0;
+const GRID_ROW: f32 = 234.0;
 const SCOPE_COVER: f32 = 160.0;
-const BUTTON_HEIGHT: f32 = 28.0;
+const BUTTON_HEIGHT: f32 = 32.0;
 const PILL_HEIGHT: f32 = 26.0;
 const WAY_BACK_HEIGHT: f32 = 26.0;
 const PINNED_ROW: f32 = 26.0;
-const COLUMN_HEADER_HEIGHT: f32 = 28.0;
-const SIDEBAR_ROW: f32 = 32.0;
-const ROW_HEIGHT: f32 = 36.0;
+const COLUMN_HEADER_HEIGHT: f32 = 34.0;
+const SIDEBAR_ROW: f32 = 35.0;
+const ROW_HEIGHT: f32 = 40.0;
 const TALL_ROW_HEIGHT: f32 = 48.0;
 const ROW_NUMBER: f32 = 30.0;
 const ROW_ARTIST: f32 = 200.0;
-const ROW_FORMAT: f32 = 196.0;
+const ROW_FORMAT: f32 = 176.0;
 const ROW_PLAYS: f32 = 96.0;
-const ROW_LENGTH: f32 = 48.0;
-const ROW_COVER: f32 = 26.0;
-const SEARCH_HEIGHT: f32 = 32.0;
+const ROW_LENGTH: f32 = 60.0;
+const ROW_COVER: f32 = 30.0;
+const SEARCH_HEIGHT: f32 = 34.0;
 const FIELD_LABEL: f32 = 96.0;
 const HEADING_NAME: f32 = 220.0;
 const CARET_HEIGHT: f32 = 16.0;
@@ -1198,12 +1200,12 @@ const CHECK_MARK: f32 = 14.0;
 const HINT_WIDTH: f32 = 300.0;
 const MENU_WIDTH: f32 = 236.0;
 const RECORD_WIDTH: f32 = 320.0;
-const MENU_ROW: f32 = 28.0;
-const MENU_ICON: f32 = 13.0;
+const MENU_ROW: f32 = 30.0;
+const MENU_ICON: f32 = 15.0;
 const GHOST_WIDTH: f32 = 260.0;
-const ROOT_ICON: f32 = 14.0;
-const WORDMARK_MARK: f32 = 22.0;
-const CHOSEN_MARK: f32 = 14.0;
+const ROOT_ICON: f32 = 16.0;
+const WORDMARK_MARK: f32 = 24.0;
+const CHOSEN_MARK: f32 = 18.0;
 const SETTINGS_COLUMN: f32 = 720.0;
 const CURVE_HEIGHT_AT_LEAST: f32 = 160.0;
 const CURVE_HEIGHT_AT_MOST: f32 = 320.0;
@@ -1231,7 +1233,7 @@ const STATISTICS_TWO_COLUMNS: f32 = 760.0;
 const NUMBER_ONE_ART: f32 = 72.0;
 const METER_HEIGHT: f32 = 6.0;
 const LEGEND_MARK: f32 = 9.0;
-const EMPTY_ICON: f32 = 34.0;
+const EMPTY_ICON: f32 = 42.0;
 const THEME_SWATCH: f32 = 128.0;
 const THEME_SWATCH_STRIP: f32 = 28.0;
 const THEME_SWATCH_SIDEBAR: f32 = 26.0;
@@ -1332,6 +1334,8 @@ measures! {
     text_lyric => TEXT_LYRIC,
     header_height => HEADER_HEIGHT,
     sidebar_width => SIDEBAR_WIDTH,
+    pane_min_width => PANE_MIN_WIDTH,
+    pane_min_height => PANE_MIN_HEIGHT,
     search_width => SEARCH_WIDTH,
     transport_height => TRANSPORT_HEIGHT,
     transport_centre => TRANSPORT_CENTRE,

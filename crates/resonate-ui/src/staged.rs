@@ -587,14 +587,14 @@ pub fn stage(name: SceneName, cx: &mut App) -> Result<Staged> {
 mod tests {
     use std::{sync::Arc, time::Duration};
 
-    use gpui::{App, TestAppContext};
-    use resonate_core::Frames;
+    use gpui::{App, TestAppContext, point, px, size};
+    use resonate_core::{Appearance, Frames, TextSize};
     use resonate_engine::{Loop, PlaybackState};
     use resonate_lab::{Online, SceneName};
     use resonate_library::{Direction, PlaylistOrder, Window};
     use resonate_words::Language;
 
-    use crate::{Pane, ResonateApp, RootView, driven::Driven, lab_root, views::kit, words};
+    use crate::{Pane, ResonateApp, RootView, driven::Driven, lab_root, theme, views::kit, words};
 
     fn heard_now(root: &RootView, cx: &App) -> Option<(String, PlaybackState)> {
         let player = root.player.read(cx);
@@ -673,6 +673,69 @@ mod tests {
         until_heard(&mut driven, &playing.song.title, PlaybackState::Playing);
         shown_on(&mut driven, Pane::Lyrics);
         driven.until(sung_in_time);
+    }
+
+    #[gpui::test]
+    fn the_smallest_window_can_reach_the_listing_at_the_largest_size(cx: &mut TestAppContext) {
+        let (mut driven, _stage) = Driven::staged(cx, SceneName::LongTitles);
+
+        driven.wearing_alone();
+        theme::wear(Appearance {
+            text_size: TextSize::Largest,
+            ..Appearance::default()
+        });
+        driven.cx.simulate_resize(size(
+            px(theme::WINDOW_MIN_WIDTH),
+            px(theme::WINDOW_MIN_HEIGHT),
+        ));
+
+        let room = driven.bounds_of("pane-scroll");
+        let scroll = driven.scroll_handle_of("pane-scroll");
+        let far = scroll.max_offset();
+
+        assert!(far.x > px(0.0) && far.y > px(0.0));
+
+        let sort = driven.centre_of("order-tracks");
+        let across = (sort.x - room.center().x).min(far.x);
+
+        assert!(across > px(0.0));
+
+        scroll.set_offset(point(-across, px(0.0)));
+
+        let reached = driven.centre_of("order-tracks");
+
+        assert!(
+            room.contains(&reached),
+            "{sort:?} moved to {reached:?} in {room:?}"
+        );
+
+        driven.scroll("pane-scroll", 500.0);
+
+        assert!(scroll.offset().y < px(0.0));
+
+        shown_on(&mut driven, Pane::Albums);
+
+        assert_eq!(scroll.offset(), point(px(0.0), px(0.0)));
+
+        theme::wear(Appearance::default());
+    }
+
+    #[gpui::test]
+    fn the_bar_centres_play_and_keeps_the_speed_at_the_size_of_a_shot(cx: &mut TestAppContext) {
+        let (mut driven, _stage) = Driven::staged(cx, SceneName::PlayingWithLyrics);
+
+        for width in [900.0, 1280.0] {
+            driven.cx.simulate_resize(size(px(width), px(820.0)));
+
+            let play = driven.centre_of("play");
+
+            assert!((play.x - px(width / 2.0)).abs() <= px(1.0));
+        }
+
+        let speed = driven.bounds_of("speed");
+
+        assert!(speed.size.width > px(theme::toggle_control()));
+        assert!(speed.right() <= driven.bounds_of("volume-icon").left());
     }
 
     #[gpui::test]

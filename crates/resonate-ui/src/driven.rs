@@ -10172,6 +10172,7 @@ mod tests {
 
         let track = named("reduce-motion", "track");
 
+        driven.scroll("settings", 400.0);
         driven.click(track);
         driven.until(|_, cx| cx.reduce_motion());
 

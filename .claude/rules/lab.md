@@ -89,8 +89,8 @@ data.
   `the_party_guest_scene_sits_at_the_party_with_everyone_in_it`), with
   `a_scene_holds_its_playlists_and_what_it_heard_of_late` and
   `a_scene_holds_its_second_zone_its_places_its_loop_and_its_speed` for what a scene keeps. At the
-  size a shot fills, the bar has no room for a speed's reading beside its control, so it drops the
-  control (`ui.md`) and a reference does not show the scene's speed.
+  size a shot fills the bar shows the speed beside its control, with play on the window's centre
+  line (`the_bar_centres_play_and_keeps_the_speed_at_the_size_of_a_shot`).
 
 ## The desktop lab
 

@@ -128,6 +128,7 @@ impl RootView {
         let opens_the_queue = pane == Pane::Queue && self.pane != Pane::Queue;
 
         if self.pane != pane {
+            self.scrolls(cx).pane.set_offset(Default::default());
             self.change_the_orders(cx, |orders| orders.ordering = None);
 
             if let Some(shows) = SearchShows::in_place_of(pane) {

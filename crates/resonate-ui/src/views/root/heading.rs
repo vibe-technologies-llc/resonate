@@ -27,6 +27,8 @@ impl RootView {
         let moves_the_window = chrome::the_header_moves_the_window(window);
         let controls_are_ours = chrome::the_window_controls_are_ours(window);
         let corners = chrome::rounded_within_the_frame(window);
+        let compact =
+            window.viewport_size().width < px(2.0 * theme::sidebar_width() + theme::heading_name());
 
         div()
             .flex_in_reading_order()
@@ -41,7 +43,7 @@ impl RootView {
             .rounded_tr(corners.top_right)
             .bg(rgb(theme::surface()))
             .when(moves_the_window, chrome::titlebar)
-            .child(self.wordmark(window))
+            .child(self.brand(window, compact))
             .child(
                 div()
                     .flex_in_reading_order()
@@ -71,7 +73,7 @@ impl RootView {
                     .flex_none()
                     .items_center()
                     .gap_2()
-                    .w(px(theme::sidebar_width() - 32.0))
+                    .when(!compact, |bar| bar.w(px(theme::sidebar_width() - 32.0)))
                     .justify_at_the_end()
                     .when(kit::right_to_left(), |bar| {
                         bar.when_some(chrome::room_for_the_traffic_lights(window), |bar, room| {
@@ -89,12 +91,16 @@ impl RootView {
     }
 
     pub(crate) fn wordmark(&self, window: &Window) -> Div {
+        self.brand(window, false)
+    }
+
+    fn brand(&self, window: &Window, compact: bool) -> Div {
         div()
             .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
-            .w(px(theme::sidebar_width() - 32.0))
+            .when(!compact, |mark| mark.w(px(theme::sidebar_width() - 32.0)))
             .when(!kit::right_to_left(), |mark| {
                 mark.when_some(chrome::room_for_the_traffic_lights(window), |mark, room| {
                     mark.pl(room).overflow_hidden()
@@ -114,14 +120,16 @@ impl RootView {
                         theme::accent_ink(),
                     )),
             )
-            .child(
-                div()
-                    .pt(px(WORDMARK_CAPITALS_CENTRED_BY))
-                    .text_size(px(theme::text_base()))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme::text()))
-                    .child("Resonate"),
-            )
+            .when(!compact, |mark| {
+                mark.child(
+                    div()
+                        .pt(px(WORDMARK_CAPITALS_CENTRED_BY))
+                        .text_size(px(theme::text_base()))
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(rgb(theme::text()))
+                        .child("Resonate"),
+                )
+            })
     }
 
     pub(super) fn search_field(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -152,7 +160,9 @@ impl RootView {
             })
             .text_size(px(theme::text_sm()))
             .cursor_text()
-            .hover(|field| field.bg(rgb(theme::hover())))
+            .when(!searching, |field| {
+                field.hover(|field| field.border_color(kit::field_lit()))
+            })
             .child(icons::icon(
                 Icon::Search,
                 theme::search_icon(),
@@ -315,6 +325,7 @@ impl RootView {
             .flex_col()
             .flex_none()
             .p_3()
+            .pt_4()
             .w(px(theme::sidebar_width() - 1.0))
             .child(browse);
 
@@ -324,7 +335,9 @@ impl RootView {
             .flex_none()
             .gap_1()
             .p_3()
-            .pt_0()
+            .pt_2()
+            .border_t_1()
+            .border_color(rgb(theme::border()))
             .w(px(theme::sidebar_width() - 1.0))
             .when(downloads, |column| column.child(self.download_status(cx)))
             .when(enriching, |column| column.child(self.enrichment_status(cx)))

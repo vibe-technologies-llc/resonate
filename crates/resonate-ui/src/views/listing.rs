@@ -220,6 +220,8 @@ pub(crate) const COLUMN_GAP: f32 = 12.0;
 
 pub(crate) const ROW_INSET: f32 = 24.0;
 
+pub(crate) const REACH_EDGE: f32 = 2.0;
+
 const NAMES_AT_LEAST: f32 = 220.0;
 
 const ALBUM_AT_LEAST: f32 = 110.0;
@@ -258,22 +260,21 @@ impl Shown {
     }
 
     fn width(self, with_cover: bool, controls: usize) -> f32 {
-        let cells: Vec<f32> = [
+        let scale = theme::worn().text_size.scale();
+        let beside_names = [
             Some(theme::row_number()),
             with_cover.then(theme::row_cover),
-            Some(NAMES_AT_LEAST),
-            Some(COLUMN_GAP),
-            self.album.then_some(ALBUM_AT_LEAST),
+            self.album.then_some(ALBUM_AT_LEAST * scale),
             self.format.then(theme::row_format),
             Some(theme::row_length()),
             Some(browser::controls_width(controls)),
         ]
         .into_iter()
         .flatten()
-        .collect();
-        let gaps = cells.len().saturating_sub(1) as f32;
+        .map(|width| width + COLUMN_GAP)
+        .sum::<f32>();
 
-        cells.iter().sum::<f32>() + COLUMN_GAP * gaps + ROW_INSET * 2.0
+        NAMES_AT_LEAST * scale + COLUMN_GAP + beside_names + ROW_INSET * 2.0 + REACH_EDGE
     }
 }
 
@@ -328,11 +329,13 @@ pub(crate) fn times(plays: u32) -> SharedString {
     }
 }
 
+const TITLE_SHARE_OF_AN_ARTIST: f32 = 1.25;
+
 fn title_room() -> Div {
     div()
         .flex_grow(1.0)
         .flex_shrink(1.0)
-        .flex_basis(px(theme::row_artist()))
+        .flex_basis(px(theme::row_artist() * TITLE_SHARE_OF_AN_ARTIST))
         .min_w(px(0.0))
         .overflow_hidden()
 }
@@ -363,7 +366,11 @@ fn titled(cell: Div, title: SharedString, lit: Lit, playing: bool) -> Div {
     } else {
         theme::text()
     }))
-    .when(playing, |cell| cell.font_weight(FontWeight::MEDIUM))
+    .font_weight(if playing {
+        FontWeight::SEMIBOLD
+    } else {
+        FontWeight::MEDIUM
+    })
     .child(matched(title, lit))
 }
 
@@ -615,7 +622,7 @@ fn heads(
     controls: &Controls,
     cx: &mut Context<RootView>,
 ) -> AnyElement {
-    let cell = cell.flex_in_reading_order().items_center().gap_1();
+    let cell = cell.flex_in_reading_order().h_full().items_center().gap_1();
 
     if label.is_empty() || !sorted.offers.contains(&column) {
         return cell.child(label).into_any_element();

@@ -22,6 +22,7 @@ use crate::{
 };
 
 pub(crate) struct Scrolls {
+    pub(crate) pane: ScrollHandle,
     pub(crate) artist_overview: ScrollHandle,
     pub(crate) artist_records: ScrollHandle,
     pub(crate) ordering: ScrollHandle,
@@ -124,6 +125,7 @@ impl BrowsePanes {
         };
         let mut panes = Self {
             scrolls: Scrolls {
+                pane: ScrollHandle::new(),
                 artist_overview: ScrollHandle::new(),
                 artist_records: ScrollHandle::new(),
                 ordering: ScrollHandle::new(),
@@ -225,6 +227,7 @@ impl BrowsePanes {
     #[cfg(test)]
     pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
         let mut known = vec![
+            ("pane-scroll", self.scrolls.pane.clone()),
             ("artist-overview", self.scrolls.artist_overview.clone()),
             ("artist-records", self.scrolls.artist_records.clone()),
             ("order-choices", self.scrolls.ordering.clone()),

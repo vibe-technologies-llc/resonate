@@ -600,7 +600,7 @@ pub struct LyricsModel {
     sheet: Sheet,
     read_at: Option<usize>,
     scale: Scale,
-    laid_out: Option<(Size<Pixels>, Measures)>,
+    laid_out: Option<(Size<Pixels>, Scale, Measures)>,
     steady: bool,
     placed: bool,
     arrived: Option<Instant>,
@@ -1123,7 +1123,7 @@ impl LyricsModel {
     }
 
     pub fn place(&mut self, now: Instant) -> bool {
-        let laid_out = Some((self.scroll.bounds().size, self.measures()));
+        let laid_out = Some((self.scroll.bounds().size, self.scale, self.measures()));
 
         self.steady = self.laid_out == laid_out;
         self.laid_out = laid_out;
@@ -2423,6 +2423,7 @@ mod tests {
                 width: px(900.0),
                 height: px(200.0),
             },
+            model.scale,
             model.measures(),
         ));
 

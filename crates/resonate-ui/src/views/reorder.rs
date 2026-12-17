@@ -660,7 +660,7 @@ pub(crate) fn marked<E: Styled + FluentBuilder>(listed: E, reached: bool) -> E {
     };
 
     listed
-        .start_border(px(2.0))
+        .start_border(px(crate::views::listing::REACH_EDGE))
         .border_color(edge)
         .when(reached, |row| row.bg(theme::tinted(theme::accent(), 0x0f)))
 }
