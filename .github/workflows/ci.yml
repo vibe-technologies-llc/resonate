@@ -520,6 +520,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Build and lint Android
         run: android/gradlew -p android :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+      - name: Resolve what the emulator jobs run their tests with, so it is cached for them
+        run: android/gradlew -p android :app:connectedDebugAndroidTest --dry-run -Presonate.debugAbis=x86_64
       - name: Enforce Android dependencies and Rust checks
         run: |
           tree=$(cargo tree -p resonate-mobile --target x86_64-linux-android --prefix none)
@@ -580,6 +582,17 @@ jobs:
           sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "ndk;30.0.16248370"
           rustup toolchain install stable --profile minimal
           rustup target add x86_64-linux-android
+      - name: Install the emulator, asking again when a download arrives broken
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          for attempt in 1 2 3; do
+            if sdkmanager emulator "system-images;android-${{ matrix.api }};google_apis;x86_64"; then
+              exit 0
+            fi
+            echo "attempt $attempt failed"
+            sleep 15
+          done
+          exit 1
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: . -> android/.cargo-target

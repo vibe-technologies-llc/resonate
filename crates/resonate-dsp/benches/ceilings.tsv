@@ -1,7 +1,7 @@
 0.378	resample low latency 44.1k to 48k
 0.373	resample low latency 48k to 44.1k
 0.538	resample low latency 96k to 48k
-0.857	resample low latency 192k to 48k
+1.200	resample low latency 192k to 48k
 0.916	resample low latency 176.4k to 48k
 0.756	resample low latency 44.1k to 96k
 0.097	resample balanced 44.1k to 48k
@@ -37,10 +37,10 @@
 1.900	true peak guard limiting at 192k
 0.850	true peak guard at half volume at 192k
 2.308	restore a lossy source
-1.200	stretch 44.1k at half speed
-1.200	stretch 44.1k at twice the speed
-1.300	stretch 48k at a quarter faster
-5.400	stretch 192k at twice the speed
+1.680	stretch 44.1k at half speed
+1.720	stretch 44.1k at twice the speed
+1.820	stretch 48k at a quarter faster
+7.520	stretch 192k at twice the speed
 0.108	dither flat to 16 bits
 0.156	dither lipshitz to 16 bits
 0.228	dither threshold to 16 bits
@@ -56,6 +56,6 @@
 10.900	convolve a second's response at 192k
 0.045	crossfeed at 48k
 0.180	crossfeed at 192k
-1.110	sing-along at 48k
-4.660	sing-along at 192k
+1.530	sing-along at 48k
+7.600	sing-along at 192k
 1.200	convolve a quarter second two by two at 48k
