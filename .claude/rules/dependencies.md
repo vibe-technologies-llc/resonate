@@ -30,8 +30,9 @@ reviewed safe crate wraps, behind a safe API (`windows.md`'s *The Win32 exceptio
 other crate weakens `unsafe_code = "forbid"`.
 
 `resonate-linux` is shaped as the other two are: empty off Linux and Android (each module
-`cfg(any(target_os = "linux", target_os = "android"))`), reaching no workspace crate, reached by
-`resonate-codec` alone, and every `unsafe` block one call whose preconditions its types make true.
+`cfg(any(target_os = "linux", target_os = "android"))`, the heap's `cfg(all(target_os = "linux",
+target_env = "gnu"))`), reaching no workspace crate, reached by `resonate-codec` and, on glibc, the
+binary alone, and every `unsafe` block one call whose preconditions its types make true.
 It holds `Lease`, a write lease on an open file (`fcntl`'s `F_SETLEASE` with `F_WRLCK`, released on
 drop with `F_UNLCK`), borrowed for the file's life so it can never name a closed descriptor.
 Taking a lease makes this process the file's owner, and a lease broken by another opener would
@@ -41,6 +42,22 @@ owner (`F_SETOWN` to none) once the lease is held, so no signal is sent at all. 
 declared by hand, since `libc` 0.2.191 carries it on no Linux target; it is 10 on every
 architecture `linux-raw-sys` lists. It takes `libc` (no default features, the calls and constants
 alone, no C built) and `thiserror`, both only on those targets.
+
+**It also holds the one setting of glibc's allocator, `map_large_blocks_alone`**, which the binary
+calls once logging stands (`run`): `mallopt(M_MMAP_THRESHOLD, BLOCKS_MAPPED_FROM)`, 128 KiB, glibc's
+own starting figure made fixed. Left alone, glibc raises that threshold to the size of every mapped
+block it frees (up to 32 MiB), so after the first large buffer goes, every decoded cover (a 256 px
+tile is 256 KiB) and every scratch buffer of a study is cut from an arena, and an arena gives
+memory back only from its top: the window's heap stood at 257 MB after a walk through every pane
+and one analysis where 82 MB was in use. With the threshold fixed a block of 128 KiB or more is a
+mapping of its own, returned to the system the moment it is freed, and the same walk ends at
+108 MB (`a_large_block_is_mapped_alone_and_handed_back_whatever_was_freed_before_it`, read through
+`mallinfo2`). The cost is the kernel's: a block mapped anew faults its pages in again, which a
+study pays as about 0.7 s of system time in 14.7 s of CPU for a minute of 44.1 kHz stereo (the
+bank's `passed_again` planes, `analysis.md`), and nothing playback allocates in its callback
+(`realtime.md`). A cap on the number of arenas was measured beside it and left out: four arenas
+took 7 MB more off and two no more than four. musl's allocator has no such threshold and bionic's
+is another allocator, so the module is glibc's alone.
 
 `resonate-apple` is shaped as `resonate-win32` is: it is empty on every target that is not Apple's
 (each module is `cfg(target_vendor = "apple")` or narrower, the sequencing and pointer-handling

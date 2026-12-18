@@ -225,7 +225,7 @@ stage that has grown dearer stays over every time), the layering refusals, the f
   refusal that holds PipeWire, Wayland and `rustix` out of the binary's Windows tree; `resonate-mpris`'s direct normal edges are checked
   for `resonate-codec`, and `resonate-win32`'s Windows tree reaches no workspace crate while only the
   binary, `resonate-wasapi`, `resonate-codec`, `resonate-mpris` and `resonate-discord` reach it directly; `resonate-linux`
-  reaches no workspace crate and only `resonate-codec` reaches it directly, and it stays out of the
+  reaches no workspace crate and only `resonate-codec` and the binary reach it directly, and it stays out of the
   binary's Windows and macOS trees. The macOS lines read
   `cargo tree --target aarch64-apple-darwin`: PipeWire, Wayland, WASAPI, `resonate-win32` and the
   `windows` crate stay out of the binary's tree; `resonate-apple` reaches no workspace crate there

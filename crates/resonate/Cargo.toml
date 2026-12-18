@@ -79,6 +79,9 @@ unicode-width.workspace = true
 rustix = { workspace = true, features = ["system"] }
 signal-hook.workspace = true
 
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+resonate-linux.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 ctrlc.workspace = true
 crossterm.workspace = true

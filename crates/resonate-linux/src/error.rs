@@ -11,6 +11,9 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+
+    #[error("the allocator did not take a threshold of {from} bytes for the blocks it maps alone")]
+    BlocksNotMapped { from: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

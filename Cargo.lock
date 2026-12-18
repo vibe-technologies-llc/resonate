@@ -6821,6 +6821,7 @@ dependencies = [
  "resonate-inbox",
  "resonate-jellyfin",
  "resonate-library",
+ "resonate-linux",
  "resonate-listen",
  "resonate-lyrics",
  "resonate-mcp",

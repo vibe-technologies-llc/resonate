@@ -297,7 +297,7 @@ jobs:
           only_on x86_64-pc-windows-msvc resonate-win32
           reached_directly_on x86_64-pc-windows-msvc resonate-win32 resonate resonate-wasapi resonate-codec resonate-mpris resonate-discord
           only resonate-linux
-          reached_directly_on x86_64-unknown-linux-gnu resonate-linux resonate-codec
+          reached_directly_on x86_64-unknown-linux-gnu resonate-linux resonate resonate-codec
           held=$(held_by -p resonate-listen --target x86_64-pc-windows-msvc -e normal)
           check "resonate-listen on Windows" "$held" \
             resonate-pipewire resonate-wasapi pipewire libspa gpui ureq

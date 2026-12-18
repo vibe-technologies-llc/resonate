@@ -283,6 +283,12 @@ fn run() -> Result<()> {
     }
 
     init_logging()?;
+
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    if let Err(error) = resonate_linux::map_large_blocks_alone() {
+        tracing::warn!(%error, "freed pictures and analysis buffers stay in the allocator's arenas");
+    }
+
     #[cfg(windows)]
     name_the_process();
 

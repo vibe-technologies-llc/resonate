@@ -22,7 +22,7 @@ listener's own file.
 `resonate-mobile` is one of the four exceptions to the workspace's unsafe prohibition, explicitly
 approved for the native boundary (the others are `resonate-win32`, the Windows calls no safe crate
 wraps, `windows.md`, `resonate-apple`, the Core Audio and AudioToolbox calls, and `resonate-linux`,
-the file lease, `dependencies.md`).
+the file lease and glibc's heap threshold, `dependencies.md`).
 UniFFI generates the FFI scaffolding; the handwritten unsafe operation is one. **An owned
 descriptor**: the front end hands Rust a descriptor it opened (Android detaches
 `ParcelFileDescriptor`, iOS calls `open(2)`), transferred once and closed by Rust's `File`; a
