@@ -154,7 +154,7 @@ struct Subscription {
 }
 
 impl Subscription {
-    fn awaits(&self, revision: u32) -> bool {
+    fn awaits(&self, revision: u32, now: Instant) -> bool {
         if self.telling {
             return false;
         }
@@ -164,7 +164,7 @@ impl Subscription {
             Some(told) => {
                 self.service == Service::ContentDirectory
                     && (told != revision || !self.containers.is_empty())
-                    && self.told_at.elapsed() >= TOLD_AT_MOST_EVERY
+                    && now.saturating_duration_since(self.told_at) >= TOLD_AT_MOST_EVERY
             }
         }
     }
@@ -291,9 +291,10 @@ impl Subscribers {
             .any(|subscription| subscription.service == Service::ContentDirectory)
     }
 
-    pub(crate) fn awaits_a_change(&self, revision: u32) -> bool {
+    pub(crate) fn awaits_a_change(&self, revision: u32, now: Instant) -> bool {
         self.held.lock().values().any(|subscription| {
-            subscription.told.is_some_and(|told| told != revision) && subscription.awaits(revision)
+            subscription.told.is_some_and(|told| told != revision)
+                && subscription.awaits(revision, now)
         })
     }
 
@@ -324,13 +325,12 @@ impl Subscribers {
         }
     }
 
-    pub(crate) fn due(&self, revision: u32) -> Vec<Telling> {
-        let now = Instant::now();
+    pub(crate) fn due(&self, revision: u32, now: Instant) -> Vec<Telling> {
         let mut held = self.held.lock();
 
         held.retain(|_, subscription| subscription.until > now);
         held.iter_mut()
-            .filter(|(_, subscription)| subscription.awaits(revision))
+            .filter(|(_, subscription)| subscription.awaits(revision, now))
             .map(|(sid, subscription)| {
                 subscription.telling = true;
                 Telling {
@@ -568,20 +568,20 @@ mod tests {
 
         let refused =
             subscribers.subscribe(Service::ContentDirectory, from, callback, KEPT_AT_LEAST);
-        let unanswered = subscribers.due(3);
+        let unanswered = subscribers.due(3, Instant::now());
 
         for sid in &sids {
             subscribers.answered(sid);
         }
 
-        let first = subscribers.due(3);
+        let first = subscribers.due(3, Instant::now());
 
         for telling in &first {
             subscribers.settle(telling, telling.sid != sids[0]);
         }
 
-        let again = subscribers.due(3);
-        let changed_at_once = subscribers.due(4);
+        let again = subscribers.due(3, Instant::now());
+        let changed_at_once = subscribers.due(4, Instant::now());
 
         assert_eq!(sids.len(), SUBSCRIBERS_AT_MOST);
         assert_eq!(refused, None);
@@ -667,7 +667,7 @@ mod tests {
 
         subscribers.answered(&sid);
 
-        let initial = subscribers.due(3);
+        let initial = subscribers.due(3, Instant::now());
 
         subscribers.settle(&initial[0], true);
         subscribers.note(&[(Object::Root, 4)]);
@@ -676,8 +676,8 @@ mod tests {
             subscription.told_at -= TOLD_AT_MOST_EVERY;
         }
 
-        let changed = subscribers.due(4);
-        let while_telling = subscribers.due(4);
+        let changed = subscribers.due(4, Instant::now());
+        let while_telling = subscribers.due(4, Instant::now());
 
         subscribers.note(&[(playlist, 4)]);
         subscribers.settle(&changed[0], true);
@@ -695,6 +695,36 @@ mod tests {
         assert_eq!(changed[0].containers, vec![(Object::Root, 4)]);
         assert!(while_telling.is_empty());
         assert_eq!(containers, vec![(playlist, 4)]);
+    }
+
+    #[test]
+    fn a_subscriber_not_awaiting_a_change_at_an_instant_is_not_due_at_it() {
+        let subscribers = Subscribers::default();
+        let (from, callback) = neighbour(20);
+
+        let sid = subscribers
+            .subscribe(Service::ContentDirectory, from, callback, KEPT_AT_LEAST)
+            .expect("a subscription");
+
+        subscribers.answered(&sid);
+
+        let initial = subscribers.due(3, Instant::now());
+        let while_being_told = Instant::now();
+        let awaited_while_being_told = subscribers.awaits_a_change(4, while_being_told);
+
+        subscribers.settle(&initial[0], true);
+
+        let due_once_settled = subscribers.due(4, while_being_told);
+        let told_at = subscribers.held.lock().get(&sid).expect("held").told_at;
+        let too_soon = told_at + TOLD_AT_MOST_EVERY - Duration::from_nanos(1);
+        let in_time = told_at + TOLD_AT_MOST_EVERY;
+
+        assert!(!awaited_while_being_told);
+        assert!(due_once_settled.is_empty());
+        assert!(!subscribers.awaits_a_change(4, too_soon));
+        assert!(subscribers.due(4, too_soon).is_empty());
+        assert!(subscribers.awaits_a_change(4, in_time));
+        assert_eq!(subscribers.due(4, in_time).len(), 1);
     }
 
     #[test]

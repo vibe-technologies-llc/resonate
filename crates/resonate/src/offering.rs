@@ -2852,7 +2852,7 @@ mod tests {
 
     const ROOT_SEARCHES_A_SEARCHER_MAKES: usize = 1;
 
-    const A_WINDOW_READ_IS_ANSWERED_WITHIN: Duration = Duration::from_millis(250);
+    const NINE_WINDOW_READS_IN_TEN_ARE_ANSWERED_WITHIN: Duration = Duration::from_millis(25);
 
     #[test]
     fn sixteen_root_searches_at_once_leave_a_window_read_answered_within_its_deadline() {
@@ -2876,7 +2876,7 @@ mod tests {
             .expect("a song")
             .id;
 
-        let (slowest, searched) = thread::scope(|scope| {
+        let (mut waits, searched) = thread::scope(|scope| {
             let searchers: Vec<_> = (0..SEARCHES_AT_ONCE)
                 .map(|_| {
                     scope.spawn(|| {
@@ -2896,13 +2896,13 @@ mod tests {
                     })
                 })
                 .collect();
-            let mut slowest = Duration::ZERO;
+            let mut waits = Vec::new();
 
             while searchers.iter().any(|searcher| !searcher.is_finished()) {
                 let since = Instant::now();
 
                 library.track(shown).expect("a window read");
-                slowest = slowest.max(since.elapsed());
+                waits.push(since.elapsed());
                 thread::sleep(Duration::from_millis(5));
             }
 
@@ -2910,10 +2910,13 @@ mod tests {
                 .into_iter()
                 .flat_map(|searcher| searcher.join().expect("a searcher"))
                 .collect();
-            (slowest, searched)
+            (waits, searched)
         });
         let _ = fs::remove_dir_all(&root);
 
+        waits.sort_unstable();
+
+        let nine_in_ten = waits[waits.len() * 9 / 10];
         let found = searched
             .iter()
             .filter(|outcome| matches!(outcome, Ok(Searched::Found(_))))
@@ -2929,8 +2932,8 @@ mod tests {
             .collect();
 
         assert!(
-            slowest < A_WINDOW_READ_IS_ANSWERED_WITHIN,
-            "a window read waited {slowest:?}"
+            nine_in_ten < NINE_WINDOW_READS_IN_TEN_ARE_ANSWERED_WITHIN,
+            "one window read in ten waited {nine_in_ten:?} or longer"
         );
         assert!(found > 0);
         assert!(unexpected.is_empty(), "{unexpected:?}");

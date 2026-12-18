@@ -571,7 +571,10 @@ cut from a cue sheet is the one exception (*A cut served as WAVE*).
   While a ContentDirectory subscriber is held, a container newly watched is printed at that
   revision (`print_new`: a hash of its own `Held` and the first `BROWSED_AT_MOST` children with
   their total, the root's the four top totals), the print kept only where the revision has not
-  moved meanwhile. Once a subscriber is due a change (`awaits_a_change`), every container watched
+  moved meanwhile. Once a subscriber is due a change (`awaits_a_change`, asked at the same instant as
+  `due`, since a subscriber falling due between two readings of the clock was told of a revision whose
+  containers had not been compared:
+  `a_subscriber_not_awaiting_a_change_at_an_instant_is_not_due_at_it`), every container watched
   since an earlier revision is printed again and named, `id,revision`, where the print differs, was
   never kept, cannot be taken (more children than one page, so a whole catalog's Songs is named at
   every change) or the container is gone (then it is no longer watched): a change can be named
@@ -709,7 +712,9 @@ cut from a cue sheet is the one exception (*A cut served as WAVE*).
   `ReaderShare` (`library.md`), half the pool, awaited at most `A_TURN_IS_AWAITED_AT_MOST` (5 s)
   and failed past it (`NoTurnToRead`, a SOAP `501` as any failure), so sixteen answers at once,
   each a root search's four ranked reads, leave the window readers of its own
-  (`sixteen_root_searches_at_once_leave_a_window_read_answered_within_its_deadline`). `Offered` holds the running `MediaServer` for the window (*binary.md*'s `share-catalog-on-network` and `offer-name`), and `resonate offer` runs one with no window until interrupted (`offer::offer`).
+  (`sixteen_root_searches_at_once_leave_a_window_read_answered_within_its_deadline`, which holds the
+  ninetieth percentile to 25 ms and never the slowest: it reads under 0.3 ms with the share and 77 ms
+  or more without it, while one preempted read alone passes 250 ms on a hosted Mac). `Offered` holds the running `MediaServer` for the window (*binary.md*'s `share-catalog-on-network` and `offer-name`), and `resonate offer` runs one with no window until interrupted (`offer::offer`).
 - **A cut served as WAVE.** A song cut from a cue sheet is a span of a file and no byte range of
   it, so it is decoded and sent as WAVE, and the crate stays blind to decoding: the seam's `Pcm`
   (`decoded.rs`, `seek` to a frame of the cut and `next_block`, each with its own `Failure`) is what

@@ -378,13 +378,15 @@ fn tell_each_change<C: Catalog>(shared: &Weak<Shared<C>>, heard: &Receiver<()>) 
             shared.watched.print_new(shared.catalog.as_ref(), revision);
         }
 
-        if shared.subscribers.awaits_a_change(revision) {
+        let now = Instant::now();
+
+        if shared.subscribers.awaits_a_change(revision, now) {
             let changed = shared.watched.changed(shared.catalog.as_ref(), revision);
 
             shared.subscribers.note(&changed);
         }
 
-        for telling in shared.subscribers.due(revision) {
+        for telling in shared.subscribers.due(revision, now) {
             told_apart(&shared, telling);
         }
     }
