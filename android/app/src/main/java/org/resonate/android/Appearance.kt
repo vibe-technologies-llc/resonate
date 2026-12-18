@@ -12,13 +12,13 @@ enum class ThemeMode(@StringRes val label: Int, @StringRes val detail: Int) {
 }
 
 enum class Accent(@StringRes val label: Int, val hex: Int) {
-    MAUVE(R.string.appearance_accent_mauve, 0xB98EF0),
+    MAUVE(R.string.appearance_accent_mauve, 0xC09AF7),
     BLUE(R.string.appearance_accent_blue, 0x7CB6EA),
     TEAL(R.string.appearance_accent_teal, 0x5ECFC0),
     GREEN(R.string.appearance_accent_green, 0x5CCB92),
     AMBER(R.string.appearance_accent_amber, 0xE4A960),
     PEACH(R.string.appearance_accent_peach, 0xE8875F),
-    RED(R.string.appearance_accent_red, 0xE36F6F),
+    RED(R.string.appearance_accent_red, 0xEA7676),
 }
 
 data class Appearance(

@@ -114,7 +114,13 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.maxHeapSize = "2g" }
+            all {
+                it.maxHeapSize = "2g"
+                it.inputs
+                    .file(rootProject.layout.projectDirectory.file("../crates/resonate-ui/src/theme.rs"))
+                    .withPropertyName("desktopPalette")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+            }
         }
     }
 }
