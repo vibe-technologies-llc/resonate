@@ -335,7 +335,6 @@ impl RootView {
             .flex_none()
             .gap_1()
             .p_3()
-            .pt_2()
             .border_t_1()
             .border_color(rgb(theme::border()))
             .w(px(theme::sidebar_width() - 1.0))
