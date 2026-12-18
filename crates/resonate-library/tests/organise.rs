@@ -2268,14 +2268,26 @@ fn a_re_scan_after_a_move_still_finds_one_album_rather_than_two() -> Result<()> 
     let before = only_album(&library)?;
     let cover = png(64);
 
-    let written = beside(&database)
+    let catalog = beside(&database);
+
+    let written = catalog
         .execute(
-            "UPDATE albums SET mbid = ?1, cover_art = ?2, cover_source = ?3 WHERE id = ?4",
-            rusqlite::params![RELEASE, cover, 1, before.id.get() as i64],
+            "UPDATE albums SET mbid = ?1, cover_source = ?2 WHERE id = ?3",
+            rusqlite::params![RELEASE, 1, before.id.get() as i64],
         )
         .expect("the album the enrichment answers for is writable");
+    let covered = catalog
+        .execute(
+            "INSERT INTO album_covers (album_id, art) VALUES (?1, ?2)
+             ON CONFLICT (album_id) DO UPDATE SET art = excluded.art",
+            rusqlite::params![before.id.get() as i64, cover],
+        )
+        .expect("the album's cover is writable");
 
     assert_eq!(written, 1, "one album row was expected to be answered for");
+    assert_eq!(covered, 1, "one cover was expected to be kept");
+
+    drop(catalog);
 
     applied(&library)?;
 

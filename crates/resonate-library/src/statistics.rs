@@ -55,8 +55,10 @@ const THE_ALBUMS_MOST_LISTENED_TO: &str = "SELECT a.id, a.title, owner.name, a.i
       ORDER BY listened DESC, count(*) DESC, a.title COLLATE NOCASE
       LIMIT ?2";
 
-const THE_ARTISTS_MOST_LISTENED_TO: &str =
-    "SELECT r.id, r.name, NULL, NULL, r.portrait IS NOT NULL, count(*),
+const THE_ARTISTS_MOST_LISTENED_TO: &str = concat!(
+    "SELECT r.id, r.name, NULL, NULL, ",
+    store::portrayed!("r"),
+    ", count(*),
             coalesce(sum(l.heard), 0) AS listened
        FROM listens l
        JOIN tracks t ON t.id = l.track_id
@@ -64,7 +66,8 @@ const THE_ARTISTS_MOST_LISTENED_TO: &str =
       WHERE l.at >= ?1
       GROUP BY r.id
       ORDER BY listened DESC, count(*) DESC, r.name COLLATE NOCASE
-      LIMIT ?2";
+      LIMIT ?2"
+);
 
 const WHAT_WAS_HEARD_EACH_QUARTER_HOUR: &str = "SELECT quarter, sum(plays), sum(listened) FROM (
          SELECT l.at / ?1 AS quarter, count(*) AS plays,

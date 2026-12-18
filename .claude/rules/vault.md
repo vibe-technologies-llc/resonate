@@ -448,10 +448,12 @@ gaining `Vault`, the `vault_objects` and `kept_tags` tables; their schema is in 
 - **`retag` passes a vaulted row over** (`Unwritten::Vaulted`); **`organise` does not** (vault keyed
   by content).
 - **An album holds a cover where it holds either column**: `album_columns` and `asking_albums` read
-  `cover_art IS NOT NULL OR cover_path IS NOT NULL`. `gather`'s fill takes the loser's whole cover
-  only where the survivor holds neither.
-- **A cover moves into the vault once per album**: `enriched::vault_the_cover` clears `cover_art` in
-  the statement writing `cover_path`, only where `cover_art` is still the bytes the import encoded.
+  `cover_print IS NOT NULL OR cover_path IS NOT NULL`, the print standing for the bytes kept in
+  `album_covers` (`library.md`). `gather`'s fill takes the loser's whole cover only where the
+  survivor holds neither.
+- **A cover moves into the vault once per album**: `enriched::vault_the_cover` writes `cover_path`
+  only where `album_covers` still holds the bytes the import encoded, and lets go of that row in
+  the same transaction.
   `land_archive_cover` and the scan's `store::land_covers` carry `AND cover_path IS NULL`. Import asks
   `cover_the_vault_lacks`; a cover `image` cannot read or whose format code names nothing
   (`UntypedCoverArt`, `UnknownImageFormat`) is a warning and a `covers_passed` count, not the end of

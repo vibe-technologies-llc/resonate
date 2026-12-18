@@ -256,8 +256,8 @@ impl Library {
         let stored = self.inner.read(|connection| {
             connection
                 .query_row(
-                    "SELECT cover_art, cover_format FROM albums
-                      WHERE id = ?1 AND cover_path IS NULL AND cover_art IS NOT NULL",
+                    "SELECT c.art, c.format FROM album_covers c JOIN albums a ON a.id = c.album_id
+                      WHERE a.id = ?1 AND a.cover_path IS NULL",
                     params![id.get() as i64],
                     |row| Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, Option<i64>>(1)?)),
                 )

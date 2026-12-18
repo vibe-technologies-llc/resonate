@@ -182,7 +182,7 @@ data.
 - **`Library::read_unwalked` reads songs held on no disk**: the files named under a root, through
   the `Sources` given, with no walk, no stat and no watch. Each is read as a scan reads a file
   (`read_candidate`, then `commit`), and the covers a scan owes are read through the same sources
-  (`OwedCovers::read_through`), so a scene's covers land in `albums.cover_art`. A real scan passes
+  (`OwedCovers::read_through`), so a scene's covers land in `album_covers`. A real scan passes
   `Sources::local()`.
 
 ## The phones

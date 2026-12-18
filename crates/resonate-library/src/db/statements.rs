@@ -1,4 +1,4 @@
-use crate::MusicFilters;
+use crate::{MusicFilters, store};
 
 pub(super) const INDEX_LOOKUP: &str =
     "tracks.id IN (SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH ?)";
@@ -179,7 +179,7 @@ pub(super) fn album_columns(filters: MusicFilters) -> String {
         "a.id, {title}, a.artist_id, a.year,
      (SELECT count(*) FROM tracks t WHERE t.album_id = a.id AND {shown}) AS {counted},
      (SELECT count(DISTINCT t.artist_id) FROM tracks t WHERE t.album_id = a.id),
-     (a.cover_art IS NOT NULL OR a.cover_path IS NOT NULL), a.mbid,
+     (a.cover_print IS NOT NULL OR a.cover_path IS NOT NULL), a.mbid,
      (SELECT count(*) FROM release_tracks rt WHERE rt.album_id = a.id AND rt.track_id IS NULL), {owner},
      a.favourite, a.kind",
         title = album_title!(),
@@ -206,7 +206,8 @@ pub(super) fn artist_tracks(filters: MusicFilters) -> String {
 pub(super) fn artist_columns(filters: MusicFilters) -> String {
     format!(
         "r.id, r.name, {albums} AS {shown_albums}, {tracks} AS {shown_tracks},
-     r.mbid, r.portrait IS NOT NULL, r.favourite",
+     r.mbid, {portrayed}, r.favourite",
+        portrayed = store::portrayed!("r"),
         albums = held_by_an_artist("count(DISTINCT t.album_id)", filters),
         shown_albums = shown_albums!(),
         tracks = artist_tracks(filters),
@@ -214,11 +215,14 @@ pub(super) fn artist_columns(filters: MusicFilters) -> String {
     )
 }
 
-pub(super) const LINKS_OF_UNPICTURED_ARTISTS: &str =
+pub(super) const LINKS_OF_UNPICTURED_ARTISTS: &str = concat!(
     "SELECT l.artist_id, l.relation, l.provider, l.url
        FROM artist_links l JOIN artists r ON r.id = l.artist_id
-      WHERE r.portrait IS NULL AND (r.portrait_asked IS NULL OR r.portrait_asked < ?1)
-      ORDER BY l.artist_id, l.url";
+      WHERE NOT ",
+    store::portrayed!("r"),
+    " AND (r.portrait_asked IS NULL OR r.portrait_asked < ?1)
+      ORDER BY l.artist_id, l.url"
+);
 
 pub(super) const WHAT_AN_ARTIST_HOLDS: &str = "SELECT count(DISTINCT album_id), count(*),
             sum(duration * 1.0 / sample_rate), sum(plays), max(played),

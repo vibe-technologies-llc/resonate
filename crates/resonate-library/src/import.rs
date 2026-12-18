@@ -844,16 +844,14 @@ mod tests {
                     .write(|transaction| {
                         transaction
                             .query_row(
-                                "INSERT INTO albums (title, cover_art, cover_format)
-                                 VALUES (?1, ?2, ?3) RETURNING id",
-                                params![
-                                    title,
-                                    first.bytes,
-                                    store::image_format_code(ImageFormat::Png)
-                                ],
+                                "INSERT INTO albums (title) VALUES (?1) RETURNING id",
+                                params![title],
                                 |row| row.get::<_, i64>(0),
                             )
                             .map_err(|source| Error::store(crate::error::StoreOp::Insert, source))
+                            .and_then(|id| {
+                                store::keep_the_cover(transaction, id, &first).map(|()| id)
+                            })
                     })
                     .map(|id| AlbumId::new(id as u64).expect("an album id"))
                     .expect("an album")
@@ -871,15 +869,7 @@ mod tests {
 
         library
             .inner()
-            .write(|transaction| {
-                transaction
-                    .execute(
-                        "UPDATE albums SET cover_art = ?1 WHERE id = ?2",
-                        params![better.bytes, raced.get() as i64],
-                    )
-                    .map(drop)
-                    .map_err(|source| Error::store(crate::error::StoreOp::Update, source))
-            })
+            .write(|transaction| store::keep_the_cover(transaction, raced.get() as i64, &better))
             .expect("a better cover landed");
 
         let moved_over_the_better = library

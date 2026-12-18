@@ -991,7 +991,7 @@ fn identify_the_credited(transaction: &Transaction<'_>, credit: &[Credit]) -> Re
     Ok(())
 }
 
-const PICTURED: &str = "(cover_art IS NOT NULL OR cover_path IS NOT NULL)";
+const PICTURED: &str = "(cover_print IS NOT NULL OR cover_path IS NOT NULL)";
 
 pub(crate) fn covers_wanted(inner: &Inner, most: usize) -> Result<Vec<Mbid>> {
     let most = i64::try_from(most).unwrap_or(i64::MAX);

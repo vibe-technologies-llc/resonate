@@ -377,7 +377,9 @@ impl Inner {
         let stored = self.read(|connection| {
             connection
                 .query_row(
-                    "SELECT cover_art, cover_format, cover_path FROM albums WHERE id = ?1",
+                    "SELECT c.art, c.format, a.cover_path
+                       FROM albums a LEFT JOIN album_covers c ON c.album_id = a.id
+                      WHERE a.id = ?1",
                     params![id.get() as i64],
                     |row| {
                         Ok((
@@ -776,9 +778,11 @@ impl Inner {
     }
 }
 
-const NAMED_TABLES: [&str; 5] = [
+const NAMED_TABLES: [&str; 7] = [
     "albums",
+    "album_covers",
     "artists",
+    "artist_portraits",
     "artist_genres",
     "track_credits",
     "collaborations",
@@ -786,7 +790,7 @@ const NAMED_TABLES: [&str; 5] = [
 const NAMES_MOVED: &str = "names_moved";
 const PLANS_MOVED: &str = "plans_moved";
 
-const PLANNED_FROM: [(&str, Option<&[&str]>); 8] = [
+const PLANNED_FROM: [(&str, Option<&[&str]>); 9] = [
     (
         "tracks",
         Some(&[
@@ -820,7 +824,6 @@ const PLANNED_FROM: [(&str, Option<&[&str]>); 8] = [
             "release_title",
             "artist_id",
             "year",
-            "cover_art",
             "cover_key",
             "cover_path",
             "mbid",
@@ -832,6 +835,7 @@ const PLANNED_FROM: [(&str, Option<&[&str]>); 8] = [
             "answered",
         ]),
     ),
+    ("album_covers", None),
     ("artists", Some(&["name", "mbid", "answered"])),
     ("roots", Some(&["path"])),
     ("release_tracks", None),

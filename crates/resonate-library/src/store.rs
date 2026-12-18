@@ -47,6 +47,16 @@ macro_rules! the_picture_of {
     };
 }
 pub(crate) use the_picture_of;
+macro_rules! portrayed {
+    ($artist:literal) => {
+        concat!(
+            "EXISTS (SELECT 1 FROM artist_portraits p WHERE p.artist_id = ",
+            $artist,
+            ".id)"
+        )
+    };
+}
+pub(crate) use portrayed;
 
 pub const ORPHANS: &str = concat!(
     "
@@ -260,19 +270,16 @@ pub fn land_covers(tx: &Transaction<'_>, cache: &mut Cache, read: ReadCovers) ->
             .is_some_and(|archived| betters(&archived, &art));
 
         if !cover_present(tx, album)? && !bettered {
-            cached(
+            let landed = cached(
                 tx,
-                "UPDATE albums SET cover_art = ?1, cover_format = ?2, cover_source = ?3
-                  WHERE id = ?4 AND cover_path IS NULL",
-                params![
-                    art.bytes,
-                    image_format_code(art.format),
-                    cover_source_code(CoverSource::File),
-                    album
-                ],
+                "UPDATE albums SET cover_source = ?1 WHERE id = ?2 AND cover_path IS NULL",
+                params![cover_source_code(CoverSource::File), album],
             )
-            .map(drop)
             .map_err(|source| Error::store(StoreOp::Update, source))?;
+
+            if landed > 0 {
+                keep_the_cover(tx, album, &art)?;
+            }
         }
 
         cache.covered.insert(album);
@@ -451,15 +458,24 @@ pub(crate) fn take_over_artist(tx: &Transaction<'_>, gone: i64, keeps: i64) -> R
         "UPDATE artists SET
              favourite       = coalesce(min(artists.favourite, o.favourite),
                                         artists.favourite, o.favourite),
-             portrait_format = CASE WHEN artists.portrait IS NULL
-                                    THEN o.portrait_format ELSE artists.portrait_format END,
-             portrait        = coalesce(artists.portrait, o.portrait),
              tagged_sort     = coalesce(artists.tagged_sort, o.tagged_sort)
           FROM (SELECT * FROM artists WHERE id = ?1) AS o
          WHERE artists.id = ?2",
         params![gone, keeps],
     )
     .map_err(|source| Error::store(StoreOp::Update, source))?;
+    cached(
+        tx,
+        "UPDATE OR IGNORE artist_portraits SET artist_id = ?2 WHERE artist_id = ?1",
+        params![gone, keeps],
+    )
+    .map_err(|source| Error::store(StoreOp::Update, source))?;
+    cached(
+        tx,
+        "DELETE FROM artist_portraits WHERE artist_id = ?1",
+        params![gone],
+    )
+    .map_err(|source| Error::store(StoreOp::Delete, source))?;
     cached(tx, "DELETE FROM artists WHERE id = ?1", params![gone])
         .map(drop)
         .map_err(|source| Error::store(StoreOp::Delete, source))
@@ -2184,6 +2200,31 @@ pub fn betters(candidate: &CoverArt, held: &CoverArt) -> bool {
     held < A_SMALL_COVER_BELOW && candidate >= held.saturating_mul(BETTERED_BY_AT_LEAST)
 }
 
+pub(crate) fn keep_the_cover(
+    connection: &rusqlite::Connection,
+    album: i64,
+    art: &CoverArt,
+) -> Result<()> {
+    cached(
+        connection,
+        "INSERT INTO album_covers (album_id, format, art) VALUES (?1, ?2, ?3)
+             ON CONFLICT (album_id) DO UPDATE SET format = excluded.format, art = excluded.art",
+        params![album, image_format_code(art.format), art.bytes],
+    )
+    .map(drop)
+    .map_err(|source| Error::store(StoreOp::Update, source))
+}
+
+pub(crate) fn let_go_of_the_cover(connection: &rusqlite::Connection, album: i64) -> Result<()> {
+    cached(
+        connection,
+        "DELETE FROM album_covers WHERE album_id = ?1",
+        params![album],
+    )
+    .map(drop)
+    .map_err(|source| Error::store(StoreOp::Delete, source))
+}
+
 pub(crate) fn held_picture(
     connection: &rusqlite::Connection,
     album: i64,
@@ -2191,9 +2232,9 @@ pub(crate) fn held_picture(
 ) -> Result<Option<CoverArt>> {
     let held = queried(
         connection,
-        "SELECT cover_art FROM albums
-              WHERE id = ?1 AND cover_path IS NULL AND cover_art IS NOT NULL
-                AND (?2 IS NULL OR cover_source = ?2)",
+        "SELECT c.art FROM album_covers c JOIN albums a ON a.id = c.album_id
+              WHERE a.id = ?1 AND a.cover_path IS NULL
+                AND (?2 IS NULL OR a.cover_source = ?2)",
         params![album, source.map(cover_source_code)],
         |row| row.get::<_, Vec<u8>>(0),
     )
@@ -2210,7 +2251,7 @@ pub(crate) fn held_picture(
 fn cover_present(tx: &Transaction<'_>, album: i64) -> Result<bool> {
     queried(
         tx,
-        "SELECT (cover_art IS NOT NULL AND cover_source = ?2) OR cover_path IS NOT NULL
+        "SELECT (cover_print IS NOT NULL AND cover_source = ?2) OR cover_path IS NOT NULL
                FROM albums WHERE id = ?1",
         params![album, cover_source_code(CoverSource::File)],
         |row| row.get::<_, bool>(0),
@@ -3424,13 +3465,15 @@ mod tests {
         schema::lay_out(&connection).expect("the schema applies");
         connection
             .execute_batch(
-                "INSERT INTO artists (id, key, name, mbid, favourite, portrait, portrait_format)
+                "INSERT INTO artists (id, key, name, mbid, favourite)
                  VALUES
                      (1, 'marcin przybylowicz', 'Marcin Przybylowicz',
-                      '8d8e1d53-2a0a-4b53-9f0b-d1d4e7c1b3a8', 900, NULL, NULL),
-                     (2, 'marcin przybyłowicz', 'Marcin Przybyłowicz', NULL, 500, x'89', 1),
-                     (3, 'adam skorupa', 'Adam Skorupa', NULL, NULL, x'01', 0),
-                     (4, 'adam skórupa', 'Adam Skórupa', NULL, 700, x'02', 1);",
+                      '8d8e1d53-2a0a-4b53-9f0b-d1d4e7c1b3a8', 900),
+                     (2, 'marcin przybyłowicz', 'Marcin Przybyłowicz', NULL, 500),
+                     (3, 'adam skorupa', 'Adam Skorupa', NULL, NULL),
+                     (4, 'adam skórupa', 'Adam Skórupa', NULL, 700);
+                 INSERT INTO artist_portraits (artist_id, format, portrait)
+                 VALUES (2, 1, x'89'), (3, 0, x'01'), (4, 1, x'02');",
             )
             .expect("a catalog keyed the old way");
 
@@ -3442,7 +3485,9 @@ mod tests {
         let held = |id: i64| {
             connection
                 .query_row(
-                    "SELECT favourite, portrait, portrait_format FROM artists WHERE id = ?1",
+                    "SELECT r.favourite, p.portrait, p.format
+                       FROM artists r LEFT JOIN artist_portraits p ON p.artist_id = r.id
+                      WHERE r.id = ?1",
                     params![id],
                     |row| {
                         Ok((

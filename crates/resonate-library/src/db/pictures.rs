@@ -155,7 +155,7 @@ impl Library {
         let stored = self.inner.read(|connection| {
             connection
                 .query_row(
-                    "SELECT portrait, portrait_format FROM artists WHERE id = ?1",
+                    "SELECT portrait, format FROM artist_portraits WHERE artist_id = ?1",
                     params![id.get() as i64],
                     |row| {
                         Ok((

@@ -17,7 +17,7 @@ use crate::{
 
 const ONE_DISC: u32 = 1;
 
-const UNCOVERED: &str = "albums.cover_art IS NULL AND albums.cover_path IS NULL";
+const UNCOVERED: &str = "albums.cover_print IS NULL AND albums.cover_path IS NULL";
 
 const WAITS_DOUBLE_AT_MOST: u32 = 5;
 
@@ -370,6 +370,7 @@ pub(crate) fn forget_the_match(tx: &Transaction<'_>, album: AlbumId) -> Result<b
         params![id],
     )
     .map_err(|source| Error::store(StoreOp::Update, source))?;
+    let_go_of_the_archives_cover(tx, id)?;
     tx.execute(
         "UPDATE albums SET
              mbid           = NULL,
@@ -380,8 +381,6 @@ pub(crate) fn forget_the_match(tx: &Transaction<'_>, album: AlbumId) -> Result<b
              kind           = NULL,
              disambiguation = NULL,
              front_cover    = NULL,
-             cover_art      = CASE WHEN cover_source = ?2 THEN NULL ELSE cover_art END,
-             cover_format   = CASE WHEN cover_source = ?2 THEN NULL ELSE cover_format END,
              cover_source   = CASE WHEN cover_source = ?2 THEN ?3 ELSE cover_source END,
              asks           = 0,
              refusals       = 0,
@@ -437,10 +436,9 @@ pub(crate) fn forget_what_was_fetched_for(
         .ok_or(Error::UnknownTrack(track))?;
 
     if let Some(album) = album {
+        let_go_of_the_archives_cover(tx, album)?;
         tx.execute(
             "UPDATE albums SET
-                 cover_art    = CASE WHEN cover_source = ?2 THEN NULL ELSE cover_art END,
-                 cover_format = CASE WHEN cover_source = ?2 THEN NULL ELSE cover_format END,
                  cover_source = CASE WHEN cover_source = ?2 THEN ?3 ELSE cover_source END,
                  cover_asked  = NULL,
                  asks         = 0,
@@ -614,6 +612,16 @@ fn albums_sharing(tx: &Transaction<'_>, album: i64, release: &str, key: &str) ->
         .map_err(|source| Error::store(StoreOp::Query, source))
 }
 
+fn let_go_of_the_archives_cover(tx: &Transaction<'_>, album: i64) -> Result<()> {
+    tx.execute(
+        "DELETE FROM album_covers
+          WHERE album_id = ?1 AND (SELECT cover_source FROM albums WHERE id = ?1) = ?2",
+        params![album, store::cover_source_code(CoverSource::Archive)],
+    )
+    .map(drop)
+    .map_err(|source| Error::store(StoreOp::Delete, source))
+}
+
 pub(crate) fn gather(tx: &Transaction<'_>, into: i64, other: i64) -> Result<()> {
     tracing::debug!(
         into,
@@ -631,27 +639,41 @@ pub(crate) fn gather(tx: &Transaction<'_>, into: i64, other: i64) -> Result<()> 
             .map_err(|source| Error::store(StoreOp::Update, source))?;
     }
 
+    let uncovered = tx
+        .query_row(
+            &format!("SELECT {UNCOVERED} FROM albums WHERE id = ?1"),
+            params![into],
+            |row| row.get::<_, bool>(0),
+        )
+        .optional()
+        .map_err(|source| Error::store(StoreOp::Query, source))?
+        .unwrap_or(false);
+
     tx.execute(
-        &format!(
-            "UPDATE albums SET
+        "UPDATE albums SET
              artist_id     = CASE WHEN albums.artist_id IS o.artist_id THEN albums.artist_id END,
-             cover_art     = CASE WHEN {uncovered} THEN o.cover_art ELSE albums.cover_art END,
-             cover_format  = CASE WHEN {uncovered} THEN o.cover_format ELSE albums.cover_format END,
-             cover_source  = CASE WHEN {uncovered} THEN o.cover_source ELSE albums.cover_source END,
-             cover_key     = CASE WHEN {uncovered} THEN o.cover_key ELSE albums.cover_key END,
-             cover_path    = CASE WHEN {uncovered} THEN o.cover_path ELSE albums.cover_path END,
+             cover_source  = CASE WHEN ?3 THEN o.cover_source ELSE albums.cover_source END,
+             cover_key     = CASE WHEN ?3 THEN o.cover_key ELSE albums.cover_key END,
+             cover_path    = CASE WHEN ?3 THEN o.cover_path ELSE albums.cover_path END,
              favourite     = coalesce(min(albums.favourite, o.favourite), albums.favourite, o.favourite),
              year          = coalesce(albums.year, o.year),
              tagged_tracks = coalesce(albums.tagged_tracks, o.tagged_tracks),
              tagged_sort   = coalesce(albums.tagged_sort, o.tagged_sort)
           FROM (SELECT * FROM albums WHERE id = ?2) AS o
          WHERE albums.id = ?1",
-            uncovered = UNCOVERED,
-        ),
-        params![into, other],
+        params![into, other, uncovered],
     )
     .map_err(|source| Error::store(StoreOp::Update, source))?;
 
+    if uncovered {
+        tx.execute(
+            "UPDATE album_covers SET album_id = ?1 WHERE album_id = ?2",
+            params![into, other],
+        )
+        .map_err(|source| Error::store(StoreOp::Update, source))?;
+    }
+
+    store::let_go_of_the_cover(tx, other)?;
     tx.execute("DELETE FROM albums WHERE id = ?1", params![other])
         .map(drop)
         .map_err(|source| Error::store(StoreOp::Delete, source))
@@ -986,19 +1008,23 @@ pub(crate) fn land_archive_cover(
 ) -> Result<bool> {
     let bettering = store::held_picture(tx, album.get() as i64, None)?
         .is_some_and(|held| store::betters(art, &held));
-    tx.execute(
-        "UPDATE albums SET cover_art = ?1, cover_format = ?2, cover_source = ?3
-          WHERE id = ?4 AND (cover_art IS NULL OR ?5) AND cover_path IS NULL",
-        params![
-            art.bytes,
-            store::image_format_code(art.format),
-            store::cover_source_code(CoverSource::Archive),
-            album.get() as i64,
-            bettering,
-        ],
-    )
-    .map(|changed| changed > 0)
-    .map_err(|source| Error::store(StoreOp::Update, source))
+    let landed = tx
+        .execute(
+            "UPDATE albums SET cover_source = ?1
+              WHERE id = ?2 AND (cover_print IS NULL OR ?3) AND cover_path IS NULL",
+            params![
+                store::cover_source_code(CoverSource::Archive),
+                album.get() as i64,
+                bettering,
+            ],
+        )
+        .map(|changed| changed > 0)
+        .map_err(|source| Error::store(StoreOp::Update, source))?;
+
+    if landed {
+        store::keep_the_cover(tx, album.get() as i64, art)?;
+    }
+    Ok(landed)
 }
 
 pub(crate) fn land_unheld_cover(
@@ -1141,10 +1167,11 @@ pub(crate) fn albums_owed_a_larger_cover(connection: &Connection) -> Result<Vec<
 
     let mut statement = connection
         .prepare(
-            "SELECT id, mbid, release_group, front_cover IS NOT 0, cover_art FROM albums
-              WHERE cover_art IS NOT NULL AND cover_path IS NULL
-                AND (mbid IS NOT NULL OR release_group IS NOT NULL)
-              ORDER BY id",
+            "SELECT a.id, a.mbid, a.release_group, a.front_cover IS NOT 0, c.art
+               FROM albums a JOIN album_covers c ON c.album_id = a.id
+              WHERE a.cover_path IS NULL
+                AND (a.mbid IS NOT NULL OR a.release_group IS NOT NULL)
+              ORDER BY a.id",
         )
         .map_err(|source| Error::store(StoreOp::Prepare, source))?;
 
@@ -1212,7 +1239,7 @@ pub(crate) fn land_vault_cover(
 ) -> Result<bool> {
     tx.execute(
         "UPDATE albums SET cover_key = ?1, cover_path = ?2, cover_source = ?3
-          WHERE id = ?4 AND cover_art IS NULL AND cover_path IS NULL",
+          WHERE id = ?4 AND cover_print IS NULL AND cover_path IS NULL",
         params![
             key.to_string(),
             within,
@@ -1231,20 +1258,27 @@ pub(crate) fn vault_the_cover(
     within: &str,
     encoded: &[u8],
 ) -> Result<bool> {
-    tx.execute(
-        "UPDATE albums SET cover_key = ?1, cover_path = ?2, cover_source = ?3,
-                           cover_art = NULL, cover_format = NULL
-          WHERE id = ?4 AND cover_path IS NULL AND cover_art = ?5",
-        params![
-            key.to_string(),
-            within,
-            store::cover_source_code(CoverSource::Vault),
-            album.get() as i64,
-            encoded,
-        ],
-    )
-    .map(|changed| changed > 0)
-    .map_err(|source| Error::store(StoreOp::Update, source))
+    let vaulted = tx
+        .execute(
+            "UPDATE albums SET cover_key = ?1, cover_path = ?2, cover_source = ?3
+              WHERE id = ?4 AND cover_path IS NULL
+                AND EXISTS (SELECT 1 FROM album_covers c
+                             WHERE c.album_id = albums.id AND c.art = ?5)",
+            params![
+                key.to_string(),
+                within,
+                store::cover_source_code(CoverSource::Vault),
+                album.get() as i64,
+                encoded,
+            ],
+        )
+        .map(|changed| changed > 0)
+        .map_err(|source| Error::store(StoreOp::Update, source))?;
+
+    if vaulted {
+        store::let_go_of_the_cover(tx, album.get() as i64)?;
+    }
+    Ok(vaulted)
 }
 
 pub(crate) fn stamp_track_asked(
@@ -1699,16 +1733,17 @@ pub(crate) fn land_portrait(
     art: &CoverArt,
 ) -> Result<bool> {
     tx.execute(
-        "UPDATE artists SET portrait = ?1, portrait_format = ?2
-          WHERE id = ?3 AND portrait IS NULL",
+        "INSERT INTO artist_portraits (artist_id, format, portrait)
+         SELECT id, ?2, ?3 FROM artists WHERE id = ?1
+             ON CONFLICT (artist_id) DO NOTHING",
         params![
-            art.bytes,
+            artist.get() as i64,
             store::image_format_code(art.format),
-            artist.get() as i64
+            art.bytes
         ],
     )
     .map(|changed| changed > 0)
-    .map_err(|source| Error::store(StoreOp::Update, source))
+    .map_err(|source| Error::store(StoreOp::Insert, source))
 }
 
 pub(crate) fn write_artist_mbid(tx: &Transaction<'_>, artist: ArtistId, mbid: &Mbid) -> Result<()> {
@@ -1755,7 +1790,7 @@ fn asking_albums(due: &str) -> String {
         "SELECT a.id, a.title, r.name,
                 (SELECT count(*) FROM tracks t WHERE t.album_id = a.id),
                 a.year, a.mbid, a.release_group, a.barcode, a.catalog_number,
-                a.tagged_tracks, r.mbid, (a.cover_art IS NOT NULL OR a.cover_path IS NOT NULL),
+                a.tagged_tracks, r.mbid, (a.cover_print IS NOT NULL OR a.cover_path IS NOT NULL),
                 {HOLDS_RELEASE_ROWS}, {due}
            FROM albums a LEFT JOIN artists r ON r.id = a.artist_id"
     )
@@ -2111,7 +2146,11 @@ impl RawTrackToAsk {
 pub(crate) fn artist_to_ask(connection: &Connection, id: ArtistId) -> Result<Option<ArtistToAsk>> {
     let found = connection
         .query_row(
-            "SELECT name, mbid, portrait IS NOT NULL FROM artists WHERE id = ?1",
+            concat!(
+                "SELECT name, mbid, ",
+                store::portrayed!("artists"),
+                " FROM artists WHERE id = ?1"
+            ),
             [id.get() as i64],
             |row| {
                 Ok((

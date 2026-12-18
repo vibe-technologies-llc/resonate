@@ -1244,7 +1244,7 @@ fn a_cover_naming_no_format_the_vault_knows_is_passed_over_and_the_import_carrie
 
     scan(&library, &options(&tree))?;
     beside(&database)
-        .execute("UPDATE albums SET cover_format = 99", [])
+        .execute("UPDATE album_covers SET format = 99", [])
         .expect("the catalog takes a format code");
 
     let summary = vaulted(&library, true)?;

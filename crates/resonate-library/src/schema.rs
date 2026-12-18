@@ -142,7 +142,58 @@ const MIGRATIONS: &[&str] = &[
     TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX,
     A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS,
     A_KEPT_SONG_NAMES_EACH_ARTIST_APART,
+    A_PICTURE_IS_KEPT_APART_FROM_THE_ROW_IT_PICTURES,
 ];
+
+const A_PICTURE_IS_KEPT_APART_FROM_THE_ROW_IT_PICTURES: &str = "
+CREATE TABLE artist_portraits (
+    artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE,
+    format    INTEGER,
+    portrait  BLOB NOT NULL
+) STRICT;
+
+INSERT INTO artist_portraits (artist_id, format, portrait)
+SELECT id, portrait_format, portrait FROM artists WHERE portrait IS NOT NULL;
+
+ALTER TABLE artists DROP COLUMN portrait;
+ALTER TABLE artists DROP COLUMN portrait_format;
+
+CREATE TABLE album_covers (
+    album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+    format   INTEGER,
+    art      BLOB NOT NULL
+) STRICT;
+
+INSERT INTO album_covers (album_id, format, art)
+SELECT id, cover_format, cover_art FROM albums WHERE cover_art IS NOT NULL;
+
+DROP TRIGGER albums_print_their_cover_when_added;
+DROP TRIGGER albums_print_their_cover_when_changed;
+
+ALTER TABLE albums DROP COLUMN cover_art;
+ALTER TABLE albums DROP COLUMN cover_format;
+
+CREATE TRIGGER albums_print_their_cover_when_kept AFTER INSERT ON album_covers
+     BEGIN
+         UPDATE albums
+            SET cover_print = length(new.art) || ':' || hex(substr(new.art, 1, 256))
+          WHERE id = new.album_id;
+     END;
+
+CREATE TRIGGER albums_print_their_cover_when_changed AFTER UPDATE ON album_covers
+     BEGIN
+         UPDATE albums SET cover_print = NULL
+          WHERE id = old.album_id AND old.album_id IS NOT new.album_id;
+         UPDATE albums
+            SET cover_print = length(new.art) || ':' || hex(substr(new.art, 1, 256))
+          WHERE id = new.album_id;
+     END;
+
+CREATE TRIGGER albums_print_their_cover_when_let_go AFTER DELETE ON album_covers
+     BEGIN
+         UPDATE albums SET cover_print = NULL WHERE id = old.album_id;
+     END;
+";
 
 const A_KEPT_SONG_NAMES_EACH_ARTIST_APART: &str = "
 ALTER TABLE kept_songs RENAME COLUMN artist TO artists;
@@ -2730,9 +2781,11 @@ mod tests {
             )
             .expect("the schema reads back");
         let kept: Vec<u8> = connection
-            .query_row("SELECT cover_art FROM albums WHERE id = 1", [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT art FROM album_covers WHERE album_id = 1",
+                [],
+                |row| row.get(0),
+            )
             .expect("the album's cover");
 
         assert!(owed, "the larger covers were not owed after the step");
@@ -3121,6 +3174,117 @@ mod tests {
             explored.as_deref().and_then(ArtistNames::read_kept),
             ArtistNames::one("The Orbiters")
         );
+        assert_eq!(
+            stamped(&connection).expect("the stamp reads back"),
+            Some(SCHEMA_FINGERPRINT)
+        );
+    }
+
+    #[test]
+    fn a_catalog_from_before_pictures_were_kept_apart_keeps_every_cover_portrait_and_print() {
+        type Pictured = (i64, Option<i64>, Vec<u8>);
+
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_PICTURE_IS_KEPT_APART_FROM_THE_ROW_IT_PICTURES)
+            .expect("the step keeping pictures apart");
+        let cover: Vec<u8> = (0..300_000_u32).map(|at| (at % 251) as u8).collect();
+        let portrait: Vec<u8> = (0..90_000_u32).map(|at| (at % 241) as u8).collect();
+        let pictured = |statement: &str| -> Vec<Pictured> {
+            connection
+                .prepare(statement)
+                .and_then(|mut read| {
+                    read.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                        .and_then(Iterator::collect)
+                })
+                .expect("the pictures read back")
+        };
+        let prints = || -> Vec<Option<String>> {
+            connection
+                .prepare("SELECT cover_print FROM albums ORDER BY id")
+                .and_then(|mut read| {
+                    read.query_map([], |row| row.get(0))
+                        .and_then(Iterator::collect)
+                })
+                .expect("the prints read back")
+        };
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+
+        connection
+            .execute(
+                "INSERT INTO albums (id, title, mbid, cover_art, cover_format, cover_source)
+                      VALUES (1, 'Orbits', 'aadf62d6-d475-42e0-b622-e6da7a59fdf7', ?1, 2, 1),
+                             (2, 'Tideline', NULL, ?2, NULL, 0),
+                             (3, 'Bare', NULL, NULL, NULL, 0)",
+                params![cover, &cover[..40]],
+            )
+            .expect("albums of before");
+        connection
+            .execute(
+                "INSERT INTO artists (id, key, name, portrait, portrait_format, favourite)
+                      VALUES (1, 'the orbiters', 'The Orbiters', ?1, 1, 7),
+                             (2, 'unseen', 'Unseen', NULL, NULL, NULL)",
+                params![portrait],
+            )
+            .expect("artists of before");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        let printed_before = prints();
+
+        lay_out(&connection).expect("the step keeping pictures apart");
+
+        let left_in_the_rows: i64 = connection
+            .query_row(
+                "SELECT (SELECT count(*) FROM pragma_table_info('albums')
+                          WHERE name IN ('cover_art', 'cover_format'))
+                      + (SELECT count(*) FROM pragma_table_info('artists')
+                          WHERE name IN ('portrait', 'portrait_format'))",
+                [],
+                |row| row.get(0),
+            )
+            .expect("the columns");
+        let kept_beside: (String, i64, i64) = connection
+            .query_row(
+                "SELECT a.mbid, a.cover_source, r.favourite FROM albums a, artists r
+                  WHERE a.id = 1 AND r.id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("what the rows held beside their pictures");
+
+        assert_eq!(
+            pictured("SELECT album_id, format, art FROM album_covers ORDER BY album_id"),
+            vec![(1, Some(2), cover.clone()), (2, None, cover[..40].to_vec())]
+        );
+        assert_eq!(
+            pictured("SELECT artist_id, format, portrait FROM artist_portraits ORDER BY artist_id"),
+            vec![(1, Some(1), portrait)]
+        );
+        assert_eq!(left_in_the_rows, 0);
+        assert_eq!(
+            kept_beside,
+            ("aadf62d6-d475-42e0-b622-e6da7a59fdf7".to_owned(), 1, 7)
+        );
+        assert_eq!(prints(), printed_before);
+        assert!(printed_before[0].is_some() && printed_before[2].is_none());
+
+        connection
+            .execute(
+                "UPDATE album_covers SET art = ?1 WHERE album_id = 1",
+                params![&cover[..40]],
+            )
+            .expect("a cover replaced");
+
+        assert_eq!(prints()[0], printed_before[1]);
         assert_eq!(
             stamped(&connection).expect("the stamp reads back"),
             Some(SCHEMA_FINGERPRINT)
@@ -4227,8 +4391,10 @@ mod tests {
         let printed_as_before = |id: i64| -> (Option<String>, Option<String>) {
             connection
                 .query_row(
-                    "SELECT cover_print, length(cover_art) || ':' || hex(substr(cover_art, 1, 256))
-                       FROM albums WHERE id = ?1",
+                    "SELECT a.cover_print,
+                            (SELECT length(c.art) || ':' || hex(substr(c.art, 1, 256))
+                               FROM album_covers c WHERE c.album_id = a.id)
+                       FROM albums a WHERE a.id = ?1",
                     [id],
                     |row| Ok((row.get(0)?, row.get(1)?)),
                 )
@@ -4237,11 +4403,16 @@ mod tests {
 
         lay_out(&connection).expect("the schema applies");
         connection
+            .execute_batch(
+                "INSERT INTO albums (id, title) VALUES (1, 'Kept'), (2, 'New'), (3, 'Bare'), (4, 'Gathered');",
+            )
+            .expect("four albums");
+        connection
             .execute(
-                "INSERT INTO albums (id, title, cover_art, cover_format) VALUES (1, 'Kept', ?1, 1)",
+                "INSERT INTO album_covers (album_id, format, art) VALUES (1, 1, ?1)",
                 [&cover],
             )
-            .expect("an album held");
+            .expect("a cover kept");
 
         let (carried_print, carried_before) = printed_as_before(1);
 
@@ -4250,28 +4421,47 @@ mod tests {
 
         connection
             .execute(
-                "INSERT INTO albums (id, title, cover_art, cover_format) VALUES (2, 'New', ?1, 1)",
+                "INSERT INTO album_covers (album_id, format, art) VALUES (2, 1, ?1)",
                 [&cover[..10]],
             )
-            .expect("an album added");
-        connection
-            .execute("INSERT INTO albums (id, title) VALUES (3, 'Bare')", [])
-            .expect("an album with no cover");
+            .expect("a shorter cover kept");
 
         let (added, added_before) = printed_as_before(2);
 
+        assert!(added.is_some());
         assert_eq!(added, added_before);
         assert_eq!(printed_as_before(3), (None, None));
 
         connection
-            .execute("UPDATE albums SET cover_art = ?1 WHERE id = 3", [&cover])
-            .expect("a cover found");
+            .execute(
+                "UPDATE album_covers SET art = ?1 WHERE album_id = 2",
+                [&cover],
+            )
+            .expect("a cover bettered");
         connection
-            .execute("UPDATE albums SET cover_art = NULL WHERE id = 1", [])
+            .execute(
+                "UPDATE album_covers SET album_id = 4 WHERE album_id = 2",
+                [],
+            )
+            .expect("a cover handed to another album");
+        connection
+            .execute("DELETE FROM album_covers WHERE album_id = 1", [])
             .expect("a cover dropped");
 
-        assert_eq!(printed_as_before(3).0, carried_print);
+        assert_eq!(printed_as_before(4).0, carried_print);
+        assert_eq!(printed_as_before(4).1, carried_print);
+        assert_eq!(printed_as_before(2), (None, None));
         assert_eq!(printed_as_before(1), (None, None));
+
+        connection
+            .execute("DELETE FROM albums WHERE id = 4", [])
+            .expect("an album gone");
+
+        let left: i64 = connection
+            .query_row("SELECT count(*) FROM album_covers", [], |row| row.get(0))
+            .expect("the covers left");
+
+        assert_eq!(left, 0);
     }
 
     #[test]
