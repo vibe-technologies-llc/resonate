@@ -280,8 +280,10 @@ audio engine. Playback and download services each retain the repository; the las
 release cancels its workers and saves and closes the engine off the main thread, then clears the
 published snapshot, so a service made afterwards never draws the playing state the closed engine last
 had (`PlaybackLifecycleTest`). A later service
-waits for that cleanup before opening another. Closing replaces the engine's deferred with a fresh one,
-so nothing awaits a closed native player; a native library that will not load fails it with an
+waits for that cleanup before opening another. Closing replaces the engine's deferred with a fresh one and cancels the one it replaces (`AwaitedEngine`),
+so nothing awaits a closed native player, and whoever awaited an engine closed before it opened (a service
+released while the last engine is still shutting down) waits for the next: left uncancelled it held the
+queue of actions for good (`whoeverAwaitsAnEngineClosedBeforeItOpenedIsHandedTheNextOne`); a native library that will not load fails it with an
 `IllegalStateException` and the repository's scope logs anything else that escapes. A seek within
 the current song only seeks, and a seek to another row compares against the place read on the main
 thread when it was asked. `refresh()` reads on the IO dispatcher whoever calls it. The snapshot's `waiting` (`mobile.md`) becomes the status when it begins and is cleared when it

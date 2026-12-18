@@ -1,5 +1,10 @@
 package org.resonate.android
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -26,6 +31,35 @@ class PollPaceTest {
     fun aRecentAskIsAnsweredAtTheBusyPaceWhereverTheAppIs() {
         assertEquals(PollPace.BUSY_MS, PollPace.intervalMs(false, false, false, true))
         assertEquals(PollPace.BUSY_MS, PollPace.intervalMs(true, false, false, true))
+    }
+
+    @Test
+    fun whoeverAwaitsAnEngineClosedBeforeItOpenedIsHandedTheNextOne() = runBlocking {
+        val engines = AwaitedEngine<String>()
+        engines.opening()
+        val waiter = async(start = CoroutineStart.UNDISPATCHED) { engines.await() }
+
+        engines.closing()
+        yield()
+        engines.opening()
+        engines.closing()
+        yield()
+        assertFalse(waiter.isCompleted)
+
+        engines.opening().complete("third")
+        assertEquals("third", withTimeout(5_000) { waiter.await() })
+    }
+
+    @Test
+    fun anEngineThatFailedIsToldToWhoeverAwaitsItAndTheNextOpensAfresh() = runBlocking {
+        val engines = AwaitedEngine<String>()
+        engines.opening().completeExceptionally(IllegalStateException())
+
+        assertTrue(engines.settled)
+        assertTrue(runCatching { engines.await() }.exceptionOrNull() is IllegalStateException)
+
+        engines.opening().complete("second")
+        assertEquals("second", engines.await())
     }
 
     @Test

@@ -160,7 +160,7 @@ class LibraryRepository(
                     fail(words.string(R.string.notice_player_failed))
                 }
         )
-    @Volatile @PublishedApi internal var engine = CompletableDeferred<MobilePlayer>()
+    @PublishedApi internal val engine = AwaitedEngine<MobilePlayer>()
     private val actions = Channel<(MobilePlayer) -> Unit>(Channel.UNLIMITED)
     private val access = Mutex()
     @PublishedApi internal val openEngine = OpenEngine<MobilePlayer> { it.close() }
@@ -339,7 +339,7 @@ class LibraryRepository(
     }
 
     fun languagesChanged(configuration: Configuration) {
-        if (!engine.isCompleted || mutableStaged.value != null) return
+        if (!engine.settled || mutableStaged.value != null) return
         scope.launch { SpokenLanguages.tell(configuration) }
     }
 
@@ -402,8 +402,7 @@ class LibraryRepository(
         started = true
         documentScope = CoroutineScope(SupervisorJob(scope.coroutineContext[Job]) + Dispatchers.IO)
         val previous = playbackJob
-        val ready = engine.takeUnless { it.isCompleted } ?: CompletableDeferred<MobilePlayer>()
-        engine = ready
+        val ready = engine.opening()
         playbackJob = scope.launch {
             previous?.join()
             var opened: MobilePlayer? = null
@@ -1045,7 +1044,7 @@ class LibraryRepository(
         documentScope?.cancel()
         documentScope = null
         playbackJob?.cancel()
-        engine = CompletableDeferred()
+        engine.closing()
     }
 
     private fun scanSummary(indexed: Int, failed: Int): String =

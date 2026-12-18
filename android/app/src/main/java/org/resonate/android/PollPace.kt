@@ -3,6 +3,9 @@ package org.resonate.android
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 object PollPace {
     const val BUSY_MS = 250L
@@ -26,6 +29,40 @@ object PollPace {
 }
 
 class EngineClosed : CancellationException()
+
+class AwaitedEngine<T : Any> {
+    private var awaited = CompletableDeferred<T>()
+
+    val settled: Boolean
+        get() = current().isCompleted
+
+    @Synchronized private fun current(): CompletableDeferred<T> = awaited
+
+    @Synchronized
+    fun opening(): CompletableDeferred<T> {
+        if (awaited.isCompleted) awaited = CompletableDeferred()
+        return awaited
+    }
+
+    @Synchronized
+    fun closing() {
+        val left = awaited
+        awaited = CompletableDeferred()
+        left.cancel()
+    }
+
+    suspend fun await(): T {
+        while (true) {
+            val asked = current()
+            try {
+                return asked.await()
+            } catch (cancelled: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                if (asked === current()) throw cancelled
+            }
+        }
+    }
+}
 
 class OpenEngine<T : Any>(private val release: (T) -> Unit = {}) {
     private var open: T? = null

@@ -14,6 +14,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -166,6 +167,30 @@ class PlaybackLifecycleTest {
         eventually { library.retained > 0 && library.snapshot.value?.current != null }
         assertEquals(Transport.PAUSED, transport())
         eventually { library.queue.value.map { it.id } == songs.map { it.id } }
+    }
+
+    @Test
+    fun aRepositoryReleasedAndRetainedInQuickSuccessionStillRunsWhatItIsAskedNext() {
+        stopTheService()
+        val answered = CountDownLatch(1)
+
+        library.retain()
+        eventually { library.snapshot.value != null }
+        library.release()
+        for (heldForMs in 0L..HELD_AT_MOST_MS) {
+            library.retain()
+            library.request {}
+            Thread.sleep(heldForMs)
+            library.release()
+        }
+        library.retain()
+        library.request { answered.countDown() }
+
+        try {
+            assertTrue(answered.await(OPENED_WITHIN_MS, TimeUnit.MILLISECONDS))
+        } finally {
+            library.release()
+        }
     }
 
     @Test
@@ -322,6 +347,7 @@ class PlaybackLifecycleTest {
         const val TONE_SECONDS = 60
         const val SETTLED_WITHIN_NS = 30_000_000_000L
         const val SETTLED_QUIET_MS = 1_500L
+        const val HELD_AT_MOST_MS = 20L
         const val OPENED_WITHIN_MS = 15_000L
     }
 }
