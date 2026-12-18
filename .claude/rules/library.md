@@ -456,8 +456,15 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   (`PRAGMA analysis_limit` + `PRAGMA optimize` on the writer after a scan that changed anything, a
   vault import that kept a row, a poll that kept a delivery, a playlist import): with no
   `sqlite_stat1` the planner picks join order from hardcoded guesses. `configure` gives a connection
-  a 256 MiB memory map (`MEMORY_MAPPED_BYTES`) and a page cache by `schema::Role`: `Writing`
-  `WRITER_PAGE_CACHE_KIB` (8 MiB), `Reading` `READER_PAGE_CACHE_KIB` (2 MiB).
+  a page cache by `schema::Role`: `Writing` `WRITER_PAGE_CACHE_KIB` (8 MiB), `Reading`
+  `READER_PAGE_CACHE_KIB` (2 MiB). **No connection maps the catalog file**
+  (`a_connection_reads_the_catalog_through_its_page_cache_and_maps_none_of_the_file`): a 256 MiB
+  map on each of the nine connections counted every page a listing touched in the window's resident
+  size once a connection, the covers and portraits a listing of albums or artists walks past among
+  them, so a catalog of 143 albums stood at 378 MB when opened and 641 MB after a walk through every
+  pane and one analysis, against 159 and 361 with no map. The map bought no reading time: the
+  `paging` bench's first pages and its 500 000 rows paged to the end by key read within 2 % either
+  way, twice each.
 - **A reader is checked out and handed back; `READER_POOL` (8) is how many may exist, not how many
   are kept.** `Inner::checkout` takes a parked connection, opens one while under the count, else
   waits on `Inner::freed`, at most `READER_AWAITED_AT_MOST` (30 s, `checkout_within`), after which

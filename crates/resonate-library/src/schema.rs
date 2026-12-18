@@ -1758,8 +1758,6 @@ const WRITER_PAGE_CACHE_KIB: u32 = 8_192;
 
 const READER_PAGE_CACHE_KIB: u32 = 2_048;
 
-const MEMORY_MAPPED_BYTES: u64 = 256 << 20;
-
 const ROWS_PER_INDEX_SAMPLED: u32 = 400;
 
 const TRIGRAM_INDEXES: [&str; 4] = [
@@ -1830,8 +1828,7 @@ pub fn configure(connection: &Connection, role: Role) -> Result<()> {
              PRAGMA foreign_keys = ON;
              PRAGMA temp_store = MEMORY;
              PRAGMA busy_timeout = 10000;
-             PRAGMA cache_size = -{page_cache_kib};
-             PRAGMA mmap_size = {MEMORY_MAPPED_BYTES};"
+             PRAGMA cache_size = -{page_cache_kib};"
         ))
         .map_err(|source| Error::store(StoreOp::Open, source))?;
 

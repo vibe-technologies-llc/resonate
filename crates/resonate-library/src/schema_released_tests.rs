@@ -234,6 +234,23 @@ fn a_failed_upgrade_of_a_populated_catalog_on_disk_leaves_it_as_it_was_and_a_ret
     assert_eq!(count_of(&connection, "kept_songs"), 0);
 }
 
+#[test]
+fn a_connection_reads_the_catalog_through_its_page_cache_and_maps_none_of_the_file() {
+    let scratch = Scratch::new("unmapped");
+
+    for role in [Role::Writing, Role::Reading] {
+        let connection = Connection::open(scratch.catalog()).expect("a catalog file");
+
+        configure(&connection, role).expect("the pragmas apply");
+
+        let mapped: i64 = connection
+            .query_row("PRAGMA mmap_size", [], |row| row.get(0))
+            .expect("how much of the file is mapped");
+
+        assert_eq!(mapped, 0);
+    }
+}
+
 struct Scratch(PathBuf);
 
 impl Scratch {
