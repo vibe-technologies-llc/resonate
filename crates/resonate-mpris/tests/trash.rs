@@ -2,7 +2,6 @@
 
 use std::{
     env, fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread,
@@ -26,7 +25,7 @@ const PORTALS: [&str; 3] = [
 const PATIENCE: Duration = Duration::from_secs(20);
 const POLL_EVERY: Duration = Duration::from_millis(100);
 const SONG: &str = "slow-water.flac";
-const TRASH_MODE_THE_PORTAL_REFUSES: u32 = 0o555;
+const A_FILE_WHERE_THE_TRASH_GOES: &[u8] = b"not a trash folder";
 
 const A_BUS_WITH_NOTHING_TO_ACTIVATE: &str = r#"<!DOCTYPE busconfig PUBLIC
  "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -195,15 +194,12 @@ fn a_file_is_taken_to_the_trash_by_a_portal_hosted_on_a_bus_of_its_own() {
     );
 }
 
-fn make_a_trash_the_portal_refuses(trash: &Path) {
-    for folder in [trash.join("files"), trash.join("info")] {
-        fs::create_dir_all(&folder).expect("a trash folder");
-        fs::set_permissions(
-            &folder,
-            fs::Permissions::from_mode(TRASH_MODE_THE_PORTAL_REFUSES),
-        )
-        .expect("a trash folder the portal will not use");
-    }
+fn make_a_trash_the_portal_refuses(data: &Path) -> PathBuf {
+    let trash = data.join("Trash");
+
+    fs::create_dir_all(data).expect("a data home to trash into");
+    fs::write(&trash, A_FILE_WHERE_THE_TRASH_GOES).expect("a file where the trash goes");
+    trash
 }
 
 #[test]
@@ -219,10 +215,7 @@ fn a_trash_the_portal_refuses_is_a_refusal_naming_the_file_and_leaves_it_where_i
     }
 
     let data = tree.data();
-    let trash = data.join("Trash");
-
-    make_a_trash_the_portal_refuses(&trash);
-
+    let trash = make_a_trash_the_portal_refuses(&data);
     let file = tree.root.join(SONG);
 
     fs::write(&file, b"not a song").expect("a file to trash");
@@ -236,7 +229,10 @@ fn a_trash_the_portal_refuses_is_a_refusal_naming_the_file_and_leaves_it_where_i
         "{trashed:?}"
     );
     assert!(file.exists(), "the file left though the portal refused it");
-    assert!(trashed_names(&trash.join("files")).is_empty());
+    assert_eq!(
+        fs::read(&trash).expect("the file where the trash goes"),
+        A_FILE_WHERE_THE_TRASH_GOES
+    );
 }
 
 fn flatpak_info(tree: &Tree) -> String {

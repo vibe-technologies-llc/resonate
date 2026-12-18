@@ -263,12 +263,12 @@ and its zone's id and sends every command through `Zones::send` (`audio.md`).
   (`dbus-run-session`, a bus with nothing to activate, `XDG_DATA_HOME` in the test's folder) and
   trashes a file through it, skipping where no portal is installed (`RESONATE_MPRIS_PORTAL_TESTS`,
   which CI sets), the hosted run's stdout and stderr both passed on. The portal answers `Refused`
-  (result 0, the only trace being its debug log) where it cannot use the trash's `files` folder;
-  `a_trash_the_portal_refuses_is_a_refusal_naming_the_file_and_leaves_it_where_it_was` makes
-  `files` and `info` 0555, which no portal can write into, and asserts `Trashing::Refused` naming
-  the file, the file still where it was and nothing in the trash. A 0755 folder no longer serves:
-  portals before 1.22 refused it (*Directory already exists with bad permissions*), 1.22 trashes
-  into it. The descriptor kind (`O_PATH`, read-write, read-only) makes no difference. **A sandboxed caller is proved by a sandbox
+  (result 0, the only trace being its debug log) where it cannot make the trash's folders;
+  `a_trash_the_portal_refuses_is_a_refusal_naming_the_file_and_leaves_it_where_it_was` puts a plain
+  file where the `Trash` folder goes, and asserts `Trashing::Refused` naming the file, the file still
+  where it was and the one in the trash's place untouched. No mode serves instead: CI's container
+  runs the suite as root, which writes into a 0555 folder, and portals from 1.22 trash into a 0755
+  one (before it, *Directory already exists with bad permissions*). The descriptor kind (`O_PATH`, read-write, read-only) makes no difference. **A sandboxed caller is proved by a sandbox
   built to Flatpak's pattern** (`a_file_is_taken_to_the_trash_from_a_sandbox_the_portal_knows_by_its_app_id`):
   `bwrap` with its own pid namespace and an empty root holding `/usr` and a `/.flatpak-info` naming
   an app id and an instance id, `xdg-dbus-proxy --filter` in a sandbox of the same file between it

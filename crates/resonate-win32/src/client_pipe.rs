@@ -297,6 +297,7 @@ mod real {
         const ONE_INSTANCE: u32 = 1;
         const THE_DEFAULT_TIMEOUT: u32 = 0;
         const GIVEN_UP_AFTER: Duration = Duration::from_millis(300);
+        const A_WAIT_ENDS_EARLY_BY_AT_MOST: Duration = Duration::from_millis(16);
         const MORE_THAN_ANY_BUFFER: usize = 4 * 1024 * 1024;
 
         struct Served(HANDLE);
@@ -420,7 +421,10 @@ mod real {
             let took = began.elapsed();
 
             assert_eq!(refused.kind(), std::io::ErrorKind::TimedOut);
-            assert!(took >= GIVEN_UP_AFTER, "{took:?}");
+            assert!(
+                took >= GIVEN_UP_AFTER - A_WAIT_ENDS_EARLY_BY_AT_MOST,
+                "{took:?}"
+            );
             assert!(took < Duration::from_secs(2), "{took:?}");
         }
 

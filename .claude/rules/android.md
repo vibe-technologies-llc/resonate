@@ -2263,7 +2263,8 @@ plays a 20 s song, counts a play past ten seconds, asserts only that the visuali
 frame, and waits 40 s; `PlaybackLifecycleTest` waits 30 s. Two `RustMediaPlayer`s in one process steal audio
 focus from each other (each takes it when the engine starts sounding, the other hears a loss and
 pauses), so a test that builds its own adapter stops the service first
-(`PlaybackLifecycleTest.stopTheService`). `android/print-failures.py` prints every failing
+(`PlaybackLifecycleTest.stopTheService`, which asks until the service has gone: Media3 starts the service again
+as playback begins, and a start landing after a lone `stopService` kept it alive). `android/print-failures.py` prints every failing
 instrumented test with its trace from `androidTest-results`; CI runs it after each emulator step so
 a failure reads in the log without the uploaded report.
 

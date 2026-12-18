@@ -251,8 +251,10 @@ class PlaybackLifecycleTest {
 
     private fun stopTheService() {
         releaseController()
-        context.stopService(Intent(context, PlaybackService::class.java))
-        eventually { library.retained == 0 }
+        eventually {
+            context.stopService(Intent(context, PlaybackService::class.java))
+            library.retained == 0
+        }
     }
 
     private fun leaveTheServiceCold() {
