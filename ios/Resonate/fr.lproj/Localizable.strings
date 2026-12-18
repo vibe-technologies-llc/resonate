@@ -2042,9 +2042,6 @@
 "explore.retry" = "Réessayer";
 "explore.refresh" = "Actualiser";
 "explore.download-all" = "Tout télécharger";
-"explore.mix-mode" = "Inclure des suggestions";
-"explore.suggested" = "Suggestion · %@";
-"explore.dismiss" = "Passer %@";
 "explore.download" = "Télécharger %@";
 "explore.downloaded" = "%@ ajouté aux téléchargements";
 "explore.mix-queue" = "Ajouter des suggestions";

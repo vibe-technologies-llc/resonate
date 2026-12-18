@@ -2,47 +2,6 @@ import ResonateLogic
 import ResonateNative
 import SwiftUI
 
-enum MixListEntry: Identifiable {
-    case local(Track, Int)
-    case suggested(ExploreSong, Int)
-
-    var id: String {
-        switch self {
-        case .local(let track, let index): "local:\(index):\(track.id)"
-        case .suggested(let offer, let index): "suggested:\(index):\(offer.song.uri)"
-        }
-    }
-}
-
-func weaveSwiftMix(tracks: [Track], suggestions: [ExploreSong]) -> [MixListEntry] {
-    if suggestions.isEmpty {
-        return tracks.enumerated().map { .local($0.element, $0.offset) }
-    }
-    if tracks.isEmpty {
-        return suggestions.enumerated().map { .suggested($0.element, $0.offset) }
-    }
-    let cadence = tracks.count >= 7 ? 3 : (tracks.count >= 4 ? 2 : 1)
-    var remaining = suggestions
-    var woven: [MixListEntry] = []
-    woven.reserveCapacity(tracks.count + suggestions.count)
-    for (index, track) in tracks.enumerated() {
-        woven.append(.local(track, index))
-        if (index + 1) % cadence == 0, !remaining.isEmpty {
-            let prevArtist = track.artist.trimmingCharacters(in: .whitespaces).lowercased()
-            let nextArtist = tracks.indices.contains(index + 1)
-                ? tracks[index + 1].artist.trimmingCharacters(in: .whitespaces).lowercased()
-                : nil
-            let ideal = remaining.firstIndex { offer in
-                let artist = (offer.song.artist ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-                return artist != prevArtist && artist != nextArtist
-            }
-            let chosen = remaining.remove(at: ideal ?? 0)
-            woven.append(.suggested(chosen, woven.count))
-        }
-    }
-    return woven
-}
-
 extension ExplorePlaylistKind {
     var symbol: String {
         switch self {
@@ -309,49 +268,6 @@ private struct ExploreDownloadAllButton: View {
             downloads.enqueue(missing)
         }
         .disabled(missing.isEmpty)
-    }
-}
-
-struct ExploreWovenRow: View {
-    @Environment(Library.self) private var library
-    let offer: ExploreSong
-    let onPlay: () -> Void
-    let onDismiss: () -> Void
-
-    var body: some View {
-        let song = offer.song
-        let downloads = library.features.downloads
-        let held = downloads.holds(offer.download)
-        HStack(spacing: 12) {
-            Button(action: onPlay) {
-                HStack(spacing: 12) {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(.tint)
-                        .frame(width: 44, height: 44)
-                        .background(Color.cardGround, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(song.title).titleLines()
-                        if let artist = song.artist {
-                            Text(artist).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        Text(said("explore.suggested", offer.service))
-                            .font(.caption)
-                            .foregroundStyle(.tint)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            .buttonStyle(.plain)
-            ExploreDownloadAction(title: song.title, held: held) {
-                downloads.enqueue([offer.download])
-            }
-            Button(said("explore.dismiss", song.title), systemImage: "xmark") {
-                onDismiss()
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-        }
     }
 }
 

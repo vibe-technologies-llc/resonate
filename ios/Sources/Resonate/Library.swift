@@ -1165,19 +1165,6 @@ final class Library {
         }
     }
 
-    func playMixed(_ songs: [QueueSong], at index: Int) {
-        guard !songs.isEmpty else { return }
-        let start = UInt32(min(max(index, 0), songs.count - 1))
-
-        let session = nowPlaying.activation()
-        steer(.loading) { native in
-            try native.loadSongs(songs: songs, startAt: start, autoplay: false)
-            try native.setShuffle(shuffled: false)
-            try session.held(for: native)
-            try native.play()
-        }
-    }
-
     func exploreDownload(for uri: String) async -> ExploreSong? {
         guard let native = try? await player() else { return nil }
         return (try? await Work.aside { native.exploreDownloadFor(uri: uri) }) ?? nil

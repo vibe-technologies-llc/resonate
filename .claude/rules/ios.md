@@ -643,7 +643,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   route notification, so the rate is read again 0.25, 1 and 3 s after asking and reported where it
   moved from the one last reported; the ask is once per song (`ratedTrack`), so a favourite flip or
   an artwork arrival rewrites the now-playing info without touching the session. A refused
-  activation sends no play: every play path (`Library.play`, `playServed`, `playMixed`, `jump`, `resume`,
+  activation sends no play: every play path (`Library.play`, `playServed`, `jump`, `resume`,
   `toggle`, a handoff's) activates on the transport's lane just before `play()`
   (`NowPlaying.activation`, a `SessionActivation` whose `held(for:)` throws `SessionRefused` with the
   shown zone), so RemoteIO is never started under a session iOS refused (which parked the song
@@ -2868,9 +2868,8 @@ line (`ExploreSong.line`) and `ExploreDownloadAction` in its trailing slot (`dow
 held state); the row's swipe and menu are a served song's. The toolbar holds `DownloadsButton` and
 a More menu of Play next, Add to queue, *Download all* (the songs not yet held, disabled once all
 are) and Refresh. Wherever Explore loads, `ExploreLoading` is the spinner leading its words on one
-line (the section, the page, a mix's suggestions). `MixView` offers
-an Include suggestions toggle that weaves `ExploreWovenRow` entries inline via `weaveSwiftMix`
-and loads blended queues through `playMixed`. Now Playing and `QueueRow` show
+line (the section and the page). `MixView` lists the mix's own songs alone: it offers no
+toggle weaving suggestions in, as Android's mix does (`android.md`). Now Playing and `QueueRow` show
 `ExploreDownloadButton` for remembered streamed suggestions, and the queue header offers
 mixing suggestions into the active queue. The Online settings switch persists the choice and
 defaults to on.

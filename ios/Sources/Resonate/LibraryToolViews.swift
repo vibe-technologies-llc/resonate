@@ -278,13 +278,6 @@ struct SuggestedMix: Identifiable, Sendable {
         self.mark = mark
     }
 
-    var exploreScope: ExploreScope {
-        switch source {
-        case .filter(let filter): .filtered(filter: filter)
-        case .search(let search): .saved(search: search)
-        }
-    }
-
     var kept: SavedSearch? {
         if case .search(let search) = source { search } else { nil }
     }
@@ -435,95 +428,26 @@ struct MixView: View {
     let id: String
     @State private var mix: SuggestedMix?
     @State private var resolved = false
-    @State private var exploring = false
-    @State private var mixExploreFeed: ExploreFeed?
-    @State private var mixExploreLoaded = false
-    @State private var mixExploreRetry = 0
-    @State private var dismissed: Set<String> = []
     @State private var tracks: [Track] = []
     @State private var covers: [Track] = []
     @State private var read = false
     @State private var failure: String?
 
-    private var activeSuggestions: [ExploreSong] {
-        guard library.features.explore && exploring else { return [] }
-        return (mixExploreFeed?.songs ?? []).filter { !dismissed.contains($0.song.uri) }
-    }
-
     var body: some View {
         Group {
             if let mix {
-                let suggestions = activeSuggestions
-                let entries = exploring && !suggestions.isEmpty
-                    ? weaveSwiftMix(tracks: tracks, suggestions: suggestions)
-                    : tracks.enumerated().map { MixListEntry.local($0.element, $0.offset) }
                 List {
                     CollectionHeader(title: mix.title, subtitle: mix.detail, tracks: tracks, outline: .rounded(Self.corner)) {
                         MosaicArtwork(covers: covers, mark: mix.mark, name: mix.title, corner: Self.corner)
-                    }
-                    if library.features.explore {
-                        HStack {
-                            Toggle("explore.mix-mode", systemImage: "sparkles", isOn: $exploring)
-                                .toggleStyle(.button)
-                                .buttonStyle(.bordered)
-                            if exploring && !suggestions.isEmpty {
-                                Button("explore.refresh", systemImage: "arrow.clockwise") {
-                                    dismissed.removeAll()
-                                    mixExploreRetry += 1
-                                }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        if exploring {
-                            if !library.features.online {
-                                Text("explore.offline").foregroundStyle(.secondary).listRowBackground(Color.clear)
-                            } else if !mixExploreLoaded {
-                                ExploreLoading().listRowBackground(Color.clear)
-                            } else if let feed = mixExploreFeed {
-                                if feed.services == 0 {
-                                    Text("explore.services").foregroundStyle(.secondary).listRowBackground(Color.clear)
-                                } else if suggestions.isEmpty && feed.failed > 0 {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("explore.failed").foregroundStyle(.secondary)
-                                        Button("explore.retry") { mixExploreRetry += 1 }.buttonStyle(.borderless)
-                                    }
-                                    .listRowBackground(Color.clear)
-                                } else if suggestions.isEmpty {
-                                    Text("explore.empty").foregroundStyle(.secondary).listRowBackground(Color.clear)
-                                }
-                            } else {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("explore.failed").foregroundStyle(.secondary)
-                                    Button("explore.retry") { mixExploreRetry += 1 }.buttonStyle(.borderless)
-                                }
-                                .listRowBackground(Color.clear)
-                            }
-                        }
                     }
                     if let failure {
                         ReadFailure(text: failure) { Task { await load(mix) } }
                     } else if read, tracks.isEmpty {
                         Text("mix.empty").foregroundStyle(.secondary)
                     }
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                        switch entry {
-                        case .local(let track, _):
-                            TrackRow(track: track) {
-                                playMix(startingAt: index, shuffled: false, suggestions: suggestions)
-                            }
+                    ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
+                        TrackRow(track: track) { library.play(tracks, selected: tracks[index]) }
                             .listRowBackground(Color.clear)
-                        case .suggested(let offer, _):
-                            ExploreWovenRow(
-                                offer: offer,
-                                onPlay: { playMix(startingAt: index, shuffled: false, suggestions: suggestions) },
-                                onDismiss: { dismissed.insert(offer.song.uri) }
-                            )
-                            .listRowBackground(Color.clear)
-                        }
                     }
                 }
                 .listStyle(.plain)
@@ -532,29 +456,8 @@ struct MixView: View {
                 .navigationTitle(mix.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if library.features.explore && exploring {
-                        ToolbarItem(placement: .topBarTrailing) { DownloadsButton() }
-                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         CollectionMenu(tracks: tracks, keeping: mix.kept, keepingAs: mix.title)
-                    }
-                }
-                .downloadDestinationPrompt()
-                .task(id: "\(exploring)-\(mixExploreRetry)-\(library.features.servedGeneration)-\(library.features.online)") {
-                    guard library.features.explore && exploring && library.features.online else { return }
-                    mixExploreLoaded = false
-                    let now = Date()
-                    let zone = TimeZone.current
-                    let identifier = zone.identifier
-                    let offset = Int32(zone.secondsFromGMT(for: now))
-                    let scope = mix.exploreScope
-                    let refresh = mixExploreRetry > 0
-                    let found = try? await library.features.serverAnswer {
-                        try $0.explore(scope: scope, timeZone: identifier, utcOffsetSeconds: offset, refresh: refresh)
-                    }
-                    if !Task.isCancelled {
-                        mixExploreFeed = found
-                        mixExploreLoaded = true
                     }
                 }
             } else if resolved {
@@ -564,32 +467,6 @@ struct MixView: View {
             }
         }
         .background { CatalogReading(subject: id) { await resolveAndLoad() } }
-        .onChange(of: library.features.explore) { _, enabled in
-            if !enabled { exploring = false }
-        }
-    }
-
-    private func playMix(startingAt index: Int, shuffled: Bool, suggestions: [ExploreSong]) {
-        guard exploring && !suggestions.isEmpty else {
-            if shuffled {
-                library.shuffle(tracks)
-            } else if tracks.indices.contains(index) {
-                library.play(tracks, selected: tracks[index])
-            } else {
-                library.play(tracks, at: 0)
-            }
-            return
-        }
-        let ids = tracks.map(\.id)
-        Task {
-            guard let native = try? await library.player() else { return }
-            let songs = try? await Work.onScreen {
-                try native.weaveMixQueue(localIds: ids, suggestions: suggestions, shuffled: shuffled)
-            }
-            if let songs, !songs.isEmpty {
-                library.playMixed(songs, at: shuffled ? 0 : index)
-            }
-        }
     }
 
     private func resolveAndLoad() async {

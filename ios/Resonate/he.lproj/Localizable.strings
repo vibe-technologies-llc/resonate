@@ -2042,9 +2042,6 @@
 "explore.retry" = "ניסיון חוזר";
 "explore.refresh" = "רענון";
 "explore.download-all" = "הורדת הכול";
-"explore.mix-mode" = "הכללת הצעות";
-"explore.suggested" = "מוצע · %@";
-"explore.dismiss" = "דילוג על %@";
 "explore.download" = "הורדת %@";
 "explore.downloaded" = "%@ נוסף לתור ההורדות";
 "explore.mix-queue" = "שילוב הצעות";
