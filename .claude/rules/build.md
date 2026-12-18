@@ -314,9 +314,10 @@ one otherwise (16 KB zip and ELF alignment, no other ABI, the JNA and boundary c
 by name); `android-emulator`, a matrix of two, instruments an x86_64 emulator at API 34, the
 minimum, or API 36, Compose UI tests included, its debug APK built for x86_64 alone
 (`-Presonate.debugAbis=x86_64`, a comma-separated list the debug variant's ABIs default to both
-without), each run's report and result XML uploaded as `resonate-android-tests-api-<level>` whether or not it passed, since the log names no failing test. The emulator jobs only read Gradle's cache, so
-`android`, which writes it, also resolves `connectedDebugAndroidTest` in a dry run: the test runner's own
-libraries were otherwise fetched on every run, and Maven Central answered one `429`. The emulator and its
+without), each run's report and result XML uploaded as `resonate-android-tests-api-<level>` whether or not it passed, since the log names no failing test. The emulator jobs only read Gradle's cache, which
+`android` writes, so both resolve `connectedDebugAndroidTest` in a dry run first (`android/resolve-test-runner.sh`,
+five attempts, waiting longer between each): the test runner's own libraries were otherwise fetched
+as the tests began, with no second try, and Maven Central answers a hosted runner `429` now and then. The emulator and its
 system image are installed in a step that tries three times, since the runner action gives up on a
 download that arrives broken. The Gradle task compiles ARM64 and x86_64 Rust libraries with baseline CPU settings, NDK
 r30 LTS and 16 KB ELF alignment, running the host binding tool against Android ELF metadata, so no
