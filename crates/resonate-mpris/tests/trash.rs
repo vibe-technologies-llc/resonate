@@ -26,7 +26,7 @@ const PORTALS: [&str; 3] = [
 const PATIENCE: Duration = Duration::from_secs(20);
 const POLL_EVERY: Duration = Duration::from_millis(100);
 const SONG: &str = "slow-water.flac";
-const TRASH_MODE_THE_PORTAL_REFUSES: u32 = 0o755;
+const TRASH_MODE_THE_PORTAL_REFUSES: u32 = 0o555;
 
 const A_BUS_WITH_NOTHING_TO_ACTIVATE: &str = r#"<!DOCTYPE busconfig PUBLIC
  "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -144,6 +144,7 @@ fn on_a_bus_of_its_own(tree: &Tree) -> bool {
             let said = String::from_utf8_lossy(&ran.stdout);
 
             print!("{said}");
+            eprint!("{}", String::from_utf8_lossy(&ran.stderr));
 
             assert!(ran.status.success(), "the run on a bus of its own failed");
             assert!(

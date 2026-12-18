@@ -262,14 +262,13 @@ and its zone's id and sends every command through `Zones::send` (`audio.md`).
   `tests/trash.rs` hosts the real `xdg-desktop-portal` binary on a bus of its own
   (`dbus-run-session`, a bus with nothing to activate, `XDG_DATA_HOME` in the test's folder) and
   trashes a file through it, skipping where no portal is installed (`RESONATE_MPRIS_PORTAL_TESTS`,
-  which CI sets). The portal trashes with GIO's own
-  code, which answers `Refused` (result 0, the only trace being its debug log) where the trash's
-  `files` folder is not mode 0700 (*Directory already exists with bad
-  permissions*); `a_trash_the_portal_refuses_is_a_refusal_naming_the_file_and_leaves_it_where_it_was`
-  makes `files` and `info` 0755 and asserts `Trashing::Refused` naming the file, the file still where it was
-  and nothing in the trash (the `Trash` folder itself at 0755 is taken as it is); the descriptor kind
-  (`O_PATH`, read-write, read-only) makes no difference, and a run against a desktop's own portal
-  says nothing of the code until that folder is 0700. **A sandboxed caller is proved by a sandbox
+  which CI sets), the hosted run's stdout and stderr both passed on. The portal answers `Refused`
+  (result 0, the only trace being its debug log) where it cannot use the trash's `files` folder;
+  `a_trash_the_portal_refuses_is_a_refusal_naming_the_file_and_leaves_it_where_it_was` makes
+  `files` and `info` 0555, which no portal can write into, and asserts `Trashing::Refused` naming
+  the file, the file still where it was and nothing in the trash. A 0755 folder no longer serves:
+  portals before 1.22 refused it (*Directory already exists with bad permissions*), 1.22 trashes
+  into it. The descriptor kind (`O_PATH`, read-write, read-only) makes no difference. **A sandboxed caller is proved by a sandbox
   built to Flatpak's pattern** (`a_file_is_taken_to_the_trash_from_a_sandbox_the_portal_knows_by_its_app_id`):
   `bwrap` with its own pid namespace and an empty root holding `/usr` and a `/.flatpak-info` naming
   an app id and an instance id, `xdg-dbus-proxy --filter` in a sandbox of the same file between it
