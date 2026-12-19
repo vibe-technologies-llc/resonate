@@ -238,6 +238,7 @@ class PlaybackLifecycleTest {
 
         runBlocking { library.holding { it.shutdown() } }
         engineAnswers = false
+        library.wakePoll()
 
         eventually { library.status.value != null }
         val said = library.status.value
