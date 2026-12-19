@@ -28,12 +28,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
@@ -409,7 +413,10 @@ fun NowPlayingScreen(
                 }
             ) {
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    val wide = maxWidth > maxHeight
+                    val wide = maxWidth > maxHeight && maxWidth >= TWO_PANES_FROM
+                    val short = maxHeight < SHORT_PLAYER_BELOW
+                    val controlsHeight = maxHeight * CONTROLS_SHARE
+                    val controlsScroll = rememberScrollState()
                     val drag =
                         Modifier.draggable(
                             orientation = Orientation.Vertical,
@@ -449,6 +456,7 @@ fun NowPlayingScreen(
                             position,
                             presses,
                             pane = pane,
+                            short = short,
                             onLyrics = {
                                 pane = if (pane == Pane.LYRICS) Pane.ARTWORK else Pane.LYRICS
                             },
@@ -457,22 +465,23 @@ fun NowPlayingScreen(
                     }
                     if (wide) {
                         Row(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-                            Column(Modifier.weight(1f).fillMaxSize()) {
+                            Column(Modifier.weight(if (short) 2f else 1f).fillMaxSize()) {
                                 header()
                                 artwork(
                                     Modifier.weight(1f)
                                         .fillMaxWidth()
                                         .padding(vertical = 12.dp)
-                                        .then(drag)
+                                        .then(if (pane == Pane.ARTWORK) drag else Modifier)
                                 )
                             }
                             Spacer(Modifier.width(32.dp))
                             Column(
-                                Modifier.weight(1f).fillMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                controls()
-                            }
+                                Modifier.weight(if (short) 3f else 1f)
+                                    .fillMaxSize()
+                                    .wrapContentHeight()
+                                    .verticalScroll(controlsScroll),
+                                content = controls,
+                            )
                         }
                     } else {
                         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
@@ -483,7 +492,12 @@ fun NowPlayingScreen(
                                     .padding(vertical = 16.dp)
                                     .then(if (pane == Pane.ARTWORK) drag else Modifier)
                             )
-                            controls()
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(max = controlsHeight)
+                                    .verticalScroll(controlsScroll),
+                                content = controls,
+                            )
                         }
                     }
                 }
@@ -564,12 +578,14 @@ private fun ColumnScope.Controls(
     position: State<Long>,
     presses: PlayerPresses,
     pane: Pane,
+    short: Boolean,
     onLyrics: () -> Unit,
     servedDownload: @Composable (String) -> Unit,
 ) {
     val playing = state.playing
     val track = playing?.track
-    val titleLines = rememberTitleMaxLines()
+    val titleLines = rememberTitleMaxLines().coerceAtMost(2)
+    val compact = short || rememberLargeText()
     val goToAlbum = stringResource(R.string.player_go_to_album)
     val goToArtist = stringResource(R.string.player_go_to_artist)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -602,7 +618,7 @@ private fun ColumnScope.Controls(
                     shown?.shownArtist.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = titleLines,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
                         Modifier.fillMaxWidth()
@@ -638,14 +654,14 @@ private fun ColumnScope.Controls(
             )
         }
     }
-    Spacer(Modifier.height(12.dp))
+    if (!compact) Spacer(Modifier.height(12.dp))
     Scrubber(presses, playing, position)
     Spacer(Modifier.height(8.dp))
     Transport(presses, playing)
-    Spacer(Modifier.height(16.dp))
+    if (!compact) Spacer(Modifier.height(16.dp))
     Volume(presses, playing)
     Spacer(Modifier.height(8.dp))
-    PlayerActions(state, presses, pane == Pane.LYRICS, onLyrics)
+    PlayerActions(state, presses, pane == Pane.LYRICS, onLyrics, short)
     Spacer(Modifier.height(8.dp))
 }
 
@@ -761,13 +777,17 @@ private fun ScrubberTimes(
             derivedStateOf { ClockSeconds.of(shown.value.toLong(), duration) }
         }
     val times = MaterialTheme.typography.labelMedium
+    val large = rememberLargeText()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             clock(seconds.elapsed * 1000),
             style = times,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.weight(1f).padding(horizontal = if (large) 8.dp else 0.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             if (line.text.isNotEmpty()) {
                 val chip: @Composable () -> Unit = {
                     Row(
@@ -779,7 +799,8 @@ private fun ScrubberTimes(
                         Text(
                             line.text,
                             style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
+                            textAlign = if (large) TextAlign.Center else TextAlign.Unspecified,
+                            maxLines = if (large) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -942,10 +963,12 @@ internal fun PlayerActions(
     presses: PlayerPresses,
     lyricsShown: Boolean,
     onLyrics: () -> Unit,
+    short: Boolean = false,
 ) {
     val playing = state.playing
     val zoneShown = state.zoneShown
     val large = rememberLargeText()
+    val sidePadding = if (short) 8.dp else 16.dp
     val zonesLabel = zoneShown ?: stringResource(R.string.player_zones)
     val sleepLabel =
         state.sleepRemainingMs?.let { clock(it) } ?: stringResource(R.string.player_sleep)
@@ -961,6 +984,7 @@ internal fun PlayerActions(
         maxItemsInEachRow = if (large) 2 else Int.MAX_VALUE,
     ) {
         ActionToggle(
+            sidePadding,
             Icons.Rounded.Lyrics,
             stringResource(R.string.player_lyrics),
             lyricsShown,
@@ -968,12 +992,14 @@ internal fun PlayerActions(
             enabled = playing?.track?.served != true,
         )
         ActionToggle(
+            sidePadding,
             Icons.AutoMirrored.Rounded.QueueMusic,
             stringResource(R.string.player_queue),
             false,
             presses::queue,
         )
         ActionToggle(
+            sidePadding,
             Icons.Rounded.Speaker,
             zonesLabel,
             false,
@@ -983,6 +1009,7 @@ internal fun PlayerActions(
                     ?: stringResource(R.string.player_zones),
         )
         ActionToggle(
+            sidePadding,
             Icons.Rounded.Speed,
             paceLabel,
             pace.moved,
@@ -993,6 +1020,7 @@ internal fun PlayerActions(
                     ?: stringResource(R.string.player_speed_described, paceLabel),
         )
         ActionToggle(
+            sidePadding,
             Icons.Rounded.Bookmarks,
             marksLabel,
             looped != null,
@@ -1004,6 +1032,7 @@ internal fun PlayerActions(
         )
         if (playing?.sleep != null) {
             ActionToggle(
+                sidePadding,
                 Icons.Rounded.Bedtime,
                 sleepLabel,
                 true,
@@ -1020,6 +1049,7 @@ private fun actionLabelStyle() =
 
 @Composable
 private fun ActionToggle(
+    sidePadding: Dp,
     icon: ImageVector,
     label: String,
     checked: Boolean,
@@ -1033,7 +1063,7 @@ private fun ActionToggle(
         onCheckedChange = { onClick() },
         enabled = enabled,
         colors = FilledTonalToggleButtonDefaults.colors(),
-        contentPadding = PaddingValues(horizontal = ACTION_SIDE_PADDING, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = sidePadding, vertical = 8.dp),
         modifier = modifier.widthIn(min = 48.dp).semantics { contentDescription = description },
     ) {
         Icon(icon, null, modifier = Modifier.size(ACTION_ICON))
@@ -1042,11 +1072,13 @@ private fun ActionToggle(
     }
 }
 
-private val ACTION_SIDE_PADDING: Dp = 16.dp
-
 private val ACTION_ICON: Dp = 18.dp
 
 private val ACTION_ICON_GAP: Dp = 8.dp
+
+private val TWO_PANES_FROM = 640.dp
+private val SHORT_PLAYER_BELOW = 480.dp
+private const val CONTROLS_SHARE = 2f / 3f
 
 private val COVER_AT_MOST: Dp = 520.dp
 

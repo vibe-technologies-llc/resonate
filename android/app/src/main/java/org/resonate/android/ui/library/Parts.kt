@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -491,22 +492,35 @@ fun WelcomeWords(onAddFolder: () -> Unit, onUseDownloads: () -> Unit, modifier: 
             modifier = Modifier.widthIn(max = 420.dp),
         )
         Spacer(Modifier.height(24.dp))
-        Button(
-            onClick = onAddFolder,
-            modifier = Modifier.widthIn(min = WELCOME_BUTTON_WIDTH).testTag("add-folder"),
-        ) {
-            Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.library_add_folder))
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onUseDownloads,
-            modifier = Modifier.widthIn(min = WELCOME_BUTTON_WIDTH).testTag("use-downloads"),
-        ) {
-            Icon(Icons.Rounded.Download, null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.library_use_downloads))
+        BoxWithConstraints(Modifier.widthIn(max = WELCOME_BUTTON_WIDTH * 2 + WELCOME_GAP)) {
+            val beside = (maxWidth - WELCOME_GAP) / 2
+            val minimum = if (beside >= WELCOME_BUTTON_MIN) beside else WELCOME_BUTTON_WIDTH
+            val inset =
+                if (minimum < WELCOME_BUTTON_WIDTH) PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                else ButtonDefaults.ContentPadding
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(WELCOME_GAP, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(WELCOME_GAP),
+            ) {
+                Button(
+                    onClick = onAddFolder,
+                    modifier = Modifier.widthIn(min = minimum).testTag("add-folder"),
+                    contentPadding = inset,
+                ) {
+                    Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.library_add_folder))
+                }
+                OutlinedButton(
+                    onClick = onUseDownloads,
+                    modifier = Modifier.widthIn(min = minimum).testTag("use-downloads"),
+                    contentPadding = inset,
+                ) {
+                    Icon(Icons.Rounded.Download, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.library_use_downloads))
+                }
+            }
         }
     }
 }
@@ -543,4 +557,6 @@ fun LazyListScope.sectionTitle(key: String, title: String, action: String? = nul
 }
 
 private val WELCOME_BUTTON_WIDTH = 216.dp
+private val WELCOME_BUTTON_MIN = 168.dp
+private val WELCOME_GAP = 8.dp
 private val WELCOME_MARK = 88.dp

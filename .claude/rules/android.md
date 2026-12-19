@@ -542,8 +542,13 @@ lowers its bottom inset by as much, so a focused field low on a page scrolls abo
 mini-player's room is not counted twice. A text field's value is Compose state (a view model's
 `mutableStateOf`, read on as a `snapshotFlow` where typing drives work, or `rememberSaveable`), never a
 `StateFlow` collected back into it, whose frame of lag drops keyboard edits and moves the cursor. Each banner carries its own 8 dp above it and the column none,
-so with no banner shown the mini player's gap above equals the one below. The empty library's *Welcome* scrolls, so the banners
-arriving on a first scan never squeeze its buttons.
+so with no banner shown the mini player's gap above equals the one below. The root labels take
+one line each with space between them and an ellipsis where needed, since at twice the text size
+the last letter of *Bibliothèque* stood on a line of its own beside *Rechercher*.
+The empty library's *Welcome* scrolls, so the banners arriving on a first scan never squeeze its
+buttons. *Add music folder* and *Use Downloads* share a row where each has at least 168 dp and
+both labels fit, leaving the full touch targets above the sync banner on a medium phone. A longer
+translation or larger text can send the second button to a line of its own.
 
 **The look is quiet chrome around the covers.** Colour comes from artwork and from the accent on what acts; chrome is neutral. A `Shortcut` tile (Playlists' *Favourites* and *Party*, Statistics' year in review) and a Search browse tile are `surfaceContainerHigh` with the icon in `primary`, never one tinted container per tile; an `IconTile` standing where a row's cover would (*New playlist*, *Add songs*, a device that handed off) is the same, and only a tile that says something is tinted (a song already held, `primaryContainer`). Home's mixes are `CoverCard`s like every other shelf (the title and the detail on two lines), the reason's icon a small round badge at the cover's foot and a play button at its corner (*Home*, below). `EmptyState` is a bare icon over its words, with no tile behind it; *Welcome* leads with the five-bar mark (`ResonateMark`, the launcher's paths drawn in `primary`). No icon is a sparkle or a wand: statistics is a bar chart, a mix a queue, analysis a chart under a glass, restoration a plaster, *Never heard* a struck play. A sheet opened over the player (`SheetHost`) wears the player's scheme (`Sheets.worn`, set while `NowPlaying` is composed), so the song sheet matches the queue and zones sheets beside it. Song details are a specification sheet (`DetailRow`): the label in a 36 % column, the value beside it and a 48 dp slot for *Copy* in every row so the values line up, stacked above a font scale of 1.3. Every slider wears `CommitSlider`'s 4 dp track, the playback buffer's included.
 
@@ -576,7 +581,21 @@ player, and *Remove from queue* from a queue row.
 and the system's predictive back all drive: `NowPlaying` is drawn while it is above zero, so the
 mini-player and the page beneath are never two routes with two exit animations. The mini-player is
 a `surfaceContainerHighest` capsule (16 dp corners) with 48 dp artwork inset 8 dp at the start and top, its corners the capsule's less the inset so the two curves are concentric (4 dp and 36 dp in a short window), the title, artist, previous, play and next and
-a line of progress, inset like the artwork, that says *Song progress* with its percentage. `NowPlaying` wears an `ArtworkTheme`
+a line of progress, inset like the artwork, that says *Song progress* with its percentage. The title
+and artist each keep one line at every text size, with the whole names still heard by TalkBack.
+At twice the text size six lines in the capsule hid most of the first song in Library.
+
+**The player leaves room for the cover or lyrics.** In one column the controls take at most two
+thirds of the safe height. In landscape from 640 dp across they sit beside the cover, taking three
+parts to its two below 480 dp high and half otherwise. Only the header and cover drag the player
+down, so a drag on the lyrics scrolls them in either layout. The controls scroll when their last
+row would fall outside the window. A short window loses the extra gaps around the transport
+and halves the side padding inside the action buttons, keeping their 48 dp targets.
+At large text the title takes up to two lines, the artist one and the signal path up to two
+between the clocks. `PlayerPresentationTest` checks the capsule and reaches Bookmarks in a short
+window at ordinary and double text size.
+
+`NowPlaying` wears an `ArtworkTheme`
 of the scheme of a 96-pixel sample of the cover (`rememberSeedOf`, `rememberSchemeOf`; a cover with no colour keeps the
 app's primary). **A song change never passes through the app's own colour and recomposes the player once**: a seed outlasts its cover by `SEED_OUTLASTS_ITS_COVER_MS` (600 ms), since a cover still decoding reads as none; seeds and schemes are made off the main thread and kept (`LruCache`s), and the next song's cover, seed and scheme are made ahead, so a skip wears them on its first frame; the scheme steps with the cover and the title, and the ground alone glides, three `animateColorAsState`s read only in `drawBehind` (450 ms, `GROUND_GLIDES`), since a theme animated colour by colour changes a static composition local every frame and so recomposed the whole player (`ArtworkSeedTest`). Album, artist and playlist pages, which change colour once, keep the animated theme. It shows the cover or the lyrics, and opens the queue as a sheet. Its action row is *Lyrics*, *Queue*, *Zones* (the shown zone's name where there are several), the speed (its reading, *1×* or *1.5×*, checked away from 1×) and *Bookmarks* (the loop's span, *0:12–0:30*, checked while one is held), each measured at its natural button width (`PlayerActions`), so a row that fits never cuts a label and one that does not wraps; proportional weights based on separately measured text can shrink a button below its content width and ellipsize Queue; the sleep timer is *Sleep timer* in the player's song sheet (`Sheets.sleeping`) and its chip shows in the row only while a timer runs. **The speed opens `SpeedSheet`** (`mobile.md`'s
 *Zones*): the nine `speed_steps()` as a choice of one, each read as `Pacing.figure` writes it in the

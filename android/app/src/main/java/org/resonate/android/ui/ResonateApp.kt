@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.ui.NavDisplay
@@ -229,7 +230,14 @@ fun AppShell(
                             contentDescription = null,
                         )
                     },
-                    label = { Text(stringResource(destination.label)) },
+                    label = {
+                        Text(
+                            stringResource(destination.label),
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     navigationSuiteType = suite,
                     modifier = Modifier.testTag("tab-${destination.tag}"),
                 )

@@ -1,6 +1,10 @@
 package org.resonate.android
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,8 +17,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -27,6 +33,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.resonate.android.lab.LabScene
+import org.resonate.android.lab.MiniPlayerOnStage
+import org.resonate.android.lab.NowPlayingOnStage
+import org.resonate.android.lab.Staged
 import org.resonate.android.lab.Unpressed
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.StatusNotice
@@ -74,6 +84,47 @@ class PlayerPresentationTest {
         }
         rule.onNodeWithContentDescription("Dismiss").performClick()
         rule.onNodeWithText(DEVICE_NOTICE).assertDoesNotExist()
+    }
+
+    @Test
+    fun theLastPlayerActionRemainsReachableInAShortWindow() {
+        val scene =
+            LabScene.read(InstrumentationRegistry.getInstrumentation().targetContext, "long-titles")
+        var scale by mutableStateOf(1f)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
+                Staged(scene, dark = false) {
+                    Box(
+                        Modifier.size(640.dp, 360.dp).consumeWindowInsets(WindowInsets.safeDrawing)
+                    ) {
+                        NowPlayingOnStage(scene)
+                    }
+                }
+            }
+        }
+        rule.onNodeWithTag("play-pause").assertIsDisplayed()
+        rule.onNodeWithTag("player-marks").performScrollTo().assertIsDisplayed()
+        rule.runOnIdle { scale = 2f }
+        rule.onNodeWithTag("play-pause").assertIsDisplayed()
+        rule.onNodeWithTag("player-marks").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theMiniPlayerKeepsOneLinePerNameAtLargeText() {
+        val scene =
+            LabScene.read(InstrumentationRegistry.getInstrumentation().targetContext, "long-titles")
+        val track = requireNotNull(scene.queue?.current)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                Staged(scene, dark = false) {
+                    Box(Modifier.width(360.dp)) { MiniPlayerOnStage(scene) }
+                }
+            }
+        }
+        for (name in listOf(track.title, track.artist)) {
+            val layout = layoutOf(name)
+            assertTrue(layout.lineCount == 1 && layout.isLineEllipsized(0))
+        }
     }
 
     @Test

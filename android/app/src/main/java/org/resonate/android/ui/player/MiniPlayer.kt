@@ -66,7 +66,6 @@ import org.resonate.android.rowKey
 import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.SuppliedText
-import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
 
@@ -141,7 +140,6 @@ fun MiniPlayerCapsule(
         val travel = with(LocalDensity.current) { windowHeight.toPx() }
         var dragged by remember { mutableFloatStateOf(0f) }
         val inset = if (short) SHORT_ARTWORK_INSET else ARTWORK_INSET
-        val titleLines = rememberTitleMaxLines()
         val openPlayer = stringResource(R.string.player_open)
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -194,7 +192,7 @@ fun MiniPlayerCapsule(
                                 shown?.shownTitle.orEmpty(),
                                 modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.titleSmall,
-                                maxLines = titleLines,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             SuppliedText(
@@ -202,7 +200,7 @@ fun MiniPlayerCapsule(
                                 modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = titleLines,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
