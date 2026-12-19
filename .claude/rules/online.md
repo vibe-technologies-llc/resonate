@@ -685,4 +685,9 @@ Pacing and retry sleeps are bounded separately from HTTP's deadline. A turn beyo
 or a Retry-After longer than that ends the call as unreachable with a timed-out cause, preserving
 the host cooldown so a later call never asks early. `Client::cancellable` gives a pass its own
 cancellation flag without changing the shared online switch; condvar waits and its retry sleeps
-check that flag within 250 ms. An HTTP request already sent retains `ANSWER_WITHIN` (30 s).
+check that flag within 250 ms, and so does a request already sent: a cancellable client sends and
+reads on a thread of its own (`unless_cancelled`) and leaves it behind, its late answer dropped, so
+nothing that joins a cancelled pass waits for a name lookup, a connection (`CONNECT_WITHIN`, 10 s)
+or an answer (`ANSWER_WITHIN`, 30 s) (`a_cancel_ends_a_request_whose_answer_never_comes`). Without
+it a phone's closing engine held the next one shut for as long as the network hung. A client with
+no flag sends on the caller's thread and keeps the whole `ANSWER_WITHIN`.

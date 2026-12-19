@@ -4,6 +4,7 @@ use std::{
     sync::{
         Arc, LazyLock,
         atomic::{AtomicBool, Ordering},
+        mpsc::{self, RecvTimeoutError},
     },
     thread,
     time::{Duration, Instant, SystemTime},
@@ -540,7 +541,7 @@ impl Client {
         let status = response.status();
 
         if !status.is_client_error() || status == StatusCode::NOT_FOUND {
-            let Some(bytes) = Self::read(response, host, op, LARGEST_DOCUMENT)? else {
+            let Some(bytes) = self.read(response, host, op, LARGEST_DOCUMENT)? else {
                 return Ok(None);
             };
 
@@ -550,7 +551,7 @@ impl Client {
             });
         }
 
-        let bytes = Self::body_of(response, host, op, LARGEST_DOCUMENT)?;
+        let bytes = self.body_of(response, host, op, LARGEST_DOCUMENT)?;
         serde_json::from_slice(&bytes)
             .map(Some)
             .map_err(|_| Error::Refused {
@@ -588,7 +589,7 @@ impl Client {
         largest: usize,
     ) -> Result<Option<T>> {
         let response = self.exchange(host, op, url, sending)?;
-        let Some(bytes) = Self::read(response, host, op, largest)? else {
+        let Some(bytes) = self.read(response, host, op, largest)? else {
             return Ok(None);
         };
         serde_json::from_slice(&bytes).map(Some).map_err(|error| {
@@ -660,7 +661,9 @@ impl Client {
             .header("Content-Length", length.to_string())
             .send(ureq::SendBody::from_reader(&mut body))
             .map_err(|error| Error::from_ureq(host, op, error))?;
-        let bytes = Self::read(response, host, op, 4096)?.ok_or(Error::Unreadable { host, op })?;
+        let bytes = self
+            .read(response, host, op, 4096)?
+            .ok_or(Error::Unreadable { host, op })?;
         let link = std::str::from_utf8(&bytes)
             .map_err(|_| Error::Unreadable { host, op })?
             .trim();
@@ -686,10 +689,11 @@ impl Client {
                 authorization: None,
             },
         )?;
-        Self::read(response, host, op, limit)
+        self.read(response, host, op, limit)
     }
 
     fn read(
+        &self,
         response: Response<Body>,
         host: Host,
         op: LookupOp,
@@ -708,28 +712,65 @@ impl Client {
                 status: status.as_u16(),
             });
         }
-        Self::body_of(response, host, op, limit).map(Some)
+        self.body_of(response, host, op, limit).map(Some)
     }
 
     fn body_of(
+        &self,
         mut response: Response<Body>,
         host: Host,
         op: LookupOp,
         limit: usize,
     ) -> Result<Vec<u8>> {
-        let mut read = Vec::new();
+        self.unless_cancelled(host, op, move || {
+            let mut read = Vec::new();
 
-        response
-            .body_mut()
-            .as_reader()
-            .take((limit as u64).saturating_add(1))
-            .read_to_end(&mut read)
-            .map_err(|error| Error::from_ureq(host, op, ureq::Error::from(error)))?;
+            response
+                .body_mut()
+                .as_reader()
+                .take((limit as u64).saturating_add(1))
+                .read_to_end(&mut read)
+                .map_err(|error| Error::from_ureq(host, op, ureq::Error::from(error)))?;
 
-        if read.len() > limit {
-            return Err(Error::TooLarge { host, op, limit });
+            if read.len() > limit {
+                return Err(Error::TooLarge { host, op, limit });
+            }
+            Ok(read)
+        })
+    }
+
+    fn unless_cancelled<T: Send + 'static>(
+        &self,
+        host: Host,
+        op: LookupOp,
+        asking: impl FnOnce() -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        if self.cancelled.is_none() {
+            return asking();
         }
-        Ok(read)
+
+        let (telling, told) = mpsc::sync_channel(1);
+
+        thread::Builder::new()
+            .name("resonate-request".into())
+            .spawn(move || telling.send(asking()).is_ok())
+            .map_err(|source| Error::Unreachable { host, op, source })?;
+
+        loop {
+            match told.recv_timeout(CANCELLATION_CHECK_EVERY) {
+                Ok(answer) => return answer,
+                Err(RecvTimeoutError::Timeout) if self.is_reaching() => {}
+                Err(RecvTimeoutError::Timeout) => return Err(self.wait_ended(host, op)),
+
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(Error::Unreachable {
+                        host,
+                        op,
+                        source: std::io::Error::from(std::io::ErrorKind::BrokenPipe),
+                    });
+                }
+            }
+        }
     }
 
     fn reachable(&self, host: Host, op: LookupOp) -> Result<()> {
@@ -763,8 +804,20 @@ impl Client {
 
             self.reachable(host, op)?;
 
-            let sent = match sending {
-                Sending::Get { authorization } => self.got(url, authorization),
+            let response = match sending {
+                Sending::Get { authorization } => {
+                    let request = self.agent.get(url);
+                    let request = match authorization {
+                        Some(authorization) => request.header(AUTHORIZATION, authorization),
+                        None => request,
+                    };
+
+                    self.unless_cancelled(host, op, move || {
+                        request
+                            .call()
+                            .map_err(|error| Error::from_ureq(host, op, error))
+                    })?
+                }
 
                 Sending::Post(posted) => {
                     let request = self
@@ -779,14 +832,19 @@ impl Client {
                         Some(authorization) => request.header(AUTHORIZATION, authorization),
                         None => request,
                     };
-                    match posted.encoded {
+                    let request = match posted.encoded {
                         Encoded::Plain => request,
                         Encoded::Gzip => request.header("Content-Encoding", GZIP),
-                    }
-                    .send(posted.bytes.as_slice())
+                    };
+                    let bytes = posted.bytes.clone();
+
+                    self.unless_cancelled(host, op, move || {
+                        request
+                            .send(bytes.as_slice())
+                            .map_err(|error| Error::from_ureq(host, op, error))
+                    })?
                 }
             };
-            let response = sent.map_err(|error| Error::from_ureq(host, op, error))?;
 
             if !busy(response.status()) || retried == owed {
                 self.pacing.heard(
@@ -818,19 +876,6 @@ impl Client {
                 return Err(self.wait_ended(host, op));
             }
         }
-    }
-
-    fn got(
-        &self,
-        url: &str,
-        authorization: Option<&str>,
-    ) -> std::result::Result<Response<Body>, ureq::Error> {
-        let request = self.agent.get(url);
-        match authorization {
-            Some(authorization) => request.header(AUTHORIZATION, authorization),
-            None => request,
-        }
-        .call()
     }
 
     fn wait_ended(&self, host: Host, op: LookupOp) -> Error {
@@ -1723,6 +1768,41 @@ mod tests {
 
         drop(asking);
         waiting.join().expect("waiter finished");
+    }
+
+    #[test]
+    fn a_cancel_ends_a_request_whose_answer_never_comes() {
+        const NO_ANSWER: &[u8] = b"";
+        const AN_ANSWER_CUT_SHORT: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 64\r\n\r\n{";
+
+        for said in [NO_ANSWER, AN_ANSWER_CUT_SHORT] {
+            let silent = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+            let base = format!("http://{}", silent.local_addr().expect("its address"));
+            let cancelled = Arc::new(AtomicBool::new(false));
+
+            let client = Client::on_clock(Faked::new(), Carried::Plain)
+                .answering_at(base)
+                .cancellable(Arc::clone(&cancelled));
+            let asking = thread::spawn(move || {
+                client.json::<Value>(Host::MusicBrainz, LookupOp::FindRelease, "/release")
+            });
+
+            let (mut held, _) = silent.accept().expect("the request arrives");
+
+            held.write_all(said).expect("what little is said");
+            thread::sleep(Duration::from_millis(50));
+
+            assert!(!asking.is_finished());
+
+            let stopping = Instant::now();
+
+            cancelled.store(true, Ordering::Release);
+
+            let ended = asking.join().expect("the request ended");
+
+            assert!(matches!(ended, Err(Error::Offline { .. })), "{ended:?}");
+            assert!(stopping.elapsed() < Duration::from_secs(5));
+        }
     }
 
     #[test]
