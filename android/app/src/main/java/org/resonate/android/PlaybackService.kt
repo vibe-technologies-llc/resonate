@@ -36,7 +36,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 
-private val closePlayback = SessionCommand("resonate.close", Bundle.EMPTY)
+internal val closePlayback = SessionCommand("resonate.close", Bundle.EMPTY)
 private val toggleShuffle = SessionCommand("resonate.shuffle", Bundle.EMPTY)
 private val cycleRepeat = SessionCommand("resonate.repeat", Bundle.EMPTY)
 

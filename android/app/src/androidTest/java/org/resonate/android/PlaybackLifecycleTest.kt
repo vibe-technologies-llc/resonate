@@ -8,8 +8,10 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,6 +42,7 @@ class PlaybackLifecycleTest {
     private val uris = ArrayList<Uri>()
     private var controller: MediaController? = null
     private lateinit var songs: List<Track>
+    private var engineAnswers = true
 
     @Before
     fun connectWithThreeSongsQueued() {
@@ -234,6 +237,7 @@ class PlaybackLifecycleTest {
         library.dismissStatus()
 
         runBlocking { library.holding { it.shutdown() } }
+        engineAnswers = false
 
         eventually { library.status.value != null }
         val said = library.status.value
@@ -275,11 +279,18 @@ class PlaybackLifecycleTest {
     }
 
     private fun stopTheService() {
+        if (PlaybackService.running && engineAnswers) closeThePlayback()
         releaseController()
         eventually {
-            context.stopService(Intent(context, PlaybackService::class.java))
-            library.retained == 0
+            onMain { context.stopService(Intent(context, PlaybackService::class.java)) }
+            library.retained == 0 && !PlaybackService.running
         }
+    }
+
+    private fun closeThePlayback() {
+        if (controller == null) connect()
+        onMain { controller().sendCustomCommand(closePlayback, Bundle.EMPTY) }
+        eventually { onMainResult { controller().playbackState } == Player.STATE_IDLE }
     }
 
     private fun leaveTheServiceCold() {

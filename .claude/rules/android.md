@@ -2265,8 +2265,10 @@ plays a 20 s song, counts a play past ten seconds, asserts only that the visuali
 frame, and waits 40 s; `PlaybackLifecycleTest` waits 30 s. Two `RustMediaPlayer`s in one process steal audio
 focus from each other (each takes it when the engine starts sounding, the other hears a loss and
 pauses), so a test that builds its own adapter stops the service first
-(`PlaybackLifecycleTest.stopTheService`, which asks until the service has gone: Media3 starts the service again
-as playback begins, and a start landing after a lone `stopService` kept it alive). `android/print-failures.py` prints every failing
+(`PlaybackLifecycleTest.stopTheService`, which presses the notification's *Close* (`closePlayback`) and waits for an idle player
+before it asks, on the main thread and until the service has gone: Media3 calls `startForegroundService` at every notification
+of a sounding player, so a `stopService` from another thread or before the player is idle either leaves the start that
+follows it alive or takes away a service not yet in the foreground, for which Android ends the process). `android/print-failures.py` prints every failing
 instrumented test with its trace from `androidTest-results`; CI runs it after each emulator step so
 a failure reads in the log without the uploaded report.
 
