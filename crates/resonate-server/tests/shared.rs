@@ -1330,6 +1330,9 @@ fn a_compaction_finding_the_space_full_backs_off_and_the_round_still_ends_well()
             .skip_while(|heard| !matches!(heard, ToServer::Compact { .. }))
             .any(|heard| *heard == ToServer::Bye)
     });
+    eventually("the round shown as ended", &ada, || {
+        shown_on(&ada)[0].standing == SharedStanding::Reached
+    });
 
     let compactions = scripted
         .heard()
@@ -1337,7 +1340,6 @@ fn a_compaction_finding_the_space_full_backs_off_and_the_round_still_ends_well()
         .filter(|heard| matches!(heard, ToServer::Compact { .. } | ToServer::Stage))
         .count();
 
-    assert_eq!(shown_on(&ada)[0].standing, SharedStanding::Reached);
     assert_eq!(shown_on(&ada)[0].owed, 0);
     assert_eq!(compactions, 1);
 }

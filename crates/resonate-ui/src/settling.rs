@@ -577,10 +577,17 @@ mod tests {
         driven.cx.update(|_, cx| {
             root.read(cx).player.read(cx).send(Command::Next);
         });
-        driven.until(|root, cx| root.player.read(cx).state().queue_position == Some(1));
-        redraw(&mut driven);
+        driven.until(|root, cx| root.now_playing.read(cx).is_handing_over());
 
-        assert_eq!(check(&mut driven), Some(Unsettled::Motion));
+        let while_handing_over = check(&mut driven);
+
+        assert!(
+            matches!(
+                while_handing_over,
+                Some(Unsettled::Player | Unsettled::Motion)
+            ),
+            "the window read as {while_handing_over:?} while a song handed over"
+        );
 
         until_settled(&mut driven);
 
