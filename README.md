@@ -1,54 +1,59 @@
 # Resonate
 
-A music player for people who care how their files reach the speaker. Linux is the main platform,
-with Windows, macOS, Android and iOS builds sharing the same Rust engine.
+A music player for people who care how their files reach the speaker, on Linux, Windows, macOS,
+Android and iOS.
 
-On Linux it talks to PipeWire directly. It reads the rates a sink offers, switches the graph to the
-file's own rate where the hardware accepts it, and resamples with its own filters where it doesn't.
-A lossless file stays bit-accurate wherever the device allows. ReplayGain, a true-peak limiter,
-noise-shaped dither and DoP for DSD all run in that one chain.
+![Resonate's window with a song playing](crates/resonate-ui-lab/references/playing-with-lyrics.png)
 
-Also in the box:
+- **Bit-perfect where the hardware allows.** Resonate switches the output to the file's own rate,
+  and resamples with its own high-quality filters where it can't. On Linux it is a native PipeWire
+  client.
+- **Your whole collection.** Albums, artists, playlists, synced lyrics and fast search. Missing
+  details and covers come from MusicBrainz and the Cover Art Archive.
+- **Sound, your way.** A parametric equaliser per output device with AutoEq corrections, ReplayGain,
+  crossfeed, playback speed and loops.
+- **Honest files.** Analysis shows loudness, spectrum, tempo and key, and flags "lossless" files
+  made from lossy ones.
+- **Every room.** Separate zones on one device, plus UPnP and Google Cast speakers.
+- **Your servers.** Plays from Subsonic, Jellyfin, Emby and UPnP media servers.
+- **Together, without accounts.** Sync your devices, share playlists and hold listening parties.
 
-- A GPUI window, native on Wayland, with albums, artists, playlists, search, synced lyrics, an
-  equaliser and an analysis pane.
-- A SQLite catalog filled from tags and cue sheets. MusicBrainz, the Cover Art Archive and LRCLIB
-  fill in releases, covers and lyrics, and only strict matches are written.
-- A per-track study (waveform, spectrum, BS.1770 loudness, DR, Chromaprint) that flags "lossless"
-  files that were upsampled or transcoded from lossy.
-- A vault that keeps the smallest bit-exact copy of each track, validated by decoding it back.
-- An equaliser bound per output device, reading EqualizerAPO and AutoEq profiles.
-- UPnP and Google Cast renderers as outputs beside the local ones.
-- Sync between your own devices, shared playlists and listening parties, all without accounts.
-- Song recognition, MPRIS, Discord presence and an MCP server.
-
-Formats: FLAC, ALAC, AAC, MP3, Vorbis, Opus, WavPack, Monkey's Audio, WAV, AIFF, CAF, Matroska,
-MP4 and DSD (DSF, DFF). Cue sheets are read from a sidecar or from a FLAC's own `CUESHEET`.
+It plays FLAC, ALAC, WAV, AIFF, WavPack, Monkey's Audio, DSD, MP3, AAC, Vorbis and Opus, and reads
+cue sheets. It speaks English, French and Hebrew.
 
 ## Install
 
-Each [GitHub release](https://github.com/vibe-technologies-llc/resonate/releases) carries:
+Download from the [latest release](https://github.com/vibe-technologies-llc/resonate/releases/latest):
 
-| Platform | Asset |
-|---|---|
-| Fedora 44 | `.rpm` |
-| Ubuntu 24.04 | `.deb` |
-| Arch | `.pkg.tar.zst`, or `resonate-player-git` from the AUR |
-| Windows (x64, ARM64) | installer `.exe` or `.zip` |
-| macOS 13+ (Apple Silicon, Intel) | `.dmg` |
-| Android 14+ | `.apk` |
-| iOS 26+ | `.ipa`, plus an AltStore/SideStore source |
+| Platform | File | Good to know |
+|---|---|---|
+| Arch | `.pkg.tar.zst` | |
+| Fedora 44 | `.rpm` | |
+| Ubuntu 24.04 | `.deb` | |
+| Windows | `-setup.exe` or `.zip` | x64 and ARM64. Unsigned, so SmartScreen asks on first run. |
+| macOS 13+ | `.dmg` | Not notarised: allow it under Privacy & Security on first run. |
+| Android 14+ | `.apk` | 64-bit ARM. |
+| iOS 26+ | `.ipa` | Sideload with your own Apple ID, or add `resonate-altstore.json` to AltStore or SideStore. |
 
-The Linux packages target x86-64-v3; older CPUs need a source build. The Windows builds
-are unsigned, so SmartScreen will ask on first run. The macOS build is signed ad hoc and not
-notarised, so Gatekeeper refuses its first run until you allow it under Privacy & Security. The IPA
-is signed ad hoc, so you sign it with your own Apple ID when sideloading. The macOS build is tested
-in CI and has run on an Apple Silicon Mac under macOS 26.
+The x86-64 builds need a CPU with AVX2 (x86-64-v3). For an older one, build from source.
+
+## Use
+
+Open Resonate and add your music folder, or work from the terminal:
+
+```sh
+resonate album/               # open the window with these queued
+resonate play song.flac       # play in the terminal
+resonate scan ~/Music         # add a folder to the library
+resonate explain song.flac    # show how a file will reach the output
+resonate analyse song.flac    # check whether a lossless file really is
+```
+
+`resonate --help` lists every command, and `man 5 resonate-config.toml` every setting.
 
 ## Build
 
-Linux needs PipeWire, Wayland, xkbcommon, Vulkan, fontconfig, freetype, clang and pkg-config. On
-Arch:
+On Arch:
 
 ```sh
 sudo pacman -S --needed rust clang pkgconf pipewire libxkbcommon libxkbcommon-x11 wayland \
@@ -56,56 +61,26 @@ sudo pacman -S --needed rust clang pkgconf pipewire libxkbcommon libxkbcommon-x1
 cargo build --release -p resonate
 ```
 
-The `resonate` binary has the features `ui`, `online`, `mcp`, `discord` and `sync`, all on by
-default. Without `online` there is no HTTP client in the build at all. To build the audio stack
-without the window:
+The result is tuned to your CPU and may not run on another machine. Recipes for packages are in
+[`packaging/`](packaging).
 
-```sh
-cargo build --release --workspace --exclude resonate-ui --no-default-features
-```
+- **Android:** open `android/` in Android Studio, or run
+  `android/gradlew -p android :app:installDebug`. It needs SDK 37.1, NDK 30.0.16248370, Python 3 and
+  the Rust targets `aarch64-linux-android` and `x86_64-linux-android`.
+- **iOS:** `python3 ios/install.py` builds on Linux with
+  [xtool](https://github.com/xtool-org/xtool) and installs on an attached iPhone.
 
-`.cargo/config.toml` sets `target-cpu=native`, so a binary built this way may not run on another
-machine. The YouTube Music sign-in window is a separate binary (`-p resonate-signin`) because it
-links WebKitGTK.
-
-Packaging recipes live in `packaging/`: `PKGBUILD`, `resonate.spec`, `deb/build.sh`, the Flatpak
-manifest `org.resonate.Resonate.yml`, `windows/build.ps1` and `macos/build.sh`.
-
-Android: open `android/` in Android Studio (SDK 37.1, NDK 30.0.16248370, the
-`aarch64-linux-android` and `x86_64-linux-android` Rust targets) and run it. Gradle builds the Rust
-library and Kotlin bindings itself. From a terminal, `android/gradlew -p android :app:installDebug`.
-
-iOS: built and installed from Linux with [xtool](https://github.com/xtool-org/xtool) and the SDK
-from your Xcode download. `python3 ios/install.py` does the whole thing for an attached device.
-
-## Use
-
-```sh
-resonate                      # the window, on the queue you left
-resonate song.flac album/     # the window, with these queued
-resonate play song.flac       # play in the terminal
-resonate scan ~/Music         # add a folder to the library
-resonate sinks                # outputs and the rates each takes
-resonate explain song.flac    # how a file will be played on the chosen output
-resonate analyse song.flac    # is this lossless file really lossless
-```
-
-There are about forty subcommands. `resonate --help` lists them, and the man pages and shell
-completions are generated from the same definitions.
-
-Settings live in `$XDG_CONFIG_HOME/resonate/config.toml` (`%APPDATA%\resonate` on Windows,
-`~/Library/Application Support/resonate` on macOS). The settings pane edits the same file and keeps
-your comments and key order. `man 5 resonate-config.toml` documents every key.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the checks to run before sending a change.
 
 ## Privacy
 
-Requests use the User-Agent `resonate`. `online = false` stops every network
-request. With it on, a scan looks tracks up on MusicBrainz and its neighbours (Cover Art Archive,
-Wikidata, Wikimedia Commons, LRCLIB, Better Lyrics, Deezer, Apple Music, Spotify, SoundCloud).
-Song recognition sends Shazam a signature, not the audio. Wanted tracks are asked of the hosted
-hifi-api and Monochrome services unless `hosted-services` is off. ListenBrainz, Last.fm, AudD, Subsonic, Jellyfin, TIDAL and Discord are contacted only once you
-fill in their settings, and all of them start empty. The sync server stores only records sealed
-with keys it never sees.
+There are no accounts and no telemetry. Resonate goes online to look up details, covers, lyrics and
+new releases, to sync devices and to check for updates. Songs you mark as wanted are asked of hosted
+services unless `hosted-services = false`, and song recognition sends Shazam a signature, never the
+audio. Discord, scrobbling and your own servers stay off until you set them up. What you sync is
+encrypted on your device, so the server can't read it.
+
+`online = false` stops all internet access.
 
 ## Licence
 
