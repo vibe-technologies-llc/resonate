@@ -13,7 +13,7 @@ in the Gradle project under `android/`. Android Studio opens `android/` and runs
 runs Gradle before deploying the default Activity, preserving app storage. Gradle builds Rust and
 the generated Kotlin bindings before Kotlin. Android 14 (API 34) is the minimum, and the native libraries link against it. ARM64 phones and
 x86_64 emulators share the debug APK; compile SDK 37.1 (required by Compose 1.13), target SDK 36,
-AGP 9.5, Gradle 9.9, Kotlin 2.4 (built-in
+AGP 9.5, Gradle 9.9, Kotlin 2.5 (built-in
 Kotlin, with the Compose and serialization compiler plugins at the same version) and NDK
 30.0.16248370 are pinned. Python 3, Cargo and both Rust Android targets are build prerequisites.
 Host binding generation reads ELF metadata and needs no PipeWire. `versionName` is the root
