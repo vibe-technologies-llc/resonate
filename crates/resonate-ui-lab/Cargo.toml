@@ -76,7 +76,7 @@ zstd = { workspace = true, features = ["zdict_builder"], optional = true }
 
 [target.'cfg(target_os = "linux")'.build-dependencies]
 smallvec = {
-    version = "1.16.6",
+    version = "1.16.7",
     default-features = false,
     features = ["const_new"],
     optional = true
