@@ -441,6 +441,10 @@ struct ShelfHeader<Controls: View>: View {
                 words
                 HStack(spacing: 8) { controls }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                words
+                controls
+            }
         }
     }
 

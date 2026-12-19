@@ -567,13 +567,7 @@ struct OnlineAlbumShelf: View {
                 NavigationLink { OnlineAlbumPage(album: album) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         OnlineCover(release: "", group: album.id, edge: edge, corner: 10)
-                        Text(album.title)
-                            .font(.subheadline.weight(.medium))
-                            .titleLines()
-                        Text(album.byline)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .titleLines()
+                        SearchCardCaption(title: Text(album.title), detail: Text(album.byline))
                     }
                     .frame(width: edge, alignment: .leading)
                     .contentShape(.rect)
@@ -597,15 +591,7 @@ struct OnlineArtistShelf: View {
                 NavigationLink { OnlineArtistPage(artist: artist) } label: {
                     VStack(spacing: 6) {
                         ArtistMonogram(name: artist.name, edge: edge)
-                        Text(artist.name)
-                            .font(.subheadline.weight(.medium))
-                            .titleLines()
-                        if !artist.kind.isEmpty {
-                            Text(artist.kind)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .titleLines()
-                        }
+                        SearchCardCaption(title: Text(artist.name), detail: Text(artist.kind), centered: true)
                     }
                     .frame(width: edge + 8)
                     .contentShape(.rect)

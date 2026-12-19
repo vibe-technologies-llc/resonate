@@ -38,6 +38,7 @@ struct HomeJumpBackIn: View {
 
 struct JumpBackTileLink: View {
     @Environment(Library.self) private var library
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var edge: CGFloat = 56
     let tile: JumpBackTile
 
@@ -53,16 +54,40 @@ struct JumpBackTileLink: View {
             HStack(spacing: 10) {
                 cover
                     .frame(width: edge, height: edge)
-                Text(tile.title)
-                    .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.leading)
-                    .titleLines(2)
+                if tile.detail.isEmpty {
+                    title
+                } else if typeSize.isAccessibilitySize {
+                    albumAndArtist
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        albumAndArtist
+                        title
+                    }
+                }
                 Spacer(minLength: 0)
             }
             .padding(.trailing, 10)
         }
         .buttonStyle(.jumpBackTile)
         .accessibilityLabel(tile.spoken)
+    }
+
+    private var title: some View {
+        Text(tile.title)
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.leading)
+            .titleLines(2)
+    }
+
+    private var albumAndArtist: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            title
+            Text(tile.detail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .titleLines()
+        }
     }
 
     @ViewBuilder
@@ -205,6 +230,24 @@ struct RecentAlbumCard: View {
     }
 }
 
+struct CardPlayButton: View {
+    let named: String
+    let play: () -> Void
+
+    var body: some View {
+        Button(action: play) {
+            Label(said("mix.play.named", named), systemImage: "play.fill")
+                .labelStyle(.iconOnly)
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+    }
+}
+
 struct PlayCollectionButton: View {
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
@@ -212,10 +255,7 @@ struct PlayCollectionButton: View {
     let source: CollectionSource
 
     var body: some View {
-        Button(said("mix.play.named", named), systemImage: "play.fill", action: play)
-            .labelStyle(.iconOnly)
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+        CardPlayButton(named: named, play: play)
     }
 
     private func play() {

@@ -510,29 +510,30 @@ struct SuggestedMixCard: View {
     let open: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button(action: open) {
-                MosaicArtwork(covers: covers, mark: mix.mark, name: mix.title, corner: Self.corner)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHidden(true)
-            HStack(alignment: .top, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: covers.isEmpty ? .topTrailing : .bottomTrailing) {
                 Button(action: open) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(mix.title).font(.subheadline.weight(.semibold)).titleLines()
-                        detail
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
+                    MosaicArtwork(covers: covers, mark: mix.mark, name: mix.title, corner: Self.corner)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("mix.open.hint")
-                Button(said("mix.play.named", mix.title), systemImage: "play.fill") { play(shuffled: false) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                .accessibilityHidden(true)
+                CardPlayButton(named: mix.title) { play(shuffled: false) }
+                    .padding(10)
             }
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mix.title).font(.subheadline.weight(.semibold)).titleLines()
+                    detail
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("mix.open.hint")
+            .accessibilitySortPriority(1)
         }
+        .accessibilityElement(children: .contain)
         .contextMenu {
             Button("common.play", systemImage: "play.fill") { play(shuffled: false) }
             Button("common.shuffle", systemImage: "shuffle") { play(shuffled: true) }

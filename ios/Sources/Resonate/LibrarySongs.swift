@@ -112,14 +112,11 @@ struct SongsLead: View {
 
     var body: some View {
         if playable, !selected.selecting {
-            HStack(spacing: 12) {
-                CollectionAction(title: said("common.play"), symbol: "play.fill", prominent: true) {
-                    library.play(library.tracks, at: 0)
-                }
-                CollectionAction(title: said("common.shuffle"), symbol: "shuffle", prominent: false) {
-                    library.shuffle(library.tracks)
-                }
-            }
+            PlaybackButtons(
+                play: { library.play(library.tracks, at: 0) },
+                shuffle: { library.shuffle(library.tracks) }
+            )
+            .frame(maxWidth: .infinity)
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
         }
         ShelfHeader(title: said("counted.songs", library.tracks.count), detail: length) {

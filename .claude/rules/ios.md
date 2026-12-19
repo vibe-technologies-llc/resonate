@@ -838,7 +838,13 @@ every route change (a pair of headphones at the same rate included), not from th
   (a whole update and commit at 120 Hz for a bar moving a few pixels a second), and any pause of the main thread
   (a poll landing, a song change) stalled it; a `withAnimation` around it, four times a second, also re-gathered
   the cover's slot under the bar's linear curve and retimed the cover's spring as it resized.
-  Repeat cycles off, all, one. Volume is the system's, drawn as the scrubber is (`VolumeRow`: a
+  Repeat cycles off, all, one. The five transport buttons need at least 252 pt at the usual text
+  size. Where they do not fit, `TransportRow` puts Shuffle and Repeat together beneath Previous,
+  Play and Next. Both rows stay left to right. The three mode circles grow from at least 44 pt
+  only as far as the narrowest column at a fold can hold them with their two gaps
+  (`PlayerModeButtons`, held by `LayoutsTests`). Their symbols and the narrow transport's skips and
+  play button stop growing at the first accessibility size so all three stay within reach.
+  Volume is the system's, drawn as the scrubber is (`VolumeRow`: a
   capsule between the speaker icons in one `HStack`, so nothing can sit off their line): an
   `MPVolumeView` lays its slider out late and again on the first touch, which left it off centre
   until touched. `SystemVolumeLevel` reads `AVAudioSession.outputVolume` (KVO registered and the first read made on `Work.inSession`, the level assigned back on the main actor, a registration that finishes after `stopWatching` invalidated at once; it reads 0 until the session is active, so the driver's slider seeds the level once it has laid out, but only where the session gave no level above 0: a freshly made `MPVolumeView`'s slider holds a stale value for a while, and seeding from it over the session's answer slid the bar from 50 to 40 each time the cover layout came back; a row opens on the last level shown, `lastShown`, not 0)
@@ -1018,9 +1024,12 @@ every route change (a pair of headphones at the same rate included), not from th
 - **A collection header** (`CollectionHeader`) is the artwork, the title, the subtitle (an album's
   artist a tinted link to the artist page), the summary, an optional quality capsule (an album whose
   every track shares one `Track.quality`), then Play and Shuffle as two equal-width glass
-  capsules no wider than 440 pt (`CollectionAction`: a plain button under `glassEffect`, Play tinted
-  with the accent and lettered white, Shuffle clear and lettered in the tint, 50 pt scaled); nothing
-  else sits in that row. In a list row a `Label`'s icon takes the list's accent tint over any
+  capsules together no wider than 440 pt. Songs and served pages use the same `PlaybackButtons`.
+  Each `CollectionAction` is a plain button under `glassEffect`, Play in the accent with its
+  contrasting ink, Shuffle clear and lettered in the tint, 50 pt scaled. `PlaybackButtonLayout`
+  measures both labels at their ideal width, symbols and padding included. Where half the space
+  after the gap cannot hold the wider one, the pair stacks at full width (`PlaybackPair`, held by
+  `LayoutsTests`), so a longer translation or larger text never squeezes Shuffle into half a row. In a list row a `Label`'s icon takes the list's accent tint over any
   button style, so `.glassProminent` drew Play's triangle blue on its blue fill: the capsule draws
   its symbol and title as separate views, each given its colour, never a `Label`. The artwork's shadow is `HeaderShadow`, a shadow-only `Canvas` drawn once at scale 1 in the cover's outline and asynchronously, as `CoverShadow` is, never `.shadow`, which was blurred again on every scrolled frame; a playlist's mosaic picks are kept per playlist and revision (`PlaylistCovers`). An album lists its tracks by disc,
   a *Disc N* header only where there is more than one, each row numbered with its length at the
@@ -1111,7 +1120,9 @@ every route change (a pair of headphones at the same rate included), not from th
   (`HomeGreeting.of`, `ResonateLogic`, held by `HomeTests`, read again on appearing and coming
   forward), then:
   - ***Jump back in*** (`HomeJumpBackIn`): the albums heard last as compact tiles, a small cover flush
-    to the tile's leading edge and the title on two lines, on the page's card ground at a 12 pt corner
+    to the tile's leading edge and the artist beneath the title where both fit on one line each.
+    Otherwise the title takes both lines. At accessibility sizes both wrap freely and VoiceOver
+    always hears both. The tile sits on the page's card ground at a 12 pt corner
     (`JumpBackTileStyle`), with *Favourites* in the last place where there is a favourite. Six tiles
     two across on a phone, eight four across where the width is regular and four in one column at
     accessibility text sizes (`JumpBackGrid`), and no section under two. The albums are worked out in
@@ -1125,7 +1136,10 @@ every route change (a pair of headphones at the same rate included), not from th
     `OfferedMixes.covers`, which the Suggestions page shares. The two *Yours* mixes stay on the
     Suggestions page, since *Recently played* and *Your favourites* would repeat the tiles above. A
     card's cover and its words each open the mix, the words being the one button VoiceOver hears, and
-    its play button stays apart; *See all* is `Destination.suggestions`.
+    its play button stays apart. On Home and in Suggestions the mix shares Recently added's
+    44 pt glass `CardPlayButton` over the cover, leaving the full width for the name and reason.
+    It sits at the trailing foot, or at the top on a mosaic without covers to clear the name drawn
+    at its foot. *See all* is `Destination.suggestions`.
   - ***Recently added*** (`HomeRecentlyAdded`): `albums(order: .added)`, twelve, as a carousel of 200 pt
     covers, scaled and held to 260 pt, that comes to rest on a cover (`HomeCarousel`:
     `scrollTargetBehavior(.viewAligned)`), the title and the artist and year beneath each and a glass
@@ -1211,9 +1225,10 @@ every route change (a pair of headphones at the same rate included), not from th
   playlists arrive from other devices before any folder is granted. **Each shelf's toolbar is one
   builder ending in `LibraryToolbar`**, never the shell's beside the shelf's, whose order in the bar
   SwiftUI would decide. **Every shelf leads with its count and its controls on one
-  line** (`ShelfHeader`, the controls beneath the count where they do not fit): a sort menu drawn as a
+  line** (`ShelfHeader` moves the controls below the count where they do not fit, then stacks the
+  controls themselves if their translated names still need more room). The sort menu is drawn as a
   chip naming the order held (`ShelfChip`, a capsule on the neutral ground, never glass, since it
-  scrolls with the rows), and what else the shelf offers.
+  scrolls with the rows). Its label wraps and its tap area is at least 44 pt high.
   - **Songs** (`LibrarySongs`, `SongsBrowsed`, `SongsLead`): *Play* and *Shuffle* as the collection
     pages' two capsules (`CollectionAction`), then the song count over the total length
     (`Library.tracksLengthMs`, summed where the list is read, `SongsListed`, never in a body) with the
@@ -1678,7 +1693,10 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   second), then per kind a `SearchSubheader` (headline in the primary ink, *See all* in the tint),
   songs as rows with a 48 pt cover, title, artist and album and the length or heart trailing, albums
   as a `Shelf` of 140 pt covers (`AlbumShelf`, `OnlineAlbumShelf`) and artists as a `Shelf` of
-  96 pt circles (`ArtistShelf`, `OnlineArtistShelf`). A kind with nothing found draws no heading,
+  96 pt circles (`ArtistShelf`, `OnlineArtistShelf`). `SearchCardCaption` reserves two lines for
+  the name and one for the detail, so long names can wrap without moving the next card's byline.
+  At accessibility sizes the words take as many lines as needed.
+  A kind with nothing found draws no heading,
   and the first heading drawn sits close under its source. The headings are rows within each
   group's `Section` (tight `listRowInsets`, `defaultMinListRowHeight` 1, hidden separators) rather
   than plain-list `Section` headers, which a plain list pins and draws under a blur.
@@ -1703,10 +1721,10 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   Listen is reached through Library tools. The field's prompt is *Songs, albums, artists*. There
   is no `.searchSuggestions` overlay. Library tools' *Search* opens this tab through
   `Navigation.openSearch`.
-- **Search's rows sit close**: *See all* reaches 12 pt above and below
-  its line through its content shape while laying out at the line's height
-  (`SeeAllHeader.reachBeyondTheLine`, `SearchSubheader.reachBeyondTheLine`), so a header never
-  stands 44 pt tall.
+- **Search's rows sit close.** Home and Search share `ShelfHeading`, with *See all* beside the
+  heading or below it where both would not fit. `SeeAllLabel` reaches 12 pt above and below its
+  line inside the button or link, so its hit area is at least 44 pt without making the heading
+  stand that tall.
 - **A result answers while the keyboard is up.** The Search tab attaches its system search field to a stable
   view outside the changing result list. Downloads stays in the toolbar with nothing added or
   removed as the query changes, so the first character cannot replace items in the field's

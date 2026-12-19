@@ -3,26 +3,17 @@ import ResonateNative
 import SwiftUI
 
 struct SeeAllPageHeader: View {
-    private static let reachBeyondTheLine: CGFloat = 12
-
     let title: String
     let more: Bool
     let page: Destination
 
     var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
+        ShelfHeading(title: title) {
             if more {
                 NavigationLink(value: page) {
-                    Text("library.see-all")
-                        .font(.subheadline)
-                        .textCase(nil)
-                        .frame(minWidth: 44)
-                        .padding(.vertical, Self.reachBeyondTheLine)
-                        .contentShape(.rect)
-                        .padding(.vertical, -Self.reachBeyondTheLine)
+                    SeeAllLabel(title: Text("library.see-all"))
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel(said("library.see-all.titled", title.lowercased()))
             }
         }
@@ -350,7 +341,6 @@ struct CollectionCover: View {
 
 struct CollectionHeader<Artwork: View>: View {
     private static var largestArtwork: CGFloat { 300 }
-    private static var widestActions: CGFloat { 440 }
 
     @Environment(Library.self) private var library
     @ScaledMetric(relativeTo: .title2) private var artworkEdge: CGFloat = 220
@@ -398,17 +388,16 @@ struct CollectionHeader<Artwork: View>: View {
                         .background(.quaternary, in: .capsule)
                 }
             }
-            HStack(spacing: 12) {
-                CollectionAction(title: said("common.play"), symbol: "play.fill", prominent: true) {
+            PlaybackButtons(
+                play: {
                     acted += 1
                     library.play(tracks, at: 0)
-                }
-                CollectionAction(title: said("common.shuffle"), symbol: "shuffle", prominent: false) {
+                },
+                shuffle: {
                     acted += 1
                     library.shuffle(tracks)
                 }
-            }
-            .frame(maxWidth: Self.widestActions)
+            )
             .disabled(tracks.isEmpty)
         }
         .frame(maxWidth: .infinity)
@@ -419,7 +408,49 @@ struct CollectionHeader<Artwork: View>: View {
     }
 }
 
-struct CollectionAction: View {
+struct PlaybackButtons: View {
+    let play: () -> Void
+    let shuffle: () -> Void
+
+    var body: some View {
+        PlaybackButtonLayout {
+            CollectionAction(title: said("common.play"), symbol: "play.fill", prominent: true, action: play)
+            CollectionAction(title: said("common.shuffle"), symbol: "shuffle", prominent: false, action: shuffle)
+        }
+        .frame(maxWidth: 440)
+    }
+}
+
+private struct PlaybackButtonLayout: Layout {
+    private func pair(_ subviews: Subviews, width: CGFloat?) -> PlaybackPair {
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return PlaybackPair(proposed: width.map { Double($0) }, widestLabel: widest)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let pair = pair(subviews, width: proposal.width)
+        let button = ProposedViewSize(width: pair.buttonWidth, height: nil)
+        let heights = subviews.map { $0.sizeThatFits(button).height }
+        let height = pair.stacked ? heights.reduce(0, +) + PlaybackPair.spacing : heights.max() ?? 0
+        return CGSize(width: pair.width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let pair = pair(subviews, width: bounds.width)
+        let button = ProposedViewSize(width: pair.buttonWidth, height: nil)
+        var point = bounds.origin
+        for view in subviews {
+            view.place(at: point, anchor: .topLeading, proposal: button)
+            if pair.stacked {
+                point.y += view.sizeThatFits(button).height + PlaybackPair.spacing
+            } else {
+                point.x += pair.buttonWidth + PlaybackPair.spacing
+            }
+        }
+    }
+}
+
+private struct CollectionAction: View {
     @Environment(\.isEnabled) private var enabled
     @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 50
     let title: String
@@ -436,8 +467,13 @@ struct CollectionAction: View {
                     .accessibilityHidden(true)
                 Text(title)
                     .foregroundStyle(ink)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.headline)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: height)
             .contentShape(.capsule)
         }

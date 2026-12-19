@@ -1177,47 +1177,21 @@ struct TransportRow: View {
         let shuffled = library.shuffled
         let repeating = library.repeatMode
         GlassEffectContainer(spacing: 24) {
-            HStack(spacing: 0) {
-                Button { library.setShuffle(!shuffled) } label: { Label("player.shuffle", systemImage: "shuffle").touchTarget().buttonShape() }
-                    .modeInk(shuffled)
-                    .modeMark(shuffled)
-                    .motion(Flip.animation, value: shuffled)
-                    .accessibilityAddTraits(.isToggle)
-                    .accessibilityValue(said(shuffled ? "common.on" : "common.off"))
-                    .accessibilityInputLabels([said("player.shuffle"), said("player.shuffle.input.songs")])
-                    .frame(maxWidth: .infinity)
-                Button {
-                    skipped += 1
-                    library.previous()
-                } label: {
-                    Label("player.previous", systemImage: "backward.fill").touchTarget().buttonShape()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    shuffle(shuffled)
+                    skipsAndPlay
+                    repeatButton(repeating)
                 }
-                .font(.title)
-                .accessibilityInputLabels([said("player.previous"), said("player.previous.input.song"), said("player.previous.input.back")])
-                .frame(maxWidth: .infinity)
-                PlayButton(transport: library.transport, large: true)
-                Button {
-                    skipped += 1
-                    library.next()
-                } label: {
-                    Label("player.next", systemImage: "forward.fill").touchTarget().buttonShape()
+                VStack(spacing: 8) {
+                    HStack(spacing: 0) { skipsAndPlay }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    HStack(spacing: 24) {
+                        shuffle(shuffled)
+                        repeatButton(repeating)
+                    }
+                    .fixedSize()
                 }
-                .font(.title)
-                .accessibilityInputLabels([said("player.next"), said("player.next.input.song"), said("player.next.input.skip")])
-                .frame(maxWidth: .infinity)
-                Button { library.setRepeat(repeating.following) } label: {
-                    Label("player.repeat", systemImage: repeating.symbol)
-                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                        .touchTarget()
-                        .buttonShape()
-                }
-                    .modeInk(repeating != .off)
-                    .modeMark(repeating != .off)
-                    .motion(Flip.animation, value: repeating)
-                    .accessibilityAddTraits(.isToggle)
-                    .accessibilityValue(repeating.spoken)
-                    .accessibilityInputLabels([said("player.repeat"), said("player.repeat.input.songs")])
-                    .frame(maxWidth: .infinity)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
@@ -1227,6 +1201,58 @@ struct TransportRow: View {
         .sensoryFeedback(.impact(weight: .light), trigger: skipped)
         .sensoryFeedback(.selection, trigger: shuffled)
         .sensoryFeedback(.selection, trigger: repeating)
+    }
+
+    @ViewBuilder
+    private var skipsAndPlay: some View {
+        Button {
+            skipped += 1
+            library.previous()
+        } label: {
+            Label("player.previous", systemImage: "backward.fill").touchTarget().buttonShape()
+        }
+        .font(.title)
+        .accessibilityInputLabels([said("player.previous"), said("player.previous.input.song"), said("player.previous.input.back")])
+        .frame(maxWidth: .infinity)
+        PlayButton(transport: library.transport, large: true)
+        Button {
+            skipped += 1
+            library.next()
+        } label: {
+            Label("player.next", systemImage: "forward.fill").touchTarget().buttonShape()
+        }
+        .font(.title)
+        .accessibilityInputLabels([said("player.next"), said("player.next.input.song"), said("player.next.input.skip")])
+        .frame(maxWidth: .infinity)
+    }
+
+    private func shuffle(_ shuffled: Bool) -> some View {
+        Button { library.setShuffle(!shuffled) } label: {
+            Label("player.shuffle", systemImage: "shuffle").touchTarget().buttonShape()
+        }
+        .modeInk(shuffled)
+        .modeMark(shuffled)
+        .motion(Flip.animation, value: shuffled)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(said(shuffled ? "common.on" : "common.off"))
+        .accessibilityInputLabels([said("player.shuffle"), said("player.shuffle.input.songs")])
+        .frame(maxWidth: .infinity)
+    }
+
+    private func repeatButton(_ repeating: RepeatMode) -> some View {
+        Button { library.setRepeat(repeating.following) } label: {
+            Label("player.repeat", systemImage: repeating.symbol)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                .touchTarget()
+                .buttonShape()
+        }
+        .modeInk(repeating != .off)
+        .modeMark(repeating != .off)
+        .motion(Flip.animation, value: repeating)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(repeating.spoken)
+        .accessibilityInputLabels([said("player.repeat"), said("player.repeat.input.songs")])
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -1569,16 +1595,18 @@ struct VolumeDriver: UIViewRepresentable {
 }
 
 struct PlayerModes: View {
-    @ScaledMetric(relativeTo: .title3) private var edge: CGFloat = 48
+    @ScaledMetric(relativeTo: .title3) private var scaledEdge: CGFloat = 48
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(FieldRest.self) private var rest: FieldRest?
     let mode: PlayerMode
     let choose: (PlayerMode) -> Void
     @State private var switched = 0
 
+    private var edge: CGFloat { PlayerModeButtons.edge(scaled: scaledEdge) }
+
     var body: some View {
-        GlassEffectContainer(spacing: 20) {
-            HStack(spacing: 20) {
+        GlassEffectContainer(spacing: PlayerModeButtons.spacing) {
+            HStack(spacing: PlayerModeButtons.spacing) {
                 toggle(.lyrics, title: said("player.mode.lyrics"), symbol: "quote.bubble")
                 Group {
                     if rest?.opening != true {
@@ -1594,6 +1622,7 @@ struct PlayerModes: View {
                 toggle(.queue, title: said("player.mode.up-next"), symbol: "list.bullet")
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sensoryFeedback(.selection, trigger: switched)
     }
 

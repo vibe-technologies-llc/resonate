@@ -176,60 +176,80 @@ enum Keyboard {
     }
 }
 
-struct SearchSubheader: View {
+struct ShelfHeading<Action: View>: View {
+    let title: String
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                heading
+                Spacer(minLength: 0)
+                action
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                heading
+                action
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var heading: some View {
+        Text(title)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct SeeAllLabel: View {
     private static let reachBeyondTheLine: CGFloat = 12
 
+    let title: Text
+
+    var body: some View {
+        title
+            .font(.subheadline.weight(.medium))
+            .textCase(nil)
+            .foregroundStyle(.tint)
+            .frame(minWidth: 44)
+            .buttonShape()
+            .padding(.vertical, Self.reachBeyondTheLine)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+            .padding(.vertical, -Self.reachBeyondTheLine)
+    }
+}
+
+struct SearchSubheader: View {
     let title: String
     let more: Bool
     var first = false
     let seeAll: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            if more {
-                Button(action: seeAll) {
-                    Text("search.see-all")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.tint)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(said("search.see-all.spoken", title.lowercased()))
-                .frame(minWidth: 44, alignment: .trailing)
-                .padding(.vertical, Self.reachBeyondTheLine)
-                .contentShape(.rect)
-                .padding(.vertical, -Self.reachBeyondTheLine)
-            }
-        }
-        .listRowInsets(EdgeInsets(top: first ? 4 : 22, leading: 16, bottom: 6, trailing: 16))
-        .listRowSeparator(.hidden)
-        .environment(\.defaultMinListRowHeight, 1)
+        SeeAllHeader(title: title, more: more, seeAll: seeAll)
+            .font(.headline)
+            .listRowInsets(EdgeInsets(top: first ? 4 : 22, leading: 16, bottom: 6, trailing: 16))
+            .listRowSeparator(.hidden)
+            .environment(\.defaultMinListRowHeight, 1)
     }
 }
 
 struct SeeAllHeader: View {
-    private static let reachBeyondTheLine: CGFloat = 12
-
     let title: String
     let more: Bool
     let seeAll: () -> Void
 
     var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
+        ShelfHeading(title: title) {
             if more {
-                Button("search.see-all", action: seeAll)
-                    .accessibilityLabel(said("search.see-all.spoken", title.lowercased()))
-                    .font(.subheadline)
-                    .textCase(nil)
-                    .frame(minWidth: 44)
-                    .padding(.vertical, Self.reachBeyondTheLine)
-                    .contentShape(.rect)
-                    .padding(.vertical, -Self.reachBeyondTheLine)
+                Button(action: seeAll) {
+                    SeeAllLabel(title: Text("search.see-all"))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(said("search.see-all.spoken", title.lowercased()))
             }
         }
     }
@@ -316,6 +336,27 @@ struct SearchReadings: View {
     }
 }
 
+struct SearchCardCaption: View {
+    let title: Text
+    let detail: Text
+    var centered = false
+
+    var body: some View {
+        VStack(alignment: centered ? .center : .leading, spacing: 2) {
+            title
+                .font(.subheadline.weight(.medium))
+                .reservedLines(2)
+            detail
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .reservedLines(1)
+        }
+        .multilineTextAlignment(centered ? .center : .leading)
+        .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct AlbumShelf: View {
     @Environment(Library.self) private var library
     @ScaledMetric(relativeTo: .subheadline) private var edge: CGFloat = 140
@@ -330,13 +371,10 @@ struct AlbumShelf: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ArtworkView(track: library.artworkTrack(album.artworkTrack), corner: 10)
                             .frame(width: edge, height: edge)
-                        Text(lit(album.shownTitle, by: query, in: .album))
-                            .font(.subheadline.weight(.medium))
-                            .titleLines()
-                        Text(lit(album.shownArtist, by: query, in: .artist))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .titleLines()
+                        SearchCardCaption(
+                            title: Text(lit(album.shownTitle, by: query, in: .album)),
+                            detail: Text(lit(album.shownArtist, by: query, in: .artist))
+                        )
                     }
                     .frame(width: edge, alignment: .leading)
                     .contentShape(.rect)
@@ -365,12 +403,11 @@ struct ArtistShelf: View {
                     VStack(spacing: 6) {
                         ArtworkView(track: library.artworkTrack(artist.artworkTrack), circle: true)
                             .frame(width: edge, height: edge)
-                        Text(lit(artist.shownName, by: query, in: .artist))
-                            .font(.subheadline.weight(.medium))
-                            .titleLines()
-                        Text(said("counted.songs", Int(artist.songs)))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        SearchCardCaption(
+                            title: Text(lit(artist.shownName, by: query, in: .artist)),
+                            detail: Text(said("counted.songs", Int(artist.songs))),
+                            centered: true
+                        )
                     }
                     .frame(width: edge + 8)
                     .contentShape(.rect)

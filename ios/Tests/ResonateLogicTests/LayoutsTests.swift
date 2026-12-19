@@ -140,6 +140,36 @@ import Testing
         #expect(PlayerArrangement.of(empty) == PlayerArrangement.of(Self.duoOpenOnItsSide))
     }
 
+    @Test func lyricsAirPlayAndQueueKeepTheirTargetsAndFitTheNarrowestColumn() {
+        #expect(PlayerModeButtons.edge(scaled: 38) == 44)
+        #expect(PlayerModeButtons.edge(scaled: 48) == 48)
+        let large = PlayerModeButtons.edge(scaled: 120)
+        #expect(large > 48)
+        #expect(3 * large + 2 * PlayerModeButtons.spacing <= PlayerSeam.narrowestSide)
+    }
+
+    @Test func playAndShuffleShareTheWidthOnlyWhereBothCanShowTheLongerLabel() {
+        let width = 320.0
+        let limit = (width - PlaybackPair.spacing) / 2
+        let even = PlaybackPair(proposed: width, widestLabel: limit)
+        let long = PlaybackPair(proposed: width, widestLabel: limit + 1)
+
+        #expect(!even.stacked)
+        #expect(even.buttonWidth == limit)
+        #expect(long.stacked)
+        #expect(long.buttonWidth == width)
+        #expect(!PlaybackPair(proposed: 440, widestLabel: limit + 1).stacked)
+    }
+
+    @Test func measuringPlaybackButtonsWithoutABoundAsksForTwoFullLabelsAndTheGap() {
+        let ideal = PlaybackPair(proposed: nil, widestLabel: 180)
+
+        #expect(!ideal.stacked)
+        #expect(ideal.width == 360 + PlaybackPair.spacing)
+        #expect(ideal == PlaybackPair(proposed: .infinity, widestLabel: 180))
+        #expect(PlaybackPair(proposed: 0, widestLabel: 180).buttonWidth == 0)
+    }
+
     @Test func theLibraryIsASplitOnlyWhereTheWidthIsRegularAndTheTextIsNotLarge() {
         #expect(LibraryArrangement.of(horizontal: Self.iPadPortrait.horizontal, accessibilityText: false) == .split)
         #expect(LibraryArrangement.of(horizontal: Self.iPadLandscape.horizontal, accessibilityText: false) == .split)

@@ -438,7 +438,6 @@ struct ServedPlaceView: View {
 
 struct ServedHeader<Artwork: View>: View {
     private static var largestArtwork: CGFloat { 300 }
-    private static var widestActions: CGFloat { 440 }
 
     @ScaledMetric(relativeTo: .title2) private var artworkEdge: CGFloat = 220
     let title: String
@@ -490,17 +489,16 @@ struct ServedHeader<Artwork: View>: View {
                 }
                 Text(summary).font(.footnote).foregroundStyle(.secondary)
             }
-            HStack(spacing: 12) {
-                CollectionAction(title: said("common.play"), symbol: "play.fill", prominent: true) {
+            PlaybackButtons(
+                play: {
                     acted += 1
                     play()
-                }
-                CollectionAction(title: said("common.shuffle"), symbol: "shuffle", prominent: false) {
+                },
+                shuffle: {
                     acted += 1
                     shuffle()
                 }
-            }
-            .frame(maxWidth: Self.widestActions)
+            )
             .disabled(!playable)
         }
         .frame(maxWidth: .infinity)

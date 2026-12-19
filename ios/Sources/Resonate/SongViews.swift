@@ -137,7 +137,10 @@ struct ShelfChip: View {
             Image(systemName: symbol)
                 .font(.footnote.weight(.semibold))
                 .accessibilityHidden(true)
-            Text(title).titleLines()
+            Text(title)
+                .multilineTextAlignment(.leading)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
             if opens {
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
@@ -150,7 +153,7 @@ struct ShelfChip: View {
         .padding(.horizontal, 12)
         .frame(minHeight: height)
         .background(.quaternary, in: .capsule)
-        .contentShape(.capsule)
+        .touchTarget()
     }
 }
 
