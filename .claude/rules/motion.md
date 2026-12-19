@@ -53,7 +53,9 @@ open does not. A hint is a new entity per show, so it fades in each time.
   to it; one dismissed or cleared by hand still leaves that frame.
 - **Hover is not animated**: gpui resolves `hover`/`group_hover` in paint; a transition would mean
   tracking the pointer per row of every list. A press is not either: `kit::GivesUnderAPress` is
-  gpui's `active`, resolved in the same paint, there for as long as the button is held.
+  gpui's `active`, resolved in the same paint, there for as long as the button is held. The listening
+  view's button back is the exception: one control on a bare stage, fading in and out by
+  `shown_while` as the pointer nears and leaves its corner (`ui.md`'s *The listening view*).
 
 ## What flips
 
@@ -124,7 +126,7 @@ change*), through `Handover` and `handed_over` at `HANDS_OVER`: the leaving cove
 leaving backdrop opaque beneath the arriving one fading in (each backdrop is an opaque ground under
 its glows, so it is a true crossfade), keyed by the cover the colours were sampled from; a cover
 still being sampled keeps the backdrop shown, so the colours change once, when they are known. The
-controls stay: nothing fades them. The lyrics card moves as the lyrics pane does (`LyricsModel`'s
+controls stay: nothing fades them but the button back, which waits for the pointer. The lyrics card moves as the lyrics pane does (`LyricsModel`'s
 glide, rise and colour turns), being the same sheet.
 
 **The stage arrives, and arrives again when it is arranged anew.** As the view opens the backdrop

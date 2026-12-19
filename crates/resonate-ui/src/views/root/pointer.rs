@@ -178,6 +178,7 @@ impl RootView {
             self.lyrics.update(cx, |model, _| model.open_out(false));
             self.rails
                 .update(cx, |rails, _| rails.forget_the_seek_pointed());
+            self.pointer_neared_the_close(false, cx);
         }
 
         cx.notify();

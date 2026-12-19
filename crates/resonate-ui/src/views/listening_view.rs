@@ -83,6 +83,8 @@ const CARD_EDGE: u8 = 0x16;
 
 const CLOSE_INSET: f32 = 16.0;
 
+const CLOSE_REACH: f32 = 160.0;
+
 const CLOSE_GROUP: &str = "listening-close-control";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -371,6 +373,7 @@ impl SongWords {
 
 pub(crate) struct ListeningView {
     open: bool,
+    near_the_close: bool,
     screen: Screen,
     one_piece: OnePiece,
     read: Option<QueueRead>,
@@ -389,6 +392,7 @@ impl Default for ListeningView {
     fn default() -> Self {
         Self {
             open: false,
+            near_the_close: false,
             screen: Screen::default(),
             one_piece: OnePiece::default(),
             read: None,
@@ -434,6 +438,7 @@ impl ListeningView {
 
     fn closed(&mut self) {
         self.open = false;
+        self.near_the_close = false;
         self.drifting = None;
     }
 
@@ -487,6 +492,16 @@ impl RootView {
         self.hold_the_album_whole(cx);
         cx.notify();
         true
+    }
+
+    pub(crate) fn pointer_neared_the_close(&mut self, near: bool, cx: &mut Context<Self>) {
+        let moved = self.listening_view.update(cx, |view, _| {
+            std::mem::replace(&mut view.near_the_close, near) != near
+        });
+
+        if moved {
+            self.parts.the_stage_moved(cx);
+        }
     }
 
     pub(crate) fn settle_the_screen(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -706,7 +721,18 @@ impl RootView {
             .into_any_element()
     }
 
-    fn listening_close(&self, inks: Inks, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn listening_close(
+        &self,
+        inks: Inks,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let reached_by_key = window.last_input_was_keyboard()
+            && self
+                .standing_controls
+                .at("listening-close", cx)
+                .is_focused(window);
+        let shown = reached_by_key || self.listening_view.read(cx).near_the_close;
         let saying = words::listening_view::close_hint(keymap::hinted(KeyAction::ListeningView));
 
         let closer = div()
@@ -724,20 +750,32 @@ impl RootView {
             .cursor_pointer()
             .hover(|button| button.bg(rgb(theme::hover())))
             .child(icons::lit_on_hover(
-                icons::icon(Icon::Close, theme::row_control_icon(), inks.quiet),
+                icons::icon(Icon::Shrink, theme::row_control_icon(), inks.quiet),
                 CLOSE_GROUP,
             ))
             .said_as(Role::Button, &saying)
             .names(saying);
 
-        self.in_the_standing_ring(
+        let closer = self.in_the_standing_ring(
             "listening-close",
             closer,
             |this, _, cx| {
                 this.close_the_listening_view(cx);
             },
             cx,
-        )
+        );
+
+        div()
+            .id("listening-close-reach")
+            .debug_selector(|| "listening-close-reach".to_owned())
+            .absolute()
+            .top_0()
+            .inset_at_the_end(px(0.0))
+            .size(px(CLOSE_REACH))
+            .on_hover(cx.listener(|this, near: &bool, _, cx| {
+                this.pointer_neared_the_close(*near, cx);
+            }))
+            .child(motion::shown_while(closer, "listening-close-shown", shown))
     }
 
     fn on_stage(&mut self, cx: &mut Context<Self>) -> Option<WhatPlays> {
@@ -869,7 +907,7 @@ impl RootView {
                 .min_h(px(0.0))
                 .w_full()
                 .child(stage)
-                .child(self.listening_close(inks, cx)),
+                .child(self.listening_close(inks, window, cx)),
             arrangement.arrives_as(),
         )
         .into_any_element()
@@ -1934,6 +1972,56 @@ mod tests {
         driven.until(|root, cx| !root.listening_view.read(cx).is_open());
 
         assert!(driven.cx.debug_bounds("listening-close").is_none());
+    }
+
+    #[gpui::test]
+    fn the_close_button_shows_only_while_the_pointer_is_near_it(cx: &mut TestAppContext) {
+        let near = |driven: &mut Driven| {
+            driven.read(|root, cx| root.listening_view.read(cx).near_the_close)
+        };
+
+        let folder = Folder::new();
+        let mut driven = idle_listening_view(cx, &folder);
+
+        driven.until_drawn("listening-close");
+
+        let reach = driven.bounds_of("listening-close-reach");
+        let button = driven.bounds_of("listening-close");
+        let beside = point(button.left() - px(40.0), button.bottom() + px(40.0));
+        let away = point(reach.left() - px(40.0), reach.bottom() + px(40.0));
+
+        driven.hover(away);
+
+        let at_rest = near(&mut driven);
+
+        driven.hover(beside);
+
+        let closing_in = near(&mut driven);
+
+        driven.hover(button.center());
+
+        let over_it = near(&mut driven);
+
+        driven.hover(away);
+
+        let gone_again = near(&mut driven);
+
+        assert!(reach.contains(&beside) && !button.contains(&beside));
+        assert_eq!(
+            (at_rest, closing_in, over_it, gone_again),
+            (false, true, true, false)
+        );
+
+        driven.hover(beside);
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.close_the_listening_view(cx);
+            root.open_the_listening_view(cx);
+        });
+
+        assert!(
+            !near(&mut driven),
+            "a view opened again began with its button shown"
+        );
     }
 
     #[gpui::test]

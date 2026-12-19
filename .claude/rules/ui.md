@@ -914,13 +914,19 @@ so `editing` sees it.
     place of the header, the sidebar with the pane, and the bar, keeping the drag surface, the
     pointer and composition watches and every overlay (toasts, menus, sheets) over it. Nothing
     playing draws `kit::empty`.
-  - **A close button stands on the view itself, playing or idle.** `listening_close` is a ghost X
-    (`Icon::Close`, worn in the stage's `Inks::quiet` like the transport marks, so it reads over any
-    backdrop) at `CLOSE_INSET` from the top and the end corner (`inset_at_the_end`: top right, top
+  - **A button back to the window stands on the view itself, playing or idle, shown as the pointer
+    nears it.** `listening_close` is the expand button's own counterpart (`Icon::Shrink`: an X read as
+    closing the app, where this only leaves the view), worn in the stage's `Inks::quiet` like the transport marks, so it reads over any
+    backdrop, at `CLOSE_INSET` from the top and the end corner (`inset_at_the_end`: top right, top
     left in Hebrew), named and hinted `close_hint` with the view's key. It is drawn in the stage's part
     over `kit::empty` as over the song, so it lifts in with the stage and is redrawn when the inks
     move, and a standing control (`in_the_standing_ring` as `listening-close`), so `tab` reaches it and
-    `enter` or a press runs `close_the_listening_view`
+    `enter` or a press runs `close_the_listening_view`. At rest it is not seen, so nothing but the song
+    is on the screen: `listening-close-reach`, a `CLOSE_REACH` (160 px) square in that corner which
+    takes no press from what lies under it, tells `pointer_neared_the_close` as the pointer enters and
+    leaves, the pointer leaving the window counts as leaving it, and the button fades by
+    `shown_while`. A focus reached by the keyboard shows it too, and a view opened again begins with it
+    hidden (`the_close_button_shows_only_while_the_pointer_is_near_it`)
     (`a_close_button_stands_on_the_listening_view_while_a_song_plays_and_closes_it`,
     `a_close_button_stands_on_the_idle_listening_view_and_closes_it`,
     `the_close_button_stands_at_the_end_corner_right_in_english_and_left_in_hebrew`,
