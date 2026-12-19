@@ -1267,7 +1267,7 @@ catalog's step 33 (`QUEUES_KEEP_THEIR_SHUFFLE_LIST_ORDER_AND_ROWS_PLAYED_NEXT`) 
 `QueueRows::in_load_order`) and `resume` and `zone_resume` a `shuffle`, `next_first` and `next_last`
 (the rows played next, as play positions). `save_zone` keeps the rows in play order with each one's
 `loaded`, the shuffle and `Queued::next` as one `Arranged`, and saves them again where the queue's
-revision or the shuffle moved (`SavedPlace::arranged_as`); `resume_saved_in` reads it back
+revision, the shuffle or the repeat moved (`SavedPlace::arranged_as`); `resume_saved_in` reads it back
 (`resume_rows_of`; a row read before the step lists in play order unshuffled through
 `coalesce(loaded, position)`) and sends `Arranged::resumption`: the rows in list order, each
 row's place in it as `order`, the shuffle and the rows played next. A row passed over on either
@@ -1275,8 +1275,11 @@ side (`Arranged::retained`) moves the place and the rows played next down with i
 (a forgotten song's row) is read as the rows that are left (`KeptPlace::next_among`)
 (`a_shuffled_queue_comes_back_shuffled_with_its_list_order_and_the_rows_played_next`,
 `a_catalog_of_before_queues_kept_their_order_resumes_them_in_play_order_unshuffled`,
-`rows_played_next_follow_the_rows_left_when_a_kept_row_is_gone`). The phones change nothing: the
-snapshot's `shuffle`, `next_first` and `next_count` already follow the engine.
+`rows_played_next_follow_the_rows_left_when_a_kept_row_is_gone`). Step 55 (`QUEUES_KEEP_THEIR_REPEAT`)
+gave `resume` and `zone_resume` a `repeat` (`RepeatMode::code`, off for a queue kept before it), kept
+and taken up with the shuffle, so each zone reopens repeating as it was left
+(`a_shuffled_repeating_zone_reopens_as_it_was_and_its_neighbour_neither_shuffled_nor_repeating`). The phones change nothing: the
+snapshot's `shuffle`, `repeat`, `next_first` and `next_count` already follow the engine.
 
 **Each zone's volume is kept beside its device**, as the desktop's: the catalog's step 19
 (`ZONES_KEEP_THEIR_VOLUME`) gave `zones` a `volume` (0 to 1, full by default). `save` keeps a zone's

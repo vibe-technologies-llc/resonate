@@ -1100,18 +1100,22 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   (`kin_landing_after_a_shuffle_spreads_the_artists_and_keeps_the_playing_row`,
   `a_smart_shuffle_spreads_the_artists_its_kinship_names_once_their_kin_lands`).
 - **Coming back is a command.** `Command::Resume` carries a `Resumption` (rows as playing, where
-  each was loaded, row, frame, shuffled or not); sole caller of `Engine::start(at)` with other than
+  each was loaded, row, frame, shuffled or not, the repeat); sole caller of `Engine::start(at)` with other than
   `Frames::ZERO`. A frame past the row's end opens it at its start. It opens the row and stops
   (`unbound`): one open, one decoder seek, bind on first `Play`; not a seek (`Seeks` not stepped).
   Queue ids are not kept: `Queue::restore` claims a row's catalog id (`Resumable::held`) unless a
   replaced row held it for another song, and mints the rest. `Resumption::rows` = load order,
   `Resumption::order` = play order over it (`resonate-core::plays_in`: an order naming each row
   once stands, else load order); `restore` writes the shuffle flag, not `set_shuffle` (would
-  reshuffle). Volume and repeat are deliberately not kept (a zone's volume is, beside its device: `library.md`). Only bare `resonate` resumes, every
+  reshuffle). `Resumption::repeat` is an `Option<RepeatMode>`: a kept queue names the repeat it
+  played under and `restore` takes it up, while a queue put in place for another reason (a phone's
+  paused load, a party's rows, a handoff) names none and leaves the zone's own in force
+  (`a_resumption_naming_no_repeat_leaves_the_one_in_force`). Volume is not the queue's: a zone's is
+  kept beside its device (`library.md`). Only bare `resonate` resumes, every
   zone the window held coming back with its own queue (the binary's `zoning::restore`); `resume` off
   discards what was kept, zones included. `Keeping` samples the
   `PlayerState` and published queue like a play and answers `Keep::Queue` (`Queued::stamp` moved),
-  `Keep::Order` (`Queued::revision` or shuffle moved) or `Keep::Place` (row changed, position moved
+  `Keep::Order` (`Queued::revision`, shuffle or repeat moved: `a_repeat_turned_on_is_kept_at_once_and_only_once`) or `Keep::Place` (row changed, position moved
   `KEPT_EVERY`, or transport rests elsewhere than the place kept); only the first allocates a
   `Resumption`. `resonate play` samples every 500 ms and keeps once more as it leaves
   (`Keeping::kept_on_leaving`: the same answers, but a place counts as moved at any distance).
@@ -1156,7 +1160,7 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   bit-perfect, the outgoing one included (`DeviceHeld`, `Zones::holder_of`): the overlap would ask
   a pinned rate to carry two streams. A paused or stopped outgoing zone may hand over onto the very
   device it holds, since nothing overlaps. It takes the outgoing `PlayerState` and published queue
-  as `resumption_of` (`kept.rs`, what `Keeping` keeps: rows in load order, play order, shuffle, rows
+  as `resumption_of` (`kept.rs`, what `Keeping` keeps: rows in load order, play order, shuffle, repeat, rows
   played next, row and heard position) and sends, through `Zones::send`, `SetRepeat` and
   `Command::Resume` to the incoming zone, then `Play` asked as a request where the outgoing one
   meant to sound; the incoming engine binds its own device and opens mid-track `Entering::FadedIn`

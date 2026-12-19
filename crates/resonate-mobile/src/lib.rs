@@ -280,6 +280,7 @@ fn place_to_save(state: &PlayerState, rows: &QueueRows, revision: u64) -> SavedP
     SavedPlace {
         revision,
         shuffle: state.shuffle,
+        repeat: state.repeat,
         row: state.queue_position.unwrap_or(0) as u32,
         reached,
     }
@@ -372,13 +373,16 @@ pub(crate) enum Reached {
 pub(crate) struct SavedPlace {
     revision: u64,
     shuffle: bool,
+    repeat: RepeatMode,
     row: u32,
     reached: Reached,
 }
 
 impl SavedPlace {
     fn arranged_as(&self, other: &Self) -> bool {
-        self.revision == other.revision && self.shuffle == other.shuffle
+        self.revision == other.revision
+            && self.shuffle == other.shuffle
+            && self.repeat == other.repeat
     }
 }
 
@@ -604,11 +608,12 @@ impl MobilePlayer {
         self.command(Command::SetShuffle(shuffled))
     }
     pub fn set_repeat(&self, repeat: u32) -> Result<()> {
-        self.command(Command::SetRepeat(match repeat {
-            1 => RepeatMode::Track,
-            2 => RepeatMode::Queue,
-            _ => RepeatMode::Off,
-        }))
+        let repeat = u8::try_from(repeat)
+            .ok()
+            .and_then(RepeatMode::from_code)
+            .unwrap_or_default();
+
+        self.command(Command::SetRepeat(repeat))
     }
     pub fn favourite(&self, id: u64, favourite: bool) -> Result<()> {
         self.catalog.favourite(id, favourite)
@@ -700,11 +705,7 @@ impl MobilePlayer {
             duration_ms: heard.duration_ms,
             volume: state.volume.get(),
             shuffle: state.shuffle,
-            repeat: match state.repeat {
-                RepeatMode::Off => 0,
-                RepeatMode::Track => 1,
-                RepeatMode::Queue => 2,
-            },
+            repeat: u32::from(state.repeat.code()),
             output_rate: figures.rate,
             underruns: figures.underruns,
             overs: figures.overs,
@@ -829,6 +830,7 @@ impl MobilePlayer {
                     .collect(),
                 row: place.row as usize,
                 shuffle: place.shuffle,
+                repeat: place.repeat,
                 next: queue.next,
             };
 

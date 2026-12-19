@@ -1,4 +1,4 @@
-use resonate_core::{Frames, Resumable, Resumption, Span, plays_in};
+use resonate_core::{Frames, RepeatMode, Resumable, Resumption, Span, plays_in};
 
 pub(crate) struct Kept {
     pub(crate) rows: Vec<Option<Resumable>>,
@@ -6,6 +6,7 @@ pub(crate) struct Kept {
     pub(crate) row: usize,
     pub(crate) at: Frames,
     pub(crate) shuffle: bool,
+    pub(crate) repeat: Option<RepeatMode>,
     pub(crate) next: Option<Span>,
 }
 
@@ -52,6 +53,7 @@ impl Kept {
             row: surviving_before(playing),
             at: if still_playing { self.at } else { Frames::ZERO },
             shuffle: self.shuffle,
+            repeat: self.repeat,
             next,
         })
     }
@@ -65,6 +67,7 @@ impl Kept {
             row: self.row,
             at: self.at,
             shuffle: self.shuffle,
+            repeat: self.repeat,
             next: self.next,
         })
     }
@@ -109,6 +112,7 @@ mod tests {
             row,
             at: PLAYED_INTO,
             shuffle: true,
+            repeat: Some(RepeatMode::Queue),
             next,
         }
     }
@@ -154,6 +158,7 @@ mod tests {
         assert_eq!(named(&resumed)[resumed.landing()], 0);
         assert_eq!(resumed.at, PLAYED_INTO);
         assert!(resumed.shuffle);
+        assert_eq!(resumed.repeat, Some(RepeatMode::Queue));
     }
 
     #[test]

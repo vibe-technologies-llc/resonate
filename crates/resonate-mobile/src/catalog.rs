@@ -9,7 +9,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_core::{RecordingKey, Span, ZoneId, titles::Rating};
+use resonate_core::{RecordingKey, RepeatMode, Span, ZoneId, titles::Rating};
 use resonate_library::{ExploreStore, NamedByTheFile};
 use resonate_providers::{ArtistNames, Id, Song};
 use rusqlite::{
@@ -433,7 +433,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     EXPLORED_SONGS_NAME_EACH_ARTIST_APART,
     OUTPUTS_KEEP_NAMED_SETUPS,
     OUTPUT_SETUPS_KEEP_THEIR_CHANNELS,
+    QUEUES_KEEP_THEIR_REPEAT,
 ];
+
+const QUEUES_KEEP_THEIR_REPEAT: &str = "
+ALTER TABLE resume ADD COLUMN repeat INTEGER NOT NULL DEFAULT 0 CHECK (repeat BETWEEN 0 AND 2);
+ALTER TABLE zone_resume ADD COLUMN repeat INTEGER NOT NULL DEFAULT 0 CHECK (repeat BETWEEN 0 AND 2);
+";
 
 pub(crate) const OUTPUT_SETUPS_KEEP_THEIR_CHANNELS: &str = "
 ALTER TABLE output_setups ADD COLUMN channels TEXT NOT NULL DEFAULT 'source';
@@ -1391,6 +1397,7 @@ impl Catalog {
                     arranged.row as i64,
                     position_ms.min(i64::MAX as u64) as i64,
                     arranged.shuffle,
+                    arranged.repeat.code(),
                     arranged.next.map(|next| next.first() as i64),
                     arranged.next.map(|next| next.last() as i64),
                 ],
@@ -1511,8 +1518,9 @@ impl Catalog {
                     row_at: row.get(0)?,
                     position_ms: row.get::<_, i64>(1)?.max(0) as u64,
                     shuffle: row.get(2)?,
-                    next_first: row.get(3)?,
-                    next_last: row.get(4)?,
+                    repeat: RepeatMode::from_code(row.get(3)?).unwrap_or_default(),
+                    next_first: row.get(4)?,
+                    next_last: row.get(5)?,
                 })
             })
             .optional()
@@ -1527,6 +1535,7 @@ impl Catalog {
                 rows: rows.into_iter().map(|(_, laid)| laid).collect(),
                 row: at,
                 shuffle: place.shuffle,
+                repeat: place.repeat,
                 next,
             },
             position,
@@ -1539,6 +1548,7 @@ struct KeptPlace {
     row_at: i64,
     position_ms: u64,
     shuffle: bool,
+    repeat: RepeatMode,
     next_first: Option<i64>,
     next_last: Option<i64>,
 }
@@ -1675,11 +1685,11 @@ impl QueueKept {
         cleared: "DELETE FROM queue WHERE ?1 = ?1",
         row: "INSERT INTO queue(position, track, loaded) VALUES (?2, ?3, ?4)",
         place: "INSERT INTO resume(id, row_at, position_ms) VALUES (1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET row_at = excluded.row_at, position_ms = excluded.position_ms",
-        arranged: "INSERT INTO resume(id, row_at, position_ms, shuffle, next_first, next_last) VALUES (1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(id) DO UPDATE SET row_at = excluded.row_at, position_ms = excluded.position_ms, shuffle = excluded.shuffle, next_first = excluded.next_first, next_last = excluded.next_last",
+        arranged: "INSERT INTO resume(id, row_at, position_ms, shuffle, repeat, next_first, next_last) VALUES (1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET row_at = excluded.row_at, position_ms = excluded.position_ms, shuffle = excluded.shuffle, repeat = excluded.repeat, next_first = excluded.next_first, next_last = excluded.next_last",
         rows: "SELECT position, track, coalesce(loaded, position) FROM queue WHERE ?1 = ?1 ORDER BY position",
         read_place: "SELECT row_at, position_ms FROM resume WHERE id = 1 AND ?1 = ?1",
         track_at: "SELECT track FROM queue WHERE position = ?2 AND ?1 = ?1",
-        read_arranged: "SELECT row_at, position_ms, shuffle, next_first, next_last FROM resume WHERE id = 1 AND ?1 = ?1",
+        read_arranged: "SELECT row_at, position_ms, shuffle, repeat, next_first, next_last FROM resume WHERE id = 1 AND ?1 = ?1",
         among: "SELECT (SELECT count(*) FROM queue WHERE position < ?2) + (SELECT count(*) FROM served_rows WHERE zone = ?1 AND position < ?2), EXISTS(SELECT 1 FROM queue WHERE position = ?2) OR EXISTS(SELECT 1 FROM served_rows WHERE zone = ?1 AND position = ?2), (SELECT count(*) FROM queue) + (SELECT count(*) FROM served_rows WHERE zone = ?1)",
         among_documents: "SELECT (SELECT count(*) FROM queue WHERE position < ?2), EXISTS(SELECT 1 FROM queue WHERE position = ?2), (SELECT count(*) FROM queue) WHERE ?1 = ?1",
         held: "SELECT count(*) FROM queue q JOIN documents d ON d.id = q.track WHERE ?1 = ?1",
@@ -1690,11 +1700,11 @@ impl QueueKept {
         cleared: "DELETE FROM zone_queue WHERE zone = ?1",
         row: "INSERT INTO zone_queue(zone, position, track, loaded) VALUES (?1, ?2, ?3, ?4)",
         place: "INSERT INTO zone_resume(zone, row_at, position_ms) VALUES (?1, ?2, ?3) ON CONFLICT(zone) DO UPDATE SET row_at = excluded.row_at, position_ms = excluded.position_ms",
-        arranged: "INSERT INTO zone_resume(zone, row_at, position_ms, shuffle, next_first, next_last) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(zone) DO UPDATE SET row_at = excluded.row_at, position_ms = excluded.position_ms, shuffle = excluded.shuffle, next_first = excluded.next_first, next_last = excluded.next_last",
+        arranged: "INSERT INTO zone_resume(zone, row_at, position_ms, shuffle, repeat, next_first, next_last) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(zone) DO UPDATE SET row_at = excluded.row_at, position_ms = excluded.position_ms, shuffle = excluded.shuffle, repeat = excluded.repeat, next_first = excluded.next_first, next_last = excluded.next_last",
         rows: "SELECT position, track, coalesce(loaded, position) FROM zone_queue WHERE zone = ?1 ORDER BY position",
         read_place: "SELECT row_at, position_ms FROM zone_resume WHERE zone = ?1",
         track_at: "SELECT track FROM zone_queue WHERE zone = ?1 AND position = ?2",
-        read_arranged: "SELECT row_at, position_ms, shuffle, next_first, next_last FROM zone_resume WHERE zone = ?1",
+        read_arranged: "SELECT row_at, position_ms, shuffle, repeat, next_first, next_last FROM zone_resume WHERE zone = ?1",
         among: "SELECT (SELECT count(*) FROM zone_queue WHERE zone = ?1 AND position < ?2) + (SELECT count(*) FROM served_rows WHERE zone = ?1 AND position < ?2), EXISTS(SELECT 1 FROM zone_queue WHERE zone = ?1 AND position = ?2) OR EXISTS(SELECT 1 FROM served_rows WHERE zone = ?1 AND position = ?2), (SELECT count(*) FROM zone_queue WHERE zone = ?1) + (SELECT count(*) FROM served_rows WHERE zone = ?1)",
         among_documents: "SELECT (SELECT count(*) FROM zone_queue WHERE zone = ?1 AND position < ?2), EXISTS(SELECT 1 FROM zone_queue WHERE zone = ?1 AND position = ?2), (SELECT count(*) FROM zone_queue WHERE zone = ?1)",
         held: "SELECT count(*) FROM zone_queue q JOIN documents d ON d.id = q.track WHERE q.zone = ?1",
@@ -3614,16 +3624,16 @@ mod tests {
             vec![(7, 0), (8, 1), (0, 2), (9, 3)]
         );
         assert_eq!(
-            (first.row, first.shuffle, first.next, first_at),
-            (1, false, None, 2500)
+            (first.row, first.shuffle, first.repeat, first.next, first_at),
+            (1, false, RepeatMode::Off, None, 2500)
         );
         assert_eq!(
             kept_rows(&other),
             vec![(KeptRow::Document(9), 0), (KeptRow::Document(7), 1)]
         );
         assert_eq!(
-            (other.row, other.shuffle, other.next, other_at),
-            (1, false, None, 900)
+            (other.row, other.shuffle, other.repeat, other.next, other_at),
+            (1, false, RepeatMode::Off, None, 900)
         );
 
         let shuffled = Arranged {
@@ -3643,6 +3653,7 @@ mod tests {
             ],
             row: 1,
             shuffle: true,
+            repeat: RepeatMode::Track,
             next: Some(Span::one(2)),
         };
 
@@ -3657,8 +3668,8 @@ mod tests {
 
         assert_eq!(kept_rows(&kept), kept_rows(&shuffled));
         assert_eq!(
-            (kept.row, kept.shuffle, kept.next, at),
-            (2, true, Some(Span::one(2)), 300)
+            (kept.row, kept.shuffle, kept.repeat, kept.next, at),
+            (2, true, RepeatMode::Track, Some(Span::one(2)), 300)
         );
 
         drop(opened);

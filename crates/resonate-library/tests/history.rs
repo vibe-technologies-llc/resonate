@@ -7,8 +7,8 @@ use std::{
 };
 
 use resonate_core::{
-    FrameSpan, Frames, KeptZone, MediaLocation, PlaybackSpeed, Reordered, Resumable, Resumption,
-    SourceId, Span, Speed, SpeedPitch, TrackId, Volume, ZoneId, ZoneName,
+    FrameSpan, Frames, KeptZone, MediaLocation, PlaybackSpeed, Reordered, RepeatMode, Resumable,
+    Resumption, SourceId, Span, Speed, SpeedPitch, TrackId, Volume, ZoneId, ZoneName,
 };
 use resonate_library::{
     Aged, AlbumQuery, ArtistQuery, Error, Favoured, HistoryKept, Isrc, Library, Listen,
@@ -995,6 +995,7 @@ fn a_kept_queue_comes_back_as_it_was_left() -> Result<()> {
         row: 1,
         at: Frames(12_345),
         shuffle: false,
+        repeat: None,
         next: None,
     };
 
@@ -1018,6 +1019,7 @@ fn what_was_queued_to_play_next_comes_back_and_goes_when_nothing_is() -> Result<
         row: 0,
         at: Frames(4_410),
         shuffle: false,
+        repeat: None,
         next: Some(Span::between(1, 2)),
     };
 
@@ -1032,6 +1034,7 @@ fn what_was_queued_to_play_next_comes_back_and_goes_when_nothing_is() -> Result<
             row: 3,
             at: Frames::ZERO,
             shuffle: false,
+            repeat: RepeatMode::Off,
             next: None,
         },
     )?;
@@ -1053,6 +1056,7 @@ fn a_shuffled_queue_comes_back_saying_where_each_row_was_loaded() -> Result<()> 
         row: 1,
         at: Frames(4_410),
         shuffle: true,
+        repeat: None,
         next: None,
     };
 
@@ -1076,6 +1080,7 @@ fn a_row_from_a_source_that_is_not_the_filesystem_is_kept_by_its_uri() -> Result
         row: 0,
         at: Frames::ZERO,
         shuffle: false,
+        repeat: None,
         next: None,
     };
 
@@ -1108,6 +1113,7 @@ fn keeping_the_place_moves_it_without_rewriting_the_rows_or_the_shuffle() -> Res
             row: 0,
             at: Frames::ZERO,
             shuffle: true,
+            repeat: None,
             next: None,
         },
     )?;
@@ -1121,6 +1127,7 @@ fn keeping_the_place_moves_it_without_rewriting_the_rows_or_the_shuffle() -> Res
             row: 1,
             at: Frames(999),
             shuffle: true,
+            repeat: None,
             next: None,
         })
     );
@@ -1144,6 +1151,7 @@ fn an_order_kept_on_its_own_leaves_the_rows_where_they_were() -> Result<()> {
             row: 0,
             at: Frames::ZERO,
             shuffle: false,
+            repeat: Some(RepeatMode::Off),
             next: None,
         },
     )?;
@@ -1155,6 +1163,7 @@ fn an_order_kept_on_its_own_leaves_the_rows_where_they_were() -> Result<()> {
             row: 1,
             at: Frames(4_410),
             shuffle: true,
+            repeat: RepeatMode::Track,
             next: None,
         },
     )?;
@@ -1167,6 +1176,7 @@ fn an_order_kept_on_its_own_leaves_the_rows_where_they_were() -> Result<()> {
             row: 1,
             at: Frames(4_410),
             shuffle: true,
+            repeat: Some(RepeatMode::Track),
             next: None,
         }),
         "keeping the order alone did not leave the rows as they were"
@@ -1185,6 +1195,7 @@ fn a_queue_kept_again_replaces_the_rows_rather_than_adding_to_them() -> Result<(
         row: 2,
         at: Frames::ZERO,
         shuffle: true,
+        repeat: None,
         next: None,
     };
     let shorter = Resumption {
@@ -1193,6 +1204,7 @@ fn a_queue_kept_again_replaces_the_rows_rather_than_adding_to_them() -> Result<(
         row: 0,
         at: Frames::ZERO,
         shuffle: false,
+        repeat: None,
         next: None,
     };
 
@@ -1215,6 +1227,7 @@ fn a_queue_kept_as_nothing_leaves_nothing_to_resume() -> Result<()> {
             row: 0,
             at: Frames::ZERO,
             shuffle: false,
+            repeat: None,
             next: None,
         },
     )?;
@@ -1226,6 +1239,7 @@ fn a_queue_kept_as_nothing_leaves_nothing_to_resume() -> Result<()> {
             row: 0,
             at: Frames::ZERO,
             shuffle: false,
+            repeat: None,
             next: None,
         },
     )?;
@@ -1246,6 +1260,7 @@ fn forgetting_a_kept_queue_takes_the_place_with_it() -> Result<()> {
             row: 0,
             at: Frames(500),
             shuffle: false,
+            repeat: None,
             next: None,
         },
     )?;
@@ -1268,6 +1283,7 @@ fn every_zone_keeps_its_own_name_device_volume_and_queue_and_comes_back_as_it_wa
         row: 0,
         at: Frames(100),
         shuffle: false,
+        repeat: None,
         next: None,
     };
     let second_queue = Resumption {
@@ -1279,6 +1295,7 @@ fn every_zone_keeps_its_own_name_device_volume_and_queue_and_comes_back_as_it_wa
         row: 1,
         at: Frames(4_410),
         shuffle: true,
+        repeat: None,
         next: None,
     };
     let study = KeptZone {

@@ -653,6 +653,7 @@ impl Queue {
     pub fn restore(&mut self, resumption: Resumption) -> Option<usize> {
         let row = resumption.landing();
         let shuffle = resumption.shuffle;
+        let repeat = resumption.repeat.unwrap_or(self.repeat);
         let drawn = resumption.in_play_order();
         let next = resumption.next.filter(|next| next.last() < drawn.len());
         let mut minting = Unclaimed::beside([]);
@@ -678,6 +679,7 @@ impl Queue {
         replaced.release_into(&mut minting);
         self.ids = minting;
         self.shuffle = shuffle;
+        self.repeat = repeat;
 
         let (order, waiting, after, seat) = match next {
             _ if drawn.is_empty() => (Vec::new(), Vec::new(), 0, Seat::Nowhere),
@@ -1969,6 +1971,7 @@ mod tests {
             row,
             at: Frames::ZERO,
             shuffle,
+            repeat: None,
             next: None,
         }
     }

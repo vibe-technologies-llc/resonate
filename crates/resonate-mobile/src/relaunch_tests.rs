@@ -83,7 +83,7 @@ fn a_new_player_over_the_saved_catalog_opens_each_zone_on_the_queue_it_was_left_
 }
 
 #[test]
-fn a_shuffled_zone_reopens_in_its_order_with_the_rows_played_next_and_its_neighbour_unshuffled() {
+fn a_shuffled_repeating_zone_reopens_as_it_was_and_its_neighbour_neither_shuffled_nor_repeating() {
     let file = CatalogFile::new();
 
     let (kitchen, saved) = {
@@ -91,7 +91,8 @@ fn a_shuffled_zone_reopens_in_its_order_with_the_rows_played_next_and_its_neighb
 
         harness.resumed("abcd", 0, 0);
         harness.player.set_shuffle(true).expect("shuffle on");
-        harness.settled(|snapshot| snapshot.shuffle);
+        harness.player.set_repeat(2).expect("repeat on");
+        harness.settled(|snapshot| snapshot.shuffle && snapshot.repeat == 2);
         harness
             .player
             .play_next(harness.ids("c"))
@@ -133,6 +134,7 @@ fn a_shuffled_zone_reopens_in_its_order_with_the_rows_played_next_and_its_neighb
         ("dcba", false, None)
     );
     assert!(!second_snapshot.shuffle);
+    assert_eq!((first_snapshot.repeat, second_snapshot.repeat), (2, 0));
     assert_eq!(
         (second_snapshot.next_first, second_snapshot.next_count),
         (None, 0)

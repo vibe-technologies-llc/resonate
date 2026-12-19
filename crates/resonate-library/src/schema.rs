@@ -143,7 +143,12 @@ const MIGRATIONS: &[&str] = &[
     A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS,
     A_KEPT_SONG_NAMES_EACH_ARTIST_APART,
     A_PICTURE_IS_KEPT_APART_FROM_THE_ROW_IT_PICTURES,
+    A_QUEUE_KEEPS_ITS_REPEAT,
 ];
+
+const A_QUEUE_KEEPS_ITS_REPEAT: &str = "
+ALTER TABLE resume ADD COLUMN repeat INTEGER CHECK (repeat BETWEEN 0 AND 2);
+";
 
 const A_PICTURE_IS_KEPT_APART_FROM_THE_ROW_IT_PICTURES: &str = "
 CREATE TABLE artist_portraits (
@@ -2983,6 +2988,52 @@ mod tests {
             ]
         );
         assert_eq!(order, [(1, 0, 10), (1, 1, 20), (1, 2, 30)]);
+        assert_eq!(
+            stamped(&connection).expect("the stamp reads back"),
+            Some(SCHEMA_FINGERPRINT)
+        );
+    }
+
+    #[test]
+    fn a_catalog_from_before_queues_kept_their_repeat_names_none_and_holds_one_afterwards() {
+        let connection = Connection::open_in_memory().expect("a catalog");
+
+        refolding_on(&connection).expect("the refold");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_QUEUE_KEEPS_ITS_REPEAT)
+            .expect("the repeat migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+
+        connection
+            .execute_batch(
+                "INSERT INTO resume (zone, row, at, shuffle, taken) VALUES (1, 2, 3500, 1, 7);",
+            )
+            .expect("a place in the older shape");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the repeat migration");
+
+        let kept: (i64, i64, i64, Option<i64>) = connection
+            .query_row("SELECT row, at, shuffle, repeat FROM resume", [], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .expect("the place kept");
+        let held = connection.execute("UPDATE resume SET repeat = 2", []);
+        let refused = connection.execute("UPDATE resume SET repeat = 3", []);
+
+        assert_eq!(kept, (2, 3500, 1, None));
+        assert_eq!(held, Ok(1));
+        assert!(refused.is_err(), "a repeat no mode names was kept");
         assert_eq!(
             stamped(&connection).expect("the stamp reads back"),
             Some(SCHEMA_FINGERPRINT)

@@ -48,7 +48,7 @@ use std::{
 use ahash::AHashMap;
 use parking_lot::{Condvar, Mutex};
 use resonate_codec::{Hinting, MediaProvider, Sources, StandIn};
-use resonate_core::{AlbumId, Frames, Gate, MediaLocation, PlaylistId, Span, ZoneId};
+use resonate_core::{AlbumId, Frames, Gate, MediaLocation, PlaylistId, RepeatMode, Span, ZoneId};
 use resonate_vault::{Encoding, Kept as VaultKept, VaultFiles};
 use rusqlite::{
     Connection, OptionalExtension as _, Row, Transaction, TransactionBehavior, hooks::Action,
@@ -1374,6 +1374,7 @@ struct KeptPlace {
     row: usize,
     at: Frames,
     shuffle: bool,
+    repeat: Option<RepeatMode>,
     next: Option<Span>,
 }
 
@@ -1418,9 +1419,11 @@ fn keep_order(
     });
     transaction
         .execute(
-            "UPDATE resume SET shuffle = ?1, next_first = ?2, next_last = ?3 WHERE zone = ?4",
+            "UPDATE resume SET shuffle = ?1, repeat = ?2, next_first = ?3, next_last = ?4
+              WHERE zone = ?5",
             params![
                 kept.shuffle,
+                kept.repeat.map(RepeatMode::code),
                 next.map(|(first, _)| first),
                 next.map(|(_, last)| last),
                 zoned

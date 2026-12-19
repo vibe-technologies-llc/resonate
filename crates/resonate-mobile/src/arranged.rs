@@ -1,4 +1,4 @@
-use resonate_core::{Frames, Resumable, Resumption, Span};
+use resonate_core::{Frames, RepeatMode, Resumable, Resumption, Span};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Laid<T> {
@@ -11,6 +11,7 @@ pub(crate) struct Arranged<T> {
     pub(crate) rows: Vec<Laid<T>>,
     pub(crate) row: usize,
     pub(crate) shuffle: bool,
+    pub(crate) repeat: RepeatMode,
     pub(crate) next: Option<Span>,
 }
 
@@ -26,6 +27,7 @@ impl<T> Default for Arranged<T> {
             rows: Vec::new(),
             row: 0,
             shuffle: false,
+            repeat: RepeatMode::Off,
             next: None,
         }
     }
@@ -89,6 +91,7 @@ impl<T> Arranged<T> {
                 rows,
                 row: self.row.saturating_sub(passed_before_the_place),
                 shuffle: self.shuffle,
+                repeat: self.repeat,
                 next: next_kept,
             },
             passed,
@@ -122,6 +125,7 @@ impl Arranged<Resumable> {
             row: self.row,
             at,
             shuffle: self.shuffle,
+            repeat: Some(self.repeat),
             next: self.next,
         }
     }
@@ -156,6 +160,7 @@ mod tests {
             rows: laid(&[("a", 3), ("b", 0), ("c", 4), ("d", 1), ("e", 2)]),
             row: 3,
             shuffle: true,
+            repeat: RepeatMode::Queue,
             next: Some(Span::between(1, 2)),
         };
 
@@ -164,6 +169,7 @@ mod tests {
         assert_eq!(kept.rows, laid(&[("a", 3), ("c", 4), ("d", 1), ("e", 2)]));
         assert_eq!(kept.row, 2);
         assert!(kept.shuffle);
+        assert_eq!(kept.repeat, RepeatMode::Queue);
         assert_eq!(kept.next, Some(Span::one(1)));
         assert_eq!(
             passed,
@@ -180,6 +186,7 @@ mod tests {
             rows: laid(&[("a", 0), ("b", 1), ("c", 2)]),
             row: 1,
             shuffle: false,
+            repeat: RepeatMode::Off,
             next: Some(Span::one(1)),
         };
 
@@ -209,6 +216,7 @@ mod tests {
             ],
             row: 1,
             shuffle: true,
+            repeat: RepeatMode::Queue,
             next: Some(Span::one(2)),
         };
 
@@ -230,6 +238,7 @@ mod tests {
         assert_eq!(resumption.row, 1);
         assert_eq!(resumption.at, Frames(441));
         assert!(resumption.shuffle);
+        assert_eq!(resumption.repeat, Some(RepeatMode::Queue));
         assert_eq!(resumption.next, Some(Span::one(2)));
     }
 }

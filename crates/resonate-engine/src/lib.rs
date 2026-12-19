@@ -49,8 +49,8 @@ pub use resonate_codec::{
     StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
 };
 pub use resonate_core::{
-    ChannelFold, KeptZone, Locator, MediaLocation, PlaybackSpeed, Resumable, Resumption, SetupName,
-    Setups, SourceId, Span, Speed, SpeedPitch, ZoneId, ZoneName,
+    ChannelFold, KeptZone, Locator, MediaLocation, PlaybackSpeed, RepeatMode, Resumable,
+    Resumption, SetupName, Setups, SourceId, Span, Speed, SpeedPitch, ZoneId, ZoneName,
     eq::{
         Band, BandGain, BandKind, Biquad, Frequency, MAX_BANDS, Preamp, Profile, Q,
         RESPONSE_POINTS, sweep,
@@ -66,9 +66,7 @@ pub use crate::player::desktop_backend;
 pub use crate::{
     audition::{Audition, Contest, ContestLevels, Dithering, Lowered, Resampling, levels_of},
     catalog::{ArtRead, TagsRead},
-    command::{
-        Command, CommandKind, Landing, Outcome, PreviousRestarts, RepeatMode, SkipUnderRepeat,
-    },
+    command::{Command, CommandKind, Landing, Outcome, PreviousRestarts, SkipUnderRepeat},
     error::{Cause, Error, Result},
     heard::{A_SEEK, COUNTS_AS_HEARD, Counting, Listening, Played},
     impulse::{LONGEST_IMPULSE, PairedReadError, binaural_wave, read_binaural_pair, read_impulse},

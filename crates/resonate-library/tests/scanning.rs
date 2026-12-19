@@ -3295,6 +3295,7 @@ fn heard_favoured_and_queued(library: &Library, track: &Track) -> Result<()> {
             row: 0,
             at: Frames::ZERO,
             shuffle: false,
+            repeat: None,
             next: None,
         },
     )

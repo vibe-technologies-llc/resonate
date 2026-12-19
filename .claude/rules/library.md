@@ -63,7 +63,7 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   catalog's back, to the same length too, is walked again
   (`a_scan_keeps_the_frames_it_walked_and_the_catalog_hands_them_to_playback`).
 - **Transport state = three tables, each moving at its own rate, each keyed by zone.** `resume`: one
-  row per zone (queue's row, frame, shuffled, taken, `next_first`/`next_last`). `resume_rows`: one
+  row per zone (queue's row, frame, shuffled, `repeat`, taken, `next_first`/`next_last`). `resume_rows`: one
   row per zone and *loaded*-order position. `resume_order`: one per zone and *playing*-order
   position. `zones`: one row per zone the window holds (`KeptZone`: number, name, and for every zone
   but the first its device's `node.name`, volume, speed and sing-along, `speed` in hundredths, `pitch` 0 kept
@@ -76,11 +76,14 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   `resumption_of` take the `ZoneId`; `resumption` is zone 1's (the handoff's, `sync.md`);
   `keep_zone` upserts a zone's row, `forget_zone` drops it with its queue, `forget_resumption`
   drops every zone (`every_zone_keeps_its_own_name_device_volume_and_queue_and_comes_back_as_it_was_left`).
+  The `A_QUEUE_KEEPS_ITS_REPEAT` step adds `resume.repeat`, `RepeatMode::code` (0 off, 1 the track, 2
+  the queue), NULL for a queue kept before it, which leaves the repeat as it opens
+  (`a_catalog_from_before_queues_kept_their_repeat_names_none_and_holds_one_afterwards`).
   A file moved rewrites `resume_rows` in every zone. `Keeping` (`resonate-engine`
   `kept.rs`) picks the write: unchanged queue = one upsert of the place; reorder/reshuffle =
   `resume_order` only; only rows arriving/leaving rewrite `resume_rows`. `keep_place` writes row and
   frame only, so a place written seconds into a track cannot lose the order; `keep_order` writes
-  order, place, shuffle, next span together. Rows carry `MediaLocation::to_uri`, so a song played
+  order, place, shuffle, repeat, next span together. Rows carry `MediaLocation::to_uri`, so a song played
   in place is kept by its URI beside the held rows and resumed through `Sources`, `held` none
   (`a_saved_queue_keeps_a_song_played_in_place_by_its_uri_beside_a_held_one`);
   `span_start`/`span_frames` follow `store::span`, so a cue row resumes as its cut.  A URI no longer

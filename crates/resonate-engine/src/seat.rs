@@ -160,6 +160,7 @@ impl Seat {
             row: 0,
             at,
             shuffle: false,
+            repeat: None,
             next: None,
         }
     }

@@ -3456,6 +3456,7 @@ mod tests {
                     row: 1,
                     at: Frames(3 * 44_100),
                     shuffle: true,
+                    repeat: None,
                     next: None,
                 },
             )
@@ -3542,6 +3543,7 @@ mod tests {
                     row: 1,
                     at: Frames(3 * 44_100),
                     shuffle: true,
+                    repeat: None,
                     next: None,
                 },
             )
@@ -3614,6 +3616,7 @@ mod tests {
                     row: 1,
                     at: Frames(3 * 44_100),
                     shuffle: false,
+                    repeat: None,
                     next: None,
                 },
             )

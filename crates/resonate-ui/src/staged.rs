@@ -509,6 +509,7 @@ fn resumed(scene: &Scene, root: &Path) -> Option<(Resumption, bool)> {
             row: queue.row,
             at: Frames::from_duration(queue.at, playing.album.sound.rate),
             shuffle: false,
+            repeat: None,
             next: None,
         },
         queue.playing,

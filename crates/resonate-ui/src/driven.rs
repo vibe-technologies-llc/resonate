@@ -564,6 +564,7 @@ impl Driven {
                 row: 0,
                 at: Frames::ZERO,
                 shuffle: false,
+                repeat: None,
                 next: None,
             }))
             .expect("the engine takes a resumption");

@@ -1608,6 +1608,7 @@ fn a_playlist_row_a_kept_lyric_and_a_kept_queue_row_all_follow_the_file_that_mov
             row: 0,
             at: Frames(4_410),
             shuffle: false,
+            repeat: None,
             next: None,
         },
     )?;

@@ -588,6 +588,7 @@ fn a_song_still_arriving_when_the_queue_was_kept_is_not_resumed_and_the_rest_is(
             row: 0,
             at: Frames(4_410),
             shuffle: false,
+            repeat: None,
             next: None,
         },
     )?;

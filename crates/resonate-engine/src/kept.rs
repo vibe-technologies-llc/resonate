@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use resonate_core::{Frames, QueueStamp, Reordered, Resumable, Resumption};
+use resonate_core::{Frames, QueueStamp, Reordered, RepeatMode, Resumable, Resumption};
 
 use crate::{PlaybackState, PlayerState, QueueItem, Queued};
 
@@ -18,6 +18,7 @@ struct Held {
     stamp: QueueStamp,
     revision: u64,
     shuffle: bool,
+    repeat: RepeatMode,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -56,6 +57,7 @@ impl Keeping {
             stamp: queued.stamp,
             revision: queued.revision,
             shuffle: state.shuffle,
+            repeat: state.repeat,
         };
         let standing = self.held.replace(held);
 
@@ -71,6 +73,7 @@ impl Keeping {
                 row,
                 at,
                 shuffle: state.shuffle,
+                repeat: state.repeat,
                 next: queued.next,
             }));
         }
@@ -115,6 +118,7 @@ pub fn resumption_of(state: &PlayerState, queued: &Queued) -> Resumption {
             .as_ref()
             .map_or(Frames::ZERO, |track| track.position),
         shuffle: state.shuffle,
+        repeat: Some(state.repeat),
         next: queued.next,
     }
 }
@@ -145,7 +149,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::{PlaybackState, QueueRows, RepeatMode, Seeks, TrackState, queue::stamp_of};
+    use crate::{PlaybackState, QueueRows, Seeks, TrackState, queue::stamp_of};
 
     const RATE: SampleRate = SampleRate::HZ_44100;
 
@@ -469,6 +473,30 @@ mod tests {
             ),
             None,
             "a queue that had not moved was written again"
+        );
+    }
+
+    #[test]
+    fn a_repeat_turned_on_is_kept_at_once_and_only_once() {
+        let mut keeping = Keeping::default();
+        let queue = queued(3);
+        let repeating = PlayerState {
+            repeat: RepeatMode::Queue,
+            ..playing_at(&queue, 1, Frames::ZERO)
+        };
+
+        keeping.kept(&playing_at(&queue, 1, Frames::ZERO), &drawn(&queue, 1));
+
+        let Some(Keep::Order(kept)) = keeping.kept(&repeating, &drawn(&queue, 1)) else {
+            panic!("a repeat turned on while the song stands still was not kept");
+        };
+
+        assert_eq!(kept.repeat, RepeatMode::Queue);
+        assert_eq!(kept.row, 1);
+        assert_eq!(keeping.kept(&repeating, &drawn(&queue, 1)), None);
+        assert_eq!(
+            resumption_of(&repeating, &drawn(&queue, 1)).repeat,
+            Some(RepeatMode::Queue)
         );
     }
 

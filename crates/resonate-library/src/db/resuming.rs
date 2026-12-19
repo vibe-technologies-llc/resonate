@@ -1,6 +1,6 @@
 use resonate_core::{
-    Frames, KeptZone, MediaLocation, PlaybackSpeed, Reordered, Resumable, Resumption, Speed,
-    SpeedPitch, TrackId, Volume, ZoneId, ZoneName,
+    Frames, KeptZone, MediaLocation, PlaybackSpeed, Reordered, RepeatMode, Resumable, Resumption,
+    Speed, SpeedPitch, TrackId, Volume, ZoneId, ZoneName,
 };
 use rusqlite::{OptionalExtension as _, params};
 
@@ -18,16 +18,18 @@ impl Library {
             let connection = reading
                 .unchecked_transaction()
                 .map_err(|source| Error::store(StoreOp::Transaction, source))?;
-            let Some((row, at, shuffle, next)) = connection
+            let Some((row, at, shuffle, repeat, next)) = connection
                 .query_row(
-                    "SELECT row, at, shuffle, next_first, next_last FROM resume WHERE zone = ?1",
+                    "SELECT row, at, shuffle, repeat, next_first, next_last FROM resume WHERE zone = ?1",
                     [zone],
                     |read| {
                         Ok((
                             read.get::<_, i64>(0)?,
                             read.get::<_, i64>(1)?,
                             read.get::<_, bool>(2)?,
-                            kept_span(read.get(3)?, read.get(4)?),
+                            read.get::<_, Option<u8>>(3)?
+                                .and_then(RepeatMode::from_code),
+                            kept_span(read.get(4)?, read.get(5)?),
                         ))
                     },
                 )
@@ -104,6 +106,7 @@ impl Library {
                 row: row.max(0) as usize,
                 at: Frames(at.max(0) as u64),
                 shuffle,
+                repeat,
                 next,
             }
             .resumed())
@@ -145,6 +148,7 @@ impl Library {
                     row: resumption.row,
                     at: resumption.at,
                     shuffle: resumption.shuffle,
+                    repeat: resumption.repeat,
                     next: resumption.next,
                 },
             )
@@ -161,6 +165,7 @@ impl Library {
                     row: reordered.row,
                     at: reordered.at,
                     shuffle: reordered.shuffle,
+                    repeat: Some(reordered.repeat),
                     next: reordered.next,
                 },
             )

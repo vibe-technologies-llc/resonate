@@ -1,5 +1,32 @@
 use crate::{FrameSpan, Frames, MediaLocation, Span, TrackId};
 
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub enum RepeatMode {
+    #[default]
+    Off,
+    Track,
+    Queue,
+}
+
+impl RepeatMode {
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Off => 0,
+            Self::Track => 1,
+            Self::Queue => 2,
+        }
+    }
+
+    pub const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::Off),
+            1 => Some(Self::Track),
+            2 => Some(Self::Queue),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Resumable {
     pub location: MediaLocation,
@@ -13,6 +40,7 @@ pub struct Reordered {
     pub row: usize,
     pub at: Frames,
     pub shuffle: bool,
+    pub repeat: RepeatMode,
     pub next: Option<Span>,
 }
 
@@ -23,6 +51,7 @@ pub struct Resumption {
     pub row: usize,
     pub at: Frames,
     pub shuffle: bool,
+    pub repeat: Option<RepeatMode>,
     pub next: Option<Span>,
 }
 
@@ -80,8 +109,18 @@ mod tests {
             row: 0,
             at: Frames::ZERO,
             shuffle: false,
+            repeat: None,
             next: None,
         }
+    }
+
+    #[test]
+    fn every_repeat_mode_reads_back_from_the_code_it_is_kept_under() {
+        for repeat in [RepeatMode::Off, RepeatMode::Track, RepeatMode::Queue] {
+            assert_eq!(RepeatMode::from_code(repeat.code()), Some(repeat));
+        }
+
+        assert_eq!(RepeatMode::from_code(3), None);
     }
 
     #[test]

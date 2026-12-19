@@ -319,6 +319,7 @@ fn a_kept_queue_row_that_will_not_open_is_dropped_and_the_rest_resumed() -> Resu
             row: 2,
             at: PLAYED_INTO,
             shuffle: true,
+            repeat: None,
             next: Some(Span::one(1)),
         },
     )?;
@@ -373,6 +374,7 @@ fn a_selected_last_row_that_will_not_open_resumes_the_row_before_it_from_its_sta
             row: 2,
             at: PLAYED_INTO,
             shuffle: false,
+            repeat: None,
             next: None,
         },
     )?;

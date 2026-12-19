@@ -3,7 +3,8 @@ use std::{fmt, sync::Arc, time::Duration};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, bounded};
 use resonate_audio::NodeName;
 use resonate_core::{
-    ChannelFold, Frames, MediaLocation, Resumption, SampleRate, Span, Speed, SpeedPitch, Volume,
+    ChannelFold, Frames, MediaLocation, RepeatMode, Resumption, SampleRate, Span, Speed,
+    SpeedPitch, Volume,
 };
 use resonate_dsp::{
     Crossfeed, DitherKind, FilterPhase, Impulse, NoiseShaping, Quality, ReplayGainMode, Restoration,
@@ -13,14 +14,6 @@ use crate::{
     Audition, BluetoothWake, Equalisation, Error, HeardClock, Levelling, LoopEdit, Placement,
     QueueItem, Result, SmartShuffle, Until, Within,
 };
-
-#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
-pub enum RepeatMode {
-    #[default]
-    Off,
-    Track,
-    Queue,
-}
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub enum SkipUnderRepeat {

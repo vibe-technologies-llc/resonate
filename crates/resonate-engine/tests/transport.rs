@@ -12467,6 +12467,7 @@ fn a_queue_resumed_opens_paused_on_the_row_it_was_left_on_at_that_frame() -> Res
             row: 1,
             at: resumed,
             shuffle: false,
+            repeat: None,
             next: None,
         }))?
         .wait_for(PATIENCE)?;
@@ -12517,6 +12518,7 @@ fn a_queue_resumed_over_another_as_long_names_its_song_by_an_id_the_old_one_neve
         row: 0,
         at: Frames::ZERO,
         shuffle: false,
+        repeat: None,
         next: None,
     };
 
@@ -12602,6 +12604,7 @@ fn playing_a_resumed_queue_carries_on_from_where_it_was_left() -> Result<()> {
             row: 0,
             at: resumed,
             shuffle: false,
+            repeat: None,
             next: None,
         }))?
         .wait_for(PATIENCE)?;
@@ -12737,6 +12740,7 @@ fn a_shuffled_queue_resumed_plays_as_it_played_and_unshuffles_into_what_it_was_l
             row: 0,
             at: Frames::ZERO,
             shuffle: true,
+            repeat: Some(RepeatMode::Queue),
             next: None,
         }))?
         .wait_for(PATIENCE)?;
@@ -12744,6 +12748,11 @@ fn a_shuffled_queue_resumed_plays_as_it_played_and_unshuffles_into_what_it_was_l
     assert!(
         player.state().shuffle,
         "a queue resumed under shuffle came back without it"
+    );
+    assert_eq!(
+        player.state().repeat,
+        RepeatMode::Queue,
+        "a queue resumed under repeat came back without it"
     );
     assert_eq!(
         drawn(&player),
@@ -12773,6 +12782,28 @@ fn a_shuffled_queue_resumed_plays_as_it_played_and_unshuffles_into_what_it_was_l
         Some(MediaLocation::local(&paths[2])),
         "unshuffling a resumed queue took the row it was playing away"
     );
+    Ok(())
+}
+
+#[test]
+fn a_resumption_naming_no_repeat_leaves_the_one_in_force() -> Result<()> {
+    let tree = Tree::new();
+    let path = tree.write("one.wav", &pcm(16, FRAMES).file);
+
+    let (player, _graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+    player
+        .request(Command::SetRepeat(RepeatMode::Track))?
+        .wait_for(PATIENCE)?;
+    player
+        .request(Command::Resume(Resumption {
+            rows: vec![kept(&path)],
+            ..Resumption::default()
+        }))?
+        .wait_for(PATIENCE)?;
+
+    assert_eq!(player.state().queue_len, 1);
+    assert_eq!(player.state().repeat, RepeatMode::Track);
     Ok(())
 }
 
@@ -14057,6 +14088,7 @@ fn a_resumption_past_the_end_of_a_file_since_cut_shorter_opens_at_its_start() ->
             row: 0,
             at: Frames(FRAMES as u64 * 4),
             shuffle: false,
+            repeat: None,
             next: None,
         }))?
         .wait_for(PATIENCE)?;
