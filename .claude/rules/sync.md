@@ -1024,7 +1024,11 @@ will not open is left out of the holdings.
   reading stalls nothing: neighbours, beacons and looks carry on, and a failed write comes back as
   `Event::Dropped` and unlinks.
 - **Every address the server's name resolves to is a route, and a silent one is not waited out.**
-  The name is resolved once and each address kept once (`each_once`): IPv4 first for QUIC
+  The name is resolved once, on a thread of its own (`looked_up`, every name in the crate but STUN's,
+  whose own thread is below; `crates/resonate-sync/clippy.toml` refuses tokio's `lookup_host`, whose
+  blocking thread the runtime waits for as it is dropped, so a Stop held a phone's next engine shut
+  for the ten seconds a dead resolver takes: `a_name_that_never_resolves_holds_no_runtime_open`),
+  and each address kept once (`each_once`): IPv4 first for QUIC
   (`dialled_server`), the resolver's order for a web socket (`connect`). `first_answering` starts the
   first route, the next beside it after `NEXT_ROUTE_AFTER` (1 s) or at once when one fails, and the
   first to finish its handshake wins (QUIC's; TCP, TLS and the upgrade over a web socket) while the

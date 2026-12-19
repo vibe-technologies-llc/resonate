@@ -1,11 +1,37 @@
-use std::{future::Future, net::SocketAddr, time::Duration};
+use std::{
+    future::Future,
+    io,
+    net::{SocketAddr, ToSocketAddrs},
+    thread,
+    time::Duration,
+};
 
 use futures_util::{StreamExt, stream::FuturesUnordered};
-use tokio::time::sleep;
+use tokio::{sync::oneshot, time::sleep};
 
 use crate::{Error, Result};
 
 pub const NEXT_ROUTE_AFTER: Duration = Duration::from_secs(1);
+
+pub async fn looked_up(
+    named: impl ToSocketAddrs<Iter: Iterator<Item = SocketAddr>> + Send + 'static,
+) -> io::Result<Vec<SocketAddr>> {
+    off_the_runtime(move || named.to_socket_addrs().map(Iterator::collect)).await
+}
+
+async fn off_the_runtime(
+    looking_up: impl FnOnce() -> io::Result<Vec<SocketAddr>> + Send + 'static,
+) -> io::Result<Vec<SocketAddr>> {
+    let (answer, answered) = oneshot::channel();
+
+    thread::Builder::new()
+        .name("resonate-name".into())
+        .spawn(move || answer.send(looking_up()).is_ok())?;
+
+    answered
+        .await
+        .unwrap_or_else(|_| Err(io::ErrorKind::BrokenPipe.into()))
+}
 
 pub fn each_once(resolved: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> {
     let mut routes = Vec::new();
@@ -77,9 +103,13 @@ mod tests {
     use std::{
         future::pending,
         net::{IpAddr, Ipv4Addr},
+        sync::mpsc,
     };
 
-    use tokio::time::Instant;
+    use tokio::{
+        runtime,
+        time::{Instant, timeout},
+    };
 
     use super::*;
 
@@ -87,6 +117,51 @@ mod tests {
     const REFUSING: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 2)), 443);
     const WORKING: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 3)), 443);
     const SETTLES_WITHIN: Duration = Duration::from_millis(500);
+
+    #[test]
+    fn a_name_that_never_resolves_holds_no_runtime_open() {
+        let (release, released) = mpsc::channel::<()>();
+        let runtime = runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+
+        let waited = runtime.block_on(async {
+            let stalled = off_the_runtime(move || {
+                let _ = released.recv();
+                Ok(Vec::new())
+            });
+
+            timeout(Duration::from_millis(50), stalled).await
+        });
+        let (closed, closing) = mpsc::channel();
+
+        thread::spawn(move || {
+            drop(runtime);
+            closed.send(()).expect("told");
+        });
+
+        assert!(waited.is_err());
+
+        closing
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the runtime closed while the name was still looked up");
+
+        drop(release);
+    }
+
+    #[tokio::test]
+    async fn a_name_is_looked_up_with_its_port_beside_it_or_within_it() {
+        let here = SocketAddr::from((Ipv4Addr::LOCALHOST, 443));
+
+        let beside = looked_up(("127.0.0.1".to_owned(), 443)).await;
+        let within = looked_up("127.0.0.1:443".to_owned()).await;
+        let without = looked_up("127.0.0.1".to_owned()).await;
+
+        assert_eq!(beside.expect("an address"), [here]);
+        assert_eq!(within.expect("an address"), [here]);
+        assert!(without.is_err());
+    }
 
     async fn answered_by(route: SocketAddr) -> Result<SocketAddr> {
         match route {

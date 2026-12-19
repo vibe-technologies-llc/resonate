@@ -2,14 +2,14 @@ use std::{net::SocketAddr, sync::Arc};
 
 use rustls::{ClientConfig, RootCertStore, version::TLS13};
 use rustls_pki_types::ServerName;
-use tokio::net::{TcpStream, lookup_host};
+use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_tungstenite::{client_async_with_config, tungstenite::http::Uri};
 
 use super::{Budget, Incoming, Outgoing, Tunnel, halves, limits};
 use crate::{
     Error, Result, StreamOp, TlsOp,
-    routes::{each_once, first_answering},
+    routes::{each_once, first_answering, looked_up},
 };
 
 pub const WEB_SERVER_PORT: u16 = 443;
@@ -83,7 +83,7 @@ pub async fn connect(
 }
 
 async fn resolved(address: &WebAddress) -> Result<Vec<SocketAddr>> {
-    let resolved = lookup_host((address.host.as_str(), address.port))
+    let resolved = looked_up((address.host.clone(), address.port))
         .await
         .map_err(|source| Error::Resolve {
             server: address.host.clone().into(),

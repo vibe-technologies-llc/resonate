@@ -38,6 +38,7 @@ use crate::{
     },
     peer::dialled_within,
     quic::{PEER_NAME, PeerIdentity, read_frame_at_most, send_frame},
+    routes::looked_up,
     service::{
         discovery::{PUBLIC_ADDRESS_KEPT_FOR, Resolver, resolved, resolved_by_the_system},
         peer_socket, resolve, routed_candidates,
@@ -2173,10 +2174,7 @@ async fn dialled_as_punched(
 
 async fn server_route(server: &str) -> Option<SocketAddr> {
     if let Some(web) = web_address(server) {
-        return tokio::net::lookup_host((web.host.as_str(), web.port))
-            .await
-            .ok()?
-            .next();
+        return looked_up((web.host, web.port)).await.ok()?.first().copied();
     }
 
     resolve(server).await.ok()?.0.first().copied()

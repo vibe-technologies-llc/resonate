@@ -2,13 +2,14 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use parking_lot::RwLock;
 use tokio::{
-    net::{UdpSocket, lookup_host},
+    net::UdpSocket,
     time::{sleep, timeout},
 };
 
 use crate::{
     key::random_bytes,
     party::time::{TIME_ASKED_EVERY, UtcClock},
+    routes::looked_up,
 };
 
 const TIME_PORT: u16 = 123;
@@ -71,13 +72,17 @@ fn answered(packet: &[u8], nonce: [u8; 8]) -> Option<(u128, u128)> {
 }
 
 async fn reached(server: &str) -> Option<SocketAddr> {
-    if let Ok(mut found) = lookup_host(server).await
-        && let Some(address) = found.next()
+    if let Ok(found) = looked_up(server.to_owned()).await
+        && let Some(address) = found.first()
     {
-        return Some(address);
+        return Some(*address);
     }
 
-    lookup_host((server, TIME_PORT)).await.ok()?.next()
+    looked_up((server.to_owned(), TIME_PORT))
+        .await
+        .ok()?
+        .first()
+        .copied()
 }
 
 async fn asked_once(

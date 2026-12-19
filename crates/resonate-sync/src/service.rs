@@ -58,7 +58,7 @@ use crate::{
     },
     quic::{KEEP_THE_SERVER_EVERY, PeerIdentity, to_the_server, trusted_roots},
     remote::{Controlled, Controlling, RemoteCommand, Watched},
-    routes::{each_once, first_answering},
+    routes::{each_once, first_answering, looked_up},
     seal::{LARGEST_OPENED, opened, sealed},
     stun::Reflector,
     web::{Incoming, Outgoing, connect, to_the_web, web_address},
@@ -1766,7 +1766,7 @@ pub(crate) fn routed_candidates(server_address: SocketAddr, port: u16) -> Vec<So
 pub(crate) async fn resolve(server: &str) -> Result<(Vec<SocketAddr>, String)> {
     let (host, port) = host_and_port(server.trim());
 
-    let resolved = tokio::net::lookup_host((host.as_str(), port))
+    let resolved = looked_up((host.clone(), port))
         .await
         .map_err(|source| Error::Resolve {
             server: server.into(),

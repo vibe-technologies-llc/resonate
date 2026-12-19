@@ -1,0 +1,3 @@
+disallowed-methods = [
+    { path = "tokio::net::lookup_host", reason = "its blocking thread holds the runtime open while a name hangs; crate::routes::looked_up does not" },
+]
