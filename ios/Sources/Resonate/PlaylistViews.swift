@@ -82,6 +82,7 @@ struct PlaylistView: View {
     @State private var exported: PlaylistFile?
     @State private var exporting = false
     @State private var entries = PlaylistEntries()
+    @State private var window = RowWindow()
     @State private var sharingList = false
     @State private var findingHigher = false
 
@@ -209,7 +210,7 @@ struct PlaylistView: View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
-        ForEach(entries.of(rows)) { entry in
+        ForEach(entries.of(rows).prefix(window.shown(of: rows.count))) { entry in
             PlaylistRow(entry: entry, count: rows.count, mayEdit: mayEdit, move: move, remove: remove)
                 .equatable()
                 .listRowBackground(Color.clear)
@@ -221,6 +222,10 @@ struct PlaylistView: View {
         .onDelete(perform: mayEdit ? { offsets in
             for position in offsets.sorted(by: >) { remove(position) }
         } : nil)
+        if window.holdsMore(than: rows.count) {
+            MoreRows { window.widen() }
+                .listRowBackground(Color.clear)
+        }
     }
 
     private func export(_ format: PlaylistFileFormat) {
@@ -342,6 +347,7 @@ struct PlaylistOptions: View {
 
 struct SavedSearchRows: View {
     @Environment(Library.self) private var library
+    @State private var window = RowWindow()
     let search: SavedSearch
     let rows: [Track]
     let entries: [PlaylistEntry]
@@ -365,11 +371,15 @@ struct SavedSearchRows: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
         }
-        ForEach(entries) { entry in
+        ForEach(entries.prefix(window.shown(of: entries.count))) { entry in
             TrackRow(track: entry.track) {
                 library.play(rows, at: entry.position)
             }
             .listRowBackground(Color.clear)
+        }
+        if window.holdsMore(than: entries.count) {
+            MoreRows { window.widen() }
+                .listRowBackground(Color.clear)
         }
     }
 }

@@ -104,8 +104,26 @@ extension View {
     }
 }
 
-struct LibrarySearchField: View {
+private struct RaisedWithTheScroll: ViewModifier {
     private static let slides: Animation = .spring(duration: 0.32, bounce: 0)
+
+    @Environment(LibrarySearchReveal.self) private var reveal
+    let held: Bool
+
+    func body(content: Content) -> some View {
+        let raised = held ? 0 : reveal.raised
+        let shown = held || reveal.shown || raised < reveal.band
+        let showing = reveal.band > 0 ? 1 - raised / reveal.band : (shown ? 1 : 0)
+        content
+            .offset(y: -raised)
+            .opacity(showing)
+            .allowsHitTesting(raised < reveal.band / 2)
+            .accessibilityHidden(!shown)
+            .motion(Self.slides, calm: Arrival.animation, value: held || reveal.shown)
+    }
+}
+
+struct LibrarySearchField: View {
     private static let recentsShown = 6
 
     @Environment(Library.self) private var library
@@ -117,9 +135,6 @@ struct LibrarySearchField: View {
     var body: some View {
         @Bindable var search = library.librarySearch
         let held = focused || !search.text.isEmpty || voiceOver
-        let raised = held ? 0 : reveal.raised
-        let shown = held || reveal.shown || raised < reveal.band
-        let showing = reveal.band > 0 ? 1 - raised / reveal.band : (shown ? 1 : 0)
         VStack(spacing: 0) {
             field(search)
                 .padding(.horizontal, 16)
@@ -131,11 +146,7 @@ struct LibrarySearchField: View {
                     .transition(.opacity)
             }
         }
-        .offset(y: -raised)
-        .opacity(showing)
-        .allowsHitTesting(raised < reveal.band / 2)
-        .accessibilityHidden(!shown)
-        .motion(Self.slides, calm: Arrival.animation, value: held || reveal.shown)
+        .modifier(RaisedWithTheScroll(held: held))
         .motion(Arrival.animation, value: focused)
     }
 

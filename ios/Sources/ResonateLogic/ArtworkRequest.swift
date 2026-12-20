@@ -9,6 +9,7 @@ public enum ArtworkBucket: Int, CaseIterable, Sendable {
     case tile = 192
     case card = 384
     case shelf = 512
+    case grid = 600
     case page = 768
     case full = 1024
 

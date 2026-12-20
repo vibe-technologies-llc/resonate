@@ -11,6 +11,8 @@ import Testing
         (96.1, 2, .card),
         (192, 2, .card),
         (256, 2, .shelf),
+        (177, 3, .grid),
+        (200, 3, .grid),
         (384, 2, .page),
         (512, 2, .full),
         (400, 3, .full),
@@ -26,7 +28,7 @@ import Testing
         let sizes = ArtworkBucket.allCases.map(\.rawValue)
 
         #expect(sizes == sizes.sorted())
-        #expect(sizes == [96, 192, 384, 512, 768, 1024])
+        #expect(sizes == [96, 192, 384, 512, 600, 768, 1024])
     }
 
     @Test func aFractionOfAPixelRoundsUpToTheNextWholeOne() {

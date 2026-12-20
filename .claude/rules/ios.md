@@ -1662,7 +1662,8 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   `turnsAfter` (24 pt) up, gone once it has moved as far down, a turn counting afresh; the pull's
   bounce back to the top and a bounce past the foot count nothing). Every shelf's scroll view
   keeps a top margin the field's height (`revealsLibrarySearch`, `contentMargins`) and reports its
-  place (`onScrollGeometryChange`) to `LibrarySearchReveal`, read by the field alone. Not shown by
+  place (`onScrollGeometryChange`) to `LibrarySearchReveal`, read by `RaisedWithTheScroll` alone, the
+  modifier that moves and fades the field, so a scrolled frame never builds the glass field again. Not shown by
   a scroll up, the field is raised as far as the list has scrolled into that margin
   (`SearchReveal.raised`, at most the field's height) and fades as it goes, so it rides the margin
   exactly and the margin never stands empty; floating over the rows, it covered *Play* and
@@ -1753,7 +1754,7 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   rows or more ordered by name get a section per letter run and the system's section index. The
   Songs shelf is always a flat list with no letter headings or alphabet index, **drawn as a window**
   (`RowWindow`: 300 rows, 300 more each time its end row, `MoreRows`, scrolls in, back to the first
-  300 when the filter changes; the add-songs sheet the same, back to 300 with each search's answer), since one
+  300 when the filter changes; the add-songs sheet the same, back to 300 with each search's answer, and a playlist's and a saved search's page), since one
   `ForEach` of the whole library had its ids gathered and diffed on the main thread at every
   publish, several milliseconds past ten thousand songs; a press still plays the whole list, ordered by Added descending by
   default (`SongBrowsing.defaultFilter`). Resetting filters or clearing an order chip returns to
@@ -2136,7 +2137,7 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   `artEpoch` (`portraitEpoch` for portraits) stepped, which every generation includes.
 - **The cache decodes to the size drawn** (`ArtworkCache.swift`): `ArtworkView` measures itself
   (`onGeometryChange`), multiplies by the display scale and rounds up to a bucket of 96, 192, 384,
-  512, 768 or 1024 px; an entry is keyed by picture (or portrait) and bucket, so the twelve songs of an album decode one
+  512, 600, 768 or 1024 px (600 holds a two-column grid's cover and Home's 200 pt card at 3x, which 768 decoded at 1.6 times the pixels); an entry is keyed by picture (or portrait) and bucket, so the twelve songs of an album decode one
   image: a song is first mapped to its picture id (`artwork_picture`, one cheap query, remembered per song,
   revision and generation in `PicturesOfSongs`, at most 20 000) and the bytes are read by picture id
   (`picture`) only when that picture is not decoded at the bucket. Nothing is tracked per subject:

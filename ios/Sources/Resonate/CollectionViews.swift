@@ -924,14 +924,20 @@ struct ArtistView: View {
         }
         while !Task.isCancelled {
             let read = (try? await Work.aside { try native.learnArtistSongs(name: name) }) ?? 0
+            guard read > 0 else { break }
             await readWhatIsLacked(native)
-            if read == 0 { break }
         }
         while !Task.isCancelled {
             let covered = (try? await Work.aside { try native.learnArtistCovers(name: name) }) ?? 0
-            await readWhatIsLacked(native)
-            if covered == 0 { break }
+            guard covered > 0 else { break }
+            await readReleasesLacked(native)
         }
+    }
+
+    private func readReleasesLacked(_ native: MobilePlayer) async {
+        let name = name
+        guard let releases = try? await Work.onScreen({ try native.artistReleasesNotHeld(name: name) }) else { return }
+        if releasesLacked != releases { releasesLacked = releases }
     }
 
     private func readWhatIsLacked(_ native: MobilePlayer) async {
