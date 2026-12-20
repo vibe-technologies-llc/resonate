@@ -1331,8 +1331,12 @@ final class Features {
         let request = portraitRequest(mbid, bucket: bucket)
         guard let native = try? await library.player() else { return nil }
         let found = await artworks.image(request) { try native.artistPortrait(mbid: mbid) }
-        if found == nil { portraitsLacking.insert(mbid) }
+        if found == nil, !Task.isCancelled { portraitsLacking.insert(mbid) }
         return found
+    }
+
+    func lacksPortrait(_ mbid: String) -> Bool {
+        portraitsLacking.contains(mbid)
     }
 
     func portraitsChanged() {

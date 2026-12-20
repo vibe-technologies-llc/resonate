@@ -131,11 +131,11 @@ struct ArtworkView: View {
 
     private func held(at bucket: ArtworkBucket) -> UIImage? {
         guard let track else { return nil }
-        let features = library.features
-        if let mbid = portraitMbid, let portrait = features.cachedPortrait(mbid, bucket: bucket) {
-            return portrait
-        }
-        return features.cachedArtwork(track, bucket: bucket)
+        return heldPortrait(at: bucket) ?? library.features.cachedArtwork(track, bucket: bucket)
+    }
+
+    private func heldPortrait(at bucket: ArtworkBucket) -> UIImage? {
+        portraitMbid.flatMap { library.features.cachedPortrait($0, bucket: bucket) }
     }
 
     private func show(_ load: ArtworkLoad) async {
@@ -144,14 +144,17 @@ struct ArtworkView: View {
             image = nil
             return
         }
+        let features = library.features
+        let portraitOwed = load.portrait.flatMap { mbid in
+            heldPortrait(at: bucket) == nil && !features.lacksPortrait(mbid) ? mbid : nil
+        }
         if let held = held(at: bucket) {
             if image !== held { present(held, of: track) }
-            return
+            if portraitOwed == nil { return }
         }
-        let features = library.features
         var shown: UIImage?
 
-        if let mbid = load.portrait { shown = await features.portrait(mbid, bucket: bucket) }
+        if let portraitOwed { shown = await features.portrait(portraitOwed, bucket: bucket) }
         let portrayed = shown != nil
         if shown == nil { shown = await features.artwork(track, bucket: bucket) }
 

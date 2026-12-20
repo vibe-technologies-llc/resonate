@@ -2131,7 +2131,8 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   way (`Features.portraitGeneration(of:)`), and since the status reports only how many portraits
   are held, a rise in `portraits` bumps the stamps of the artists whose portrait was asked and found
   missing (`portraitsLacking`) and no other, so a portrait found redraws that artist's circles, not
-  every one on screen. Past 4096 changes in a session, or 20 000 stamps, the stamps are dropped and
+  every one on screen. A circle shows the song's cover already held and goes on to ask for the portrait
+  unless the artist is known to have none (`Features.lacksPortrait`), so a cached cover never stands in for a portrait held. Past 4096 changes in a session, or 20 000 stamps, the stamps are dropped and
   `artEpoch` (`portraitEpoch` for portraits) stepped, which every generation includes.
 - **The cache decodes to the size drawn** (`ArtworkCache.swift`): `ArtworkView` measures itself
   (`onGeometryChange`), multiplies by the display scale and rounds up to a bucket of 96, 192, 384,
