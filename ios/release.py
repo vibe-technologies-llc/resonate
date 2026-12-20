@@ -1,9 +1,7 @@
 import argparse
 import datetime
 import json
-import os
 from pathlib import Path
-import platform
 import plistlib
 import shutil
 import subprocess
@@ -13,6 +11,7 @@ import urllib.error
 import urllib.request
 
 import altstore
+import building
 
 parser = argparse.ArgumentParser(
     description=(
@@ -28,7 +27,6 @@ sys.stdout.reconfigure(line_buffering=True)
 
 ios = Path(__file__).resolve().parent
 repository = ios.parent
-kept = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "resonate" / f"xtool-{platform.machine()}.AppImage"
 ICON = "ios/Resonate/Icon.png"
 
 
@@ -48,17 +46,6 @@ def read(command, cwd=repository):
     if answered.returncode != 0:
         raise SystemExit(f"release.py: `{' '.join(str(part) for part in command)}` failed: {answered.stderr.strip()}")
     return answered.stdout.strip()
-
-
-def xtool():
-    if args.xtool:
-        return args.xtool
-    found = shutil.which("xtool")
-    if found:
-        return Path(found)
-    if kept.exists():
-        return kept
-    raise SystemExit(f"release.py: no xtool on PATH or at {kept}; run `python3 ios/install.py` once or pass --xtool")
 
 
 def declared_version():
@@ -124,7 +111,7 @@ website = repository_url()
 step("Building the native library in release")
 run([sys.executable, ios / "build-native.py", "--profile", "release"])
 step("Building the app in release")
-run([xtool(), "dev", "build", "-c", "release"])
+run([building.xtool_at_hand("release.py", args.xtool), "dev", "build", "-c", "release"])
 step("Writing the App Intents metadata and packing the IPA")
 run([sys.executable, ios / "app-intents.py", "-c", "release", "--ipa"])
 

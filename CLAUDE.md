@@ -235,7 +235,7 @@ Invariants the layering protects (the rules files have the rest):
   the iOS staticlib, Swift bindings, app, its App Intents metadata (Siri, written on Linux in place of
   Xcode's step) and package; `xtool install xtool/Resonate.app` installs on an attached iPhone
   (`run-ios` skill), never `xtool dev run`, which drops the metadata. `python3 ios/install.py` does
-  it all in one run, fetching the latest xtool AppImage first. Not in CI: the Darwin SDK comes
+  it all in one run, with the xtool on PATH, else the latest AppImage fetched. Not in CI: the Darwin SDK comes
   from the listener's Xcode download. `python3 ios/release.py vX.Y.Z` begins a release carrying
   the sideloadable IPA and its AltStore source (`release.md`).
 

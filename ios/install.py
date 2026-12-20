@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import platform
 import shutil
 import subprocess
 import sys
@@ -15,15 +14,16 @@ LATEST_RELEASE = "https://api.github.com/repos/xtool-org/xtool/releases/latest"
 CHUNK = 1 << 20
 
 parser = argparse.ArgumentParser(
-    description="Fetch the latest xtool AppImage, build Resonate for iOS and install it on the attached iPhone"
+    description="Find the installed xtool or fetch its latest AppImage, build Resonate for iOS and install it on the attached iPhone"
 )
 parser.add_argument("-c", "--configuration", choices=("debug", "release"), help="release, or debug with --lab")
 parser.add_argument("--lab", metavar="SCENE", help="build the lab's scenes into a debug app, install it and launch it on SCENE")
 parser.add_argument("-u", "--udid", help="the iPhone to install on, where more than one is attached")
+parser.add_argument("--xtool", type=Path, help="the xtool to build with, else the one on PATH, else the latest AppImage")
 parser.add_argument(
     "--xtool-dir",
     type=Path,
-    default=Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "resonate",
+    default=building.XTOOL_FOLDER,
     help="where the xtool AppImage is kept between runs",
 )
 parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
@@ -59,7 +59,7 @@ def sha256_of(path):
 
 
 def latest_xtool():
-    name = f"xtool-{platform.machine()}.AppImage"
+    name = building.XTOOL_APPIMAGE
     with urllib.request.urlopen(asked(LATEST_RELEASE), timeout=30) as answer:
         release = json.load(answer)
     asset = next((asset for asset in release["assets"] if asset["name"] == name), None)
@@ -105,8 +105,9 @@ step("Sweeping the build folders")
 cargo = shutil.which("cargo") or str(Path.home() / ".cargo/bin/cargo")
 building.swept_before_building("install.py", cargo, ios.parent, args.free_space_floor)
 
-step("Fetching the latest xtool")
-xtool = latest_xtool()
+step("Finding xtool")
+xtool = args.xtool.absolute() if args.xtool else building.installed_xtool() or latest_xtool()
+print(f"Using {xtool}")
 run([xtool, "--version"])
 ready(xtool)
 

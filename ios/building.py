@@ -1,5 +1,8 @@
 import os
+from pathlib import Path
+import platform
 import re
+import shutil
 import subprocess
 
 STYLE = re.compile(r"\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\")
@@ -10,6 +13,8 @@ SWEEP = ["xtask", "sweep", "--budget-only", "--refuse-under-floor"]
 NATIVE_TRIPLE = "aarch64-apple-ios"
 LAB_FEATURE = "lab"
 LAB_ARGUMENT = "-lab"
+XTOOL_APPIMAGE = f"xtool-{platform.machine()}.AppImage"
+XTOOL_FOLDER = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "resonate"
 
 
 class LabInRelease(ValueError):
@@ -59,6 +64,34 @@ def native_command(cargo, profile, lab=False):
 
 def lab_arguments(scene):
     return [LAB_ARGUMENT, scene]
+
+
+def is_xtool(command):
+    try:
+        answered = subprocess.run([str(command), "--version"], capture_output=True, text=True)
+    except OSError:
+        return False
+    return answered.returncode == 0 and answered.stdout.startswith("xtool ")
+
+
+def installed_xtool():
+    found = shutil.which("xtool")
+    if found is None:
+        return None
+    if not is_xtool(found):
+        print(f"Passing over {found}: `{found} --version` does not answer as xtool")
+        return None
+    return Path(found).absolute()
+
+
+def xtool_at_hand(script, chosen=None):
+    if chosen:
+        return chosen.absolute()
+    kept = XTOOL_FOLDER / XTOOL_APPIMAGE
+    found = installed_xtool() or (kept if kept.exists() else None)
+    if found is None:
+        raise SystemExit(f"{script}: no xtool on PATH or at {kept}; run `python3 ios/install.py` once or pass --xtool")
+    return found
 
 
 def sweep_command(cargo, floor=None):

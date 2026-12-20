@@ -21,7 +21,7 @@ fold included (*Orientation and iPad*): `Info.plist` declares `UIDeviceFamily` 1
 orientations upright and both sides (not upside down, as no iPhone since the X turns that way) and
 `UISupportedInterfaceOrientations~ipad` all four, with no `UIRequiresFullScreen`, so an iPad
 offers Split View, Slide Over and Stage Manager (`ios/test_orientation.py` holds the three). iOS 26 is the minimum, so the app draws with Liquid Glass and
-needs no older-platform branch. The host needs Swift 6.4, the xtool AppImage (1.22.2 or later; older builds miss Xcode 27's SDK),
+needs no older-platform branch. The host needs Swift 6.4, xtool (1.22.2 or later, installed on PATH or the AppImage; older builds miss Xcode 27's SDK),
 `zip` for `--ipa`, `rsvg-convert` (librsvg) for the accent icons, the `darwin` Swift SDK
 `xtool setup` (or `xtool sdk install <xip>`) builds from Xcode's `.xip`, **Xcode 27.3 or later**
 (`ReservedRegion` and the Duo's inner screen drawn edge to edge are 27.1's and `ToolIntent` is 27.3's; an older SDK fails the build), the `aarch64-apple-ios` Rust target, clang and `llvm-ar`.
@@ -162,7 +162,8 @@ per-source files, since a whole-module build writes no other), and
 `xtool dev build`, and with `--ipa` packs `xtool/Resonate.ipa`. `xtool dev run` and
 `xtool dev build --ipa` rebuild the bundle without it, so the app is installed with
 `xtool install xtool/Resonate.app`. `ios/install.py [-c debug|release] [--udid] [--lab SCENE]` is that whole run
-in one (with `--lab`, a debug build with the lab's scenes, launched on the scene: *Lab scenes*): it fetches the latest xtool AppImage from the GitHub release (refused unless it matches the
+in one (with `--lab`, a debug build with the lab's scenes, launched on the scene: *Lab scenes*): it takes the xtool `--xtool` names, else the one on PATH where its `--version` answers as xtool (a package built from git; one that
+does not start is passed over, saying so), else fetches the latest AppImage from the GitHub release (refused unless it matches the
 release's sha256 digest; kept in `$XDG_CACHE_HOME/resonate` and fetched again only when the digest
 moves; asked as `resonate`), checks xtool's sign-in and the `darwin` SDK, then builds the
 native library, the app and the metadata in the configuration asked (release by default) and
@@ -2718,7 +2719,7 @@ diagnostic crashes); the host tests do not show it.
 produce `ios/xtool/Resonate.ipa` with no Swift warning (the package builds in Swift 6 mode, so a data
 race is an error). `python3 ios/check-build.py [-c debug|release] [--xtool PATH]` is that check: it
 removes `ios/.build`, so every file is compiled and warns, runs `xtool dev build` (the one on PATH,
-else `install.py`'s kept AppImage), strips the compiler's styling and fails on any `warning:` line
+else `install.py`'s kept AppImage, `building.xtool_at_hand`, as `release.py` does), strips the compiler's styling and fails on any `warning:` line
 (`ios/building.py`, held by `ios/test_building.py`). With a device attached, `xtool install xtool/Resonate.app` installs it (the
 `run-ios` skill).
 

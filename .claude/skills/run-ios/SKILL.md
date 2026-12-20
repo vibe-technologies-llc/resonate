@@ -7,9 +7,9 @@ description: Build, package, install and launch the Resonate iOS app from this L
 
 ## Once per machine
 
-- Swift 6.4 on `PATH` (`swift --version`) and the xtool AppImage, 1.22.2 or later
-  (`xtool --version`; an older one on `PATH` may lack Xcode 27 support, so call the newer AppImage
-  by its path). `zip` installed, which `--ipa` packs with.
+- Swift 6.4 on `PATH` (`swift --version`) and xtool 1.22.2 or later, a package on `PATH` or
+  the AppImage (`xtool --version`; an older one on `PATH` may lack Xcode 27 support and is still the
+  one the scripts take, so pass them the newer by `--xtool`). `zip` installed, which `--ipa` packs with.
 - `xtool setup`: signs in (Apple ID or App Store Connect key) and builds the `darwin` Swift SDK from
   Xcode's `.xip`. `swift sdk list` must show `darwin`. Both steps are interactive: ask the listener.
 - `rustup target add aarch64-apple-ios`.
@@ -36,8 +36,8 @@ configuration: `xtool dev build -c release` goes with `app-intents.py -c release
 python3 ios/install.py
 ```
 
-One command does the whole run: it fetches the latest xtool AppImage from xtool's GitHub release
-(checked against the release's sha256 digest, kept in `~/.cache/resonate/`, downloaded again only
+One command does the whole run: it takes the xtool on `PATH` (`--xtool PATH` names another), or where
+none is installed fetches the latest AppImage from xtool's GitHub release (checked against the release's sha256 digest, kept in `~/.cache/resonate/`, downloaded again only
 when the release moves), checks that xtool is signed in and the `darwin` SDK is installed, builds
 the native library and the app in release (`-c debug` for debug), writes the App Intents metadata
 and installs with `xtool install` (`--udid` picks one of several iPhones). By hand, the same is:

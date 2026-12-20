@@ -1,4 +1,8 @@
+from pathlib import Path
+import os
+import tempfile
 import unittest
+from unittest import mock
 
 import building
 
@@ -68,6 +72,56 @@ class Native(unittest.TestCase):
 
     def test_a_scene_is_asked_for_by_the_argument_the_app_reads(self):
         self.assertEqual(building.lab_arguments("hebrew-rtl"), ["-lab", "hebrew-rtl"])
+
+
+class Xtool(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "bin"
+        self.kept = Path(folder.name) / "kept"
+        self.path.mkdir()
+        self.kept.mkdir()
+
+        for patched in (
+            mock.patch.dict(os.environ, {"PATH": str(self.path)}),
+            mock.patch.object(building, "XTOOL_FOLDER", self.kept),
+            mock.patch("builtins.print"),
+        ):
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def program(self, path, body):
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+        return path
+
+    def test_the_xtool_installed_is_used_before_the_appimage_kept(self):
+        installed = self.program(self.path / "xtool", "echo xtool 1.24.0-5-gabcdef0")
+        self.program(self.kept / building.XTOOL_APPIMAGE, "echo xtool 1.24.0")
+
+        self.assertEqual(building.installed_xtool(), installed)
+        self.assertEqual(building.xtool_at_hand("test"), installed)
+
+    def test_an_installed_xtool_that_does_not_start_or_is_another_program_is_passed_over(self):
+        kept = self.program(self.kept / building.XTOOL_APPIMAGE, "echo xtool 1.24.0")
+
+        for body in ("echo xtool 1.24.0; exit 127", "echo Laser Studio 2.7"):
+            self.program(self.path / "xtool", body)
+
+            self.assertIsNone(building.installed_xtool())
+            self.assertEqual(building.xtool_at_hand("test"), kept)
+
+    def test_the_xtool_chosen_outranks_the_one_installed(self):
+        self.program(self.path / "xtool", "echo xtool 1.24.0")
+
+        self.assertEqual(building.xtool_at_hand("test", Path("/elsewhere/xtool")), Path("/elsewhere/xtool"))
+
+    def test_no_xtool_anywhere_is_refused(self):
+        self.assertIsNone(building.installed_xtool())
+
+        with self.assertRaises(SystemExit):
+            building.xtool_at_hand("test")
 
 
 class Sweep(unittest.TestCase):
