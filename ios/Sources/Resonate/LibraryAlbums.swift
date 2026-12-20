@@ -107,6 +107,7 @@ struct AlbumRows: View {
 
     var body: some View {
         let albums = library.albums
+        let runs = library.albumRuns
         List {
             AlbumsHeader()
                 .listRowSeparator(.hidden)
@@ -114,10 +115,10 @@ struct AlbumRows: View {
             Group {
                 if albums.isEmpty {
                     AlbumsStanding().listRowSeparator(.hidden)
-                } else if library.albumRuns.isEmpty {
+                } else if runs.isEmpty {
                     ForEach(albums, id: \.key) { AlbumRow(album: $0) }
                 } else {
-                    ForEach(library.albumRuns) { run in
+                    ForEach(runs) { run in
                         Section {
                             ForEach(albums[albums.clamped(run.rows)], id: \.key) { AlbumRow(album: $0) }
                         } header: {
@@ -130,6 +131,8 @@ struct AlbumRows: View {
             .themedRows()
         }
         .listStyle(.plain)
+        .listSectionSpacing(0)
+        .navigationLinkIndicatorVisibility(runs.isEmpty ? .automatic : .hidden)
         .revealsLibrarySearch()
         .listSectionIndexVisibility(.visible)
     }

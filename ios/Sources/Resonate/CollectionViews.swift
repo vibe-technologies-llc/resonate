@@ -24,7 +24,7 @@ struct FavouritesArtwork: View {
     var corner = ShelfTile.rowCorner
 
     var body: some View {
-        ShelfTile(symbol: "heart.fill", corner: corner)
+        ShelfTile(symbol: "heart.fill", corner: corner, lit: true)
     }
 }
 
@@ -34,17 +34,18 @@ struct ShelfTile: View {
 
     let symbol: String
     var corner = ShelfTile.rowCorner
+    var lit = false
 
     var body: some View {
         Rectangle()
-            .fill(.quaternary)
+            .fill(lit ? AnyShapeStyle(Color.worn) : AnyShapeStyle(.quaternary))
             .overlay {
                 GeometryReader { proxy in
                     let side = min(proxy.size.width, proxy.size.height) * Self.markShare
                     Image(systemName: symbol)
                         .resizable()
                         .scaledToFit()
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(lit ? AnyShapeStyle(Color.wornInk) : AnyShapeStyle(.tint))
                         .frame(width: side, height: side)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -52,116 +53,6 @@ struct ShelfTile: View {
             .clipShape(.rect(cornerRadius: corner, style: .continuous))
             .accessibilityHidden(true)
             .allowsHitTesting(false)
-    }
-}
-
-struct ShortcutCards<Cards: View>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ViewBuilder let cards: Cards
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: ShortcutCard.spacing))
-            : AnyLayout(HStackLayout(spacing: ShortcutCard.spacing))
-        ScrollView(.horizontal) {
-            layout { cards }
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .scrollDisabled(true)
-        .scrollIndicators(.hidden)
-        .listRowInsets(EdgeInsets(top: ShortcutCard.belowTheTitle, leading: 0, bottom: 0, trailing: 0))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-}
-
-struct ShortcutCard: View {
-    static let corner: CGFloat = 20
-    static let spacing: CGFloat = 12
-    static let belowTheTitle: CGFloat = 16
-
-    let title: String
-    let detail: String
-    let symbol: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ShortcutSymbol(name: symbol)
-            Spacer(minLength: 10)
-            Text(title)
-                .font(.headline)
-                .titleLines()
-            Text(detail)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .titleLines()
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct ShortcutCardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        ShortcutCardFrame(configuration: configuration)
-    }
-}
-
-private struct PlainPageKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    var plainPage: Bool {
-        get { self[PlainPageKey.self] }
-        set { self[PlainPageKey.self] = newValue }
-    }
-}
-
-private struct ShortcutCardFrame: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.isEnabled) private var enabled
-    @Environment(\.plainPage) private var plainPage
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 92
-    let configuration: ButtonStyleConfiguration
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: ShortcutCard.corner, style: .continuous)
-        configuration.label
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: height, maxHeight: .infinity, alignment: .leading)
-            .background(plainPage ? Color.cardGroundOnAPlainPage : Color.cardGround, in: shape)
-            .contentShape(shape)
-            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.5)
-            .containerRelativeFrame(.horizontal, count: typeSize.isAccessibilitySize ? 1 : 2, span: 1, spacing: ShortcutCard.spacing)
-    }
-}
-
-extension ButtonStyle where Self == ShortcutCardStyle {
-    static var shortcutCard: ShortcutCardStyle { ShortcutCardStyle() }
-}
-
-struct FavouritesCard: View {
-    @Environment(Library.self) private var library
-
-    var body: some View {
-        ShortcutCard(
-            title: said("favourites.title"),
-            detail: said("counted.songs", library.favouriteTracks.count),
-            symbol: "heart.fill"
-        )
-    }
-}
-
-private struct ShortcutSymbol: View {
-    @ScaledMetric(relativeTo: .title3) private var slot: CGFloat = 28
-    let name: String
-
-    var body: some View {
-        Image(systemName: name)
-            .font(.title3.weight(.medium))
-            .foregroundStyle(.tint)
-            .frame(height: slot)
-            .accessibilityHidden(true)
     }
 }
 
@@ -776,6 +667,7 @@ struct NotHeldSongRow: View {
 
 struct ArtistView: View {
     private static let topSongs: UInt32 = 5
+    private static let gutter: CGFloat = 16
 
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var phase
@@ -814,10 +706,10 @@ struct ArtistView: View {
             if !albums.isEmpty {
                 Section("library.albums") {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 14) {
+                        LazyHStack(alignment: .top, spacing: 14) {
                             ForEach(albums, id: \.key) { album in
                                 NavigationLink(value: album.destination) {
-                                    VStack(alignment: .leading) {
+                                    VStack(alignment: .leading, spacing: 4) {
                                         ArtworkView(track: library.artworkTrack(album.artworkTrack), corner: 10)
                                             .frame(width: albumEdge, height: albumEdge)
                                         Text(album.shownTitle)
@@ -837,19 +729,20 @@ struct ArtistView: View {
                         .scrollTargetLayout()
                     }
                     .scrollTargetBehavior(.viewAligned)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 }
                 .listRowBackground(Color.clear)
             }
             if !releasesLacked.isEmpty {
                 Section(NotInYourLibrary.heading(releasesLacked.count, .release)) {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 14) {
+                        LazyHStack(alignment: .top, spacing: 14) {
                             ForEach(releasesLacked, id: \.group) { release in
                                 Button {
                                     openRelease = release
                                 } label: {
-                                    VStack(alignment: .leading) {
+                                    VStack(alignment: .leading, spacing: 4) {
                                         UnheldSleeve(group: release.group, covered: release.covered, edge: albumEdge)
                                         Text(release.title)
                                             .font(.subheadline.weight(.medium))
@@ -868,7 +761,8 @@ struct ArtistView: View {
                             }
                         }
                     }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 }
                 .listRowBackground(Color.clear)
             }
@@ -904,6 +798,7 @@ struct ArtistView: View {
             }
         }
         .listStyle(.plain)
+        .listSectionSpacing(0)
         .background(BackdropView(track: tracks.first, moving: false))
         .scrollContentBackground(.hidden)
         .navigationTitle(shownName)

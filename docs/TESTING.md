@@ -109,13 +109,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
 
 ## Tooling
-- [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
-  installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
-  changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);
-  `idevicescreenshot` captures it once the iOS 17+ personalised developer disk image is mounted with
-  `ideviceimagemounter` and Developer Mode is on (whether `screenshotr` answers on iOS 26 through
-  libimobiledevice 1.4.0 is unseen); a staged library showing no failure banner from the Swift
-  side's own work, with online shown on and the native client off, is unseen
+- [S · 0.24.1] `WelcomeTests`' `anInstallFromBeforeTheMarkerWithStoredSettingsCountsAsWelcomed` failed
+  once in four consecutive runs of `ios/test-logic.py` on Linux, reading back a `UserDefaults` suite another
+  instance had just written
 
 ## Testing
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor

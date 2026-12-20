@@ -26,48 +26,14 @@ struct LyricsPane: View {
         let features = library.features
         let sheet = features.lyrics?.trackId == track?.lyricsKey ? features.lyrics : nil
         Group {
-            if track?.isServed == true {
-                ContentUnavailableView(
-                    "lyrics.streamed.title",
-                    systemImage: "quote.bubble",
-                    description: Text("lyrics.streamed.description")
-                )
-            } else if track == nil {
-                ContentUnavailableView(
-                    "lyrics.nothing-playing.title",
-                    systemImage: "quote.bubble",
-                    description: Text("lyrics.nothing-playing.description")
-                )
-            } else if let sheet, !sheet.lines.isEmpty {
+            if track?.isServed != true, track != nil, let sheet, !sheet.lines.isEmpty {
                 if let stage {
                     LyricFollowing(sheet: sheet, track: track, stage: stage, visible: visible, compact: compact, tuck: tuck)
                 } else {
                     Color.clear
                 }
-            } else if let track, sheet == nil, !features.lyricsLoading, features.lyricsUnread == track.lyricsKey {
-                ContentUnavailableView {
-                    Label("lyrics.unread", systemImage: "exclamationmark.bubble")
-                } actions: {
-                    Button("common.try-again", systemImage: "arrow.clockwise") { features.loadLyrics(track.lyricsKey) }
-                        .buttonStyle(.glass)
-                    if let addLyrics {
-                        Button("lyrics.add", systemImage: "text.badge.plus", action: addLyrics)
-                            .buttonStyle(.glass)
-                    }
-                }
-            } else if features.lyricsLoading || sheet == nil {
-                looking
             } else {
-                ContentUnavailableView {
-                    Label("lyrics.none.title", systemImage: "quote.bubble")
-                } description: {
-                    Text(said(features.online ? "lyrics.none.online" : "lyrics.none.offline"))
-                } actions: {
-                    if let addLyrics {
-                        Button("lyrics.add", systemImage: "text.badge.plus", action: addLyrics)
-                            .buttonStyle(.glass)
-                    }
-                }
+                wordless(sheet).modifier(ClearOfTheControls(tuck: tuck))
             }
         }
         .overlay(alignment: .topTrailing) { singAlong }
@@ -90,6 +56,48 @@ struct LyricsPane: View {
         }
     }
 
+    @ViewBuilder
+    private func wordless(_ sheet: LyricSheet?) -> some View {
+        let features = library.features
+        if track?.isServed == true {
+            ContentUnavailableView(
+                "lyrics.streamed.title",
+                systemImage: "quote.bubble",
+                description: Text("lyrics.streamed.description")
+            )
+        } else if track == nil {
+            ContentUnavailableView(
+                "lyrics.nothing-playing.title",
+                systemImage: "quote.bubble",
+                description: Text("lyrics.nothing-playing.description")
+            )
+        } else if let track, sheet == nil, !features.lyricsLoading, features.lyricsUnread == track.lyricsKey {
+            ContentUnavailableView {
+                Label("lyrics.unread", systemImage: "exclamationmark.bubble")
+            } actions: {
+                Button("common.try-again", systemImage: "arrow.clockwise") { features.loadLyrics(track.lyricsKey) }
+                    .buttonStyle(.glass)
+                if let addLyrics {
+                    Button("lyrics.add", systemImage: "text.badge.plus", action: addLyrics)
+                        .buttonStyle(.glass)
+                }
+            }
+        } else if features.lyricsLoading || sheet == nil {
+            looking
+        } else {
+            ContentUnavailableView {
+                Label("lyrics.none.title", systemImage: "quote.bubble")
+            } description: {
+                Text(said(features.online ? "lyrics.none.online" : "lyrics.none.offline"))
+            } actions: {
+                if let addLyrics {
+                    Button("lyrics.add", systemImage: "text.badge.plus", action: addLyrics)
+                        .buttonStyle(.glass)
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var singAlong: some View {
         if let track, !track.isServed, track.lyricsKey == library.playingTrack?.lyricsKey {
             SingAlongControl(compact: compact)
@@ -103,6 +111,16 @@ struct LyricsPane: View {
         } else {
             Color.clear
         }
+    }
+}
+
+private struct ClearOfTheControls: ViewModifier {
+    let tuck: ControlsTuck?
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.bottom, tuck?.reach ?? 0)
+            .onAppear { tuck?.bringBack() }
     }
 }
 

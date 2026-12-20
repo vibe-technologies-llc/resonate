@@ -20,43 +20,18 @@ struct LibraryPlaylists: View {
         let playlists = library.playlistOrder.sorted(features.playlists.filter { folded.isEmpty || features.foldedName(of: $0).contains(folded) })
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if folded.isEmpty {
-                    ShortcutCards {
-                        NavigationLink(value: Destination.favourites) {
-                            FavouritesCard()
-                        }
-                        .buttonStyle(.shortcutCard)
-                        NavigationLink(value: Destination.party) {
-                            PartyCard()
-                        }
-                        .buttonStyle(.shortcutCard)
-                    }
-                    .environment(\.plainPage, true)
+                ShelfHeader(title: said("library.playlists.yours")) {
+                    if features.playlists.count > 1 { PlaylistOrderMenu(order: $library.playlistOrder) }
                 }
-                Group {
-                    ShelfHeader(title: said("library.playlists.yours")) {
-                        if features.playlists.count > 1 { PlaylistOrderMenu(order: $library.playlistOrder) }
-                    }
-                    if playlists.isEmpty {
-                        none(asked: asked, folded: folded)
-                    } else if typeSize.isAccessibilitySize {
-                        LazyVStack(alignment: .leading, spacing: 16) {
-                            ForEach(playlists, id: \.id) { playlist in
-                                NavigationLink(value: Destination.playlist(playlist.id)) {
-                                    PlaylistShelfRow(playlist: playlist)
-                                }
-                                .buttonStyle(.plain)
-                                .collectionActions(.playlist(playlist.id))
-                            }
-                        }
-                    } else {
-                        LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: Self.narrowest), spacing: Self.between, alignment: .top)],
-                            spacing: 16
-                        ) {
-                            ForEach(playlists, id: \.id) { PlaylistCard(playlist: $0) }
-                        }
-                    }
+                if folded.isEmpty || !playlists.isEmpty {
+                    shelf(playlists, whole: folded.isEmpty)
+                } else {
+                    Text(said("library.playlists.none-matching", asked))
+                        .foregroundStyle(.secondary)
+                }
+                if folded.isEmpty {
+                    NavigationLink(value: Destination.party) { PartyRow() }
+                        .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16)
@@ -119,26 +94,118 @@ struct LibraryPlaylists: View {
     }
 
     @ViewBuilder
-    private func none(asked: String, folded: String) -> some View {
-        if folded.isEmpty {
-            ContentUnavailableView {
-                Label("library.playlists.none", systemImage: "music.note.list")
-            } description: {
-                Text("library.playlists.invitation")
-            } actions: {
-                Button("playlists.new") { naming = true }
-                    .buttonStyle(.glass)
+    private func shelf(_ playlists: [MusicPlaylist], whole: Bool) -> some View {
+        if typeSize.isAccessibilitySize {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                if whole { favourites }
+                ForEach(playlists, id: \.id) { playlist in
+                    NavigationLink(value: Destination.playlist(playlist.id)) {
+                        PlaylistShelfRow(playlist: playlist)
+                    }
+                    .buttonStyle(.plain)
+                    .collectionActions(.playlist(playlist.id))
+                }
+                if playlists.isEmpty { beginning }
             }
         } else {
-            Text(said("library.playlists.none-matching", asked))
-                .foregroundStyle(.secondary)
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: Self.narrowest), spacing: Self.between, alignment: .top)],
+                spacing: 16
+            ) {
+                if whole { favourites }
+                ForEach(playlists, id: \.id) { PlaylistCard(playlist: $0) }
+                if playlists.isEmpty { beginning }
+            }
         }
+    }
+
+    private var favourites: some View {
+        NavigationLink(value: Destination.favourites) { FavouritesEntry() }
+            .buttonStyle(.plain)
+    }
+
+    private var beginning: some View {
+        Button { naming = true } label: {
+            PlaylistsEntry(title: said("playlists.new"), detail: said("library.playlists.invitation"), symbol: "plus")
+        }
+        .buttonStyle(.plain)
     }
 }
 
-struct PartyCard: View {
+private struct FavouritesEntry: View {
+    @Environment(Library.self) private var library
+
     var body: some View {
-        ShortcutCard(title: said("library.party"), detail: said("library.party.detail"), symbol: "person.2.wave.2")
+        PlaylistsEntry(
+            title: said("favourites.title"),
+            detail: said("counted.songs", library.favouriteTracks.count),
+            symbol: "heart.fill",
+            lit: true
+        )
+    }
+}
+
+private struct PlaylistsEntry: View {
+    private static let coverCorner: CGFloat = 12
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var rowEdge: CGFloat = 56
+    let title: String
+    let detail: String
+    let symbol: String
+    var lit = false
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                HStack(spacing: 14) {
+                    ShelfTile(symbol: symbol, lit: lit).frame(width: rowEdge, height: rowEdge)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.body.weight(.medium))
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Color.clear
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay { ShelfTile(symbol: symbol, corner: Self.coverCorner, lit: lit) }
+                    Text(title).font(.subheadline.weight(.medium)).titleLines()
+                    Text(detail).font(.caption).foregroundStyle(.secondary).titleLines(2)
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PartyRow: View {
+    private static let corner: CGFloat = 16
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+        HStack(spacing: 14) {
+            Image(systemName: "person.2.wave.2")
+                .font(.title3.weight(.medium))
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("library.party").font(.body.weight(.medium))
+                Text("library.party.detail").font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(14)
+        .background(Color.cardGroundOnAPlainPage, in: shape)
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
     }
 }
 

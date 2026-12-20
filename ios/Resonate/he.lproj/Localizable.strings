@@ -436,7 +436,6 @@
 "library.party" = "מסיבה";
 "library.party.detail" = "האזנה משותפת";
 "library.playlists.invitation" = "אפשר לאסוף שירים תחת שם משלך.";
-"library.playlists.none" = "אין עדיין רשימות השמעה";
 "library.playlists.none-matching" = "אין רשימות השמעה שתואמות את “%@”";
 "library.playlists.yours" = "רשימות ההשמעה שלך";
 "library.reading" = "קריאת הספרייה";

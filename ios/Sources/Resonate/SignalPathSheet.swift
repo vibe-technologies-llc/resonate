@@ -53,7 +53,7 @@ private struct SignalPathSections: View {
             SignalRow(
                 headline: SignalWords.mode(path.mode),
                 detail: SignalWords.modeDetail(path.mode),
-                tint: path.mode == .bitPerfect ? .accentColor : .primary
+                tint: path.mode == .bitPerfect ? Color.worn : .primary
             )
         }
     }

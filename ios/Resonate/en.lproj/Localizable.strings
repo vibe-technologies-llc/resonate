@@ -436,7 +436,6 @@
 "library.party" = "Party";
 "library.party.detail" = "Listen together";
 "library.playlists.invitation" = "Gather songs under a name of your own.";
-"library.playlists.none" = "No playlists yet";
 "library.playlists.none-matching" = "No playlists match “%@”";
 "library.playlists.yours" = "Your playlists";
 "library.reading" = "Reading your library";

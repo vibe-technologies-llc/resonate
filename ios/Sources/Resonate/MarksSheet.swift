@@ -199,13 +199,14 @@ struct LoopMarks: View {
     let band: LoopBand
 
     var body: some View {
+        let worn = Color.worn
         Canvas { context, size in
             let start = band.from * size.width
             let end = (band.to ?? band.from) * size.width
-            let tint = GraphicsContext.Shading.color(.accentColor)
+            let tint = GraphicsContext.Shading.color(worn)
             context.fill(
                 Path(CGRect(x: start, y: 0, width: max(end - start, 0), height: size.height)),
-                with: .color(.accentColor.opacity(Self.seenThrough))
+                with: .color(worn.opacity(Self.seenThrough))
             )
             context.fill(Path(CGRect(x: start, y: 0, width: Self.edge, height: size.height)), with: tint)
             if band.to != nil {

@@ -95,7 +95,7 @@ struct JumpBackTileLink: View {
         if let song = tile.cover {
             ArtworkView(track: library.artworkTrack(song.id) ?? song, corner: 0)
         } else {
-            ShelfTile(symbol: "heart.fill", corner: 0)
+            FavouritesArtwork(corner: 0)
         }
     }
 }

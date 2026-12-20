@@ -436,7 +436,6 @@
 "library.party" = "Soirée";
 "library.party.detail" = "Écouter ensemble";
 "library.playlists.invitation" = "Regroupez des morceaux sous le nom de votre choix.";
-"library.playlists.none" = "Pas encore de playlists";
 "library.playlists.none-matching" = "Aucune playlist ne correspond à « %@ »";
 "library.playlists.yours" = "Vos playlists";
 "library.reading" = "Lecture de votre bibliothèque";

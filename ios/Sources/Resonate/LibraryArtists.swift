@@ -19,6 +19,7 @@ struct ArtistRows: View {
 
     var body: some View {
         let artists = library.artists
+        let runs = library.artistRuns
         List {
             ShelfHeader(title: said("counted.artists", artists.count)) {
                 CollectionOrderMenu(shelf: .artists)
@@ -29,10 +30,10 @@ struct ArtistRows: View {
                 if artists.isEmpty {
                     ShelfStanding(none: said("library.artists.none"), detail: said("library.artists.none.detail"), symbol: "music.mic")
                         .listRowSeparator(.hidden)
-                } else if library.artistRuns.isEmpty {
+                } else if runs.isEmpty {
                     ForEach(artists, id: \.name) { ArtistRow(artist: $0) }
                 } else {
-                    ForEach(library.artistRuns) { run in
+                    ForEach(runs) { run in
                         Section {
                             ForEach(artists[artists.clamped(run.rows)], id: \.name) { ArtistRow(artist: $0) }
                         } header: {
@@ -45,6 +46,8 @@ struct ArtistRows: View {
             .themedRows()
         }
         .listStyle(.plain)
+        .listSectionSpacing(0)
+        .navigationLinkIndicatorVisibility(runs.isEmpty ? .automatic : .hidden)
         .revealsLibrarySearch()
         .listSectionIndexVisibility(.visible)
     }

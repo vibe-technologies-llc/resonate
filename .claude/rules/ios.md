@@ -143,9 +143,8 @@ from `Generated/lib` with AudioToolbox, CoreAudio, Security and SystemConfigurat
   debug app over a `--lab` library, installs it and launches the scene; another scene needs no
   reinstall, only `xtool launch org.resonate.ios -- -lab offline`. `idevicescreenshot`
   (libimobiledevice) writes the screen to a PNG, once the developer disk image is mounted.
-- **Not seen on a device**: the host tests, the clean build and the `--lab` library hold it; no
-  iPhone has opened a scene, been captured, or shown whether `xtool launch` ends a copy already
-  running.
+- **Scenes have been opened and captured on an iPhone** through `pymobiledevice3` (the `run-ios`
+  skill); whether `xtool launch` ends a copy already running has not been seen.
 
 ## App Intents metadata
 
@@ -1179,26 +1178,15 @@ every route change (a pair of headphones at the same rate included), not from th
   Playing closes while Home is the page showing, and by pull to refresh, which reads whatever the
   moment says. A part that failed leaves the moment unset, so the next ask reads again.
 - **Home's *Your listening* is a glance at the last seven days** (`HomeListeningGlance`, `ListeningGlanceViews.swift`; its words and sums in `ResonateLogic`'s `ListeningGlance`, held by `HomeTests`), under a *See all* header, and the whole card opens `Destination.statistics` (a `NavigationLink` in a horizontal `ScrollView` with scrolling disabled, as *Jump back in*'s tiles are, so the list draws it no chevron). Brief durations (`ListenedTime.brief`, shared with Statistics) use compact `15h 10m`, `15h` (on whole hours or from 100 hours) and `10m` with no space before the unit. The card reads from one figure down: *Last 7 days*, the time listened in large title, its pace a day (over the days since the first play, seven at most) and how it moved against the seven days before (`ListeningTrend`: steady within 5 %, the percentage, *more than double* past 100 %, nothing with no week before), then a Swift Charts bar chart (`ListeningWeekChart`) of the seven days ending today, today's bar in the accent and bold in the weekday letters, the others the accent faded (more strongly drawn under Increase Contrast), an empty day a stub so its place still shows, and the average a dashed rule whose *avg* sits in the trailing axis, outside the bars; then up to four facts in an adaptive grid, each its figure over its caption with no symbol beside it: the run of days ending today or yesterday (from two), the weekday heard most (from seven days heard), the time and plays in all and the songs heard of the library's. With nothing heard these seven days the card leads with the all-time figure and says when a song was last heard, with no chart. With no counted play at all it says *No plays yet* and how a play counts, over the chart's seven stubs and no facts. It draws one column on a phone and at accessibility text sizes and the words beside the chart where the width is regular (`ListeningGlanceArrangement`), and the chart's own letters stop growing at the first accessibility size. To VoiceOver the card is one element speaking every figure as sentences (`ListeningGlance.spoken`), since the bars need no second reading there; the Statistics page steps through them. The glance is `HomeFeed.glance`, read with the feed (above) from an all-time `statistics` and `listening_detail` of its own, never through the Statistics page's `loadStatistics`, so a period picked there never reads as all time on Home and Home's read never resets it; until the first read lands the card is redacted and says it is reading. A day ending with the app open in the foreground is seen at the feed's next read, whose moment holds the day. The all-time first song and album are the Statistics page's, which leads with them.
-- **The Playlists shelf opens on a pair of cards**, *Favourites* and *Party* (`ShortcutCards`,
-  `ShortcutCard`; `FavouritesCard`, which reads its count in a view of its own so a heart never
-  rebuilds the shelf, and `PartyCard`), side by side and stacked at accessibility text sizes. A card
-  is the page's own card ground (`Color.cardGround`: the themed card over the backdrop, the grouped
-  background's cell colour without it; 20 pt continuous corners), its symbol in the accent at the
-  top in a slot of one scaled height whatever the glyph (`ShortcutSymbol`, 28 pt: the cards stretch to
-  their content, so a taller glyph drew its card taller than its pair) and the title and detail at
-  the foot, the detail in `.secondary`, at least 92 pt tall, scaled, and half as strong while
-  disabled: no gradient, no colour pair of its own and no watermark behind the words. Each card is
-  its own `NavigationLink` in `.buttonStyle(.shortcutCard)` (`ShortcutCardStyle`). The style, not the
-  card, draws the padding, ground, corners, minimum height, half width and the dimming, and stretches
-  the card to the tallest of its row (`maxHeight: .infinity` under a
-  `fixedSize(horizontal: false, vertical: true)` row), so a card whose words wrap and one whose words
-  do not are the same size (`test_shortcut_cards.py`). The pair sits in a horizontal `ScrollView` with
-  scrolling disabled, each card half its width (`containerRelativeFrame`). **In a `List`, that
-  `ScrollView` is also what keeps the chevron away**: a `List` gives a `NavigationLink` in a row its
-  disclosure chevron whatever the style, which drew an arrow between two cards of one row, so links
-  side by side in a row (Home's *Jump back in*, the glance card) stand in one. `ShelfTile` (a symbol
-  in the accent, a third of the side, on the neutral ground an uncovered cover wears) is the
-  Favourites page's cover, at the album header's 20 pt corner, and the Favourites tile's on Home.
+- **The Playlists shelf is one grid of covers led by *Favourites*** (`LibraryPlaylists`): its tile is
+  `ShelfTile` lit, the heart in `Color.wornInk` on the solid accent, so it reads as a cover beside the
+  playlists' mosaics, with its count in a view of its own (`FavouritesEntry`, so a heart never rebuilds
+  the shelf). With no playlist yet a *New playlist* tile stands beside it and opens the name alert, in
+  place of an empty-page message under two cards. *Party* is one row at the foot (`PartyRow`, on
+  `Color.cardGroundOnAPlainPage`). At accessibility text sizes each is a row (`PlaylistsEntry`). A search
+  shows the playlists it matches alone. `ShelfTile` (a symbol
+  a third of the side, in the accent on the neutral ground an uncovered cover wears, or lit) is, lit, the
+  Favourites page's cover too (`FavouritesArtwork`), at the album header's 20 pt corner, and the Favourites tile's on Home.
 - **The Library tab is four shelves under a tab row**, Android's Library: Songs, Albums, Artists and
   Playlists (`LibraryShelf`, `ResonateLogic`, held by `LibraryShelvesTests`; `LibraryView` in
   `LibraryViews.swift` is the shell and `Navigation.libraryShelf` the shelf chosen). **The row is
@@ -1253,13 +1241,15 @@ every route change (a pair of headphones at the same rate included), not from th
     letter sections and the section index. Accessibility text sizes draw the rows and no toggle.
   - **Artists** (`LibraryArtists`, `ArtistRows`): the artist count, the sort chip over
     `Library.artistOrder` (name, recently added, most played), and circle rows under their letter
-    headings with the system's section index.
-  - **Playlists** (`LibraryPlaylists`): the two cards (above), *Your playlists* with its sort chip
+    headings with the system's section index. **The lettered lists leave no room between
+    sections and draw no disclosure chevron** (`listSectionSpacing(0)`, on the artist's page too, and
+    `navigationLinkIndicatorVisibility`): a plain list's own space stood an empty band between the count
+    and the first letter, and the chevrons ran under the section index.
+  - **Playlists** (`LibraryPlaylists`): *Your playlists* with its sort chip
     from two playlists (`PlaylistOrderMenu`), and a grid of `PlaylistCard`s as wide as Albums' (the
     mosaic, the name, and *Shared*, *Followed* or *Saved search* before the count), rows
-    (`PlaylistShelfRow`) at accessibility text sizes; none reads *No playlists yet* over *New
-    playlist*. The shelf is a plain page, so its cards take `Color.cardGroundOnAPlainPage` (the
-    `plainPage` environment): the grouped cell colour is the plain page's own white. **Creating and importing a playlist live on this shelf alone**, in its toolbar: *Undo
+    (`PlaylistShelfRow`) at accessibility text sizes. The shelf is a plain page, so *Party*'s row takes
+    `Color.cardGroundOnAPlainPage`: the grouped cell colour is the plain page's own white. **Creating and importing a playlist live on this shelf alone**, in its toolbar: *Undo
     last playlist edit*, a *New playlist* menu (*Create playlist*, *Import playlist file*, *Paste a
     link*) and *Followed profiles*.
 
@@ -1582,8 +1572,9 @@ and says *Kept: an order this version does not offer* under it until one is chos
   (`Mosaic.swift`) draws one cover whole and two to four as a 2×2. **Where no cover is, the ground
   is neutral**, as an uncovered album's is (`ArtworkView`'s `.quaternary`): art with no picture at
   all is that ground with the mark (an SF Symbol, 20 % of the side) in `.tertiary` and, from 100 pt,
-  the name lettered (semibold, 10 %, at most three lines) in `.secondary`, and a tile a mosaic lacks
-  is `.quaternary` or `.quinary` by turns; continuous corners. No gradient and no accent pair is
+  the name lettered (semibold, 10 %, at most three lines) in `.secondary`; continuous
+  corners. **A mosaic of two or three covers repeats them corner to corner** (the last tile the first
+  cover, the third the second), never leaving a quarter of it empty, which read as a cover that failed to load. No gradient and no accent pair is
   drawn: the boundary still names a pair (`MixAccents`, `named_accents`), which the views do not
   read. A playlist is drawn the same way from its first four albums.
 - **Suggestions is the desktop's lists, in shelves of cards** (`SuggestionsView`, adaptive columns at
@@ -2057,7 +2048,9 @@ band while controls show, including in gaps between controls. A tap also checks 
 fade's end so a line still masked during the move cannot seek. The move asks 120 Hz for its length
 and rests the field (`FieldRest.tucking`), as a mode change does. Laying the pane out at a new
 height every frame threw its layout away and redirected the glide each frame, so neither an
-animated height nor a resize is used.
+animated height nor a resize is used. **What stands where there are no lines is centred above the
+controls** (`ClearOfTheControls`: the band taken off its foot, and the controls brought back, since no
+sheet is left to say its hands are off): centred in the whole pane, *No lyrics* sat low against the scrubber.
 
 **The pane carries a *Sing along* pill for the song playing** (`SingAlongControl`, `SingAlongControl.swift`,
 an overlay at the pane's top trailing corner in both the compact pane of Now Playing and the Lyrics

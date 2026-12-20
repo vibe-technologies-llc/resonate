@@ -48,13 +48,8 @@ struct MosaicArtwork<Tile: View>: View {
                     GridRow {
                         ForEach(0..<Self.tilesASide, id: \.self) { column in
                             let at = row * Self.tilesASide + column
-                            if at < count {
-                                tile(at, edge).frame(width: edge, height: edge)
-                            } else {
-                                Rectangle()
-                                    .fill(at.isMultiple(of: 2) ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.quinary))
-                                    .frame(width: edge, height: edge)
-                            }
+                            tile(at < count ? at : Self.tilesASide * Self.tilesASide - 1 - at, edge)
+                                .frame(width: edge, height: edge)
                         }
                     }
                 }

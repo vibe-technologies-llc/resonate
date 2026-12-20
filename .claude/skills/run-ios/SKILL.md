@@ -88,8 +88,12 @@ It needs the developer disk image mounted (the screenshot service lives on it) a
 (Settings › Privacy & Security). On iOS 17 and later the image is the personalised one:
 `ideviceimagemounter list` shows whether it is mounted, and `ideviceimagemounter mount DIR` mounts it
 from a directory holding `Image.dmg`, `BuildManifest.plist` and `Firmware/` (Xcode's
-`CoreDeviceDDIs` carries it). A mounted image lasts until the phone restarts. Not tried on a device
-yet: say what worked when it first is.
+`CoreDeviceDDIs` carries it). A mounted image lasts until the phone restarts. What has
+worked on a device is `pymobiledevice3` (`uvx pymobiledevice3 ...`): `mounter auto-mount` mounts the image,
+`developer dvt launch "<bundle> -lab SCENE"` ends a running copy and opens the scene, and
+`developer dvt screenshot FILE` captures it. The bundle's identifier carries the signer's prefix
+(`apps list`). `xtool install` may stay at *Installing 100%* without exiting: the app is in place some
+twenty seconds later, and a process stopped sooner leaves the old one.
 
 ## Putting music on it
 
