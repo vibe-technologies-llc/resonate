@@ -205,60 +205,47 @@ struct NowPlayingView: View {
     var body: some View {
         let track = library.playingTrack
         @Bindable var asks = asks
-        NavigationStack {
-            ShapedScreen { shape in
-                arranged(track, PlayerArrangement.of(shape))
-            }
-            .overlayPreferenceValue(CoverSlot.self) { slots in
-                GeometryReader { proxy in
-                    let place = CoverPlace(mode)
-                    if let slot = slots[place] {
-                        MovingCover(track: track, slot: proxy[slot], large: place == .large)
-                    }
-                }
-                .allowsHitTesting(false)
-            }
-            .padding(.horizontal, Self.gutter)
-            .background(NowPlayingField(track: track, rest: rest, asks: asks))
-            .background(PresentationProbe(rest: rest))
-            .environment(rest)
-            .task {
-                tuck.rest = rest
-                await open()
-            }
-            .safeAreaInset(edge: .top) { StatusBanner() }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    CloseNowPlaying()
-                }
-                if track != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        SharePlayingSong()
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    PlayerMoreMenu(songPages: track.map { !$0.isServed } ?? false, asks: asks)
-                }
-            }
-            .sheet(item: $asks.picked) { PlaylistPicker(tracks: $0.tracks).sheetSized() }
-            .alert("player.queue.save", isPresented: $asks.savingQueue) {
-                PlaylistNameField(confirm: said("common.save")) { library.features.createPlaylist($0, with: library.queue.filter { !$0.isServed }) }
-            }
-            .confirmationDialog("player.queue.clear.question", isPresented: $asks.clearingQueue, titleVisibility: .visible) {
-                Button("player.queue.clear", role: .destructive) { library.clearQueue() }
-            } message: {
-                Text("player.queue.clear.message")
-            }
-            .modifier(DeleteSongsConfirmation(insidePlayer: true))
-            .modifier(PlaylistPickerHost(insidePlayer: true))
-            .modifier(SharingSheet(insidePlayer: true))
-            .modifier(SleepTimerPresentation(insidePlayer: true))
-            .modifier(ZonesPresentation(insidePlayer: true))
-            .modifier(MarksPresentation())
-            .modifier(PairingOffer(insidePlayer: true))
-            .modifier(PartyOffer(insidePlayer: true))
-            .modifier(ListOfferAlert(insidePlayer: true))
+        ShapedScreen { shape in
+            arranged(track, PlayerArrangement.of(shape))
         }
+        .overlayPreferenceValue(CoverSlot.self) { slots in
+            GeometryReader { proxy in
+                let place = CoverPlace(mode)
+                if let slot = slots[place] {
+                    MovingCover(track: track, slot: proxy[slot], large: place == .large)
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .padding(.horizontal, Self.gutter)
+        .background(NowPlayingField(track: track, rest: rest, asks: asks))
+        .background(PresentationProbe(rest: rest))
+        .environment(rest)
+        .task {
+            tuck.rest = rest
+            await open()
+        }
+        .safeAreaBar(edge: .top, spacing: 0) {
+            PlayerBar(loaded: track != nil, songPages: track.map { !$0.isServed } ?? false, asks: asks)
+        }
+        .sheet(item: $asks.picked) { PlaylistPicker(tracks: $0.tracks).sheetSized() }
+        .alert("player.queue.save", isPresented: $asks.savingQueue) {
+            PlaylistNameField(confirm: said("common.save")) { library.features.createPlaylist($0, with: library.queue.filter { !$0.isServed }) }
+        }
+        .confirmationDialog("player.queue.clear.question", isPresented: $asks.clearingQueue, titleVisibility: .visible) {
+            Button("player.queue.clear", role: .destructive) { library.clearQueue() }
+        } message: {
+            Text("player.queue.clear.message")
+        }
+        .modifier(DeleteSongsConfirmation(insidePlayer: true))
+        .modifier(PlaylistPickerHost(insidePlayer: true))
+        .modifier(SharingSheet(insidePlayer: true))
+        .modifier(SleepTimerPresentation(insidePlayer: true))
+        .modifier(ZonesPresentation(insidePlayer: true))
+        .modifier(MarksPresentation())
+        .modifier(PairingOffer(insidePlayer: true))
+        .modifier(PartyOffer(insidePlayer: true))
+        .modifier(ListOfferAlert(insidePlayer: true))
     }
 
     @ViewBuilder
@@ -1822,6 +1809,58 @@ struct NowPlayingField: View {
     }
 }
 
+struct PlayerBar: View {
+    private static let margin: CGFloat = 16
+    private static let gapBelow: CGFloat = 10
+
+    let loaded: Bool
+    let songPages: Bool
+    let asks: PlayerAsks
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                CloseNowPlaying()
+                    .labelStyle(PlayerBarGlyph())
+                    .glassEffect(.regular.interactive(), in: .circle)
+                Spacer(minLength: Self.margin)
+                HStack(spacing: 0) {
+                    if loaded {
+                        SharePlayingSong()
+                            .labelStyle(PlayerBarGlyph(width: PlayerBarGlyph.paired))
+                    }
+                    PlayerMoreMenu(songPages: songPages, asks: asks, width: loaded ? PlayerBarGlyph.paired : PlayerBarGlyph.alone)
+                }
+                .glassEffect(.regular.interactive(), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, Self.margin)
+            .containerCornerOffset(.horizontal, sizeToFit: true)
+            .padding(.bottom, Self.gapBelow)
+            StatusBanner()
+        }
+    }
+}
+
+struct PlayerBarGlyph: LabelStyle {
+    static let alone: CGFloat = 44
+    static let paired: CGFloat = 50
+    private static let glyph: CGFloat = 21
+
+    var width = Self.alone
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.icon
+            .font(.system(size: Self.glyph, weight: .medium))
+            .frame(width: width, height: Self.alone)
+            .contentShape(.rect)
+            .accessibilityShowsLargeContentViewer {
+                Label { configuration.title } icon: { configuration.icon }.labelStyle(.titleAndIcon)
+            }
+    }
+}
+
 struct CloseNowPlaying: View {
     @Environment(Navigation.self) private var navigation
 
@@ -1835,9 +1874,10 @@ struct PlayerMoreMenu: View {
     @Environment(Navigation.self) private var navigation
     let songPages: Bool
     let asks: PlayerAsks
+    var width = PlayerBarGlyph.alone
 
     var body: some View {
-        Menu("player.more", systemImage: "ellipsis") {
+        Menu {
             if songPages {
                 Section {
                     Button("player.add-to-playlist", systemImage: "text.badge.plus") {
@@ -1873,6 +1913,9 @@ struct PlayerMoreMenu: View {
                     navigation.open(.output)
                 }
             }
+        } label: {
+            Label("player.more", systemImage: "ellipsis")
+                .labelStyle(PlayerBarGlyph(width: width))
         }
     }
 

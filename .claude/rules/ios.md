@@ -44,7 +44,8 @@ arguments or a choice between keys, the words are `said(key, arguments...)` (`Re
 plural applies; on the Linux host it reads `Resonate/en.lproj` from the source tree
 (`HostWording`, which chooses `one` or `other` itself, since corelibs Foundation's bundle reads no
 strings table and has no `String(localized:bundle:)`), so the host tests assert the same English
-with nothing to fill in. A word is said when shown, never kept in a `static let`; a figure whose
+with nothing to fill in. A word is said when shown, never kept in a `static let`
+(`Wording` keeps each key's looked-up format for the process, which a change of language ends); a figure whose
 precision matters is formatted before it is passed (`%@`), so no locale moves its decimal point.
 App Intents' titles, descriptions, parameters and phrases stay literal for `intents.py`
 (`words.py` passes over their declarations); their dialogs are said. `Library` tells the boundary
@@ -913,14 +914,20 @@ every route change (a pair of headphones at the same rate included), not from th
   the larger one partway through the zoom. **The rest is
   read where it is used**: `NowPlayingField` reads `FieldRest` (opening, reshaping, closing,
   tucking), and the volume and mode rows read only its opening flag. The field and controls can
-  wake without re-evaluating Now Playing's body and toolbar,
+  wake without re-evaluating Now Playing's body and bar,
   as two `@State` flags of `NowPlayingView` did, in the zoom's last frames and the spring's.
   **Every other Now Playing motion asks 120 Hz for its length too**: a song's handover with its slot's settle
   (`MovingCover.handedOverWithin`), the pause's spring on the cover (`restedWithin`), a grab of the scrubber or
   the volume row and a volume step heard from outside, none under Reduce Motion or with the scene away;
   SwiftUI's animations otherwise ran at the system's default rate beside the field's 120.
-  **The toolbar holds no closure and no song**: `CloseNowPlaying`, `SharePlayingSong` and
-  `PlayerMoreMenu(songPages:asks:)` (its sheet, alert and
+  **The bar at the top is the cover's own, never a navigation bar** (`PlayerBar` in a `safeAreaBar`:
+  *Close* on a glass circle, *Share* and *More* on one glass capsule, 44 pt, clear of an iPad window's
+  controls through `containerCornerOffset`, with the status banner beneath). The cover held a
+  `NavigationStack` only for three toolbar buttons, and each opening built the navigation controller and
+  bridged the items, the whole More menu with them, in the zoom's first frame: about 54 ms of the 114 ms
+  the main thread was held, measured on a device, and more at each mode change and close.
+  **The bar holds no closure and no song**: `CloseNowPlaying`, `SharePlayingSong` and
+  `PlayerMoreMenu(songPages:asks:width:)` (its sheet, alert and
   dialog asked through `PlayerAsks`, an observable `NowPlayingView` keeps) compare equal across bodies, so a mode
   change, a field waking or a song change rebuilds no bar button and no `UIMenu`; closures made in each body made SwiftUI
   build the More menu again in the first frame of every spring, and a menu handed the song was built again in the
