@@ -227,7 +227,7 @@ quinn = {
     default-features = false,
     features = ["runtime-tokio", "rustls-ring"]
 }
-tokio = { version = "1.54.2", default-features = false }
+tokio = { version = "1.55.0", default-features = false }
 rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
 ring = { version = "0.17.14", default-features = false }
 rustls-pki-types = { version = "1.16.0", default-features = false }
