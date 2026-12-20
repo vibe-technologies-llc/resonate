@@ -85,6 +85,8 @@ install -Dm644 "$generated/resonate.fish" %{buildroot}%{_datadir}/fish/vendor_co
 %{_datadir}/fish/vendor_completions.d/resonate.fish
 
 %changelog
+* Sun Dec 20 2026 Resonate - 0.24.0-1
+- Features; see the GitHub release for the list
 * Thu Dec 17 2026 Resonate - 0.23.0-1
 - Features; see the GitHub release for the list
 * Thu Dec 10 2026 Resonate - 0.22.0-1

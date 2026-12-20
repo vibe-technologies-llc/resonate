@@ -53,6 +53,8 @@ install -Dm755 packaging/server/hand-over-credentials.sh %{buildroot}%{_prefix}/
 %config(noreplace) %{_sysconfdir}/resonate-server/resonate-server.env
 
 %changelog
+* Sun Dec 20 2026 Resonate - 0.24.0-1
+- Features; see the GitHub release for the list
 * Thu Dec 17 2026 Resonate - 0.23.0-1
 - Features; see the GitHub release for the list
 * Thu Dec 10 2026 Resonate - 0.22.0-1

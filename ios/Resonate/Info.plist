@@ -15,7 +15,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.24.0</string>
 	<key>CFBundleVersion</key>
-	<string>28</string>
+	<string>29</string>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>
