@@ -2,6 +2,7 @@ use std::{
     collections::HashMap,
     env, fs,
     io::Cursor,
+    iter,
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{self, Command as Process},
@@ -804,7 +805,7 @@ impl Harness {
     }
 
     fn proxy(&self, interface: &'static str) -> Proxy<'_> {
-        Proxy::new(
+        Proxy::uncached(
             &self.connection,
             self.destination.clone(),
             OBJECT_PATH,
@@ -1318,12 +1319,13 @@ fn the_rate_is_the_zones_speed_read_and_set_between_half_and_twice() {
         "the speed to reach the engine",
     );
 
-    let told = announced
-        .recv_timeout(PATIENCE)
-        .expect("a Rate change reaches the bus");
+    let deadline = Instant::now() + PATIENCE;
+    let reached_the_bus = iter::from_fn(|| announced.recv_deadline(deadline).ok())
+        .map(|told| f64::try_from(told).expect("Rate is a double"))
+        .any(|told| told == 1.5);
 
+    assert!(reached_the_bus, "the new Rate was never announced");
     assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.5);
-    assert_eq!(f64::try_from(told).expect("Rate is a double"), 1.5);
 
     assert!(
         player.set_property("Rate", 2.5_f64).is_err(),

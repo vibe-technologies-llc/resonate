@@ -263,6 +263,33 @@ impl<'a> Proxy<'a> {
         .map(|inner| Self { inner })
     }
 
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn uncached<D, P, I>(
+        connection: &Connection,
+        destination: D,
+        path: P,
+        interface: I,
+    ) -> zbus::Result<Self>
+    where
+        D: TryInto<BusName<'a>>,
+        P: TryInto<ObjectPath<'a>>,
+        I: TryInto<InterfaceName<'a>>,
+        D::Error: Into<zbus::Error>,
+        P::Error: Into<zbus::Error>,
+        I::Error: Into<zbus::Error>,
+    {
+        block_on(
+            zbus::proxy::Builder::<zbus::Proxy<'a>>::new(&connection.0)
+                .destination(destination)
+                .path(path)
+                .interface(interface)
+                .cache_properties(zbus::proxy::CacheProperties::No)
+                .build(),
+        )
+        .map(|inner| Self { inner })
+    }
+
     pub(crate) fn call<'m, M, B, R>(&self, method_name: M, body: &B) -> zbus::Result<R>
     where
         M: TryInto<MemberName<'m>>,
