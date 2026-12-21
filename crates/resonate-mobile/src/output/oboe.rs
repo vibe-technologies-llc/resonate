@@ -37,6 +37,7 @@ use super::{
 
 const SHORTEST_DRAIN: Duration = Duration::from_millis(20);
 const MILLISECONDS_A_SECOND: f64 = 1000.0;
+const TRANSITION_WAITED_AT_MOST_NANOS: i64 = 1_000_000_000;
 
 pub(crate) struct AndroidAudio {
     routing: Arc<Routing>,
@@ -317,6 +318,20 @@ where
     routing.closed(told);
 }
 
+fn out_of_its_transition(stream: &mut impl AudioOutputStream) {
+    let now = stream.get_state();
+
+    if matches!(
+        now,
+        oboe::StreamState::Starting
+            | oboe::StreamState::Pausing
+            | oboe::StreamState::Stopping
+            | oboe::StreamState::Flushing
+    ) {
+        let _ = stream.wait_for_state_change(now, TRANSITION_WAITED_AT_MOST_NANOS);
+    }
+}
+
 fn serve(
     stream: &mut impl AudioOutputStream,
     rate: SampleRate,
@@ -416,6 +431,8 @@ fn serve(
             }
 
             Some(Ok(Order::Command(StreamCommand::SetActive(active)))) => {
+                out_of_its_transition(stream);
+
                 let result = if active {
                     stream.request_start()
                 } else {

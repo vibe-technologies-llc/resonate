@@ -16642,3 +16642,71 @@ fn a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes() -> Result<()
     assert_eq!(looped(&player), None, "the loop outlived its song");
     Ok(())
 }
+
+#[test]
+fn sing_along_toggled_again_and_again_keeps_the_song_it_was_toggled_on() -> Result<()> {
+    for reshaping in [Reshaping::Refused, Reshaping::Settled] {
+        let tree = Tree::new();
+        let song = pcm(16, FRAMES * 200);
+        let after = pcm(16, FRAMES * 200);
+
+        let song_path = tree.write("song.wav", &song.file);
+        let after_path = tree.write("after.wav", &after.file);
+
+        let (player, graph) = reshaping_player(
+            vec![sink(&[SampleRate::HZ_48000], &[SampleFormat::F32])],
+            reshaping,
+        )?;
+        let block = BLOCK_FRAMES * frame_bytes(SampleFormat::F32);
+
+        player.send(Command::Load {
+            items: vec![track(&song_path, 1), track(&after_path, 2)],
+            start_at: 0,
+            autoplay: true,
+        })?;
+        play_until(
+            &player,
+            &graph,
+            block,
+            |player, _| playing(player),
+            "the stream to open",
+        );
+
+        for turn in 0..12 {
+            player.send(Command::SetSingAlong(turn % 2 == 0))?;
+            play_until(
+                &player,
+                &graph,
+                block,
+                |_, _| true,
+                "a pull between the toggles",
+            );
+        }
+
+        answered(&player, Command::SetSingAlong(false))?;
+        play_until(
+            &player,
+            &graph,
+            block,
+            |player, _| playing(player) && !player.state().sing_along.heard,
+            "the song to play on unsung",
+        );
+
+        let failures: Vec<_> = player
+            .events()
+            .try_iter()
+            .filter_map(|event| match event {
+                Event::Failed { error, .. } => Some(error),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(
+            playing_row(&player),
+            Some(MediaLocation::local(&song_path)),
+            "{failures:?}"
+        );
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+    Ok(())
+}

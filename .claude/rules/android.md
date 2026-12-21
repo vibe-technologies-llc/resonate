@@ -346,7 +346,12 @@ no longer, announced, not probed again) and opens mixed; mixed opens shared and 
 (`clearPreferredMixerAttributes`), as the stream that held it closes (`Routing::closed`, only for the
 stream still current, so a late close of an earlier stream leaves the next one's preference), as
 the backend shuts down, and as an open that was granted one fails (`Routing::give_back`, only while
-that open's `Claim` still holds it, so a preference another open took since is kept). The callback is typed by the spec (`f32`, `i16`, `i32`, mono or
+that open's `Claim` still holds it, so a preference another open took since is kept). **A start or pause waits out the stream's transition** (`out_of_its_transition`): a reshape
+pauses the kept stream and starts it again at once, and AAudio refuses a start while the stream
+is still pausing (or starting, stopping, flushing), which read as a failed stream; a second such
+failure within `GRAPH_BACK_WITHIN` failed the row, so toggling *Sing along* quickly skipped songs.
+The output thread waits up to `TRANSITION_WAITED_AT_MOST_NANOS` (1 s) for the stream to leave
+that state before asking. The callback is typed by the spec (`f32`, `i16`, `i32`, mono or
 stereo); 24-bit packed has no Oboe-rs type, so it is never offered. `output_stream()` says what is
 open (`OutputStream`), which the page shows as *Current stream* (`outputStreamWords`,
 `outputPathWords`) under *This output takes* (the route's `AudioDeviceInfo` rates, depths and channel
