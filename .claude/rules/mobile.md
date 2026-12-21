@@ -23,11 +23,18 @@ listener's own file.
 approved for the native boundary (the others are `resonate-win32`, the Windows calls no safe crate
 wraps, `windows.md`, `resonate-apple`, the Core Audio and AudioToolbox calls, and `resonate-linux`,
 the file lease and glibc's heap threshold, `dependencies.md`).
-UniFFI generates the FFI scaffolding; the handwritten unsafe operation is one. **An owned
+UniFFI generates the FFI scaffolding; the handwritten unsafe operations are two. **An owned
 descriptor**: the front end hands Rust a descriptor it opened (Android detaches
 `ParcelFileDescriptor`, iOS calls `open(2)`), transferred once and closed by Rust's `File`; a
 negative descriptor is refused by `documents::owned` itself, which returns `io::Result<File>` (`NotFound` for `document_not_found()`, `PermissionDenied` for any other negative), so no caller can forget the check (a document read through `Documents`, one replaced through `DocumentRewriting` and the deleting identity alike; `a_descriptor_below_zero_is_refused_by_the_transfer_itself`). The same transfer (`downloads::fresh_destination`) owns a newly
-created download or received-song destination or a lyric sheet made beside a song (`make_beside`), never an existing music document. **The iOS audio
+created download or received-song destination or a lyric sheet made beside a song (`make_beside`), never an existing music document. **The
+`qsort_r` bionic lacks** (`bionic.rs`, Android alone): the pure-Rust zstd (`libzstd-rs-sys`) calls
+glibc's `qsort_r` on every Unix for its dictionary builder, and bionic exports it only from API 36,
+so the library would not link at the app's API 34. The crate defines it with glibc's argument
+order, its order worked out by safe code over indices (`ordered`, so the comparator always reads the
+records where they lie and a tie broken by address stays consistent) and the records laid in that
+order afterwards (`laid_in`); where the system has its own, the loader binds that one
+(`records_are_laid_in_the_order_their_comparison_gives_and_ties_keep_their_places`). **The iOS audio
 unit is no longer here**: the AudioToolbox calls that create, configure and dispose a RemoteIO unit,
 their sequencing, the render callback and its reading of the system's buffer list are
 `resonate-apple`'s (`Unit`, shared with the macOS backend), reached through its safe API, so

@@ -3,6 +3,8 @@ mod ageing;
 mod album_songs;
 mod arranged;
 mod artist_discography;
+#[cfg(any(target_os = "android", test))]
+mod bionic;
 mod bookmarks;
 mod catalog;
 mod catalog_extras;
