@@ -3,10 +3,9 @@ set -euo pipefail
 
 version=${1:-}
 output=${2:-assets}
-architecture=${3:-aarch64}
-stage=${4:-whole}
+stage=${3:-whole}
 
-usage='usage: build.sh [VERSION] [OUTPUT] [aarch64|x86_64] [whole|bundle|image]'
+usage='usage: build.sh [VERSION] [OUTPUT] [whole|bundle|image]'
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 cd "$root"
@@ -18,22 +17,7 @@ test -n "$version"
 numeric=$(printf '%s' "$version" | sed -n 's/^\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*$/\1/p')
 test -n "$numeric"
 
-case "$architecture" in
-    aarch64)
-        triple=aarch64-apple-darwin
-        named=aarch64
-        flags=""
-        ;;
-    x86_64)
-        triple=x86_64-apple-darwin
-        named=x86_64_v3
-        flags="-C target-cpu=x86-64-v3"
-        ;;
-    *)
-        echo "$usage" >&2
-        exit 2
-        ;;
-esac
+triple=aarch64-apple-darwin
 case "$stage" in
     whole | bundle | image) ;;
     *)
@@ -54,7 +38,7 @@ staging="$work/Resonate"
 application="$staging/Resonate.app"
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
-unsigned="$output/resonate-$version-$named-macos-unsigned.tar"
+unsigned="$output/resonate-$version-aarch64-macos-unsigned.tar"
 
 fetched() {
     local address=$1 sha256=$2 archive=$3
@@ -68,7 +52,7 @@ packed() {
     ln -s /Applications "$staging/Applications"
     cp "$here/README.txt" LICENSE COPYRIGHT "$staging/"
 
-    local image="$output/resonate-$version-$named-macos.dmg"
+    local image="$output/resonate-$version-aarch64-macos.dmg"
     local tried=0
     until hdiutil create -volname Resonate -srcfolder "$staging" -format UDZO -ov "$image" >/dev/null; do
         tried=$((tried + 1))
@@ -87,7 +71,7 @@ if [ "$stage" = image ]; then
     exit 0
 fi
 
-export RUSTFLAGS="$flags"
+export RUSTFLAGS=""
 export MACOSX_DEPLOYMENT_TARGET=13.0
 
 rustup target add "$triple"

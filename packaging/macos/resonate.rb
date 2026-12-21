@@ -1,15 +1,13 @@
 cask "resonate" do
-  arch arm: "aarch64", intel: "x86_64_v3"
-
   version "@VERSION@"
-  sha256 arm:   "@ARM64_IMAGE_SHA256@",
-         intel: "@X64_IMAGE_SHA256@"
+  sha256 "@IMAGE_SHA256@"
 
-  url "@DOWNLOAD_URL@/resonate-#{version}-#{arch}-macos.dmg"
+  url "@DOWNLOAD_URL@/resonate-#{version}-aarch64-macos.dmg"
   name "Resonate"
   desc "Music player for audio enthusiasts"
   homepage "@REPOSITORY_URL@"
 
+  depends_on arch: :arm64
   depends_on macos: ">= :ventura"
 
   app "Resonate.app"

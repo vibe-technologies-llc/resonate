@@ -273,14 +273,10 @@ jobs:
           if-no-files-found: error
 
   macos-bundle:
-    name: macOS application (${{ matrix.architecture }})
+    name: macOS application
     needs: release
     runs-on: macos-latest
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        architecture: [aarch64, x86_64]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -291,25 +287,20 @@ jobs:
       - name: Build the unsigned application
         env:
           VERSION: ${{ needs.release.outputs.version }}
-          ARCHITECTURE: ${{ matrix.architecture }}
-        run: packaging/macos/build.sh "$VERSION" unsigned "$ARCHITECTURE" bundle
+        run: packaging/macos/build.sh "$VERSION" unsigned bundle
       - uses: actions/upload-artifact@v7
         with:
-          name: unsigned-macos-${{ matrix.architecture }}
+          name: unsigned-macos
           path: unsigned/*-unsigned.tar
           if-no-files-found: error
 
   macos-dmg:
-    name: macOS disk image (${{ matrix.architecture }})
+    name: macOS disk image
     needs: [release, macos-bundle]
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     environment: ${{ needs.release.outputs.tag != '' && 'release-signing' || '' }}
     runs-on: macos-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        architecture: [aarch64, x86_64]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -317,7 +308,7 @@ jobs:
           ref: ${{ needs.release.outputs.ref }}
       - uses: actions/download-artifact@v8
         with:
-          name: unsigned-macos-${{ matrix.architecture }}
+          name: unsigned-macos
           path: assets
       - name: Sign the application, then make, sign and notarise its disk image
         env:
@@ -327,11 +318,10 @@ jobs:
           RESONATE_MACOS_NOTARY_KEY_BASE64: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
           RESONATE_MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           RESONATE_MACOS_NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
-          ARCHITECTURE: ${{ matrix.architecture }}
-        run: packaging/macos/build.sh "$VERSION" assets "$ARCHITECTURE" image
+        run: packaging/macos/build.sh "$VERSION" assets image
       - uses: actions/upload-artifact@v7
         with:
-          name: resonate-macos-${{ matrix.architecture }}
+          name: resonate-macos
           path: assets/*.dmg
           if-no-files-found: error
 

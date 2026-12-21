@@ -21,8 +21,11 @@ paths:
 
 # macOS
 
-The whole workspace but the phones' boundary and PipeWire builds for `aarch64-apple-darwin`, and
-nothing in it is ARM-only (`x86_64-apple-darwin` type-checks the same). **One Mac has run it**, a
+The whole workspace but the phones' boundary and PipeWire builds for `aarch64-apple-darwin`.
+**An Intel Mac is not supported**: nothing builds, checks or ships `x86_64-apple-darwin`, and
+`resonate-vault` takes zstd's Rust backend on every target, whose build script assembles its x86-64
+Huffman loop by the host's architecture while the Rust calls it by the target's, so an Intel binary
+built on an Apple Silicon host would not link (`dependencies.md`). **One Mac has run it**, a
 MacBook Pro M4 under macOS 26 from the disk image (the window, drag and drop, playback, the
 transport and the volume); `docs/FEATURES.md` holds what that run did not reach. The hosted runner
 builds it and runs its tests, with no display and no output device. It is checked two ways:
@@ -228,11 +231,10 @@ does nothing; Windows wears it on its windows, `ui.md`).
 
 ## Release
 
-`packaging/macos/build.sh` builds `Resonate.app` for `aarch64-apple-darwin` or
-`x86_64-apple-darwin` at `MACOSX_DEPLOYMENT_TARGET=13.0` and wraps it as
-`resonate-<version>-aarch64-macos.dmg` or `resonate-<version>-x86_64_v3-macos.dmg`
-(`packaging.md`, `release.md`); `release.yml`'s `macos-dmg` job runs it on `macos-latest` for each,
-and `publish` fills the Homebrew cask over both. The
+`packaging/macos/build.sh` builds `Resonate.app` for `aarch64-apple-darwin` at
+`MACOSX_DEPLOYMENT_TARGET=13.0` and wraps it as `resonate-<version>-aarch64-macos.dmg`
+(`packaging.md`, `release.md`); `release.yml`'s `macos-dmg` job runs it on `macos-latest`, and
+`publish` fills the Homebrew cask over it. The
 bundle is signed ad hoc always, since an Apple Silicon binary must carry a signature to run, and
 with a Developer ID and the notary only where the `release-signing` environment holds the secrets,
 on a runner that built nothing (`macos-bundle` builds the application, `macos-dmg` signs and images

@@ -286,8 +286,8 @@ hosted runners read, since they differ by twofold between themselves), the layer
   `packaging/deb/build.sh`), `arch-package` (`archlinux:latest`, `makepkg` as a build user from a
   `git archive` of the tag, the `packaging/release/` recipes, each set to the released version first so
   a recipe left behind still builds the tag), `windows-programs` then `windows-zip` (`windows-latest`, a matrix of
-  `x86_64` and `aarch64`, each `packaging/windows/build.ps1 -Architecture`: the programs built, then on a runner of its own signed and packed into the zip and the Inno Setup installer, signed where the certificate secrets exist), `macos-bundle` then `macos-dmg` (`macos-latest`, `packaging/macos/build.sh` once for `aarch64` and once for `x86_64`: the application built, then on a runner of its own put in a disk image each, signed ad hoc, or with a Developer ID and notarised where the secrets exist) and `android-release` then `android-apk`; the jobs that sign hold every secret and build nothing (`release.md`'s *Signing apart from the build*); `publish` collects
-  every artifact, fills the winget and Scoop manifests from the Windows files (`fill-manifests.sh`) and the Homebrew cask from the two disk images (`fill-cask.sh`), writes `SHA256SUMS`, uploads all to the release and publishes it, since a published
+  `x86_64` and `aarch64`, each `packaging/windows/build.ps1 -Architecture`: the programs built, then on a runner of its own signed and packed into the zip and the Inno Setup installer, signed where the certificate secrets exist), `macos-bundle` then `macos-dmg` (`macos-latest`, `packaging/macos/build.sh` for Apple Silicon alone: the application built, then on a runner of its own put in a disk image, signed ad hoc, or with a Developer ID and notarised where the secrets exist) and `android-release` then `android-apk`; the jobs that sign hold every secret and build nothing (`release.md`'s *Signing apart from the build*); `publish` collects
+  every artifact, fills the winget and Scoop manifests from the Windows files (`fill-manifests.sh`) and the Homebrew cask from the disk image (`fill-cask.sh`), writes `SHA256SUMS`, uploads all to the release and publishes it, since a published
   release is immutable; a job that failed leaves the others' assets, `publish` running whenever `release` succeeded. Everything but the APK, the Windows ARM64 archive and the Apple Silicon disk image is x86-64-v3
   (`packaging.md`). Secrets, held by the `release-signing` environment (`release.md` says what to set): `ANDROID_KEYSTORE_BASE64` (the release
   keystore, base64), `RESONATE_SIGNING_STORE_PASSWORD`, `RESONATE_SIGNING_KEY_ALIAS`,
@@ -295,10 +295,10 @@ hosted runners read, since they differ by twofold between themselves), the layer
   in the one step that runs `apksigner sign` (the passwords passed as `env:` references, never on the command line), runs
   `apksigner verify` and `zipalign -c -P 16`, and removes the keystore whatever happens. The three third-party actions beside the keystore (`setup-android`, `rust-cache`, `setup-gradle`) are pinned by full commit SHA of the release tag they were taken from, never a movable tag; a bump resolves the new tag with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (dereferencing an annotated tag to its commit).
 
-- **`macos-dmg.yml` builds the macOS disk images alone, on a manual run** (input `architecture`:
-  `both`, `aarch64` or `x86_64`), so a Mac can try the branch before any release: the
+- **`macos-dmg.yml` builds the macOS disk image alone, on a manual run**, so a Mac can try the
+  branch before any release: the
   `macos-bundle` and `macos-dmg` jobs of `release.yml` over the checked-out branch, the version the manifest names,
-  each image uploaded as the artifact `resonate-macos-<architecture>` and nothing published. On a
+  the image uploaded as the artifact `resonate-macos` and nothing published. On a
   branch the application is signed ad hoc and no environment is named; on a `v*` tag the signing
   job takes `release-signing`.
   `gh workflow run macos-dmg.yml --ref <branch>` starts it.
@@ -459,13 +459,22 @@ changes what is read or written. Which run holds which resolve:
 
 ## Profiles and target
 
+- **The binary is the one default member** (`default-members = ["crates/resonate"]`), so a bare
+  `cargo build`, `run`, `check` or `clippy` compiles the player and nothing else: every member had
+  been a default, so a bare build compiled `resonate-signin`'s window (gtk-rs, WebKitGTK),
+  `resonate-bindgen` (uniffi's generator), `resonate-mobile`, the server and xtask too, and a bare
+  `cargo run` failed, six binaries being there to choose from. Measured cold on 24 threads: 3 min
+  56 s and 4 636 CPU seconds for every member, 3 min 18 s and 4 005 for the player. Every line
+  `cargo xtask`, CI, the recipes and the phones' scripts run names `--workspace` or its packages, so
+  none moved.
+
 - **A debug build optimises what plays and nothing else**, since an unoptimised resampler cannot
   keep up with the music while an unoptimised window, catalog or network crate only compiles
   faster: `[profile.dev]` is `opt-level = 0`; every dependency (`package."*"`) and the crates on
   the realtime path (`resonate-core`, `-audio`, `-engine`, `-pipewire`, `-wasapi`, `-coreaudio`,
   `-apple`, `-listen`, `-upnp`'s live stream and `-mobile`'s Oboe callback, `realtime.md`) are at
   1, the DSP, codec, analysis and vault crates and their heavy dependencies (`rustfft`, `realfft`,
-  `flacenc`, `zstd-sys`...) at 3; debug assertions stay on. A crate joining the realtime path takes
+  `flacenc`, `libzstd-rs-sys`...) at 3; debug assertions stay on. A crate joining the realtime path takes
   a `[profile.dev.package]` table at 1. At 1, `resonate-library` alone took 51 s to build where 0
   takes 13 s; the window's own spectrum transform (`spectrum.rs`) is the cost a debug build pays.
 - **Debuginfo is `line-tables-only` for the workspace and none for dependencies, split out of the

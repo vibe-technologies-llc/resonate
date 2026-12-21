@@ -13,9 +13,13 @@ const BUILDING: [&str; 6] = [
     "gradlew",
     "rust-cache",
     "-Stage Programs",
-    "\" bundle",
+    " unsigned bundle",
 ];
-const SIGNING: [&str; 3] = ["windows/sign.ps1 -Files", "\" image", "apksigner\" sign"];
+const SIGNING: [&str; 3] = [
+    "windows/sign.ps1 -Files",
+    " assets image",
+    "apksigner\" sign",
+];
 const KEYSTORE_DECODED: &str = "base64 -d";
 const JOB_INDENT: &str = "  ";
 const JOB_FIELD_INDENT: &str = "    ";

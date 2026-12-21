@@ -82,11 +82,10 @@ paths:
   is a manual step the maintainer takes after the release is published**: a pull request of the
   winget folder to winget-pkgs (`wingetcreate` or `winget validate` first), and the JSON
   added to a Scoop bucket. A candidate (`-rcN`) is not submitted.
-- **The macOS files are `resonate-<version>-aarch64-macos.dmg` and
-  `resonate-<version>-x86_64_v3-macos.dmg`**: `Resonate.app` for Apple Silicon
-  (`aarch64-apple-darwin`) or an Intel Mac (`x86_64-apple-darwin` at x86-64-v3), macOS 13 or
+- **The macOS file is `resonate-<version>-aarch64-macos.dmg`**: `Resonate.app` for Apple Silicon
+  (`aarch64-apple-darwin`) alone, no Intel Mac (`macos.md`), macOS 13 or
   later, beside a link to `/Applications`, the licence and a README, from `packaging/macos/build.sh`
-  on `macos-latest`, one matrix leg each (`packaging.md`). The
+  on `macos-latest` (`packaging.md`). The
   application is signed with a Developer ID (`sign.sh`, hardened runtime) only where the
   `release-signing` environment holds `MACOS_CERTIFICATE_BASE64` (a Developer ID Application `.p12`, base64) and
   `MACOS_CERTIFICATE_PASSWORD`, and the image notarised and stapled only where it also holds
@@ -95,8 +94,8 @@ paths:
   hoc and Gatekeeper refuses a first run until the listener allows it under Privacy & Security,
   which the README walks through.
 - **`resonate-<version>-cask.rb` is filled from `packaging/macos/resonate.rb`** by `fill-cask.sh`
-  in the `publish` job, only where both images were built: the version, the repository URL of the
-  running workflow and each image's SHA-256. **Adding it to a Homebrew tap is a manual step** the
+  in the `publish` job, only where the image was built: the version, the repository URL of the
+  running workflow and the image's SHA-256. **Adding it to a Homebrew tap is a manual step** the
   maintainer takes after the release is published, as winget and Scoop are; a candidate is not
   added.
 - **The APK is a signed release build**: `assembleRelease` with no signing configuration (the
@@ -125,11 +124,11 @@ paths:
   of the same job is as exposed as one in the build's own. Each signed platform is two jobs:
   one builds with no secret and uploads the unsigned output as an `unsigned-*` artifact
   (`windows-programs`: `build.ps1 -Stage Programs`, the two programs; `macos-bundle`:
-  `build.sh VERSION OUTPUT ARCH bundle`, `Resonate.app` in a tar, which keeps its modes;
+  `build.sh VERSION OUTPUT bundle`, `Resonate.app` in a tar, which keeps its modes;
   `android-release`: `assembleRelease`), and a fresh runner downloads it and signs it with nothing
   of the build on it (`windows-zip`: `sign.ps1` over the programs, `build.ps1 -Stage Package`
   for the zip and the installer with no secret, `sign.ps1` over the installer; `macos-dmg`:
-  `build.sh VERSION OUTPUT ARCH image`, which signs the application, makes the image and signs
+  `build.sh VERSION OUTPUT image`, which signs the application, makes the image and signs
   and notarises it; `android-apk`: `zipalign`, then `apksigner sign` with the keystore decoded in
   that step alone). `publish` collects `resonate-*` alone, so an `unsigned-*` artifact is never
   released. `build.ps1` and `build.sh` with no stage still do the whole, signing included, for a

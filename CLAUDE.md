@@ -50,7 +50,7 @@ playback is the guiding constraint.
   hardware allows.
 - A **GPUI** front end, native on Wayland.
 - A **Windows** build of the same window and engine, playing through WASAPI (`windows.md`).
-- A **macOS** build of the same window and engine for Apple Silicon and Intel, playing through Core Audio,
+- A **macOS** build of the same window and engine for Apple Silicon (no Intel Mac), playing through Core Audio,
   cross-checked and built in CI and run on one Mac (`macos.md`).
 - An **Android 14+ Jetpack Compose** front end (Material 3), with the same Rust playback engine,
   opened and run from the `android/` project in Android Studio.
@@ -285,8 +285,11 @@ Invariants the layering protects (the rules files have the rest):
   process of its own, run across every binary at once; `cargo-nextest` is a requirement like the
   toolchain (Arch's `cargo-nextest`, or `cargo install cargo-nextest --locked`).
 - `cargo nextest run --workspace --exclude resonate-ui --no-default-features`: the workspace
-  without GPUI, the usual inner loop (the only way to keep gpui out); `resonate-ui` is a default
-  member so a bare `cargo run` opens the window. `cargo build` the same way builds without testing.
+  without GPUI, the usual inner loop (the only way to keep gpui out). The binary is the workspace's
+  one default member (`default-members`), with `ui` among its default features, so a bare
+  `cargo run` opens the window and a bare `cargo build`, `check` or `clippy` builds the player
+  alone, never the sign-in window's WebKitGTK, the phones' boundary, the binding tool or the server;
+  `--workspace` or `-p` names the rest (`build.md`). `cargo build` the same way builds without testing.
 - `cargo nextest run --workspace`: everything. `cargo nextest run -p <crate> <name> --no-capture`:
   one test; a crate's integration tests are one binary, `suite`, a module a file (`bus::`,
   `keeps::`), so `-p resonate-mpris bus::` runs one file of them.

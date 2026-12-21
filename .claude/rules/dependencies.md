@@ -349,6 +349,18 @@ here, add it there.
 - **`rusqlite`**: `bundled` (a C build of SQLite, kept under *C-backed crates kept*), `cache`, `hooks`, `functions`. `hooks` feeds `db::watch_the_names`
   (derived from SQLite's `update_hook`, so no later write path leaves a stale spelling suggestion);
   `functions` lets `schema::configure` register the `words_of` fold.
+- **`zstd`** (`rust-backend`, the listener's decision): `resonate-vault`'s, and
+  `resonate-musicbrainz`'s with `zdict_builder`. The backend is `libzstd-rs-sys`, a Rust port of the
+  reference library (a `0.0.1` pre-release `zstd-sys` pins exactly) that `zstd-sys` links in place of
+  its C build, so the binary and the phones compile no C for it; it keeps what `ruzstd` lacks, level
+  19 and dictionaries. The WAVE form packs at `ARCHIVED_AT` (19) in pledged frames, and
+  `the_encoders_an_object_is_stamped_for_are_the_ones_this_build_runs` pins the encoder's output:
+  the port wrote the very bytes the C library did, so `Encoding::OF_THIS_BUILD` stayed. The
+  MusicBrainz copy packs its blocks with a dictionary trained per kind of document
+  (`musicbrainz.md`). The port still assembles one x86-64 Huffman loop with `cc`, gated in its
+  build script by the *host's* architecture while the Rust calls it by the *target's*: a cross
+  build from x86-64 to ARM assembles an empty file and works (Android, iOS), but an x86-64 build on
+  an ARM host would not link, which no build here makes now that no Intel Mac is built (`macos.md`).
 - **`lofty`**: tag *writer*, `resonate-codec`'s alone; `id3v2_compression_support` required (0.25.4
   did not compile without it, and it stays on). Reading stays symphonia's: two disagreeing readers are worse.
 - **`opus-rs`**: `resonate-codec`'s; `std`, `heap`. Pure Rust: `forbid` rules out bindings and a C
@@ -436,14 +448,6 @@ here, add it there.
   SQLite is built from source into every binary and the phones' library, so one version, with FTS5,
   triggers and the update hook the schema relies on, runs on every host and no system library is
   asked for; no pure-Rust engine carries those.
-- **`zstd`** (via `zstd-sys`): `resonate-vault`'s, and `resonate-musicbrainz`'s with
-  `zdict_builder`. The WAVE form packs at `ARCHIVED_AT` (19) in
-  pledged frames, and `the_encoders_an_object_is_stamped_for_are_the_ones_this_build_runs` pins the
-  encoder's output; the pure-Rust `ruzstd` encodes to roughly level 11 at best, so a switch would
-  weigh every vaulted WAVE again at a worse ratio. The decoder side (`Unpacking`) is the same crate. The MusicBrainz copy packs its blocks with a
-  dictionary trained per kind of document (`musicbrainz.md`), which `ruzstd` cannot write at all (it
-  writes its fastest level alone, with no dictionary), and both the binary and the phones link the
-  vault's copy already, so no second C library joins.
 - **`ring`** (C and assembly): the provider rustls runs on for `ureq` (`resonate-fetch`), `quinn`
   and a Cast receiver's TLS (`resonate-cast`, so also in the binary without `online` or `sync`),
   linked whether or not `resonate-sync` names it; `resonate-sync` uses the same crate directly for

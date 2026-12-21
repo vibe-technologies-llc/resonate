@@ -14,8 +14,7 @@ output="$(mkdir -p "$4" && cd "$4" && pwd)"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 download="$repository/releases/download/v$version"
 
-arm64_image="resonate-$version-aarch64-macos.dmg"
-x64_image="resonate-$version-x86_64_v3-macos.dmg"
+image="resonate-$version-aarch64-macos.dmg"
 
 sha256_of() {
     sha256sum -- "$assets/$1" | cut -d ' ' -f 1
@@ -26,8 +25,7 @@ sed \
     -e "s|@VERSION@|$version|g" \
     -e "s|@REPOSITORY_URL@|$repository|g" \
     -e "s|@DOWNLOAD_URL@|$download|g" \
-    -e "s|@ARM64_IMAGE_SHA256@|$(sha256_of "$arm64_image")|g" \
-    -e "s|@X64_IMAGE_SHA256@|$(sha256_of "$x64_image")|g" \
+    -e "s|@IMAGE_SHA256@|$(sha256_of "$image")|g" \
     "$here/resonate.rb" > "$cask"
 
 if grep -Eq '@[A-Z0-9_]+@' "$cask"; then
