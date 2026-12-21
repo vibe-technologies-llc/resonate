@@ -40,7 +40,7 @@ fun SingAlongRefusal.words(): Int =
 
 @Composable
 fun SingAlongSwitch(now: SingingAlong, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("sing-along")) {
+    Column(modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp).testTag("sing-along")) {
         Row(
             Modifier.fillMaxWidth()
                 .heightIn(min = 48.dp)

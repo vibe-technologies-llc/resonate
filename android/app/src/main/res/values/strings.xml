@@ -481,7 +481,6 @@
     <string name="player_queue">Queue</string>
     <string name="player_zones_shown">Zones, %1$s shown</string>
     <string name="player_sleep_timer">Sleep timer</string>
-    <string name="player_speed_described">Playback speed, %1$s</string>
     <string name="speed_title">Playback speed</string>
     <string name="speed_reading">%1$s×</string>
     <string name="speed_pitch_follows">Pitch follows the speed</string>
@@ -489,16 +488,11 @@
     <string name="speed_held_party">A listening party plays at normal speed. Yours comes back when you leave.</string>
     <string name="speed_held_listening_test">A listening test plays at normal speed. Yours comes back when it ends.</string>
     <string name="speed_held_stream">This output plays the song at its own speed.</string>
-    <string name="player_marks">Bookmarks</string>
-    <string name="player_marks_described">Loop and bookmarks</string>
-    <string name="player_marks_looped">Loop and bookmarks, looping %1$s</string>
     <string name="marks_title">Loop and bookmarks</string>
     <string name="loop_title">A-B loop</string>
     <string name="loop_none">Loop a passage: set where it starts and where it ends as the song plays.</string>
     <string name="loop_from_here">Loop from here</string>
     <string name="loop_to_here">Loop to here</string>
-    <string name="loop_span">%1$s–%2$s</string>
-    <string name="loop_span_open">%1$s–</string>
     <string name="loop_reading_closed">Looping from %1$s to %2$s</string>
     <string name="loop_reading_open">Looping from %1$s, its end not set</string>
     <string name="loop_start">Start</string>
@@ -2737,6 +2731,7 @@
     <string name="signal_mode_dithered">Dithered</string>
     <string name="signal_mode_converted">Converted</string>
     <string name="signal_mode_mixed">Mixed by Android</string>
+    <string name="signal_mode_mixed_short">Mixed</string>
     <string name="signal_mode_bit_perfect_detail">Every sample reaches the output exactly as it was decoded</string>
     <string name="signal_mode_repacked_detail">Every sample is kept whole, carried in a wider format</string>
     <string name="signal_mode_dithered_detail">Shortened to the depth of the output, with dither covering the cut</string>

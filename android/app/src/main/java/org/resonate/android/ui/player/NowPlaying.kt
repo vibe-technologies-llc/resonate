@@ -57,8 +57,6 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
@@ -113,8 +111,6 @@ import kotlinx.coroutines.launch
 import org.resonate.android.Appearance
 import org.resonate.android.LoopBand
 import org.resonate.android.Looping
-import org.resonate.android.Pace
-import org.resonate.android.Pacing
 import org.resonate.android.R
 import org.resonate.android.marksFavouritesOf
 import org.resonate.android.nativecore.Track
@@ -196,10 +192,6 @@ interface PlayerPresses {
 
     fun zones()
 
-    fun speed()
-
-    fun marks()
-
     fun signalPath()
 
     fun sleep()
@@ -208,8 +200,6 @@ interface PlayerPresses {
 private class PlayerSheetsOpen(
     val queue: MutableState<Boolean>,
     val zones: MutableState<Boolean>,
-    val speed: MutableState<Boolean>,
-    val marks: MutableState<Boolean>,
     val signalPath: MutableState<Boolean>,
 )
 
@@ -261,14 +251,6 @@ private class ModelPresses(
         open.zones.value = true
     }
 
-    override fun speed() {
-        open.speed.value = true
-    }
-
-    override fun marks() {
-        open.marks.value = true
-    }
-
     override fun signalPath() {
         open.signalPath.value = true
     }
@@ -295,8 +277,6 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
         PlayerSheetsOpen(
             queue = rememberSaveable { mutableStateOf(false) },
             zones = rememberSaveable { mutableStateOf(false) },
-            speed = rememberSaveable { mutableStateOf(false) },
-            marks = rememberSaveable { mutableStateOf(false) },
             signalPath = rememberSaveable { mutableStateOf(false) },
         )
     val presses =
@@ -329,8 +309,8 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
         if (open.queue.value) QueueSheet(model, onDismiss = { open.queue.value = false })
         if (open.zones.value) ZonesSheet(onDismiss = { open.zones.value = false })
         if (sheets.sleeping) SleepTimerSheet(model, onDismiss = { sheets.sleeping = false })
-        if (open.speed.value) SpeedSheet(model, onDismiss = { open.speed.value = false })
-        if (open.marks.value) MarksSheet(model, onDismiss = { open.marks.value = false })
+        if (sheets.pacing) SpeedSheet(model, onDismiss = { sheets.pacing = false })
+        if (sheets.marking) MarksSheet(model, onDismiss = { sheets.marking = false })
         if (open.signalPath.value) {
             SignalPathSheet(model, onDismiss = { open.signalPath.value = false })
         }
@@ -450,6 +430,7 @@ fun NowPlayingScreen(
                             modifier = drag,
                         )
                     }
+                    val roomForLyrics = !wide && pane == Pane.LYRICS
                     val controls: @Composable ColumnScope.() -> Unit = {
                         Controls(
                             state,
@@ -457,6 +438,7 @@ fun NowPlayingScreen(
                             presses,
                             pane = pane,
                             short = short,
+                            roomForLyrics = roomForLyrics,
                             onLyrics = {
                                 pane = if (pane == Pane.LYRICS) Pane.ARTWORK else Pane.LYRICS
                             },
@@ -579,13 +561,14 @@ private fun ColumnScope.Controls(
     presses: PlayerPresses,
     pane: Pane,
     short: Boolean,
+    roomForLyrics: Boolean,
     onLyrics: () -> Unit,
     servedDownload: @Composable (String) -> Unit,
 ) {
     val playing = state.playing
     val track = playing?.track
     val titleLines = rememberTitleMaxLines().coerceAtMost(2)
-    val compact = short || rememberLargeText()
+    val compact = short || roomForLyrics || rememberLargeText()
     val goToAlbum = stringResource(R.string.player_go_to_album)
     val goToArtist = stringResource(R.string.player_go_to_artist)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -659,8 +642,10 @@ private fun ColumnScope.Controls(
     Spacer(Modifier.height(8.dp))
     Transport(presses, playing)
     if (!compact) Spacer(Modifier.height(16.dp))
-    Volume(presses, playing)
-    Spacer(Modifier.height(8.dp))
+    if (!roomForLyrics) {
+        Volume(presses, playing)
+        Spacer(Modifier.height(8.dp))
+    }
     PlayerActions(state, presses, pane == Pane.LYRICS, onLyrics, short)
     Spacer(Modifier.height(8.dp))
 }
@@ -785,7 +770,7 @@ private fun ScrubberTimes(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box(
-            Modifier.weight(1f).padding(horizontal = if (large) 8.dp else 0.dp),
+            Modifier.weight(1f).padding(horizontal = CHIP_GAP),
             contentAlignment = Alignment.Center,
         ) {
             if (line.text.isNotEmpty()) {
@@ -972,11 +957,6 @@ internal fun PlayerActions(
     val zonesLabel = zoneShown ?: stringResource(R.string.player_zones)
     val sleepLabel =
         state.sleepRemainingMs?.let { clock(it) } ?: stringResource(R.string.player_sleep)
-    val pace = playing?.pace ?: Pace.NORMAL
-    val paceLabel = speedReading(pace.chosen)
-    val words = words()
-    val looped = playing?.looped
-    val marksLabel = looped?.let { Looping.span(it, words) } ?: stringResource(R.string.player_marks)
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -1004,31 +984,10 @@ internal fun PlayerActions(
             zonesLabel,
             false,
             presses::zones,
+            modifier = Modifier.testTag("player-zones"),
             description =
                 zoneShown?.let { stringResource(R.string.player_zones_shown, it) }
                     ?: stringResource(R.string.player_zones),
-        )
-        ActionToggle(
-            sidePadding,
-            Icons.Rounded.Speed,
-            paceLabel,
-            pace.moved,
-            presses::speed,
-            modifier = Modifier.testTag("player-speed"),
-            description =
-                pace.held?.let { stringResource(Pacing.heldBy(it)) }
-                    ?: stringResource(R.string.player_speed_described, paceLabel),
-        )
-        ActionToggle(
-            sidePadding,
-            Icons.Rounded.Bookmarks,
-            marksLabel,
-            looped != null,
-            presses::marks,
-            modifier = Modifier.testTag("player-marks"),
-            description =
-                looped?.let { stringResource(R.string.player_marks_looped, Looping.reading(it, words())) }
-                    ?: stringResource(R.string.player_marks_described),
         )
         if (playing?.sleep != null) {
             ActionToggle(
@@ -1073,6 +1032,8 @@ private fun ActionToggle(
 }
 
 private val ACTION_ICON: Dp = 18.dp
+
+private val CHIP_GAP: Dp = 12.dp
 
 private val ACTION_ICON_GAP: Dp = 8.dp
 

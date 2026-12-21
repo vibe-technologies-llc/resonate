@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -120,6 +122,8 @@ class Sheets(val snackbar: SnackbarHostState) {
     var variants by mutableStateOf<Track?>(null)
     var listening by mutableStateOf(false)
     var sleeping by mutableStateOf(false)
+    var pacing by mutableStateOf(false)
+    var marking by mutableStateOf(false)
     var worn by mutableStateOf<ColorScheme?>(null)
 
     fun listen() {
@@ -381,6 +385,12 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
         if (request.inPlayer) {
             add(SheetAction(Icons.Rounded.Bedtime, words.string(R.string.player_sleep_timer)) {
                 sheets.sleeping = true
+            })
+            add(SheetAction(Icons.Rounded.Speed, words.string(R.string.speed_title)) {
+                sheets.pacing = true
+            })
+            add(SheetAction(Icons.Rounded.Bookmarks, words.string(R.string.bookmarks_title)) {
+                sheets.marking = true
             })
             add(SheetAction(Icons.Rounded.Equalizer, words.string(R.string.sheet_equaliser)) {
                 navigator.open(Screen.Equaliser)

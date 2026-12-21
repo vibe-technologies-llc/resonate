@@ -41,7 +41,7 @@ class SignalWordsTest {
         val mixed = path(SignalMode.MIXED, route = route(RouteKind.BLUETOOTH, "Buds", path = OutputPath.MIXED))
 
         assertEquals("FLAC · ${Bidi.leftToRight("44.1 kHz")} · 16 bit · Bit-perfect", SignalWords.compact(English, untouched))
-        assertEquals("FLAC · ${Bidi.leftToRight("44.1 kHz")} · 16 bit · Mixed by Android", SignalWords.compact(English, mixed))
+        assertEquals("FLAC · ${Bidi.leftToRight("44.1 kHz")} · 16 bit · Mixed", SignalWords.compact(English, mixed))
         assertEquals(
             "Signal path: FLAC · ${Bidi.leftToRight("44.1 kHz")} · 16 bit · Bit-perfect · FiiO K5",
             SignalWords.described(English, untouched),

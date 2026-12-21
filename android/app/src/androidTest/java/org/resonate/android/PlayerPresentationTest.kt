@@ -103,10 +103,10 @@ class PlayerPresentationTest {
             }
         }
         rule.onNodeWithTag("play-pause").assertIsDisplayed()
-        rule.onNodeWithTag("player-marks").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("player-zones").performScrollTo().assertIsDisplayed()
         rule.runOnIdle { scale = 2f }
         rule.onNodeWithTag("play-pause").assertIsDisplayed()
-        rule.onNodeWithTag("player-marks").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("player-zones").performScrollTo().assertIsDisplayed()
     }
 
     @Test

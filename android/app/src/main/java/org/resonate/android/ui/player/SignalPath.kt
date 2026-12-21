@@ -61,6 +61,10 @@ object SignalWords {
             }
         )
 
+    fun shortMode(words: Words, mode: SignalMode): String =
+        if (mode == SignalMode.MIXED) words.string(R.string.signal_mode_mixed_short)
+        else mode(words, mode)
+
     fun modeDetail(words: Words, mode: SignalMode): String =
         words.string(
             when (mode) {
@@ -177,7 +181,7 @@ object SignalWords {
         route.path?.takeIf { it != OutputPath.MIXED }?.let { outputPathWords(words, it) }
 
     fun compact(words: Words, path: SignalPath): String =
-        Bidi.joined(listOf(quality(words, path.source), mode(words, path.mode)))
+        Bidi.joined(listOf(quality(words, path.source), shortMode(words, path.mode)))
 
     fun described(words: Words, path: SignalPath): String =
         words.string(

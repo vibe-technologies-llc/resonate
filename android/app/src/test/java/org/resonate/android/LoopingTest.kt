@@ -35,13 +35,9 @@ class LoopingTest {
     fun aLoopReadsByItsEndsAndOneWithNoEndSaysSo() {
         val closed = Looping.reading(LoopedPassage(12_000uL, 30_500uL), English)
         val open = Looping.reading(LoopedPassage(72_000uL, null), English)
-        val span = Looping.span(LoopedPassage(12_000uL, 30_500uL), English)
-        val openSpan = Looping.span(LoopedPassage(72_000uL, null), English)
 
         assertEquals("Looping from 0:12 to 0:30", closed)
         assertEquals("Looping from 1:12, its end not set", open)
-        assertEquals("0:12–0:30", span)
-        assertEquals("1:12–", openSpan)
     }
 
     @Test
@@ -63,6 +59,6 @@ class LoopingTest {
         val french = keysIn("values-fr")
 
         assertEquals(english, french)
-        assertEquals(32, english.size)
+        assertEquals(27, english.size)
     }
 }

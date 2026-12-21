@@ -528,7 +528,6 @@
     <string name="player_queue">תור</string>
     <string name="player_zones_shown">אזורים, מוצג: %1$s</string>
     <string name="player_sleep_timer">טיימר שינה</string>
-    <string name="player_speed_described">מהירות הניגון, %1$s</string>
     <string name="speed_title">מהירות הניגון</string>
     <string name="speed_reading">%1$s×</string>
     <string name="speed_pitch_follows">גובה הצליל עוקב אחרי המהירות</string>
@@ -536,16 +535,11 @@
     <string name="speed_held_party">מסיבת האזנה מתנגנת במהירות רגילה. המהירות שנבחרה חוזרת עם העזיבה.</string>
     <string name="speed_held_listening_test">מבחן האזנה מתנגן במהירות רגילה. המהירות שנבחרה חוזרת כשהוא מסתיים.</string>
     <string name="speed_held_stream">הפלט הזה מנגן את השיר במהירות שלו.</string>
-    <string name="player_marks">סימניות</string>
-    <string name="player_marks_described">לולאה וסימניות</string>
-    <string name="player_marks_looped">לולאה וסימניות, בלולאה: %1$s</string>
     <string name="marks_title">לולאה וסימניות</string>
     <string name="loop_title">לולאה A-B</string>
     <string name="loop_none">לולאה על קטע: יש לקבוע היכן הוא מתחיל והיכן הוא מסתיים בזמן שהשיר מתנגן.</string>
     <string name="loop_from_here">לולאה מכאן</string>
     <string name="loop_to_here">לולאה עד כאן</string>
-    <string name="loop_span">%1$s–%2$s</string>
-    <string name="loop_span_open">%1$s–</string>
     <string name="loop_reading_closed">לולאה מ-%1$s עד %2$s</string>
     <string name="loop_reading_open">לולאה מ-%1$s, הסוף לא נקבע</string>
     <string name="loop_start">התחלה</string>
@@ -2878,6 +2872,7 @@
     <string name="signal_mode_dithered">עם דיתרינג</string>
     <string name="signal_mode_converted">הומר</string>
     <string name="signal_mode_mixed">מעורבב על ידי Android</string>
+    <string name="signal_mode_mixed_short">מעורבב</string>
     <string name="signal_mode_bit_perfect_detail">כל דגימה מגיעה לפלט בדיוק כפי שפוענחה</string>
     <string name="signal_mode_repacked_detail">כל דגימה נשמרת בשלמותה, בתבנית רחבה יותר</string>
     <string name="signal_mode_dithered_detail">קוצר לעומק של הפלט, עם דיתרינג שמכסה את הקיצור</string>

@@ -1475,10 +1475,6 @@ object Unpressed :
 
     override fun zones() {}
 
-    override fun speed() {}
-
-    override fun marks() {}
-
     override fun signalPath() {}
 
     override fun sleep() {}

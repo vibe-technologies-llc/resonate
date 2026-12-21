@@ -597,12 +597,15 @@ down, so a drag on the lyrics scrolls them in either layout. The controls scroll
 row would fall outside the window. A short window loses the extra gaps around the transport
 and halves the side padding inside the action buttons, keeping their 48 dp targets.
 At large text the title takes up to two lines, the artist one and the signal path up to two
-between the clocks. `PlayerPresentationTest` checks the capsule and reaches Bookmarks in a short
-window at ordinary and double text size.
+between the clocks. **The lyrics take the room the volume leaves**: in one column, while the lyrics
+show, the controls drop the volume row and the extra gaps (`roomForLyrics`), and the *Sing along*
+row lines up with the lyric lines, so a pane on a phone holds several lines and its empty state's
+button is never cut. `PlayerPresentationTest` checks the capsule and reaches *Zones*
+(`player-zones`, the row's last button) in a short window at ordinary and double text size.
 
 `NowPlaying` wears an `ArtworkTheme`
 of the scheme of a 96-pixel sample of the cover (`rememberSeedOf`, `rememberSchemeOf`; a cover with no colour keeps the
-app's primary). **A song change never passes through the app's own colour and recomposes the player once**: a seed outlasts its cover by `SEED_OUTLASTS_ITS_COVER_MS` (600 ms), since a cover still decoding reads as none; seeds and schemes are made off the main thread and kept (`LruCache`s), and the next song's cover, seed and scheme are made ahead, so a skip wears them on its first frame; the scheme steps with the cover and the title, and the ground alone glides, three `animateColorAsState`s read only in `drawBehind` (450 ms, `GROUND_GLIDES`), since a theme animated colour by colour changes a static composition local every frame and so recomposed the whole player (`ArtworkSeedTest`). Album, artist and playlist pages, which change colour once, keep the animated theme. It shows the cover or the lyrics, and opens the queue as a sheet. Its action row is *Lyrics*, *Queue*, *Zones* (the shown zone's name where there are several), the speed (its reading, *1×* or *1.5×*, checked away from 1×) and *Bookmarks* (the loop's span, *0:12–0:30*, checked while one is held), each measured at its natural button width (`PlayerActions`), so a row that fits never cuts a label and one that does not wraps; proportional weights based on separately measured text can shrink a button below its content width and ellipsize Queue; the sleep timer is *Sleep timer* in the player's song sheet (`Sheets.sleeping`) and its chip shows in the row only while a timer runs. **The speed opens `SpeedSheet`** (`mobile.md`'s
+app's primary). **A song change never passes through the app's own colour and recomposes the player once**: a seed outlasts its cover by `SEED_OUTLASTS_ITS_COVER_MS` (600 ms), since a cover still decoding reads as none; seeds and schemes are made off the main thread and kept (`LruCache`s), and the next song's cover, seed and scheme are made ahead, so a skip wears them on its first frame; the scheme steps with the cover and the title, and the ground alone glides, three `animateColorAsState`s read only in `drawBehind` (450 ms, `GROUND_GLIDES`), since a theme animated colour by colour changes a static composition local every frame and so recomposed the whole player (`ArtworkSeedTest`). Album, artist and playlist pages, which change colour once, keep the animated theme. It shows the cover or the lyrics, and opens the queue as a sheet. Its action row is *Lyrics*, *Queue* and *Zones* (the shown zone's name where there are several), each measured at its natural button width (`PlayerActions`), so a row that fits never cuts a label and one that does not wraps; proportional weights based on separately measured text can shrink a button below its content width and ellipsize Queue. The sleep timer, the speed and the bookmarks are in the player's song sheet (*Sleep timer*, *Playback speed* and *Bookmarks*: `Sheets.sleeping`, `Sheets.pacing`, `Sheets.marking`), and only the sleep timer's chip shows in the row, while a timer runs. **The speed opens `SpeedSheet`** (`mobile.md`'s
 *Zones*): the nine `speed_steps()` as a choice of one, each read as `Pacing.figure` writes it in the
 listener's locale (*0,75×* in French), then *Pitch follows the speed*, a switch; a choice goes to the
 zone shown (`set_speed`, `set_pitch_follows_speed`) and the sheet stays open. Where `Snapshot.speed_held`
@@ -621,7 +624,9 @@ back to the time alone, `Looping.nameKept`) and *Forget*; the list is read again
 length) lays a `tertiary` band over the 4 dp track, `LOOP_BAND_SEEN_THROUGH` opaque so the played
 part shows through, with an edge (`LOOP_EDGE`) at each end set (`LoopingTest`). **The signal path
 is the chip between the times** (`ScrubberTimes`): while `Snapshot.signal_path` names one it reads the
-source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz · 16 bit · Bit-perfect*), wears the
+source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz · 16 bit · Bit-perfect*, the mixer's
+mode said short as *Mixed* by `SignalWords.shortMode` so the line fits a phone), stands `CHIP_GAP`
+clear of each clock, wears the
 route's icon (`SignalWords.icon`: phone, headphones, USB, Bluetooth, HDMI, car, renderer, Cast) and
 says the route too to TalkBack (`SignalWords.described`); a press opens `SignalPathSheet`, which reads
 the same flow so it moves while open: *Source* (codec, rate, depth, channels), *Processing* (each

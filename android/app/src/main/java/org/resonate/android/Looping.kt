@@ -14,10 +14,6 @@ object Looping {
         return LoopBand(share(looped.startMs), looped.endMs?.let(share))
     }
 
-    fun span(looped: LoopedPassage, words: Words): String =
-        looped.endMs?.let { end -> words.string(R.string.loop_span, clock(looped.startMs), clock(end)) }
-            ?: words.string(R.string.loop_span_open, clock(looped.startMs))
-
     fun reading(looped: LoopedPassage, words: Words): String =
         looped.endMs?.let { end ->
             words.string(R.string.loop_reading_closed, clock(looped.startMs), clock(end))

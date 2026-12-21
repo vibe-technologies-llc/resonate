@@ -481,7 +481,6 @@
     <string name="player_queue">File d’attente</string>
     <string name="player_zones_shown">Zones, %1$s affichée</string>
     <string name="player_sleep_timer">Minuterie de veille</string>
-    <string name="player_speed_described">Vitesse de lecture, %1$s</string>
     <string name="speed_title">Vitesse de lecture</string>
     <string name="speed_reading">%1$s×</string>
     <string name="speed_pitch_follows">La hauteur suit la vitesse</string>
@@ -489,16 +488,11 @@
     <string name="speed_held_party">Une soirée d’écoute est lue à vitesse normale. La vôtre revient quand vous la quittez.</string>
     <string name="speed_held_listening_test">Un test d’écoute est lu à vitesse normale. La vôtre revient à la fin du test.</string>
     <string name="speed_held_stream">Cette sortie lit le morceau à sa propre vitesse.</string>
-    <string name="player_marks">Signets</string>
-    <string name="player_marks_described">Boucle et signets</string>
-    <string name="player_marks_looped">Boucle et signets, boucle %1$s</string>
     <string name="marks_title">Boucle et signets</string>
     <string name="loop_title">Boucle A-B</string>
     <string name="loop_none">Bouclez un passage : fixez son début et sa fin pendant la lecture du morceau.</string>
     <string name="loop_from_here">Boucler à partir d’ici</string>
     <string name="loop_to_here">Boucler jusqu’ici</string>
-    <string name="loop_span">%1$s–%2$s</string>
-    <string name="loop_span_open">%1$s–</string>
     <string name="loop_reading_closed">Boucle de %1$s à %2$s</string>
     <string name="loop_reading_open">Boucle à partir de %1$s, fin non définie</string>
     <string name="loop_start">Début</string>
@@ -2736,6 +2730,7 @@
     <string name="signal_mode_dithered">Avec dither</string>
     <string name="signal_mode_converted">Converti</string>
     <string name="signal_mode_mixed">Mixé par Android</string>
+    <string name="signal_mode_mixed_short">Mixé</string>
     <string name="signal_mode_bit_perfect_detail">Chaque échantillon atteint la sortie exactement tel qu’il a été décodé</string>
     <string name="signal_mode_repacked_detail">Chaque échantillon est conservé intact, dans un format plus large</string>
     <string name="signal_mode_dithered_detail">Réduit à la résolution de la sortie, avec un dither qui masque la troncature</string>
