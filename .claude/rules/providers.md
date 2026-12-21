@@ -244,7 +244,7 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
   `a_last_resort_is_passed_over_when_an_earlier_round_of_the_want_did_not_say_no`,
   `a_last_resort_is_asked_after_an_earlier_offer_the_poll_declined`,
   `a_provider_named_alone_is_asked_though_it_is_a_last_resort`). **A want replacing a lossy song
-  (`Want::replacing`, `library.md`'s *Replacing a lossy song*) is never asked of a last resort**:
+  (`Want::replacing`, `library.md`'s *Finding higher quality versions of a playlist's songs*) is never asked of a last resort**:
   `Lanes::asked` turns to `Providers::without_last_resorts` for it, so a lossy file is never
   downloaded for it at all (`a_replacement_is_never_asked_of_a_last_resort`).
 - **An offer that cannot be opened falls through.** `Pumped` opens on the `resonate-delivery` thread
@@ -1416,8 +1416,8 @@ service offers it.
   `OWED_ASKED_AGAIN_AFTER` later. A poll asked for meanwhile is owed and goes first, a
   pass that gave way following it. A pass runs at open only where `keeps_pending` (rows queued and landed files a root owes a read) is above zero and
   `youtube-music` is on, or, with it off, where a keep replacing a lossy song waits (`keeps_replacing_queued`: such a
-  keep is asked of TIDAL, Subsonic or whichever service offered the lossless copy, `library.md`'s *Replacing a lossy
-  song*); the window's once-a-second look at a running pass counts `keeps_queued` alone (one query), since the pass reads what landed at its head. **A service that keeps songs reads its first page only once the server pane is
+  keep is asked of TIDAL, Subsonic or whichever service offered the lossless copy, `library.md`'s *Finding higher quality
+  versions of a playlist's songs*); the window's once-a-second look at a running pass counts `keeps_queued` alone (one query), since the pass reads what landed at its head. **A service that keeps songs reads its first page only once the server pane is
   shown** (`ServerModel::shown`), since that page is `yt-dlp` on the account's cookies and a Chromium-family
   browser may raise a keyring prompt, and a window opening touches nothing unasked
   (`a_service_that_keeps_songs_is_asked_for_its_first_page_only_once_the_pane_is_shown`). *Stop* in the *Downloads* panel cancels it, the rest queued for the next open,

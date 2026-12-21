@@ -1632,7 +1632,7 @@ favourite in the service's own mark*)
 ## Another version of a song
 
 `versions.rs` is the phones' half of `ui.md`'s *Find another version*, the matching the library's own
-(`library.md`'s *A version chosen*). **A version is never streamed and nothing is deleted**: a version
+(`library.md`'s *A song keeps its versions beside it*). **A version is never streamed and nothing is deleted**: a version
 picked is kept as a file beside the song and played in its place. `version_searches(id)` answers the
 searches the song is offered (`VersionSearchOffered`: `VersionSearch::{Better, Clean, Explicit}` and its
 label, said through the `versions` area); `find_versions(id, search)` (blocking, for the caller's worker)

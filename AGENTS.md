@@ -39,10 +39,10 @@ there, and "simplifying" one away reintroduces the bug it was there for.
   SipHash wherever they arrive from outside.
 - **The crate layering is enforced.** `cargo tree -p <crate>` is the authority; the `layering` job
   in `.github/workflows/ci.yml` refuses the forbidden edges.
-- **A stored format is migrated, not broken.** Every store has one `V1`, the baseline of 0.1.0,
-  editable until that release ships; from then a SQLite schema change is a step appended to
-  `MIGRATIONS`, and `V1` and existing steps are never edited. Delete-and-rescan only for data that
-  cannot be carried forward. The same holds for profiles and the config file.
+- **A stored format is migrated, not broken.** Every store has one `V1`, the released baseline of 0.1.0:
+  a SQLite schema change is a step appended to `MIGRATIONS`, and `V1` and existing steps are never
+  edited. Delete-and-rescan only for data that cannot be carried forward. The same holds for profiles
+  and the config file.
 - **Never run a write pass against a real music library.** `organise --apply`, `tag --apply` and
   `vault --import --apply` work on a copy, never on the listener's own files.
 
@@ -71,7 +71,7 @@ workflow, the profiles and the fuzz targets).
 ```
 cargo xtask check                     # the gate: format check, the advisory audit, the default-feature clippy line, the quick tests; --full for every clippy line, every test and both labs; --changed for what a branch touched
 cargo xtask lint                      # the default-feature clippy line, -D warnings; --full for every line CI runs
-cargo xtask audit                     # cargo audit over Cargo.lock, a new advisory fails; the known ones are ignored by id in .cargo/audit.toml
+cargo xtask audit                     # cargo audit over Cargo.lock, a new advisory fails; the known ones are ignored by id in .cargo/audit.toml; local only
 cargo xtask test                      # cargo nextest run --workspace --profile quick, under dbus-run-session where there is one; --full for every test
 cargo xtask unified                   # headless packages' tests with every direct dependency feature the workspace unifies in; local only
 cargo nextest run --workspace --exclude resonate-ui --no-default-features   # the usual inner loop; never `cargo test`
@@ -90,7 +90,7 @@ cd fuzz && cargo +nightly fuzz build                                  # the pars
 cargo xtask android                                                   # :app:assembleDebug :app:lintDebug :app:testDebugUnitTest, then check-native.py
 python3 android/check-release.py --sdk "$ANDROID_HOME"               # after :app:assembleRelease
 android/gradlew -p android :app:connectedDebugAndroidTest
-cargo xtask ios                                                       # the iOS Python checks and the Swift logic, on the host
+cargo xtask ios                                                       # the iOS Python checks and the Swift logic, on the host; local only
 cargo xtask ios --build                                               # and the native library and a clean xtool build that fails on a warning; local only
 python3 ios/test-logic.py                                             # local only; the Swift logic's tests on the host
 python3 ios/build-native.py && (cd ios && xtool dev build && python3 app-intents.py --ipa)  # local only; needs the Darwin SDK

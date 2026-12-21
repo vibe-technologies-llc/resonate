@@ -742,7 +742,7 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   favourite, portrait and tagged sort name it lacks) and are deleted; the survivor is rekeyed,
   renamed to the most marked spelling, and its tracks indexed again. An invariant kept (a second
   run is a no-op).
-  - **A change to the fold asks for the index to be folded again** (in the `V1` batch before release, a migration step after): it creates
+  - **A change to the fold asks for the index to be folded again** in a migration step, which creates
     `index_refold_wanted`; `store::refold_the_index` (in `Library::build` after the reconcile)
     rewrites every `tracks_fts` row whose title, artist or album no longer reads as its fold, then
     drops the table. A release's `folded` haystack, a kept release's and a dismissal are rewritten
@@ -987,7 +987,7 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   `a_lossy_song_matched_on_musicbrainz_is_wanted_and_waits_while_one_with_neither_is_counted_unmatched`,
   `a_lossy_song_a_want_once_delivered_is_wanted_again_with_its_offer_forgotten_and_its_refusals_kept`,
   `a_catalog_from_before_lossy_songs_were_replaced_keeps_its_rows_and_gains_the_table`).
-  The phones' half is `mobile.md`'s *Replacing a playlist's lossy songs*.
+  The phones' half is `mobile.md`'s *Higher quality versions of a playlist*.
 - **Music filters narrow listings, keep the catalog whole.** `MusicFilters` = supported extension
   selection + `MinimumLength` bounded to ten minutes. `Library::filter_music` sets it for this
   opened catalog (the binary fills it from config before any listing), drops the suggestion

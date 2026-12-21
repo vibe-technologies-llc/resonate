@@ -217,7 +217,7 @@ the hand-written `resonate-config.toml(5)` in `packaging/<tag>/` is installed by
 `install-manuals.sh` under `man/<tag>/man5`. The Linux recipes and macOS bundle use the same
 installer, and the RPM marks each locale's files with its language (`%lang(he)`).
 
-Every Rust crate with words holds a Hebrew catalog, and Android's resources speak it (`values-iw`, `<plurals>` of `one`, `two` and `other`); iOS's own resources follow. The
+Every Rust crate with words holds a Hebrew catalog, and Android's resources (`values-iw`, `<plurals>` of `one`, `two` and `other`) and iOS's (`he.lproj`) speak it. The
 window names the Online category *מקוון* and its switch *המצב המקוון* (*ברשת* is kept for "on the
 network"). The catalogs address the listener in no gendered second
 person singular: an action noun for a button, a menu item or a flag's help (*שמירה*, *הוספה לתור*),

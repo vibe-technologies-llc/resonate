@@ -3,7 +3,7 @@ paths:
   - "crates/resonate-sync/src/shared/**"
   - "crates/resonate/src/together.rs"
   - "crates/resonate-ui/src/views/sharing.rs"
-  - "crates/resonate-mobile/src/shared.rs"
+  - "crates/resonate-mobile/src/sync/shared.rs"
   - "crates/resonate-library/src/synced.rs"
 ---
 

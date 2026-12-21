@@ -120,17 +120,16 @@ it, or set `workspace.activeWindow = w` from a KWin script loaded via
 
 A screenshot proves layout and paint, not interaction: the live session takes no synthetic input
 without the remote-desktop portal, and there is no `ydotool`, `wtype`, `dotool` or `xdotool` (and
-never `uinput`, which reaches the live pointer). A pointer gesture can be driven on a compositor of
-its own: the `drive-a-drag` skill hosts a virtual KWin, drags a file onto the window and screenshots
-the overlay. Anything else behind a click renders only in its default state, or through temporary
-edits that reach what a click would:
+never `uinput`, which reaches the live pointer). Reach what the opening window does not show another
+way:
 
-- a pane: mark it `#[default]` on `Pane` (`crates/resonate-ui/src/views/root.rs`);
+- a pane, a theme, a text size, a language or a window size: `cargo ui-lab shoot`, with no change to
+  the source (the `ui-lab` skill);
+- a click, a key press or a drag: a virtual KWin of its own with `fakein` sending the events (the
+  `drive-a-drag` skill);
 - a search: call `model.set_query(...)` beside the `model.reload` at the end of `LibraryModel::new`;
-- a narrow window: shrink the `opening_size` that `bounds` in `app.rs` is centred on;
 - a seam with nothing behind it: register a provider that answers.
 
-Revert all before committing and check `git diff` for a leftover `#[default]`. Anything behind a
-click or keystroke renders only in its default state: confirm with the user, or exercise the layer
-beneath through `resonate play`, `resonate scan` and the library tests. Never report an interaction
-as working from a screenshot.
+The last two are temporary edits: revert them before committing and check `git diff`. What none of
+these reaches, confirm with the user, or exercise the layer beneath through `resonate play`,
+`resonate scan` and the library tests. Never report an interaction as working from a screenshot.

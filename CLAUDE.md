@@ -195,9 +195,9 @@ Invariants the layering protects (the rules files have the rest):
   (`online.md`, `providers.md`).
 - **A guess is never written**: enrichment takes strict matches only; the grouping key never follows
   one.
-- **Every stored format starts at one `V1`, the baseline of 0.1.0**: until 0.1.0 ships `V1` may be
-  edited; from then a schema change appends a step to `MIGRATIONS` and `V1` and existing steps are
-  never edited, so stored data is migrated, not broken.
+- **Every stored format starts at one `V1`, the baseline of 0.1.0**, which is released: a schema change
+  appends a step to `MIGRATIONS`, and `V1` and existing steps are never edited, so stored data is
+  migrated, not broken.
 - **What identifies a recording is core vocabulary** (`Mbid`, `Isrc`, `Link`, `Relation`, `Service`)
   since a provider crate may not see the library; *provider* means only a plugin that obtains media.
 - **A run of rows is one `resonate-core::Span`**, never empty; `Span::landing` is the one arithmetic
