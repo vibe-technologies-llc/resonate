@@ -16,7 +16,7 @@ filter = "package(resonate-analysis)"
 priority = 100
 
 [[profile.default.overrides]]
-filter = "package(resonate-library) | package(resonate-mobile) | package(resonate-upnp) | package(resonate-cast) | package(resonate-engine)"
+filter = "package(resonate-library) | package(resonate-mobile) | package(resonate-upnp) | package(resonate-cast) | package(resonate-engine) | package(resonate-pipewire) | package(resonate-mpris) | package(resonate-vault) | package(resonate-words-build) | (package(resonate-ui) & test(/driven|tending|settings::sync/))"
 priority = 50
 
 [[profile.default.overrides]]
@@ -38,3 +38,21 @@ failure-output = "immediate-final"
 platform = 'cfg(target_os = "macos")'
 filter = "package(resonate-engine)"
 test-group = "engine-alone"
+
+[profile.quick]
+default-filter = """
+not (
+    (package(resonate-analysis) & (binary(suite) | test(/^(steps|celt|granules|subbands|split)::/)))
+    | (package(resonate-library) & test(/^(studies|stored|schema::released)::/))
+    | (package(resonate-server) & binary(suite))
+    | (package(resonate-sync) & test(/^nearby::/))
+    | (package(resonate-upnp) & test(/^renderer::/))
+    | (package(resonate-cast) & binary(receiver))
+    | (package(resonate-mobile) & test(/^(enrichment|lab)::/))
+    | (package(resonate-dsp) & (binary(suite) | test(/^(resample|restore)::/)))
+    | (package(resonate-mpris) & test(/^bus::/))
+    | (package(resonate-pipewire) & test(/^(reconnect|teardown|formats)::/))
+    | (package(resonate-codec) & test(/^encoded::/))
+    | (package(resonate-library) & test(/^(lossless|cues|keeps|retag)::/))
+)
+"""

@@ -69,10 +69,10 @@ Run before committing; `.github/workflows/ci.yml` runs them, bar the formatter, 
 workflow, the profiles and the fuzz targets).
 
 ```
-cargo xtask check                     # the gate: format check, the advisory audit, every clippy line, every test, the DSP lab's clippy and tests; --changed for what a branch touched
-cargo xtask lint                      # every clippy line CI runs, -D warnings
+cargo xtask check                     # the gate: format check, the advisory audit, the default-feature clippy line, the quick tests; --full for every clippy line, every test and both labs; --changed for what a branch touched
+cargo xtask lint                      # the default-feature clippy line, -D warnings; --full for every line CI runs
 cargo xtask audit                     # cargo audit over Cargo.lock, a new advisory fails; the known ones are ignored by id in .cargo/audit.toml
-cargo xtask test                      # cargo nextest run --workspace, under dbus-run-session where there is one
+cargo xtask test                      # cargo nextest run --workspace --profile quick, under dbus-run-session where there is one; --full for every test
 cargo xtask unified                   # headless packages' tests with every direct dependency feature the workspace unifies in; local only
 cargo nextest run --workspace --exclude resonate-ui --no-default-features   # the usual inner loop; never `cargo test`
 cargo nextest run --workspace                                               # everything, gpui included
@@ -83,7 +83,7 @@ cargo ui-lab shoot playing-with-lyrics --pane lyrics --out lyrics.png         # 
 cargo ui-lab check                                                          # every reference shot again and compared pixel by pixel, a marked copy of each change; `cargo ui-lab record` accepts them; local only
 RESONATE_BENCH_CEILINGS=1 cargo bench -p resonate-dsp --bench stages  # DSP costs under ceilings
 RUSTFLAGS= cargo xwin check --target x86_64-pc-windows-msvc --workspace --exclude resonate-mobile --exclude resonate-bindgen --exclude resonate-pipewire --all-targets   # Windows; CI's `windows` job runs it natively; `--target aarch64-pc-windows-msvc` is ARM64
-RUSTFLAGS= SDKROOT=<MacOSX.sdk> CC_aarch64_apple_darwin=clang AR_aarch64_apple_darwin=llvm-ar CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos13.0 -isysroot <MacOSX.sdk>" cargo xtask lint --target aarch64-apple-darwin   # macOS, types alone; CI's `macos` jobs build and test it natively (`macos.md` has the SDK and the shader file)
+RUSTFLAGS= SDKROOT=<MacOSX.sdk> CC_aarch64_apple_darwin=clang AR_aarch64_apple_darwin=llvm-ar CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos13.0 -isysroot <MacOSX.sdk>" cargo xtask lint --full --target aarch64-apple-darwin   # macOS, types alone; CI's `macos` jobs build and test it natively (`macos.md` has the SDK and the shader file)
 cargo xtask fmt --check                                               # rust-formatter --check of the workspace, fuzz/ and dsp-lab/; local only, not in CI
 cargo xtask sweep --dry-run                                           # what the build folders' sweep would remove: unused for 7 days, then the oldest past each budget; local only
 cd fuzz && cargo +nightly fuzz build                                  # the parsers' fuzz targets

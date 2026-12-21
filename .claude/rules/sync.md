@@ -39,7 +39,7 @@ engine, gpui, `ureq`, serde); the binary, the mobile boundary (Android and iOS) 
   `webpki-root-certs`. Without it the crate is what `resonate-server` links: the wire, framing,
   sealing, key derivation, the ledger, the shared-list and party vocabulary and the server's side
   of a WebSocket (`accepted`). A test of device code is gated with it, and the crate's own
-  dev-dependency leaves the default off, so `cargo xtask lint` lints the crate once more as the
+  dev-dependency leaves the default off, so `cargo xtask lint --full` lints the crate once more as the
   server links it (`SYNC`'s line in `plan.rs`, `build.md`) and the layering job refuses
   `mdns-sd`, `if-addrs` and `rcgen` in that tree and in the server's shipped one.
 

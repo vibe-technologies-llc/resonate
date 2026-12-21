@@ -1,6 +1,7 @@
 use super::{DEFAULT_SINCE, Scope, Task, USAGE, parsed};
 use crate::{
     error::Error,
+    plan::Depth,
     run::Output,
     sweep::{self, FREE_SPACE_FLOOR, Kind, UNTOUCHED_FOR_DAYS},
 };
@@ -16,7 +17,25 @@ fn a_task_alone_runs_over_the_whole_workspace_and_keeps_its_output() {
     assert_eq!(asked.task, Task::Lint);
     assert_eq!(asked.scope, Scope::Whole);
     assert_eq!(asked.output, Output::Kept);
+    assert_eq!(asked.depth, Depth::Quick);
     assert!(!asked.locked && !asked.keep_going);
+}
+
+#[test]
+fn full_asks_for_every_line_ci_runs_and_only_where_there_are_lines_to_run() {
+    let check = parsed(words("check --full")).unwrap();
+    let lint = parsed(words("lint --full --target aarch64-apple-darwin")).unwrap();
+    let format = parsed(words("fmt --full"));
+
+    assert_eq!(check.depth, Depth::Full);
+    assert_eq!(lint.depth, Depth::Full);
+    assert!(matches!(
+        format,
+        Err(Error::NotForTask {
+            flag: "--full",
+            task: "fmt"
+        })
+    ));
 }
 
 #[test]

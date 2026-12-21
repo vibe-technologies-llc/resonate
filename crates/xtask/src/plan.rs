@@ -26,6 +26,8 @@ const NO_REFERENCES: &str = "--no-default-features";
 const FUZZING_TARGET_DIR: &str = "target/fuzzing";
 const FUZZING_CFG: [&str; 2] = ["--cfg", "fuzzing"];
 
+const QUICK_PROFILE: [&str; 2] = ["--profile", "quick"];
+
 const DETACHED: [&str; 2] = ["fuzz", DSP_LAB_FOLDER];
 const SESSION_BUS: &str = "dbus-run-session";
 
@@ -77,6 +79,12 @@ impl Program {
 pub enum Summary {
     Nothing,
     Nextest,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Depth {
+    Quick,
+    Full,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,7 +157,24 @@ fn is_a_lab(package: &str) -> bool {
     package == DSP_LAB || package == UI_LAB
 }
 
-fn linted(selection: &Selection, linux: bool) -> Option<Linted> {
+fn linted(selection: &Selection, linux: bool, depth: Depth) -> Option<Linted> {
+    let linted = linted_fully(selection, linux)?;
+
+    Some(match depth {
+        Depth::Full => linted,
+        Depth::Quick => Linted {
+            every: linted.every,
+            headless: None,
+            binary: false,
+            sync: false,
+            lab: false,
+            ui_lab: false,
+        },
+    })
+    .filter(|linted| linted.every.is_some() || linted.lab || linted.ui_lab)
+}
+
+fn linted_fully(selection: &Selection, linux: bool) -> Option<Linted> {
     match selection {
         Selection::Workspace => {
             let excluded = if linux { &[][..] } else { &OFF_LINUX[..] };
@@ -213,9 +238,9 @@ fn is_desktop_linux(target: &str) -> bool {
     target.contains("-linux-") && !target.contains("android")
 }
 
-pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<Step> {
+pub fn lint(selection: &Selection, target: Option<&str>, locked: bool, depth: Depth) -> Vec<Step> {
     let linux = target.map_or(cfg!(target_os = "linux"), is_desktop_linux);
-    let Some(linted) = linted(selection, linux) else {
+    let Some(linted) = linted(selection, linux, depth) else {
         return Vec::new();
     };
 
@@ -247,7 +272,7 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool) -> Vec<St
     if let Some(every) = &linted.every {
         steps.push(clippy("default features", every, &[]));
 
-        if linux {
+        if linux && depth == Depth::Full {
             let mut fuzzing = clippy(
                 "fuzzing seams",
                 every,
@@ -310,13 +335,22 @@ fn lab_manifest() -> Vec<String> {
         .to_vec()
 }
 
-pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Host) -> Vec<Step> {
+pub fn test(
+    selection: &Selection,
+    locked: bool,
+    passed_on: &[String],
+    host: Host,
+    depth: Depth,
+) -> Vec<Step> {
+    let full = depth == Depth::Full;
     let lab = host.linux
+        && full
         && match selection {
             Selection::Workspace => true,
             Selection::These(packages) => lab_wanted(packages.iter().map(String::as_str)),
         };
     let ui_lab = host.linux
+        && full
         && match selection {
             Selection::Workspace => true,
             Selection::These(packages) => ui_lab_wanted(packages.iter().map(String::as_str)),
@@ -342,6 +376,11 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
     }
 
     nextest.extend(packages);
+
+    if !full {
+        nextest.extend(QUICK_PROFILE.map(str::to_owned));
+    }
+
     nextest.extend(passed_on.iter().cloned());
 
     let step = if host.bus {

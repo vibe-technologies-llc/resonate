@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    DSP_LAB, Host, Program, Selection, Step, Summary, UI_LAB, audit, format, lint, test, unified,
+    DSP_LAB, Depth, Host, Program, Selection, Step, Summary, UI_LAB, audit, format, lint, test,
+    unified,
 };
 
 fn these(packages: &[&str]) -> Selection {
@@ -30,6 +31,7 @@ fn the_whole_workspace_is_linted_by_every_line_ci_runs() {
         &Selection::Workspace,
         Some("x86_64-unknown-linux-gnu"),
         true,
+        Depth::Full,
     );
 
     let lines: Vec<String> = steps.iter().map(line).collect();
@@ -72,9 +74,75 @@ fn the_whole_workspace_is_linted_by_every_line_ci_runs() {
 }
 
 #[test]
+fn a_quick_lint_is_the_default_feature_line_alone() {
+    let whole = lint(
+        &Selection::Workspace,
+        Some(LINUX_TARGET),
+        true,
+        Depth::Quick,
+    );
+    let binary = lint(
+        &these(&["resonate", "resonate-sync"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Quick,
+    );
+    let labs = lint(
+        &these(&[DSP_LAB, UI_LAB]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Quick,
+    );
+
+    assert_eq!(whole.len(), 1);
+    assert_eq!(
+        line(&whole[0]),
+        "cargo clippy --locked --target x86_64-unknown-linux-gnu --workspace --all-targets -- -D warnings"
+    );
+    assert_eq!(binary.len(), 1);
+    assert!(
+        line(&binary[0]).contains("--package resonate --package resonate-sync --all-targets --")
+    );
+    assert!(labs.is_empty());
+}
+
+#[test]
+fn a_quick_test_run_is_the_workspace_under_the_quick_profile_without_the_labs() {
+    let bus = Host {
+        linux: true,
+        bus: true,
+    };
+
+    let whole = test(
+        &Selection::Workspace,
+        false,
+        &["sync::".to_owned()],
+        bus,
+        Depth::Quick,
+    );
+    let labs = test(&these(&[DSP_LAB, UI_LAB]), true, &[], LINUX, Depth::Quick);
+
+    assert_eq!(whole.len(), 1);
+    assert_eq!(
+        line(&whole[0]),
+        "dbus-run-session -- cargo nextest run --workspace --profile quick sync::"
+    );
+    assert_eq!(labs.len(), 1);
+    assert_eq!(
+        line(&labs[0]),
+        "cargo nextest run --locked --package resonate-words-build --profile quick"
+    );
+}
+
+#[test]
 fn the_fuzzing_seams_are_linted_with_the_cfg_the_fuzz_build_sets_in_a_target_directory_of_their_own()
  {
-    let steps = lint(&Selection::Workspace, Some(LINUX_TARGET), false);
+    let steps = lint(
+        &Selection::Workspace,
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
     let fuzzing = steps
         .iter()
         .filter(|step| line(step).contains("--cfg fuzzing"))
@@ -94,11 +162,13 @@ fn off_linux_the_phones_boundary_its_binding_tool_and_pipewire_are_left_out() {
         &Selection::Workspace,
         Some("aarch64-pc-windows-msvc"),
         false,
+        Depth::Full,
     );
     let changed = lint(
         &these(&["resonate-pipewire", "resonate-mobile"]),
         Some("aarch64-apple-darwin"),
         false,
+        Depth::Full,
     );
 
     assert!(line(&steps[0]).contains(
@@ -119,9 +189,20 @@ fn changed_packages_are_linted_alone_and_the_binary_lines_come_only_with_the_bin
         &these(&["resonate-library", "resonate-ui"]),
         Some(LINUX_TARGET),
         false,
+        Depth::Full,
     );
-    let window = lint(&these(&["resonate-ui"]), Some(LINUX_TARGET), false);
-    let binary = lint(&these(&["resonate"]), Some(LINUX_TARGET), false);
+    let window = lint(
+        &these(&["resonate-ui"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
+    let binary = lint(
+        &these(&["resonate"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
 
     assert_eq!(library.len(), 4);
     assert!(
@@ -141,7 +222,8 @@ fn changed_packages_are_linted_alone_and_the_binary_lines_come_only_with_the_bin
         lint(
             &Selection::These(BTreeSet::new()),
             Some(LINUX_TARGET),
-            false
+            false,
+            Depth::Full
         )
         .is_empty()
     );
@@ -153,8 +235,14 @@ fn the_sync_crate_is_linted_again_as_the_server_links_it_without_its_device_feat
         &these(&["resonate-server", "resonate-sync"]),
         Some(LINUX_TARGET),
         false,
+        Depth::Full,
     );
-    let server = lint(&these(&["resonate-server"]), Some(LINUX_TARGET), false);
+    let server = lint(
+        &these(&["resonate-server"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
 
     assert_eq!(sync.len(), 4);
     assert_eq!(
@@ -167,11 +255,21 @@ fn the_sync_crate_is_linted_again_as_the_server_links_it_without_its_device_feat
 #[test]
 fn the_dsp_lab_is_linted_and_tested_without_its_references_whenever_it_or_what_it_measures_changed()
 {
-    let lab = lint(&these(&[DSP_LAB]), Some(LINUX_TARGET), true);
-    let measured = lint(&these(&["resonate-engine"]), Some(LINUX_TARGET), false);
-    let unrelated = lint(&these(&["resonate-sync"]), Some(LINUX_TARGET), false);
-    let tested = test(&these(&[DSP_LAB]), true, &[], LINUX);
-    let alone = test(&these(&["resonate-sync"]), false, &[], LINUX);
+    let lab = lint(&these(&[DSP_LAB]), Some(LINUX_TARGET), true, Depth::Full);
+    let measured = lint(
+        &these(&["resonate-engine"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
+    let unrelated = lint(
+        &these(&["resonate-sync"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
+    let tested = test(&these(&[DSP_LAB]), true, &[], LINUX, Depth::Full);
+    let alone = test(&these(&["resonate-sync"]), false, &[], LINUX, Depth::Full);
 
     assert_eq!(lab.len(), 1);
     assert_eq!(
@@ -195,24 +293,51 @@ fn the_dsp_lab_is_linted_and_tested_without_its_references_whenever_it_or_what_i
 
 #[test]
 fn the_ui_lab_is_linted_and_tested_with_its_window_whenever_it_or_the_window_changed() {
-    let lab = lint(&these(&[UI_LAB]), Some(LINUX_TARGET), true);
-    let window = lint(&these(&["resonate-ui"]), Some(LINUX_TARGET), false);
-    let scenes = lint(&these(&["resonate-lab"]), Some(LINUX_TARGET), false);
-    let unrelated = lint(&these(&["resonate-sync"]), Some(LINUX_TARGET), false);
-    let off_linux = lint(&these(&[UI_LAB]), Some("aarch64-apple-darwin"), false);
-    let tested = test(&these(&[UI_LAB]), true, &[], LINUX);
+    let lab = lint(&these(&[UI_LAB]), Some(LINUX_TARGET), true, Depth::Full);
+    let window = lint(
+        &these(&["resonate-ui"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
+    let scenes = lint(
+        &these(&["resonate-lab"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
+    let unrelated = lint(
+        &these(&["resonate-sync"]),
+        Some(LINUX_TARGET),
+        false,
+        Depth::Full,
+    );
+    let off_linux = lint(
+        &these(&[UI_LAB]),
+        Some("aarch64-apple-darwin"),
+        false,
+        Depth::Full,
+    );
+    let tested = test(&these(&[UI_LAB]), true, &[], LINUX, Depth::Full);
     let beside = test(
         &these(&["resonate-ui"]),
         false,
         &["sync::".to_owned()],
         LINUX,
+        Depth::Full,
     );
-    let alone = test(&these(&["resonate-sync"]), false, &[], LINUX);
+    let alone = test(&these(&["resonate-sync"]), false, &[], LINUX, Depth::Full);
     let elsewhere = Host {
         linux: false,
         bus: false,
     };
-    let mac = test(&these(&[UI_LAB, "resonate-ui"]), false, &[], elsewhere);
+    let mac = test(
+        &these(&[UI_LAB, "resonate-ui"]),
+        false,
+        &[],
+        elsewhere,
+        Depth::Full,
+    );
 
     assert_eq!(lab.len(), 1);
     assert_eq!(
@@ -244,7 +369,7 @@ fn the_ui_lab_is_linted_and_tested_with_its_window_whenever_it_or_the_window_cha
 
 #[test]
 fn a_changed_test_run_always_holds_the_comment_and_rules_checks() {
-    let steps = test(&these(&["resonate-sync"]), false, &[], LINUX);
+    let steps = test(&these(&["resonate-sync"]), false, &[], LINUX, Depth::Full);
 
     assert_eq!(steps.len(), 1);
     assert_eq!(
@@ -265,8 +390,14 @@ fn the_tests_run_under_a_session_bus_where_there_is_one_and_take_what_is_passed_
         bus: false,
     };
 
-    let under_bus = test(&Selection::Workspace, true, &["sync::".to_owned()], bus);
-    let off_linux = test(&Selection::Workspace, false, &[], elsewhere);
+    let under_bus = test(
+        &Selection::Workspace,
+        true,
+        &["sync::".to_owned()],
+        bus,
+        Depth::Full,
+    );
+    let off_linux = test(&Selection::Workspace, false, &[], elsewhere, Depth::Full);
 
     assert_eq!(under_bus[0].program, Program::SessionBus);
     assert_eq!(

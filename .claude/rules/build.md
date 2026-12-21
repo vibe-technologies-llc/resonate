@@ -24,7 +24,24 @@ paths:
 
 **`cargo xtask` runs the checks the way CI runs them**, so the lines are written once
 (`crates/xtask`, a workspace member reaching no workspace crate and only `thiserror` and `fs4` (the
-sweep's free space) outside it, run through the `xtask` alias in `.cargo/config.toml`). `plan.rs` holds every line: `lint` is the
+sweep's free space) outside it, run through the `xtask` alias in `.cargo/config.toml`).
+
+**Locally `lint`, `test` and `check` are quick unless `--full` is given** (`Depth`): a full check
+took about thirteen minutes on a 24-thread machine, six of them in twelve clippy lines and four and
+a half in a test run whose longest tests (the analysis crate's codec-grid and reference tests, at up
+to 164 s each) held the whole run, so iterating was the cost. Quick `lint` is the default-feature
+line alone; quick `test` is `cargo nextest run --profile quick` (`QUICK_PROFILE`) without the labs.
+The `quick` profile in `.config/nextest.toml` holds a `default-filter` leaving out the heaviest
+groups: `resonate-analysis`' `suite` and its `steps`, `celt`, `granules`, `subbands` and `split`
+modules, the library's `studies`, `stored` and `schema::released`, the server's `suite`, sync's
+`nearby`, UPnP's `renderer`, Cast's `receiver`, the phones' `enrichment` and `lab`, the DSP crate's
+`suite`, `resample` and `restore`, and the tests needing the outside world (MPRIS's `bus`,
+PipeWire's hosted `reconnect`, `teardown` and `formats`, the codec's `encoded`, the library's
+`lossless`, `cues`, `keeps` and `retag`). That took the run from 265 s to about 63 s, all but 4 %
+of the tests still run. A test added to one of those groups is left out locally too, and a slow new test
+belongs in the filter. `--full` is every line, every test and both labs, and CI's clippy jobs pass
+it; a plain `cargo nextest run` uses the default profile, so a crate's own run is whole and its
+filters are never intersected away. `plan.rs` holds every line: full `lint` is the
 default-feature workspace, that same line again with `--cfg fuzzing` in a target directory of its own
 (`target/fuzzing`, `FUZZING_CFG`; on Linux only, so the crates' `fuzzing` modules that
 `cargo +nightly fuzz build` compiles are linted as it compiles them and the main build cache is not
@@ -39,8 +56,8 @@ wrapped in `dbus-run-session` on Linux where it is on the path; `unified` (`unif
 on over the headless resolve and runs the affected headless packages' tests with those features on,
 without building `resonate-ui` (*One resolve or the other*, below); `audit` is `cargo audit` over
 `Cargo.lock`; `check` is `fmt --check`, `audit`, `lint` and `test`; `android` and `ios` call the phones' own steps. CI's four clippy jobs run `cargo xtask
-lint --locked --verbose` (the arm64 one with `--target aarch64-pc-windows-msvc`). **The DSP lab is
-in the gate on Linux**: `lint` ends with `clippy --manifest-path dsp-lab/Cargo.toml --all-targets
+lint --full --locked --verbose` (the arm64 one with `--target aarch64-pc-windows-msvc`). **The DSP lab is
+in the full gate on Linux**: `lint` ends with `clippy --manifest-path dsp-lab/Cargo.toml --all-targets
 --no-default-features` and `test` with `nextest run --manifest-path dsp-lab/Cargo.toml
 --no-default-features --no-tests pass` (the references are off, so no libsoxr is wanted and a filter
 passed on that matches nothing there is no failure), so a change breaking the lab's build fails
@@ -48,7 +65,7 @@ passed on that matches nothing there is no failure), so a change breaking the la
 `resonate-dsp-lab` (`DSP_LAB`): a file under `dsp-lab/` selects it, and so does a change to
 `resonate-dsp` or `resonate-engine` or anything depending on them. Off Linux (a `--target` that is not desktop
 Linux, a Windows or Mac host) it is left out.
-**The UI lab is in the gate on Linux too**: `lint` ends with `clippy --package resonate-ui-lab
+**The UI lab is in the full gate on Linux too**: `lint` ends with `clippy --package resonate-ui-lab
 --all-targets --features window` and `test` with `nextest run --package resonate-ui-lab --features window
 --no-tests pass` (`UI_LAB`, `UI_LAB_FEATURES`), since a plain `--workspace` line resolves the member
 with no edge and builds nothing of it (*The UI lab*, below). Unlike the DSP lab it is a member, so a
@@ -194,7 +211,7 @@ written here, since xtask reaches nothing but `thiserror` and `fs4`.
 - **`.github/workflows/ci.yml` runs what `CLAUDE.md`'s command list runs, and nothing it does not**
   (push to `master`, pull requests, `workflow_dispatch`; `archlinux` containers; the token reads
   the repository and nothing more, `permissions: contents: read`): clippy through `cargo xtask lint
-  --locked --verbose` (default features, the same with `--cfg fuzzing`, the workspace headless, the binary without `ui` and with each feature alone, and
+  --full --locked --verbose` (default features, the same with `--cfg fuzzing`, the workspace headless, the binary without `ui` and with each feature alone, and
   `resonate-sync` without `device`, so code dead without a feature is warned), headless tests of every crate but the window (built and run
   by `headless` under `dbus-run-session` so the MPRIS bus tests run) and, in
   the whole-workspace job, only the tests of `resonate` and `resonate-ui`, two of the three crates whose
@@ -687,14 +704,14 @@ changes what is read or written. Which run holds which resolve:
   `cargo build` unit graphs counted 112 lab units outside the binary's graph before alignment.
   The lab binary, the scene library, and `resonate-ui` and its two build-script units with `lab`
   account for the five remaining. GPUI and its platform and renderer units are shared.
-- **CI builds, lints and tests it on Linux**: the `clippy` job's `cargo xtask lint` runs `cargo
+- **CI builds, lints and tests it on Linux**: the `clippy` job's `cargo xtask lint --full` runs `cargo
   clippy --package resonate-ui-lab --all-targets --features window` as its last line (clippy
   wraps every workspace member it compiles, so `resonate-ui`'s `on_stage.rs` is linted there too),
   and the `workspace` job names `-p resonate-ui-lab --features resonate-ui-lab/window` beside
   `resonate` and `resonate-ui`, so the lab's tests share that job's one build rather than a resolve
   of their own (the window and the binary tested there carry `lab`, which only adds). `cargo xtask
-  test` runs the lab's own nextest line as its last step, a resolve of its own locally, so
-  `cargo xtask check` covers what both jobs do. Its shot needs a compositor, a GPU and KDE's tools, so no job shoots, and the reference check
+  test --full` runs the lab's own nextest line as its last step, a resolve of its own locally, so
+  `cargo xtask check --full` covers what both jobs do. Its shot needs a compositor, a GPU and KDE's tools, so no job shoots, and the reference check
   (`ui-lab check`, `lab.md`) is local: its suite (`tests/suite.rs`, `required-features =
   ["window"]`, so a `--workspace` line builds none of it) runs the check only under
   `RESONATE_UI_LAB_REFERENCE_TESTS`, which no job sets. The Windows and macOS jobs never build it.

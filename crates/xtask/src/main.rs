@@ -57,12 +57,14 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
             &selection(asked, root)?,
             asked.target.as_deref(),
             asked.locked,
+            asked.depth,
         ),
         Task::Test => plan::test(
             &selection(asked, root)?,
             asked.locked,
             &asked.passed_on,
             host,
+            asked.depth,
         ),
 
         Task::Unified => {
@@ -86,8 +88,8 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
             let mut steps = plan::format(true);
 
             steps.extend(audited()?);
-            steps.extend(plan::lint(&selection, None, asked.locked));
-            steps.extend(plan::test(&selection, asked.locked, &[], host));
+            steps.extend(plan::lint(&selection, None, asked.locked, asked.depth));
+            steps.extend(plan::test(&selection, asked.locked, &[], host, asked.depth));
             steps
         }
 

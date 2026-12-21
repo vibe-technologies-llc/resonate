@@ -3,6 +3,7 @@ mod tests;
 
 use crate::{
     error::Error,
+    plan::Depth,
     run::Output,
     sweep::{self, Kind, Sweeping},
 };
@@ -14,12 +15,14 @@ cargo xtask <task> [flags]
 
 tasks:
   fmt [--check]             rust-formatter over the workspace, fuzz/ and dsp-lab/
-  lint                      every clippy line CI runs, -D warnings, and the DSP lab's on Linux
-  test [-- <nextest args>]  cargo nextest run over the workspace and the DSP lab, under dbus-run-session where there is one
+  lint                      clippy over the workspace with its default features, -D warnings; with --full every
+                            line CI runs, the DSP lab's and the UI lab's on Linux
+  test [-- <nextest args>]  cargo nextest run over the workspace under nextest's quick profile, under
+                            dbus-run-session where there is one; with --full every test and both labs
   unified [-- <nextest args>]
                             headless packages' tests with every direct dependency feature the workspace unifies in
   audit                     cargo audit over Cargo.lock against the advisory database, the ignores in .cargo/audit.toml
-  check                     fmt --check, audit, lint and test: the gate before a push
+  check                     fmt --check, audit, lint and test: the gate before a push (--full for CI's whole set)
   android                   the debug APK, its lint and unit tests, then the native check (ANDROID_HOME)
   ios [--build]             the iOS host tests and the Swift logic; with --build the native library and a clean build
   sweep                     the build folders of every checkout: what no build touched in 7 days goes, then the
@@ -28,6 +31,7 @@ tasks:
   help                      this
 
 flags:
+  --full                    every clippy line, every test and both labs, as CI runs them
   --changed                 lint and test only the packages changed since origin/master and those
                             depending on them; resonate-words-build is always tested
   --since <rev>             what --changed compares against (implies --changed)
@@ -112,6 +116,7 @@ pub struct Asked {
     pub target: Option<String>,
     pub locked: bool,
     pub keep_going: bool,
+    pub depth: Depth,
     pub output: Output,
     pub passed_on: Vec<String>,
     pub sweeping: Sweeping,
@@ -126,6 +131,7 @@ struct Flags {
     target: Option<String>,
     locked: bool,
     keep_going: bool,
+    full: bool,
     verbose: bool,
     help: bool,
     passed_on: Vec<String>,
@@ -157,6 +163,7 @@ pub fn parsed(words: impl IntoIterator<Item = String>) -> Result<Asked, Error> {
             "--target" => flags.target = Some(value_of(&mut words, "--target")?),
             "--locked" => flags.locked = true,
             "--keep-going" => flags.keep_going = true,
+            "--full" => flags.full = true,
             "-v" | "--verbose" => flags.verbose = true,
             "-h" | "--help" => flags.help = true,
             "--dry-run" => flags.dry_run = true,
@@ -201,7 +208,7 @@ fn refuse_what_does_not_apply(task: Task, flags: &Flags) -> Result<(), Error> {
     let nextest = [Task::Test, Task::Unified];
     let sweep = [Task::Sweep];
 
-    let given: [(&'static str, bool, &[Task]); 13] = [
+    let given: [(&'static str, bool, &[Task]); 14] = [
         ("--check", flags.check, &[Task::Format]),
         ("--build", flags.build, &[Task::Ios]),
         ("--target", flags.target.is_some(), &[Task::Lint]),
@@ -211,6 +218,7 @@ fn refuse_what_does_not_apply(task: Task, flags: &Flags) -> Result<(), Error> {
             &changed,
         ),
         ("--locked", flags.locked, &locked),
+        ("--full", flags.full, &changed),
         ("--", !flags.passed_on.is_empty(), &nextest),
         ("--dry-run", flags.dry_run, &sweep),
         ("--budget-only", flags.budget_only, &sweep),
@@ -299,6 +307,11 @@ fn asked(task: Task, flags: Flags, sweeping: Sweeping) -> Asked {
         target: flags.target,
         locked: flags.locked,
         keep_going: flags.keep_going,
+        depth: if flags.full {
+            Depth::Full
+        } else {
+            Depth::Quick
+        },
         output: if flags.verbose {
             Output::Streamed
         } else {
