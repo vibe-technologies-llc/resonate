@@ -2200,9 +2200,16 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     and what the key does next. A rail is filled in `TEXT`, accent under the pointer or held. The
     volume reading is always drawn, `theme::volume_reading()` wide (`opacity(0)` left a hole);
     `kit::figure` draws it, the same face as the clocks.
-- **The play mark carries its optical nudge in the art, not a margin.** `play.svg` sits half a unit
-  right of the 24-box centre because a triangle centred by bounding box reads left; a `margin-left`
-  on the play state alone moved the mark sideways on every toggle.
+- **The play mark carries its optical nudge in the art, not a margin.** `play.svg` stands a unit
+  and a half right of the 24-box centre, its weight (the triangle's centroid) within half a unit of
+  the middle (`the_play_triangle_weighs_on_the_middle_of_its_drawing`), because a triangle centred by
+  bounding box reads left; a `margin-left` on the play state alone moved the mark sideways on every
+  toggle.
+- **The play circle's mark stands on whole device pixels.** gpui snaps each edge of a quad and of
+  an svg to the nearest device pixel, so a mark sitting a half pixel inside its circle is pushed to
+  one side and the play and pause glyphs read off centre. `TRANSPORT_PLAY` keeps a margin of 8 (40
+  round a 24 mark), whole at every display scale from 1 to 2 in quarters
+  (`the_play_mark_stands_on_whole_device_pixels_inside_its_circle_at_every_common_scale`).
 - **Lyrics: the look starts with the track, and the pane follows the playing track alone.**
   `look_for_lyrics` runs on `RootView`'s observer of `PlayerModel`, so a track change searches whatever
   pane is in front. `RootView::wanted_lyrics` builds a `Wanted` from the queue row and `StreamDigest`

@@ -1135,7 +1135,7 @@ const SEARCH_WIDTH: f32 = 560.0;
 const TRANSPORT_HEIGHT: f32 = 92.0;
 const TRANSPORT_CENTRE: f32 = 560.0;
 const TRANSPORT_STEP: Control = Control::of(36.0, 22.0);
-const TRANSPORT_PLAY: Control = Control::of(40.0, 23.0);
+const TRANSPORT_PLAY: Control = Control::of(40.0, 24.0);
 const TOGGLE: Control = Control::of(32.0, 16.0);
 const VOLUME_READING: f32 = 34.0;
 const SLEEP_READING: f32 = 34.0;
@@ -1861,6 +1861,22 @@ mod tests {
         }
 
         wear(Appearance::DEFAULT);
+    }
+
+    #[test]
+    fn the_play_mark_stands_on_whole_device_pixels_inside_its_circle_at_every_common_scale() {
+        let margin = (TRANSPORT_PLAY.hit - TRANSPORT_PLAY.mark) / 2.0;
+
+        for display_scale in [1.0_f32, 1.25, 1.5, 1.75, 2.0] {
+            let in_device_pixels = margin * display_scale;
+
+            assert_eq!(
+                in_device_pixels,
+                in_device_pixels.round(),
+                "the play mark sits {in_device_pixels} device pixels in at a scale of \
+                 {display_scale}, so snapping pushes it to one side"
+            );
+        }
     }
 
     #[test]

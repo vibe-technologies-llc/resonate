@@ -285,6 +285,40 @@ mod tests {
     }
 
     #[test]
+    fn the_play_triangle_weighs_on_the_middle_of_its_drawing() {
+        const MIDDLE: f32 = 12.0;
+        const OFF_THE_MIDDLE_AT_MOST: f32 = 0.5;
+
+        let drawing = String::from_utf8_lossy(Icon::Play.drawing()).into_owned();
+        let path = drawing
+            .split("d=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("the play icon draws one path");
+        let figures: Vec<f32> = path
+            .split(|letter: char| letter.is_ascii_alphabetic() || letter.is_whitespace())
+            .filter(|figure| !figure.is_empty())
+            .map(|figure| figure.parse().expect("the play path holds only figures"))
+            .collect();
+
+        assert_eq!(
+            figures.len(),
+            6,
+            "the play icon is not one triangle: {path}"
+        );
+
+        let corners = figures.chunks(2);
+        let centroid_x = corners.clone().map(|corner| corner[0]).sum::<f32>() / 3.0;
+        let centroid_y = corners.map(|corner| corner[1]).sum::<f32>() / 3.0;
+
+        assert!(
+            (centroid_x - MIDDLE).abs() <= OFF_THE_MIDDLE_AT_MOST,
+            "the triangle's weight stands at {centroid_x}, so it reads off the middle of a circle"
+        );
+        assert_eq!(centroid_y, MIDDLE);
+    }
+
+    #[test]
     fn every_icon_is_embedded_under_the_path_it_is_drawn_from() {
         for icon in Icon::ALL.iter().copied() {
             let loaded = Embedded
