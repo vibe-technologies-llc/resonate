@@ -281,18 +281,22 @@ impl RootView {
         let now_playing = self.now_playing_panel(&state, digest.as_deref(), sink, cx);
         let stands = self.where_the_song_stands(&state, shown_position, cx);
         let inks = Inks::of_the_theme();
+        let art = self.now_playing.read(cx).cover_shown().cloned();
+        let tint = self.bar_tint(art.as_ref(), corners, cx);
 
         div()
             .id("playback-bar")
             .named_as(Role::Group, words::transport::playback(), "")
             .flex()
             .flex_col()
+            .relative()
             .flex_none()
             .border_t_1()
             .border_color(rgb(theme::soft_edge()))
             .rounded_bl(corners.bottom_left)
             .rounded_br(corners.bottom_right)
             .bg(rgb(theme::surface()))
+            .children(tint)
             .child(
                 div()
                     .flex_in_reading_order()

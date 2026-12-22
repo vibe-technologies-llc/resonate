@@ -474,6 +474,35 @@ pub(crate) fn button_when(
         .child(label)
 }
 
+pub(crate) fn leading_button(
+    id: impl Into<ElementId>,
+    icon: Icon,
+    label: impl Into<SharedString>,
+    saying: impl Into<SharedString>,
+) -> Stateful<Div> {
+    button(id, Some(icon), label, saying, Tone::Primary)
+        .rounded_full()
+        .px_5()
+}
+
+const ROUND_BUTTON_WASH: u8 = 0x1a;
+
+pub(crate) fn round_button(
+    id: impl Into<ElementId>,
+    icon: Icon,
+    label: &str,
+    saying: impl Into<SharedString>,
+) -> Stateful<Div> {
+    let saying = saying.into();
+    let drawn = icons::icon(icon, theme::row_control_icon(), theme::text());
+
+    marked(Press::Takes, id, drawn, saying.clone())
+        .named_as(Role::Button, label, &saying)
+        .size(px(theme::button_height()))
+        .rounded_full()
+        .bg(theme::tinted(theme::text(), ROUND_BUTTON_WASH))
+}
+
 const fn hover_alpha(tone: Tone) -> u8 {
     match tone {
         Tone::Ghost | Tone::Outlined | Tone::Destructive => 0xff,
@@ -1921,15 +1950,26 @@ pub(crate) fn rule() -> Div {
 }
 
 pub(crate) fn heading() -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap_3()
-        .px_6()
-        .pt_5()
-        .pb_4()
+    hero_heading()
         .border_b_1()
         .border_color(rgb(theme::border()))
+}
+
+pub(crate) fn hero_heading() -> Div {
+    div().flex().flex_col().gap_3().px_6().pt_5().pb_4()
+}
+
+pub(crate) fn shelf_name(text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+
+    div()
+        .id(text.clone())
+        .headed(2, &text)
+        .flex_none()
+        .text_size(px(theme::text_lg()))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(theme::text()))
+        .child(text)
 }
 
 pub(crate) fn way_back(
@@ -1994,7 +2034,7 @@ pub(crate) fn hero_title(text: impl IntoElement + Spelt, room: Pixels) -> Statef
         .headed(1, &spelt)
         .text_size(px(theme::text_title()))
         .line_height(px(theme::text_title() * 1.15))
-        .font_weight(FontWeight::BOLD)
+        .font_weight(FontWeight::EXTRA_BOLD)
         .text_color(rgb(theme::text()))
         .when_else(
             room > px(0.0),

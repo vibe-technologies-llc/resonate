@@ -109,9 +109,11 @@ data.
   (`RootView::speak`), `settle_in` (`RootView::settle_the_region`) and `show_in` (`choose_pane`,
   as a press on the sidebar). The lab writes none of its own, so a switch looks as the
   listener's own choice would.
-- **`Switches` are what the lab varies**: a `Pane`, a `Theme`, an accent (`None`, the palette's
+- **`Switches` are what the lab varies**: a `Pane`, a `LabPage` (`listing`, or the first `album`,
+  `artist` or `playlist` of the scene opened by `open_in`; a step to another pane goes back to
+  `listing`, `a_step_to_another_pane_leaves_the_page_opened_in_the_last`), a `Theme`, an accent (`None`, the palette's
   own, spelled `own`), a `TextSize`, a language (`None`, the scene's, spelled `scene`) and a
-  `RegionTag`; `Switches::AS_BUILT` is the Tracks pane, `Appearance::DEFAULT` and en-US. Its
+  `RegionTag`; `Switches::AS_BUILT` is the Tracks pane's listing, `Appearance::DEFAULT` and en-US. Its
   `Appearance` follows the desktop in nothing, so a picture is the same on every machine
   (`the_lab_never_follows_the_desktop_so_a_shot_is_the_same_on_every_machine`). Each switch is
   spelled as the settings file spells the value (`Switch::spellings`, which `ui-lab list` prints),
@@ -136,10 +138,10 @@ data.
   `--settle-within`, 30 s by default), and has `spectacle` write the screen. Readiness is computed
   by `settling.rs` (zero-cost no-ops outside `test` and `lab`): catalog reads finished, the player
   caught up with the engine's events and state, every drawn cover and image decoded (`Drawer` idle,
-  no model decode in flight, and no cache miss in the last rendered frame, catching covers throttled
+  no model decode in flight, no sleeve or tint being drawn, and no cache miss in the last rendered frame, catching covers throttled
   by `DECODES_AT_ONCE`), lyrics loaded and placed where shown, no layout measurement resizing, no
-  motion running (`with_animation` via `settling::tracked`, `Flip`, `Handover` in `NowPlaying` and
-  `ListeningView`, withdrawing toasts, lyrics glide/turns, continuous visualiser/backdrop), and no
+  motion running (`with_animation` via `settling::tracked`, `Flip`, `Handover` in `NowPlaying`,
+  its bar tint and `ListeningView`, withdrawing toasts, lyrics glide/turns, continuous visualiser/backdrop), and no
   `AutoHidden` scrollbar lingering or fading, followed by a full uncached refresh and two quiet
   frames (`QUIET_FRAMES`) before the ready file is written atomically. If the ceiling expires first,
   the window reports `Settled::TimedOut` and `shoot` fails with `Error::SceneUnsettled` naming what
@@ -156,7 +158,8 @@ data.
   `<scene>` as built and `<scene>.<switch>-<value>` per switch turned
   (`hebrew-rtl.pane-albums`), and kept as `crates/resonate-ui-lab/references/<name>.png`. Every
   scene is kept as built (`every_scene_is_kept_as_built`), with the lyrics pane, the albums grid
-  right to left and the light theme at a larger text beside them; about 1.5 MB in all, each
+  right to left, the light theme at a larger text and the opened artist, playlist and album pages
+  (one right to left, one light) beside them; about 2.5 MB in all, each
   re-encoded as 8-bit RGB at `png`'s highest compression. `ui-lab record [NAME…]` shoots each once
   and keeps it (every one, and any file no reference names removed, when none is named); `ui-lab
   check [NAME…]` shoots each once by running `shoot` as a child and compares pixel by pixel

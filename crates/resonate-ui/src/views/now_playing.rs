@@ -10,7 +10,7 @@ use resonate_engine::{PlaybackState, PlayerState};
 use crate::{
     models::Picture,
     motion::Handover,
-    views::{root::Magnified, transport::Playing},
+    views::{root::Magnified, sleeve::BarTint, transport::Playing},
 };
 
 pub(super) const COVER_HELD_FOR: Duration = Duration::from_millis(400);
@@ -96,6 +96,7 @@ pub(crate) struct NowPlaying {
     song: Handover<ShownSong, (Rc<Playing>, bool)>,
     cover: Handover<Option<Magnified>, Face>,
     signal: Option<Signal>,
+    pub(crate) tint: BarTint,
 }
 
 impl NowPlaying {
@@ -209,9 +210,18 @@ impl NowPlaying {
         None
     }
 
+    pub(super) fn cover_shown(&self) -> Option<&Picture> {
+        self.cover
+            .shown()
+            .and_then(Option::as_ref)
+            .map(|(art, _)| art)
+    }
+
     #[cfg(any(test, feature = "lab"))]
     pub(crate) fn is_handing_over(&self) -> bool {
-        self.song.leaving().is_some() || self.cover.leaving().is_some()
+        self.song.leaving().is_some()
+            || self.cover.leaving().is_some()
+            || self.tint.is_handing_over()
     }
 
     #[cfg(test)]

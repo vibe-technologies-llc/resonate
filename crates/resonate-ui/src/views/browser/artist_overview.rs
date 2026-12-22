@@ -525,14 +525,7 @@ impl RootView {
                     .gap_3()
                     .px_6()
                     .pb_2()
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(theme::text_base()))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(theme::text()))
-                            .child(title),
-                    )
+                    .child(kit::shelf_name(title))
                     .child(
                         div()
                             .flex_1()
@@ -583,14 +576,7 @@ impl RootView {
                     .gap_3()
                     .px_6()
                     .pb_2()
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(theme::text_base()))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(theme::text()))
-                            .child(words::search::not_in_your_library()),
-                    )
+                    .child(kit::shelf_name(words::search::not_in_your_library()))
                     .child(
                         div()
                             .flex_1()
@@ -661,14 +647,7 @@ impl RootView {
                     .items_center()
                     .gap_3()
                     .px_6()
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(theme::text_base()))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(theme::text()))
-                            .child(words::browser::discography()),
-                    )
+                    .child(kit::shelf_name(words::browser::discography()))
                     .children(filters)
                     .child(div().flex_1())
                     .child(self.in_the_pane_ring(
@@ -729,14 +708,7 @@ impl RootView {
                     .items_center()
                     .gap_3()
                     .px_6()
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(theme::text_base()))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(theme::text()))
-                            .child(words::browser::similar_in_your_library()),
-                    )
+                    .child(kit::shelf_name(words::browser::similar_in_your_library()))
                     .child(
                         div()
                             .flex_1()

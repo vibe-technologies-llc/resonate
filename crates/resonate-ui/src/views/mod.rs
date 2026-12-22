@@ -45,6 +45,7 @@ pub(crate) mod settings;
 mod sharing;
 mod sheets;
 pub(crate) mod shortcuts;
+pub(crate) mod sleeve;
 pub(crate) mod slider;
 mod social;
 pub(crate) mod sorting;

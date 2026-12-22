@@ -1,11 +1,14 @@
+use std::sync::Arc;
+
 use gpui::{
     App, AppContext as _, AsyncApp, Bounds, Entity, SharedString, Task, WindowBounds, WindowHandle,
 };
 use resonate_core::Appearance;
+use resonate_library::{AlbumQuery, ArtistQuery, Direction, PlaylistOrder};
 use resonate_words::{Language, LanguageChoice, RegionChoice, RegionTag};
 
 use crate::{
-    Error, Pane, Result, RootView, WindowKind,
+    Error, Pane, ResonateApp, Result, RootView, Selection, WindowKind,
     app::{self, WINDOW_TITLE},
     fonts, theme,
 };
@@ -14,6 +17,31 @@ use crate::{
 pub enum Placing {
     AsOpenedFirst,
     Maximised,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LabPage {
+    Listing,
+    Album,
+    Artist,
+    Playlist,
+}
+
+impl LabPage {
+    pub const ALL: [Self; 4] = [Self::Listing, Self::Album, Self::Artist, Self::Playlist];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Listing => "listing",
+            Self::Album => "album",
+            Self::Artist => "artist",
+            Self::Playlist => "playlist",
+        }
+    }
+
+    pub fn parse(spelled: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|page| page.as_str() == spelled)
+    }
 }
 
 pub fn lab_application() -> gpui::Application {
@@ -68,4 +96,44 @@ pub fn settle_in(root: &Entity<RootView>, region: RegionTag, cx: &mut App) {
 
 pub fn show_in(root: &Entity<RootView>, pane: Pane, cx: &mut App) {
     root.update(cx, |root, cx| root.choose_pane(pane, cx));
+}
+
+pub fn open_in(root: &Entity<RootView>, page: LabPage, cx: &mut App) {
+    let library = Arc::clone(&cx.global::<ResonateApp>().library);
+
+    root.update(cx, |root, cx| match page {
+        LabPage::Listing => {}
+
+        LabPage::Album => {
+            if let Some(album) = first_of(library.albums(&AlbumQuery::default())) {
+                root.opened(Selection::Album(album.id), cx);
+            }
+        }
+
+        LabPage::Artist => {
+            if let Some(artist) = first_of(library.artists(&ArtistQuery::default())) {
+                root.opened(Selection::Artist(artist.id), cx);
+            }
+        }
+
+        LabPage::Playlist => {
+            if let Some(playlist) =
+                first_of(library.playlists(PlaylistOrder::default(), Direction::default(), None))
+            {
+                root.show_playlist(Some(playlist.id), cx);
+                root.set_pane(Pane::Playlists, cx);
+            }
+        }
+    });
+}
+
+fn first_of<T>(read: resonate_library::Result<Vec<T>>) -> Option<T> {
+    match read {
+        Ok(rows) => rows.into_iter().next(),
+
+        Err(error) => {
+            tracing::error!(%error, "the scene's catalog could not be read for a page of it");
+            None
+        }
+    }
 }

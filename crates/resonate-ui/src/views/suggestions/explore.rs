@@ -745,23 +745,21 @@ impl RootView {
             .flex_nowrap()
             .pt_2()
             .child(self.in_the_pane_ring(
-                kit::button(
+                kit::leading_button(
                     "explore-playlist-play",
-                    Some(Icon::Play),
+                    Icon::Play,
                     words::suggestions::play(),
                     words::suggestions::play_hint(),
-                    Tone::Primary,
                 ),
                 move |this, _, cx| this.play_explored_playlist(&playing, 0, false, cx),
                 cx,
             ))
             .child(self.in_the_pane_ring(
-                kit::button(
+                kit::round_button(
                     "explore-playlist-shuffle",
-                    Some(Icon::Shuffle),
+                    Icon::Shuffle,
                     words::suggestions::shuffle(),
                     words::suggestions::shuffle_hint(),
-                    Tone::Outlined,
                 ),
                 move |this, _, cx| this.play_explored_playlist(&shuffling, 0, true, cx),
                 cx,
@@ -813,7 +811,7 @@ impl RootView {
                 cx,
             ));
 
-        let heading = kit::heading()
+        let heading = kit::hero_heading()
             .child(self.in_the_pane_ring(
                 kit::way_back(
                     "explore-playlist-back",
@@ -838,7 +836,10 @@ impl RootView {
                             .min_w(px(0.0))
                             .gap_1()
                             .child(kit::eyebrow(words::suggestions::explore_playlist_eyebrow()))
-                            .child(kit::title(SharedString::from(playlist.name.clone())))
+                            .child(kit::hero_title(
+                                SharedString::from(playlist.name.clone()),
+                                self.hero_words_within(),
+                            ))
                             .child(kit::subtitle(SharedString::from(playlist.subtitle.clone())))
                             .child(kit::figure(explore_measured(&playlist)))
                             .child(actions),
@@ -1149,6 +1150,11 @@ impl RootView {
                     .update(cx, |server, cx| server.cover_of_offer(offer, drawn_at, cx))
             })
             .collect();
+
+        if matches!(drawn_at, Drawn::OnThePage) {
+            self.wears_the_ground_of(drawn.iter().cloned(), cx);
+        }
+
         Mosaic {
             drawn: &drawn,
             mark: explore_icon(playlist.kind),

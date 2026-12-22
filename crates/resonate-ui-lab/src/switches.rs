@@ -1,7 +1,7 @@
 use std::fmt;
 
 use resonate_core::{Accent, Appearance, Following, TextSize, Theme};
-use resonate_ui::Pane;
+use resonate_ui::{LabPage, Pane};
 use resonate_words::{Language, RegionTag};
 
 use crate::error::{Error, Result};
@@ -12,6 +12,7 @@ const THE_SCENES_OWN: &str = "scene";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Switch {
     Pane,
+    Page,
     Theme,
     Accent,
     TextSize,
@@ -20,8 +21,9 @@ pub enum Switch {
 }
 
 impl Switch {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Pane,
+        Self::Page,
         Self::Theme,
         Self::Accent,
         Self::TextSize,
@@ -32,6 +34,7 @@ impl Switch {
     pub const fn key(self) -> &'static str {
         match self {
             Self::Pane => "pane",
+            Self::Page => "page",
             Self::Theme => "theme",
             Self::Accent => "accent",
             Self::TextSize => "text-size",
@@ -47,6 +50,7 @@ impl Switch {
     pub fn spellings(self) -> Vec<String> {
         match self {
             Self::Pane => Pane::ALL.map(|pane| pane.as_str().to_owned()).to_vec(),
+            Self::Page => LabPage::ALL.map(|page| page.as_str().to_owned()).to_vec(),
             Self::Theme => Theme::ALL.map(|theme| theme.as_str().to_owned()).to_vec(),
             Self::Accent => accents().map(accent_spelled).to_vec(),
             Self::TextSize => TextSize::ALL.map(|size| size.as_str().to_owned()).to_vec(),
@@ -71,6 +75,7 @@ pub enum Step {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Switches {
     pub pane: Pane,
+    pub page: LabPage,
     pub theme: Theme,
     pub accent: Option<Accent>,
     pub text_size: TextSize,
@@ -81,6 +86,7 @@ pub struct Switches {
 impl Switches {
     pub const AS_BUILT: Self = Self {
         pane: Pane::Tracks,
+        page: LabPage::Listing,
         theme: Appearance::DEFAULT.theme,
         accent: Appearance::DEFAULT.accent,
         text_size: Appearance::DEFAULT.text_size,
@@ -103,6 +109,7 @@ impl Switches {
     pub fn spelled(&self, switch: Switch) -> String {
         match switch {
             Switch::Pane => self.pane.as_str().to_owned(),
+            Switch::Page => self.page.as_str().to_owned(),
             Switch::Theme => self.theme.as_str().to_owned(),
             Switch::Accent => accent_spelled(self.accent),
             Switch::TextSize => self.text_size.as_str().to_owned(),
@@ -119,6 +126,7 @@ impl Switches {
 
         match switch {
             Switch::Pane => self.pane = Pane::parse(spelled).ok_or_else(unspelled)?,
+            Switch::Page => self.page = LabPage::parse(spelled).ok_or_else(unspelled)?,
             Switch::Theme => self.theme = Theme::parse(spelled).ok_or_else(unspelled)?,
 
             Switch::Accent => {
@@ -146,7 +154,12 @@ impl Switches {
 
     pub fn step(&mut self, switch: Switch, step: Step) {
         match switch {
-            Switch::Pane => self.pane = stepped(&Pane::ALL, self.pane, step),
+            Switch::Pane => {
+                self.pane = stepped(&Pane::ALL, self.pane, step);
+                self.page = LabPage::Listing;
+            }
+
+            Switch::Page => self.page = stepped(&LabPage::ALL, self.page, step),
             Switch::Theme => self.theme = stepped(&Theme::ALL, self.theme, step),
             Switch::Accent => self.accent = stepped(&accents(), self.accent, step),
             Switch::TextSize => self.text_size = stepped(&TextSize::ALL, self.text_size, step),
@@ -236,6 +249,18 @@ mod tests {
         assert_eq!(switches.language, None);
         assert_eq!(switches.spelled(Switch::Accent), "own");
         assert_eq!(switches.spelled(Switch::Language), "scene");
+    }
+
+    #[test]
+    fn a_step_to_another_pane_leaves_the_page_opened_in_the_last() {
+        let mut switches = Switches {
+            page: LabPage::Artist,
+            ..Switches::AS_BUILT
+        };
+
+        switches.step(Switch::Pane, Step::On);
+
+        assert_eq!(switches.page, LabPage::Listing);
     }
 
     #[test]

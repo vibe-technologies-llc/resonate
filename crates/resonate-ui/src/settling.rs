@@ -199,6 +199,8 @@ mod active {
             || root.player.read(cx).is_decoding_pictures()
             || root.server.read(cx).is_fetching_covers()
             || listening.is_sampling()
+            || root.browsing.read(cx).sleeves.is_drawing()
+            || root.now_playing.read(cx).tint.is_sampling()
         {
             return Some(Unsettled::Covers);
         }

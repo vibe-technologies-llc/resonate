@@ -1,6 +1,6 @@
 ---
 name: ui-lab
-description: Open Resonate's desktop window on a fixed lab scene with live switches for pane, theme, accent, text size, language and region, or shoot a scene to a PNG in a hosted virtual KWin without touching the live session, or check every screen against the committed reference shots and record new ones. Use whenever a screen of the window needs to be seen, compared before and after a change, checked for a regression after touching `resonate-ui`, or reached in a given state (a language, a theme, a pane) faster than by driving the real app.
+description: Open Resonate's desktop window on a fixed lab scene with live switches for pane, opened page, theme, accent, text size, language and region, or shoot a scene to a PNG in a hosted virtual KWin without touching the live session, or check every screen against the committed reference shots and record new ones. Use whenever a screen of the window needs to be seen, compared before and after a change, checked for a regression after touching `resonate-ui`, or reached in a given state (a language, a theme, a pane) faster than by driving the real app.
 ---
 
 # The UI lab
@@ -21,6 +21,7 @@ names every scene and every value each switch takes.
 ```bash
 cargo ui-lab shoot playing-with-lyrics --pane lyrics --out shots/lyrics.png
 cargo ui-lab shoot hebrew-rtl --theme resonate-light --text-size large --out shots/rtl.png
+cargo ui-lab shoot huge-library --page artist --theme nord --out shots/artist.png
 cargo ui-lab shoot party-guest --pane party --language fr --region de-DE --out shots/party.png
 ```
 
@@ -54,10 +55,11 @@ cargo ui-lab record playing-with-lyrics.pane-lyrics
 ```
 
 `crates/resonate-ui-lab/references/` keeps one PNG a reference: every scene as built, plus
-`playing-with-lyrics.pane-lyrics`, `hebrew-rtl.pane-albums` and
-`long-titles.theme-resonate-light.text-size-large` (`ui-lab list` names them on its `reference:`
-line). `check` shoots each once (about forty seconds for all eleven idle, around a minute under
-load) and compares it pixel by pixel with its picture; it prints `same`, `changed`, `resized`,
+`playing-with-lyrics.pane-lyrics`, `hebrew-rtl.pane-albums`,
+`long-titles.theme-resonate-light.text-size-large`, `huge-library.page-artist`,
+`huge-library.page-playlist`, `hebrew-rtl.page-artist` and
+`long-titles.page-album.theme-resonate-light` (`ui-lab list` names them on its `reference:`
+line). `check` shoots each once (about a minute for all fifteen, longer under load) and compares it pixel by pixel with its picture; it prints `same`, `changed`, `resized`,
 `unrecorded` or `stale` a line, and on a change keeps the fresh shot and `<name>.difference.png`
 (the reference dimmed to grey, every changed pixel red) in the scratch folder it names, exiting 1.
 Look at the marked copy first: a change you meant is accepted by `cargo ui-lab record <name>` (or a
@@ -80,7 +82,7 @@ cargo ui-lab
 ```
 
 opens the scene's window and a second small window, the switchboard (`ui-lab`), with a `‹` and `›`
-on each switch: pane, theme, accent, text size, language and region, each applied at once through
+on each switch: pane, page (the listing, or the first album, artist or playlist opened), theme, accent, text size, language and region, each applied at once through
 the same calls the settings pane makes (`RootView::speak`, `RootView::settle_the_region`, the theme's
 `wear`, `choose_pane`). Every change is written to `$XDG_STATE_HOME/resonate-ui-lab/last-shown`
 (`~/.local/state/…` without it), so a bare `cargo ui-lab` after a rebuild reopens the scene and every

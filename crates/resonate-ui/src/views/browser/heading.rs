@@ -249,6 +249,11 @@ impl RootView {
             cx,
         );
         let cover_title = title.clone();
+        let worn = self
+            .library
+            .update(cx, |library, cx| library.cover(id, Drawn::OnThePage, cx));
+
+        self.wears_the_ground_of(worn, cx);
 
         let cover = menu::opens_a_menu(
             cover,
@@ -340,7 +345,7 @@ impl RootView {
                         row.child(
                             div()
                                 .text_size(px(theme::text_xs()))
-                                .text_color(rgb(theme::faint()))
+                                .text_color(rgb(theme::muted()))
                                 .truncate()
                                 .child(SharedString::from(note)),
                         )
@@ -372,7 +377,7 @@ impl RootView {
                 column.child(
                     div()
                         .text_size(px(theme::text_xs()))
-                        .text_color(rgb(theme::faint()))
+                        .text_color(rgb(theme::muted()))
                         .truncate()
                         .child(SharedString::from(facts)),
                 )
@@ -383,7 +388,7 @@ impl RootView {
             )
             .child(actions);
 
-        kit::heading().child(self.way_back(cx)).child(
+        kit::hero_heading().child(self.way_back(cx)).child(
             kit::hero(self.rooms.hero_row.clone())
                 .child(kit::hero_art(cover))
                 .child(about),
@@ -423,6 +428,11 @@ impl RootView {
         let reads_further = library.can_enrich();
         let favourite = library.favoured_artist(id);
         let records = around.records.len();
+        let covered = around
+            .records
+            .iter()
+            .find(|album| album.has_cover_art)
+            .map(|album| album.id);
         let unheld_albums = library.albums_not_held().len();
 
         let any_records = records + unheld_albums;
@@ -438,9 +448,19 @@ impl RootView {
 
         let words_within = self.hero_words_within();
         let side = kit::hero_side();
-        let portrait_el = match self.library.update(cx, |library, cx| {
+        let art = self.library.update(cx, |library, cx| {
             library.portrait(id, Portrayed::OnThePage, cx)
-        }) {
+        });
+        let worn = art.clone().or_else(|| {
+            covered.and_then(|album| {
+                self.library
+                    .update(cx, |library, cx| library.cover(album, Drawn::OnThePage, cx))
+            })
+        });
+
+        self.wears_the_picture(worn, cx);
+
+        let portrait_el = match art {
             Some(art) => portrait_frame(art, side).into_any_element(),
             None => kit::avatar(&name, true)
                 .size(px(side))
@@ -511,7 +531,7 @@ impl RootView {
                         row.child(
                             div()
                                 .text_size(px(theme::text_xs()))
-                                .text_color(rgb(theme::faint()))
+                                .text_color(rgb(theme::muted()))
                                 .truncate()
                                 .child(SharedString::from(note)),
                         )
@@ -585,7 +605,7 @@ impl RootView {
                     .child(self.artist_tabs(shows, any_records, tracks, cx)),
             );
 
-        kit::heading().child(self.way_back(cx)).child(
+        kit::hero_heading().child(self.way_back(cx)).child(
             kit::hero(self.rooms.hero_row.clone())
                 .child(kit::hero_art(portrait))
                 .child(about),
@@ -713,12 +733,11 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         self.in_the_pane_ring(
-            kit::button(
+            kit::leading_button(
                 "play-all",
-                Some(Icon::Play),
+                Icon::Play,
                 words::browser::play(),
                 words::browser::play_all_hint(),
-                Tone::Primary,
             ),
             press,
             cx,
@@ -731,12 +750,11 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         self.in_the_pane_ring(
-            kit::button(
+            kit::round_button(
                 "shuffle-all",
-                Some(Icon::Shuffle),
+                Icon::Shuffle,
                 words::browser::shuffle(),
                 words::browser::shuffle_all_hint(),
-                Tone::Outlined,
             ),
             press,
             cx,

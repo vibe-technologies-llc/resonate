@@ -246,6 +246,11 @@ impl RootView {
                     .update(cx, |pane, _| pane.shown.finding_holds_the_caret = finding);
 
                 let shown = self.pane_shown(cx);
+
+                self.sleeve_taken_off(cx);
+
+                let content = self.pane_within(window, cx);
+                let sleeve = self.sleeve_under(&shown, cx);
                 let named = match self.search_in_front(cx) {
                     Some(_) => words::root::search_region(),
                     None => self.pane.label(),
@@ -254,10 +259,12 @@ impl RootView {
                     div()
                         .id(PANE_REGION)
                         .regioned(named)
+                        .relative()
                         .size_full()
                         .flex()
                         .flex_col()
-                        .child(self.pane_within(window, cx)),
+                        .children(sleeve)
+                        .child(content),
                     shown,
                     motion::ARRIVES_OVER,
                 )

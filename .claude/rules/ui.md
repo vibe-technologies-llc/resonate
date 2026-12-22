@@ -119,7 +119,8 @@ the root's list:
   `is_armed`, `lower`, `disarm`), and the root's `arm`, `is_armed`, `lower` and `disarm` reach them;
   a handler that stores a setting, toasts or sends a command stays the root's and updates the pane
   for its part (`this.settings_pane.update(…)`), a task it spawns stored on the pane once spawned.
-- `BrowsePanes` (`views/browsing.rs`): what the browse panes hold between frames, in seven parts:
+- `BrowsePanes` (`views/browsing.rs`): what the browse panes hold between frames, in eight parts:
+  the `Sleeves` an opened page wears (*An opened page wears its art*),
   `Scrolls` (the pane enlarged to fit its text, the listings' and opened playlist's rows, an
   artist's records, the search page, the
   Sort pop-up's list, the shelves and strips by id, `BrowsePanes::shelf`, and each playlist's rows
@@ -1239,11 +1240,11 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
     colour, one meaning in every palette. `theme::tinted` makes a colour a wash; `theme::selection` is
     the accent worn thin.
 - **Seventeen themes are dark and two are light; contrast tests hold each readable.** Nineteen
-  (`Theme::ALL`), the two light ones last: dark are Resonate's own charcoal with warm white type, Midnight,
+  (`Theme::ALL`), the two light ones last: dark are Resonate's own cold near-black, a neutral a step off AMOLED's with cool white type and the mauve alone for colour, Midnight,
   Graphite, AMOLED, Plum, Rosé Pine, Rosé Pine Moon, Catppuccin Mocha, Macchiato, Frappé, Nord,
   Gruvbox Dark, Tokyo Night, Dracula, One Dark, Solarized Dark and High Contrast (pure black
   ground, white text, every bar below at 7:1, drawn edges at 4.5:1; `high-contrast`); light are
-  Resonate Light (`resonate-light`, warm paper ground, the same mauve native accent) and High
+  Resonate Light (`resonate-light`, cool white ground, the same mauve native accent) and High
   Contrast Light (`high-contrast-light`, pure white ground, black text, the same 7:1 and 4.5:1
   bars). Each carries the same seven accents (`Accent::ALL`: Mauve, Blue, Teal, Green, Amber,
   Peach, Red) under its own hex; on a light ground they are drawn deep (lightness .26, and .16 in
@@ -1326,7 +1327,9 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   one, `kit::field_lit()` a field's lit edge, `kit::uncovered_mark(side)` the disc where no picture
   is.
 - **A control is a `kit::button` in one of four tones; nothing draws its own.** `Tone::Primary` =
-  accent fill, the one gesture a heading leads with (*Play*). `Tone::Outlined` = raised secondary
+  accent fill, the one gesture a heading leads with (*Play*, drawn as the phones draw it: the
+  capsule `kit::leading_button`, with Shuffle beside it as `kit::round_button`, a circle holding its
+  mark alone on a wash of the text's colour, its word its name to a screen reader). `Tone::Outlined` = raised secondary
   (*Play next*/*Add to queue*, one pair one tone). `Tone::Destructive` = failure-edged, only for
   losing something for good. `Tone::Ghost` = everything else. Primary and ghost edges take
   `rgba(theme::UNMARKED)` directly. Giving the primary edge the fill's alpha drew a black rim.
@@ -1429,6 +1432,33 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   the run and hands it to every `enrich`. Set via `LibraryModel::ask_about`: scoping the tracks pane
   to an album or artist, playing a row, and `ask_about_what_is_drawn` whenever a listing is read with
   an artist scoped. Only reorders what the pass has left: a nudge, not a command (`library.md`).
+- **An opened page wears its art, as the phones' pages do** (`sleeve.rs` the pixels,
+  `views/sleeve.rs` the drawing). An album, playlist, suggestion or explore playlist lies on a
+  *ground* of its covers' colours (`wears_the_ground_of`: the covers side by side, each averaged
+  into `PATCHES_ACROSS` by `PATCHES_DOWN` patches and smoothed by a B-spline, never a blur of the
+  picture itself), fading to the pane's background at its foot, with no line under the heading. An
+  artist's page adds the picture itself (`wears_the_picture`: the portrait, else the cover of the
+  first record that has one) at the end edge, the left in a right-to-left language, dissolving
+  toward the words and its foot. A listing, a search and every tool pane stay plain.
+  - **A page says what it wears while its heading is drawn, and the region draws it beneath.**
+    `Region::Pane` takes the sleeve off, draws the pane, then puts `sleeve_under` behind it, so a
+    page that stops naming its art shows none. The sleeve is absolute at the pane's top and
+    `sleeve_height` tall, the heading taking `HEADING_TAKES` of it; the rows scroll over it and it
+    does not move. It is drawn once per art, edge and palette on a `Drawer` thread, kept for
+    `SLEEVES_KEPT` pages and fades in at `HANDS_OVER`
+    (`an_opened_album_or_artist_wears_a_sleeve_and_a_listing_wears_none`).
+  - **No cover costs a word its contrast.** `Tones::under` gives the luminance the faintest ink of
+    each part still reads against: 4.5:1, or what the palette itself gives that ink on `raised`
+    where that is less. A colour is let through only as far as that allows, `SEEN_ON_THE_DARK` or
+    `SEEN_ON_THE_LIGHT` at most, and the picture is darkened (lightened in a light theme) until all
+    but its brightest few pixels meet it, those being held one by one
+    (`a_page_reads_over_the_ground_and_picture_of_any_cover_in_every_theme`). The heading's small
+    facts are therefore `muted`, never `faint`, and only the rows below are held to `faint`. The
+    two high-contrast themes wear nothing (`a_high_contrast_theme_wears_no_sleeve`).
+  - **The player bar is tinted the same way** (`bar_tint`): the cover's leading colour, one
+    `Backdrop::sampled` picks, washes in from the song's side over `BAR_TINTED_FOR` of the bar and
+    changes with the song through a `Handover`, held as `BarTint` by `NowPlaying`
+    (`the_bars_tint_keeps_its_faintest_words_readable`).
 - **Every pane opens with the same heading; a page inside a category opens with a hero.**
   `kit::heading` holds a `kit::heading_row`: an eyebrow only where it says something the title does
   not (*Album*, *Playlist*, *Add songs*, *Settings*, *Search*; never the sidebar group a pane sits
@@ -1442,9 +1472,11 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     at least and `kit::heading_row` wraps (`kit::actions`: `flex_wrap`, `max_w_full`, pushed right),
     so a long name is not ground to a letter and no action is pushed off.
   - **An album or artist is not a pane heading with a picture bolted on**: `album_page_heading` and
-    `artist_page_heading` = `kit::way_back` top left and a `kit::hero` under it: the cover,
+    `artist_page_heading` = a `kit::hero_heading` (`kit::heading` without its line) holding
+    `kit::way_back` top left and a `kit::hero` under it: the cover,
     portrait or opened suggestion's art in `kit::hero_art`, and beside it a column of eyebrow,
-    `kit::hero_title` at `text_title` and lines about it, bottom-aligned. **The picture is one
+    `kit::hero_title` at `text_title`, extra bold, and lines about it, bottom-aligned. The sections of an
+    artist's *Overview* are named by `kit::shelf_name`, a level-2 heading at `text_lg`. **The picture is one
     fixed square, `kit::hero_side`** (`scope_cover`, the side it is decoded at for
     `Drawn::OnThePage`, so it grows with the text size), never the column's height: gpui computes
     a layout only in prepaint, after the heading's height is fixed, so a picture sized to the

@@ -16,6 +16,7 @@ use crate::{
         browser::OpenedRecord,
         menu::AtTheReach,
         reorder::{Chosen, Reach, Shift},
+        sleeve::Sleeves,
         sorting::Ordered,
         typing::TypeAhead,
     },
@@ -107,6 +108,7 @@ pub(crate) struct BrowsePanes {
     queue_reach: QueueReach,
     around: AroundTheRows,
     pressed: Option<Pressed>,
+    pub(crate) sleeves: Sleeves,
     _landing: Subscription,
 }
 
@@ -146,6 +148,7 @@ impl BrowsePanes {
             queue_reach: QueueReach::default(),
             around: AroundTheRows::default(),
             pressed: None,
+            sleeves: Sleeves::default(),
             _landing: cx.observe(library, |panes, library, cx| {
                 panes.take_what_landed(&library, cx);
             }),

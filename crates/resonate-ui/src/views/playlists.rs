@@ -860,12 +860,11 @@ impl RootView {
             .when(!entries.is_empty(), |bar| {
                 let played = Arc::clone(entries);
                 bar.child(self.in_the_pane_ring(
-                    kit::button(
+                    kit::leading_button(
                         "play-playlist",
-                        Some(Icon::Play),
+                        Icon::Play,
                         words::playlists::play(),
                         words::playlists::play_hint(),
-                        Tone::Primary,
                     ),
                     move |this, _, cx| {
                         this.plays_in_order(cx);
@@ -876,12 +875,11 @@ impl RootView {
                 .child({
                     let played = Arc::clone(entries);
                     self.in_the_pane_ring(
-                        kit::button(
+                        kit::round_button(
                             "shuffle-playlist",
-                            Some(Icon::Shuffle),
+                            Icon::Shuffle,
                             words::playlists::shuffle(),
                             words::playlists::shuffle_hint(),
-                            Tone::Outlined,
                         ),
                         move |this, _, cx| {
                             this.play_playlist(
@@ -1116,13 +1114,13 @@ impl RootView {
                 about.child(
                     div()
                         .text_size(px(theme::text_xs()))
-                        .text_color(rgb(theme::faint()))
+                        .text_color(rgb(theme::muted()))
                         .child(history),
                 )
             })
             .child(actions);
 
-        kit::heading()
+        kit::hero_heading()
             .child(div().flex_in_reading_order().child(self.in_the_pane_ring(
                 kit::way_back(
                     words::playlists::all_playlists(),
@@ -2162,6 +2160,10 @@ impl RootView {
             })
             .take(mosaic::TILES)
             .collect();
+
+        if side >= kit::hero_side() {
+            self.wears_the_ground_of(drawn.iter().cloned(), cx);
+        }
 
         Mosaic {
             drawn: &drawn,

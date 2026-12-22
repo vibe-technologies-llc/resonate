@@ -22,7 +22,7 @@ use crate::{
     views::{
         browser::{self, Chooses, Plays, Rowed, TRACK_CONTROLS},
         hint::Names,
-        kit::{self, Casts as _, EndsInAnEllipsis, Press, Reading as _, Tone},
+        kit::{self, Casts as _, EndsInAnEllipsis, Press, Reading as _},
         listing,
         mosaic::{self, Mosaic},
         pointed::{self, LitUnderThePointer as _},
@@ -552,7 +552,7 @@ impl RootView {
                 cx,
             ));
 
-        let heading = kit::heading()
+        let heading = kit::hero_heading()
             .child(self.in_the_pane_ring(
                 kit::way_back(
                     "suggestions-back",
@@ -578,7 +578,10 @@ impl RootView {
                             .child(kit::eyebrow(words::suggestions::suggestion_of(
                                 suggestion.reason.kind().name(),
                             )))
-                            .child(kit::title(SharedString::from(suggestion.name.clone())))
+                            .child(kit::hero_title(
+                                SharedString::from(suggestion.name.clone()),
+                                self.hero_words_within(),
+                            ))
                             .child(kit::subtitle(SharedString::from(suggestion.reason.says())))
                             .child(kit::figure(measured_shown(suggestion, shown)))
                             .when(!reads.is_empty(), |column| {
@@ -711,6 +714,11 @@ impl RootView {
             .take(PICTURED_BY_AT_MOST)
             .filter_map(|album| self.drawn_album(*album, drawn_at, cx))
             .collect();
+
+        if matches!(drawn_at, Drawn::OnThePage) {
+            self.wears_the_ground_of(drawn.iter().cloned(), cx);
+        }
+
         Mosaic {
             drawn: &drawn,
             mark: icon_of(suggestion.reason),
@@ -832,12 +840,11 @@ impl RootView {
         let playing = query.clone();
 
         self.in_the_pane_ring(
-            kit::button(
+            kit::leading_button(
                 id,
-                Some(Icon::Play),
+                Icon::Play,
                 words::suggestions::play(),
                 words::suggestions::play_hint(),
-                Tone::Primary,
             ),
             move |this, window, cx| {
                 let offers = explore_offers.clone();
@@ -866,12 +873,11 @@ impl RootView {
         let shuffling = query.clone();
 
         self.in_the_pane_ring(
-            kit::button(
+            kit::round_button(
                 "opened-suggestion-shuffle",
-                Some(Icon::Shuffle),
+                Icon::Shuffle,
                 words::suggestions::shuffle(),
                 words::suggestions::shuffle_hint(),
-                Tone::Outlined,
             ),
             move |this, window, cx| {
                 let offers = explore_offers.clone();

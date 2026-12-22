@@ -40,6 +40,7 @@ mod serving;
 mod settings;
 mod settling;
 mod setups;
+mod sleeve;
 mod spectrum;
 #[cfg(any(test, feature = "lab"))]
 mod staged;
@@ -94,8 +95,8 @@ pub use crate::{
 #[cfg(feature = "lab")]
 pub use crate::{
     on_stage::{
-        Placing, body_face, carry_the_fonts, lab_application, open_on_stage, settle_in, show_in,
-        speak_in, wear,
+        LabPage, Placing, body_face, carry_the_fonts, lab_application, open_in, open_on_stage,
+        settle_in, show_in, speak_in, wear,
     },
     settling::{Settled, Unsettled, wait_until_settled},
 };

@@ -72,6 +72,11 @@ pub struct Opening {
 pub struct Switched {
     #[arg(long, help = "The pane shown over the scene, as `tracks` or `lyrics`")]
     pub pane: Option<String>,
+    #[arg(
+        long,
+        help = "The first `album`, `artist` or `playlist` opened over the pane, or `listing` for none"
+    )]
+    pub page: Option<String>,
     #[arg(long, help = "The theme worn, as `resonate` or `nord`")]
     pub theme: Option<String>,
     #[arg(long, help = "The accent worn, or `own` for the palette's own")]
@@ -95,6 +100,7 @@ impl Switched {
         Switch::ALL.map(|switch| {
             let named = match switch {
                 Switch::Pane => &self.pane,
+                Switch::Page => &self.page,
                 Switch::Theme => &self.theme,
                 Switch::Accent => &self.accent,
                 Switch::TextSize => &self.text_size,
@@ -216,7 +222,7 @@ impl FromStr for ScreenSize {
 mod tests {
     use clap::CommandFactory as _;
     use resonate_core::{Accent, TextSize, Theme};
-    use resonate_ui::Pane;
+    use resonate_ui::{LabPage, Pane};
     use resonate_words::{Language, RegionTag};
 
     use super::*;
@@ -255,6 +261,8 @@ mod tests {
             "hebrew-rtl",
             "--pane",
             "lyrics",
+            "--page",
+            "artist",
             "--theme",
             "nord",
             "--accent",
@@ -276,6 +284,7 @@ mod tests {
                 .expect("every switch is spelled"),
             Switches {
                 pane: Pane::Lyrics,
+                page: LabPage::Artist,
                 theme: Theme::Nord,
                 accent: Some(Accent::Teal),
                 text_size: TextSize::Largest,

@@ -23,7 +23,7 @@ use crate::{
 const SWITCHBOARD_TITLE: &str = "ui-lab";
 const SWITCHBOARD_APP_ID: &str = "resonate-ui-lab";
 const SWITCHBOARD_WIDTH: f32 = 380.0;
-const SWITCHBOARD_HEIGHT: f32 = 300.0;
+const SWITCHBOARD_HEIGHT: f32 = 334.0;
 const GROUND: u32 = 0x1b1a1f;
 const BUTTON: u32 = 0x2d2b33;
 const BUTTON_PRESSED: u32 = 0x45414f;
@@ -74,6 +74,11 @@ impl Stage {
 
         match switch {
             Switch::Pane => resonate_ui::show_in(&self.root, switches.pane, cx),
+
+            Switch::Page => {
+                resonate_ui::show_in(&self.root, switches.pane, cx);
+                resonate_ui::open_in(&self.root, switches.page, cx);
+            }
 
             Switch::Theme | Switch::Accent | Switch::TextSize => {
                 resonate_ui::wear(switches.appearance(), cx);

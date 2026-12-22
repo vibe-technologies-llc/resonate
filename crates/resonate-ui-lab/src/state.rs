@@ -97,7 +97,7 @@ pub fn keep(at: &Path, opened: &Opened) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use resonate_core::{Accent, TextSize, Theme};
-    use resonate_ui::Pane;
+    use resonate_ui::{LabPage, Pane};
     use resonate_words::{Language, RegionTag};
 
     use super::*;
@@ -111,6 +111,7 @@ mod tests {
             scene: SceneName::HebrewRtl,
             switches: Switches {
                 pane: Pane::Lyrics,
+                page: LabPage::Album,
                 theme: Theme::Nord,
                 accent: Some(Accent::Teal),
                 text_size: TextSize::Larger,
@@ -157,7 +158,7 @@ mod tests {
 
         assert_eq!(
             opened.written(),
-            "scene = empty\npane = tracks\ntheme = resonate\naccent = own\ntext-size = medium\nlanguage = scene\nregion = en-US\n"
+            "scene = empty\npane = tracks\npage = listing\ntheme = resonate\naccent = own\ntext-size = medium\nlanguage = scene\nregion = en-US\n"
         );
     }
 
