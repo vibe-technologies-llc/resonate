@@ -2,6 +2,7 @@ package org.resonate.android.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,8 +17,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,11 +27,9 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,8 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -67,6 +65,7 @@ import org.resonate.android.nativecore.Track
 import org.resonate.android.rowKey
 import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.LeftToRight
+import org.resonate.android.ui.components.LocalFooterGround
 import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
@@ -141,11 +140,14 @@ fun MiniPlayerCapsule(
         val short = windowHeight < SHORT_WINDOW_BELOW
         val travel = with(LocalDensity.current) { windowHeight.toPx() }
         var dragged by remember { mutableFloatStateOf(0f) }
-        val inset = if (short) SHORT_ARTWORK_INSET else ARTWORK_INSET
+        val scheme = MaterialTheme.colorScheme
+        val ground by
+            animateColorAsState(LocalFooterGround.current?.color ?: scheme.surface, label = "miniGround")
         val openPlayer = stringResource(R.string.player_open)
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shape = RoundedCornerShape(CAPSULE_CORNER),
+            color = scheme.onSurface.copy(alpha = LIFT_OVER_THE_GROUND).compositeOver(ground),
+            contentColor = scheme.onSurface,
+            shape = CircleShape,
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -166,56 +168,54 @@ fun MiniPlayerCapsule(
                         onClick = presses::openPlayer,
                     ),
         ) {
-            Column {
-                Row(
-                    Modifier.padding(
-                        start = inset,
-                        end = 4.dp,
-                        top = if (short) 0.dp else 4.dp,
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Artwork(
-                        track,
-                        if (short) 36.dp else 40.dp,
-                        shape = RoundedCornerShape(CAPSULE_CORNER - inset),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    AnimatedContent(
-                        track,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        contentKey = { it?.rowKey },
-                        modifier = Modifier.weight(1f),
-                        label = "miniTitles",
-                    ) { shown ->
-                        Column(Modifier.fillMaxWidth()) {
-                            SuppliedText(
-                                shown?.shownTitle.orEmpty(),
-                                modifier = Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            SuppliedText(
-                                shown?.shownArtist.orEmpty(),
-                                modifier = Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+            Row(
+                Modifier.padding(
+                    start = ARTWORK_INSET,
+                    end = 4.dp,
+                    top = if (short) 0.dp else 4.dp,
+                    bottom = if (short) 0.dp else 4.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Artwork(
+                    track,
+                    if (short) 36.dp else 40.dp,
+                    shape = RoundedCornerShape(ARTWORK_CORNER),
+                )
+                Spacer(Modifier.width(12.dp))
+                AnimatedContent(
+                    track,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    contentKey = { it?.rowKey },
+                    modifier = Modifier.weight(1f),
+                    label = "miniTitles",
+                ) { shown ->
+                    Column(Modifier.fillMaxWidth()) {
+                        SuppliedText(
+                            shown?.shownTitle.orEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        SuppliedText(
+                            shown?.shownArtist.orEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    LeftToRight { MiniTransport(presses, state.active) }
                 }
-                MiniProgress(position, state.durationMs, visible = state.showProgress)
+                LeftToRight { MiniTransport(presses, state, position) }
             }
         }
     }
 }
 
 @Composable
-private fun MiniTransport(presses: MiniPlayerPresses, active: Boolean) {
+private fun MiniTransport(presses: MiniPlayerPresses, state: MiniPlayerState, position: State<Long>) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = presses::previous) {
             Icon(
@@ -223,20 +223,15 @@ private fun MiniTransport(presses: MiniPlayerPresses, active: Boolean) {
                 contentDescription = stringResource(R.string.player_previous),
             )
         }
-        FilledIconButton(
-            onClick = presses::toggle,
-            shape = CircleShape,
-            colors =
-                IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface,
-                ),
-        ) {
-            Icon(
-                if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription =
-                    stringResource(if (active) R.string.player_pause else R.string.player_play),
-            )
+        Box(contentAlignment = Alignment.Center) {
+            if (state.showProgress) ProgressRing(position, state.durationMs)
+            IconButton(onClick = presses::toggle) {
+                Icon(
+                    if (state.active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription =
+                        stringResource(if (state.active) R.string.player_pause else R.string.player_play),
+                )
+            }
         }
         IconButton(onClick = presses::next) {
             Icon(
@@ -248,13 +243,7 @@ private fun MiniTransport(presses: MiniPlayerPresses, active: Boolean) {
 }
 
 @Composable
-private fun MiniProgress(position: State<Long>, durationMs: Long, visible: Boolean) {
-    if (!visible) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp)) {
-            Spacer(Modifier.fillMaxWidth().height(PROGRESS_HEIGHT))
-        }
-        return
-    }
+private fun ProgressRing(position: State<Long>, durationMs: Long) {
     val hundredths by
         remember(position, durationMs) {
             derivedStateOf { (playedFraction(position.value, durationMs) * 100).toInt() }
@@ -262,22 +251,20 @@ private fun MiniProgress(position: State<Long>, durationMs: Long, visible: Boole
     val progress = stringResource(R.string.player_song_progress)
     val percent = pluralStringResource(R.plurals.player_percent, hundredths, hundredths)
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp).semantics {
+        Modifier.semantics {
             contentDescription = progress
             stateDescription = percent
             progressBarRangeInfo = ProgressBarRangeInfo(hundredths / 100f, 0f..1f)
         }
     ) {
-        LeftToRight {
-            LinearProgressIndicator(
-                progress = { playedFraction(position.value, durationMs) },
-                strokeCap = StrokeCap.Round,
-                gapSize = 0.dp,
-                trackColor = MaterialTheme.colorScheme.outline,
-                drawStopIndicator = {},
-                modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT).clip(MaterialTheme.shapes.small),
-            )
-        }
+        CircularProgressIndicator(
+            progress = { playedFraction(position.value, durationMs) },
+            modifier = Modifier.size(RING_SIZE),
+            color = MaterialTheme.colorScheme.onSurface,
+            strokeWidth = RING_STROKE,
+            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = RING_TRACK_ALPHA),
+            gapSize = 0.dp,
+        )
     }
 }
 
@@ -285,7 +272,9 @@ private fun playedFraction(positionMs: Long, durationMs: Long): Float =
     if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
 private val SHORT_WINDOW_BELOW = 480.dp
-private val PROGRESS_HEIGHT = 2.dp
-private val CAPSULE_CORNER = 16.dp
 private val ARTWORK_INSET = 8.dp
-private val SHORT_ARTWORK_INSET = 4.dp
+private val ARTWORK_CORNER = 12.dp
+private val RING_SIZE = 36.dp
+private val RING_STROKE = 2.dp
+private const val RING_TRACK_ALPHA = 0.18f
+private const val LIFT_OVER_THE_GROUND = 0.12f

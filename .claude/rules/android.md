@@ -589,8 +589,10 @@ player, and *Remove from queue* from a queue row.
 **The player** is one `PlayerExpansion` (saved across recreation, reopening expanded), a single `Animatable` the mini-player's tap or upward drag
 and the system's predictive back all drive: `NowPlaying` is drawn while it is above zero, so the
 mini-player and the page beneath are never two routes with two exit animations. The mini-player is
-a `surfaceContainerHighest` capsule (16 dp corners) with 48 dp artwork inset 8 dp at the start and top, its corners the capsule's less the inset so the two curves are concentric (4 dp and 36 dp in a short window), the title, artist, previous, play and next (*Play* a solid disc of `onSurface`) and
-a line of progress, inset like the artwork, that says *Song progress* with its percentage. The title
+a 56 dp capsule (48 dp in a short window) lifted off the ground the footer wears, `onSurface` at 12 % over it
+(`LIFT_OVER_THE_GROUND`, `LocalFooterGround`), so it takes a cover's tint and is never a neutral grey on a tinted page, with 40 dp
+artwork (36 dp short) inset 8 dp, the title, artist, previous, play and next. *Play* stands in a thin ring that fills with the song
+(`ProgressRing`) and says *Song progress* with its percentage. The title
 and artist each keep one line at every text size, with the whole names still heard by TalkBack.
 At twice the text size six lines in the capsule hid most of the first song in Library.
 

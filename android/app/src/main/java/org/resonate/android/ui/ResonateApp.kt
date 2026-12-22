@@ -297,7 +297,7 @@ fun AppShell(
                             onDrawBehind { drawRect(brush) }
                         }
                     ) {
-                        footer()
+                        CompositionLocalProvider(LocalFooterGround provides footerGround) { footer() }
                     }
                 }
             }
