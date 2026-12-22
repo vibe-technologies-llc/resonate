@@ -2515,9 +2515,9 @@ dependencies = [
 
 [[package]]
 name = "fs-err"
-version = "3.3.2"
+version = "3.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5c95b673b8f6f7235229ae11c5642d81b04c2e64c1e2fb417bc0cf73ca45f29"
+checksum = "8facec013726209d526295c247544b8a279dc184aaa6e483c7d3903c20ee1f0f"
 dependencies = [
  "autocfg",
 ]
@@ -4972,9 +4972,9 @@ dependencies = [
 
 [[package]]
 name = "mibz2"
-version = "0.5.34"
+version = "0.5.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d11cab62d82e11ed3e43849d428f66644cf2cef557704681d0cd122a6dfa996"
+checksum = "aebcb4d6f16c4926762117762ff79ad5d779ae332cde56e90a501612cb438ed0"
 
 [[package]]
 name = "minimal-lexical"
