@@ -57,7 +57,7 @@ struct ZonesSheet: View {
                                     Text(zone.name)
                                     Text(ZonePlan.line(zone.transport, playing: zone.playing, on: zone.rendererName))
                                         .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             }
                         }
@@ -185,7 +185,7 @@ struct RendererFormatsSheet: View {
             List {
                 if shown.isEmpty {
                     Text("zones.formats.none")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 } else {
                     Section {
                         ForEach(shown) { renderer in
@@ -246,7 +246,7 @@ struct RendererFormatsSheet: View {
                 }
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.quiet)
         }
     }
 }
@@ -262,10 +262,10 @@ struct RendererPicker: View {
             List {
                 if !library.lookingForRenderers, library.rendererAddresses.isEmpty, library.receiverAddresses.isEmpty, library.renderers.isEmpty {
                     Text("zones.renderers.off")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 } else if library.renderers.isEmpty {
                     Text("zones.renderers.none")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 } else {
                     ForEach(library.renderers, id: \.node) { renderer in
                         Button {
@@ -280,7 +280,7 @@ struct RendererPicker: View {
                                     Text(renderer.name)
                                     Text(ZonePlan.rendererLine(host: renderer.host, viaCast: renderer.kind == .cast))
                                         .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             }
                         }

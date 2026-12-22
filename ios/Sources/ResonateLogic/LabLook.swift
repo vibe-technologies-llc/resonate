@@ -89,6 +89,10 @@ public struct LabLook: Equatable, Sendable {
     public let accent: String?
     public let textSize: String?
     public let searched: String?
+    public let searching: Bool
+    public let selecting: Bool
+    public let filtered: Bool
+    public let hearted: Bool
     public let scrolled: Double
 
     public init(arguments: [String]) {
@@ -103,6 +107,10 @@ public struct LabLook: Equatable, Sendable {
         accent = value("-accent")
         textSize = value("-text")
         searched = value("-search")
+        searching = passed.contains("-searching")
+        selecting = passed.contains("-selecting")
+        filtered = passed.contains("-filtered")
+        hearted = passed.contains("-hearted")
         scrolled = value("-scroll").flatMap(Double.init) ?? 0
     }
 }

@@ -81,7 +81,7 @@ the scene, but the app's look and stored playback preferences are the phone's.
 Arguments beside the scene reach what a tap would (`ios.md`'s *Lab scenes*): `-page NAME` (`home`,
 `songs`, `albums`, `artists`, `playlists`, `search`, `settings`, `album`, `artist`, `playlist`, `mix`,
 `favourites`, `player`, `lyrics`, `queue`, `statistics`, `equaliser`, `welcome` and the rest of
-`LabPage.names`), `-scheme light|dark`, `-text ax3`, `-accent teal`, `-search TEXT`, `-scroll 600`, and the
+`LabPage.names`), `-scheme light|dark`, `-text ax3`, `-accent teal`, `-search TEXT`, `-scroll 600`, the Library's `-searching`, `-selecting` and `-filtered`, `-hearted`, and the
 system's own `-AppleLanguages "(he)"`. None of them writes a setting:
 
 ```bash

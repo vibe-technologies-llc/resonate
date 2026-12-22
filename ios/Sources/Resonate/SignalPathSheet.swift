@@ -13,7 +13,7 @@ struct SignalPathSheet: View {
                     SignalPathSections(path: path)
                 } else {
                     Text("signal.closed")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             }
             .navigationTitle("signal.title")
@@ -37,7 +37,7 @@ private struct SignalPathSections: View {
         Section("signal.processing") {
             if path.stages.isEmpty {
                 Text("signal.untouched")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             ForEach(Array(path.stages.enumerated()), id: \.offset) { _, stage in
                 SignalRow(headline: SignalWords.stage(stage), detail: SignalWords.stageDetail(stage, of: path))
@@ -71,7 +71,7 @@ private struct SignalRow: View {
             if let detail {
                 Text(detail)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .accessibilityElement(children: .combine)

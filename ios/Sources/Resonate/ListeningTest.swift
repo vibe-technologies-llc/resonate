@@ -95,12 +95,12 @@ struct ListeningTestView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(ListeningTestWords.standing(standing))
-                        Text(ListeningTestWords.heard(standing)).font(.footnote).foregroundStyle(.secondary)
+                        Text(ListeningTestWords.heard(standing)).font(.footnote).foregroundStyle(Color.quiet)
                         if !standing.verdicts.isEmpty {
-                            Text(ListeningTestWords.verdicts(standing)).font(.footnote).foregroundStyle(.secondary)
+                            Text(ListeningTestWords.verdicts(standing)).font(.footnote).foregroundStyle(Color.quiet)
                         }
                         if let last = ListeningTestWords.last(standing) {
-                            Text(last).font(.footnote).foregroundStyle(.secondary)
+                            Text(last).font(.footnote).foregroundStyle(Color.quiet)
                         }
                         if standing.finished {
                             Text(ListeningTestWords.conclusion(standing))

@@ -219,7 +219,7 @@ struct MicrophoneMeasurementView: View {
                         .disabled(view.fitting)
                 } else {
                     Text("measured-correction.calibration.none")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     Button("measured-correction.calibration.choose", systemImage: "doc.text") { choosingCalibration = true }
                         .disabled(view.fitting)
                         .fileImporter(isPresented: $choosingCalibration, allowedContentTypes: Self.fileTypes) { result in

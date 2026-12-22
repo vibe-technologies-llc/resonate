@@ -197,6 +197,9 @@ extension Color {
     @MainActor static var worn: Color { AppearanceState.shared.tint }
     @MainActor static var wornInk: Color { AppearanceState.shared.ink }
     static let themedCard = AccentColours.card
+    static let quiet = Color(UIColor { traits in
+        UIColor.label.resolvedColor(with: traits).withAlphaComponent(QuietInk.strength(increased: traits.accessibilityContrast == .high))
+    })
 
     @MainActor static var cardGround: Color {
         AppearanceState.shared.themedBackground ? themedCard : Color(.secondarySystemGroupedBackground)
@@ -314,7 +317,7 @@ struct AppearanceView: View {
                         Text(appearance.accent.map { $0.name.capitalized } ?? "Resonate").font(.headline)
                         Text("appearance.accent.detail")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 }
                 .padding(.vertical, 4)
@@ -335,8 +338,6 @@ struct AppearanceView: View {
                     }
                 }
                 .padding(.vertical, 8)
-            } header: {
-                Text("appearance.accent")
             } footer: {
                 if let refused = appearance.iconRefused {
                     Text(said("appearance.icon.refused", refused))
@@ -436,11 +437,11 @@ struct BackgroundView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("appearance.background.strength")
                         HStack(spacing: 12) {
-                            Text("appearance.background.subtle").font(.caption).foregroundStyle(.secondary)
+                            Text("appearance.background.subtle").font(.caption).foregroundStyle(Color.quiet)
                             Slider(value: $appearance.backgroundStrength, in: 0...1)
                                 .accessibilityLabel("appearance.background.strength")
                                 .accessibilityValue(Text(appearance.backgroundStrength, format: .percent.precision(.fractionLength(0))))
-                            Text("appearance.background.vivid").font(.caption).foregroundStyle(.secondary)
+                            Text("appearance.background.vivid").font(.caption).foregroundStyle(Color.quiet)
                         }
                     }
                     if !appearance.backgroundAtDefault {
@@ -454,11 +455,11 @@ struct BackgroundView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("appearance.now-playing.intensity")
                     HStack(spacing: 12) {
-                        Text("appearance.now-playing.darker").font(.caption).foregroundStyle(.secondary)
+                        Text("appearance.now-playing.darker").font(.caption).foregroundStyle(Color.quiet)
                         Slider(value: $appearance.nowPlayingIntensity, in: 0...1)
                             .accessibilityLabel("appearance.now-playing.intensity.label")
                             .accessibilityValue(Text(appearance.nowPlayingIntensity, format: .percent.precision(.fractionLength(0))))
-                        Text("appearance.now-playing.vibrant").font(.caption).foregroundStyle(.secondary)
+                        Text("appearance.now-playing.vibrant").font(.caption).foregroundStyle(Color.quiet)
                     }
                 }
                 if appearance.nowPlayingIntensity != AppearanceState.defaultIntensity {

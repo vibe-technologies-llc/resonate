@@ -117,8 +117,8 @@ struct BackdropView: View {
     }
 
     private var tone: BackdropTone {
-        let intensity = moving ? Float(AppearanceState.shared.nowPlayingIntensity) : BackdropTone.neutralIntensity
-        return .nowPlaying(dark: scheme == .dark, intensity: intensity)
+        guard moving else { return .page(dark: scheme == .dark) }
+        return .nowPlaying(dark: scheme == .dark, intensity: Float(AppearanceState.shared.nowPlayingIntensity))
     }
 
     private var motion: BackdropMotion {

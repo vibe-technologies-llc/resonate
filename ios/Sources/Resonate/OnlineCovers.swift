@@ -103,7 +103,7 @@ struct OnlineCover: View {
             .overlay {
                 Image(systemName: "music.note")
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
             }
             .overlay {
@@ -166,12 +166,12 @@ struct ArtistMonogram: View {
                 if initials.isEmpty {
                     Image(systemName: "person.fill")
                         .font(.title2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .accessibilityHidden(true)
                 } else {
                     Text(initials)
                         .font(.system(size: edge * 0.36, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
                 }

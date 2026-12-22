@@ -136,7 +136,7 @@ struct LocalNetworkRefusedRow: View {
                 Text("sync.local-network.refused")
                 Text("sync.local-network.refused.detail")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         } icon: {
             Image(systemName: "network.slash").foregroundStyle(Color.warning).accessibilityHidden(true)
@@ -164,9 +164,9 @@ struct SyncStateRow: View {
                 } else if status?.standing == .unreachable || status?.standing == .refused || status?.standing == .failed {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warning)
                 } else if status?.standing == .nearby {
-                    Image(systemName: "wifi").foregroundStyle(.secondary)
+                    Image(systemName: "wifi").foregroundStyle(Color.quiet)
                 } else {
-                    Image(systemName: "clock").foregroundStyle(.secondary)
+                    Image(systemName: "clock").foregroundStyle(Color.quiet)
                 }
             }
             .font(.title3)
@@ -176,7 +176,7 @@ struct SyncStateRow: View {
                 Text(headline(features)).font(.headline)
                 Text(syncStanding(status, config: features.syncConfig, online: features.online))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .padding(.vertical, 4)
@@ -237,7 +237,7 @@ struct SyncDevices: View {
             }
             if others.isEmpty {
                 Text("sync.devices.none")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             Button("sync.devices.add", systemImage: "plus.circle") {
                 pairing = true
@@ -296,7 +296,7 @@ struct KnownDeviceRow: View {
                 Text(known.name)
                 Text(caption)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             Spacer()
             if !known.thisDevice {
@@ -369,7 +369,7 @@ struct PairingSheet: View {
                                 .accessibilityAddTraits(.isButton)
                         } else {
                             Text(said(library.features.syncCodeStarting == nil ? "sync.pairing.not-made" : "sync.pairing.starting"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                                 .frame(maxWidth: .infinity)
                         }
                         if let code {
@@ -488,7 +488,7 @@ struct SyncSwitch: View {
         )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.caption).foregroundStyle(Color.quiet)
             }
         }
     }
@@ -757,7 +757,7 @@ struct SyncTransferRow: View {
                     Text(transfer.title.isEmpty ? said("sync.transfer.unknown-song") : transfer.title).titleLines()
                     Text(caption)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .titleLines()
                         .monospacedDigit()
                 }

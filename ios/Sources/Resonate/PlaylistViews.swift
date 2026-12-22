@@ -100,7 +100,7 @@ struct PlaylistView: View {
             : said("playlist.saved-search")
         List {
             CollectionHeader(title: name, subtitle: subtitle, tracks: rows) {
-                PlaylistArtwork(playlist: playlist, corner: 20)
+                PlaylistArtwork(playlist: playlist, corner: 0)
             }
             if let search {
                 SavedSearchRows(search: search, rows: rows, entries: entries.of(rows))
@@ -111,8 +111,7 @@ struct PlaylistView: View {
         .listStyle(.plain)
         .background(BackdropView(track: rows.first, moving: false))
         .scrollContentBackground(.hidden)
-        .navigationTitle(name)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(SleevePage(title: name))
         .sensoryFeedback(.selection, trigger: edited)
         .toolbar {
             if search == nil, mayEdit {
@@ -202,7 +201,7 @@ struct PlaylistView: View {
             VStack(spacing: 12) {
                 Text("playlist.empty")
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                 Button("playlist.add-songs", systemImage: "plus") { adding = true }
                     .buttonStyle(.glass)
             }
@@ -213,6 +212,8 @@ struct PlaylistView: View {
         ForEach(entries.of(rows).prefix(window.shown(of: rows.count))) { entry in
             PlaylistRow(entry: entry, count: rows.count, mayEdit: mayEdit, move: move, remove: remove)
                 .equatable()
+                .songRowInsets()
+                .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         }
         .onMove(perform: mayEdit ? { from, to in
@@ -359,14 +360,14 @@ struct SavedSearchRows: View {
             Text(search.reading)
                 .font(.footnote)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.quiet)
         .accessibilityElement(children: .combine)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         if rows.isEmpty {
             Text("playlist.saved-search.empty")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -625,7 +626,7 @@ struct PlaylistPicker: View {
                                 PlaylistArtwork(playlist: playlist).frame(width: artworkEdge, height: artworkEdge)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(playlist.name).titleLines()
-                                    Text(said("counted.songs", Int(playlist.songs))).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(said("counted.songs", Int(playlist.songs))).font(.subheadline).foregroundStyle(Color.quiet)
                                 }
                             }
                             .accessibilityElement(children: .combine)

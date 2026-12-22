@@ -474,6 +474,27 @@ import Testing
 }
 
 @Suite struct BackdropToneTests {
+    @Test func quietWordsAreLegibleOnEveryCoverDrawnPage() {
+        for isDark in [true, false] {
+            let tone = BackdropTone.page(dark: isDark)
+            let floor = CGFloat(tone.lightnessFloor * (1 - tone.vignette))
+            let ceiling = CGFloat(tone.lightnessFloor + tone.lightnessRange)
+
+            for lightness in [floor, ceiling] {
+                let ground = encoded(lightness * lightness * lightness)
+                let ink: CGFloat = isDark ? 1 : 0
+                let strength = CGFloat(QuietInk.strength(increased: false))
+                let words = ink * strength + ground * (1 - strength)
+
+                #expect(AccentMath.contrast((words, words, words), (ground, ground, ground)) >= 4.5)
+            }
+        }
+    }
+
+    private func encoded(_ linear: CGFloat) -> CGFloat {
+        linear <= 0.0031308 ? linear * 12.92 : 1.055 * pow(linear, 1 / 2.4) - 0.055
+    }
+
     @Test func theAmbientToneInDarkRisesFromItsFloorWithStrength() {
         let none = BackdropTone.ambient(dark: true, strength: 0)
         let full = BackdropTone.ambient(dark: true, strength: 1)

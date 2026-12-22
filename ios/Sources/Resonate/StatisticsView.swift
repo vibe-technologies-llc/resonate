@@ -25,9 +25,14 @@ struct StatisticsView: View {
             }
             .pickerStyle(.segmented)
             if let statistics, let detail {
+                let charted = statistics.plays > 0 && !detail.days.isEmpty
                 Section {
-                    StatisticsLedger(statistics: statistics, detail: detail, span: loadedDays)
-                        .listRowInsets(EdgeInsets())
+                    if charted {
+                        ListeningChart(bars: features.listeningBars, span: loadedDays)
+                            .padding(.top, 8)
+                    }
+                    StatisticsLedger(statistics: statistics, detail: detail, span: loadedDays, charted: charted)
+                        .padding(.vertical, 8)
                 }
                 if statistics.plays == 0 {
                     ContentUnavailableView(
@@ -37,12 +42,6 @@ struct StatisticsView: View {
                     )
                     .listRowBackground(Color.clear)
                 } else {
-                    if !detail.days.isEmpty {
-                        HeadedSection(said("statistics.over-time")) {
-                            ListeningChart(bars: features.listeningBars, span: loadedDays)
-                                .padding(.vertical, 8)
-                        }
-                    }
                     songs(statistics.topTracks)
                     albums(detail.albums)
                     artists(detail.artists)
@@ -172,12 +171,10 @@ struct Ledger: View {
     var body: some View {
         let across = typeSize.isAccessibilitySize ? 1 : horizontal == .regular ? Self.acrossWhenWide : Self.acrossWhenNarrow
         let lines = stride(from: 0, to: cells.count, by: across).map { Array(cells[$0..<min($0 + across, cells.count)]) }
-        VStack(spacing: 0) {
+        VStack(spacing: 18) {
             ForEach(lines.indices, id: \.self) { line in
-                if line > 0 { Divider() }
-                HStack(spacing: 0) {
+                HStack(spacing: 16) {
                     ForEach(0..<across, id: \.self) { column in
-                        if column > 0 { Divider() }
                         if column < lines[line].count {
                             LedgerCell(cell: lines[line][column])
                         } else {
@@ -198,21 +195,19 @@ private struct LedgerCell: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(cell.title)
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .titleLines()
             Text(cell.value)
-                .font(.title3.weight(.semibold))
+                .font(.title3.weight(.bold))
                 .minimumScaleFactor(0.7)
                 .titleLines()
             if let detail = cell.detail {
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines()
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(cell.title)
@@ -224,15 +219,20 @@ struct StatisticsLedger: View {
     let statistics: LibraryStatistics
     let detail: ListeningDetail
     let span: UInt32
+    let charted: Bool
 
     var body: some View {
+        let listened = Ledger.Cell(
+            title: said("statistics.listened"),
+            value: StatisticsView.brief(statistics.listenedMs),
+            detail: said("counted.plays", Int(statistics.plays))
+        )
+        Ledger(cells: (charted ? [] : [listened]) + rest)
+    }
+
+    private var rest: [Ledger.Cell] {
         let busiest = detail.days.max { $0.listenedMs < $1.listenedMs }
-        Ledger(cells: [
-            Ledger.Cell(
-                title: said("statistics.listened"),
-                value: StatisticsView.brief(statistics.listenedMs),
-                detail: said("counted.plays", Int(statistics.plays))
-            ),
+        return [
             Ledger.Cell(
                 title: said("statistics.daily-average"),
                 value: StatisticsView.brief(average),
@@ -258,7 +258,7 @@ struct StatisticsLedger: View {
                 value: "\(statistics.albums) · \(statistics.artists)",
                 detail: said("statistics.albums-and-artists.detail")
             ),
-        ])
+        ]
     }
 
     private var average: UInt64 {
@@ -343,6 +343,7 @@ struct ListeningBars: View {
     let tallest: UInt64
     @Binding var selected: Date?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 120
+    private static let fewestPlaces = 7
 
     var body: some View {
         let chosen = bars.first { $0.starts == selected }
@@ -355,6 +356,9 @@ struct ListeningBars: View {
                             .fill(Color.worn.opacity(chosen == nil || chosen == bar ? 1 : 0.35))
                             .frame(height: max(height * CGFloat(bar.listenedMs) / CGFloat(tallest), 2))
                             .frame(maxWidth: .infinity)
+                    }
+                    ForEach(bars.count..<Self.places(for: bars.count), id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                     }
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
@@ -369,10 +373,10 @@ struct ListeningBars: View {
             HStack {
                 Text(bars.first?.starts ?? .now, format: ListeningBar.edgeFormat(for: span))
                 Spacer()
-                Text(bars.last?.starts ?? .now, format: ListeningBar.edgeFormat(for: span))
+                if bars.count > 1 { Text(bars.last?.starts ?? .now, format: ListeningBar.edgeFormat(for: span)) }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.quiet)
         }
     }
 
@@ -380,24 +384,28 @@ struct ListeningBars: View {
     private func readout(_ chosen: ListeningBar?, _ bars: [ListeningBar]) -> some View {
         if let chosen {
             VStack(alignment: .leading, spacing: 2) {
-                Text(StatisticsView.spoken(chosen.listenedMs)).font(.headline)
+                Text(StatisticsView.brief(chosen.listenedMs)).font(.largeTitle.weight(.heavy))
                 Text("\(chosen.caption(span: span)) · \(said("counted.plays", Int(chosen.plays)))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                Text(StatisticsView.spoken(bars.reduce(0) { $0 + $1.listenedMs })).font(.headline)
-                Text(touchHint)
+                Text(StatisticsView.brief(bars.reduce(0) { $0 + $1.listenedMs })).font(.largeTitle.weight(.heavy))
+                Text("\(said("counted.plays", bars.reduce(0) { $0 + Int($1.plays) })) · \(touchHint)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
     }
 
+    private static func places(for count: Int) -> Int {
+        max(count, fewestPlaces)
+    }
+
     private func choose(at x: CGFloat, of width: CGFloat, in bars: [ListeningBar]) {
         guard !bars.isEmpty, width > 0 else { return }
-        let place = Int(x / width * CGFloat(bars.count))
+        let place = Int(x / width * CGFloat(Self.places(for: bars.count)))
         let starts = bars[min(max(place, 0), bars.count - 1)].starts
 
         guard selected != starts else { return }
@@ -426,7 +434,7 @@ struct ShareBars: View {
                     Spacer()
                     Text("\(said("counted.songs", Int(share.songs))) · \(fraction.formatted(.percent.precision(.fractionLength(0))))")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
                 GeometryReader { proxy in
                     Capsule()

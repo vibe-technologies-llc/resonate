@@ -43,15 +43,15 @@ struct DrivenDeviceView: View {
             switch shown?.standing {
             case nil, .waiting:
                 Text(said("driven.asking", device.name))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             case .refused:
                 Text(said("driven.refused", device.name))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             case .mirrored, .expired:
                 let controllable = shown?.controllable ?? false
                 if !controllable {
                     Text(said("driven.expired", device.name))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
                 ForEach(shown?.zones ?? [], id: \.zone) { zone in
                     Section(zone.name) {
@@ -229,7 +229,7 @@ private struct DrivenQueueRow: View {
             if let length = song.lengthMillis {
                 Text(DrivenDeviceView.clock(length))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .contentShape(.rect)
@@ -245,7 +245,7 @@ private struct DrivenPlaceLine: View {
     var body: some View {
         Text("\(DrivenDeviceView.place(zone, at: places.of(zone.zone))) · \((Int(zone.volumePermille) + 5) / 10)%")
             .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.quiet)
     }
 }
 
@@ -289,7 +289,7 @@ struct SyncControlPage: View {
                         ForEach(offered.choices, id: \.label) { choice in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(choice.label)
-                                Text(choice.meaning).font(.caption).foregroundStyle(.secondary)
+                                Text(choice.meaning).font(.caption).foregroundStyle(Color.quiet)
                             }
                             .tag(choice.control)
                         }

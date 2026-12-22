@@ -37,10 +37,10 @@ struct MarksSheet: View {
                     .disabled(song == nil)
                     if track != nil, song == nil {
                         Text("player.bookmarks.unkept")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     } else if bookmarks.isEmpty {
                         Text("player.bookmarks.none")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                     ForEach(bookmarks, id: \.id) { bookmark in
                         Button {
@@ -116,7 +116,7 @@ struct LoopSection: View {
                 Text(Looping.reading(looped))
             } else {
                 Text("player.loop.none")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             Button("player.loop.from-here", systemImage: "arrow.right.to.line") { library.loopFromHere() }
                 .disabled(!enabled)

@@ -29,7 +29,7 @@ struct ListenSheet: View {
                     if let note = followingNote(listening.following) {
                         Label(note, systemImage: "waveform")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .symbolEffect(.variableColor.iterative, isActive: listening.following == .listening && !reduceMotion)
                     }
                 } footer: {
@@ -118,7 +118,7 @@ struct ListenStageView: View {
             if let note = note(stage) {
                 Text(note)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .multilineTextAlignment(.center)
                     .contentTransition(.opacity)
             }
@@ -233,7 +233,7 @@ struct HeardCard: View {
                     Image(uiImage: picture).resizable().scaledToFill()
                 } else {
                     Rectangle().fill(.quaternary)
-                        .overlay { Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.secondary) }
+                        .overlay { Image(systemName: "music.note").font(.largeTitle).foregroundStyle(Color.quiet) }
                 }
             }
             .frame(width: edge, height: edge)
@@ -250,11 +250,11 @@ struct HeardCard: View {
                     Text(song.artist).font(.body).foregroundStyle(.tint)
                 }
                 if let detail = detail {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    Text(detail).font(.subheadline).foregroundStyle(Color.quiet)
                 }
                 Text(said("listen.named-by", song.by))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             .multilineTextAlignment(.center)
             .accessibilityElement(children: .combine)
@@ -284,11 +284,11 @@ struct HeardRow: View {
                 Text(song.title).titleLines()
                 Text([song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines()
             }
             Spacer(minLength: 8)
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.quiet).accessibilityHidden(true)
         }
         .contentShape(.rect)
         .accessibilityHint("listen.heard-row.hint")

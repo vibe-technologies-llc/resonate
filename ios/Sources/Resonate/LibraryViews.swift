@@ -7,7 +7,7 @@ struct LibraryView: View {
     @Environment(Navigation.self) private var navigation
     let arrangement: LibraryArrangement
     @State private var selected = SelectedSongs()
-    @State private var indicator = ShelfIndicator()
+    @State private var asks = LibraryAsks()
     @State private var reveal = LibrarySearchReveal()
 
     var body: some View {
@@ -15,12 +15,15 @@ struct LibraryView: View {
         let shelf = navigation.libraryShelf
         ZStack(alignment: .top) {
             LibraryShelfContent(shelf: shelf)
-            LibrarySearchField(shelf: shelf)
+            LibraryBand(shelf: shelf)
         }
         .safeAreaBar(edge: .top, spacing: 0) {
-            if arrangement == .stack { LibraryShelfRow(indicator: indicator) }
+            if arrangement == .stack || selected.selecting { LibraryMasthead() }
         }
+        .scrollEdgeEffectHidden(true, for: .top)
         .environment(reveal)
+        .environment(asks)
+        .toolbarVisibility(arrangement == .stack ? .hidden : .automatic, for: .navigationBar)
         .refreshable {
             library.rescan()
             library.features.loadPlaylists()
@@ -35,6 +38,7 @@ struct LibraryView: View {
             selected.clear()
             reveal.startOver()
         }
+        .task { await LabStage.show(in: library, asks: asks, selected: selected) }
         .onChange(of: library.filter) { selected.clear() }
         .onChange(of: search.isAsked) { selected.clear() }
         .onChange(of: library.catalogEmpty) { selected.clear() }
@@ -52,10 +56,15 @@ final class LibrarySearchReveal {
     private(set) var shown = false
     private(set) var band: CGFloat = 0
     private(set) var raised: CGFloat = 0
+    private(set) var floating = false
+    private static let floatsPast = 12.0
+
     @ObservationIgnored private var reveal = SearchReveal()
 
     func scrolled(_ place: ScrollPlace) {
         reveal.scrolled(to: place.offset, within: place.range)
+        let over = place.offset > Self.floatsPast
+        if floating != over { floating = over }
         if shown != reveal.shown { shown = reveal.shown }
         raise()
     }
@@ -104,7 +113,7 @@ extension View {
     }
 }
 
-private struct RaisedWithTheScroll: ViewModifier {
+struct RaisedWithTheScroll: ViewModifier {
     private static let slides: Animation = .spring(duration: 0.32, bounce: 0)
 
     @Environment(LibrarySearchReveal.self) private var reveal
@@ -124,51 +133,31 @@ private struct RaisedWithTheScroll: ViewModifier {
 }
 
 struct LibrarySearchField: View {
-    private static let recentsShown = 6
-
     @Environment(Library.self) private var library
-    @Environment(LibrarySearchReveal.self) private var reveal
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(LibraryAsks.self) private var asks
     @FocusState private var focused: Bool
     let shelf: LibraryShelf
 
     var body: some View {
         @Bindable var search = library.librarySearch
-        let held = focused || !search.text.isEmpty || voiceOver
-        VStack(spacing: 0) {
-            field(search)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reveal.measured(band: $0) }
-            if focused, search.text.isEmpty, !search.recents.isEmpty {
-                recents(search)
-                    .padding(.horizontal, 16)
-                    .transition(.opacity)
-            }
-        }
-        .modifier(RaisedWithTheScroll(held: held))
-        .motion(Arrival.animation, value: focused)
-    }
-
-    private func field(_ search: SearchModel) -> some View {
-        @Bindable var search = search
-        return HStack(spacing: 8) {
-            HStack(spacing: 6) {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
-                TextField("search.title", text: $search.text)
+                TextField(prompt, text: $search.text)
                     .focused($focused)
                     .submitLabel(.search)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .onSubmit { remember(search) }
+                    .onSubmit { if shelf != .playlists { search.remember() } }
                 if !search.text.isEmpty {
                     Button {
                         search.text = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .touchTarget()
                     }
                     .buttonStyle(.plain)
@@ -186,17 +175,42 @@ struct LibrarySearchField: View {
                 .accessibilityHidden(true)
             }
             .glassEffect(.regular.interactive(), in: .capsule)
-            if focused {
+            if asks.searching || !search.text.isEmpty {
                 Button("common.cancel") {
                     search.text = ""
                     focused = false
+                    asks.searching = false
                 }
                 .buttonStyle(.plain)
-                .font(.body)
+                .font(.body.weight(.medium))
                 .foregroundStyle(Color.worn)
-                .transition(.opacity)
+                .touchTarget()
             }
         }
+        .onAppear { if asks.searching { focused = true } }
+        .onChange(of: focused) { _, now in if now { asks.searching = true } }
+        .onChange(of: search.text.isEmpty) { _, empty in if !empty { asks.searching = true } }
+    }
+
+    private var prompt: String {
+        switch shelf {
+        case .songs: said("library.search.songs")
+        case .albums: said("library.search.albums")
+        case .artists: said("library.search.artists")
+        case .playlists: said("library.search.playlists")
+        }
+    }
+}
+
+struct LibraryRecents: View {
+    private static let shown = 6
+
+    @Environment(Library.self) private var library
+    let shelf: LibraryShelf
+
+    var body: some View {
+        let search = library.librarySearch
+        if search.text.isEmpty, !search.recents.isEmpty { recents(search) }
     }
 
     private func recents(_ search: SearchModel) -> some View {
@@ -204,7 +218,7 @@ struct LibrarySearchField: View {
             HStack {
                 Text("search.recents")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { search.forgetRecents() } label: {
@@ -216,15 +230,15 @@ struct LibrarySearchField: View {
             }
             .padding(.leading, 16)
             .padding(.trailing, 8)
-            ForEach(search.recents.prefix(Self.recentsShown), id: \.self) { recent in
+            ForEach(search.recents.prefix(Self.shown), id: \.self) { recent in
                 Button {
                     search.text = recent
-                    remember(search)
+                    if shelf != .playlists { search.remember() }
                 } label: {
                     Label {
                         Text(recent).foregroundStyle(.primary).lineLimit(1)
                     } icon: {
-                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary).accessibilityHidden(true)
+                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.quiet).accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(.horizontal, 16)
@@ -236,25 +250,16 @@ struct LibrarySearchField: View {
         .padding(.vertical, 6)
         .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
     }
-
-    private func remember(_ search: SearchModel) {
-        if shelf != .playlists { search.remember() }
-    }
 }
 
 private struct LibraryTitled: ViewModifier {
-    @Environment(SelectedSongs.self) private var selected
     let arrangement: LibraryArrangement
     let shelf: LibraryShelf
 
     func body(content: Content) -> some View {
         content
-            .navigationTitle(selected.selecting ? said("selection.count", selected.count) : title)
+            .navigationTitle(arrangement == .split ? shelf.title : said("library.title"))
             .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var title: String {
-        arrangement == .split ? shelf.title : said("library.title")
     }
 }
 
@@ -271,205 +276,15 @@ struct LibraryShelfContent: View {
                 List { EmptyLibrary().themedRows() }
                     .listStyle(.plain)
                     .revealsLibrarySearch()
-                    .toolbar { LibraryToolbar() }
             case .songs:
                 LibrarySongs()
             case .albums:
-                LibraryAlbums().toolbar { LibraryToolbar() }
+                LibraryAlbums()
             case .artists:
-                LibraryArtists().toolbar { LibraryToolbar() }
+                LibraryArtists()
             }
         }
         .transaction(value: shelf) { $0.animation = nil }
-    }
-}
-
-struct ShelfTabBounds: PreferenceKey {
-    static let defaultValue: [LibraryShelf: Anchor<CGRect>] = [:]
-
-    static func reduce(value: inout [LibraryShelf: Anchor<CGRect>], nextValue: () -> [LibraryShelf: Anchor<CGRect>]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-@MainActor
-@Observable
-final class ShelfIndicator {
-    var shown: LibraryShelf?
-    var lens: CGFloat?
-}
-
-struct LibraryShelfRow: View {
-    private static let between: CGFloat = 4
-    private static let dragsPast: CGFloat = 8
-    private static let slides: Animation = .spring(duration: 0.38, bounce: 0.24)
-    private static let held: CGFloat = 1.06
-    private static let afterTheSwap: Duration = .milliseconds(16)
-
-    @Environment(Navigation.self) private var navigation
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let indicator: ShelfIndicator
-    @State private var width: CGFloat = 0
-    @GestureState private var held = false
-
-    var body: some View {
-        let indicated = indicator.shown ?? navigation.libraryShelf
-        Group {
-            if typeSize.isAccessibilitySize {
-                ScrollViewReader { reader in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        tabs(indicated, stretched: false)
-                    }
-                    .clipShape(.capsule)
-                    .onChange(of: indicated) { _, now in reader.scrollTo(now, anchor: .center) }
-                    .onAppear { reader.scrollTo(indicated, anchor: .center) }
-                }
-            } else {
-                tabs(indicated, stretched: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                    .simultaneousGesture(slide)
-            }
-        }
-        .padding(Self.between)
-        .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .task(id: navigation.libraryShelf) { await follow(navigation.libraryShelf) }
-        .onChange(of: held) { _, holding in
-            if !holding, indicator.lens != nil { slide(to: indicator.shown ?? navigation.libraryShelf) }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("library.shelves.spoken")
-        .accessibilityAddTraits(.isTabBar)
-    }
-
-    private var drag: ShelfRowDrag {
-        ShelfRowDrag(width: Double(width), count: LibraryShelf.allCases.count, between: Double(Self.between))
-    }
-
-    private func lit(_ indicated: LibraryShelf) -> LibraryShelf {
-        guard let lens = indicator.lens else { return indicated }
-        return LibraryShelf.allCases[drag.nearest(to: Double(lens))]
-    }
-
-    private var slide: some Gesture {
-        DragGesture(minimumDistance: Self.dragsPast)
-            .updating($held) { _, holding, _ in holding = true }
-            .onChanged { change in
-                let following = CGFloat(drag.clamped(Double(change.location.x)))
-                if indicator.lens == nil {
-                    withAnimation(reduceMotion ? nil : Self.slides) { indicator.lens = following }
-                } else {
-                    indicator.lens = following
-                }
-            }
-            .onEnded { change in
-                choose(LibraryShelf.allCases[drag.nearest(to: Double(change.location.x))])
-            }
-    }
-
-    private func choose(_ shelf: LibraryShelf) {
-        if shelf == navigation.libraryShelf {
-            slide(to: shelf)
-        } else {
-            navigation.choose(shelf)
-        }
-    }
-
-    private func follow(_ shelf: LibraryShelf) async {
-        guard let shown = indicator.shown else {
-            indicator.shown = shelf
-            return
-        }
-        guard shown != shelf || indicator.lens != nil else { return }
-        try? await Task.sleep(for: Self.afterTheSwap)
-        guard !Task.isCancelled else { return }
-        slide(to: shelf)
-    }
-
-    private func slide(to shelf: LibraryShelf) {
-        withAnimation(reduceMotion ? nil : Self.slides) {
-            indicator.lens = nil
-            indicator.shown = shelf
-        }
-    }
-
-    private func tabs(_ indicated: LibraryShelf, stretched: Bool) -> some View {
-        let lit = lit(indicated)
-        return HStack(spacing: Self.between) {
-            ForEach(LibraryShelf.allCases) { offered in
-                tab(offered, lit: offered == lit, chosen: offered == indicated, stretched: stretched)
-            }
-        }
-        .backgroundPreferenceValue(ShelfTabBounds.self) { bounds in
-            GeometryReader { proxy in
-                if let anchor = bounds[indicated] {
-                    let rect = proxy[anchor]
-                    Capsule()
-                        .fill(Color.worn)
-                        .frame(width: rect.width, height: rect.height)
-                        .scaleEffect(indicator.lens == nil || reduceMotion ? 1 : Self.held)
-                        .position(x: indicator.lens ?? rect.midX, y: rect.midY)
-                }
-            }
-        }
-    }
-
-    private func tab(_ offered: LibraryShelf, lit: Bool, chosen: Bool, stretched: Bool) -> some View {
-        Button {
-            choose(offered)
-        } label: {
-            Text(offered.title)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(stretched ? 0.8 : 1)
-                .padding(.horizontal, stretched ? 0 : 16)
-                .frame(maxWidth: stretched ? .infinity : nil, minHeight: 36)
-                .foregroundStyle(lit ? Color.wornInk : Color.primary)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .anchorPreference(key: ShelfTabBounds.self, value: .bounds) { [offered: $0] }
-        .accessibilityAddTraits(chosen ? .isSelected : [])
-        .id(offered)
-    }
-}
-
-struct ShelfHeader<Controls: View>: View {
-    let title: String
-    var detail: String?
-    @ViewBuilder let controls: Controls
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                words
-                Spacer(minLength: 8)
-                controls
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                words
-                HStack(spacing: 8) { controls }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                words
-                controls
-            }
-        }
-    }
-
-    private var words: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            if let detail {
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 }
 
@@ -486,6 +301,18 @@ struct LibraryFound: View {
         .scrollDismissesKeyboard(.immediately)
         .revealsLibrarySearch()
         .environment(SelectedSongs?.none)
+    }
+}
+
+struct ShelfLetter: View {
+    let letter: String
+
+    var body: some View {
+        Text(letter)
+            .font(.title3.weight(.heavy))
+            .foregroundStyle(Color.primary)
+            .accessibilityAddTraits(.isHeader)
+            .songRowInsets()
     }
 }
 

@@ -84,13 +84,13 @@ private struct ListeningGlanceHeadline: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(glance.eyebrow)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             Text(glance.headline)
                 .font(glance.standing == .nothingHeard ? .title2.bold() : .largeTitle.bold())
                 .monospacedDigit()
             Text(glance.detail)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -106,7 +106,6 @@ private struct ListeningWeekChart: View {
     private static let quietBarOpacityUnderContrast = 0.7
     private static let restingStubOpacity = 0.25
     private static let dashes: [CGFloat] = [3, 3]
-    private static let averageLabel = "avg"
 
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 96
@@ -129,16 +128,16 @@ private struct ListeningWeekChart: View {
             if average > 0 {
                 RuleMark(y: .value(said("glance.chart.average"), average))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: Self.dashes))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .chartYScale(domain: 0...max(tallest, Self.lowestStubMinutes))
         .chartYAxis {
             AxisMarks(position: .trailing, values: average > 0 ? [average] : []) { _ in
                 AxisValueLabel {
-                    Text(Self.averageLabel)
+                    Text("glance.chart.average")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -199,7 +198,7 @@ private struct ListeningFactView: View {
                 .font(.subheadline.weight(.semibold))
             Text(fact.caption)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

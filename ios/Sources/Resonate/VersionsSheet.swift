@@ -72,14 +72,14 @@ struct VersionsSheet: View {
         case .looking(let search):
             HStack(spacing: 12) {
                 ProgressView().accessibilityLabel("versions.looking")
-                Text(search.label).foregroundStyle(.secondary)
+                Text(search.label).foregroundStyle(Color.quiet)
             }
         case .found(let found):
             if let trouble = found.trouble {
-                Label(trouble, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                Label(trouble, systemImage: "exclamationmark.triangle").foregroundStyle(Color.quiet)
             }
             if let said = found.said {
-                Text(said).foregroundStyle(.secondary)
+                Text(said).foregroundStyle(Color.quiet)
             }
             ForEach(Array(found.versions.enumerated()), id: \.offset) { _, version in
                 Button(version.label, systemImage: version.version.isServed ? "arrow.down.circle" : "play.fill") {

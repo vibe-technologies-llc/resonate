@@ -79,7 +79,7 @@ struct CollectionOrderMenu: View {
                 OrderOption(selection: order, order: offered, title: offered.title, symbol: offered.symbol)
             }
         } label: {
-            ShelfChip(title: order.wrappedValue.title, symbol: "arrow.up.arrow.down", opens: true)
+            BandGlyph(symbol: "arrow.up.arrow.down")
         }
         .accessibilityLabel("filter.sort-by")
         .accessibilityValue(order.wrappedValue.title)
@@ -88,7 +88,6 @@ struct CollectionOrderMenu: View {
 
 struct SongOrderMenu: View {
     @Binding var ordering: SongOrdering
-    var asChip = false
 
     var body: some View {
         let title = ordering.order.title
@@ -98,11 +97,7 @@ struct SongOrderMenu: View {
             }
             DescendingOption(descending: $ordering.descending)
         } label: {
-            if asChip {
-                ShelfChip(title: title, symbol: ordering.descending ? "arrow.down" : "arrow.up", opens: true)
-            } else {
-                Label("filter.sort-by", systemImage: "arrow.up.arrow.down")
-            }
+            Label("filter.sort-by", systemImage: "arrow.up.arrow.down")
         }
         .accessibilityLabel("filter.sort-by")
         .accessibilityValue(ordering.descending ? said("order.descending", title) : said("order.ascending", title))
@@ -118,7 +113,7 @@ struct PlaylistOrderMenu: View {
                 OrderOption(selection: $order, order: option, title: option.title, symbol: option.symbol)
             }
         } label: {
-            ShelfChip(title: order.title, symbol: "arrow.up.arrow.down", opens: true)
+            BandGlyph(symbol: "arrow.up.arrow.down")
         }
         .accessibilityLabel("filter.sort-by")
         .accessibilityValue(order.title)
@@ -144,7 +139,7 @@ struct ShelfChip: View {
             if opens {
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
             }
         }
@@ -196,7 +191,7 @@ struct FilterToken: View {
             Text(label).titleLines()
             Image(systemName: "xmark")
                 .font(.caption2.weight(.bold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .accessibilityHidden(true)
         }
         .font(.footnote.weight(.medium))
@@ -311,19 +306,6 @@ private struct FilterChoiceMenu: View {
     }
 }
 
-struct FilterChipLabel: View {
-    let parts: Int
-
-    var body: some View {
-        ShelfChip(
-            title: parts == 0 ? said("library.filters") : said("library.filters.counted", parts),
-            symbol: "line.3.horizontal.decrease",
-            opens: true,
-            lit: parts > 0
-        )
-    }
-}
-
 struct FilterMenu<Trigger: View>: View {
     private static var bitDepths: [UInt32] { [0, 8, 16, 24, 32] }
 
@@ -332,9 +314,9 @@ struct FilterMenu<Trigger: View>: View {
     let includingOrder: Bool
     private let trigger: (Int) -> Trigger
 
-    init(includingOrder: Bool = false, @ViewBuilder trigger: @escaping () -> Trigger) {
+    init(includingOrder: Bool = false, @ViewBuilder trigger: @escaping (Int) -> Trigger) {
         self.includingOrder = includingOrder
-        self.trigger = { _ in trigger() }
+        self.trigger = trigger
     }
 
     var body: some View {
@@ -456,13 +438,6 @@ struct FilterMenu<Trigger: View>: View {
     }
 }
 
-extension FilterMenu where Trigger == FilterChipLabel {
-    init() {
-        includingOrder = false
-        trigger = { FilterChipLabel(parts: $0) }
-    }
-}
-
 struct EmptyLibrary: View {
     @ScaledMetric(relativeTo: .largeTitle) private var mark: CGFloat = 72
     @Environment(Navigation.self) private var navigation
@@ -476,7 +451,7 @@ struct EmptyLibrary: View {
             Text("songs.empty.title").font(.title2.weight(.semibold))
             Text("songs.empty.detail")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             Button("songs.empty.choose-folder") { navigation.choosingFolder = true }
                 .buttonStyle(.glassProminent)
                 .padding(.top, 8)
@@ -493,8 +468,8 @@ enum CollectionRowMeasure {
 }
 
 struct CollectionRow: View {
-    @ScaledMetric(relativeTo: .body) private var collectionEdge: CGFloat = 56
-    @ScaledMetric(relativeTo: .body) private var songEdge: CGFloat = 48
+    @ScaledMetric(relativeTo: .body) private var collectionEdge: CGFloat = 52
+    @ScaledMetric(relativeTo: .body) private var songEdge: CGFloat = Measure.songCover
     let track: Track?
     let title: AttributedString
     let detail: String
@@ -532,22 +507,23 @@ struct CollectionRow: View {
     var body: some View {
         let asSong = measure == .song
         let artworkEdge = asSong ? songEdge : collectionEdge
-        HStack(spacing: asSong ? 12 : 14) {
-            ArtworkView(track: track, corner: asSong ? 8 : 10, circle: circle)
+        HStack(spacing: 12) {
+            ArtworkView(track: track, corner: Measure.smallCorner, circle: circle)
                 .frame(width: artworkEdge, height: artworkEdge)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium)).titleLines()
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).titleLines()
+                Text(title).font(.body).titleLines()
+                Text(detail).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
             }
             Spacer(minLength: 0)
             if disclosed {
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
             }
         }
         .contentShape(.rect)
+        .songRowInsets()
         .accessibilityElement(children: .combine)
     }
 }
@@ -559,18 +535,21 @@ struct TrackRow: View {
     let track: Track
     var current: Bool?
     var numbered: UInt32?
-    var timed = false
+    var credited = true
     var showsAlbum = false
     var query: String?
     var ownsMenus = true
     let play: () -> Void
 
     var body: some View {
-        if let selected, selected.selecting {
-            selectable(in: selected)
-        } else {
-            playable
+        Group {
+            if let selected, selected.selecting {
+                selectable(in: selected)
+            } else {
+                playable
+            }
         }
+        .songRowInsets()
     }
 
     private func selectable(in selected: SelectedSongs) -> some View {
@@ -582,7 +561,6 @@ struct TrackRow: View {
                 detail: detail,
                 current: current,
                 numbered: numbered,
-                timed: timed,
                 play: { selected.toggle(track.id) }
             )
             .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -607,10 +585,9 @@ struct TrackRow: View {
                 detail: detail,
                 current: current,
                 numbered: numbered,
-                timed: timed,
                 play: play
             )
-            FavouriteButton(track: track)
+            if track.isServed { FavouriteButton(track: track) }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button("song.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
@@ -643,34 +620,35 @@ struct TrackRow: View {
             return shown
         }
         if showsAlbum {
-            return AttributedString(track.album.isEmpty ? clock(track.durationMs) : "\(track.album) · \(clock(track.durationMs))")
+            return track.album.isEmpty ? nil : AttributedString(track.album)
         }
-        guard timed else { return AttributedString("\(track.shownArtist) · \(clock(track.durationMs))") }
-        return AttributedString(track.shownArtist)
+        return credited ? AttributedString(track.shownArtist) : nil
     }
 }
 
 struct PlayableTrack: View {
     @Environment(Library.self) private var library
-    @ScaledMetric(relativeTo: .body) private var artworkEdge: CGFloat = 48
-    @ScaledMetric(relativeTo: .callout) private var numberWidth: CGFloat = 28
+    @Environment(\.coverGround) private var coverGround
+    @Environment(\.liftedField) private var lifted
+    @ScaledMetric(relativeTo: .body) private var artworkEdge: CGFloat = Measure.songCover
+    @ScaledMetric(relativeTo: .callout) private var numberWidth: CGFloat = 26
     let track: Track
     let title: AttributedString
     let detail: AttributedString?
     let current: Bool?
     let numbered: UInt32?
-    let timed: Bool
     let play: () -> Void
 
     var body: some View {
         let playingHere = current ?? library.isPlaying(track.id)
+        let favourite = !track.isServed && library.isFavourite(track)
         Button(action: play) {
             HStack(spacing: 12) {
                 leading(playingHere)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.body.weight(playingHere ? .semibold : .regular))
-                        .foregroundStyle(playingHere ? Color.worn : Color.primary)
+                        .font(.body.weight(playingHere ? .bold : .regular))
+                        .foregroundStyle(playingHere ? marked : Color.primary)
                         .titleLines()
                     if let detail {
                         Text(detail)
@@ -680,16 +658,23 @@ struct PlayableTrack: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if timed {
-                    Text(clock(track.durationMs))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                if favourite {
+                    Image(systemName: "heart.fill")
+                        .font(.caption2)
+                        .foregroundStyle(marked)
+                        .accessibilityLabel("favourite.input.favourite")
                 }
+                Text(clock(track.durationMs)).figure()
             }
+            .frame(minHeight: 44)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityValue(playingHere ? said("song.now-playing") : "")
+    }
+
+    private var marked: Color {
+        coverGround || lifted ? Color.primary : Color.worn
     }
 
     @ViewBuilder
@@ -697,20 +682,20 @@ struct PlayableTrack: View {
         if let numbered {
             ZStack {
                 if playingHere {
-                    NowPlayingIndicator(ink: .worn)
+                    NowPlayingIndicator(ink: marked)
                 } else {
-                    Text("\(numbered)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(numbered)").font(.callout.monospacedDigit()).foregroundStyle(Color.quiet)
                 }
             }
             .frame(width: numberWidth)
         } else {
-            ArtworkView(track: track, corner: 8)
+            ArtworkView(track: track, corner: Measure.smallCorner)
                 .frame(width: artworkEdge, height: artworkEdge)
                 .overlay {
                     if playingHere {
                         NowPlayingIndicator(ink: .white)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(.black.opacity(0.35), in: .rect(cornerRadius: 8))
+                            .background(.black.opacity(0.35), in: .rect(cornerRadius: Measure.smallCorner))
                     }
                 }
         }

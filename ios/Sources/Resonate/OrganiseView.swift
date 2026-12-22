@@ -88,12 +88,12 @@ struct OrganiseSheet: View {
                             ForEach(plan.moves.prefix(Self.listedAtMost), id: \.id) { move in
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(move.to.joined(separator: " / ")).font(.subheadline)
-                                    Text(shown(move.from)).font(.caption).foregroundStyle(.secondary)
+                                    Text(shown(move.from)).font(.caption).foregroundStyle(Color.quiet)
                                 }
                                 .lineLimit(2)
                             }
                             if plan.moves.count > Self.listedAtMost {
-                                Text(said("organise.moves.more", plan.moves.count - Self.listedAtMost)).foregroundStyle(.secondary)
+                                Text(said("organise.moves.more", plan.moves.count - Self.listedAtMost)).foregroundStyle(Color.quiet)
                             }
                         } header: {
                             Text("organise.moves")

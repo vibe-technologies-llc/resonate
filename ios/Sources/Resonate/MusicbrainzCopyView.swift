@@ -17,7 +17,7 @@ struct MusicbrainzCopyView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(reading.headline)
                     ForEach(reading.details, id: \.self) { line in
-                        Text(line).font(.caption).foregroundStyle(.secondary)
+                        Text(line).font(.caption).foregroundStyle(Color.quiet)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -30,7 +30,7 @@ struct MusicbrainzCopyView: View {
                             .accessibilityValue(progress.spoken)
                         Text(progress.sizes + " · " + progress.percent)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .monospacedDigit()
                             .accessibilityHidden(true)
                     }

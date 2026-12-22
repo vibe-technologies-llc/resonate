@@ -16,7 +16,7 @@ struct SingAlongControl: View {
                 if let reason = singing.reason {
                     Text(reason)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .multilineTextAlignment(.trailing)
                         .frame(maxWidth: Self.reasonWidth, alignment: .trailing)
                 }

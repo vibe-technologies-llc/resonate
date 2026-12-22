@@ -126,7 +126,7 @@ from `Generated/lib` with AudioToolbox, CoreAudio, Security and SystemConfigurat
   `LabLookTests`): `-page NAME` (`LabPage.names`: a tab, a Library shelf, `album`, `artist` and
   `song-details` of the song playing, the first `playlist` or `mix`, `player`, `lyrics`, `queue`,
   `welcome` and most settings pages), `-scheme light|dark`, `-text small|large|xxxl|ax1|ax2|ax3|ax5`, `-accent NAME`,
-  `-search TEXT` and `-scroll POINTS`, which moves the tallest scroll view in front. `LabOpener`,
+  `-search TEXT` and `-scroll POINTS`, which moves the tallest scroll view in front, and for the Library `-searching` (its field opened, focused where no text is given), `-selecting` (the first songs chosen) and `-filtered` (unheard songs only); `-hearted` favours twelve songs of the staged library. `LabOpener`,
   behind `RootView`, acts on them once the catalog is read, through the window's own traits, so no
   setting of the phone's is written; a staged launch neither restores nor keeps the navigation and
   never changes the app's icon (`LabStage.staging`). A language is the system's own
@@ -1038,19 +1038,37 @@ every route change (a pair of headphones at the same rate included), not from th
   song row's leading swipe and context-menu actions, and for a whole collection its toolbar's
   `CollectionMenu` (`CollectionQueueActions`: Play next, Add to queue, Add to playlist; inside the
   playlist's own options menu on a playlist).
-- **A collection header** (`CollectionHeader`) is the artwork, the title, the subtitle (an album's
-  artist a tinted link to the artist page), the summary, an optional quality capsule (an album whose
-  every track shares one `Track.quality`), then Play and Shuffle as two equal-width glass
-  capsules together no wider than 440 pt. Songs and served pages use the same `PlaybackButtons`.
-  Each `CollectionAction` is a plain button under `glassEffect`, Play in the accent with its
-  contrasting ink, Shuffle clear and lettered in the tint, 50 pt scaled. `PlaybackButtonLayout`
-  measures both labels at their ideal width, symbols and padding included. Where half the space
-  after the gap cannot hold the wider one, the pair stacks at full width (`PlaybackPair`, held by
-  `LayoutsTests`), so a longer translation or larger text never squeezes Shuffle into half a row. In a list row a `Label`'s icon takes the list's accent tint over any
-  button style, so `.glassProminent` drew Play's triangle blue on its blue fill: the capsule draws
-  its symbol and title as separate views, each given its colour, never a `Label`. The artwork's shadow is `HeaderShadow`, a shadow-only `Canvas` drawn once at scale 1 in the cover's outline and asynchronously, as `CoverShadow` is, never `.shadow`, which was blurred again on every scrolled frame; a playlist's mosaic picks are kept per playlist and revision (`PlaylistCovers`). An album lists its tracks by disc,
-  a *Disc N* header only where there is more than one, each row numbered with its length at the
-  trailing edge and the track's artist as its second line, every row, the greyed ones too (`TrackRow`'s `timed`). **The songs of its
+- **A collection page is led by its cover** (`Sleeve.swift`, its arithmetic in `ResonateLogic`'s
+  `Sleeve.swift`, held by `SleeveTests`). `CollectionHeader`, `ServedHeader`, a mix, a playlist and
+  Favourites all draw one `SleeveHeader`: the cover across the whole width from the top of the screen,
+  dissolving at its foot (`SleeveFade`, `Dissolving`) into the still ground drawn from it
+  (`BackdropView(moving: false)`), then the title (`headline(for:)`, heavy and tight, a size down past 24
+  letters and another past 48, `HeadlineScale`), who it is by (a link to the artist on an album), the year,
+  count and length in one quiet line, and the shared format in the monospaced `spec()` style. *Favourites* searches in a field of its own under the header (`PageSearchField`), absent with none, since the
+  system's would lie across the cover. A song with no
+  cover gives its page a neutral ground and the collection's initial, set large (`ArtworkStandIn`). The words
+  start only where the cover has gone. Where the width is regular or the height compact the cover stands beside
+  the words (`SleeveShape.beside`, laid out by `SleeveArrangement`), and accessibility text sizes take a
+  shorter cover. Pulled down, the cover grows from its foot. `SleevePage` runs the page under the bars, hides
+  the scroll edge effect until the title has scrolled past and only then draws the title in the bar.
+- **One primary action a page** (`PlaybackButtons`): *Play* is the accent capsule (`PrimaryAction`, its symbol
+  and words separate views, since a `Label`'s icon in a list row takes the list's tint), *Shuffle* a neutral
+  circle beside it (`RoundAction`), stacked where the words need the width.
+- **Text on a cover-drawn ground is legible whatever the cover**: a still page's tone is
+  `BackdropTone.page` (pale and low in colour in light, deep in dark), quiet words are `Color.quiet`
+  (primary at `QuietInk.strength`, more under Increase Contrast) and never the hierarchical `.secondary`,
+  and `quietWordsAreLegibleOnEveryCoverDrawnPage` holds them at 4.5:1 at both ends of the tone. The playing
+  row's title, bars and heart are the primary ink there (`coverGround` in the environment) and the accent on
+  a neutral page.
+- **Rows are dense and unboxed**: a song row is a 46 pt cover (`Measure.songCover`), two lines and the length
+  at the trailing edge with 5 pt above and below (`songRowInsets`), no separator. A heart is drawn only on a
+  favourite; it is set from the row's swipe, its menu and Now Playing. A section heading on a page led by its
+  cover is a row (`SectionTitle` under `sectionTitleRow`), never a pinned `Section` header, which would stop
+  under the bars; the whole heading is the link where there is more to see (`SeeAllHeader`,
+  `SeeAllPageHeader`), and VoiceOver hears it as a heading.
+- A playlist's mosaic picks are kept per playlist and revision (`PlaylistCovers`). An album lists its tracks by disc,
+  a *Disc N* heading only where there is more than one, each row numbered with its length at the
+  trailing edge and the track's artist beneath only where it is not the album's (`TrackRow`'s `credited`). **The songs of its
   release the album lacks stand greyed at their places** (`mobile.md`'s *The songs an album lacks*):
   `AlbumView` reads `album_songs_not_held` with its songs, and once per opened key asks
   `learn_album_songs`, reading them again where songs landed. `AlbumDisc.of(tracks, notHeld:)`
@@ -1136,18 +1154,17 @@ every route change (a pair of headphones at the same rate included), not from th
   listening feed that repeats nothing the Library tab holds: a title greeting by the hour
   (`HomeGreeting.of`, `ResonateLogic`, held by `HomeTests`, read again on appearing and coming
   forward), then:
-  - ***Jump back in*** (`HomeJumpBackIn`): the albums heard last as compact tiles, a small cover flush
-    to the tile's leading edge and the artist beneath the title where both fit on one line each.
-    Otherwise the title takes both lines. At accessibility sizes both wrap freely and VoiceOver
-    always hears both. The tile sits on the page's card ground at a 12 pt corner
-    (`JumpBackTileStyle`), with *Favourites* in the last place where there is a favourite. Six tiles
-    two across on a phone, eight four across where the width is regular and four in one column at
-    accessibility text sizes (`JumpBackGrid`), and no section under two. The albums are worked out in
+  - **The lead** (`HomeLead`): the song loaded, playing or where it was left, as a collection page's sleeve,
+    its cover dissolving into the page's ground, with *Playing now* or *Where you left off*, the title (three
+    lines at most, opening Now Playing), the artist and one button, *Resume* or *Pause*. With nothing loaded it
+    is the album heard last with *Play* and *Shuffle*. With neither, the page has no cover and is titled by the
+    greeting; under a lead the greeting is the bar's title once the cover has scrolled past (`HomeGround`).
+  - ***Jump back in*** (`HomeJumpBackIn`): the albums heard last as a `Shelf` of 124 pt covers over the title
+    and artist (`CoverWords`), absent with none. The albums are worked out in
     `ResonateLogic` (`JumpBackIn.albums`, `JumpBackInTests`) from one page of `filtered_tracks` of
     the songs heard, newest first (`JumpBackIn.heardLately`, a hundred rows), each album standing
-    once at its song heard last and keyed by `album_key`, never from the whole catalog. A tile opens
-    its album and carries the album's `collectionActions`. The tiles sit in a horizontal `ScrollView`
-    with scrolling disabled, so the list draws no chevron between them.
+    once at its song heard last and keyed by `album_key`, never from the whole catalog. A cover opens
+    its album and carries the album's `collectionActions`.
   - ***Made for you*** (`HomeMixes`): up to twelve lists of the *Made for you*, *Rediscover* and *From
     your listening* shelves (`Suggestions.home`), as cards on a shelf, their covers from
     `OfferedMixes.covers`, which the Suggestions page shares. The two *Yours* mixes stay on the
@@ -1165,12 +1182,13 @@ every route change (a pair of headphones at the same rate included), not from th
   - ***Artists you play*** (`HomePlayedArtists`): the artists `listening_detail` of all time ranks, so
     only those with a counted play, each a circle of its most played song's cover (`most_played_by`)
     over its name and its plays.
+  - ***Browse*** (`LibraryPlaces`, the Search tab's too): Favourites, Recently added, Most played, Never heard,
+    High resolution and Saved for later as a compact two-column list of a symbol and a name.
   - ***Your playlists*** (`PlaylistShelf`, twelve in `Library.playlistOrder`, or one *New playlist* row
-    where there are none), ***Your listening*** (below), and at the foot *Your devices* (reachable paired devices opening their remote controls directly, a *Remote
-    control* link for pairing and sync, and available handoffs) and
-    *Listen together* with *Listening party*.
+    where there are none), ***Your listening*** (below), and at the foot *Listen together*: *Listening party*, the reachable paired devices opening their remote
+    controls directly, a *Remote control* link for pairing and sync, and available handoffs.
 
-  With nothing heard yet *Recently added* leads and *Jump back in* is absent. **A *See all* naming a
+  **A *See all* naming a
   kind opens the Library tab on that shelf in the order the shelf showed** (`Navigation.showLibrary`:
   Albums by *Recently added*, Artists by *Most played*, Playlists), a tab switch rather than a push.
   An empty catalog shows `EmptyLibrary`, the mark and *Choose music folder*, then playlists where
@@ -1187,81 +1205,62 @@ every route change (a pair of headphones at the same rate included), not from th
   or `catalogEpoch` moves (`CatalogReading`), on coming forward after `.background` and when Now
   Playing closes while Home is the page showing, and by pull to refresh, which reads whatever the
   moment says. A part that failed leaves the moment unset, so the next ask reads again.
-- **Home's *Your listening* is a glance at the last seven days** (`HomeListeningGlance`, `ListeningGlanceViews.swift`; its words and sums in `ResonateLogic`'s `ListeningGlance`, held by `HomeTests`), under a *See all* header, and the whole card opens `Destination.statistics` (a `NavigationLink` in a horizontal `ScrollView` with scrolling disabled, as *Jump back in*'s tiles are, so the list draws it no chevron). Brief durations (`ListenedTime.brief`, shared with Statistics) use compact `15h 10m`, `15h` (on whole hours or from 100 hours) and `10m` with no space before the unit. The card reads from one figure down: *Last 7 days*, the time listened in large title, its pace a day (over the days since the first play, seven at most) and how it moved against the seven days before (`ListeningTrend`: steady within 5 %, the percentage, *more than double* past 100 %, nothing with no week before), then a Swift Charts bar chart (`ListeningWeekChart`) of the seven days ending today, today's bar in the accent and bold in the weekday letters, the others the accent faded (more strongly drawn under Increase Contrast), an empty day a stub so its place still shows, and the average a dashed rule whose *avg* sits in the trailing axis, outside the bars; then up to four facts in an adaptive grid, each its figure over its caption with no symbol beside it: the run of days ending today or yesterday (from two), the weekday heard most (from seven days heard), the time and plays in all and the songs heard of the library's. With nothing heard these seven days the card leads with the all-time figure and says when a song was last heard, with no chart. With no counted play at all it says *No plays yet* and how a play counts, over the chart's seven stubs and no facts. It draws one column on a phone and at accessibility text sizes and the words beside the chart where the width is regular (`ListeningGlanceArrangement`), and the chart's own letters stop growing at the first accessibility size. To VoiceOver the card is one element speaking every figure as sentences (`ListeningGlance.spoken`), since the bars need no second reading there; the Statistics page steps through them. The glance is `HomeFeed.glance`, read with the feed (above) from an all-time `statistics` and `listening_detail` of its own, never through the Statistics page's `loadStatistics`, so a period picked there never reads as all time on Home and Home's read never resets it; until the first read lands the card is redacted and says it is reading. A day ending with the app open in the foreground is seen at the feed's next read, whose moment holds the day. The all-time first song and album are the Statistics page's, which leads with them.
+- **Home's *Your listening* is a glance at the last seven days**, drawn on the page with no card of its own (`HomeListeningGlance`, `ListeningGlanceViews.swift`; its words and sums in `ResonateLogic`'s `ListeningGlance`, held by `HomeTests`), under a *See all* header, and the whole card opens `Destination.statistics` (a `NavigationLink` in a horizontal `ScrollView` with scrolling disabled, so the list draws it no chevron). Brief durations (`ListenedTime.brief`, shared with Statistics) use compact `15h 10m`, `15h` (on whole hours or from 100 hours) and `10m` with no space before the unit. The card reads from one figure down: *Last 7 days*, the time listened in large title, its pace a day (over the days since the first play, seven at most) and how it moved against the seven days before (`ListeningTrend`: steady within 5 %, the percentage, *more than double* past 100 %, nothing with no week before), then a Swift Charts bar chart (`ListeningWeekChart`) of the seven days ending today, today's bar in the accent and bold in the weekday letters, the others the accent faded (more strongly drawn under Increase Contrast), an empty day a stub so its place still shows, and the average a dashed rule whose *avg* sits in the trailing axis, outside the bars; then up to four facts in an adaptive grid, each its figure over its caption with no symbol beside it: the run of days ending today or yesterday (from two), the weekday heard most (from seven days heard), the time and plays in all and the songs heard of the library's. With nothing heard these seven days the card leads with the all-time figure and says when a song was last heard, with no chart. With no counted play at all it says *No plays yet* and how a play counts, over the chart's seven stubs and no facts. It draws one column on a phone and at accessibility text sizes and the words beside the chart where the width is regular (`ListeningGlanceArrangement`), and the chart's own letters stop growing at the first accessibility size. To VoiceOver the card is one element speaking every figure as sentences (`ListeningGlance.spoken`), since the bars need no second reading there; the Statistics page steps through them. The glance is `HomeFeed.glance`, read with the feed (above) from an all-time `statistics` and `listening_detail` of its own, never through the Statistics page's `loadStatistics`, so a period picked there never reads as all time on Home and Home's read never resets it; until the first read lands the card is redacted and says it is reading. A day ending with the app open in the foreground is seen at the feed's next read, whose moment holds the day. The all-time first song and album are the Statistics page's, which leads with them.
 - **The Playlists shelf is one grid of covers led by *Favourites*** (`LibraryPlaylists`): its tile is
   `ShelfTile` lit, the heart in `Color.wornInk` on the solid accent, so it reads as a cover beside the
   playlists' mosaics, with its count in a view of its own (`FavouritesEntry`, so a heart never rebuilds
   the shelf). With no playlist yet a *New playlist* tile stands beside it and opens the name alert, in
   place of an empty-page message under two cards. *Party* is one row at the foot (`PartyRow`, on
   `Color.cardGroundOnAPlainPage`). At accessibility text sizes each is a row (`PlaylistsEntry`). A search
-  shows the playlists it matches alone. `ShelfTile` (a symbol
-  a third of the side, in the accent on the neutral ground an uncovered cover wears, or lit) is, lit, the
-  Favourites page's cover too (`FavouritesArtwork`), at the album header's 20 pt corner, and the Favourites tile's on Home.
-- **The Library tab is four shelves under a tab row**, Android's Library: Songs, Albums, Artists and
-  Playlists (`LibraryShelf`, `ResonateLogic`, held by `LibraryShelvesTests`; `LibraryView` in
-  `LibraryViews.swift` is the shell and `Navigation.libraryShelf` the shelf chosen). **The row is
-  tapped or dragged, not swiped as a pager** (`LibraryShelfRow`, in a `safeAreaBar` at the top as the
-  Search tab's chooser is): each shelf is its own scroll view, swapped on a choice, so the tab bar
-  still minimises and a song row keeps its swipes, neither of which a sideways pager leaves standing.
-  The row is a glass capsule of four buttons of equal width over **one** capsule of `Color.worn`
-  (the chosen tab lettered `Color.wornInk`), drawn once in the row's `backgroundPreferenceValue` at
-  the bounds the tab it names reports (`ShelfTabBounds`), never a capsule per tab under
-  `matchedGeometryEffect`. **Where the capsule stands is kept outside the row** (`ShelfIndicator`,
-  the shell's `@State`): the bar is the swapped scroll view's, so a choice, which swaps that scroll
-  view, rebuilt the row or dropped its animation, and neither a matched capsule nor one moved in an
-  explicit animation of the row's own state ever slid. The choice is made at once
-  (`Navigation.choose`); the row's `task(id:)` on the shelf chosen then moves the indicator to it a
-  frame later (`afterTheSwap`) in a spring of its own (`slides`, 0.38 s with a little bounce,
-  long enough to be seen travelling, as the system's segmented control's thumb is; at once under
-  Reduce Motion), so whichever row stands after the swap, the old one or one built afresh at the
-  indicator's old place, carries the capsule across. **It is dragged as iOS's own segmented
-  controls are**: a drag along the row (from 8 pt) springs the capsule under the finger, swollen a
-  little while held, then carries it there (`ShelfIndicator.lens`), clamped to the row, the tab
-  under it lettered as chosen, and letting go chooses that tab, the capsule springing from the
-  finger to it (`ShelfRowDrag`, `ResonateLogic`: the tabs' centres, the clamp and the nearest, held
-  by `LibraryShelvesTests`); a drag the system cancels springs back to the tab chosen. At
-  accessibility text sizes the row scrolls sideways inside the capsule and is tapped only, and
-  VoiceOver hears a tab bar with the chosen tab selected. **The bar over the row keeps one
-  height**: the title is inline and the page has no `.searchable`. The system's field that hides on
-  scroll moved the bar's height with every scrolled frame, and the row standing under it was pushed
-  about as the list scrolled (as a large title growing back had), so the Library's search is a field
-  of its own (`LibrarySearchField`, below). A row with nothing behind it (an underline on
-  a hairline) let the songs show through as they passed under. On an empty
-  catalog Songs, Albums and Artists draw `EmptyLibrary` while the row and Playlists stay, since
-  playlists arrive from other devices before any folder is granted. **Each shelf's toolbar is one
-  builder ending in `LibraryToolbar`**, never the shell's beside the shelf's, whose order in the bar
-  SwiftUI would decide. **Every shelf leads with its count and its controls on one
-  line** (`ShelfHeader` moves the controls below the count where they do not fit, then stacks the
-  controls themselves if their translated names still need more room). The sort menu is drawn as a
-  chip naming the order held (`ShelfChip`, a capsule on the neutral ground, never glass, since it
-  scrolls with the rows). Its label wraps and its tap area is at least 44 pt high.
-  - **Songs** (`LibrarySongs`, `SongsBrowsed`, `SongsLead`): *Play* and *Shuffle* as the collection
-    pages' two capsules (`CollectionAction`), then the song count over the total length
-    (`Library.tracksLengthMs`, summed where the list is read, `SongsListed`, never in a body) with the
-    sort chip (`SongOrderMenu` over the filter's order, its arrow the direction) and *Filters*,
-    counting the parts set (`FilterMenu`, `FilterChip.parts`), the parts set
-    as tokens beneath with *Clear* (`FilterChips`; the order is the chip's, never a token), and the
-    windowed rows (*Browsing*, below).
-  - **Albums** (`LibraryAlbums`): the album count, the sort chip (`CollectionOrderMenu` over
-    `Library.albumOrder`: name, artist, year, recently added, most played) and a toggle between a
-    grid and rows (`AlbumsLayout`, kept as `albums-as-rows` in `library-features`,
-    `Features.showAlbums`). The grid (`AlbumGrid`, `AlbumCell`) is adaptive columns at least 150 pt
-    wide, two on a phone, each a square cover over the title and the artist and year
+  shows the playlists it matches alone.
+- **The Library's top is one composed header, two lines and no navigation bar** (`LibraryHeader.swift`,
+  drawn by `LibraryView`; `LibraryShelf`, `ResonateLogic`, held by `LibraryShelvesTests`, and
+  `Navigation.libraryShelf` the shelf chosen).
+  - **The first line is the selector and the title at once** (`LibraryMasthead`, `ShelfWords`, in a
+    `safeAreaBar`): the four shelves named in heavy type, the chosen one in the primary ink and the rest
+    quiet, spread across the width, a size smaller where a language needs it and scrolling sideways where even
+    that does not fit or at accessibility text sizes. No *Library* title repeats the tab bar and no capsule
+    says a second time what the words say. It is a tab bar to VoiceOver with the chosen name selected. It never
+    moves or changes height, so changing shelf moves nothing, and it stands on the page's own ground
+    (`MastheadGround`, the bar material over a themed background), since quiet names over passing covers could
+    not be read; the scroll edge effect is off under it.
+  - **The second is the band** (`LibraryBand`): what the shelf plays or makes at the leading edge
+    (`LibraryLead`: *Play* on the accent and *Shuffle* on Songs, *New playlist* on Playlists, nothing on the
+    others), what it holds (`LibraryFacts`: the count, and the length under it on Songs,
+    `Library.tracksLengthMs` summed where the list is read, never in a body), and one glass capsule of three
+    in the same places on every shelf (`LibraryTools`): search, arrange, more. Arrange is the shelf's own: the
+    filter and sort menu on Songs, tinted while a part is set (`FilterMenu` with `includingOrder`), the order on
+    the others (`CollectionOrderMenu`, `PlaylistOrderMenu`). *More* (`LibraryMoreMenu`) holds what is
+    used seldom: *Select songs*, grid or list, undoing a playlist edit and followed profiles, then on every
+    shelf adding a folder, rescanning or stopping, the party and Library tools (`LibraryMenuItems`, Home's
+    menu too). An empty catalog keeps *More* alone. Accessibility text sizes put the count on a line of its own.
+  - **The band rides away with the rows and comes back on a scroll up** (*Search*, below); floating over the
+    rows it leaves out the count (`LibrarySearchReveal.floating`), which has no ground of its own there.
+  - **Search takes the band's place**: the field across the whole width with *Cancel*, focused at once, the
+    shelf's name in its prompt, so the names above stay the scope and nothing else moves.
+  - **Selecting takes both lines** (`SelectionMasthead`): the first counts the songs chosen beside *Done*, the
+    second offers *Select all*, on an iPad's split view too, which otherwise draws no names.
+  - The parts of a filter stand as tokens under the band, each clearing itself, with *Clear* (`FilterChips`).
+
+  Each shelf is its own scroll view, swapped on a choice, so the tab bar still minimises and a song row keeps
+  its swipes, neither of which a sideways pager leaves standing. On an empty catalog Songs, Albums and Artists
+  draw `EmptyLibrary` while the names and Playlists stay, since playlists arrive from other devices before any
+  folder is granted.
+  - **Songs** (`LibrarySongs`, `SongsBrowsed`): the windowed rows (*Browsing*, below).
+  - **Albums** (`LibraryAlbums`): a grid or rows (`AlbumsLayout`, kept as `albums-as-rows` in
+    `library-features`, `Features.showAlbums`). The grid (`AlbumGrid`, `AlbumCell`) is adaptive columns at
+    least 150 pt wide, two on a phone, each a square cover over the title and the artist and year
     (`AlbumHit.byline`, *Various artists* for a gathered album); the rows (`AlbumRows`) keep the
-    letter sections and the section index. Accessibility text sizes draw the rows and no toggle.
-  - **Artists** (`LibraryArtists`, `ArtistRows`): the artist count, the sort chip over
-    `Library.artistOrder` (name, recently added, most played), and circle rows under their letter
-    headings with the system's section index. **The lettered lists leave no room between
-    sections and draw no disclosure chevron** (`listSectionSpacing(0)`, on the artist's page too, and
-    `navigationLinkIndicatorVisibility`): a plain list's own space stood an empty band between the count
-    and the first letter, and the chevrons ran under the section index.
-  - **Playlists** (`LibraryPlaylists`): *Your playlists* with its sort chip
-    from two playlists (`PlaylistOrderMenu`), and a grid of `PlaylistCard`s as wide as Albums' (the
+    letters and the section index. Accessibility text sizes draw the rows and no choice.
+  - **Artists** (`LibraryArtists`, `ArtistRows`): circle rows under their letters with the system's section
+    index. **A letter is a row leading its section** (`ShelfLetter`), never a pinned header, which slid over
+    the portraits; no room between sections and no disclosure chevron (`listSectionSpacing(0)`,
+    `navigationLinkIndicatorVisibility`), since the chevrons ran under the section index.
+  - **Playlists** (`LibraryPlaylists`): a grid of `PlaylistCard`s as wide as Albums' (the
     mosaic, the name, and *Shared*, *Followed* or *Saved search* before the count), rows
-    (`PlaylistShelfRow`) at accessibility text sizes. The shelf is a plain page, so *Party*'s row takes
-    `Color.cardGroundOnAPlainPage`: the grouped cell colour is the plain page's own white. **Creating and importing a playlist live on this shelf alone**, in its toolbar: *Undo
-    last playlist edit*, a *New playlist* menu (*Create playlist*, *Import playlist file*, *Paste a
-    link*) and *Followed profiles*.
+    (`PlaylistShelfRow`) at accessibility text sizes. **Creating and importing a playlist live on this shelf
+    alone** (*Create playlist*, *Import playlist file*, *Paste a link*); the alerts and the importer are the
+    shelf's, asked through `LibraryAsks`.
 
   **Albums and artists are ordered apart** (`Library.albumOrder`, `artistOrder`, either reloading
   both lists in one read), so Home's *See all* lands on the order its shelf showed. A list not yet
@@ -1304,12 +1303,12 @@ every route change (a pair of headphones at the same rate included), not from th
 - **Several songs are selected on the Songs shelf** (`RowSelection`, `ResonateLogic`,
   `SelectionTests`; `SelectedSongs`, the shell's, in the environment of the shelves alone, so a
   pushed page and the search's results hold none). *Select* leads a song's long-press menu
-  (`TrackMenu`) and stands in the toolbar, and VoiceOver has it as a named action
+  (`TrackMenu`) and stands in the band's *More*, and VoiceOver has it as a named action
   (`SelectableByName`). Android begins on a long press; here a long press is the song's menu on
   every list, and a second long-press gesture on a row holding a button and swipes was not one to
   ship unseen. While selecting, a tap toggles the row, a check circle stands where the heart was,
-  a button toggling it too, and the row carries no swipe or menu (`TrackRow`); the title counts the rows chosen, beside
-  *Clear selection* and *Select all*, and a glass capsule at the foot (`SongSelectionBar`, in a
+  a button toggling it too, and the row carries no swipe or menu (`TrackRow`); the header counts the rows chosen, beside
+  *Done* and *Select all*, and a glass capsule at the foot (`SongSelectionBar`, in a
   `safeAreaBar`) holds *Play*, *Add to playlist*, the favourite (removing where every chosen song
   is one) and *More*: *Play next*, *Add to queue* and, where a folder is writable, *Delete N songs*
   and, while sync is on, *Delete from every device* (`SongsToDelete`, `DeleteSongsConfirmation`,
@@ -1406,10 +1405,10 @@ and says *Kept: an order this version does not offer* under it until one is chos
 - **The queue is saved as a playlist** from the player's More menu (`createPlaylist` with every
   queue row, repeats kept).
 - **Statistics is a page of its own** (`StatisticsView.swift`), opened from Home's *Your listening* as
-  well as from Library tools. Under the period picker (the tiles and the chart take the period the loaded data was read for, `Features.statisticsDays`, so a pick that is loading or failed never divides one period's total by another's span): one ledger
-  (`StatisticsLedger` over `Ledger`: the six figures in one section card cut into equal cells by hairlines, two across on a phone, three at regular width and one at accessibility text sizes, a short last line keeping its empty cells; a cell is its name over its figure over a detail, with no icon and no card of its own: time listened and plays, the daily average over the period or, for all time,
+  well as from Library tools. Under the period picker (the tiles and the chart take the period the loaded data was read for, `Features.statisticsDays`, so a pick that is loading or failed never divides one period's total by another's span): the time listened as the page's headline over its bar chart, then the other figures
+  (`StatisticsLedger` over `Ledger`: equal cells with no card and no hairline, two across on a phone, three at regular width and one at accessibility text sizes, a short last line keeping its empty cells; a cell is its name over its figure over a detail, with no icon and no card of its own: time listened and plays where no chart leads the page, the daily average over the period or, for all time,
   since the first counted play, songs heard of the library, the busiest day, the library's size, albums
-  and artists); a bar chart of listening (`ListeningChart`, drawn in SwiftUI: days for a week or month,
+  and artists); the chart (`ListeningChart`, never fewer than seven places across, so a lone month is a bar and not a slab, drawn in SwiftUI: days for a week or month,
   weeks for a year, months for all time, the day cut at the midnight of the phone's zone, `TimeZone.current.identifier` with its offset as the fallback; all time reads every day
   heard, not the last year's, and a year's or all time's end labels and busiest day carry the year) that a tap or a drag
   selects a bar of (the bars grouped on `Work.aside` with the statistics, `Features.listeningBars`, and
@@ -1552,10 +1551,13 @@ and says *Kept: an order this version does not offer* under it until one is chos
 
 ## Appearance
 
-- **The look is quiet chrome around the covers.** Colour comes from artwork and from the accent on
-  what acts or means something; chrome is neutral. A surface is the page's card ground or glass,
+- **The look is a sleeve and its liner notes.** The cover is the page and dissolves into a ground drawn from
+  it; type carries the hierarchy (heavy tight headlines, bold section headings, quiet second lines) and
+  containers are few. Colour comes from artwork and from the accent on
+  what acts or means something; chrome is neutral. Format, rate, depth and output are said in one monospaced
+  style, `spec()`, and lengths and counts in `figure()`. A surface is the page's ground or glass,
   never a gradient or a colour pair of its own (the shortcut cards, `ShelfTile`, a mix's art with no
-  cover, the Statistics ledger); a symbol that only decorates stands bare, never on a tinted tile,
+  cover, the Statistics figures); a symbol that only decorates stands bare, never on a tinted tile,
   and none is a sparkle or a wand. A favourite's heart and a served star are the accent
   (`Color.worn`, which holds its contrast bar where pink and yellow did not), filled when set, so
   the fill and not the hue says so. A swipe action keeps the system's hues (play next indigo, add
@@ -1583,7 +1585,7 @@ and says *Kept: an order this version does not offer* under it until one is chos
   is neutral**, as an uncovered album's is (`ArtworkView`'s `.quaternary`): art with no picture at
   all is that ground with the mark (an SF Symbol, 20 % of the side) in `.tertiary` and, from 100 pt,
   the name lettered (semibold, 10 %, at most three lines) in `.secondary`; continuous
-  corners. **A mosaic of two or three covers repeats them corner to corner** (the last tile the first
+  corners. Drawn to the page's edges with no name (an empty *Favourites*), the mark stands alone in the centre, clear of the bar. **A mosaic of two or three covers repeats them corner to corner** (the last tile the first
   cover, the third the second), never leaving a quarter of it empty, which read as a cover that failed to load. No gradient and no accent pair is
   drawn: the boundary still names a pair (`MixAccents`, `named_accents`), which the views do not
   read. A playlist is drawn the same way from its first four albums.
@@ -1647,9 +1649,9 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   same songs keeps the order shown with the rows read, and only one whose songs differ is shown in
   its own order.
 - **The Library tab searches the shelf shown**: one field over `Library.librarySearch`
-  (`LibrarySearchField`, a glass capsule with *Cancel* while focused, floating over the shelf under
-  the tab row; only the results' list, `LibraryFound`, starts below it, `contentMargins`, since the
-  field stays while it holds text), the tab row its scope, so there is no scope bar and text typed survives a change of shelf. Songs, Albums and Artists draw `SearchResults` at their own scope (`LibraryFound`),
+  (`LibrarySearchField`, a glass capsule with *Cancel*, opened from the band's magnifier into the band's
+  place; only the results' list, `LibraryFound`, starts below it, `contentMargins`, since the
+  field stays while it holds text), the shelf's name its scope, so there is no scope bar and text typed survives a change of shelf. Songs, Albums and Artists draw `SearchResults` at their own scope (`LibraryFound`),
   since `search_library` answers all three at once, and Playlists folds the names (below) and keeps no search; the *Top*
   view of all three is the Search tab's. Nothing found is said for the shelf's own kind; the grammar's `reads` as chips;
   no completions are offered (the answer's `completions` go unread: a row of glass capsules heading
@@ -1664,7 +1666,7 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   (`SearchHistoryView`, `keep-search-history` in the same suite, on unless set), and while it is
   off `SearchModel` keeps nothing and offers nothing; turning it off forgets what both searches
   kept.
-  **At the top of a shelf the field stands in a room of its own above the rows, and scrolls away
+  **At the top of a shelf the band, field or controls, stands in a room of its own above the rows, and scrolls away
   with them; further down it is hidden until the shelf scrolls up**, anywhere in the list
   (`SearchReveal`, `ResonateLogic`, held by `LibraryShelvesTests`: shown once the list has moved
   `turnsAfter` (24 pt) up, gone once it has moved as far down, a turn counting afresh; the pull's
@@ -1686,13 +1688,12 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   column (`lit`, up to 4096), so a
   redraw asks `highlights` across the boundary only for text it has not lit. Searching spans the catalog: filters shape browsing
   only, and setting one clears the search. Songs
-  are filtered from the *Filters* chip (`FilterMenu`, a `Menu` drawn as a `ShelfChip` like sort,
-  lit and counting while a part is set: toggles for favourites, unplayed and high-resolution, nested
+  are filtered and ordered from one menu of the band (`FilterMenu`, its symbol
+  tinted while a part is set: toggles for favourites, unplayed and high-resolution, nested
   submenus for genre, artist, album and bit depth, and *Reset* when active; distinct names are read
   off the main thread in `FilterNamesReader` into `FilterNames`, keyed by `catalogEpoch`, so the
-  menu body never subscribes to `allTracks`; Library tools uses the same `FilterMenu` with
-  `includingOrder: true`), and each part of the filter set shows under the header as a small capsule token
-  that clears it. Playlists are reached from the Library tab and Home, Suggestions from Home's *Made for you*,
+  menu body never subscribes to `allTracks`; Library tools uses the same `FilterMenu`), and each part of the
+  filter set shows under the header as a small capsule token that clears it. Playlists are reached from the Library tab and Home, Suggestions from Home's *Made for you*,
   online search from the Search tab.
 - **The Search tab merges library and online results into one list** (`SearchTab.swift`): there is
   no scope chooser or save-search bar above the results, so the list sits directly under the
@@ -1723,7 +1724,7 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   Downloads live on a toolbar button's page (`DownloadsButton`), also on the online Songs and
   release pages, never above their results; its filled icon and spoken active count follow the
   queue independently of the search page. The page keeps provider setup, retry, cancellation and
-  clearing finished jobs. With no text `SearchBrowse` puts compact *Browse* buttons above recent
+  clearing finished jobs. With no text `LibraryPlaces` puts a compact *Browse* list above recent
   searches, in a grid that adapts to the width and stacks at accessibility text sizes. The links
   open *Favourites*, *Recently added*, *Most played*, *Never heard*, *High resolution* and
   *Saved for later* on the Search stack. The four browse mixes use `TrackFilter` like Android
@@ -1731,9 +1732,9 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   Listen is reached through Library tools. The field's prompt is *Songs, albums, artists*. There
   is no `.searchSuggestions` overlay. Library tools' *Search* opens this tab through
   `Navigation.openSearch`.
-- **Search's rows sit close.** Home and Search share `ShelfHeading`, with *See all* beside the
-  heading or below it where both would not fit. `SeeAllLabel` reaches 12 pt above and below its
-  line inside the button or link, so its hit area is at least 44 pt without making the heading
+- **Search's rows sit close.** Home and Search share `SectionTitle`, with *See all* beside the
+  heading or below it where both would not fit. The whole heading is the button or link and reaches past its
+  line, so its hit area is at least 44 pt without making the heading
   stand that tall.
 - **A result answers while the keyboard is up.** The Search tab attaches its system search field to a stable
   view outside the changing result list. Downloads stays in the toolbar with nothing added or
@@ -1742,9 +1743,9 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   (`LibraryView`): `LibraryShelfContent`'s body is a `Group`, which hands a modifier to each child,
   so an overlay on it belonged to the list shown and was built anew when the first character typed
   or the last deleted swapped the shelf for its results, and the field came back unfocused with the
-  keyboard down. The Songs shelf likewise holds one toolbar over both lists (`SongsToolbar`),
-  *Select* disabled rather than taken away while a search is asked. The Songs results' count is a
-  `ShelfHeader` row with its separators hidden, as the browsed shelf's is, and *Showing the best N*
+  keyboard down. The Songs shelf likewise holds one band over both lists (`LibraryBand`),
+  and while a search is asked the band is the field, so *Select songs* is not offered. The Songs results' count is a
+  `SectionTitle` row with its separators hidden, and *Showing the best N*
   a row beneath them, never a `Section` header and footer: the plain list drew that header centred
   under an indented line of its own. The Search tab dismisses the keyboard interactively on a drag and the Library tab
   dismisses it immediately. Choosing a result (a song played, an album or artist opened) drops the field's focus first
@@ -1962,11 +1963,10 @@ in; it never opens on another colour first.
   its own beside `AppearanceView`): `themedBackground` (on), `movingBackground` (on; off draws the
   still frame), `backgroundStrength` (0.4), and `nowPlayingIntensity` (0.5, a section of its own on that page). A plain list's rows draw their own opaque fill, so each
   one is `themedRows()` (a clear `listRowBackground` while the background is on), keeping
-  separators; a new plain list does the same. A grouped page (`ThemedList`, `ThemedForm`, which wrap
-  `List` and `Form`) tints its cards instead, `themedCards()` filling each with `Color.themedCard`
+  separators; a new plain list does the same. A settings page or tool (`ThemedList`, `ThemedForm`) has no cards (*Settings*). The one filled row, the
+  Playlists shelf's *Party*, is `Color.themedCard`
   (white at 66 % in light, near-black at 62 % in dark), never a material: the field is already
-  blurred, so a blur over it showed nothing, and one blur per row was recomputed on every scroll
-  frame. Sheets keep the plain `List` and `Form`. Pages with their own backdrop cover it.
+  blurred, so a blur over it showed nothing. Sheets keep the plain `List` and `Form`. Pages with their own backdrop cover it.
 - **Failure falls back to the gradient**: no Metal device, a failed compile or pipeline, or a
   uniform size the shader does not expect is logged in full at `.error` under subsystem
   `org.resonate.ios`, category `backdrop` (a successful compile logs its time at `.notice`), and the
@@ -2378,7 +2378,7 @@ promises), *Look*, *Library*, *Accounts*, *How it works* and the summary, with t
 capsules (one element for VoiceOver, *Step 3 of 6, Bring your music*), *Skip setup* at the top of every
 step but the last and *Back* and *Next* at the bottom (*Get started* on the first, *Start listening*
 on the last), in a `GlassEffectContainer`, stacked under accessibility sizes. Each step is a scroll
-view of glass cards, so large text scrolls rather than clips, and its title is a header VoiceOver is
+view of unboxed groups, so large text scrolls rather than clips, and its title is a header VoiceOver is
 moved to as the step arrives. A step slides in from the side it lies on (mirrored in Hebrew, the edges
 being leading and trailing) while the one left recedes and fades: a removal transition is read from the
 view as last drawn, so one keyed to the direction would leave the wrong way after a turn back; Reduce
@@ -2389,10 +2389,10 @@ the plain ground when the background is off, so the background chosen is seen at
   (flowing, still, plain) writing the two switches the Background page writes; *Library* is the
   document picker into `Library.chose`, the one way a folder is granted (the root's picker goes through
   it too), with the folders chosen and the scan's count live from `Library`; *Accounts* is the Online
-  switch (`OnlineSwitch`) and a card for each of `WelcomeAccount` (Download sources, Scrobbling,
+  switch (`OnlineSwitch`) and a row for each of `WelcomeAccount` (Download sources, Scrobbling,
   Spotify, Device sync), whose line is the status the Settings row shows (`SettingsPlace.status`) and
   whose page opens in a sheet as Settings opens it (`AccountSheet`, `DestinationView` in a stack of its
-  own). A card counts as signed in by `WelcomeAccount.setUp`: a provider other than a hosted one, a
+  own). A row counts as signed in by `WelcomeAccount.setUp`: a provider other than a hosted one, a
   ListenBrainz token or Last.fm session, a Spotify sign-in, another device paired. *How it works* is a
   page view of `GuideCard`s (Home and the library, playing and zones, the sound, lyrics and analysis,
   together), each a drawing of shapes and symbols animated by a `TimelineView` only while its page
@@ -2412,20 +2412,29 @@ the plain ground when the background is off, so the background chosen is seen at
   it unrecorded, since the listener came for that. *Erase all data* empties the suite, so the next
   launch weighs the install again. Settings › App › *Welcome tour* opens it again (`SettingsPlace`'s
   `welcome`).
-- **Not seen on a device**: the build and the host tests hold it; no iPhone has shown the tour yet.
+- **Its first step has been seen on an iPhone** (`-page welcome`); the build and the host tests hold the other five.
 
 ## Settings
 
 - **The Settings tab is a stack of pages, one row each** (`SettingsView`, `SettingsViews.swift`),
-  Android's groups and words (`android.md`): a search field, then *Sound* (Equaliser, Sound
-  processing, Audio output, Sleep timer), *Library* (Music folders, Artwork and details, MusicBrainz copy, Manage storage), *Online &
-  services* (Online features, a switch; Download sources; Server while serving; Scrobbling;
-  Spotify), *Devices* (Device sync), *Appearance* (Accent colour, Background) and *App* (Search
-  history, Notices, *Welcome tour*, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol in a
-  scaled column, the title, a one-line status) opening a `Destination`, but for the Online switch,
+  Android's groups and words (`android.md`). A large leading title stands in the bar and the search field
+  always shows beneath it. **The page leads with what is being heard through** (`SoundingThrough`): the
+  output's name in heavy type over its rate and channels in the `spec()` style, opening *Audio output*, whose
+  row the *Sound* group leaves out (a search finds it as a row like any other). Then *Sound* (Equaliser, Sound
+  processing, Playback, Sleep timer), *Library* (Music folders, Artwork and details, MusicBrainz copy, Manage storage), *Online &
+  services* (Online features and Explore, switches; Download sources; Server while serving; Scrobbling;
+  Spotify), *Devices* (Device sync), *Appearance* (Accent colour, the accent worn drawn at its trailing edge, and Background) and *App* (Search
+  history, Notices, *Welcome tour*, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol
+  bare, in the primary ink, in a scaled column, the title and the status in up to two lines) opening a `Destination`, but for the switches,
   the sleep timer's sheet, the welcome tour, the version and Erase; each row reads its status in a view of its own
   (`SettingsStatusRow`, `SleepTimerRow`, `SearchHistoryStatus`), so a tick or a sync poll rebuilds
   that row alone. Settings stays a stack on every width (*Orientation and iPad*).
+- **Every settings page and tool is unboxed** (`ThemedForm`, `ThemedList`, `UnboxedPage`): rows stand on the
+  page's own ground with no card and no separator, a group is its heading (`headerProminence(.increased)`),
+  its rows close together and its note beneath, and the accent is left to what acts, a switch, a choice or a
+  button. A `Label`'s symbol is the primary ink (`listItemTint`). **A text field carries its own ground**
+  (`WrittenField`, set for the whole page), since with no card around it a prompt alone reads as a line of
+  disabled text. A themed background shows through, with nothing between it and the rows.
 - **What the rows are is `ResonateLogic`'s `SettingsCatalog.swift`** (`SettingsPlace`,
   `SettingsGroup`, `SettingsSearch`; `SettingsCatalogTests`): each place's group, title, summary,
   symbol, the words of what its page holds (`inner`), its parent page and what opens it. With no
@@ -2795,12 +2804,12 @@ are handled by the same rules as an iPad turned.
 - **The Library tab** (`LibraryArrangement.of`, `LibraryTab`) is a `NavigationSplitView` where the
   width class is regular and the text is not large, otherwise the stack it always was: the sidebar is
   the shelves (`LibrarySidebar`: `LibraryShelf.allCases`), its selection the same
-  `Navigation.libraryShelf` the phone's tab row sets (`choose` empties the tab's path, so a shelf is
+  `Navigation.libraryShelf` the phone's shelf names set (`choose` empties the tab's path, so a shelf is
   a root, not a page pushed on the last one), and the detail is the tab's own `NavigationStack` over
-  the same `Navigation.paths[.library]`, rooted at `LibraryView` drawn with no tab row and titled by
+  the same `Navigation.paths[.library]`, rooted at `LibraryView` drawn with no shelf names (its band stays) and titled by
   its shelf (`.id(shelf)`), so every destination, value link and `Navigation.open` works as in the
-  stack. The shelf and the path are both kept across launches (`KeptNavigation.shelf`). Home's
-  *Jump back in* is four tiles across there. Home, Settings and Search stay stacks: Settings is a
+  stack. The shelf and the path are both kept across launches (`KeptNavigation.shelf`). Home's lead
+  stands its cover beside the words there. Home, Settings and Search stay stacks: Settings is a
   list of pages the stack already shows well on a wide screen, and Search is the search role's own
   page.
 - **A sheet is sized by its weight** (`sheetSized(_:)`, `SheetSizing.of`): a short one (a picker, the
@@ -2890,11 +2899,11 @@ reads as a mix's page, and its card as a mix's card**: both draw `ExploreArtwork
 `ExplorePlaylist.covers`, the first four songs of distinct sleeves (a cover, else an album and its
 artist, else the song; `ResonateLogic`'s `Explore.swift`, held by `ExploreTests`), under the kind's
 symbol (`ExplorePlaylistKind.symbol`, never a sparkle). The card is a cover cell at a 10 pt corner
-with the name and detail below. `ExplorePlaylistView` is a `ServedHeader` (generic over its
+with the name and detail below. `ExplorePlaylistView` is a `ServedHeader` (over `SleeveHeader`, generic over its
 artwork as `CollectionHeader` is; a served album or artist is its `place` form) of the mosaic, the
 name, the detail and `ExplorePlaylist.summary` (the count and the playlist's `duration_ms`), Play
 and Shuffle alone beside it, then a `ServedSongRow` a song, numbered by place, with its cover
-(`pictured`), its length at the trailing edge (`timed`), the artist and the service as its second
+(`pictured`), its length at the trailing edge, the artist and the service as its second
 line (`ExploreSong.line`) and `ExploreDownloadAction` in its trailing slot (`downloads.holds` its
 held state); the row's swipe and menu are a served song's. The toolbar holds `DownloadsButton` and
 a More menu of Play next, Add to queue, *Download all* (the songs not yet held, disabled once all

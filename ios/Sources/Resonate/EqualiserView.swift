@@ -481,7 +481,7 @@ struct MeasuredSlider<Accessory: View>: View {
                 Spacer(minLength: 8)
                 if let unused {
                     Text(unused)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .frame(minHeight: 44)
                 } else {
                     Button {
@@ -747,7 +747,7 @@ struct HeadphoneCorrectionView: View {
             Section {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .accessibilityHidden(true)
                     TextField("headphone-correction.search", text: $model)
                         .textInputAutocapitalization(.never)
@@ -756,14 +756,14 @@ struct HeadphoneCorrectionView: View {
                         .onSubmit { search(model) }
                 }
                 if !features.online {
-                    Text("headphone-correction.offline").foregroundStyle(.secondary)
+                    Text("headphone-correction.offline").foregroundStyle(Color.quiet)
                 } else if features.searchingCorrections {
                     HStack(spacing: 12) {
                         ProgressView().accessibilityHidden(true)
-                        Text("headphone-correction.searching").foregroundStyle(.secondary)
+                        Text("headphone-correction.searching").foregroundStyle(Color.quiet)
                     }
                 } else if let searched = features.correctionsFor, features.corrections.isEmpty {
-                    Text(said("headphone-correction.none", searched)).foregroundStyle(.secondary)
+                    Text(said("headphone-correction.none", searched)).foregroundStyle(Color.quiet)
                 }
                 ForEach(found.shown, id: \.id) { device in
                     Button {
@@ -784,7 +784,7 @@ struct HeadphoneCorrectionView: View {
                 if found.more > 0 {
                     Text(said("headphone-correction.more", found.more))
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             } header: {
                 Text("headphone-correction.autoeq")

@@ -8,26 +8,21 @@ struct LibraryPlaylists: View {
 
     @Environment(Library.self) private var library
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var naming = false
-    @State private var importing = false
-    @State private var unfollowing: String?
+    @Environment(LibraryAsks.self) private var asks
 
     var body: some View {
-        @Bindable var library = library
+        @Bindable var asks = asks
         let features = library.features
         let asked = library.librarySearch.query
         let folded = asked.searchFolded
         let playlists = library.playlistOrder.sorted(features.playlists.filter { folded.isEmpty || features.foldedName(of: $0).contains(folded) })
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ShelfHeader(title: said("library.playlists.yours")) {
-                    if features.playlists.count > 1 { PlaylistOrderMenu(order: $library.playlistOrder) }
-                }
                 if folded.isEmpty || !playlists.isEmpty {
                     shelf(playlists, whole: folded.isEmpty)
                 } else {
                     Text(said("library.playlists.none-matching", asked))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
                 if folded.isEmpty {
                     NavigationLink(value: Destination.party) { PartyRow() }
@@ -35,60 +30,29 @@ struct LibraryPlaylists: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.vertical, 4)
         }
         .scrollDismissesKeyboard(.immediately)
         .revealsLibrarySearch()
-        .toolbar {
-            if !features.playlists.isEmpty {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("playlists.undo", systemImage: "arrow.uturn.backward") {
-                        features.undoPlaylistEdit()
-                    }
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu("playlists.new", systemImage: "plus") {
-                    Button("playlists.create", systemImage: "plus") { naming = true }
-                    Button("playlists.import-file", systemImage: "square.and.arrow.down") { importing = true }
-                    Button("playlists.paste-link", systemImage: "doc.on.clipboard") {
-                        features.together.accept(UIPasteboard.general.string ?? "")
-                    }
-                }
-            }
-            if !features.followedProfiles.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("playlists.followed-profiles", systemImage: "person.2") {
-                        Section(FollowedProfileWords.stopFollowingHeading) {
-                            ForEach(features.followedProfiles, id: \.link) { profile in
-                                Button(FollowedProfileWords.followed(profile)) { unfollowing = profile.link }
-                            }
-                        }
-                    }
-                }
-            }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            LibraryToolbar()
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: PlaylistFileTypes.offered) { result in
+        .fileImporter(isPresented: $asks.importingPlaylist, allowedContentTypes: PlaylistFileTypes.offered) { result in
             switch result {
             case .success(let url): library.importPlaylistFile(url)
             case .failure(let failure): library.report(failure)
             }
         }
         .confirmationDialog(
-            unfollowing.map { link in
+            asks.unfollowing.map { link in
                 FollowedProfileWords.stopFollowing(features.followedProfiles.first { $0.link == link }?.name ?? link)
             } ?? "",
-            isPresented: Binding(get: { unfollowing != nil }, set: { if !$0 { unfollowing = nil } }),
+            isPresented: Binding(get: { asks.unfollowing != nil }, set: { if !$0 { asks.unfollowing = nil } }),
             titleVisibility: .visible,
-            presenting: unfollowing
+            presenting: asks.unfollowing
         ) { link in
             Button("playlists.stop-following", role: .destructive) { features.unfollowProfile(link) }
         } message: { _ in
             Text(FollowedProfileWords.stoppingExplained)
         }
-        .alert("playlists.create", isPresented: $naming) {
+        .alert("playlists.create", isPresented: $asks.namingPlaylist) {
             PlaylistNameField(confirm: said("common.create")) { features.createPlaylist($0) }
         }
     }
@@ -125,7 +89,7 @@ struct LibraryPlaylists: View {
     }
 
     private var beginning: some View {
-        Button { naming = true } label: {
+        Button { asks.namingPlaylist = true } label: {
             PlaylistsEntry(title: said("playlists.new"), detail: said("library.playlists.invitation"), symbol: "plus")
         }
         .buttonStyle(.plain)
@@ -146,7 +110,7 @@ private struct FavouritesEntry: View {
 }
 
 private struct PlaylistsEntry: View {
-    private static let coverCorner: CGFloat = 12
+    private static let coverCorner: CGFloat = Measure.coverCorner
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var rowEdge: CGFloat = 56
@@ -162,7 +126,7 @@ private struct PlaylistsEntry: View {
                     ShelfTile(symbol: symbol, lit: lit).frame(width: rowEdge, height: rowEdge)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(.body.weight(.medium))
-                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                        Text(detail).font(.subheadline).foregroundStyle(Color.quiet)
                     }
                 }
             } else {
@@ -170,8 +134,8 @@ private struct PlaylistsEntry: View {
                     Color.clear
                         .aspectRatio(1, contentMode: .fit)
                         .overlay { ShelfTile(symbol: symbol, corner: Self.coverCorner, lit: lit) }
-                    Text(title).font(.subheadline.weight(.medium)).titleLines()
-                    Text(detail).font(.caption).foregroundStyle(.secondary).titleLines(2)
+                    Text(title).font(.subheadline.weight(.semibold)).titleLines()
+                    Text(detail).font(.caption).foregroundStyle(Color.quiet).titleLines(2)
                 }
             }
         }
@@ -193,7 +157,7 @@ private struct PartyRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("library.party").font(.body.weight(.medium))
-                Text("library.party.detail").font(.subheadline).foregroundStyle(.secondary)
+                Text("library.party.detail").font(.subheadline).foregroundStyle(Color.quiet)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.forward")
@@ -218,13 +182,13 @@ struct PlaylistCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)
-                    .overlay { PlaylistArtwork(playlist: playlist, corner: 12) }
+                    .overlay { PlaylistArtwork(playlist: playlist, corner: Measure.coverCorner) }
                 Text(playlist.name)
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
                     .titleLines()
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines()
             }
             .contentShape(.rect)

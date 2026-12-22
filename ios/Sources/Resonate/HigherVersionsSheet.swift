@@ -22,7 +22,7 @@ struct HigherVersionsSheet: View {
         NavigationStack {
             List {
                 if case .found(let found) = shown, let trouble = found.trouble {
-                    Label(trouble, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    Label(trouble, systemImage: "exclamationmark.triangle").foregroundStyle(Color.quiet)
                 }
                 Section {
                     content
@@ -112,7 +112,7 @@ private struct HigherVersionRow: View {
                     .frame(width: artworkEdge, height: artworkEdge)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(higher.song.shownTitle).titleLines()
-                    Text(HigherVersionRows.line(higher)).font(.subheadline).foregroundStyle(.secondary).titleLines(2)
+                    Text(HigherVersionRows.line(higher)).font(.subheadline).foregroundStyle(Color.quiet).titleLines(2)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: ticked ? "checkmark.circle.fill" : "circle")

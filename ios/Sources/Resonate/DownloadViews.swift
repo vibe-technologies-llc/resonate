@@ -65,11 +65,11 @@ struct DownloadSummary: View {
             Label("downloads.title", systemImage: "arrow.down.circle")
             Text(detail(running: running.count, waiting: waiting))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             if let line = ConnectionMeters.line(waiting: waitsOnTheMeter) {
                 Text(line)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             if !running.isEmpty {
                 if fractions.isEmpty {
@@ -108,7 +108,7 @@ struct DownloadsView: View {
             if let line = ConnectionMeters.line(waiting: downloads.waitsOnTheMeter) {
                 Section {
                     Label(line, systemImage: "antenna.radiowaves.left.and.right")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             }
             ForEach(downloads.jobs) { DownloadJobRow(job: $0) }
@@ -150,7 +150,7 @@ struct DownloadJobRow: View {
                 Text(job.song.title).font(.body.weight(.medium)).titleLines()
                 Text([job.song.artist, job.provider.map { said("downloads.job.from", $0.title) }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines()
                 state
             }
@@ -178,7 +178,7 @@ struct DownloadJobRow: View {
             Button("common.try-again") { downloads.retry(job.id) }
                 .buttonStyle(.bordered)
         case .cancelled:
-            Text("downloads.job.cancelled").font(.footnote).foregroundStyle(.secondary)
+            Text("downloads.job.cancelled").font(.footnote).foregroundStyle(Color.quiet)
             Button("common.try-again") { downloads.retry(job.id) }
                 .buttonStyle(.bordered)
         }
@@ -188,24 +188,24 @@ struct DownloadJobRow: View {
     private var progress: some View {
         switch job.state {
         case .waiting:
-            Text("downloads.job.waiting").font(.footnote).foregroundStyle(.secondary)
+            Text("downloads.job.waiting").font(.footnote).foregroundStyle(Color.quiet)
         case .finding:
             ProgressView().progressViewStyle(.linear).accessibilityLabel("downloads.job.finding")
-            Text("downloads.job.finding").font(.footnote).foregroundStyle(.secondary)
+            Text("downloads.job.finding").font(.footnote).foregroundStyle(Color.quiet)
         case .validating:
             ProgressView().progressViewStyle(.linear).accessibilityLabel("downloads.job.validating")
-            Text("downloads.job.validating").font(.footnote).foregroundStyle(.secondary)
+            Text("downloads.job.validating").font(.footnote).foregroundStyle(Color.quiet)
         default:
             if let fraction = job.fraction {
                 ProgressView(value: fraction).accessibilityLabel("downloads.job.progress")
                 Text(fraction.formatted(.percent.precision(.fractionLength(0))))
                     .font(.footnote.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             } else {
                 ProgressView().progressViewStyle(.linear).accessibilityLabel("downloads.downloading")
                 Text(said("downloads.job.received", Int64(clamping: job.received).formatted(.byteCount(style: .file))))
                     .font(.footnote.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
     }
@@ -272,7 +272,7 @@ struct WantedView: View {
         let missing = features.wanted.filter { !$0.held }.map(\.song)
         ThemedList {
             Section {
-                Text("wanted.intro").foregroundStyle(.secondary)
+                Text("wanted.intro").foregroundStyle(Color.quiet)
                 Toggle("wanted.missing-only", isOn: $missingOnly)
                 Toggle("wanted.automatic", isOn: Bindable(features.downloads).asksForWants)
                 if !features.online {
@@ -284,7 +284,7 @@ struct WantedView: View {
             DownloadProgress()
             if shown.isEmpty {
                 Text(said(features.wanted.isEmpty ? "wanted.empty" : "wanted.all-held"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             ForEach(shown, id: \.id) { WantedRow(wanted: $0) }
         }
@@ -310,7 +310,7 @@ struct WantedRow: View {
                 Text(song.title).font(.body.weight(.medium)).titleLines()
                 Text([song.artist, song.album].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: " · "))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines()
                 if wanted.held {
                     Label("wanted.held", systemImage: "checkmark.circle.fill")

@@ -287,7 +287,7 @@ struct EqualiserGrid: View, Equatable {
             let x = scale.x(hertz)
             context.stroke(Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x, y: size.height)) }, with: .color(marked), lineWidth: 0.75)
             context.draw(
-                Text(label).font(.caption2).foregroundStyle(.secondary),
+                Text(label).font(.caption2).foregroundStyle(Color.quiet),
                 at: CGPoint(x: x + 3, y: size.height - 3),
                 anchor: .bottomLeading
             )
@@ -304,7 +304,7 @@ struct EqualiserGrid: View, Equatable {
             )
             if zero || abs(level) == scale.span {
                 context.draw(
-                    Text(zero ? said("equaliser.graph.zero-db") : String(format: "%+.0f", level)).font(.caption2).foregroundStyle(.secondary),
+                    Text(zero ? said("equaliser.graph.zero-db") : String(format: "%+.0f", level)).font(.caption2).foregroundStyle(Color.quiet),
                     at: CGPoint(x: 3, y: y + (level == scale.span ? 2 : -2)),
                     anchor: level == scale.span ? .topLeading : .bottomLeading
                 )

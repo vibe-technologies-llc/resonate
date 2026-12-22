@@ -72,7 +72,7 @@ struct OnlineProfileSection: View {
             if features.followingProfile {
                 HStack(spacing: 10) {
                     ProgressView().accessibilityHidden(true)
-                    Text(FollowedProfileWords.reading).foregroundStyle(.secondary)
+                    Text(FollowedProfileWords.reading).foregroundStyle(Color.quiet)
                 }
                 .font(.subheadline)
                 .accessibilityElement(children: .combine)
@@ -108,7 +108,7 @@ struct OnlinePending: View {
     var body: some View {
         HStack(spacing: 10) {
             ProgressView().accessibilityHidden(true)
-            Text(label).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(Color.quiet)
         }
         .font(.subheadline)
         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
@@ -340,7 +340,7 @@ struct OnlinePlaceholder: View {
     var body: some View {
         ZStack {
             Rectangle().fill(.quaternary)
-            Image(systemName: symbol).foregroundStyle(.secondary)
+            Image(systemName: symbol).foregroundStyle(Color.quiet)
         }
         .frame(width: edge, height: edge)
         .modifier(ArtworkClip(circle: circle, corner: 8))
@@ -379,7 +379,7 @@ struct OnlineSongRow: View {
                     Text(song.title).font(.body).titleLines()
                     Text([song.artist, song.album].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .titleLines()
                     OnlineSongCaption(standing: standing)
                 }
@@ -388,7 +388,7 @@ struct OnlineSongRow: View {
                 if let duration = song.durationMs {
                     Text(clock(duration))
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             }
             .contentShape(.rect)
@@ -433,14 +433,14 @@ struct OnlineSongCaption: View {
         case .available:
             EmptyView()
         case .waiting:
-            Text("downloads.job.waiting").font(.caption).foregroundStyle(.secondary)
+            Text("downloads.job.waiting").font(.caption).foregroundStyle(Color.quiet)
         case .running(let fraction):
             if let fraction {
                 Text(fraction.formatted(.percent.precision(.fractionLength(0))))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             } else {
-                Text("downloads.job.finding").font(.caption).foregroundStyle(.secondary)
+                Text("downloads.job.finding").font(.caption).foregroundStyle(Color.quiet)
             }
         case .held:
             Label("wanted.held", systemImage: "checkmark.circle.fill")
@@ -449,7 +449,7 @@ struct OnlineSongCaption: View {
         case .failed(let reason):
             Text(reason).font(.caption).foregroundStyle(Color.failure).titleLines()
         case .cancelled:
-            Text("downloads.job.cancelled").font(.caption).foregroundStyle(.secondary)
+            Text("downloads.job.cancelled").font(.caption).foregroundStyle(Color.quiet)
         }
     }
 }
@@ -513,7 +513,7 @@ struct OnlineAlbumRow: View {
                 Text(album.title).font(.body.weight(.medium)).titleLines()
                 Text(album.byline)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines()
             }
         }
@@ -530,7 +530,7 @@ struct OnlineArtistRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(artist.name).font(.body.weight(.medium)).titleLines()
                 if !artist.kind.isEmpty {
-                    Text(artist.kind).font(.subheadline).foregroundStyle(.secondary)
+                    Text(artist.kind).font(.subheadline).foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -550,7 +550,7 @@ struct OnlineReleaseRow: View {
                     .filter { !$0.isEmpty }
                     .joined(separator: " · "))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines()
             }
         }
@@ -638,7 +638,7 @@ struct OnlineArtistPage: View {
                 if failed {
                     ReadFailure(text: said("online.artist.unread")) { Task { await readArtist() } }
                 } else if read, albums.isEmpty {
-                    Text("online.artist.none").foregroundStyle(.secondary)
+                    Text("online.artist.none").foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -696,7 +696,7 @@ struct OnlineAlbumPage: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(album.title).font(.title2.weight(.bold))
                         Text([album.artist, album.date].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 }
             }
@@ -707,7 +707,7 @@ struct OnlineAlbumPage: View {
                 if failed {
                     ReadFailure(text: said("online.album.unread")) { Task { await readReleases() } }
                 } else if read, releases.isEmpty {
-                    Text("online.album.none").foregroundStyle(.secondary)
+                    Text("online.album.none").foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -744,7 +744,7 @@ struct OnlineReleasePage: View {
             if failed {
                 ReadFailure(text: said("online.release.unread")) { Task { await readSongs() } }
             } else if read, songs.isEmpty {
-                Text("online.release.none").foregroundStyle(.secondary)
+                Text("online.release.none").foregroundStyle(Color.quiet)
             }
         }
         .overlay { if !read, !failed { ProgressView().accessibilityLabel("online.loading") } }

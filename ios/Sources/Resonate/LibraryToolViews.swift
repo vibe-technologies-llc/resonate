@@ -15,8 +15,8 @@ struct ToolRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.body.weight(.medium))
-                .foregroundStyle(ink.map(AnyShapeStyle.init) ?? AnyShapeStyle(.tint))
+                .font(.body)
+                .foregroundStyle(ink ?? Color.primary)
                 .frame(width: iconColumn)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -26,7 +26,7 @@ struct ToolRow: View {
                 if !detail.isEmpty {
                     Text(detail)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .titleLines(detailLines)
                 }
             }
@@ -58,7 +58,7 @@ struct LibraryToolsView: View {
                 NavigationLink(value: Destination.identicalSongs) {
                     ToolRow(title: said("tools.identical"), detail: said("tools.identical.detail"), symbol: "square.on.square")
                 }
-                FilterMenu(includingOrder: true) {
+                FilterMenu(includingOrder: true) { _ in
                     ToolRow(title: said("filter.title"), detail: said("tools.filter.detail"), symbol: "line.3.horizontal.decrease.circle")
                 }
             }
@@ -202,17 +202,16 @@ struct FolderRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: folder.id == Folders.local ? "iphone" : "folder")
-                    .foregroundStyle(.tint)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folder.name)
                     Text(folder.standing)
                         .font(.caption)
                         .foregroundStyle(folder.readable ? Color.secondary : Color.failure)
-                    if !folder.path.isEmpty {
+                    if !folder.path.isEmpty, folder.id != Folders.local {
                         Text(folder.path)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                            .foregroundStyle(Color.quiet)
                             .lineLimit(2)
                             .truncationMode(.middle)
                             .textSelection(.enabled)
@@ -386,7 +385,7 @@ struct SuggestionsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 let gridColumns = [GridItem(.adaptive(minimum: cardWidth), spacing: 16, alignment: .top)]
-                Text("suggestions.lead").foregroundStyle(.secondary)
+                Text("suggestions.lead").foregroundStyle(Color.quiet)
                 if library.features.explore && offered.shelves.isEmpty {
                     ExplorePlaylistsSection(columns: gridColumns)
                 }
@@ -422,8 +421,6 @@ struct SuggestionsView: View {
 }
 
 struct MixView: View {
-    private static let corner: CGFloat = 20
-
     @Environment(Library.self) private var library
     let id: String
     @State private var mix: SuggestedMix?
@@ -437,13 +434,13 @@ struct MixView: View {
         Group {
             if let mix {
                 List {
-                    CollectionHeader(title: mix.title, subtitle: mix.detail, tracks: tracks, outline: .rounded(Self.corner)) {
-                        MosaicArtwork(covers: covers, mark: mix.mark, name: mix.title, corner: Self.corner)
+                    CollectionHeader(title: mix.title, subtitle: mix.detail, tracks: tracks) {
+                        MosaicArtwork(covers: covers, mark: mix.mark, name: "", corner: 0)
                     }
                     if let failure {
                         ReadFailure(text: failure) { Task { await load(mix) } }
                     } else if read, tracks.isEmpty {
-                        Text("mix.empty").foregroundStyle(.secondary)
+                        Text("mix.empty").foregroundStyle(Color.quiet)
                     }
                     ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
                         TrackRow(track: track) { library.play(tracks, selected: tracks[index]) }
@@ -453,8 +450,7 @@ struct MixView: View {
                 .listStyle(.plain)
                 .background(BackdropView(track: tracks.first, moving: false))
                 .scrollContentBackground(.hidden)
-                .navigationTitle(mix.title)
-                .navigationBarTitleDisplayMode(.inline)
+                .modifier(SleevePage(title: mix.title))
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         CollectionMenu(tracks: tracks, keeping: mix.kept, keepingAs: mix.title)
@@ -543,7 +539,7 @@ struct SuggestedMixCard: View {
 
     @ViewBuilder
     private var detail: some View {
-        let words = Text(mix.detail).font(.caption).foregroundStyle(.secondary)
+        let words = Text(mix.detail).font(.caption).foregroundStyle(Color.quiet)
         if shelved {
             words.reservedLines(2)
         } else {

@@ -316,7 +316,7 @@ struct RecognitionSection: View {
         let features = library.features
         Section {
             if !features.online {
-                Text("recognition.offline").foregroundStyle(.secondary)
+                Text("recognition.offline").foregroundStyle(Color.quiet)
             } else {
                 SecureField("recognition.key", text: $key)
                 Button("recognition.key.save") { features.saveRecognitionKey(key) }
@@ -342,7 +342,7 @@ struct RecognitionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(candidate.song.title).font(.body.weight(.medium))
-            Text("\(candidate.song.artist) · \(candidate.song.album)").font(.subheadline).foregroundStyle(.secondary)
+            Text("\(candidate.song.artist) · \(candidate.song.album)").font(.subheadline).foregroundStyle(Color.quiet)
             Text(said("recognition.match", Int(candidate.score))).font(.caption).foregroundStyle(.tint)
             if let page = URL(string: "https://musicbrainz.org/recording/\(candidate.song.recording)") {
                 Link("recognition.view", destination: page).font(.subheadline)
@@ -367,7 +367,7 @@ struct VisualizerView: View {
             LiveSignal()
             if let track = library.playingTrack {
                 Text(track.shownTitle).font(.headline)
-                Text(track.quality).font(.subheadline).foregroundStyle(.secondary)
+                Text(track.quality).font(.subheadline).foregroundStyle(Color.quiet)
             }
         }
         .padding()
@@ -452,6 +452,7 @@ struct InspectorView: View {
                     Button("inspector.artist-details", systemImage: "music.mic") { features.loadArtist(shown.id) }
                 }
             }
+            .foregroundStyle(Color.primary)
             InspectorTags(track: shown, inspector: inspector)
             InspectorAudio(track: shown, inspector: inspector)
             FeelSection(feel: inspector?.feel)
@@ -464,7 +465,7 @@ struct InspectorView: View {
                 InspectorArtist(lookup: features.inspectorArtist)
             }
         }
-        .navigationTitle(shown.shownTitle)
+        .navigationTitle("song.details")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: track.id) { features.loadInspector(track.id) }
         .onChange(of: features.enriching) { wasEnriching, enriching in
@@ -476,22 +477,30 @@ struct InspectorView: View {
 
 struct InspectorCover: View {
     let track: Track
-    private static let largestEdge: CGFloat = 280
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private static let edge: CGFloat = 112
 
     var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
         Section {
-            VStack(spacing: 12) {
-                ArtworkView(track: track, corner: 20)
-                    .aspectRatio(1, contentMode: .fit)
-                    .frame(maxWidth: Self.largestEdge)
-                VStack(spacing: 4) {
-                    Text(track.shownTitle).font(.title3.weight(.semibold))
-                    Text(track.shownArtist).foregroundStyle(.secondary)
+            layout {
+                ArtworkView(track: track, corner: Measure.coverCorner)
+                    .frame(width: Self.edge, height: Self.edge)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(track.shownTitle)
+                        .font(.title2.weight(.heavy))
+                        .tracking(-0.5)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(track.shownArtist).font(.subheadline).foregroundStyle(Color.quiet)
+                    if let quality = sharedQuality([track]) {
+                        Text(SpecLine.inOrder(quality)).spec().foregroundStyle(Color.quiet).padding(.top, 4)
+                    }
                 }
-                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -550,7 +559,7 @@ struct InspectorAudio: View {
             } else {
                 HStack(spacing: 12) {
                     ProgressView().accessibilityHidden(true)
-                    Text("inspector.reading").foregroundStyle(.secondary)
+                    Text("inspector.reading").foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -583,7 +592,7 @@ struct InspectorArtist: View {
             Section {
                 HStack(spacing: 12) {
                     ProgressView().accessibilityHidden(true)
-                    Text("inspector.artist.looking").foregroundStyle(.secondary)
+                    Text("inspector.artist.looking").foregroundStyle(Color.quiet)
                 }
             }
         case .found(let artist):

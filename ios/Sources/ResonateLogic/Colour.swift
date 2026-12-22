@@ -242,6 +242,12 @@ public struct BackdropTone: Equatable, Sendable {
         isDark ? Self.dark.at(intensity: intensity, darkening: 0.5) : Self.light.at(intensity: intensity, darkening: 0.25)
     }
 
+    public static func page(dark isDark: Bool) -> BackdropTone {
+        isDark
+            ? BackdropTone(lightnessFloor: 0.08, lightnessRange: 0.31, chroma: 0.85, vignette: 0.2)
+            : BackdropTone(lightnessFloor: 0.82, lightnessRange: 0.14, chroma: 0.5, vignette: 0.02)
+    }
+
     public static func ambient(dark isDark: Bool, strength: Float) -> BackdropTone {
         let held = min(max(strength, 0), 1)
 

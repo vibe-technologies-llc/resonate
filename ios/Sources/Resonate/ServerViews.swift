@@ -96,7 +96,7 @@ struct ServedCoverView: View {
             .overlay {
                 Image(systemName: circle ? "person.fill" : "music.note")
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
             }
             .overlay {
@@ -137,7 +137,7 @@ struct ServedRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body).titleLines()
                 if let detail, !detail.isEmpty {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary).titleLines()
+                    Text(detail).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
                 }
             }
             Spacer(minLength: 0)
@@ -149,11 +149,10 @@ struct ServedRow: View {
 struct ServedSongRow<Trailing: View>: View {
     @Environment(Library.self) private var library
     @ScaledMetric(relativeTo: .callout) private var numberWidth: CGFloat = 28
-    @ScaledMetric(relativeTo: .body) private var coverEdge: CGFloat = 48
+    @ScaledMetric(relativeTo: .body) private var coverEdge: CGFloat = Measure.songCover
     let song: ServedSong
     let number: UInt32?
     let pictured: Bool
-    let timed: Bool
     let detail: String?
     let play: () -> Void
     let trailing: Trailing
@@ -162,7 +161,6 @@ struct ServedSongRow<Trailing: View>: View {
         song: ServedSong,
         number: UInt32? = nil,
         pictured: Bool = false,
-        timed: Bool = false,
         detail: String? = nil,
         play: @escaping () -> Void,
         @ViewBuilder trailing: () -> Trailing
@@ -170,7 +168,6 @@ struct ServedSongRow<Trailing: View>: View {
         self.song = song
         self.number = number
         self.pictured = pictured
-        self.timed = timed
         self.detail = detail
         self.play = play
         self.trailing = trailing()
@@ -184,6 +181,7 @@ struct ServedSongRow<Trailing: View>: View {
             }
             trailing
         }
+        .songRowInsets()
         .servedActions(song.uri)
     }
 
@@ -193,7 +191,7 @@ struct ServedSongRow<Trailing: View>: View {
                 HStack(spacing: 12) {
                     Text("\(number)")
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .frame(width: numberWidth)
                     if pictured {
                         ServedCoverView(uri: song.uri, cover: song.cover, edge: coverEdge)
@@ -202,16 +200,15 @@ struct ServedSongRow<Trailing: View>: View {
                         Text(song.shownTitle).font(.body).titleLines()
                         let line = detail ?? song.line(withAlbum: false)
                         if !line.isEmpty {
-                            Text(line).font(.subheadline).foregroundStyle(.secondary).titleLines()
+                            Text(line).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
                         }
                     }
                     Spacer(minLength: 0)
-                    if timed, let length = song.durationMs {
-                        Text(clock(length))
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                    if let length = song.durationMs {
+                        Text(clock(length)).figure()
                     }
                 }
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             } else {
                 ServedRow(uri: song.uri, cover: song.cover, title: song.shownTitle, detail: song.line(withAlbum: true))
@@ -282,7 +279,7 @@ struct ServedFoundRows: View {
 
     var body: some View {
         Section {
-            Text(found.summary).font(.footnote).foregroundStyle(.secondary)
+            Text(found.summary).font(.footnote).foregroundStyle(Color.quiet)
         }
         if !found.artists.isEmpty {
             Section("served.found.artists") {
@@ -371,7 +368,7 @@ struct ServerView: View {
         if let failure {
             ReadFailure(text: failure) { Task { await loadFirst(scheme) } }
         } else if let first, first.isEmpty {
-            Text(said("server.search.empty", title)).foregroundStyle(.secondary)
+            Text(said("server.search.empty", title)).foregroundStyle(Color.quiet)
         } else if let first {
             ServedFoundRows(found: first)
         } else {
@@ -384,7 +381,7 @@ struct ServerView: View {
         if let searchFailure {
             ReadFailure(text: searchFailure) { Task { await search(scheme) } }
         } else if let found, found.isEmpty {
-            Text(said("server.search.none", title)).foregroundStyle(.secondary)
+            Text(said("server.search.none", title)).foregroundStyle(Color.quiet)
         } else if let found {
             ServedFoundRows(found: found)
         } else {
@@ -437,91 +434,32 @@ struct ServedPlaceView: View {
 }
 
 struct ServedHeader<Artwork: View>: View {
-    private static var largestArtwork: CGFloat { 300 }
-
-    @ScaledMetric(relativeTo: .title2) private var artworkEdge: CGFloat = 220
     let title: String
     let subtitle: String
     let summary: String
-    let outline: CoverOutline
     let playable: Bool
     let play: () -> Void
     let shuffle: () -> Void
     let artwork: (CGFloat) -> Artwork
-    @State private var acted = 0
-
-    init(
-        title: String,
-        subtitle: String,
-        summary: String,
-        outline: CoverOutline = .rounded(CollectionCover.corner),
-        playable: Bool,
-        play: @escaping () -> Void,
-        shuffle: @escaping () -> Void,
-        artwork: @escaping (CGFloat) -> Artwork
-    ) {
-        self.title = title
-        self.subtitle = subtitle
-        self.summary = summary
-        self.outline = outline
-        self.playable = playable
-        self.play = play
-        self.shuffle = shuffle
-        self.artwork = artwork
-    }
 
     var body: some View {
-        let edge = min(artworkEdge, Self.largestArtwork)
-        VStack(spacing: 16) {
-            artwork(edge)
-                .frame(width: edge, height: edge)
-                .background { HeaderShadow(outline: outline) }
-            VStack(spacing: 6) {
-                Text(title)
-                    .font(.title2.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                Text(summary).font(.footnote).foregroundStyle(.secondary)
-            }
-            PlaybackButtons(
-                play: {
-                    acted += 1
-                    play()
-                },
-                shuffle: {
-                    acted += 1
-                    shuffle()
-                }
-            )
-            .disabled(!playable)
+        SleeveHeader(title: title, subtitle: subtitle, summary: summary, playable: playable, play: play, shuffle: shuffle) {
+            GeometryReader { room in artwork(room.size.width) }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .sensoryFeedback(.success, trigger: acted)
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
     }
 }
 
 extension ServedHeader where Artwork == ServedCoverView {
     init(place: ServedPlace, summary: String, playable: Bool, play: @escaping () -> Void, shuffle: @escaping () -> Void) {
-        let circle = place.kind == .artist
         self.init(
             title: place.name,
-            subtitle: circle ? said("served.artist") : place.artist,
+            subtitle: place.kind == .artist ? "" : place.artist,
             summary: summary,
-            outline: circle ? .circle : .rounded(CollectionCover.corner),
             playable: playable,
             play: play,
             shuffle: shuffle
         ) { edge in
-            ServedCoverView(uri: place.uri, cover: place.cover, edge: edge, circle: circle, corner: CollectionCover.corner)
+            ServedCoverView(uri: place.uri, cover: place.cover, edge: edge, corner: 0)
         }
     }
 }
@@ -546,10 +484,13 @@ struct ServedArtistPage: View {
             if let failure {
                 ReadFailure(text: failure) { Task { await load() } }
             } else if read, albums.isEmpty {
-                Text("served.artist.no-albums").foregroundStyle(.secondary)
+                Text("served.artist.no-albums").foregroundStyle(Color.quiet)
             }
             if !albums.isEmpty {
-                Section("served.artist.albums") {
+                Group {
+                    SectionTitle(title: said("served.artist.albums"))
+                        .accessibilityAddTraits(.isHeader)
+                        .sectionTitleRow()
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(spacing: 14) {
                             ForEach(albums, id: \.uri) { album in
@@ -561,7 +502,7 @@ struct ServedArtistPage: View {
                                             .titleLines()
                                         Text(album.year.map(String.init) ?? album.songs.map { said("counted.songs", Int($0)) } ?? "")
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.quiet)
                                     }
                                     .frame(width: albumEdge)
                                     .accessibilityElement(children: .combine)
@@ -580,8 +521,7 @@ struct ServedArtistPage: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .navigationTitle(place.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(SleevePage(title: place.name))
         .toolbar { ServedMenu(uri: place.uri) }
         .task(id: library.features.servedGeneration) { await load() }
     }
@@ -618,7 +558,7 @@ struct ServedAlbumPage: View {
             if let failure {
                 ReadFailure(text: failure) { Task { await load() } }
             } else if read, songs.isEmpty {
-                Text("served.album.no-songs").foregroundStyle(.secondary)
+                Text("served.album.no-songs").foregroundStyle(Color.quiet)
             }
             let uris = songs.map(\.uri)
             ForEach(Array(songs.enumerated()), id: \.element.uri) { index, song in
@@ -630,8 +570,7 @@ struct ServedAlbumPage: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .navigationTitle(place.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(SleevePage(title: place.name))
         .toolbar { ServedMenu(uri: place.uri) }
         .task(id: library.features.servedGeneration) { await load() }
     }

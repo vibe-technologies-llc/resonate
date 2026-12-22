@@ -110,11 +110,11 @@ struct OnlineOffRow: View {
         Button { navigation.tab = .settings } label: {
             HStack {
                 Label("search.online-off", systemImage: "globe")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
             }
             .contentShape(.rect)
@@ -130,7 +130,8 @@ private struct SearchStart: View {
     let choose: (String) -> Void
 
     var body: some View {
-        SearchBrowse()
+        SearchHeading(title: said("search.browse"), first: true)
+        LibraryPlaces()
         if !search.recents.isEmpty {
             Section {
                 ForEach(search.recents, id: \.self) { recent in
@@ -138,7 +139,7 @@ private struct SearchStart: View {
                         Label {
                             Text(recent).foregroundStyle(.primary)
                         } icon: {
-                            Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary).accessibilityHidden(true)
+                            Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.quiet).accessibilityHidden(true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)
@@ -157,48 +158,6 @@ private struct SearchStart: View {
                 }
             }
         }
-    }
-}
-
-private struct SearchBrowse: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .subheadline) private var tileWidth: CGFloat = 146
-
-    var body: some View {
-        let columns = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: tileWidth), spacing: 8)
-        Section("search.browse") {
-            LazyVGrid(columns: [columns], spacing: 8) {
-                shortcut(said("favourites.title"), symbol: "heart", destination: .favourites)
-                ForEach(SuggestedMix.searchBrowse) { mix in
-                    shortcut(mix.title, symbol: mix.mark, destination: .mix(mix.id))
-                }
-                shortcut(said("wanted.title"), symbol: "bookmark", destination: .wanted)
-            }
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowSeparator(.hidden)
-        }
-    }
-
-    private func shortcut(_ title: String, symbol: String, destination: Destination) -> some View {
-        NavigationLink(value: destination) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .foregroundStyle(Color.worn)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .foregroundStyle(.primary)
-            }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(Color.cardGroundOnAPlainPage, in: .rect(cornerRadius: 12))
-            .contentShape(.rect(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .navigationLinkIndicatorVisibility(.hidden)
-        .simultaneousGesture(TapGesture().onEnded { Keyboard.stow() })
     }
 }
 
@@ -222,7 +181,7 @@ struct LibraryFindings: View, Equatable {
     var body: some View {
         if search.matchedNothing {
             Text(said("search.library.nothing", said("common.quoted", search.answered)))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .listRowSeparator(.hidden)
                 .announced(said("search.library.nothing", search.answered))
         } else {

@@ -4,6 +4,7 @@ import SwiftUI
 struct MosaicArtwork<Tile: View>: View {
     private static var tilesASide: Int { 2 }
     private static var markShare: CGFloat { 0.2 }
+    private static var centredShare: CGFloat { 0.3 }
     private static var nameShare: CGFloat { 0.1 }
     private static var insetShare: CGFloat { 0.09 }
     private static var letteredFrom: CGFloat { 100 }
@@ -37,7 +38,7 @@ struct MosaicArtwork<Tile: View>: View {
     private func drawn(side: CGFloat) -> some View {
         switch count {
         case 0:
-            lettered(side: side)
+            if corner == 0, name.isEmpty { centred(side: side) } else { lettered(side: side) }
         case 1:
             tile(0, side)
                 .frame(width: side, height: side)
@@ -57,6 +58,17 @@ struct MosaicArtwork<Tile: View>: View {
         }
     }
 
+    private func centred(side: CGFloat) -> some View {
+        Image(systemName: mark)
+            .resizable()
+            .scaledToFit()
+            .frame(width: side * Self.centredShare, height: side * Self.centredShare)
+            .foregroundStyle(Color.worn.opacity(0.55))
+            .accessibilityHidden(true)
+            .frame(width: side, height: side)
+            .background(.quaternary)
+    }
+
     private func lettered(side: CGFloat) -> some View {
         let markSide = side * Self.markShare
         return VStack(alignment: .leading, spacing: 0) {
@@ -71,7 +83,7 @@ struct MosaicArtwork<Tile: View>: View {
                 Text(name)
                     .font(.system(size: side * Self.nameShare, weight: .semibold))
                     .lineLimit(Self.nameLines)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .padding(side * Self.insetShare)

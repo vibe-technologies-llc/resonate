@@ -238,7 +238,7 @@ struct LyricAttribution: View {
                 Text(sheet.origin).font(.caption2.monospaced())
             }
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.quiet)
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(sheet.origin.isEmpty ? spokenTiming : said("lyrics.timing.from", spokenTiming, sheet.origin))

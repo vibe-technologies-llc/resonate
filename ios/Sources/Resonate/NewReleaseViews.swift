@@ -9,7 +9,7 @@ struct HomeNewReleases: View {
     var body: some View {
         let state = library.features.newReleases
         if !state.found.isEmpty {
-            Section("new-releases.title") {
+            Section {
                 Shelf(spacing: 14) {
                     ForEach(state.found, id: \.group) { release in
                         NewReleaseCard(release: release, edge: edge, state: state)
@@ -17,6 +17,8 @@ struct HomeNewReleases: View {
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 .listRowSeparator(.hidden)
+            } header: {
+                SectionTitle(title: said("new-releases.title")).accessibilityAddTraits(.isHeader)
             }
         }
     }
@@ -37,7 +39,7 @@ private struct NewReleaseCard: View {
                         .titleLines()
                     Text(NewReleasesWords.line(release))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .lineLimit(2)
                 }
                 .contentShape(.rect)

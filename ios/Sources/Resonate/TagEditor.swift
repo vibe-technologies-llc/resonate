@@ -38,7 +38,7 @@ struct TagEditorSheet: View {
                     Section { ProgressView().accessibilityLabel("tags.reading").frame(maxWidth: .infinity) }
                 } else if writable.isEmpty {
                     Section {
-                        Text("tags.unwritable").foregroundStyle(.secondary)
+                        Text("tags.unwritable").foregroundStyle(Color.quiet)
                     }
                 } else if let failure {
                     Section { ReadFailure(text: failure) { Task { await load(writable) } } }

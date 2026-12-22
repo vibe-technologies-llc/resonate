@@ -88,16 +88,16 @@ struct SearchResults: View, Equatable {
 
     @ViewBuilder
     private func songs(_ found: LibrarySearch, _ query: String) -> some View {
-        ShelfHeader(title: said("counted.songs", Int(found.trackCount))) {}
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            .listRowSeparator(.hidden)
+        SectionTitle(title: said("counted.songs", Int(found.trackCount)))
+            .accessibilityAddTraits(.isHeader)
+            .sectionTitleRow(first: true)
         ForEach(found.tracks, id: \.id) { track in
             songRow(track, among: found.tracks, query)
         }
         if found.trackCount > found.tracks.count {
             Text(said("search.showing-best", found.tracks.count))
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .listRowSeparator(.hidden)
         }
     }
@@ -176,52 +176,6 @@ enum Keyboard {
     }
 }
 
-struct ShelfHeading<Action: View>: View {
-    let title: String
-    @ViewBuilder let action: Action
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                heading
-                Spacer(minLength: 0)
-                action
-            }
-            VStack(alignment: .leading, spacing: 12) {
-                heading
-                action
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var heading: some View {
-        Text(title)
-            .lineLimit(nil)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-struct SeeAllLabel: View {
-    private static let reachBeyondTheLine: CGFloat = 12
-
-    let title: Text
-
-    var body: some View {
-        title
-            .font(.subheadline.weight(.medium))
-            .textCase(nil)
-            .foregroundStyle(.tint)
-            .frame(minWidth: 44)
-            .buttonShape()
-            .padding(.vertical, Self.reachBeyondTheLine)
-            .frame(minHeight: 44)
-            .contentShape(.rect)
-            .padding(.vertical, -Self.reachBeyondTheLine)
-    }
-}
-
 struct SearchSubheader: View {
     let title: String
     let more: Bool
@@ -230,7 +184,6 @@ struct SearchSubheader: View {
 
     var body: some View {
         SeeAllHeader(title: title, more: more, seeAll: seeAll)
-            .font(.headline)
             .listRowInsets(EdgeInsets(top: first ? 4 : 22, leading: 16, bottom: 6, trailing: 16))
             .listRowSeparator(.hidden)
             .environment(\.defaultMinListRowHeight, 1)
@@ -243,14 +196,13 @@ struct SeeAllHeader: View {
     let seeAll: () -> Void
 
     var body: some View {
-        ShelfHeading(title: title) {
-            if more {
-                Button(action: seeAll) {
-                    SeeAllLabel(title: Text("search.see-all"))
-                }
+        if more {
+            Button(action: seeAll) { SectionTitle(title: title, opens: true) }
                 .buttonStyle(.plain)
-                .accessibilityLabel(said("search.see-all.spoken", title.lowercased()))
-            }
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint(said("search.see-all.spoken", title.lowercased()))
+        } else {
+            SectionTitle(title: title).accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -321,7 +273,7 @@ struct SearchReadings: View {
         HStack(spacing: 6) {
             Image(systemName: "line.3.horizontal.decrease")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .accessibilityHidden(true)
             ForEach(reads.indices, id: \.self) { index in
                 Text(reads[index])
@@ -348,7 +300,7 @@ struct SearchCardCaption: View {
                 .reservedLines(2)
             detail
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .reservedLines(1)
         }
         .multilineTextAlignment(centered ? .center : .leading)

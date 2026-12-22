@@ -21,33 +21,6 @@ struct LibrarySongs: View {
                     .id(SongsList.browsed)
             }
         }
-        .toolbar { SongsToolbar(searching: searching) }
-    }
-}
-
-private struct SongsToolbar: ToolbarContent {
-    @Environment(Library.self) private var library
-    @Environment(SelectedSongs.self) private var selected
-    let searching: Bool
-
-    var body: some ToolbarContent {
-        if selected.selecting {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("selection.clear", systemImage: "xmark") { selected.clear() }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("selection.all") { selected.selectAll(library.tracks) }
-            }
-        } else {
-            if library.hasTracks {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("common.select", systemImage: "checkmark.circle") { selected.begin() }
-                        .disabled(searching)
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            }
-            LibraryToolbar()
-        }
     }
 }
 
@@ -60,7 +33,7 @@ struct SongsBrowsed: View {
         let tracks = library.tracks
         let selecting = selected.selecting
         List {
-            SongsLead(playable: !tracks.isEmpty)
+            FilterChips()
                 .listRowSeparator(.hidden)
                 .themedRows()
             listed(tracks)
@@ -102,46 +75,5 @@ struct SongsBrowsed: View {
                 MoreRows { window.widen() }
             }
         }
-    }
-}
-
-struct SongsLead: View {
-    @Environment(Library.self) private var library
-    @Environment(SelectedSongs.self) private var selected
-    let playable: Bool
-
-    var body: some View {
-        if playable, !selected.selecting {
-            PlaybackButtons(
-                play: { library.play(library.tracks, at: 0) },
-                shuffle: { library.shuffle(library.tracks) }
-            )
-            .frame(maxWidth: .infinity)
-            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
-        }
-        ShelfHeader(title: said("counted.songs", library.tracks.count), detail: length) {
-            SongOrderMenu(ordering: ordering, asChip: true)
-            FilterMenu()
-        }
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-        FilterChips()
-    }
-
-    private var length: String? {
-        let minutes = library.tracksLengthMs / 60_000
-        guard minutes > 0 else { return nil }
-        return minutes >= 60 ? said("collection.length.hours", Int(minutes / 60), Int(minutes % 60)) : said("collection.length.minutes", Int(minutes))
-    }
-
-    private var ordering: Binding<SongOrdering> {
-        Binding(
-            get: { SongOrdering(order: library.filter.order, descending: library.filter.descending) },
-            set: { chosen in
-                var filter = library.filter
-                filter.order = chosen.order
-                filter.descending = chosen.descending
-                library.setFilter(filter)
-            }
-        )
     }
 }

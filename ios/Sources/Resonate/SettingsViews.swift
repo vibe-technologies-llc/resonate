@@ -6,15 +6,16 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(Library.self) private var library
-    @State private var search = ""
+    @State private var search = LabStage.look.searched ?? ""
     @State private var confirmingErase = false
 
     var body: some View {
         let searching = !search.trimmingCharacters(in: .whitespaces).isEmpty
         let matches = SettingsSearch.matching(search, hiding: hidden)
         ThemedList {
+            if !searching { SoundingThrough() }
             ForEach(SettingsGroup.allCases) { group in
-                let rows = matches.filter { $0.place.group == group }
+                let rows = matches.filter { $0.place.group == group && (searching || $0.place != .output) }
                 if !rows.isEmpty {
                     Section {
                         ForEach(rows) { match in
@@ -30,7 +31,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .searchable(text: $search, prompt: "settings.search")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "settings.search")
         .overlay {
             if matches.isEmpty {
                 ContentUnavailableView(
@@ -39,7 +40,7 @@ struct SettingsView: View {
                     description: Text("settings.search.none.detail")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(.systemGroupedBackground))
+                .background(Color(.systemBackground))
             }
         }
         .confirmationDialog("settings.erase.confirm", isPresented: $confirmingErase, titleVisibility: .visible) {
@@ -48,6 +49,8 @@ struct SettingsView: View {
             Text("settings.erase.confirm.message")
         }
         .navigationTitle("settings.title")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .contentMargins(.top, 0, for: .scrollContent)
     }
 
     private var hidden: Set<SettingsPlace> {
@@ -63,6 +66,45 @@ struct SettingsView: View {
         case .endOfTrack: said("settings.sleep.end-of-song")
         case .endOfQueue: said("settings.sleep.end-of-queue")
         case nil: said("settings.sleep.none")
+        }
+    }
+}
+
+private struct SoundingThrough: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        NavigationLink(value: Destination.output) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(SettingsPlace.output.title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.quiet)
+                Text(name)
+                    .font(.title2.weight(.heavy))
+                    .tracking(-0.5)
+                    .titleLines(2)
+                if !facts.isEmpty { Text(SpecLine.inOrder(facts)).spec().padding(.top, 2) }
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var name: String {
+        library.routeReading.outputs.first?.name ?? SettingsPlace.output.summary
+    }
+
+    private var facts: String {
+        let reading = library.routeReading
+        let rate = reading.sampleRate > 0 ? said("units.khz", String(format: "%g", reading.sampleRate / 1000)) : nil
+        return [rate, reading.outputs.first.map { channels($0.channels) }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func channels(_ count: Int) -> String {
+        switch count {
+        case 1: said("signal.mono")
+        case 2: said("signal.stereo")
+        default: said("signal.channels", count)
         }
     }
 }
@@ -87,7 +129,7 @@ private struct SettingsEntry: View {
         case .explore:
             ExploreSwitch(matched: matched)
         case .version:
-            ToolRow(title: place.title, detail: Self.version, symbol: place.symbol, detailLines: 1)
+            ToolRow(title: place.title, detail: Self.version, symbol: place.symbol, detailLines: 2)
         case .welcome:
             WelcomeTourRow(matched: matched)
         case .erase:
@@ -121,8 +163,13 @@ private struct SettingsStatusRow: View {
                 title: place.title,
                 detail: searching ? match.detail(status: status) : status,
                 symbol: place.symbol,
-                detailLines: 1
+                detailLines: 2
             )
+            .overlay(alignment: .trailing) {
+                if place == .accent, !searching {
+                    Circle().fill(Color.worn).frame(width: 22, height: 22).accessibilityHidden(true)
+                }
+            }
         }
     }
 
@@ -202,7 +249,7 @@ private struct SearchHistoryStatus: View {
             title: SettingsPlace.searchHistory.title,
             detail: matched ?? said(kept ? "settings.search-history.kept" : "common.off"),
             symbol: SettingsPlace.searchHistory.symbol,
-            detailLines: 1
+            detailLines: 2
         )
     }
 }
@@ -216,7 +263,7 @@ private struct NoticesStatus: View {
             title: SettingsPlace.notices.title,
             detail: matched ?? said(told ? "settings.notices.unasked" : "settings.notices.asked"),
             symbol: SettingsPlace.notices.symbol,
-            detailLines: 1
+            detailLines: 2
         )
     }
 }
@@ -232,7 +279,7 @@ struct OnlineSwitch: View {
                 title: SettingsPlace.online.title,
                 detail: matched ?? said(features.online ? "settings.online.on" : "settings.online.off"),
                 symbol: SettingsPlace.online.symbol,
-                detailLines: 1
+                detailLines: 2
             )
         }
     }
@@ -248,7 +295,8 @@ private struct ExploreSwitch: View {
             ToolRow(
                 title: SettingsPlace.explore.title,
                 detail: matched ?? SettingsPlace.explore.summary,
-                symbol: SettingsPlace.explore.symbol
+                symbol: SettingsPlace.explore.symbol,
+                detailLines: 3
             )
         }
     }
@@ -264,7 +312,7 @@ private struct WelcomeTourRow: View {
                 title: SettingsPlace.welcome.title,
                 detail: matched ?? SettingsPlace.welcome.summary,
                 symbol: SettingsPlace.welcome.symbol,
-                detailLines: 1
+                detailLines: 2
             )
         }
         .accessibilityHint("settings.welcome.hint")
@@ -282,7 +330,7 @@ private struct EraseRow: View {
                 detail: SettingsPlace.erase.summary,
                 symbol: SettingsPlace.erase.symbol,
                 ink: Color.failure,
-                detailLines: 1
+                detailLines: 2
             )
         }
         .disabled(library.erasing)
@@ -309,7 +357,7 @@ private struct SleepTimerRow: View {
             title: SettingsPlace.sleepTimer.title,
             detail: matched ?? SettingsView.sleepSummary(library.sleepTimer, secondsLeft: library.clock.sleepSecondsLeft),
             symbol: SettingsPlace.sleepTimer.symbol,
-            detailLines: 1
+            detailLines: 2
         )
     }
 }
@@ -700,7 +748,7 @@ struct OutputSetupsSection: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(title)
-                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                    if let detail { Text(detail).font(.caption).foregroundStyle(Color.quiet) }
                 }
                 Spacer()
                 if chosen { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
@@ -765,7 +813,7 @@ struct ScrobblingView: View {
                 if let address = features.lastfmAddress, let url = URL(string: address) {
                     Button("scrobbling.lastfm.open-again") { openURL(url) }
                     Text("scrobbling.lastfm.allow")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
             }
             .onChange(of: features.lastfmAddress) { _, address in
@@ -779,7 +827,7 @@ struct ScrobblingView: View {
                 Text("scrobbling.footer")
             }
             if let status = features.scrobbleStatus {
-                Text(status).foregroundStyle(.secondary)
+                Text(status).foregroundStyle(Color.quiet)
             }
             historySection
         }
@@ -853,9 +901,9 @@ extension ScrobblingView {
                     .disabled(features.historyBusy || !features.online)
             }
             if features.historyBusy {
-                Text("scrobbling.history.working").foregroundStyle(.secondary)
+                Text("scrobbling.history.working").foregroundStyle(Color.quiet)
             } else if let status = features.historyStatus {
-                Text(status).foregroundStyle(.secondary)
+                Text(status).foregroundStyle(Color.quiet)
             }
         } header: {
             Text("scrobbling.history")

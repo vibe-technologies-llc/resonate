@@ -57,14 +57,14 @@ struct ExplorePlaylistsSection: View {
                 }
             }
             if !request.online {
-                Text("explore.offline").foregroundStyle(.secondary)
+                Text("explore.offline").foregroundStyle(Color.quiet)
             } else if let loaded,
                       loaded.request.online == request.online,
                       loaded.request.services == request.services,
                       loaded.request.retry == request.retry {
                 if let feed = loaded.feed {
                     if feed.services == 0 {
-                        Text("explore.services").foregroundStyle(.secondary)
+                        Text("explore.services").foregroundStyle(Color.quiet)
                     } else {
                         if !feed.playlists.isEmpty {
                             LazyVGrid(columns: columns, spacing: 14) {
@@ -78,7 +78,7 @@ struct ExplorePlaylistsSection: View {
                         if feed.failed > 0 {
                             failure
                         } else if feed.playlists.isEmpty {
-                            Text("explore.empty").foregroundStyle(.secondary)
+                            Text("explore.empty").foregroundStyle(Color.quiet)
                         }
                     }
                 } else {
@@ -104,7 +104,7 @@ struct ExplorePlaylistsSection: View {
 
     private var failure: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("explore.failed").foregroundStyle(.secondary)
+            Text("explore.failed").foregroundStyle(Color.quiet)
             Button("explore.retry") { retry += 1 }
                 .buttonStyle(.borderless)
         }
@@ -115,7 +115,7 @@ struct ExploreLoading: View {
     var body: some View {
         HStack(spacing: 12) {
             ProgressView().accessibilityHidden(true)
-            Text("explore.loading").foregroundStyle(.secondary)
+            Text("explore.loading").foregroundStyle(Color.quiet)
         }
     }
 }
@@ -146,7 +146,7 @@ private struct ExplorePlaylistCard: View {
                     Text(playlist.name).font(.subheadline.weight(.semibold)).titleLines()
                     Text(playlist.detail)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .titleLines(2)
                 }
             }
@@ -205,7 +205,7 @@ struct ExplorePlaylistView: View {
                 play: { library.playServed(uris, at: 0) },
                 shuffle: { library.shuffleServed(uris) }
             ) { _ in
-                ExploreArtwork(playlist: playlist, corner: CollectionCover.corner)
+                ExploreArtwork(playlist: playlist, corner: 0)
             }
             ForEach(Array(playlist.songs.enumerated()), id: \.element.song.uri) { index, offer in
                 ExplorePlaylistRow(offer: offer, number: UInt32(index + 1)) {
@@ -216,8 +216,7 @@ struct ExplorePlaylistView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .navigationTitle(playlist.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(SleevePage(title: playlist.name))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { DownloadsButton() }
             ToolbarItem(placement: .topBarTrailing) {
@@ -249,7 +248,7 @@ private struct ExplorePlaylistRow: View {
 
     var body: some View {
         let downloads = library.features.downloads
-        ServedSongRow(song: offer.song, number: number, pictured: true, timed: true, detail: offer.line, play: play) {
+        ServedSongRow(song: offer.song, number: number, pictured: true, detail: offer.line, play: play) {
             ExploreDownloadAction(title: offer.song.shownTitle, held: downloads.holds(offer.download)) {
                 downloads.enqueue([offer.download])
             }

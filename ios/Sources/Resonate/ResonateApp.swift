@@ -543,18 +543,13 @@ extension View {
     func themedRows() -> some View {
         listRowBackground(AppearanceState.shared.themedBackground ? Color.clear : nil)
     }
-
-    @MainActor
-    func themedCards() -> some View {
-        listRowBackground(AppearanceState.shared.themedBackground ? Color.themedCard : nil)
-    }
 }
 
 struct ThemedList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        List { content.themedCards() }
+        List { content.unboxedRows() }.modifier(UnboxedPage())
     }
 }
 
@@ -562,7 +557,53 @@ struct ThemedForm<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        Form { content.themedCards() }
+        List { content.unboxedRows() }.modifier(UnboxedPage())
+    }
+}
+
+extension View {
+    func unboxedRows() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(.vertical, Measure.settingRow)
+            .headerProminence(.increased)
+    }
+}
+
+struct UnboxedPage: ViewModifier {
+    var grounded = true
+
+    func body(content: Content) -> some View {
+        content
+            .listStyle(.grouped)
+            .listSectionSpacing(Measure.sectionGap)
+            .environment(\.defaultMinListRowHeight, Measure.touch)
+            .listItemTint(.primary)
+            .textFieldStyle(WrittenField())
+            .scrollContentBackground(.hidden)
+            .modifier(PlainGround(shown: grounded))
+    }
+}
+
+struct WrittenField: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 14)
+            .frame(minHeight: Measure.touch)
+            .background(.primary.opacity(0.08), in: .rect(cornerRadius: Measure.fieldCorner, style: .continuous))
+    }
+}
+
+private struct PlainGround: ViewModifier {
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        if !shown || AppearanceState.shared.themedBackground {
+            content
+        } else {
+            content.background(Color(.systemBackground), ignoresSafeAreaEdges: .all)
+        }
     }
 }
 
@@ -741,7 +782,7 @@ struct SyncProgress: View {
                     if let detail {
                         Text(detail)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .monospacedDigit()
                             .contentTransition(reduceMotion ? .identity : .numericText())
                     }
@@ -749,7 +790,7 @@ struct SyncProgress: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: BannerGlyph.row)
@@ -874,7 +915,7 @@ struct StatusCard: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .touchTarget()
             }
             .buttonStyle(.plain)
@@ -884,31 +925,37 @@ struct StatusCard: View {
     }
 }
 
-struct LibraryToolbar: ToolbarContent {
+struct LibraryMenuItems: View {
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
 
+    var body: some View {
+        Section {
+            Button("library.toolbar.add-folder", systemImage: "folder.badge.plus") {
+                navigation.choosingFolder = true
+            }
+            .disabled(library.scanning)
+            if library.scanning {
+                Button("library.toolbar.stop-reading", systemImage: "stop.circle") { library.stopScanning() }
+            } else {
+                Button("library.toolbar.rescan", systemImage: "arrow.clockwise") { library.rescan() }
+            }
+        }
+        Section {
+            Button("tools.party", systemImage: "person.2.wave.2") {
+                navigation.open(.party)
+            }
+            Button("library.toolbar.tools", systemImage: "wrench.and.screwdriver") {
+                navigation.open(.tools)
+            }
+        }
+    }
+}
+
+struct LibraryToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Menu("common.more", systemImage: "ellipsis") {
-                Button("library.toolbar.add-folder", systemImage: "folder.badge.plus") {
-                    navigation.choosingFolder = true
-                }
-                .disabled(library.scanning)
-                if library.scanning {
-                    Button("library.toolbar.stop-reading", systemImage: "stop.circle") { library.stopScanning() }
-                } else {
-                    Button("library.toolbar.rescan", systemImage: "arrow.clockwise") { library.rescan() }
-                }
-                Section {
-                    Button("tools.party", systemImage: "person.2.wave.2") {
-                        navigation.open(.party)
-                    }
-                    Button("library.toolbar.tools", systemImage: "wrench.and.screwdriver") {
-                        navigation.open(.tools)
-                    }
-                }
-            }
+            Menu("common.more", systemImage: "ellipsis") { LibraryMenuItems() }.tint(.primary)
         }
     }
 }

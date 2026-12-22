@@ -3,119 +3,60 @@ import ResonateNative
 import SwiftUI
 
 struct HomeJumpBackIn: View {
-    private static let between: CGFloat = 10
-
-    let tiles: [JumpBackTile]
-    let columns: Int
+    @ScaledMetric(relativeTo: .subheadline) private var edge: CGFloat = 124
+    let albums: [JumpBackTile]
 
     var body: some View {
-        let rows = stride(from: 0, to: tiles.count, by: columns).map { Array(tiles[$0..<min($0 + columns, tiles.count)]) }
-        Section("home.jump-back-in") {
-            ScrollView(.horizontal) {
-                VStack(spacing: Self.between) {
-                    ForEach(rows, id: \.first?.id) { row in
-                        HStack(spacing: Self.between) {
-                            ForEach(row) { JumpBackTileLink(tile: $0) }
-                            ForEach(row.count..<columns, id: \.self) { _ in
-                                Color.clear
-                                    .frame(maxWidth: .infinity)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
+        if !albums.isEmpty {
+            Section {
+                Shelf(spacing: 14) {
+                    ForEach(albums) { JumpBackCover(album: $0, edge: edge) }
                 }
-                .containerRelativeFrame(.horizontal)
+                .modifier(ShelfRow())
+            } header: {
+                SectionTitle(title: said("home.jump-back-in")).accessibilityAddTraits(.isHeader)
             }
-            .scrollDisabled(true)
-            .scrollIndicators(.hidden)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
         }
     }
 }
 
-struct JumpBackTileLink: View {
+private struct JumpBackCover: View {
     @Environment(Library.self) private var library
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .subheadline) private var edge: CGFloat = 56
-    let tile: JumpBackTile
+    let album: JumpBackTile
+    let edge: CGFloat
 
     var body: some View {
-        switch tile.subject {
-        case .album(let key, let artist): link.collectionActions(.album(key), artist: artist)
-        case .favourites: link
-        }
-    }
-
-    private var link: some View {
-        NavigationLink(value: tile.destination) {
-            HStack(spacing: 10) {
-                cover
+        NavigationLink(value: album.destination) {
+            VStack(alignment: .leading, spacing: 5) {
+                ArtworkView(track: library.artworkTrack(album.cover.id) ?? album.cover, corner: Measure.coverCorner)
                     .frame(width: edge, height: edge)
-                if tile.detail.isEmpty {
-                    title
-                } else if typeSize.isAccessibilitySize {
-                    albumAndArtist
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        albumAndArtist
-                        title
-                    }
-                }
-                Spacer(minLength: 0)
+                CoverWords(title: album.title, detail: album.artist)
             }
-            .padding(.trailing, 10)
+            .frame(width: edge, alignment: .leading)
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.jumpBackTile)
-        .accessibilityLabel(tile.spoken)
+        .buttonStyle(.plain)
+        .collectionActions(.album(album.key), artist: album.artist)
     }
+}
 
-    private var title: some View {
-        Text(tile.title)
-            .font(.subheadline.weight(.semibold))
-            .multilineTextAlignment(.leading)
-            .titleLines(2)
-    }
+struct CoverWords: View {
+    let title: String
+    let detail: String
 
-    private var albumAndArtist: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            title
-            Text(tile.detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-                .titleLines()
-        }
-    }
-
-    @ViewBuilder
-    private var cover: some View {
-        if let song = tile.cover {
-            ArtworkView(track: library.artworkTrack(song.id) ?? song, corner: 0)
-        } else {
-            FavouritesArtwork(corner: 0)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.subheadline.weight(.semibold)).titleLines()
+            Text(detail).font(.caption).foregroundStyle(Color.quiet).titleLines()
         }
     }
 }
 
-struct JumpBackTileStyle: ButtonStyle {
-    private static let corner: CGFloat = 12
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
-        configuration.label
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(Color.cardGround)
-            .clipShape(shape)
-            .contentShape(shape)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+struct ShelfRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content.listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
     }
-}
-
-extension ButtonStyle where Self == JumpBackTileStyle {
-    static var jumpBackTile: JumpBackTileStyle { JumpBackTileStyle() }
 }
 
 struct HomeMixes: View {
@@ -203,7 +144,7 @@ struct RecentAlbumCard: View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .bottomTrailing) {
                 NavigationLink(value: album.destination) {
-                    ArtworkView(track: library.artworkTrack(album.artworkTrack), corner: 16)
+                    ArtworkView(track: library.artworkTrack(album.artworkTrack), corner: Measure.coverCorner)
                         .frame(width: edge, height: edge)
                 }
                 .buttonStyle(.plain)
@@ -218,7 +159,7 @@ struct RecentAlbumCard: View {
                         .titleLines()
                     Text(album.byline)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .titleLines()
                 }
                 .frame(width: edge, alignment: .leading)
@@ -294,7 +235,7 @@ struct HomePlayedArtists: View {
                                     .titleLines()
                                 Text(said("counted.plays", Int(artist.plays)))
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quiet)
                             }
                             .frame(width: edge + 8)
                             .contentShape(.rect)

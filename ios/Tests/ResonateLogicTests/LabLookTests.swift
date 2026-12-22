@@ -6,7 +6,7 @@ struct LabLookTests {
     @Test func everyArgumentIsReadBesideTheScene() {
         let look = LabLook(arguments: [
             "Resonate", "-lab", "huge-library", "-page", "album", "-scheme", "dark", "-accent", "teal", "-text", "ax3", "-search", "river",
-            "-scroll", "420",
+            "-scroll", "420", "-searching", "-filtered", "-hearted", "-selecting",
         ])
 
         #expect(look.page == .playingAlbum)
@@ -15,6 +15,7 @@ struct LabLookTests {
         #expect(look.textSize == "ax3")
         #expect(look.searched == "river")
         #expect(look.scrolled == 420)
+        #expect(look.searching && look.filtered && look.hearted && look.selecting)
     }
 
     @Test func aLaunchNamingNothingOrSomethingUnknownIsPlain() {

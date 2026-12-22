@@ -8,14 +8,14 @@ struct SeeAllPageHeader: View {
     let page: Destination
 
     var body: some View {
-        ShelfHeading(title: title) {
-            if more {
-                NavigationLink(value: page) {
-                    SeeAllLabel(title: Text("library.see-all"))
-                }
+        if more {
+            NavigationLink(value: page) { SectionTitle(title: title, opens: true) }
                 .buttonStyle(.plain)
-                .accessibilityLabel(said("library.see-all.titled", title.lowercased()))
-            }
+                .navigationLinkIndicatorVisibility(.hidden)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint(said("search.see-all.spoken", title.lowercased()))
+        } else {
+            SectionTitle(title: title).accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -67,7 +67,7 @@ struct PlaylistShelfRow: View {
             PlaylistArtwork(playlist: playlist).frame(width: artworkEdge, height: artworkEdge)
             VStack(alignment: .leading, spacing: 2) {
                 Text(playlist.name).font(.body.weight(.medium)).titleLines()
-                Text("\(kind) · \(said("counted.songs", Int(playlist.songs)))").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(kind) · \(said("counted.songs", Int(playlist.songs)))").font(.subheadline).foregroundStyle(Color.quiet)
             }
         }
         .accessibilityElement(children: .combine)
@@ -90,7 +90,7 @@ struct PlaylistShelf: View {
                             .titleLines()
                         Text(said("counted.songs", Int(playlist.songs)))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .titleLines()
                     }
                     .frame(width: edge, alignment: .leading)
@@ -144,7 +144,7 @@ struct PlaylistArtwork: View {
                 let id = playlist.id
                 let sampled = Self.rowsSampled
                 let shown = Self.coversShown
-                let found = try? await Work.onScreen { try Self.distinctAlbums(of: native.playlistTracks(id: id, offset: 0, limit: sampled), keeping: shown) }
+                let found = try? await Work.onScreen { distinctSleeves(of: try native.playlistTracks(id: id, offset: 0, limit: sampled), keeping: shown) }
                 guard !Task.isCancelled else { return }
 
                 if let found { PlaylistCovers.keep(found, for: playlist) }
@@ -152,10 +152,6 @@ struct PlaylistArtwork: View {
             }
     }
 
-    private nonisolated static func distinctAlbums(of rows: [Track], keeping count: Int) -> [Track] {
-        var seen = Set<String>()
-        return Array(rows.filter { seen.insert(albumKey(album: $0.album, artist: $0.artist, albumArtist: $0.albumArtist) ?? "").inserted }.prefix(count))
-    }
 }
 
 @MainActor
@@ -177,225 +173,40 @@ enum PlaylistCovers {
     }
 }
 
+func distinctSleeves(of tracks: [Track], among sampled: Int = 32, keeping count: Int = 4) -> [Track] {
+    var seen = Set<String>()
+    let sleeves = tracks.prefix(sampled).filter { seen.insert(albumKey(album: $0.album, artist: $0.artist, albumArtist: $0.albumArtist) ?? "").inserted }
+    return Array(sleeves.prefix(count))
+}
+
 func collectionSummary(_ tracks: [Track]) -> String {
     let minutes = tracks.reduce(UInt64(0)) { $0 + $1.durationMs } / 60_000
     let length = minutes >= 60 ? said("collection.length.hours", Int(minutes / 60), Int(minutes % 60)) : said("collection.length.minutes", Int(minutes))
     return "\(said("counted.songs", tracks.count)) · \(length)"
 }
 
-enum CoverOutline {
-    case rounded(CGFloat)
-    case circle
-
-    func path(in rect: CGRect) -> Path {
-        switch self {
-        case .rounded(let corner): RoundedRectangle(cornerRadius: corner, style: .continuous).path(in: rect)
-        case .circle: Circle().path(in: rect)
-        }
-    }
-}
-
-struct HeaderShadow: View {
-    private static let blur: CGFloat = 18
-    private static let drop: CGFloat = 10
-    private static let darkness = 0.25
-    private static let reach = blur * 2 + drop
-    private static let drawnAtScale: CGFloat = 1
-
-    let outline: CoverOutline
-
-    var body: some View {
-        Canvas(rendersAsynchronously: true) { context, size in
-            let cover = CGRect(origin: .zero, size: size).insetBy(dx: Self.reach, dy: Self.reach)
-            guard cover.width > 0, cover.height > 0 else { return }
-
-            context.addFilter(.shadow(color: .black.opacity(Self.darkness), radius: Self.blur, y: Self.drop, options: .shadowOnly))
-            context.fill(outline.path(in: cover), with: .color(.black))
-        }
-        .environment(\.displayScale, Self.drawnAtScale)
-        .padding(-Self.reach)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-struct CollectionCover: View {
-    static let corner: CGFloat = 20
-
-    let track: Track?
-    var circle = false
-
-    var body: some View {
-        ArtworkView(track: track, corner: Self.corner, circle: circle)
-    }
-}
-
 struct CollectionHeader<Artwork: View>: View {
-    private static var largestArtwork: CGFloat { 300 }
-
     @Environment(Library.self) private var library
-    @ScaledMetric(relativeTo: .title2) private var artworkEdge: CGFloat = 220
     let title: String
     let subtitle: String
     let tracks: [Track]
     var summary: String?
-    var badge: String?
+    var spec: String?
     var openSubtitle: (() -> Void)?
-    var outline = CoverOutline.rounded(CollectionCover.corner)
     @ViewBuilder let artwork: () -> Artwork
-    @State private var acted = 0
 
     var body: some View {
-        let edge = min(artworkEdge, Self.largestArtwork)
-        VStack(spacing: 16) {
-            artwork()
-                .frame(width: edge, height: edge)
-                .background { HeaderShadow(outline: outline) }
-            VStack(spacing: 6) {
-                Text(title)
-                    .font(.title2.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                if !subtitle.isEmpty {
-                    if let openSubtitle {
-                        Button(subtitle, action: openSubtitle)
-                            .font(.title3)
-                            .foregroundStyle(.tint)
-                            .buttonStyle(.plain)
-                            .multilineTextAlignment(.center)
-                    } else {
-                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    }
-                }
-                Text(summary ?? collectionSummary(tracks))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                if let badge {
-                    Text(badge)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(.quaternary, in: .capsule)
-                }
-            }
-            PlaybackButtons(
-                play: {
-                    acted += 1
-                    library.play(tracks, at: 0)
-                },
-                shuffle: {
-                    acted += 1
-                    library.shuffle(tracks)
-                }
-            )
-            .disabled(tracks.isEmpty)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .sensoryFeedback(.success, trigger: acted)
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-    }
-}
-
-struct PlaybackButtons: View {
-    let play: () -> Void
-    let shuffle: () -> Void
-
-    var body: some View {
-        PlaybackButtonLayout {
-            CollectionAction(title: said("common.play"), symbol: "play.fill", prominent: true, action: play)
-            CollectionAction(title: said("common.shuffle"), symbol: "shuffle", prominent: false, action: shuffle)
-        }
-        .frame(maxWidth: 440)
-    }
-}
-
-private struct PlaybackButtonLayout: Layout {
-    private func pair(_ subviews: Subviews, width: CGFloat?) -> PlaybackPair {
-        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
-        return PlaybackPair(proposed: width.map { Double($0) }, widestLabel: widest)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let pair = pair(subviews, width: proposal.width)
-        let button = ProposedViewSize(width: pair.buttonWidth, height: nil)
-        let heights = subviews.map { $0.sizeThatFits(button).height }
-        let height = pair.stacked ? heights.reduce(0, +) + PlaybackPair.spacing : heights.max() ?? 0
-        return CGSize(width: pair.width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let pair = pair(subviews, width: bounds.width)
-        let button = ProposedViewSize(width: pair.buttonWidth, height: nil)
-        var point = bounds.origin
-        for view in subviews {
-            view.place(at: point, anchor: .topLeading, proposal: button)
-            if pair.stacked {
-                point.y += view.sizeThatFits(button).height + PlaybackPair.spacing
-            } else {
-                point.x += pair.buttonWidth + PlaybackPair.spacing
-            }
-        }
-    }
-}
-
-private struct CollectionAction: View {
-    @Environment(\.isEnabled) private var enabled
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 50
-    let title: String
-    let symbol: String
-    let prominent: Bool
-    let action: () -> Void
-
-    var body: some View {
-        let ink = prominent ? AnyShapeStyle(Color.wornInk) : AnyShapeStyle(.tint)
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .foregroundStyle(ink)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .foregroundStyle(ink)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .font(.headline)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: height)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .glassEffect(prominent ? .regular.tint(Color.worn).interactive() : .regular.interactive(), in: .capsule)
-        .opacity(enabled ? 1 : 0.5)
-    }
-}
-
-extension CollectionHeader where Artwork == CollectionCover {
-    init(
-        title: String,
-        subtitle: String,
-        tracks: [Track],
-        summary: String? = nil,
-        badge: String? = nil,
-        circle: Bool = false,
-        openSubtitle: (() -> Void)? = nil
-    ) {
-        self.init(
+        SleeveHeader(
             title: title,
             subtitle: subtitle,
-            tracks: tracks,
-            summary: summary,
-            badge: badge,
+            summary: summary ?? collectionSummary(tracks),
+            spec: spec ?? sharedQuality(tracks),
             openSubtitle: openSubtitle,
-            outline: circle ? .circle : .rounded(CollectionCover.corner)
-        ) {
-            CollectionCover(track: tracks.first, circle: circle)
-        }
+            playable: !tracks.isEmpty,
+            play: { library.play(tracks, at: 0) },
+            shuffle: { library.shuffle(tracks) },
+            artwork: artwork
+        )
     }
 }
 
@@ -482,7 +293,7 @@ struct ReadFailure: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(text, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             Button("common.try-again", action: retry)
         }
     }
@@ -513,31 +324,31 @@ struct AlbumView: View {
                 subtitle: album?.shownArtist ?? "",
                 tracks: tracks,
                 summary: ([album?.year.map(String.init)].compactMap { $0 } + [collectionSummary(tracks)]).joined(separator: " · "),
-                badge: sharedQuality(tracks),
                 openSubtitle: artist.isEmpty || album?.variousArtists == true ? nil : { navigation.open(.artist(artist)) }
-            )
+            ) {
+                ArtworkView(track: tracks.first, corner: 0, lettered: shownTitle)
+            }
             if let failure {
                 ReadFailure(text: failure) { Task { await load() } }
             } else if read, tracks.isEmpty {
-                Text("album.empty").foregroundStyle(.secondary)
+                Text("album.empty").foregroundStyle(Color.quiet)
             }
             ForEach(discs) { disc in
-                Section {
-                    ForEach(disc.rows) { row in
-                        switch row {
-                        case .held(let track):
-                            TrackRow(track: track, numbered: track.trackNumber, timed: true) {
-                                library.play(tracks, selected: track)
-                            }
-                            .listRowBackground(Color.clear)
-                        case .notHeld(let song):
-                            NotHeldSongRow(song: song)
-                                .listRowBackground(Color.clear)
+                if discs.count > 1 {
+                    SectionTitle(title: said("album.disc", Int(disc.number)))
+                        .accessibilityAddTraits(.isHeader)
+                        .sectionTitleRow(first: disc.id == discs.first?.id)
+                }
+                ForEach(disc.rows) { row in
+                    switch row {
+                    case .held(let track):
+                        TrackRow(track: track, numbered: track.trackNumber, credited: track.artist != artist) {
+                            library.play(tracks, selected: track)
                         }
-                    }
-                } header: {
-                    if discs.count > 1 {
-                        Text(said("album.disc", Int(disc.number)))
+                        .listRowBackground(Color.clear)
+                    case .notHeld(let song):
+                        NotHeldSongRow(song: song, credited: song.artist != artist)
+                            .listRowBackground(Color.clear)
                     }
                 }
             }
@@ -545,8 +356,7 @@ struct AlbumView: View {
         .listStyle(.plain)
         .background(BackdropView(track: tracks.first, moving: false))
         .scrollContentBackground(.hidden)
-        .navigationTitle(shownTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(SleevePage(title: shownTitle))
         .toolbar { CollectionMenu(tracks: tracks, artist: album?.variousArtists == true ? nil : artist, editsTags: true) }
         .background { CatalogReading(subject: key) { await load() } }
         .task(id: key) { await learnTheRelease() }
@@ -596,6 +406,7 @@ struct NotHeldSongRow: View {
     @ScaledMetric(relativeTo: .callout) private var numberWidth: CGFloat = 28
     let song: SearchSong
     var numbered = true
+    var credited = true
     var showsAlbum = false
 
     var body: some View {
@@ -610,24 +421,24 @@ struct NotHeldSongRow: View {
                 if numbered {
                     Text(song.position.map(String.init) ?? "")
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .frame(width: numberWidth)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(song.title)
                         .font(.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .titleLines()
-                    if !song.artist.isEmpty {
+                    if credited, !song.artist.isEmpty {
                         Text(song.artist)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .titleLines()
                     }
                     if showsAlbum, !song.album.isEmpty {
                         Text(song.album)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .titleLines()
                     }
                     if standing != .available {
@@ -636,9 +447,7 @@ struct NotHeldSongRow: View {
                 }
                 Spacer(minLength: 0)
                 if standing == .available, let duration = song.durationMs {
-                    Text(clock(duration))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    Text(clock(duration)).figure()
                 }
                 DownloadBadge(standing: standing) { downloads.cancel(song) }
             }
@@ -654,6 +463,7 @@ struct NotHeldSongRow: View {
                 .disabled(!standing.startsOnTap)
             Button("song.save-for-later", systemImage: "bookmark") { features.saveWanted([song]) }
         }
+        .songRowInsets()
         .accessibilityElement(children: .combine)
         .accessibilityValue("song.not-in-library")
         .accessibilityHint(standing.startsOnTap ? said("song.download.hint") : "")
@@ -693,31 +503,35 @@ struct ArtistView: View {
         List {
             CollectionHeader(
                 title: shownName,
-                subtitle: said("artist.subtitle"),
+                subtitle: "",
                 tracks: tracks,
-                summary: "\(said("counted.albums", albums.count)) · \(said("counted.songs", tracks.count))",
-                circle: true
-            )
+                summary: "\(said("counted.albums", albums.count)) · \(said("counted.songs", tracks.count))"
+            ) {
+                ArtworkView(track: tracks.first, corner: 0, portrait: true, lettered: shownName)
+            }
             if let failure {
                 ReadFailure(text: failure) { Task { await load() } }
             } else if read, tracks.isEmpty {
-                Text("artist.empty").foregroundStyle(.secondary)
+                Text("artist.empty").foregroundStyle(Color.quiet)
             }
             if !albums.isEmpty {
-                Section("library.albums") {
+                Group {
+                    SectionTitle(title: said("library.albums"))
+                        .accessibilityAddTraits(.isHeader)
+                        .sectionTitleRow()
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(alignment: .top, spacing: 14) {
                             ForEach(albums, id: \.key) { album in
                                 NavigationLink(value: album.destination) {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        ArtworkView(track: library.artworkTrack(album.artworkTrack), corner: 10)
+                                        ArtworkView(track: library.artworkTrack(album.artworkTrack), corner: Measure.coverCorner)
                                             .frame(width: albumEdge, height: albumEdge)
                                         Text(album.shownTitle)
                                             .font(.subheadline.weight(.medium))
                                             .titleLines()
                                         Text(album.year.map(String.init) ?? said("counted.songs", Int(album.songs)))
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.quiet)
                                     }
                                     .frame(width: albumEdge)
                                     .accessibilityElement(children: .combine)
@@ -730,12 +544,15 @@ struct ArtistView: View {
                     }
                     .scrollTargetBehavior(.viewAligned)
                     .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
-                .listRowBackground(Color.clear)
+                .bareRow()
             }
             if !releasesLacked.isEmpty {
-                Section(NotInYourLibrary.heading(releasesLacked.count, .release)) {
+                Group {
+                    SectionTitle(title: NotInYourLibrary.heading(releasesLacked.count, .release))
+                        .accessibilityAddTraits(.isHeader)
+                        .sectionTitleRow()
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(alignment: .top, spacing: 14) {
                             ForEach(releasesLacked, id: \.group) { release in
@@ -746,11 +563,11 @@ struct ArtistView: View {
                                         UnheldSleeve(group: release.group, covered: release.covered, edge: albumEdge)
                                         Text(release.title)
                                             .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.quiet)
                                             .titleLines()
                                         Text(NotInYourLibrary.line(release))
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.quiet)
                                     }
                                     .frame(width: albumEdge)
                                     .accessibilityElement(children: .combine)
@@ -762,38 +579,35 @@ struct ArtistView: View {
                         }
                     }
                     .contentMargins(.horizontal, Self.gutter, for: .scrollContent)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
-                .listRowBackground(Color.clear)
+                .bareRow()
             }
             if !tracks.isEmpty {
                 let shown = seeingAll || top.isEmpty ? tracks : top
-                Section {
-                    ForEach(shown, id: \.id) { track in
-                        TrackRow(track: track, showsAlbum: true) {
-                            library.play(shown, selected: track)
-                        }
-                    }
-                } header: {
-                    SeeAllHeader(title: seeingAll ? said("artist.songs") : said("artist.top-songs"), more: !seeingAll && tracks.count > top.count) {
-                        seeingAll = true
+                SeeAllHeader(title: seeingAll ? said("artist.songs") : said("artist.top-songs"), more: !seeingAll && tracks.count > top.count) {
+                    seeingAll = true
+                }
+                .sectionTitleRow()
+                ForEach(shown, id: \.id) { track in
+                    TrackRow(track: track, showsAlbum: true) {
+                        library.play(shown, selected: track)
                     }
                 }
                 .listRowBackground(Color.clear)
             }
             if !songsLacked.isEmpty {
                 let lacked = NotInYourLibrary.shown(songsLacked, all: seeingAllLacked)
-                Section {
-                    ForEach(lacked, id: \.id) { song in
-                        NotHeldSongRow(song: song, numbered: false, showsAlbum: true)
-                            .listRowBackground(Color.clear)
-                    }
-                    if lacked.count < songsLacked.count {
-                        Button(said("artist.lacked.show-all", songsLacked.count)) { seeingAllLacked = true }
-                            .listRowBackground(Color.clear)
-                    }
-                } header: {
-                    Text(NotInYourLibrary.heading(songsLacked.count, .song))
+                SectionTitle(title: NotInYourLibrary.heading(songsLacked.count, .song))
+                    .accessibilityAddTraits(.isHeader)
+                    .sectionTitleRow()
+                ForEach(lacked, id: \.id) { song in
+                    NotHeldSongRow(song: song, numbered: false, showsAlbum: true)
+                        .listRowBackground(Color.clear)
+                }
+                if lacked.count < songsLacked.count {
+                    Button(said("artist.lacked.show-all", songsLacked.count)) { seeingAllLacked = true }
+                        .bareRow()
                 }
             }
         }
@@ -801,8 +615,7 @@ struct ArtistView: View {
         .listSectionSpacing(0)
         .background(BackdropView(track: tracks.first, moving: false))
         .scrollContentBackground(.hidden)
-        .navigationTitle(shownName)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(SleevePage(title: shownName))
         .toolbar { CollectionMenu(tracks: tracks) }
         .sheet(item: $openRelease) { release in
             UnheldReleaseSheet(artist: name, release: release)
@@ -989,7 +802,7 @@ struct UnheldReleaseSheet: View {
                 if failed {
                     ReadFailure(text: said("release.unread")) { Task { await readSongs() } }
                 } else if read, songs.isEmpty {
-                    Text("release.nothing-missing").foregroundStyle(.secondary)
+                    Text("release.nothing-missing").foregroundStyle(Color.quiet)
                 }
             }
             .overlay { if !read, !failed { ProgressView().accessibilityLabel("common.loading") } }
@@ -1024,6 +837,45 @@ extension ArtistView {
             if holding?.contains(where: { $0.id == shown.id }) == true { return candidate }
         }
         return nil
+    }
+}
+
+struct PageSearchField: View {
+    @FocusState private var focused: Bool
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.quiet)
+                .accessibilityHidden(true)
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.quiet))
+                .textFieldStyle(.plain)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.quiet)
+                        .frame(width: Measure.touch, height: Measure.touch)
+                        .contentShape(.rect)
+                        .accessibilityLabel("library.search.clear")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.leading, 14)
+        .frame(minHeight: Measure.touch)
+        .background(Color.primary.opacity(0.08), in: .capsule)
+        .contentShape(.capsule)
+        .onTapGesture { focused = true }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isSearchField)
+        .listRowInsets(EdgeInsets(top: 4, leading: Measure.gutter, bottom: 8, trailing: Measure.gutter))
+        .bareRow()
     }
 }
 
@@ -1062,13 +914,16 @@ struct FavouritesView: View {
         let shown = folded.isEmpty ? listed : found
         List {
             CollectionHeader(title: said("favourites.title"), subtitle: "", tracks: favourites) {
-                FavouritesArtwork(corner: CollectionCover.corner)
+                MosaicArtwork(covers: distinctSleeves(of: favourites), mark: "heart.fill", name: "", corner: 0)
+            }
+            if !favourites.isEmpty {
+                PageSearchField(prompt: said("favourites.search.prompt"), text: $search)
             }
             if favourites.isEmpty {
                 VStack(spacing: 12) {
                     Text("favourites.empty")
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     Button("favourites.browse-songs") { navigation.showLibrary(.songs, in: library) }.buttonStyle(.glass)
                 }
                 .frame(maxWidth: .infinity)
@@ -1081,14 +936,14 @@ struct FavouritesView: View {
                     library.play(shown, selected: track)
                 }
             }
-            .themedRows()
+            .bareRow()
             if window.holdsMore(than: shown.count) {
                 MoreRows { window.widen() }
-                    .themedRows()
+                    .bareRow()
             }
         }
         .listStyle(.plain)
-        .searchable(text: $search, prompt: "favourites.search.prompt")
+        .scrollDismissesKeyboard(.immediately)
         .onChange(of: library.favouritesOrder) { window = RowWindow() }
         .onChange(of: folded) { window = RowWindow() }
         .task(id: listing) { await order(listing) }
@@ -1108,7 +963,9 @@ struct FavouritesView: View {
             found = matching
             foundFor = folded
         }
-        .navigationTitle("favourites.title")
+        .background(BackdropView(track: favourites.first, moving: false))
+        .scrollContentBackground(.hidden)
+        .modifier(SleevePage(title: said("favourites.title")))
         .toolbar {
             if !favourites.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) { SongOrderMenu(ordering: $library.favouritesOrder) }
@@ -1116,7 +973,6 @@ struct FavouritesView: View {
             }
             ToolbarItem(placement: .topBarTrailing) { CollectionMenu(tracks: favourites) }
         }
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func order(_ listing: Listed) async {

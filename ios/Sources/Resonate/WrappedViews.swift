@@ -59,7 +59,7 @@ struct WrappedDeck: View {
             Spacer()
             Text(WrappedDeckPlace.said(at: at, of: shown.slides.count))
                 .font(.footnote.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             Spacer()
             Button("wrapped.next", systemImage: "chevron.forward") { turn(by: 1) }
                 .disabled(at >= shown.slides.count - 1)
@@ -147,11 +147,11 @@ struct WrappedSlideView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(slide.eyebrow.uppercased())
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     Text(slide.headline)
                         .font(.largeTitle.bold())
                     if let detail = slide.detail {
-                        Text(detail).foregroundStyle(.secondary)
+                        Text(detail).foregroundStyle(Color.quiet)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -180,17 +180,17 @@ struct WrappedRows: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("\(place + 1)")
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.name).font(.body.weight(.medium)).titleLines()
                         if let by = row.by {
-                            Text(by).font(.subheadline).foregroundStyle(.secondary).titleLines()
+                            Text(by).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
                         }
                     }
                     Spacer(minLength: 8)
                     Text(row.figure)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -225,7 +225,7 @@ struct WrappedBars: View {
                 ForEach(Array(bars.enumerated()), id: \.offset) { place, bar in
                     Text(place % every == 0 ? bar.label : "")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .fixedSize()
                         .frame(maxWidth: .infinity)
                 }
@@ -285,7 +285,7 @@ struct WrappedCard: View {
                 if let detail = words.detail {
                     Text(detail)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .lineLimit(3)
                 }
             }
@@ -293,14 +293,14 @@ struct WrappedCard: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.label)
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     Text(row.name)
                         .font(.headline)
                         .lineLimit(1)
                     if let by = row.by {
                         Text(by)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .lineLimit(1)
                     }
                 }

@@ -35,8 +35,8 @@ import Testing
         let tiles = JumpBackIn.albums(heard: heard)
 
         #expect(tiles.map(\.title) == ["Things We Kept", "Evensong"])
-        #expect(tiles.map(\.detail) == ["Third Band", "Sölvi"])
-        #expect(tiles.first?.cover?.id == 1)
+        #expect(tiles.map(\.artist) == ["Third Band", "Sölvi"])
+        #expect(tiles.first?.cover.id == 1)
     }
 
     @Test func aGuestOnOneSongDoesNotSplitItsAlbum() {
@@ -47,7 +47,7 @@ import Testing
         let tiles = JumpBackIn.albums(heard: heard)
 
         #expect(tiles.count == 1)
-        #expect(tiles.first?.detail == "Host")
+        #expect(tiles.first?.artist == "Host")
     }
 
     @Test func aSongWithNoAlbumIsPassedOver() {
@@ -63,42 +63,11 @@ import Testing
         #expect(JumpBackIn.albums(heard: heard, keeping: 3).map(\.title) == ["Album 1", "Album 2", "Album 3"])
     }
 
-    @Test func favouritesTakeTheLastPlaceOnlyWhereThereAreSome() {
-        let albums = JumpBackIn.albums(heard: (1...8).map { track(UInt64($0), album: "Album \($0)") })
-        let with = JumpBackIn.shown(albums, favourites: true, columns: 2)
-        let without = JumpBackIn.shown(albums, favourites: false, columns: 2)
-
-        #expect(with.count == 6)
-        #expect(with.last?.subject == .favourites)
-        #expect(with.dropLast().map(\.title) == ["Album 1", "Album 2", "Album 3", "Album 4", "Album 5"])
-        #expect(without.count == 6)
-        #expect(!without.contains { $0.subject == .favourites })
-    }
-
-    @Test func fewerThanTwoTilesShowNothing() {
-        let one = JumpBackIn.albums(heard: [track(1, album: "Only")])
-
-        #expect(JumpBackIn.shown([], favourites: true, columns: 2).isEmpty)
-        #expect(JumpBackIn.shown(one, favourites: false, columns: 2).isEmpty)
-        #expect(JumpBackIn.shown(one, favourites: true, columns: 2).count == 2)
-    }
-
-    @Test func theGridIsTwoAcrossOnAPhoneFourAtRegularWidthAndOneAtLargeText() {
-        #expect(JumpBackGrid.columns(horizontal: .compact, accessibilityText: false) == 2)
-        #expect(JumpBackGrid.columns(horizontal: .regular, accessibilityText: false) == 4)
-        #expect(JumpBackGrid.columns(horizontal: .regular, accessibilityText: true) == 1)
-        #expect(JumpBackGrid.tiles(columns: 1) == 4)
-        #expect(JumpBackGrid.tiles(columns: 2) == 6)
-        #expect(JumpBackGrid.tiles(columns: 4) == 8)
-    }
-
-    @Test func aTileOpensItsAlbumOrTheFavouritesAndSpeaksItsAlbumAndArtist() {
+    @Test func aTileOpensItsAlbum() {
         let album = JumpBackIn.albums(heard: [track(1, artist: "Third Band", album: "Anchor")])[0]
 
         #expect(album.destination == .album(albumKey(album: "Anchor", artist: "Third Band", albumArtist: "Third Band") ?? ""))
-        #expect(album.spoken == "Anchor, Third Band")
-        #expect(JumpBackTile.favourites.destination == .favourites)
-        #expect(JumpBackTile.favourites.spoken == "Favourites")
+        #expect(album.artist == "Third Band")
     }
 }
 

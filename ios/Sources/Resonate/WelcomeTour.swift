@@ -203,13 +203,14 @@ private struct WelcomeHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(step.title)
-                .font(.largeTitle.bold())
+                .font(.largeTitle.weight(.heavy))
+                .tracking(-0.8)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($focused)
             if let detail {
                 Text(detail)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -245,9 +246,7 @@ private struct WelcomeCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 14) {
             content
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
 }
 
@@ -274,12 +273,13 @@ private struct WelcomeHero: View {
                     .opacity(arrived ? 1 : 0)
                 VStack(spacing: 10) {
                     Text(verbatim: "Resonate")
-                        .font(.largeTitle.bold())
+                        .font(.largeTitle.weight(.heavy))
+                        .tracking(-0.8)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($focused)
                     Text("welcome.promise")
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .multilineTextAlignment(.center)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -314,7 +314,7 @@ private struct PromiseRow: View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.worn)
+                .foregroundStyle(Color.primary)
                 .frame(width: column)
                 .accessibilityHidden(true)
             Text(text)
@@ -405,7 +405,7 @@ private struct WelcomeLook: View {
                 BackgroundChoices()
                 Text("welcome.look.background.detail")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -459,8 +459,6 @@ private struct LookPreview: View {
                         .accessibilityHidden(true)
                 }
         }
-        .padding(16)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
         .animation(reduceMotion ? nil : .smooth, value: appearance.accent)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(said("welcome.look.preview", accentName))
@@ -514,7 +512,7 @@ private struct BackgroundTile: View {
                     }
                 Text(background.title)
                     .font(.subheadline.weight(chosen ? .semibold : .regular))
-                    .foregroundStyle(chosen ? .primary : .secondary)
+                    .foregroundStyle(chosen ? Color.primary : Color.quiet)
                     .titleLines()
             }
             .frame(maxWidth: .infinity)
@@ -593,7 +591,7 @@ private struct WelcomeLibrary: View {
             ScanStanding()
             Text("welcome.library.local")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { library.chose($0) }
@@ -613,7 +611,7 @@ private struct ChosenFolderRow: View {
                 Text(folder.name).titleLines(2)
                 Text(folder.standing)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines(2)
             }
         }
@@ -718,7 +716,7 @@ private struct WelcomeAccounts: View {
             }
             Text("welcome.accounts.later")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .sheet(item: $opened) { account in
@@ -743,7 +741,7 @@ private struct AccountCard: View {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: place.symbol)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.worn)
+                    .foregroundStyle(Color.primary)
                     .frame(width: column)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
@@ -752,10 +750,10 @@ private struct AccountCard: View {
                         .foregroundStyle(.primary)
                     Text(account.purpose)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     Text(place.status(in: library))
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(signedIn ? Color.confirmation : Color.secondary)
+                        .foregroundStyle(signedIn ? Color.confirmation : Color.quiet)
                         .titleLines(2)
                 }
                 .multilineTextAlignment(.leading)
@@ -767,11 +765,10 @@ private struct AccountCard: View {
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .accessibilityHidden(true)
             }
-            .padding(16)
+            .frame(minHeight: Measure.touch)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
+        .buttonStyle(.pressed)
         .animation(reduceMotion ? nil : .smooth, value: signedIn)
         .accessibilityElement(children: .combine)
         .accessibilityValue(said(signedIn ? "welcome.accounts.signed-in" : "welcome.accounts.not-signed-in"))
@@ -832,15 +829,15 @@ private struct GuidePage: View {
             VStack(spacing: 20) {
                 GuideIllustration(card: card, active: active)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 200)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                    .frame(height: 220)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(card.heading)
-                        .font(.title2.bold())
+                        .font(.title2.weight(.heavy))
+                        .tracking(-0.5)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(card.lines, id: \.self) { line in
                         Text(line)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -893,11 +890,11 @@ private struct ShelvesSketch: View {
                     .accessibilityHidden(true)
                 Image(systemName: "square.stack.fill")
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
                 Image(systemName: "magnifyingglass")
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityHidden(true)
             }
             Grid(horizontalSpacing: 10, verticalSpacing: 10) {
@@ -970,7 +967,7 @@ private struct QueueSketch: View {
                         .accessibilityHidden(true)
                 }
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             }
         }
     }
@@ -1001,7 +998,7 @@ private struct EqualiserSketch: View {
             }
             Image(systemName: "hifispeaker.2.fill")
                 .font(.largeTitle)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .accessibilityHidden(true)
         }
     }
@@ -1041,7 +1038,7 @@ private struct LyricsSketch: View {
                     .accessibilityHidden(true)
                 Image(systemName: "waveform")
                     .font(.title)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .scaleEffect(y: 0.8 + 0.25 * abs(sin(time * 2)))
                     .accessibilityHidden(true)
             }
@@ -1131,7 +1128,7 @@ private struct WelcomeDone: View {
             }
             Text("welcome.done.tour")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { arrived = true }

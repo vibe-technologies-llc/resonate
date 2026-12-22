@@ -218,7 +218,7 @@ struct SharedPlaylistSheet: View {
                     Text(title).titleLines()
                 }
                 if let more = lines.more {
-                    Text(more).foregroundStyle(.secondary)
+                    Text(more).foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -287,7 +287,7 @@ struct PartyView: View {
         Section {
             Text("party.explained")
             if let gate = together.partyGate {
-                Text(gate).foregroundStyle(.secondary).announced(gate)
+                Text(gate).foregroundStyle(Color.quiet).announced(gate)
             } else {
                 Button("party.begin", systemImage: "person.2.wave.2") { together.beginParty() }
                     .disabled(together.joining)
@@ -362,7 +362,7 @@ struct PartyView: View {
             }
             if let handing = party.handing {
                 let words = PartyWords.handing(handing)
-                Text(words).foregroundStyle(.secondary).announced(words)
+                Text(words).foregroundStyle(Color.quiet).announced(words)
             }
         } header: {
             Text("together.people")
@@ -380,11 +380,11 @@ private struct PartyChatSection: View {
     var body: some View {
         Section("party.chat") {
             if party.chat.isEmpty {
-                Text("party.chat.nothing-yet").foregroundStyle(.secondary)
+                Text("party.chat.nothing-yet").foregroundStyle(Color.quiet)
             }
             ForEach(party.chat.suffix(PartyWords.chatLinesShown), id: \.id) { line in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(PartyWords.saidBy(line)).font(.caption.weight(.medium)).foregroundStyle(.secondary).titleLines()
+                    Text(PartyWords.saidBy(line)).font(.caption.weight(.medium)).foregroundStyle(Color.quiet).titleLines()
                     Text(PartyWords.shown(line))
                 }
                 .accessibilityElement(children: .ignore)
@@ -439,7 +439,7 @@ struct PartySongLines: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(song.title).font(.body.weight(.medium)).titleLines()
             if !song.artist.isEmpty {
-                Text(song.artist).font(.subheadline).foregroundStyle(.secondary).titleLines()
+                Text(song.artist).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
             }
         }
         .accessibilityElement(children: .combine)

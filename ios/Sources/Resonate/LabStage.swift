@@ -80,6 +80,26 @@ extension LabStage {
     }
 }
 
+extension LabStage {
+    private static let selected = 3
+
+    @MainActor
+    static func show(in library: Library, asks: LibraryAsks, selected chosen: SelectedSongs) async {
+        #if DEBUG
+            guard staging, await library.wholeCatalog() else { return }
+            if look.searching { asks.searching = true }
+            if look.filtered {
+                var filter = library.filter
+                filter.unplayed = true
+                library.setFilter(filter)
+            }
+            guard look.selecting else { return }
+            chosen.begin()
+            for track in library.tracks.prefix(selected) { chosen.toggle(track.id) }
+        #endif
+    }
+}
+
 struct LabOpener: View {
     var body: some View {
         #if DEBUG
@@ -90,6 +110,7 @@ struct LabOpener: View {
 
 #if DEBUG
     private struct LabOpening: View {
+        private static let hearted = 12
         private static let settles: Duration = .milliseconds(1200)
         private static let textSizes: [String: UIContentSizeCategory] = [
             "small": .small,
@@ -114,6 +135,7 @@ struct LabOpener: View {
         private func open(_ look: LabLook) async {
             dress(look)
             guard let native = try? await library.player(), await library.wholeCatalog() else { return }
+            if LabStage.look.hearted, library.staged != nil { library.setFavourites(Array(library.allTracks.prefix(Self.hearted)), true) }
             if let page = look.page { show(page, in: native) }
             if let searched = look.searched {
                 library.tabSearch.text = searched

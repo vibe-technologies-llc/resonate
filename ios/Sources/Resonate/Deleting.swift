@@ -210,7 +210,7 @@ struct IdenticalSongsView: View {
             } else {
                 HStack(spacing: 12) {
                     ProgressView().accessibilityHidden(true)
-                    Text("identical.comparing").foregroundStyle(.secondary)
+                    Text("identical.comparing").foregroundStyle(Color.quiet)
                 }
             }
         }
@@ -289,7 +289,7 @@ private struct IdenticalCopyRow: View {
                     .frame(width: artworkEdge, height: artworkEdge)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(track.shownTitle).titleLines()
-                    Text(place).font(.subheadline).foregroundStyle(.secondary).titleLines(2)
+                    Text(place).font(.subheadline).foregroundStyle(Color.quiet).titleLines(2)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: kept ? "checkmark.circle.fill" : "trash")

@@ -21,28 +21,22 @@ struct ArtistRows: View {
         let artists = library.artists
         let runs = library.artistRuns
         List {
-            ShelfHeader(title: said("counted.artists", artists.count)) {
-                CollectionOrderMenu(shelf: .artists)
-            }
-            .listRowSeparator(.hidden)
-            .themedRows()
             Group {
                 if artists.isEmpty {
                     ShelfStanding(none: said("library.artists.none"), detail: said("library.artists.none.detail"), symbol: "music.mic")
-                        .listRowSeparator(.hidden)
                 } else if runs.isEmpty {
                     ForEach(artists, id: \.name) { ArtistRow(artist: $0) }
                 } else {
                     ForEach(runs) { run in
                         Section {
+                            ShelfLetter(letter: run.letter)
                             ForEach(artists[artists.clamped(run.rows)], id: \.name) { ArtistRow(artist: $0) }
-                        } header: {
-                            Text(run.letter)
                         }
                         .sectionIndexLabel(run.indexed ? run.letter : nil)
                     }
                 }
             }
+            .listRowSeparator(.hidden)
             .themedRows()
         }
         .listStyle(.plain)
@@ -61,6 +55,7 @@ private struct ArtistRow: View {
         NavigationLink(value: artist.destination) {
             CollectionRow(track: library.artworkTrack(artist.artworkTrack), title: artist.shownName, detail: artist.detail, circle: true)
         }
+        .songRowInsets()
         .collectionActions(.artist(artist.name))
     }
 }

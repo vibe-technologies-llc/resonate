@@ -353,7 +353,7 @@ struct EnrichmentProgressRow: View {
             if enrichment.running { ProgressView().accessibilityHidden(true) }
             Text(enrichment.line)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .monospacedDigit()
             Spacer()
             if enrichment.running {

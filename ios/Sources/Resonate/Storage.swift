@@ -249,7 +249,7 @@ struct StorageView: View {
                 if failure == nil, !pages.ended {
                     HStack(spacing: 12) {
                         ProgressView().accessibilityHidden(true)
-                        Text("storage.reading").foregroundStyle(.secondary)
+                        Text("storage.reading").foregroundStyle(Color.quiet)
                     }
                     .task(id: pages.songs.count) { await readMore() }
                 }
@@ -347,7 +347,7 @@ private struct StorageSongRow: View {
                 Text(song.track.shownTitle).titleLines()
                 Text(StorageRows.line(song, size: StorageSizes.shown))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .titleLines(2)
             }
             Spacer(minLength: 0)
@@ -369,12 +369,12 @@ private struct RecompressProgress: View {
                 ProgressView { Text("storage.run.finding") }
             }
             if let current = run.current {
-                Text(current).font(.subheadline).foregroundStyle(.secondary).titleLines()
+                Text(current).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
             }
             if run.tally.saved > 0 {
                 Text(said("storage.run.saved", StorageSizes.shown(run.tally.saved)))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             Button(run.stopping ? "storage.run.stopping" : "storage.run.stop", role: .cancel) { run.stop() }
                 .disabled(run.stopping)

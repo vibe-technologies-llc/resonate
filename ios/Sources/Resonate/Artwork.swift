@@ -23,7 +23,9 @@ struct ArtworkView: View {
     let track: Track?
     var corner: CGFloat = 12
     var circle = false
+    var portrait = false
     var handsOver = false
+    var lettered: String?
     @State private var image: UIImage?
     @State private var pictured: String?
     @State private var leaving: UIImage?
@@ -31,12 +33,21 @@ struct ArtworkView: View {
     @State private var bucket: ArtworkBucket?
     @State private var wanted: ArtworkBucket?
 
-    init(track: Track?, corner: CGFloat = 12, circle: Bool = false, handsOver: Bool = false) {
+    init(
+        track: Track?,
+        corner: CGFloat = 12,
+        circle: Bool = false,
+        portrait: Bool = false,
+        handsOver: Bool = false,
+        lettered: String? = nil
+    ) {
         self.track = track
         self.corner = corner
         self.circle = circle
+        self.portrait = portrait || circle
         self.handsOver = handsOver
-        let latest = circle ? nil : ShownArtwork.latest(for: track)
+        self.lettered = lettered
+        let latest = portrait || circle ? nil : ShownArtwork.latest(for: track)
         _image = State(initialValue: latest)
         _pictured = State(initialValue: latest == nil ? nil : track?.pictureKey)
     }
@@ -44,12 +55,7 @@ struct ArtworkView: View {
     var body: some View {
         Rectangle()
             .fill(.quaternary)
-            .overlay {
-                Image(systemName: circle ? "person.fill" : "music.note")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
+            .overlay { if image == nil { ArtworkStandIn(circle: circle, lettered: lettered) } }
             .overlay {
                 if let leaving {
                     Image(uiImage: leaving)
@@ -82,7 +88,7 @@ struct ArtworkView: View {
     }
 
     private var portraitMbid: String? {
-        guard circle, let mbid = track?.artistMbid, !mbid.isEmpty else { return nil }
+        guard portrait, let mbid = track?.artistMbid, !mbid.isEmpty else { return nil }
         return mbid
     }
 
@@ -186,6 +192,30 @@ struct ArtworkView: View {
             face = handedOver
         } completion: {
             if face == handedOver { leaving = nil }
+        }
+    }
+}
+
+private struct ArtworkStandIn: View {
+    private static let share: CGFloat = 0.72
+
+    let circle: Bool
+    let lettered: String?
+
+    var body: some View {
+        if let initial = lettered?.first(where: { $0.isLetter || $0.isNumber }) {
+            GeometryReader { room in
+                Text(String(initial).uppercased())
+                    .font(.system(size: room.size.width * Self.share, weight: .heavy))
+                    .foregroundStyle(Color.worn.opacity(0.55))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .accessibilityHidden(true)
+        } else {
+            Image(systemName: circle ? "person.fill" : "music.note")
+                .font(.title2)
+                .foregroundStyle(Color.quiet)
+                .accessibilityHidden(true)
         }
     }
 }
