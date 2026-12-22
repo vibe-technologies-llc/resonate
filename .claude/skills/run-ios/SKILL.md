@@ -102,8 +102,11 @@ from a directory holding `Image.dmg`, `BuildManifest.plist` and `Firmware/` (Xco
 worked on a device is `pymobiledevice3` (`uvx pymobiledevice3 ...`): `mounter auto-mount` mounts the image,
 `developer dvt launch "<bundle> -lab SCENE"` ends a running copy and opens the scene, and
 `developer dvt screenshot FILE` captures it. The bundle's identifier carries the signer's prefix
-(`apps list`). `xtool install` may stay at *Installing 100%* without exiting: the app is in place some
-twenty seconds later, and a process stopped sooner leaves the old one.
+(`apps list`). `xtool install` stays at *Installing 100%* while Resonate is open on
+the phone, since iOS holds the update until the app closes. The next `dvt launch` ends the running copy and so
+lets it in; with nothing to launch, end it with `developer dvt kill PID` (the pid from
+`developer dvt process-id-for-bundle-id <bundle>`), and `xtool` says *Successfully installed!*. An install that
+landed has a new `Path` and a higher `SequenceNumber` in `apps query <bundle>`.
 
 ## Putting music on it
 
