@@ -591,8 +591,8 @@ and the system's predictive back all drive: `NowPlaying` is drawn while it is ab
 mini-player and the page beneath are never two routes with two exit animations. The mini-player is
 a 56 dp capsule (48 dp in a short window) lifted off the ground the footer wears, `onSurface` at 12 % over it
 (`LIFT_OVER_THE_GROUND`, `LocalFooterGround`), so it takes a cover's tint and is never a neutral grey on a tinted page, raised by
-a soft shadow (`CAPSULE_RISE`) and a hairline lit from above (`LIT_EDGE_ALPHA`, fading to `FAR_EDGE_ALPHA`; the pages stand over `RootBar`, `OVER_THE_ROOT_BAR`, so the bar never cuts that shadow), with 40 dp
-artwork (36 dp short) inset 8 dp, the title, artist, previous, play and next. *Play* stands in a thin ring that fills with the song
+a soft shadow (`CAPSULE_RISE`) and a hairline lit from above (`LIT_EDGE_ALPHA`, fading to `FAR_EDGE_ALPHA`; the pages stand over `RootBar`, `OVER_THE_ROOT_BAR`, so the bar never cuts that shadow), with the
+cover a disc as large as the ring around *Play* (`DISC_SIZE`), as far from the capsule's end as from its top and foot, the title, artist, previous, play and next. *Play* stands in a thin ring that fills with the song
 (`ProgressRing`) and says *Song progress* with its percentage. The title
 and artist each keep one line at every text size, with the whole names still heard by TalkBack.
 At twice the text size six lines in the capsule hid most of the first song in Library.

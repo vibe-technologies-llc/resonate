@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -184,7 +183,7 @@ fun MiniPlayerCapsule(
         ) {
             Row(
                 Modifier.padding(
-                    start = ARTWORK_INSET,
+                    start = if (short) SHORT_ARTWORK_INSET else ARTWORK_INSET,
                     end = 4.dp,
                     top = if (short) 0.dp else 4.dp,
                     bottom = if (short) 0.dp else 4.dp,
@@ -193,8 +192,8 @@ fun MiniPlayerCapsule(
             ) {
                 Artwork(
                     track,
-                    if (short) 36.dp else 40.dp,
-                    shape = RoundedCornerShape(ARTWORK_CORNER),
+                    DISC_SIZE,
+                    shape = CircleShape,
                 )
                 Spacer(Modifier.width(12.dp))
                 AnimatedContent(
@@ -273,7 +272,7 @@ private fun ProgressRing(position: State<Long>, durationMs: Long) {
     ) {
         CircularProgressIndicator(
             progress = { playedFraction(position.value, durationMs) },
-            modifier = Modifier.size(RING_SIZE),
+            modifier = Modifier.size(DISC_SIZE),
             color = MaterialTheme.colorScheme.onSurface,
             strokeWidth = RING_STROKE,
             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = RING_TRACK_ALPHA),
@@ -286,12 +285,12 @@ private fun playedFraction(positionMs: Long, durationMs: Long): Float =
     if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
 private val SHORT_WINDOW_BELOW = 480.dp
-private val ARTWORK_INSET = 8.dp
-private val ARTWORK_CORNER = 12.dp
+private val DISC_SIZE = 36.dp
+private val ARTWORK_INSET = 10.dp
+private val SHORT_ARTWORK_INSET = 6.dp
 private val CAPSULE_RISE = 8.dp
 private const val LIT_EDGE_ALPHA = 0.26f
 private const val FAR_EDGE_ALPHA = 0.08f
-private val RING_SIZE = 36.dp
 private val RING_STROKE = 2.dp
 private const val RING_TRACK_ALPHA = 0.18f
 private const val LIFT_OVER_THE_GROUND = 0.12f
