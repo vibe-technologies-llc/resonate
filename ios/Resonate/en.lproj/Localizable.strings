@@ -943,6 +943,7 @@
 "player.shuffle" = "Shuffle";
 "player.shuffle.input.songs" = "Shuffle songs";
 "player.sleep-timer" = "Sleep timer";
+"player.sound-and-output" = "Sound and output";
 "player.sleep.cancel" = "Cancel timer";
 "player.sleep.end-of-queue" = "End of queue";
 "player.sleep.end-of-queue.pauses" = "Pauses at the end of the queue";
@@ -1524,6 +1525,7 @@
 "song.analyse" = "Analyse";
 "song.delete" = "Delete song";
 "song.delete-everywhere" = "Delete from every device";
+"song.delete-here" = "Delete from this device";
 "song.details" = "Song details";
 "song.refresh" = "Clear and fetch again";
 "song.download" = "Download";
@@ -1535,6 +1537,8 @@
 "song.favourite.remove" = "Remove from favourites";
 "song.go-to-album" = "Go to album";
 "song.go-to-artist" = "Go to artist";
+"song.menu.about" = "About this song";
+"song.menu.versions" = "Other versions";
 "song.gone.detail" = "It may have been removed from your library.";
 "song.gone.title" = "This song is no longer here";
 "song.not-in-library" = "Not in your library";

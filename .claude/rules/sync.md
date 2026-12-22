@@ -1325,9 +1325,9 @@ through the relay as QUIC), so the server never carries a command or a mirror an
   never waits behind a command. Android's Device sync page gives an online device a *Drive* button
   opening `DrivenDevice` under its row (read every `DRIVEN_READ_EVERY_MS`, unwatched as it leaves): a
   `CommitSlider` to seek and the rows `DrivenWords.rowsShown` picks as the window's do, a press on one
-  jumping, with up, down and remove buttons, *Show more of this queue* adding `DRIVEN_ROWS_MORE`
+  jumping, with move up, move down and remove in its *More* menu, *Show more of this queue* adding `DRIVEN_ROWS_MORE`
   (`DrivenWordsTest`). iOS's sync page makes such a device's row a link to `DrivenDeviceView`, read
-  every 500 ms while shown: a `CommittingSlider` to seek and every mirrored row, a tap jumping, a swipe
+  every 500 ms while shown: `CommittingSlider`s to seek and for the volume and every mirrored row, a tap jumping, a swipe
   removing and the context menu moving up, down and removing (`DrivenRows`, `ResonateLogic`,
   `DrivingTests`), a row past the top of a `UInt32` saturating there as `counted` saturates it at
   the boundary, never trapping. On both, an `Expired` standing shows the zones under a note that

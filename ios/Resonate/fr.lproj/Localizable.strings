@@ -943,6 +943,7 @@
 "player.shuffle" = "Lecture aléatoire";
 "player.shuffle.input.songs" = "Lecture aléatoire des morceaux";
 "player.sleep-timer" = "Minuterie de veille";
+"player.sound-and-output" = "Son et sortie";
 "player.sleep.cancel" = "Annuler la minuterie";
 "player.sleep.end-of-queue" = "Fin de la file d’attente";
 "player.sleep.end-of-queue.pauses" = "Pause à la fin de la file d’attente";
@@ -1524,6 +1525,7 @@
 "song.analyse" = "Analyser";
 "song.delete" = "Supprimer le morceau";
 "song.delete-everywhere" = "Supprimer de tous les appareils";
+"song.delete-here" = "Supprimer de cet appareil";
 "song.details" = "Détails du morceau";
 "song.refresh" = "Effacer et récupérer à nouveau";
 "song.download" = "Télécharger";
@@ -1535,6 +1537,8 @@
 "song.favourite.remove" = "Retirer des favoris";
 "song.go-to-album" = "Aller à l’album";
 "song.go-to-artist" = "Aller à l’artiste";
+"song.menu.about" = "À propos du morceau";
+"song.menu.versions" = "Autres versions";
 "song.gone.detail" = "Il a peut-être été retiré de votre bibliothèque.";
 "song.gone.title" = "Ce morceau n’est plus là";
 "song.not-in-library" = "Absent de votre bibliothèque";

@@ -154,6 +154,9 @@ private struct WelcomeHeader: View {
 }
 
 private struct WelcomeControls: View {
+    private static let besideBack: CGFloat = 220
+    private static let alone: CGFloat = 320
+
     @Environment(\.dynamicTypeSize) private var size
     let place: WelcomePlace
     let back: @MainActor () -> Void
@@ -171,15 +174,16 @@ private struct WelcomeControls: View {
                     }
                     .buttonStyle(.glass)
                 }
-                if !stacked { Spacer(minLength: 0) }
+                if !stacked, place.canGoBack { Spacer(minLength: 0) }
                 Button(action: next) {
                     Text(nextTitle)
                         .fontWeight(.semibold)
-                        .frame(maxWidth: stacked ? .infinity : 220)
+                        .frame(maxWidth: stacked ? .infinity : place.canGoBack ? Self.besideBack : Self.alone)
                 }
                 .buttonStyle(.glassProminent)
             }
             .controlSize(.large)
+            .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)

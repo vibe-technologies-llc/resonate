@@ -291,9 +291,21 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
                         .read { native -> withContext(Dispatchers.IO) { native.variantsOf(track.id) } }
                         .getOrDefault(emptyList())
         }
-    val actions = buildList {
-        if (!track.served) {
-            add(
+    val queueing =
+        if (track.served) emptyList()
+        else
+            listOf(
+                SheetAction(Icons.AutoMirrored.Rounded.PlaylistPlay, words.string(R.string.sheet_play_next)) {
+                    resonate.library.request { it.playNext(listOf(track.id)) }
+                },
+                SheetAction(Icons.AutoMirrored.Rounded.QueueMusic, words.string(R.string.sheet_add_to_queue)) {
+                    resonate.library.request { it.addToQueue(listOf(track.id)) }
+                },
+            )
+    val keeping =
+        if (track.served) emptyList()
+        else
+            listOf(
                 SheetAction(
                     if (track.favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     words.string(
@@ -302,116 +314,113 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
                     ),
                 ) {
                     resonate.favourite(track, !track.favourite, sheets, scope)
-                }
+                },
+                SheetAction(Icons.AutoMirrored.Rounded.PlaylistAdd, words.string(R.string.sheet_add_to_playlist)) {
+                    sheets.addToPlaylist(listOf(track))
+                },
+                SheetAction(Icons.Rounded.Share, words.string(R.string.sheet_share_link)) {
+                    resonate.shareLink(track, scope)
+                },
             )
-            add(SheetAction(
-                Icons.AutoMirrored.Rounded.PlaylistPlay,
-                words.string(R.string.sheet_play_next),
-            ) {
-                resonate.library.request { it.playNext(listOf(track.id)) }
-            })
-            add(SheetAction(
-                Icons.AutoMirrored.Rounded.QueueMusic,
-                words.string(R.string.sheet_add_to_queue),
-            ) {
-                resonate.library.request { it.addToQueue(listOf(track.id)) }
-            })
-            add(SheetAction(
-                Icons.AutoMirrored.Rounded.PlaylistAdd,
-                words.string(R.string.sheet_add_to_playlist),
-            ) {
-                sheets.addToPlaylist(listOf(track))
-            })
-            if (track.album.isNotBlank()) {
-                add(SheetAction(Icons.Rounded.Album, words.string(R.string.player_go_to_album)) {
-                    navigator.openAlbumOf(track)
-                })
-            }
-            add(SheetAction(Icons.Rounded.Person, words.string(R.string.player_go_to_artist)) {
-                navigator.openArtistOf(track)
-            })
-            add(SheetAction(Icons.Rounded.Lyrics, words.string(R.string.player_lyrics)) {
-                navigator.open(Screen.Lyrics(track.id))
-            })
-            add(SheetAction(Icons.Rounded.QueryStats, words.string(R.string.analysis_title)) {
-                navigator.open(Screen.Analysis(track.id))
-            })
-            add(SheetAction(Icons.Rounded.Info, words.string(R.string.details_title)) {
-                navigator.open(Screen.Details(track.id))
-            })
-            if (online && !enriching) {
-                add(SheetAction(Icons.Rounded.Refresh, words.string(R.string.details_refresh)) {
-                    resonate.features.refresh(track)
-                })
-            }
-            add(SheetAction(Icons.Rounded.Share, words.string(R.string.sheet_share_link)) {
-                resonate.shareLink(track, scope)
-            })
-            add(SheetAction(
-                Icons.Rounded.SwapHoriz,
-                words.string(R.string.sheet_find_another_version),
-            ) {
-                sheets.versions = track
-            })
-            if (variants.isNotEmpty()) {
-                add(SheetAction(Icons.Rounded.Layers, words.string(R.string.sheet_variants)) {
-                    sheets.variants = track
-                })
-            }
-            if (resonate.features.tags.writable(track)) {
-                add(SheetAction(Icons.Rounded.Edit, words.string(R.string.sheet_edit_tags)) {
-                    sheets.editTags(listOf(track))
-                })
-            }
-            if (resonate.features.songDeletable(track)) {
-                add(SheetAction(
-                    Icons.Rounded.DeleteOutline,
-                    words.string(R.string.sheet_delete_song),
-                    destructive = true,
-                ) {
-                    sheets.delete(listOf(track))
-                })
-                if (resonate.features.syncsWithOtherDevices()) {
-                    add(SheetAction(
-                        Icons.Rounded.DeleteOutline,
-                        words.string(R.string.sheet_delete_everywhere),
-                        destructive = true,
-                    ) {
-                        sheets.delete(listOf(track), everywhere = true)
-                    })
-                }
-            }
-        }
-        if (request.inPlayer) {
-            add(SheetAction(Icons.Rounded.Bedtime, words.string(R.string.player_sleep_timer)) {
-                sheets.sleeping = true
-            })
-            add(SheetAction(Icons.Rounded.Speed, words.string(R.string.speed_title)) {
-                sheets.pacing = true
-            })
-            add(SheetAction(Icons.Rounded.Bookmarks, words.string(R.string.bookmarks_title)) {
-                sheets.marking = true
-            })
-            add(SheetAction(Icons.Rounded.Equalizer, words.string(R.string.sheet_equaliser)) {
-                navigator.open(Screen.Equaliser)
-            })
-            add(SheetAction(Icons.Rounded.Speaker, words.string(R.string.sheet_audio_output)) {
-                navigator.open(Screen.Output)
-            })
-            add(SheetAction(Icons.Rounded.GraphicEq, words.string(R.string.sheet_visualizer)) {
-                navigator.open(Screen.Visualizer)
+    val places = buildList {
+        if (track.served) return@buildList
+        if (track.album.isNotBlank()) {
+            add(SheetAction(Icons.Rounded.Album, words.string(R.string.player_go_to_album)) {
+                navigator.openAlbumOf(track)
             })
         }
-        request.queueId?.let { row ->
-            add(SheetAction(
-                Icons.Rounded.RemoveCircleOutline,
-                words.string(R.string.queue_remove),
-            ) {
-
-                resonate.library.request { it.removeFromQueue(row) }
+        add(SheetAction(Icons.Rounded.Person, words.string(R.string.player_go_to_artist)) {
+            navigator.openArtistOf(track)
+        })
+    }
+    val about = buildList {
+        if (track.served) return@buildList
+        add(SheetAction(Icons.Rounded.Info, words.string(R.string.details_title)) {
+            navigator.open(Screen.Details(track.id))
+        })
+        add(SheetAction(Icons.Rounded.Lyrics, words.string(R.string.player_lyrics)) {
+            navigator.open(Screen.Lyrics(track.id))
+        })
+        add(SheetAction(Icons.Rounded.QueryStats, words.string(R.string.analysis_title)) {
+            navigator.open(Screen.Analysis(track.id))
+        })
+        if (resonate.features.tags.writable(track)) {
+            add(SheetAction(Icons.Rounded.Edit, words.string(R.string.sheet_edit_tags)) {
+                sheets.editTags(listOf(track))
+            })
+        }
+        if (online && !enriching) {
+            add(SheetAction(Icons.Rounded.Refresh, words.string(R.string.details_refresh)) {
+                resonate.features.refresh(track)
             })
         }
     }
+    val versions = buildList {
+        if (track.served) return@buildList
+        add(SheetAction(Icons.Rounded.SwapHoriz, words.string(R.string.sheet_find_another_version)) {
+            sheets.versions = track
+        })
+        if (variants.isNotEmpty()) {
+            add(SheetAction(Icons.Rounded.Layers, words.string(R.string.sheet_variants)) {
+                sheets.variants = track
+            })
+        }
+    }
+    val listening =
+        if (!request.inPlayer) emptyList()
+        else
+            listOf(
+                SheetAction(Icons.Rounded.Bedtime, words.string(R.string.player_sleep_timer)) {
+                    sheets.sleeping = true
+                },
+                SheetAction(Icons.Rounded.Speed, words.string(R.string.speed_title)) {
+                    sheets.pacing = true
+                },
+                SheetAction(Icons.Rounded.Bookmarks, words.string(R.string.bookmarks_title)) {
+                    sheets.marking = true
+                },
+            )
+    val sound =
+        if (!request.inPlayer) emptyList()
+        else
+            listOf(
+                SheetAction(Icons.Rounded.Speaker, words.string(R.string.sheet_audio_output)) {
+                    navigator.open(Screen.Output)
+                },
+                SheetAction(Icons.Rounded.Equalizer, words.string(R.string.sheet_equaliser)) {
+                    navigator.open(Screen.Equaliser)
+                },
+                SheetAction(Icons.Rounded.GraphicEq, words.string(R.string.sheet_visualizer)) {
+                    navigator.open(Screen.Visualizer)
+                },
+            )
+    val removal = buildList {
+        request.queueId?.let { row ->
+            add(SheetAction(Icons.Rounded.RemoveCircleOutline, words.string(R.string.queue_remove)) {
+                resonate.library.request { it.removeFromQueue(row) }
+            })
+        }
+        if (!track.served && resonate.features.songDeletable(track)) {
+            add(SheetAction(
+                Icons.Rounded.DeleteOutline,
+                words.string(R.string.sheet_delete_song),
+                destructive = true,
+            ) {
+                sheets.delete(listOf(track))
+            })
+            if (resonate.features.syncsWithOtherDevices()) {
+                add(SheetAction(
+                    Icons.Rounded.DeleteOutline,
+                    words.string(R.string.sheet_delete_everywhere),
+                    destructive = true,
+                ) {
+                    sheets.delete(listOf(track), everywhere = true)
+                })
+            }
+        }
+    }
+    val groups =
+        listOf(queueing, keeping, places, about, versions, listening, sound, removal).filter { it.isNotEmpty() }
     ModalBottomSheet(onDismissRequest = dismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().semantics {
@@ -430,11 +439,13 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            actions.forEach { action ->
-                SheetRow(action.icon, action.label, destructive = action.destructive) {
-                    dismiss()
-                    action.run()
+            groups.forEach { group ->
+                HorizontalDivider(Modifier.padding(horizontal = Sizes.gutter, vertical = 4.dp))
+                group.forEach { action ->
+                    SheetRow(action.icon, action.label, destructive = action.destructive) {
+                        dismiss()
+                        action.run()
+                    }
                 }
             }
         }

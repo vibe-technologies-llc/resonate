@@ -756,15 +756,6 @@ struct TrackMenu: View {
     var selected: SelectedSongs?
 
     var body: some View {
-        let favourite = library.isFavourite(track)
-        if let selected {
-            Section {
-                Button("common.select", systemImage: "checkmark.circle") {
-                    navigation.feelSelected()
-                    selected.begin(with: track.id)
-                }
-            }
-        }
         Section {
             Button("song.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
                 navigation.feelQueued()
@@ -775,14 +766,36 @@ struct TrackMenu: View {
                 library.addToQueue([track])
             }
         }
+        SongKeeping(track: track)
+        SongPages(track: track)
+        Section {
+            if let selected {
+                Button("common.select", systemImage: "checkmark.circle") {
+                    navigation.feelSelected()
+                    selected.begin(with: track.id)
+                }
+            }
+            SongRemoval(track: track)
+        }
+    }
+}
+
+struct SongKeeping: View {
+    @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
+    let track: Track
+    var insideAPlaylist = false
+
+    var body: some View {
+        let favourite = library.isFavourite(track)
         Section {
             Button(said(favourite ? "song.favourite.remove" : "song.favourite.add"), systemImage: favourite ? "heart.slash" : "heart") {
                 library.setFavourite(track, !favourite)
             }
-            Button("song.add-to-playlist", systemImage: "text.badge.plus") { navigation.addToPlaylist([track]) }
-        }
-        Section {
-            SongPages(track: track)
+            Button(said(insideAPlaylist ? "playlist.add-to-another" : "song.add-to-playlist"), systemImage: "text.badge.plus") {
+                navigation.addToPlaylist([track])
+            }
+            if !track.isServed { ShareSongButton(track: track) }
         }
     }
 }
@@ -800,39 +813,74 @@ struct SongPages: View {
 
     @ViewBuilder
     private var pages: some View {
-        Button("song.details", systemImage: "info.circle") { navigation.open(.inspector(track)) }
-        if library.features.online {
-            Button("song.refresh", systemImage: "arrow.clockwise") { library.features.refresh(track) }
-                .disabled(library.features.enriching)
+        Section {
+            if let albumPage = track.albumPage {
+                Button("song.go-to-album", systemImage: "square.stack") { navigation.open(albumPage) }
+            }
+            if !track.artist.isEmpty {
+                Button("song.go-to-artist", systemImage: "music.mic") { navigation.open(.artist(track.artist)) }
+            }
         }
-        ShareSongButton(track: track)
+        Section {
+            Menu("song.menu.about", systemImage: "info.circle") { about }
+            if library.features.withVariants.contains(track.id) {
+                Menu("song.menu.versions", systemImage: "square.stack.3d.up") {
+                    Button("song.variants", systemImage: "square.stack.3d.up") { navigation.chooseVariant(track) }
+                    findAnother
+                }
+            } else {
+                findAnother
+            }
+        }
+    }
+
+    private var findAnother: some View {
         Button("song.find-another-version", systemImage: "arrow.left.arrow.right") {
             navigation.findVersions(track)
         }
-        if library.features.withVariants.contains(track.id) {
-            Button("song.variants", systemImage: "square.stack.3d.up") { navigation.chooseVariant(track) }
+    }
+
+    @ViewBuilder
+    private var about: some View {
+        Section {
+            Button("song.details", systemImage: "info.circle") { navigation.open(.inspector(track)) }
+            Button("tools.lyrics", systemImage: "quote.bubble") { navigation.open(.lyrics(track)) }
+            Button("song.analyse", systemImage: "waveform.path.ecg") { navigation.open(.analysis(track)) }
         }
-        if library.features.tagsWritable(track) {
-            Button("song.edit-tags", systemImage: "pencil") { navigation.editTags([track]) }
-        }
-        Button("tools.lyrics", systemImage: "quote.bubble") { navigation.open(.lyrics(track)) }
-        Button("song.analyse", systemImage: "waveform.path.ecg") { navigation.open(.analysis(track)) }
-        if let albumPage = track.albumPage {
-            Button("song.go-to-album", systemImage: "square.stack") { navigation.open(albumPage) }
-        }
-        if !track.artist.isEmpty {
-            Button("song.go-to-artist", systemImage: "music.mic") { navigation.open(.artist(track.artist)) }
-        }
-        if library.features.songDeletable(track) {
-            Button("song.delete", systemImage: "trash", role: .destructive) {
-                navigation.deleting = SongsToDelete(tracks: [track])
+        Section {
+            if library.features.tagsWritable(track) {
+                Button("song.edit-tags", systemImage: "pencil") { navigation.editTags([track]) }
             }
+            if library.features.online {
+                Button("song.refresh", systemImage: "arrow.clockwise") { library.features.refresh(track) }
+                    .disabled(library.features.enriching)
+            }
+        }
+    }
+}
+
+struct SongRemoval: View {
+    @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
+    let track: Track
+
+    var body: some View {
+        if !track.isServed, library.features.songDeletable(track) {
             if library.features.syncsWithOtherDevices {
-                Button("song.delete-everywhere", systemImage: "trash.slash", role: .destructive) {
-                    navigation.deleting = SongsToDelete(tracks: [track], everywhere: true)
+                Menu("song.delete", systemImage: "trash") {
+                    Button("song.delete-here", systemImage: "trash", role: .destructive, action: deleteHere)
+                    Button("song.delete-everywhere", systemImage: "trash.slash", role: .destructive) {
+                        navigation.deleting = SongsToDelete(tracks: [track], everywhere: true)
+                    }
                 }
+            } else {
+                Button("song.delete", systemImage: "trash", role: .destructive, action: deleteHere)
             }
         }
+    }
+
+    private func deleteHere() {
+        navigation.deleting = SongsToDelete(tracks: [track])
     }
 }
 

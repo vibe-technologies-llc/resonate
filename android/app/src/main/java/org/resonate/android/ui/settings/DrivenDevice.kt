@@ -6,20 +6,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,13 +38,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -60,6 +67,9 @@ import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SleeveType
+import org.resonate.android.ui.library.MenuEntry
+import org.resonate.android.ui.library.OverflowMenu
 import org.resonate.android.words
 
 const val DRIVEN_READ_EVERY_MS = 500L
@@ -68,6 +78,9 @@ const val WHOLE_VOLUME: UShort = 1000u
 const val DRIVEN_ROWS_AT_FIRST = 12
 const val DRIVEN_ROWS_MORE = 50
 const val DRIVEN_ROWS_BEFORE_THE_ONE_PLAYING = 2
+
+private val SKIP_KEY = 56.dp
+private val PLAY_KEY = 72.dp
 
 data class DrivenRow(val row: UInt, val song: RemoteSong, val playing: Boolean)
 
@@ -95,29 +108,19 @@ object DrivenWords {
         else "$minutes:${twoDigits(rest)}"
     }
 
-    fun place(zone: RemoteZoneState): String {
-        val at = clock(zone.positionMillis)
-        return zone.lengthMillis?.let { "$at / ${clock(it)}" } ?: at
-    }
-
-    fun song(words: Words, zone: RemoteZoneState): String {
-        val nothing = words.string(R.string.driven_nothing_playing)
-        val playing = zone.playingRow ?: return nothing
-        val index = playing.toLong() - zone.firstRow.toLong()
-        val row = zone.rows.getOrNull(index.toInt()) ?: return nothing
-        return if (row.artist.isBlank()) row.title else "${row.title} — ${row.artist}"
-    }
-
-    fun volume(zone: RemoteZoneState): String = "${(zone.volumePermille.toInt() + 5) / 10}%"
-
     fun louder(zone: RemoteZoneState): UShort =
         minOf(WHOLE_VOLUME.toInt(), zone.volumePermille.toInt() + VOLUME_STEP.toInt()).toUShort()
 
     fun quieter(zone: RemoteZoneState): UShort =
         maxOf(0, zone.volumePermille.toInt() - VOLUME_STEP.toInt()).toUShort()
 
-    fun billed(song: RemoteSong): String =
-        if (song.artist.isBlank()) song.title else "${song.title} — ${song.artist}"
+    fun volumeTo(share: Float): RemoteControl =
+        RemoteControl.Volume((WHOLE_VOLUME.toFloat() * share.coerceIn(0f, 1f)).roundToInt().toUShort())
+
+    fun playing(zone: RemoteZoneState): RemoteSong? {
+        val playing = zone.playingRow ?: return null
+        return zone.rows.getOrNull((playing.toLong() - zone.firstRow.toLong()).toInt())
+    }
 
     fun rowsShown(zone: RemoteZoneState, most: Int): List<DrivenRow> {
         val playing = zone.playingRow?.toLong() ?: zone.firstRow.toLong()
@@ -251,77 +254,131 @@ internal fun DrivenDeviceContent(watch: DrivenWatch, presses: DrivenPresses) {
 
 @Composable
 private fun DrivenZone(zone: RemoteZoneState, enabled: Boolean, press: (RemoteControl) -> Unit) {
-    val sounding = zone.playing == RemotePlaying.PLAYING
     val words = words()
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-            Text(
-                "${zone.name} · ${DrivenWords.volume(zone)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                DrivenWords.song(words, zone),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            Text(DrivenWords.place(zone), style = MaterialTheme.typography.bodySmall)
-            LeftToRight {
-                if ((zone.lengthMillis ?: 0uL) > 0uL) {
-                    CommitSlider(
-                        value = DrivenWords.share(zone),
-                        onCommit = { share -> DrivenWords.seekTo(zone, share)?.let(press) },
-                        enabled = enabled,
-                        trackHeight = 4.dp,
-                        stateText = { share ->
-                            val at = (zone.lengthMillis ?: 0uL).toDouble() * share
-                            words.string(
-                                R.string.driven_seek_state,
-                                DrivenWords.clock(at.toULong()),
-                                DrivenWords.clock(zone.lengthMillis ?: 0uL),
-                            )
-                        },
-                        modifier = Modifier.testTag("driven-seek-${zone.zone}"),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { press(RemoteControl.Previous) }, enabled = enabled) {
-                        Icon(
-                            Icons.Rounded.SkipPrevious,
-                            contentDescription = stringResource(R.string.driven_previous),
-                        )
-                    }
-                    IconButton(onClick = { press(RemoteControl.Toggle) }, enabled = enabled) {
-                        Icon(
-                            if (sounding) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription =
-                                stringResource(
-                                    if (sounding) R.string.driven_pause else R.string.driven_play
-                                ),
-                        )
-                    }
-                    IconButton(onClick = { press(RemoteControl.Next) }, enabled = enabled) {
-                        Icon(
-                            Icons.Rounded.SkipNext,
-                            contentDescription = stringResource(R.string.driven_next),
-                        )
-                    }
-                    IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.quieter(zone))) }, enabled = enabled) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.VolumeDown,
-                            contentDescription = stringResource(R.string.driven_quieter),
-                        )
-                    }
-                    IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.louder(zone))) }, enabled = enabled) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = stringResource(R.string.driven_louder),
-                        )
-                    }
-                }
+    val playing = DrivenWords.playing(zone)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(zone.name, style = MaterialTheme.typography.labelLarge, color = quiet)
+        Text(
+            playing?.title ?: stringResource(R.string.driven_nothing_playing),
+            style = SleeveType.headline(playing?.title.orEmpty()),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        playing?.artist?.takeIf { it.isNotBlank() }?.let { artist ->
+            Text(artist, style = MaterialTheme.typography.titleMedium, color = quiet)
+        }
+        LeftToRight {
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DrivenSeek(zone, enabled, words, press)
+                DrivenTransport(zone, enabled, press)
+                DrivenVolume(zone, enabled, press)
             }
-            DrivenRows(zone, enabled, press)
+        }
+        DrivenRows(zone, enabled, press)
+    }
+}
+
+@Composable
+private fun DrivenSeek(zone: RemoteZoneState, enabled: Boolean, words: Words, press: (RemoteControl) -> Unit) {
+    val length = zone.lengthMillis?.takeIf { it > 0uL } ?: return
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column {
+        CommitSlider(
+            value = DrivenWords.share(zone),
+            onCommit = { share -> DrivenWords.seekTo(zone, share)?.let(press) },
+            enabled = enabled,
+            trackHeight = 4.dp,
+            stateText = { share ->
+                words.string(
+                    R.string.driven_seek_state,
+                    DrivenWords.clock((length.toDouble() * share).toULong()),
+                    DrivenWords.clock(length),
+                )
+            },
+            modifier = Modifier.testTag("driven-seek-${zone.zone}"),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(DrivenWords.clock(zone.positionMillis), style = SleeveType.figure(), color = quiet)
+            Text(DrivenWords.clock(length), style = SleeveType.figure(), color = quiet)
+        }
+    }
+}
+
+@Composable
+private fun DrivenTransport(zone: RemoteZoneState, enabled: Boolean, press: (RemoteControl) -> Unit) {
+    val sounding = zone.playing == RemotePlaying.PLAYING
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = { press(RemoteControl.Previous) },
+            enabled = enabled,
+            modifier = Modifier.size(SKIP_KEY),
+        ) {
+            Icon(
+                Icons.Rounded.SkipPrevious,
+                contentDescription = stringResource(R.string.driven_previous),
+                modifier = Modifier.size(32.dp),
+            )
+        }
+        FilledIconButton(
+            onClick = { press(RemoteControl.Toggle) },
+            enabled = enabled,
+            shape = CircleShape,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                ),
+            modifier = Modifier.size(PLAY_KEY),
+        ) {
+            Icon(
+                if (sounding) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription =
+                    stringResource(if (sounding) R.string.driven_pause else R.string.driven_play),
+                modifier = Modifier.size(36.dp),
+            )
+        }
+        IconButton(
+            onClick = { press(RemoteControl.Next) },
+            enabled = enabled,
+            modifier = Modifier.size(SKIP_KEY),
+        ) {
+            Icon(
+                Icons.Rounded.SkipNext,
+                contentDescription = stringResource(R.string.driven_next),
+                modifier = Modifier.size(32.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DrivenVolume(zone: RemoteZoneState, enabled: Boolean, press: (RemoteControl) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.quieter(zone))) }, enabled = enabled) {
+            Icon(
+                Icons.AutoMirrored.Rounded.VolumeDown,
+                contentDescription = stringResource(R.string.driven_quieter),
+            )
+        }
+        CommitSlider(
+            value = zone.volumePermille.toFloat() / WHOLE_VOLUME.toFloat(),
+            onCommit = { share -> press(DrivenWords.volumeTo(share)) },
+            enabled = enabled,
+            trackHeight = 4.dp,
+            stateText = { share -> "${(share * 100).roundToInt()}%" },
+            modifier = Modifier.weight(1f).testTag("driven-volume-${zone.zone}"),
+        )
+        IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.louder(zone))) }, enabled = enabled) {
+            Icon(
+                Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = stringResource(R.string.driven_louder),
+            )
         }
     }
 }
@@ -330,6 +387,13 @@ private fun DrivenZone(zone: RemoteZoneState, enabled: Boolean, press: (RemoteCo
 private fun DrivenRows(zone: RemoteZoneState, enabled: Boolean, press: (RemoteControl) -> Unit) {
     var most by remember(zone.zone) { mutableIntStateOf(DRIVEN_ROWS_AT_FIRST) }
     val shown = DrivenWords.rowsShown(zone, most)
+    if (shown.isNotEmpty()) {
+        Text(
+            stringResource(R.string.queue_title),
+            style = SleeveType.section(),
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
+        )
+    }
     shown.forEach { row -> DrivenQueueRow(zone, row, enabled, press) }
     if (zone.rows.size > shown.size + DrivenWords.rowsBefore(zone)) {
         TextButton(onClick = { most += DRIVEN_ROWS_MORE }) {
@@ -341,48 +405,76 @@ private fun DrivenRows(zone: RemoteZoneState, enabled: Boolean, press: (RemoteCo
 @Composable
 private fun DrivenQueueRow(zone: RemoteZoneState, row: DrivenRow, enabled: Boolean, press: (RemoteControl) -> Unit) {
     val playingWord = stringResource(R.string.driven_playing)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            DrivenWords.billed(row.song),
-            style = MaterialTheme.typography.bodyMedium,
-            color =
-                if (row.playing) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            modifier =
-                Modifier.weight(1f)
-                    .clickable(
-                        enabled = enabled,
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.driven_play_this),
-                    ) {
-                        press(RemoteControl.Jump(row.row))
-                    }
-                    .padding(vertical = 8.dp)
-                    .semantics { if (row.playing) stateDescription = playingWord }
-                    .testTag("driven-row-${zone.zone}-${row.row}"),
-        )
-        DrivenWords.moveUp(row.row)?.let { up ->
-            IconButton(onClick = { press(up) }, enabled = enabled) {
-                Icon(
-                    Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.driven_move_up, row.song.title),
+        Column(
+            Modifier.weight(1f)
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.driven_play_this),
+                ) {
+                    press(RemoteControl.Jump(row.row))
+                }
+                .padding(vertical = 8.dp)
+                .semantics { if (row.playing) stateDescription = playingWord }
+                .testTag("driven-row-${zone.zone}-${row.row}")
+        ) {
+            Text(
+                row.song.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (row.playing) FontWeight.SemiBold else null,
+                color =
+                    if (row.playing) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (row.song.artist.isNotBlank()) {
+                Text(
+                    row.song.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = quiet,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        DrivenWords.moveDown(row.row, zone.queueLength)?.let { down ->
-            IconButton(onClick = { press(down) }, enabled = enabled) {
-                Icon(
-                    Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.driven_move_down, row.song.title),
-                )
-            }
-        }
-        IconButton(onClick = { press(RemoteControl.Remove(row.row)) }, enabled = enabled) {
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.driven_remove, row.song.title),
+        row.song.lengthMillis?.let { length ->
+            Text(
+                DrivenWords.clock(length),
+                style = SleeveType.figure(),
+                color = quiet,
+                modifier = Modifier.padding(start = 8.dp),
             )
         }
+        if (enabled) OverflowMenu(groups = drivenRowMenu(zone, row, press), tag = "driven-more-${zone.zone}-${row.row}")
     }
+}
+
+@Composable
+private fun drivenRowMenu(
+    zone: RemoteZoneState,
+    row: DrivenRow,
+    press: (RemoteControl) -> Unit,
+): List<List<MenuEntry>> {
+    val title = row.song.title
+    val up = stringResource(R.string.driven_move_up, title)
+    val down = stringResource(R.string.driven_move_down, title)
+    val remove = stringResource(R.string.driven_remove, title)
+    return listOf(
+        listOfNotNull(
+            DrivenWords.moveUp(row.row)?.let { move ->
+                MenuEntry.Action(up, Icons.Rounded.KeyboardArrowUp) { press(move) }
+            },
+            DrivenWords.moveDown(row.row, zone.queueLength)?.let { move ->
+                MenuEntry.Action(down, Icons.Rounded.KeyboardArrowDown) { press(move) }
+            },
+        ),
+        listOf(
+            MenuEntry.Action(remove, Icons.Rounded.RemoveCircleOutline, destructive = true) {
+                press(RemoteControl.Remove(row.row))
+            }
+        ),
+    )
 }

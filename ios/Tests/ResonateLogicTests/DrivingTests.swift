@@ -37,6 +37,43 @@ import Testing
         #expect(DrivenRows.seek(to: -1, lengthMillis: 60_000) == .seek(millis: 0))
     }
 
+    @Test func aVolumeStepsByATenthAndStaysWithinTheWhole() {
+        #expect(DrivenRows.louder(500) == .volume(permille: 600))
+        #expect(DrivenRows.louder(950) == .volume(permille: 1000))
+        #expect(DrivenRows.quieter(500) == .volume(permille: 400))
+        #expect(DrivenRows.quieter(40) == .volume(permille: 0))
+    }
+
+    @Test func theMirroredQueuePartsAroundTheSongPlaying() {
+        let within = DrivenQueue(mirrored: 10, firstRow: 40, playingRow: 43)
+        let silent = DrivenQueue(mirrored: 10, firstRow: 40, playingRow: nil)
+        let before = DrivenQueue(mirrored: 10, firstRow: 40, playingRow: 12)
+        let beyond = DrivenQueue(mirrored: 10, firstRow: 40, playingRow: 90)
+
+        #expect(within.heard == 0..<3)
+        #expect(within.playing == 3)
+        #expect(within.ahead == 4..<10)
+
+        #expect(silent.playing == nil)
+        #expect(silent.ahead == 0..<10)
+        #expect(before.playing == nil)
+        #expect(before.ahead == 0..<10)
+        #expect(beyond.playing == nil)
+        #expect(beyond.heard == 0..<10)
+        #expect(beyond.ahead.isEmpty)
+    }
+
+    @Test func aMirroredSongIsPicturedByTheSameSongHeldHere() {
+        let held = track(7, title: "Peephole", artist: "System Of A Down")
+        let mirrored = RemoteSong(title: "peephole", artist: "System of a Down", lengthMillis: 244_000)
+        let stranger = RemoteSong(title: "Peephole", artist: "Another", lengthMillis: nil)
+
+        let songs = HeldSongs([mirrored, stranger], among: [track(3), held])
+
+        #expect(songs.track(for: mirrored)?.id == 7)
+        #expect(songs.track(for: stranger) == nil)
+    }
+
     @Test func sessionIsAskedOnceWhereSoundBeganWithNoAskOfItsOwn() {
         var session = SessionAsked()
 

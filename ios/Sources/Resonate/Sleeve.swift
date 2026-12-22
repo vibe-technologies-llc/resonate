@@ -31,7 +31,7 @@ extension Text {
 
 extension View {
     func spec() -> some View {
-        font(.caption.weight(.medium).monospaced())
+        font(.caption.weight(.medium).monospacedDigit())
     }
 
     func figure() -> some View {

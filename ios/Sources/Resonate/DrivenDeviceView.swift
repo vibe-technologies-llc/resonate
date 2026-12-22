@@ -27,92 +27,111 @@ private struct Following: Hashable {
     let shown: Bool
 }
 
+private struct Pictured: Equatable {
+    let epoch: Int
+    let rows: [RemoteSong]
+}
+
 struct DrivenDeviceView: View {
     @Environment(Library.self) private var library
     @Environment(\.scenePhase) private var phase
     let device: SyncedDevice
     @State private var shown: RemoteDevice?
+    @State private var chosen: UInt32?
+    @State private var held = HeldSongs()
     @State private var places = DrivenPlaces()
 
     private static let readEvery: Duration = .milliseconds(500)
-    private static let volumeStep: UInt16 = 100
-    private static let wholeVolume: UInt16 = 1000
 
     var body: some View {
-        List {
+        let controllable = shown?.controllable ?? false
+        ThemedList {
             switch shown?.standing {
             case nil, .waiting:
-                Text(said("driven.asking", device.name))
-                    .foregroundStyle(Color.quiet)
+                note(said("driven.asking", device.name))
             case .refused:
-                Text(said("driven.refused", device.name))
-                    .foregroundStyle(Color.quiet)
+                note(said("driven.refused", device.name))
             case .mirrored, .expired:
-                let controllable = shown?.controllable ?? false
-                if !controllable {
-                    Text(said("driven.expired", device.name))
-                        .foregroundStyle(Color.quiet)
+                if !controllable { note(said("driven.expired", device.name)) }
+                if let zones = shown?.zones, zones.count > 1 {
+                    DrivenZones(zones: zones, shown: zone?.zone) { chosen = $0 }
                 }
-                ForEach(shown?.zones ?? [], id: \.zone) { zone in
-                    Section(zone.name) {
-                        zoneRows(zone)
-                    }
-                    .disabled(!controllable)
-                    if !zone.rows.isEmpty {
-                        Section(said("driven.queue", Int(zone.queueLength))) {
-                            queueRows(zone)
-                        }
-                        .disabled(!controllable)
-                    }
+                if let zone {
+                    playing(zone).disabled(!controllable)
+                    queue(zone).disabled(!controllable)
                 }
             }
         }
         .navigationTitle(device.name)
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: Following(device: device.id, shown: phase != .background)) {
             guard phase != .background else { return }
             await follow()
         }
+        .task(id: Pictured(epoch: library.catalogEpoch, rows: zone?.rows ?? [])) {
+            let rows = zone?.rows ?? []
+            let tracks = library.allTracks
+            let found = try? await Work.aside { HeldSongs(rows, among: tracks) }
+            if let found, !Task.isCancelled { held = found }
+        }
+    }
+
+    private var zone: RemoteZoneState? {
+        shown?.zones.first { $0.zone == chosen } ?? shown?.zones.first
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.subheadline).foregroundStyle(Color.quiet)
+    }
+
+    private func playing(_ zone: RemoteZoneState) -> some View {
+        let parts = DrivenQueue(mirrored: zone.rows.count, firstRow: zone.firstRow, playingRow: zone.playingRow)
+        let song = parts.playing.map { zone.rows[$0] }
+        return VStack(spacing: 20) {
+            DrivenTitles(song: song, track: song.flatMap(held.track))
+            if let length = zone.lengthMillis, length > 0 {
+                DrivenSeek(zone: zone.zone, places: places, lengthMillis: length) { press(zone, $0) }
+            }
+            DrivenTransport(sounding: zone.playing == .playing) { press(zone, $0) }
+            DrivenVolume(permille: zone.volumePermille) { press(zone, $0) }
+        }
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
-    private func zoneRows(_ zone: RemoteZoneState) -> some View {
-        let sounding = zone.playing == .playing
-        VStack(alignment: .leading, spacing: 4) {
-            Text(Self.song(zone))
-                .font(.headline)
-                .lineLimit(2)
-            DrivenPlaceLine(zone: zone, places: places)
-        }
-        .accessibilityElement(children: .combine)
-        if let length = zone.lengthMillis, length > 0 {
-            DrivenSeek(zone: zone.zone, places: places, lengthMillis: length) { control in
-                press(zone, control)
+    private func queue(_ zone: RemoteZoneState) -> some View {
+        let parts = DrivenQueue(mirrored: zone.rows.count, firstRow: zone.firstRow, playingRow: zone.playingRow)
+        if zone.queueLength > 0 {
+            HStack(alignment: .firstTextBaseline) {
+                SectionTitle(title: said("player.queue.up-next"))
+                Text(said("driven.queue", Int(zone.queueLength))).figure()
+            }
+            .sectionTitleRow()
+            if parts.ahead.isEmpty {
+                Text("player.queue.nothing-more").secondaryInk()
+            } else {
+                rows(zone, parts.ahead)
+            }
+            if !parts.heard.isEmpty {
+                SectionTitle(title: said("player.queue.history")).sectionTitleRow()
+                rows(zone, parts.heard)
             }
         }
-        HStack(spacing: 24) {
-            control(said("driven.previous"), "backward.fill", zone, .previous)
-            control(said(sounding ? "common.pause" : "common.play"), sounding ? "pause.fill" : "play.fill", zone, .toggle)
-            control(said("driven.next"), "forward.fill", zone, .next)
-            control(said("driven.quieter"), "speaker.minus.fill", zone, .volume(permille: zone.volumePermille > Self.volumeStep ? zone.volumePermille - Self.volumeStep : 0))
-            control(said("driven.louder"), "speaker.plus.fill", zone, .volume(permille: min(Self.wholeVolume, zone.volumePermille + Self.volumeStep)))
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .buttonStyle(.borderless)
-        .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder
-    private func queueRows(_ zone: RemoteZoneState) -> some View {
-        ForEach(Array(zone.rows.enumerated()), id: \.offset) { offset, song in
+    private func rows(_ zone: RemoteZoneState, _ range: Range<Int>) -> some View {
+        ForEach(range, id: \.self) { offset in
+            let song = zone.rows[offset]
             let row = DrivenRows.row(offset, firstRow: zone.firstRow)
             let up = DrivenRows.moveUp(row)
             let down = DrivenRows.moveDown(row, queueLength: zone.queueLength)
             Button {
                 press(zone, .jump(row: row))
             } label: {
-                DrivenQueueRow(song: song, playing: zone.playingRow == row)
+                DrivenQueueRow(song: song, track: held.track(for: song))
             }
             .buttonStyle(.plain)
+            .songRowInsets()
             .swipeActions(edge: .trailing) {
                 Button("driven.queue.remove", systemImage: "minus.circle", role: .destructive) {
                     press(zone, .remove(row: row))
@@ -120,26 +139,22 @@ struct DrivenDeviceView: View {
                 .tint(.red)
             }
             .contextMenu {
-                if let up {
-                    Button("driven.queue.move-up", systemImage: "arrow.up") { press(zone, up) }
+                Section {
+                    if let up {
+                        Button("driven.queue.move-up", systemImage: "arrow.up") { press(zone, up) }
+                    }
+                    if let down {
+                        Button("driven.queue.move-down", systemImage: "arrow.down") { press(zone, down) }
+                    }
                 }
-                if let down {
-                    Button("driven.queue.move-down", systemImage: "arrow.down") { press(zone, down) }
-                }
-                Button("driven.queue.remove", systemImage: "minus.circle", role: .destructive) {
-                    press(zone, .remove(row: row))
+                Section {
+                    Button("driven.queue.remove", systemImage: "minus.circle", role: .destructive) {
+                        press(zone, .remove(row: row))
+                    }
                 }
             }
             .accessibilityAction(named: "driven.queue.remove") { press(zone, .remove(row: row)) }
         }
-    }
-
-    private func control(_ title: String, _ symbol: String, _ zone: RemoteZoneState, _ remote: RemoteControl) -> some View {
-        Button(title, systemImage: symbol) {
-            press(zone, remote)
-        }
-        .labelStyle(.iconOnly)
-        .font(.title2)
     }
 
     private func follow() async {
@@ -156,6 +171,9 @@ struct DrivenDeviceView: View {
                 if let read = try? await Work.aside({ DrivenRead(try native.syncWatch(device: id)) }) {
                     places.take(read.places)
                     if read.still != shown { shown = read.still }
+                    if chosen == nil {
+                        chosen = read.still.zones.first { $0.playing == .playing }?.zone ?? read.still.zones.first?.zone
+                    }
                 }
             }
             try? await Task.sleep(for: Self.readEvery)
@@ -164,6 +182,8 @@ struct DrivenDeviceView: View {
 
     private func press(_ zone: RemoteZoneState, _ remote: RemoteControl) {
         guard shown?.controllable == true else { return }
+        expect(remote, of: zone.zone)
+
         let id = device.id
         let number = zone.zone
         let drawn = zone.queueRevision
@@ -178,21 +198,16 @@ struct DrivenDeviceView: View {
         }
     }
 
-    static func song(_ zone: RemoteZoneState) -> String {
-        guard let playing = zone.playingRow, playing >= zone.firstRow else { return said("driven.nothing-playing") }
-        let index = Int(playing - zone.firstRow)
-        guard index < zone.rows.count else { return said("driven.nothing-playing") }
-        return billed(zone.rows[index])
-    }
-
-    static func billed(_ row: RemoteSong) -> String {
-        row.artist.isEmpty ? row.title : "\(row.title) — \(row.artist)"
-    }
-
-    static func place(_ zone: RemoteZoneState, at position: UInt64) -> String {
-        let at = clock(position)
-        guard let length = zone.lengthMillis else { return at }
-        return "\(at) / \(clock(length))"
+    private func expect(_ remote: RemoteControl, of zone: UInt32) {
+        switch remote {
+        case .seek(let millis):
+            places.expect(zone, at: millis)
+        case .volume(let permille):
+            guard let at = shown?.zones.firstIndex(where: { $0.zone == zone }) else { return }
+            shown?.zones[at].volumePermille = permille
+        default:
+            break
+        }
     }
 
     static func clock(_ millis: UInt64) -> String {
@@ -215,37 +230,148 @@ struct DrivenDeviceView: View {
     }
 }
 
-private struct DrivenQueueRow: View {
-    let song: RemoteSong
-    let playing: Bool
+private struct DrivenZones: View {
+    let zones: [RemoteZoneState]
+    let shown: UInt32?
+    let choose: (UInt32) -> Void
 
     var body: some View {
-        HStack {
-            Text(DrivenDeviceView.billed(song))
-                .fontWeight(playing ? .semibold : .regular)
-                .foregroundStyle(playing ? Color.worn : Color.primary)
-                .lineLimit(2)
-            Spacer(minLength: 8)
-            if let length = song.lengthMillis {
-                Text(DrivenDeviceView.clock(length))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(Color.quiet)
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(zones, id: \.zone) { zone in
+                    Button {
+                        choose(zone.zone)
+                    } label: {
+                        ShelfChip(
+                            title: zone.name,
+                            symbol: zone.playing == .playing ? "speaker.wave.2.fill" : "hifispeaker",
+                            lit: zone.zone == shown
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(zone.zone == shown ? .isSelected : [])
+                }
             }
         }
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(playing ? .isSelected : [])
+        .scrollIndicators(.hidden)
+        .tint(Color.worn)
     }
 }
 
-private struct DrivenPlaceLine: View {
-    let zone: RemoteZoneState
-    let places: DrivenPlaces
+private struct DrivenTitles: View {
+    @ScaledMetric(relativeTo: .title2) private var cover: CGFloat = 96
+    let song: RemoteSong?
+    let track: Track?
 
     var body: some View {
-        Text("\(DrivenDeviceView.place(zone, at: places.of(zone.zone))) · \((Int(zone.volumePermille) + 5) / 10)%")
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(Color.quiet)
+        HStack(spacing: 16) {
+            ArtworkView(track: track, corner: Measure.coverCorner)
+                .id(track?.pictureKey)
+                .frame(width: cover, height: cover)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(song?.title ?? said("driven.nothing-playing"))
+                    .font(.title2.weight(.heavy))
+                    .tracking(-0.4)
+                    .titleLines(2)
+                if let artist = song?.artist, !artist.isEmpty {
+                    Text(artist).font(.body).secondaryInk().titleLines()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DrivenTransport: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var edge: CGFloat = 76
+    let sounding: Bool
+    let press: (RemoteControl) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            skip(said("driven.previous"), "backward.fill", .previous)
+            Button { press(.toggle) } label: {
+                Image(systemName: sounding ? "pause.fill" : "play.fill")
+                    .font(.largeTitle.weight(.semibold))
+                    .frame(width: edge, height: edge)
+            }
+            .modifier(CentreOfTheTransport(shown: true))
+            .accessibilityLabel(said(sounding ? "common.pause" : "common.play"))
+            skip(said("driven.next"), "forward.fill", .next)
+        }
+        .buttonStyle(.plain)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func skip(_ title: String, _ symbol: String, _ control: RemoteControl) -> some View {
+        Button { press(control) } label: {
+            Label(title, systemImage: symbol).labelStyle(.iconOnly).touchTarget()
+        }
+        .font(.title)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct DrivenVolume: View {
+    let permille: UInt16
+    let press: (RemoteControl) -> Void
+    @State private var editing: Double?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            step(said("driven.quieter"), "speaker.fill", DrivenRows.quieter(permille))
+            CommittingSlider(
+                title: said("player.volume"),
+                value: Double(permille),
+                range: 0...Double(DrivenRows.wholeVolume),
+                step: 1,
+                editing: $editing,
+                spoken: { "\(Int(($0 / 10).rounded()))%" },
+                commit: { press(DrivenRows.volume($0)) }
+            )
+            .sliderThumbVisibility(.hidden)
+            .tint(.primary)
+            .accessibilityAdjustableAction { direction in
+                press(direction == .increment ? DrivenRows.louder(permille) : DrivenRows.quieter(permille))
+            }
+            step(said("driven.louder"), "speaker.wave.3.fill", DrivenRows.louder(permille))
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func step(_ title: String, _ symbol: String, _ control: RemoteControl) -> some View {
+        Button { press(control) } label: {
+            Label(title, systemImage: symbol).labelStyle(.iconOnly).secondaryInk().touchTarget()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct DrivenQueueRow: View {
+    @ScaledMetric(relativeTo: .body) private var cover: CGFloat = Measure.songCover
+    let song: RemoteSong
+    let track: Track?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(track: track, corner: Measure.smallCorner)
+                .id(track?.pictureKey)
+                .frame(width: cover, height: cover)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(song.title).font(.body).foregroundStyle(Color.primary).titleLines()
+                if !song.artist.isEmpty {
+                    Text(song.artist).font(.subheadline).secondaryInk().titleLines()
+                }
+            }
+            Spacer(minLength: 0)
+            if let length = song.lengthMillis {
+                Text(DrivenDeviceView.clock(length)).figure()
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -257,15 +383,30 @@ private struct DrivenSeek: View {
     @State private var editing: Double?
 
     var body: some View {
-        CommittingSlider(
-            title: said("driven.position"),
-            value: min(Double(places.of(zone)), Double(lengthMillis)) / 1000,
-            range: 0...(Double(lengthMillis) / 1000),
-            step: 1,
-            editing: $editing,
-            spoken: { DrivenDeviceView.clock(UInt64($0 * 1000)) },
-            commit: { commit(DrivenRows.seek(to: $0, lengthMillis: lengthMillis)) }
-        )
+        let length = Double(lengthMillis) / 1000
+        let at = min(editing ?? Double(places.of(zone)) / 1000, length)
+        VStack(spacing: 0) {
+            CommittingSlider(
+                title: said("driven.position"),
+                value: at,
+                range: 0...length,
+                step: 1,
+                editing: $editing,
+                spoken: { DrivenDeviceView.clock(UInt64($0 * 1000)) },
+                commit: { commit(DrivenRows.seek(to: $0, lengthMillis: lengthMillis)) }
+            )
+            .sliderThumbVisibility(.hidden)
+            .tint(.primary)
+            HStack {
+                Text(DrivenDeviceView.clock(UInt64(at * 1000)))
+                Spacer()
+                Text("-" + DrivenDeviceView.clock(UInt64((length - at) * 1000)))
+            }
+            .font(.caption.monospacedDigit())
+            .secondaryInk()
+            .accessibilityHidden(true)
+        }
+        .environment(\.layoutDirection, .leftToRight)
     }
 }
 

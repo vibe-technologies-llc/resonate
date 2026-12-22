@@ -488,7 +488,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   bound are `android.md`'s *Device sync*); the folder is `LandingDestination.of` (`ResonateLogic`, the chosen
   writable folder, else the first writable one), and one that is not readable holds the songs back
   with a notice rather than sending them to another folder (`LandingDestinationTests`).
-- **An online device on the sync page opens `DrivenDeviceView`** (`Destination.syncDevice(id)`, through `DrivenDevicePage`), which drives its zones: transport, volume, seek, and jump, move and remove by row. Its read every 500 ms (`sync_watch`), only while the scene is out of the background (`Following`: a locked phone left on the page neither reads nor keeps the other device mirroring to it, and coming back watches again), answers the position played on to the moment asked, so it never equals the last: `DrivenRead` sets the positions apart into `DrivenPlaces` (an observable read only by `DrivenPlaceLine` and `DrivenSeek`) and the rest is assigned only where it moved, so a playing device redraws its place line and slider, not every zone and queue row. The party page keeps its round trip and its clock's gap from the host's apart the same way (`TogetherState.partyRoundTripMs` and `partyApart`, read by `PartyRoundTrip` alone; `party` holds neither). **This iPhone is driven by another** as far as *Options*' `SyncControlPage` lets it (`sync-control`, `SyncControls`), and a sound begun from elsewhere activates the session (`SessionAsked`, `NowPlaying.update`) (`sync.md`'s *One device drives another's zones*).
+- **An online device on the sync page opens `DrivenDeviceView`** (`Destination.syncDevice(id)`, through `DrivenDevicePage`), which drives its zones: transport, volume, seek, and jump, move and remove by row. It is drawn as the player is, unboxed: the song's cover and titles (`DrivenTitles`), a thumbless seek bar over its times, `DrivenTransport` with the player's round play button, a volume bar between *Quieter* and *Louder*, then *Up next* and *History* (`DrivenQueue`), one zone at a time with a chip each where there are several (`DrivenZones`). A mirrored row carries no picture, so its cover is that of the song of the same title and artist held here (`HeldSongs`, matched off the main thread). Its read every 500 ms (`sync_watch`), only while the scene is out of the background (`Following`: a locked phone left on the page neither reads nor keeps the other device mirroring to it, and coming back watches again), answers the position played on to the moment asked, so it never equals the last: `DrivenRead` sets the positions apart into `DrivenPlaces` (an observable read only by `DrivenSeek`) and the rest is assigned only where it moved, so a playing device redraws its slider and times, not every zone and queue row. The party page keeps its round trip and its clock's gap from the host's apart the same way (`TogetherState.partyRoundTripMs` and `partyApart`, read by `PartyRoundTrip` alone; `party` holds neither). **This iPhone is driven by another** as far as *Options*' `SyncControlPage` lets it (`sync-control`, `SyncControls`), and a sound begun from elsewhere activates the session (`SessionAsked`, `NowPlaying.update`) (`sync.md`'s *One device drives another's zones*).
 - **A sync setting is kept before sync restarts.** `saveSync` writes the keychain and defaults and
   assigns `syncConfig` on the main actor at once, then restarts on `Work.inSync`, so a second switch
   flipped straight after builds on the first. **The code is in the keychain before sync can offer
@@ -819,7 +819,7 @@ every route change (a pair of headphones at the same rate included), not from th
   phone, an accessibility text size, a phone on its side and an iPad keep the framed cover (24 pt corner,
   `CoverShadow`, shrunk while paused), smaller at accessibility sizes so the title and scrubber are on the first
   screen. The title is heavy, *Play* is one solid circle in the primary ink with the glyph cut in the system
-  background (`CentreOfTheTransport`), and the source, rate, depth and mode are one monospaced line under the
+  background (`CentreOfTheTransport`), and the source, rate, depth and mode are one line under the
   scrubber with no box, each fact isolated where the line mixes directions (`SpecLine.inOrder`). **The cover's band closes it
   wherever the system's own dismissal does not begin**: the zoom's interactive dismissal was not
   begun by a swipe down on the cover's left and right sides, so `LargeArtwork` is a hit shape the
@@ -1019,20 +1019,20 @@ every route change (a pair of headphones at the same rate included), not from th
   none: between songs there is no stream until the next row binds, and the line lost its *Output*
   part, drew unshrunk and shrank back once the rate returned. The backdrop keeps its own 1.2 s palette crossfade. Under Reduce
   Motion the song swaps at once.
-- **The queue** (Now Playing's Up next, `UpNextList`) opens on the playing row at the top, with no heading of its own, and
-  with History above it, reached by scrolling up and drawn faded, then *Playing next* (the rows the
+- **The queue** (Now Playing's Up next, `UpNextList`) opens on what plays next, never on the song playing, which the
+  titles above the list already show, so it is not said twice; History is above, reached by scrolling up and drawn faded, then *Playing next* (the rows the
   engine's `Queued::next` holds, `Snapshot.next_first`/`next_count`) and *Continue playing* (*Up
   next* where nothing was asked to play next), as the desktop's four parts (`QueueParts`), each headed by a row of its own
   (`QueueHeading`), never a `Section` header, which a plain list pins under a square blur that
-  banded the player's list as it scrolled; it scrolls back to the playing row whenever the song
+  banded the player's list as it scrolled; it scrolls back to the first heading past History (`aheadRowId`) whenever the song
   changes. **The player's list is a window around the playing row** (`QueueParts`' `heardAtMost` 50
   and `aheadAtMost` 200 at first), each end a row that counts the rest and shows 200 more when
   tapped (`QueueSections.widenedBy`): a whole library queued from Songs is thousands of rows, and a
   `List` holding them all set every one up and scrolled past the whole history to the playing row on
   the main thread, so the pane came in a beat after the cover landed (and, built earlier, swallowed
   taps); widened on asking, a song change re-sections what was asked for, never a whole library; rows are told
-  whether they play (`QueueRow.current`) rather than each reading `currentQueueId`, and the list
-  scrolls to the playing row only while it is on screen. In the player the list takes the full width
+  they do not play (`TrackRow`'s `current`) rather than each reading `currentQueueId`, and the list
+  scrolls to that heading only while it is on screen. In the player the list takes the full width
   (the player's gutter undone), since its rows carry their own insets; empty, it says so.
   Rows reorder with `onMove` (SwiftUI's convention, which `move_in_queue` takes as is) and swipe to
   remove by queue id. **Playing next and Continue playing are one drag domain** (`joinedRows`: one
@@ -1043,7 +1043,9 @@ every route change (a pair of headphones at the same rate included), not from th
   directly at either side of the heading lands after the last asked row and so is asked. A row
   outside the asked ones also offers *Move to Playing next* in its context menu (`NextPlacement`,
   not offered for the row already first after them); the player's More menu holds a *Queue* section while the queue holds a row (read from `Library.queueShape`, so an edit that keeps the queue's shape rebuilds no menu):
-  *Save queue as playlist* and *Clear queue* (confirmed; it keeps the playing row). Play next and Add to queue are a
+  *Save queue as playlist* and *Clear queue* (confirmed; it keeps the playing row), a submenu as *Sound and output* (output, zones, equaliser, visualizer) is.
+  **A song's context menu is grouped by what an entry does** (`TrackMenu`, the queue's and a playlist's rows sharing its parts): the queue, then keeping it (`SongKeeping`: favourite, playlist, share),
+  then `SongPages`: its album and artist, *About this song* (details, lyrics, analysis, tags, *Clear and fetch again*) and its versions as submenus, and last what selects or removes it (`SongRemoval`, a submenu where it may go from every device). Play next and Add to queue are a
   song row's leading swipe and context-menu actions, and for a whole collection its toolbar's
   `CollectionMenu` (`CollectionQueueActions`: Play next, Add to queue, Add to playlist; inside the
   playlist's own options menu on a playlist).
@@ -1053,7 +1055,7 @@ every route change (a pair of headphones at the same rate included), not from th
   dissolving at its foot (`SleeveFade`, `Dissolving`) into the still ground drawn from it
   (`BackdropView(moving: false)`), then the title (`headline(for:)`, heavy and tight, a size down past 24
   letters and another past 48, `HeadlineScale`), who it is by (a link to the artist on an album), the year,
-  count and length in one quiet line, and the shared format in the monospaced `spec()` style. *Favourites* searches in a field of its own under the header (`PageSearchField`), absent with none, since the
+  count and length in one quiet line, and the shared format in the `spec()` style. *Favourites* searches in a field of its own under the header (`PageSearchField`), absent with none, since the
   system's would lie across the cover. A song with no
   cover gives its page a neutral ground and the collection's initial, set large (`ArtworkStandIn`). The words
   start only where the cover has gone. Where the width is regular or the height compact the cover stands beside
@@ -1565,8 +1567,8 @@ and says *Kept: an order this version does not offer* under it until one is chos
 - **The look is a sleeve and its liner notes.** The cover is the page and dissolves into a ground drawn from
   it; type carries the hierarchy (heavy tight headlines, bold section headings, quiet second lines) and
   containers are few. Colour comes from artwork and from the accent on
-  what acts or means something; chrome is neutral. Format, rate, depth and output are said in one monospaced
-  style, `spec()`, and lengths and counts in `figure()`. A surface is the page's ground or glass,
+  what acts or means something; chrome is neutral. Format, rate, depth and output are said in one
+  style, `spec()` (the system face with tabular figures, never monospaced), and lengths and counts in `figure()`. A surface is the page's ground or glass,
   never a gradient or a colour pair of its own (the shortcut cards, `ShelfTile`, a mix's art with no
   cover, the Statistics figures); a symbol that only decorates stands bare, never on a tinted tile,
   and none is a sparkle or a wand. A favourite's heart and a served star are the accent
@@ -2387,7 +2389,7 @@ runs on `Track.lyricsKey` (the boundary's `StreamedKey`), which `LyricHeard`, `L
 steps, *Welcome* (the five bars of `ResonateMark` with rings rippling out of them, and what the player
 promises), *Look*, *Library*, *Accounts*, *How it works* and the summary, with the progress as a row of
 capsules (one element for VoiceOver, *Step 3 of 6, Bring your music*), *Skip setup* at the top of every
-step but the last and *Back* and *Next* at the bottom (*Get started* on the first, *Start listening*
+step but the last and *Back* and *Next* at the bottom (*Get started* on the first, centred since nothing stands beside it, *Start listening*
 on the last), in a `GlassEffectContainer`, stacked under accessibility sizes. Each step is a scroll
 view of unboxed groups, so large text scrolls rather than clips, and its title is a header VoiceOver is
 moved to as the step arrives. A step slides in from the side it lies on (mirrored in Hebrew, the edges

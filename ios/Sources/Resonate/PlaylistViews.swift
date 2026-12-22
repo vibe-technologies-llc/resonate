@@ -397,7 +397,6 @@ struct PlaylistRow: View, Equatable {
     var body: some View {
         let track = entry.track
         let position = entry.position
-        let favourite = library.isFavourite(track)
         TrackRow(track: track, ownsMenus: false) {
             library.play(library.features.playlistRows, at: position)
         }
@@ -418,15 +417,8 @@ struct PlaylistRow: View, Equatable {
                     library.addToQueue([track])
                 }
             }
-            Section {
-                Button("playlist.add-to-another", systemImage: "text.badge.plus") { navigation.addToPlaylist([track]) }
-                Button(said(favourite ? "song.favourite.remove" : "song.favourite.add"), systemImage: favourite ? "heart.slash" : "heart") {
-                    library.setFavourite(track, !favourite)
-                }
-            }
-            Section {
-                SongPages(track: track)
-            }
+            SongKeeping(track: track, insideAPlaylist: true)
+            SongPages(track: track)
             if mayEdit {
                 Section {
                     if position > 0 {
@@ -435,8 +427,13 @@ struct PlaylistRow: View, Equatable {
                     if position + 1 < count {
                         Button("playlist.move-down", systemImage: "arrow.down") { move(position, position + 1) }
                     }
+                }
+            }
+            Section {
+                if mayEdit {
                     Button("playlist.remove-song", systemImage: "minus.circle", role: .destructive) { remove(position) }
                 }
+                SongRemoval(track: track)
             }
         }
     }

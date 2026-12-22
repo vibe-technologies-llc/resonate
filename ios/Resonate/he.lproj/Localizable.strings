@@ -943,6 +943,7 @@
 "player.shuffle" = "ערבוב";
 "player.shuffle.input.songs" = "ערבוב שירים";
 "player.sleep-timer" = "טיימר שינה";
+"player.sound-and-output" = "צליל ופלט";
 "player.sleep.cancel" = "ביטול הטיימר";
 "player.sleep.end-of-queue" = "סוף התור";
 "player.sleep.end-of-queue.pauses" = "הנגינה תושהה בסוף התור";
@@ -1524,6 +1525,7 @@
 "song.analyse" = "ניתוח";
 "song.delete" = "מחיקת השיר";
 "song.delete-everywhere" = "מחיקה מכל המכשירים";
+"song.delete-here" = "מחיקה מהמכשיר הזה";
 "song.details" = "פרטי השיר";
 "song.refresh" = "ניקוי והבאה מחדש";
 "song.download" = "הורדה";
@@ -1535,6 +1537,8 @@
 "song.favourite.remove" = "הסרה מהמועדפים";
 "song.go-to-album" = "מעבר לאלבום";
 "song.go-to-artist" = "מעבר לאמן";
+"song.menu.about" = "על השיר";
+"song.menu.versions" = "גרסאות אחרות";
 "song.gone.detail" = "ייתכן שהוא הוסר מהספרייה שלך.";
 "song.gone.title" = "השיר הזה כבר לא כאן";
 "song.not-in-library" = "לא בספרייה שלך";

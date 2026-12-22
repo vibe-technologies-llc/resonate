@@ -159,13 +159,14 @@ private struct SettingsStatusRow: View {
         case .notices:
             NoticesStatus(matched: matched)
         default:
-            ToolRow(
-                title: place.title,
-                detail: searching ? match.detail(status: status) : status,
-                symbol: place.symbol,
-                detailLines: 2
-            )
-            .overlay(alignment: .trailing) {
+            HStack(spacing: 12) {
+                ToolRow(
+                    title: place.title,
+                    detail: searching ? match.detail(status: status) : status,
+                    symbol: place.symbol,
+                    detailLines: 2
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if place == .accent, !searching {
                     Circle().fill(Color.worn).frame(width: 22, height: 22).accessibilityHidden(true)
                 }

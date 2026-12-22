@@ -32,12 +32,14 @@ class DrivenWordsTest {
         )
 
     @Test
-    fun aZoneSaysItsSongPlaceAndVolumeAndStepsTheVolumeWithinItsBounds() {
-        assertEquals("Time", DrivenWords.song(English, zone(640u, 3u)))
-        assertEquals("Slow Water — Example Band", DrivenWords.song(English, zone(640u, 2u)))
-        assertEquals("Nothing playing", DrivenWords.song(English, zone(640u, null)))
-        assertEquals("1:02 / 1:02:05", DrivenWords.place(zone(640u, 2u)))
-        assertEquals("64%", DrivenWords.volume(zone(640u, 2u)))
+    fun aZoneNamesItsSongPlayingAndKeepsTheVolumeWithinItsBounds() {
+        assertEquals("Time", DrivenWords.playing(zone(640u, 3u))?.title)
+        assertEquals("Example Band", DrivenWords.playing(zone(640u, 2u))?.artist)
+        assertNull(DrivenWords.playing(zone(640u, null)))
+        assertNull(DrivenWords.playing(zone(640u, 1u)))
+        assertEquals("1:02:05", DrivenWords.clock(3_725_000uL))
+        assertEquals(RemoteControl.Volume(640u), DrivenWords.volumeTo(0.64f))
+        assertEquals(RemoteControl.Volume(1000u), DrivenWords.volumeTo(2f))
         assertEquals(1000.toUShort(), DrivenWords.louder(zone(950u, 2u)))
         assertEquals(0.toUShort(), DrivenWords.quieter(zone(40u, 2u)))
         assertNull(DrivenWords.refusal(English, RemoteAnswer.DONE))

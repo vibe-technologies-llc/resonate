@@ -163,7 +163,7 @@ struct PlayButton: View {
     }
 }
 
-private struct CentreOfTheTransport: ViewModifier {
+struct CentreOfTheTransport: ViewModifier {
     let shown: Bool
 
     func body(content: Content) -> some View {
@@ -1101,7 +1101,7 @@ struct QualityLine: View {
 private struct QualityWords: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.caption2.weight(.medium).monospaced())
+            .font(.caption2.weight(.medium).monospacedDigit())
             .nowPlayingInk()
             .titleLines()
             .multilineTextAlignment(.center)
@@ -1960,13 +1960,6 @@ struct PlayerMoreMenu: View {
                     Button("player.analyse", systemImage: "waveform.path.ecg") { playing { navigation.open(.analysis($0)) } }
                 }
             }
-            if library.queueShape != .empty {
-                Section("player.queue") {
-                    Button("player.queue.save", systemImage: "text.badge.plus") { asks.savingQueue = true }
-                    Button("player.queue.clear", systemImage: "trash", role: .destructive) { asks.clearingQueue = true }
-                        .disabled(library.queueShape == .one)
-                }
-            }
             Section {
                 Button("player.sleep-timer", systemImage: library.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill") {
                     navigation.sleepTimer = true
@@ -1974,15 +1967,30 @@ struct PlayerMoreMenu: View {
                 SpeedMenu()
                 Button("player.marks", systemImage: library.looped == nil ? "bookmark" : "repeat") { navigation.marks = true }
                     .disabled(!library.loaded)
-                Button("player.zones", systemImage: "hifispeaker.2") { navigation.zones = true }
-                Button("player.equaliser", systemImage: "slider.vertical.3") {
-                    navigation.tab = .settings
-                    navigation.open(.sound)
+            }
+            Section {
+                Menu("player.sound-and-output", systemImage: "hifispeaker") {
+                    Section {
+                        Button("player.output", systemImage: "hifispeaker") {
+                            navigation.tab = .settings
+                            navigation.open(.output)
+                        }
+                        Button("player.zones", systemImage: "hifispeaker.2") { navigation.zones = true }
+                    }
+                    Section {
+                        Button("player.equaliser", systemImage: "slider.vertical.3") {
+                            navigation.tab = .settings
+                            navigation.open(.sound)
+                        }
+                        Button("player.visualizer", systemImage: "waveform") { navigation.open(.visualizer) }
+                    }
                 }
-                Button("player.visualizer", systemImage: "waveform") { navigation.open(.visualizer) }
-                Button("player.output", systemImage: "hifispeaker") {
-                    navigation.tab = .settings
-                    navigation.open(.output)
+                if library.queueShape != .empty {
+                    Menu("player.queue", systemImage: "list.bullet") {
+                        Button("player.queue.save", systemImage: "text.badge.plus") { asks.savingQueue = true }
+                        Button("player.queue.clear", systemImage: "trash", role: .destructive) { asks.clearingQueue = true }
+                            .disabled(library.queueShape == .one)
+                    }
                 }
             }
         } label: {
@@ -2021,7 +2029,7 @@ struct RoutePicker: UIViewRepresentable {
 }
 
 struct UpNextList: View {
-    private static let playingRow = "playing"
+    private static let aheadRow = "ahead"
 
     @Environment(Library.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -2030,7 +2038,7 @@ struct UpNextList: View {
     var body: some View {
         ScrollViewReader { scroller in
             List {
-                QueueSections(playingRowId: Self.playingRow)
+                QueueSections(aheadRowId: Self.aheadRow)
                     .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
@@ -2038,16 +2046,16 @@ struct UpNextList: View {
             .environment(\.liftedField, true)
             .onAppear {
                 onScreen = true
-                scroller.scrollTo(Self.playingRow, anchor: .top)
+                scroller.scrollTo(Self.aheadRow, anchor: .top)
             }
             .onDisappear { onScreen = false }
             .onChange(of: library.currentQueueId) {
                 guard onScreen else { return }
-                withAnimation(reduceMotion ? nil : .smooth) { scroller.scrollTo(Self.playingRow, anchor: .top) }
+                withAnimation(reduceMotion ? nil : .smooth) { scroller.scrollTo(Self.aheadRow, anchor: .top) }
             }
             .onChange(of: library.queueShape == .empty) {
                 guard onScreen else { return }
-                scroller.scrollTo(Self.playingRow, anchor: .top)
+                scroller.scrollTo(Self.aheadRow, anchor: .top)
             }
         }
     }
@@ -2060,7 +2068,7 @@ struct QueueSections: View {
     private static let widenedBy = 200
 
     @Environment(Library.self) private var library
-    let playingRowId: String
+    let aheadRowId: String
     @State private var edited = 0
     @State private var heard = Self.heardAtFirst
     @State private var ahead = Self.aheadAtFirst
@@ -2091,9 +2099,6 @@ struct QueueSections: View {
                         rowsOf(rows, parts.history, placing: placing).opacity(Self.heardFaded)
                     }
                 }
-                Section {
-                    QueueRow(row: rows[playing], current: true, edited: $edited).id(playingRowId)
-                }
                 if parts.next.isEmpty {
                     Section {
                         HStack {
@@ -2116,6 +2121,7 @@ struct QueueSections: View {
                         }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                        .id(aheadRowId)
                         if parts.rest.isEmpty, parts.beyond == 0 {
                             Text("player.queue.nothing-more").secondaryInk()
                         } else {
@@ -2127,7 +2133,7 @@ struct QueueSections: View {
                     }
                 } else {
                     Section {
-                        QueueHeading(title: said("player.queue.playing-next"))
+                        QueueHeading(title: said("player.queue.playing-next")).id(aheadRowId)
                         joinedRows(rows, parts, placing: placing)
                         if parts.rest.isEmpty, parts.beyond == 0 {
                             Text("player.queue.nothing-more").secondaryInk()
@@ -2140,7 +2146,7 @@ struct QueueSections: View {
             } else {
                 let shown = min(rows.count, ahead)
                 Section {
-                    QueueHeading(title: said("player.queue.up-next"))
+                    QueueHeading(title: said("player.queue.up-next")).id(aheadRowId)
                     rowsOf(rows, 0..<shown, placing: nil)
                     if rows.count > shown {
                         further(rows.count - shown)
@@ -2221,7 +2227,6 @@ struct QueueSections: View {
         if case .row(let row, let index) = entry {
             QueueRow(
                 row: row,
-                current: false,
                 edited: $edited,
                 movesToNext: placing?.takes(index).map { QueueMove(from: index, to: $0) }
             )
@@ -2265,16 +2270,13 @@ struct QueueMove: Equatable {
 
 struct QueueRow: View {
     @Environment(Library.self) private var library
-    @Environment(Navigation.self) private var navigation
     let row: Track
-    let current: Bool
     @Binding var edited: Int
     var movesToNext: QueueMove?
 
     var body: some View {
-        let favourite = library.isFavourite(row)
         HStack(spacing: 8) {
-            TrackRow(track: row, current: current, ownsMenus: false) {
+            TrackRow(track: row, current: false, ownsMenus: false) {
                 library.jump(to: row)
             }
             if row.isServed {
@@ -2300,21 +2302,15 @@ struct QueueRow: View {
                 }
             }
             if !row.isServed {
-                Section {
-                    Button(said(favourite ? "favourite.remove" : "favourite.add"), systemImage: favourite ? "heart.slash" : "heart") {
-                        library.setFavourite(row, !favourite)
-                    }
-                    Button("player.add-to-playlist", systemImage: "text.badge.plus") { navigation.addToPlaylist([row]) }
-                }
-                Section {
-                    SongPages(track: row)
-                }
+                SongKeeping(track: row)
+                SongPages(track: row)
             }
             Section {
                 Button("player.queue.remove", systemImage: "minus.circle", role: .destructive) {
                     edited += 1
                     library.removeFromQueue(row)
                 }
+                SongRemoval(track: row)
             }
         }
     }
