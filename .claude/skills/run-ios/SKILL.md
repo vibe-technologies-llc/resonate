@@ -78,6 +78,16 @@ staged opens the ordinary library and says why in the log: `idevicesyslog | grep
 library scans none of the phone's folders and starts no sync, so the phone's own songs stay out of
 the scene, but the app's look and stored playback preferences are the phone's.
 
+Arguments beside the scene reach what a tap would (`ios.md`'s *Lab scenes*): `-page NAME` (`home`,
+`songs`, `albums`, `artists`, `playlists`, `search`, `settings`, `album`, `artist`, `playlist`, `mix`,
+`favourites`, `player`, `lyrics`, `queue`, `statistics`, `equaliser`, `welcome` and the rest of
+`LabPage.names`), `-scheme light|dark`, `-text ax3`, `-accent teal`, `-search TEXT`, `-scroll 600`, and the
+system's own `-AppleLanguages "(he)"`. None of them writes a setting:
+
+```bash
+uvx pymobiledevice3 developer dvt launch "<bundle> -lab huge-library -page album -scheme light"
+```
+
 Capture it with `idevicescreenshot` (libimobiledevice; installed here, 1.4.0):
 
 ```bash

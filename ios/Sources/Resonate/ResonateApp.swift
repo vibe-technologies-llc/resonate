@@ -300,7 +300,8 @@ struct RootView: View {
         .onChange(of: library.features.serving) { _, serving in
             if !serving { navigation.leaveServer() }
         }
-        .background { NavigationKeeper() }
+        .background { if !LabStage.staging { NavigationKeeper() } }
+        .background { LabOpener() }
         .task { await PlayerWarmup.warm() }
         .onAppear { welcoming.arrive() }
         .task { await library.features.wrappedReminding.remind { navigation.presenting || welcoming.shown } }

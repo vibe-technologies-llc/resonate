@@ -122,8 +122,18 @@ from `Generated/lib` with AudioToolbox, CoreAudio, Security and SystemConfigurat
   (`LabLaunch.freshFolder`), so two launches of a scene start alike. **An argument, not an
   environment variable**: `xtool launch` passes arguments and no environment, and only after `--`,
   since its own parser refuses `-lab` as an unknown option.
+- **Arguments beside the scene open a page and dress it** (`LabLook`, `LabPage`, held by
+  `LabLookTests`): `-page NAME` (`LabPage.names`: a tab, a Library shelf, `album`, `artist` and
+  `song-details` of the song playing, the first `playlist` or `mix`, `player`, `lyrics`, `queue`,
+  `welcome` and most settings pages), `-scheme light|dark`, `-text small|large|xxxl|ax1|ax2|ax3|ax5`, `-accent NAME`,
+  `-search TEXT` and `-scroll POINTS`, which moves the tallest scroll view in front. `LabOpener`,
+  behind `RootView`, acts on them once the catalog is read, through the window's own traits, so no
+  setting of the phone's is written; a staged launch neither restores nor keeps the navigation and
+  never changes the app's icon (`LabStage.staging`). A language is the system's own
+  `-AppleLanguages "(he)"`. A name nobody knows is passed over, and nothing here is read without a
+  scene.
 - **A release never takes it.** The read is compiled only under `DEBUG` (a release's `LabStage.launched` is
-  `ordinary` whatever it is passed), and `build-native.py --lab` and `install.py --lab` refuse a
+  `ordinary` and its `LabStage.look` `plain` whatever it is passed), and `build-native.py --lab` and `install.py --lab` refuse a
   release (`LabInRelease`, `ios/test_building.py`), so the scenes never ship; the boundary is the same
   either way.
 - **What it cannot stage opens the ordinary library and logs why** under `org.resonate.ios`'s `lab`

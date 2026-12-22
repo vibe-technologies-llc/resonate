@@ -224,6 +224,7 @@ struct NowPlayingView: View {
         .task {
             tuck.rest = rest
             await open()
+            if let asked = LabStage.playerMode { choose(asked) }
         }
         .safeAreaBar(edge: .top, spacing: 0) {
             PlayerBar(loaded: track != nil, songPages: track.map { !$0.isServed } ?? false, asks: asks)

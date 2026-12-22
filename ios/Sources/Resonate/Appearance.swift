@@ -53,7 +53,7 @@ final class AppearanceState {
     private static let levelsKeptAfter = Duration.milliseconds(400)
 
     private init() {
-        let kept = settings.string(forKey: Self.accentKey)
+        let kept = LabStage.look.accent ?? settings.string(forKey: Self.accentKey)
         let chosen = ResonateAccent.every.first { $0.name == kept }
         accent = chosen
         tint = Self.tint(of: chosen)
@@ -121,7 +121,7 @@ final class AppearanceState {
 
     private func showIcon(of chosen: ResonateAccent?) async {
         let application = UIApplication.shared
-        guard application.supportsAlternateIcons else { return }
+        guard application.supportsAlternateIcons, !LabStage.staging else { return }
         let wanted = chosen?.alternateIcon
         guard application.alternateIconName != wanted else { return }
         do {

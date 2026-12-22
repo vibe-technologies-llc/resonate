@@ -2,6 +2,7 @@ import Foundation
 import OSLog
 import ResonateLogic
 import ResonateNative
+import SwiftUI
 
 struct OpenedPlayer: Sendable {
     let player: MobilePlayer
@@ -50,3 +51,141 @@ enum LabStage {
         }
     }
 }
+
+extension LabStage {
+    static let look: LabLook = {
+        #if DEBUG
+            guard ProcessInfo.processInfo.arguments.contains(LabLaunch.argument) else { return .plain }
+            return LabLook(arguments: ProcessInfo.processInfo.arguments)
+        #else
+            return .plain
+        #endif
+    }()
+
+    static let staging: Bool = {
+        #if DEBUG
+            return launched.scene != nil
+        #else
+            return false
+        #endif
+    }()
+
+    static var playerMode: PlayerMode? {
+        guard case .player(let pane) = look.page else { return nil }
+        return switch pane {
+        case .cover: nil
+        case .lyrics: .lyrics
+        case .queue: .queue
+        }
+    }
+}
+
+struct LabOpener: View {
+    var body: some View {
+        #if DEBUG
+            if LabStage.staging { LabOpening() }
+        #endif
+    }
+}
+
+#if DEBUG
+    private struct LabOpening: View {
+        private static let settles: Duration = .milliseconds(1200)
+        private static let textSizes: [String: UIContentSizeCategory] = [
+            "small": .small,
+            "large": .large,
+            "xxxl": .extraExtraExtraLarge,
+            "ax1": .accessibilityMedium,
+            "ax2": .accessibilityLarge,
+            "ax3": .accessibilityExtraLarge,
+            "ax5": .accessibilityExtraExtraExtraLarge,
+        ]
+
+        @Environment(Library.self) private var library
+        @Environment(Navigation.self) private var navigation
+        @Environment(Welcoming.self) private var welcoming
+
+        var body: some View {
+            Color.clear
+                .accessibilityHidden(true)
+                .task { await open(LabStage.look) }
+        }
+
+        private func open(_ look: LabLook) async {
+            dress(look)
+            guard let native = try? await library.player(), await library.wholeCatalog() else { return }
+            if let page = look.page { show(page, in: native) }
+            if let searched = look.searched {
+                library.tabSearch.text = searched
+                library.librarySearch.text = searched
+            }
+            guard look.scrolled > 0 else { return }
+            try? await Task.sleep(for: Self.settles)
+            scroll(to: look.scrolled)
+        }
+
+        private func dress(_ look: LabLook) {
+            for window in windows {
+                switch look.scheme {
+                case .light: window.overrideUserInterfaceStyle = .light
+                case .dark: window.overrideUserInterfaceStyle = .dark
+                case nil: break
+                }
+                if let size = look.textSize.flatMap({ Self.textSizes[$0] }) {
+                    window.traitOverrides.preferredContentSizeCategory = size
+                }
+            }
+        }
+
+        private func show(_ page: LabPage, in native: MobilePlayer) {
+            let playing = library.playingTrack ?? library.allTracks.first
+            switch page {
+            case .tab(let tab): navigation.tab = tab
+            case .shelf(let shelf):
+                navigation.tab = .library
+                navigation.libraryShelf = shelf
+            case .page(let destination): push(destination)
+            case .playingAlbum: if let album = playing?.albumPage { push(album) }
+            case .playingArtist: if let playing { push(.artist(playing.artist)) }
+            case .playingDetails: if let playing { push(.inspector(playing)) }
+            case .firstPlaylist: if let first = try? native.playlists().first { push(.playlist(first.id)) }
+            case .firstMix:
+                Task {
+                    if let mix = await OfferedMixes.read(in: library)?.home.first { push(.mix(mix.id)) }
+                }
+            case .player: navigation.nowPlaying = true
+            case .welcome: welcoming.open()
+            }
+        }
+
+        private func push(_ destination: Destination) {
+            navigation.tab = destination.belongsToSettings ? .settings : .library
+            navigation.open(destination)
+        }
+
+        private var windows: [UIWindow] {
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        }
+
+        private func scroll(to offset: Double) {
+            var front = windows.first(where: \.isKeyWindow)?.rootViewController
+            while let presented = front?.presentedViewController { front = presented }
+            guard let view = front?.view, let scroller = tallest(in: view) else { return }
+            scroller.setContentOffset(CGPoint(x: 0, y: offset - scroller.adjustedContentInset.top), animated: false)
+        }
+
+        private func tallest(in view: UIView) -> UIScrollView? {
+            var found: [UIScrollView] = []
+            var waiting = [view]
+            while let next = waiting.popLast() {
+                if let scroller = next as? UIScrollView, scroller.window != nil, !scroller.isHidden,
+                    scroller.contentSize.height > scroller.bounds.height
+                {
+                    found.append(scroller)
+                }
+                waiting.append(contentsOf: next.subviews)
+            }
+            return found.max { $0.contentSize.height < $1.contentSize.height }
+        }
+    }
+#endif
