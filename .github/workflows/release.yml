@@ -16,6 +16,7 @@ permissions:
 env:
   RELEASE_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
   RESONATE_RELEASES: ${{ github.repository }}
+  CARGO_PROFILE_RELEASE_LTO: fat
 
 jobs:
   release:

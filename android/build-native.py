@@ -71,6 +71,7 @@ if args.lab:
 if args.profile == "release":
     native["CARGO_PROFILE_RELEASE_STRIP"] = "debuginfo"
     native["CARGO_PROFILE_RELEASE_PANIC"] = "unwind"
+    native["CARGO_PROFILE_RELEASE_LTO"] = "fat"
     command.append("--release")
 run(command, native)
 for triple, abi in selected:

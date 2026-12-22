@@ -131,7 +131,7 @@ cover decoded at most 512 px) is logged and never ends the process. No widget st
 
 Each APK variant owns its native build task. `build-native.py` builds every ABI the variant packages in one `cargo build` with a `--target` per triple (each triple's linker, `CC`, `CXX` and `AR` named in one environment), so one jobserver keeps the cores busy across both graphs where two runs left them idle while one ABI's last crates compiled and linked. The debug variant builds the ABIs `debugAbis` names: the first ABI the app ships among those Android Studio passes for the device it deploys to (`android.injected.build.abi`), else `-Presonate.debugAbis` (a comma-separated list), else both, so a run from Studio or the `run-android` skill compiles one. Debug passes `--lab` to `build-native.py`, building
 `resonate-mobile` with its `lab` feature; release omits it (and `build-native.py --lab` refuses
-`--profile release`), uses Cargo's release profile, including optimization and thin LTO, in a
+`--profile release`), uses Cargo's release profile, including optimization, with fat LTO over the workspace's thin (`mobile.md`), in a
 separate generated directory and packages ARM64 alone without emulator binaries; it never packages
 the debug variant's native libraries. Native symbols remain until binding generation finishes;
 Android packaging strips the APK's libraries afterward. Release signing is supplied separately, with no signing

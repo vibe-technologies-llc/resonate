@@ -63,6 +63,10 @@ paths:
   `.pkg.tar.zst` (Arch), for the player and the sync server, built with
   `RUSTFLAGS=-C target-cpu=x86-64-v3` over the checkout's `native`. A machine older than v3 builds
   from source.
+- **Every asset is linked with fat LTO**: `release.yml` sets `CARGO_PROFILE_RELEASE_LTO=fat` for the
+  whole workflow, and the phones' build scripts set it themselves, so the IPA `ios/release.py`
+  builds has it too. A recipe built by hand takes the profile's thin LTO (`build.md`) unless the
+  variable is set.
 - **The Windows files are, per architecture, `resonate-<version>-x86_64_v3-windows.zip` and
   `resonate-<version>-x86_64_v3-windows-setup.exe`, and `resonate-<version>-aarch64-windows.zip`
   and `resonate-<version>-aarch64-windows-setup.exe`**: `resonate.exe` built for x86-64-v3, or for

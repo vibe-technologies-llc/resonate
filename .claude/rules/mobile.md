@@ -47,7 +47,8 @@ The workspace's release profile aborts on a panic, which is right for the deskto
 across the boundary: UniFFI's `catch_unwind` turns a panic in an exported call (a listener's
 corrupt file, a catalog row nobody foresaw) into an error the app shows, but only if the library
 unwinds. Both `ios/build-native.py` and `android/build-native.py` therefore build `resonate-mobile`
-with `CARGO_PROFILE_RELEASE_PANIC=unwind`, so a release build and a debug build fail alike. The
+with `CARGO_PROFILE_RELEASE_PANIC=unwind`, so a release build and a debug build fail alike, and
+with `CARGO_PROFILE_RELEASE_LTO=fat`, the phones' release library being one that ships. The
 render callbacks abort on a panic, as an unwind may not cross them: `AURenderCallback`'s type is
 `extern "C-unwind"`, so `remote_io_render::render` catches the panic itself and calls
 `process::abort`.

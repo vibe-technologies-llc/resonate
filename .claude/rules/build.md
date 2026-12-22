@@ -491,7 +491,8 @@ changes what is read or written. Which run holds which resolve:
   crate. A debugger session that needs variables builds with `CARGO_PROFILE_DEV_DEBUG=full`.
 - **The release profile is speed first**: `opt-level = 3`, never `"s"` or `"z"`. Measured on the
   binary (89.3 MB, 3 min 56 s cold): fat LTO took 82.4 MB at 9 min 46 s and lld's `--icf=all` 86.0
-  MB, neither worth its cost; `"s"` took 68.2 MB and is refused, since it slows what plays.
+  MB. The profile keeps thin LTO, so a release built by hand stays quick; what ships takes fat:
+  `release.yml` and both phones' build scripts set `CARGO_PROFILE_RELEASE_LTO=fat`. `"s"` took 68.2 MB and is refused, since it slows what plays.
 - **The linker stays `rust-lld`, rustc's default on x86-64 Linux.** Measured over the headless test
   build (`cargo test --no-run --workspace --exclude resonate-ui --no-default-features`, 61 links,
   16 threads, every link timed through a wrapper, one target directory each): cold build `rust-lld`
