@@ -547,7 +547,7 @@ lowers its bottom inset by as much, so a focused field low on a page scrolls abo
 mini-player's room is not counted twice. A text field's value is Compose state (a view model's
 `mutableStateOf`, read on as a `snapshotFlow` where typing drives work, or `rememberSaveable`), never a
 `StateFlow` collected back into it, whose frame of lag drops keyboard edits and moves the cursor. Each banner carries its own 8 dp above it and the column none,
-so with no banner shown the mini player's gap above equals the one below. The root labels take
+and the mini player floats 12 dp clear of the bar under it (`CLEAR_OF_THE_ROOT_BAR`). The root labels take
 one line each (`RootBar`, a 48 dp bar of our own over the gesture inset, icon over name with the accent alone marking the one shown, since the library's bar stands 64 dp; a rail is still the library's) with space between them and an ellipsis where needed, since at twice the text size
 the last letter of *Bibliothèque* stood on a line of its own beside *Rechercher*.
 The empty library's *Welcome* scrolls, so the banners arriving on a first scan never squeeze its

@@ -163,7 +163,7 @@ fun MiniPlayerCapsule(
                 ),
             modifier =
                 Modifier.fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = CLEAR_OF_THE_ROOT_BAR)
                     .testTag("mini-player")
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -288,6 +288,7 @@ private val SHORT_WINDOW_BELOW = 480.dp
 private val DISC_SIZE = 36.dp
 private val ARTWORK_INSET = 10.dp
 private val SHORT_ARTWORK_INSET = 6.dp
+private val CLEAR_OF_THE_ROOT_BAR = 12.dp
 private val CAPSULE_RISE = 8.dp
 private const val LIT_EDGE_ALPHA = 0.26f
 private const val FAR_EDGE_ALPHA = 0.08f
