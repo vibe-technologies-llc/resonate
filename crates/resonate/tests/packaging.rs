@@ -338,7 +338,10 @@ fn the_release_workflow_attaches_the_macos_disk_image_and_publishes_without_it_w
         "release.yml does not build the disk image on a Mac"
     );
     assert!(
-        workflow.contains("name: resonate-macos\n") && workflow.contains("assets/*.dmg"),
+        workflow
+            .lines()
+            .any(|line| line.trim() == "name: resonate-macos")
+            && workflow.contains("assets/*.dmg"),
         "release.yml's disk image would not be collected with the other assets"
     );
     assert!(
