@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.ui.NavDisplay
 import org.resonate.android.ArrivalPage
@@ -274,7 +275,7 @@ fun AppShell(
         var footerHeight by remember { mutableIntStateOf(0) }
         val footerPadding = with(LocalDensity.current) { footerHeight.toDp() }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().then(bottom)) {
+            Box(Modifier.weight(1f).fillMaxWidth().zIndex(OVER_THE_ROOT_BAR).then(bottom)) {
                 CompositionLocalProvider(
                     LocalPageBottomPadding provides footerPadding,
                     LocalFooterGround provides footerGround,
@@ -448,6 +449,7 @@ private fun InvitationArrivals() {
     }
 }
 
+private const val OVER_THE_ROOT_BAR = 1f
 private val ROOT_BAR_HEIGHT = 48.dp
 private const val SHORT_WINDOW_BELOW_DP = 480
 private const val GROUND_WHOLE_FROM = 0.7f

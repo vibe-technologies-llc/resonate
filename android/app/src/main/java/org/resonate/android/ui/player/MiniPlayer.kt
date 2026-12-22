@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -43,6 +44,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -148,6 +151,17 @@ fun MiniPlayerCapsule(
             color = scheme.onSurface.copy(alpha = LIFT_OVER_THE_GROUND).compositeOver(ground),
             contentColor = scheme.onSurface,
             shape = CircleShape,
+            shadowElevation = CAPSULE_RISE,
+            border =
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = LIT_EDGE_ALPHA),
+                            scheme.onSurface.copy(alpha = FAR_EDGE_ALPHA),
+                        )
+                    ),
+                ),
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -274,6 +288,9 @@ private fun playedFraction(positionMs: Long, durationMs: Long): Float =
 private val SHORT_WINDOW_BELOW = 480.dp
 private val ARTWORK_INSET = 8.dp
 private val ARTWORK_CORNER = 12.dp
+private val CAPSULE_RISE = 8.dp
+private const val LIT_EDGE_ALPHA = 0.26f
+private const val FAR_EDGE_ALPHA = 0.08f
 private val RING_SIZE = 36.dp
 private val RING_STROKE = 2.dp
 private const val RING_TRACK_ALPHA = 0.18f
