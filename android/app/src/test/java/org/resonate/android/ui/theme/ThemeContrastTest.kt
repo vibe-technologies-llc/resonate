@@ -202,4 +202,36 @@ class ThemeContrastTest {
         assertEquals(2, titleLinesAt(1.5f))
         assertEquals(3, titleLinesAt(2f))
     }
+
+    @Test
+    fun quiet_and_loud_words_reach_4_5_to_1_on_the_ground_a_cover_gives_its_page() {
+        val worn =
+            listOf(
+                Check("onSurface on the page ground", { it.onSurface }, { it.surface }),
+                Check("onSurfaceVariant on the page ground", { it.onSurfaceVariant }, { it.surface }),
+            )
+        val failed =
+            listOf(0.0, 1.0).flatMap { contrast ->
+                coverSeeds.flatMap { seed ->
+                    listOf(false to false, true to false, true to true).flatMap { (dark, pitchBlack) ->
+                        val scheme =
+                            PageGround.worn(
+                                schemeOf(seed, dark, pitchBlack = pitchBlack, contrastLevel = contrast),
+                                dark,
+                                pitchBlack,
+                            )
+                        worn.mapNotNull { check ->
+                            val found = ratio(check.ink(scheme), check.ground(scheme))
+                            if (found < 4.5) "$seed dark=$dark contrast=$contrast: ${check.name} ${"%.2f".format(found)}"
+                            else null
+                        }
+                    }
+                }
+            }
+        assertTrue(failed.joinToString("\n"), failed.isEmpty())
+    }
+
+    private val coverSeeds =
+        (0 until 360 step 30).map { Color.hsv(it.toFloat(), 0.9f, 0.9f) } +
+            listOf(Color.Black, Color.White, Color.Gray, Color(0xFF201008))
 }

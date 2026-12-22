@@ -476,7 +476,6 @@
     <string name="player_repeat_one">Repeat one</string>
     <string name="player_volume">Volume</string>
     <string name="player_zones">Zones</string>
-    <string name="player_sleep">Sleep</string>
     <string name="player_lyrics">Lyrics</string>
     <string name="player_queue">Queue</string>
     <string name="player_zones_shown">Zones, %1$s shown</string>
@@ -933,10 +932,10 @@
     <string name="library_party">Party</string>
     <string name="library_listen_together">Listen together</string>
     <string name="library_your_playlists">Your playlists</string>
+    <string name="library_search">Search the library</string>
+    <string name="library_arrange">Arrange: %1$s</string>
     <string name="library_paste_a_link">Paste a link</string>
-    <string name="library_no_playlists">No playlists yet</string>
     <string name="library_playlist_invitation">Gather songs under a name of your own.</string>
-    <string name="library_overline_playlist">Playlist</string>
     <string name="library_favourites_empty">Tap the heart on any song to keep it here.</string>
     <string name="library_made_for_you">Made for you</string>
     <string name="library_mix_empty">Nothing fits this mix yet. Listen a little and come back.</string>
@@ -946,9 +945,7 @@
     <string name="library_edit_album_tags">Edit album tags</string>
     <string name="library_go_to_artist">Go to artist</string>
     <string name="library_album_options">Album options</string>
-    <string name="library_overline_album">Album</string>
     <string name="library_artist_options">Artist options</string>
-    <string name="library_overline_artist">Artist</string>
     <plurals name="library_not_held_releases">
         <item quantity="one">Not in your library · %1$d release</item>
         <item quantity="other">Not in your library · %1$d releases</item>
@@ -1011,7 +1008,11 @@
     <string name="library_playlist_nothing_to_undo">There is no playlist edit to undo</string>
     <string name="home_your_listening">Your listening</string>
     <string name="home_jump_back_in">Jump back in</string>
-    <string name="home_jump_back_in_spoken">%1$s, %2$s</string>
+    <string name="home_lead_playing">Playing now</string>
+    <string name="home_lead_waiting">Where you left off</string>
+    <string name="home_lead_last">Heard last</string>
+    <string name="home_lead_resume">Resume</string>
+    <string name="home_lead_open">Open the player</string>
     <string name="home_recently_added">Recently added</string>
     <string name="home_artists">Artists you play</string>
     <plurals name="home_artist_plays">
@@ -1019,7 +1020,6 @@
         <item quantity="other">%1$d plays</item>
     </plurals>
     <string name="home_play_named">Play %1$s</string>
-    <string name="home_devices">Your devices</string>
     <string name="home_remote">Remote control</string>
     <string name="home_remote_detail">Pair devices and control their playback</string>
     <string name="home_together">Listen together</string>
@@ -1375,11 +1375,9 @@
     <string name="server_unstar">Remove %1$s from favourites</string>
     <string name="server_star">Add %1$s to favourites</string>
     <string name="server_artist_options">Artist options</string>
-    <string name="server_artist">Artist</string>
     <string name="server_artist_empty">Nothing is listed for this artist.</string>
     <string name="server_albums">Albums</string>
     <string name="server_album_options">Album options</string>
-    <string name="server_album">Album</string>
     <string name="server_album_empty">Nothing is listed for this album.</string>
     <string name="server_title">Server</string>
     <string name="server_nothing_matches">Nothing matches</string>
@@ -1586,6 +1584,7 @@
     <string name="settings_equaliser_off">Off</string>
     <string name="settings_version_unknown">Unknown</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_sounding_through">Playing through</string>
     <string name="settings_search_nothing">No settings found</string>
     <string name="settings_search_nothing_detail">Try sound, folders or the name of a service.</string>
     <string name="settings_online_on">Artwork, lyrics and music search are on</string>
@@ -2135,7 +2134,6 @@
     <string name="stats_title">Listening statistics</string>
     <string name="stats_wrapped_detail">A look back at what you played</string>
     <string name="stats_try_again">Try again</string>
-    <string name="stats_listening_header">Your listening</string>
     <string name="stats_top_songs">Top songs</string>
     <string name="stats_show_fewer">Show fewer</string>
     <string name="stats_show_all">Show all</string>

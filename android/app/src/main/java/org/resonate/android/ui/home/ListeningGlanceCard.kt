@@ -1,7 +1,6 @@
 package org.resonate.android.ui.home
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -74,16 +72,13 @@ fun ListeningGlanceCard(
     val drawsChart = glance.standing != ListeningGlance.Standing.RESTING_THIS_WEEK
     Box(
         Modifier.fillMaxWidth()
-            .padding(horizontal = Sizes.gutter, vertical = 4.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
             .semantics { contentDescription = spoken }
             .testTag("home-glance")
     ) {
         Box(
             Modifier.fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = Sizes.gutter, vertical = 8.dp)
                 .alpha(if (heard == null) UNREAD_ALPHA else 1f)
                 .clearAndSetSemantics {}
         ) {

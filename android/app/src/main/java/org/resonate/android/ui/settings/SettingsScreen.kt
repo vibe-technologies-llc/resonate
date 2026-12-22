@@ -2,13 +2,16 @@ package org.resonate.android.ui.settings
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Cloud
@@ -16,13 +19,13 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Dataset
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mic
@@ -30,7 +33,6 @@ import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -53,34 +55,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.resonate.android.Appearance
 import org.resonate.android.OutputRoute
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.NewerRelease
 import org.resonate.android.nativecore.PlaybackPreferences
+import org.resonate.android.nativecore.SignalPath
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.EmptyState
+import org.resonate.android.ui.components.OpensChevron
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SleeveType
+import org.resonate.android.ui.components.SpecText
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.TitleSize
 import org.resonate.android.ui.equaliser.keptForOthers
 import org.resonate.android.ui.equaliser.shownName
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
+import org.resonate.android.ui.player.SignalWords
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.words
 
@@ -91,6 +103,7 @@ class SettingsViewModel(private val resonate: Resonate) : ViewModel() {
     val serving = resonate.features.served.serving
     val preferences = resonate.library.preferences
     val route = resonate.library.route
+    val snapshot = resonate.library.snapshot
     val bound = resonate.library.boundRoutes
     val checksForUpdates = resonate.features.releases.checks
     val asksForUpdates = resonate.features.releases.asksSomewhere
@@ -209,7 +222,10 @@ data class SettingsState(
     val newerRelease: NewerRelease?,
     val notifications: Boolean,
     val version: String,
-)
+    val sounding: SignalPath? = null,
+) {
+    fun soundingThrough(words: Words): String? = sounding?.let { SignalWords.route(words, it.route) } ?: route?.name
+}
 
 interface SettingsPresses {
     fun openSetting(screen: Screen)
@@ -265,6 +281,8 @@ fun SettingsScreen() {
     val checksForUpdates by model.checksForUpdates.collectAsStateWithLifecycle()
     val asksForUpdates by model.asksForUpdates.collectAsStateWithLifecycle()
     val newerRelease by model.newerRelease.collectAsStateWithLifecycle()
+    val sounding by remember(model) { model.snapshot.map { it?.signalPath }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(null)
     var notifications by remember { mutableStateOf(notificationsAllowed(context)) }
     val version = remember { versionOf(context) }
     LifecycleResumeEffect(Unit) {
@@ -286,6 +304,7 @@ fun SettingsScreen() {
             newerRelease = newerRelease,
             notifications = notifications,
             version = version,
+            sounding = sounding,
         ),
         presses,
     )
@@ -306,9 +325,17 @@ fun SettingsPage(state: SettingsState, presses: SettingsPresses) {
                 }
             }
         }
+    val through = state.soundingThrough(words).takeIf { query.isBlank() }
     Page(stringResource(R.string.settings_title), size = TitleSize.LARGE) { padding ->
         SettingsList(padding, Modifier.testTag("settings-list")) {
             item(key = "search") { SettingsSearch(query, { query = it }) }
+            if (through != null) {
+                item(key = "sounding-through") {
+                    SoundingThrough(through, state.sounding?.let { SignalWords.format(words, it.route.format) }) {
+                        presses.openSetting(Screen.Output)
+                    }
+                }
+            }
             if (matches.isEmpty()) {
                 item(key = "nothing") {
                     EmptyState(
@@ -320,7 +347,7 @@ fun SettingsPage(state: SettingsState, presses: SettingsPresses) {
                 }
             }
             SettingsGroup.entries.forEach { group ->
-                val shown = matches.filter { it.setting.group == group }
+                val shown = matches.filter { it.setting.group == group && (through == null || it.setting != Setting.OUTPUT) }
                 if (shown.isEmpty()) return@forEach
                 item(key = "group-${group.name}") { SectionHeader(stringResource(group.title)) }
                 items(shown, key = { it.setting.name }) { match ->
@@ -523,4 +550,27 @@ private fun SettingsSearch(query: String, onQuery: (String) -> Unit) {
                 .padding(horizontal = Sizes.gutter, vertical = 8.dp)
                 .testTag("settings-search"),
     )
+}
+
+@Composable
+private fun SoundingThrough(name: String, format: String?, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val opens = stringResource(Setting.OUTPUT.title)
+    Column(
+        Modifier.fillMaxWidth()
+            .clickable(onClickLabel = opens, role = Role.Button, onClick = onOpen)
+            .padding(horizontal = Sizes.gutter, vertical = 12.dp)
+            .testTag("setting-output")
+    ) {
+        Text(
+            stringResource(R.string.settings_sounding_through),
+            style = MaterialTheme.typography.labelLarge,
+            color = scheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SuppliedText(name, style = SleeveType.headline(name), modifier = Modifier.weight(1f, fill = false))
+            OpensChevron()
+        }
+        if (format != null) SpecText(format)
+    }
 }

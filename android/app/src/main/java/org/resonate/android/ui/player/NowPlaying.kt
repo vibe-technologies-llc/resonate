@@ -2,13 +2,14 @@ package org.resonate.android.ui.player
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -22,21 +23,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -45,7 +47,6 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
@@ -57,8 +58,8 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -66,11 +67,12 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -89,20 +91,24 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -123,9 +129,13 @@ import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.LocalSheets
+import org.resonate.android.ui.components.OverTheCover
 import org.resonate.android.ui.components.Picture
+import org.resonate.android.ui.components.PlayerCover
 import org.resonate.android.ui.components.Sheets
+import org.resonate.android.ui.components.SleeveType
 import org.resonate.android.ui.components.SuppliedText
+import org.resonate.android.ui.components.dissolvingAtItsFoot
 import org.resonate.android.ui.components.favourite
 import org.resonate.android.ui.components.openAlbumOf
 import org.resonate.android.ui.components.openArtistOf
@@ -392,7 +402,17 @@ fun NowPlayingScreen(
                     drawRect(backdrop.brush(wash.value, foot.value, strength, size.height))
                 }
             ) {
+                val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+                val topInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+                val largeText = rememberLargeText()
+                var room by remember { mutableStateOf(0.dp) }
+                val bleeds =
+                    !largeText && pane == Pane.ARTWORK && PlayerCover.bleeds(screen, room, topInset)
+                AnimatedVisibility(bleeds, enter = fadeIn(), exit = fadeOut()) {
+                    BledCover(track, next, screen, ground.value)
+                }
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    SideEffect { room = maxHeight }
                     val wide = maxWidth > maxHeight && maxWidth >= TWO_PANES_FROM
                     val short = maxHeight < SHORT_PLAYER_BELOW
                     val controlsHeight = maxHeight * CONTROLS_SHARE
@@ -428,10 +448,11 @@ fun NowPlayingScreen(
                             onClose = expansion::collapse,
                             onOptions = presses::options,
                             modifier = drag,
+                            overCover = bleeds,
                         )
                     }
                     val roomForLyrics = !wide && pane == Pane.LYRICS
-                    val controls: @Composable ColumnScope.() -> Unit = {
+                    val controls: @Composable ColumnScope.(Boolean) -> Unit = { spread ->
                         Controls(
                             state,
                             position,
@@ -439,6 +460,7 @@ fun NowPlayingScreen(
                             pane = pane,
                             short = short,
                             roomForLyrics = roomForLyrics,
+                            spread = spread,
                             onLyrics = {
                                 pane = if (pane == Pane.LYRICS) Pane.ARTWORK else Pane.LYRICS
                             },
@@ -461,9 +483,22 @@ fun NowPlayingScreen(
                                 Modifier.weight(if (short) 3f else 1f)
                                     .fillMaxSize()
                                     .wrapContentHeight()
-                                    .verticalScroll(controlsScroll),
-                                content = controls,
-                            )
+                                    .verticalScroll(controlsScroll)
+                            ) {
+                                controls(false)
+                            }
+                        }
+                    } else if (bleeds) {
+                        Box(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.fillMaxWidth().height(PlayerCover.room(screen, topInset)).then(drag))
+                            Column(
+                                Modifier.fillMaxSize()
+                                    .padding(top = PlayerCover.room(screen, topInset))
+                                    .padding(horizontal = 24.dp)
+                            ) {
+                                controls(true)
+                            }
+                            header()
                         }
                     } else {
                         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
@@ -477,15 +512,34 @@ fun NowPlayingScreen(
                             Column(
                                 Modifier.fillMaxWidth()
                                     .heightIn(max = controlsHeight)
-                                    .verticalScroll(controlsScroll),
-                                content = controls,
-                            )
+                                    .verticalScroll(controlsScroll)
+                            ) {
+                                controls(false)
+                            }
                         }
                     }
                 }
             }
         }
         sheetsOver()
+    }
+}
+
+@Composable
+private fun BledCover(track: Track?, next: Track?, side: Dp, veil: Color) {
+    val edge = with(LocalDensity.current) { side.roundToPx() }
+    rememberCover(next, edge)
+    Box(Modifier.size(side).dissolvingAtItsFoot(PlayerCover.WHOLE_UNTIL, 1f).testTag("bled-cover")) {
+        Picture(rememberCover(track, edge), Modifier.fillMaxSize(), shape = RectangleShape)
+        Box(
+            Modifier.fillMaxWidth()
+                .height(side * PlayerCover.VEILED_UNTIL)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(veil.copy(alpha = PlayerCover.TOP_VEIL), veil.copy(alpha = 0f))
+                    )
+                )
+        )
     }
 }
 
@@ -515,40 +569,50 @@ private fun PlayerHeader(
     onClose: () -> Unit,
     onOptions: (Track) -> Unit,
     modifier: Modifier,
+    overCover: Boolean,
 ) {
     Row(
-        modifier.fillMaxWidth().padding(top = 4.dp),
+        modifier.fillMaxWidth().padding(top = 4.dp).then(if (overCover) Modifier.padding(horizontal = 8.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onClose) {
-            Icon(
-                Icons.Rounded.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.player_close),
-            )
-        }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                stringResource(R.string.player_now_playing),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!track?.album.isNullOrBlank()) {
-                SuppliedText(
-                    track.album,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
+        OverTheCover(overCover) {
+            IconButton(onClick = onClose) {
+                Icon(
+                    Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.player_close),
                 )
             }
         }
-        IconButton(
-            onClick = { track?.let(onOptions) },
-            enabled = track != null,
-        ) {
-            Icon(
-                Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.player_options),
+        if (overCover) Spacer(Modifier.weight(1f)) else HeaderWords(track, Modifier.weight(1f))
+        OverTheCover(overCover) {
+            IconButton(
+                onClick = { track?.let(onOptions) },
+                enabled = track != null,
+            ) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.player_options),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderWords(track: Track?, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.player_now_playing),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!track?.album.isNullOrBlank()) {
+            SuppliedText(
+                track.album,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -562,6 +626,7 @@ private fun ColumnScope.Controls(
     pane: Pane,
     short: Boolean,
     roomForLyrics: Boolean,
+    spread: Boolean,
     onLyrics: () -> Unit,
     servedDownload: @Composable (String) -> Unit,
 ) {
@@ -582,7 +647,11 @@ private fun ColumnScope.Controls(
             Column(Modifier.fillMaxWidth()) {
                 SuppliedText(
                     shown?.shownTitle.orEmpty(),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style =
+                        MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = TITLE_TRACKING,
+                        ),
                     maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
@@ -639,15 +708,21 @@ private fun ColumnScope.Controls(
     }
     if (!compact) Spacer(Modifier.height(12.dp))
     Scrubber(presses, playing, position)
-    Spacer(Modifier.height(8.dp))
+    Between(spread, if (short) 0.dp else 4.dp)
     Transport(presses, playing)
-    if (!compact) Spacer(Modifier.height(16.dp))
+    Between(spread, if (short) 0.dp else if (compact) 8.dp else 12.dp)
     if (!roomForLyrics) {
         Volume(presses, playing)
-        Spacer(Modifier.height(8.dp))
+        Between(spread, 4.dp)
     }
-    PlayerActions(state, presses, pane == Pane.LYRICS, onLyrics, short)
+    PlayerActions(state, presses, pane == Pane.LYRICS, onLyrics)
     Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun ColumnScope.Between(spread: Boolean, atLeast: Dp) {
+    if (atLeast > 0.dp) Spacer(Modifier.height(atLeast))
+    if (spread) Spacer(Modifier.weight(1f))
 }
 
 @Composable
@@ -669,7 +744,6 @@ private fun Scrubber(presses: PlayerPresses, playing: Playing?, position: State<
         ScrubberTimes(
             SignalLine(
                 text = line,
-                icon = path?.let { SignalWords.icon(it.route) } ?: Icons.Rounded.GraphicEq,
                 described = path?.let { SignalWords.described(words, it) },
             ),
             duration,
@@ -679,7 +753,7 @@ private fun Scrubber(presses: PlayerPresses, playing: Playing?, position: State<
     }
 }
 
-private class SignalLine(val text: String, val icon: ImageVector, val described: String?)
+private class SignalLine(val text: String, val described: String?)
 
 @Composable
 private fun ScrubberSlider(
@@ -761,59 +835,41 @@ private fun ScrubberTimes(
         remember(shown, duration) {
             derivedStateOf { ClockSeconds.of(shown.value.toLong(), duration) }
         }
-    val times = MaterialTheme.typography.labelMedium
+    val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     val large = rememberLargeText()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            clock(seconds.elapsed * 1000),
-            style = times,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Box(
-            Modifier.weight(1f).padding(horizontal = CHIP_GAP),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (line.text.isNotEmpty()) {
-                val chip: @Composable () -> Unit = {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(line.icon, null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            line.text,
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = if (large) TextAlign.Center else TextAlign.Unspecified,
-                            maxLines = if (large) 2 else 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (onOpen == null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(50),
-                        content = chip,
-                    )
-                } else {
-                    Surface(
-                        onClick = onOpen,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(50),
-                        modifier =
-                            Modifier.testTag("signal-path").semantics {
-                                line.described?.let { contentDescription = it }
-                            },
-                        content = chip,
-                    )
-                }
-            }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                clock(seconds.elapsed * 1000),
+                style = times,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "-" + clock(seconds.remaining * 1000),
+                style = times,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        if (line.text.isNotEmpty()) SpecLine(line, large, onOpen)
+    }
+}
+
+@Composable
+private fun SpecLine(line: SignalLine, large: Boolean, onOpen: (() -> Unit)?) {
+    val opens =
+        if (onOpen == null) Modifier
+        else
+            Modifier.clickable(role = Role.Button, onClick = onOpen)
+                .testTag("signal-path")
+                .semantics { line.described?.let { contentDescription = it } }
+    Box(opens.heightIn(min = SPEC_TOUCH), contentAlignment = Alignment.Center) {
         Text(
-            "-" + clock(seconds.remaining * 1000),
-            style = times,
+            line.text,
+            style = SleeveType.spec(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = if (large) 3 else 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -821,8 +877,7 @@ private fun ScrubberTimes(
 @Composable
 private fun Transport(presses: PlayerPresses, playing: Playing?) {
     val active = playing?.active == true
-    val corner by animateDpAsState(if (active) 20.dp else 32.dp, label = "playShape")
-    LeftToRight { TransportButtons(presses, playing, active, corner) }
+    LeftToRight { TransportButtons(presses, playing, active) }
 }
 
 @Composable
@@ -830,7 +885,6 @@ private fun TransportButtons(
     presses: PlayerPresses,
     playing: Playing?,
     active: Boolean,
-    corner: Dp,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -859,14 +913,19 @@ private fun TransportButtons(
         }
         FilledIconButton(
             onClick = presses::toggle,
-            shape = RoundedCornerShape(corner),
-            modifier = Modifier.size(width = 72.dp, height = 64.dp).testTag("play-pause"),
+            shape = CircleShape,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                ),
+            modifier = Modifier.size(PLAY_CIRCLE).testTag("play-pause"),
         ) {
             Icon(
                 if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 contentDescription =
                     stringResource(if (active) R.string.player_pause else R.string.player_play),
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(36.dp),
             )
         }
         IconButton(onClick = presses::next, modifier = Modifier.size(56.dp)) {
@@ -948,94 +1007,84 @@ internal fun PlayerActions(
     presses: PlayerPresses,
     lyricsShown: Boolean,
     onLyrics: () -> Unit,
-    short: Boolean = false,
 ) {
     val playing = state.playing
-    val zoneShown = state.zoneShown
-    val large = rememberLargeText()
-    val sidePadding = if (short) 8.dp else 16.dp
-    val zonesLabel = zoneShown ?: stringResource(R.string.player_zones)
-    val sleepLabel =
-        state.sleepRemainingMs?.let { clock(it) } ?: stringResource(R.string.player_sleep)
     FlowRow(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.SpaceEvenly,
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        maxItemsInEachRow = if (large) 2 else Int.MAX_VALUE,
     ) {
-        ActionToggle(
-            sidePadding,
+        PlayerPeer(
             Icons.Rounded.Lyrics,
             stringResource(R.string.player_lyrics),
-            lyricsShown,
             onLyrics,
+            open = lyricsShown,
             enabled = playing?.track?.served != true,
         )
-        ActionToggle(
-            sidePadding,
-            Icons.AutoMirrored.Rounded.QueueMusic,
-            stringResource(R.string.player_queue),
-            false,
-            presses::queue,
-        )
-        ActionToggle(
-            sidePadding,
+        PlayerPeer(
             Icons.Rounded.Speaker,
-            zonesLabel,
-            false,
+            state.zoneShown?.let { stringResource(R.string.player_zones_shown, it) }
+                ?: stringResource(R.string.player_zones),
             presses::zones,
             modifier = Modifier.testTag("player-zones"),
-            description =
-                zoneShown?.let { stringResource(R.string.player_zones_shown, it) }
-                    ?: stringResource(R.string.player_zones),
         )
-        if (playing?.sleep != null) {
-            ActionToggle(
-                sidePadding,
-                Icons.Rounded.Bedtime,
-                sleepLabel,
-                true,
-                presses::sleep,
-                description = stringResource(R.string.player_sleep_timer),
-            )
+        if (playing?.sleep != null) SleepReading(state.sleepRemainingMs, presses::sleep)
+        PlayerPeer(
+            Icons.AutoMirrored.Rounded.QueueMusic,
+            stringResource(R.string.player_queue),
+            presses::queue,
+            modifier = Modifier.testTag("player-queue"),
+        )
+    }
+}
+
+@Composable
+private fun PlayerPeer(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    open: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    IconToggleButton(
+        checked = open,
+        onCheckedChange = { onClick() },
+        enabled = enabled,
+        colors =
+            IconButtonDefaults.iconToggleButtonColors(
+                contentColor = scheme.onSurfaceVariant,
+                checkedContainerColor = scheme.onSurface,
+                checkedContentColor = scheme.surface,
+            ),
+        modifier = modifier,
+    ) {
+        Icon(icon, contentDescription = description)
+    }
+}
+
+@Composable
+private fun SleepReading(remainingMs: Long?, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val timer = stringResource(R.string.player_sleep_timer)
+    val left = remainingMs?.let { clock(it) }
+    TextButton(
+        onClick = onClick,
+        colors = ButtonDefaults.textButtonColors(contentColor = scheme.onSurface),
+        modifier = Modifier.semantics { contentDescription = listOfNotNull(timer, left).joinToString() },
+    ) {
+        Icon(Icons.Rounded.Bedtime, null, modifier = Modifier.size(18.dp))
+        if (left != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(left, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
         }
     }
 }
 
-@Composable
-private fun actionLabelStyle() =
-    MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-
-@Composable
-private fun ActionToggle(
-    sidePadding: Dp,
-    icon: ImageVector,
-    label: String,
-    checked: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    description: String = label,
-    enabled: Boolean = true,
-) {
-    ToggleButton(
-        checked = checked,
-        onCheckedChange = { onClick() },
-        enabled = enabled,
-        colors = FilledTonalToggleButtonDefaults.colors(),
-        contentPadding = PaddingValues(horizontal = sidePadding, vertical = 8.dp),
-        modifier = modifier.widthIn(min = 48.dp).semantics { contentDescription = description },
-    ) {
-        Icon(icon, null, modifier = Modifier.size(ACTION_ICON))
-        Spacer(Modifier.width(ACTION_ICON_GAP))
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = actionLabelStyle())
-    }
-}
-
-private val ACTION_ICON: Dp = 18.dp
-
-private val CHIP_GAP: Dp = 12.dp
-
-private val ACTION_ICON_GAP: Dp = 8.dp
+private val PLAY_CIRCLE = 76.dp
+private val SPEC_TOUCH = 40.dp
+private val TITLE_TRACKING = (-0.4).sp
 
 private val TWO_PANES_FROM = 640.dp
 private val SHORT_PLAYER_BELOW = 480.dp

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -128,7 +129,7 @@ class PlayerPresentationTest {
     }
 
     @Test
-    fun theQueueLabelFitsAtNarrowWidthsAndLargeText() {
+    fun everyPeerKeepsItsTargetAtNarrowWidthsAndLargeText() {
         val state =
             NowPlayingState(
                 playing = null,
@@ -153,13 +154,7 @@ class PlayerPresentationTest {
         for (scale in listOf(1f, 1.3f, 2f)) {
             rule.runOnIdle { fontScale = scale }
             for (label in listOf("Lyrics", "Queue", "Zones")) {
-                rule.onNodeWithText(label).assertIsDisplayed()
-                val layout = layoutOf(label)
-                assertFalse(
-                    "$label is truncated at font scale $scale",
-                    layout.isClipped() ||
-                        (0 until layout.lineCount).any { layout.isLineEllipsized(it) },
-                )
+                rule.onNodeWithContentDescription(label).assertIsDisplayed().assertTouchWidthIsEqualTo(48.dp)
             }
         }
     }

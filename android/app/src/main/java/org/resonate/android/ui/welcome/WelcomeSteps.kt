@@ -241,18 +241,7 @@ fun HelloStep(active: Boolean, calm: Calm) {
 private fun Promise(icon: ImageVector, text: Int, active: Boolean, order: Int, calm: Calm) {
     Arriving(active, order, calm) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(10.dp),
-                )
-            }
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(16.dp))
             Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
         }
@@ -734,8 +723,8 @@ fun TourCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = MaterialTheme.shapes.large,
-        color = scheme.surfaceContainerHigh,
+        color = Color.Transparent,
+        contentColor = scheme.onSurface,
         modifier =
             modifier
                 .fillMaxWidth()
@@ -743,23 +732,10 @@ fun TourCard(
                 .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick),
     ) {
         Row(
-            Modifier.padding(16.dp).heightIn(min = 56.dp),
+            Modifier.padding(vertical = 12.dp).heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (done) scheme.primaryContainer else scheme.surfaceContainerHighest,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = if (done) scheme.onPrimaryContainer else scheme.primary,
-                        modifier = Modifier.padding(12.dp),
-                    )
-                }
-            }
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
@@ -910,31 +886,25 @@ fun DoneStep(state: WelcomeState, active: Boolean, calm: Calm) {
             calm,
         )
         Arriving(active, 1, calm, Modifier.padding(horizontal = INSET)) {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    SettingRow(
-                        title = stringResource(R.string.welcome_done_look),
-                        icon = Icons.Rounded.Palette,
-                        supporting = TourWords.look(words, state.appearance),
-                        modifier = Modifier.testTag("welcome-done-look"),
-                    )
-                    SettingRow(
-                        title = stringResource(R.string.welcome_done_library),
-                        icon = Icons.Rounded.LibraryMusic,
-                        supporting = TourWords.library(words, library),
-                        modifier = Modifier.testTag("welcome-done-library"),
-                    )
-                    SettingRow(
-                        title = stringResource(R.string.welcome_done_accounts),
-                        icon = Icons.Rounded.AccountCircle,
-                        supporting = TourWords.accounts(words, state.accounts),
-                        modifier = Modifier.testTag("welcome-done-accounts"),
-                    )
-                }
+            Column(Modifier.fillMaxWidth()) {
+                SettingRow(
+                    title = stringResource(R.string.welcome_done_look),
+                    icon = Icons.Rounded.Palette,
+                    supporting = TourWords.look(words, state.appearance),
+                    modifier = Modifier.testTag("welcome-done-look"),
+                )
+                SettingRow(
+                    title = stringResource(R.string.welcome_done_library),
+                    icon = Icons.Rounded.LibraryMusic,
+                    supporting = TourWords.library(words, library),
+                    modifier = Modifier.testTag("welcome-done-library"),
+                )
+                SettingRow(
+                    title = stringResource(R.string.welcome_done_accounts),
+                    icon = Icons.Rounded.AccountCircle,
+                    supporting = TourWords.accounts(words, state.accounts),
+                    modifier = Modifier.testTag("welcome-done-accounts"),
+                )
             }
         }
         Arriving(active, 2, calm, Modifier.padding(horizontal = INSET)) {

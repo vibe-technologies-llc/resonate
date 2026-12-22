@@ -1,10 +1,6 @@
 package org.resonate.android.ui.library
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -13,31 +9,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Handyman
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.resonate.android.R
@@ -45,10 +25,8 @@ import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Page
-import org.resonate.android.ui.components.SettingsAction
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.SongSelectionBar
-import org.resonate.android.ui.components.TitleSize
 import org.resonate.android.ui.components.rememberSelection
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Navigator
@@ -71,6 +49,10 @@ interface LibraryPresses {
     fun tools()
 
     fun newPlaylist()
+
+    fun search()
+
+    fun settings()
 }
 
 private class ModelLibraryPresses(
@@ -93,6 +75,10 @@ private class ModelLibraryPresses(
     override fun tools() = navigator.open(Screen.LibraryTools)
 
     override fun newPlaylist() = sheets.name(newPlaylistTitle) { model.createOrJoin(it) }
+
+    override fun search() = navigator.open(Screen.Search)
+
+    override fun settings() = navigator.open(Screen.Settings)
 }
 
 @Composable
@@ -155,51 +141,13 @@ fun LibraryPage(
     shelf: @Composable (LibraryShelf, PaddingValues) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val onPlaylists = pager.currentPage == LibraryShelf.PLAYLISTS.ordinal
-    val newPlaylistTitle = stringResource(R.string.library_new_playlist)
     Page(
         stringResource(R.string.library_title),
-        size = TitleSize.LARGE,
         back = false,
-        actions = {
-            SettingsAction()
-            OverflowMenu(
-                listOf(
-                    listOf(
-                        MenuEntry.Action(stringResource(R.string.library_add_folder), Icons.Rounded.CreateNewFolder) {
-                            presses.addFolder()
-                        },
-                        MenuEntry.Action(stringResource(R.string.library_use_downloads), Icons.Rounded.Download) {
-                            presses.useDownloads()
-                        },
-                        MenuEntry.Action(stringResource(R.string.library_rescan), Icons.Rounded.Refresh) {
-                            presses.rescan()
-                        },
-                    ),
-                    listOf(
-                        MenuEntry.Action(stringResource(R.string.library_listening_party), Icons.Rounded.Groups) {
-                            presses.party()
-                        },
-                        MenuEntry.Action(stringResource(R.string.library_tools), Icons.Rounded.Handyman) {
-                            presses.tools()
-                        },
-                    ),
-                )
-            )
-        },
         selectionBar = selectionBar,
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = onPlaylists && !state.empty,
-                enter = scaleIn(),
-                exit = scaleOut(),
-            ) {
-                FloatingActionButton(
-                    onClick = presses::newPlaylist,
-                    modifier = Modifier.testTag("new-playlist"),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = newPlaylistTitle)
-                }
+        header = {
+            LibraryMasthead(LibraryShelf.entries[pager.currentPage]) { shelf ->
+                scope.launch { pager.animateScrollToPage(shelf.ordinal) }
             }
         },
     ) { padding ->
@@ -213,53 +161,28 @@ fun LibraryPage(
         when {
             !state.ready -> Loading(Modifier.padding(padding))
             state.empty && state.unread -> Unreadable(presses::reread, Modifier.padding(padding))
-            state.empty ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                    Welcome(presses::addFolder, presses::useDownloads)
-                }
             else ->
-                Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-                    val tabs: @Composable () -> Unit = {
-                        LibraryShelf.entries.forEach { shelf ->
-                            Tab(
-                                selected = pager.currentPage == shelf.ordinal,
-                                onClick = { scope.launch { pager.animateScrollToPage(shelf.ordinal) } },
-                                text = {
-                                    Text(
-                                        stringResource(shelf.title),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                modifier = Modifier.testTag("shelf-${shelf.name.lowercase()}"),
-                            )
-                        }
-                    }
-                    if (LocalDensity.current.fontScale > LARGE_TEXT) {
-                        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, tabs = tabs)
-                    } else {
-                        PrimaryTabRow(selectedTabIndex = pager.currentPage, tabs = tabs)
-                    }
-                    HorizontalPager(
-                        state = pager,
-                        modifier = Modifier.fillMaxSize(),
-                        beyondViewportPageCount = 1,
-                        key = { LibraryShelf.entries[it].name },
-                    ) { page ->
-                        val shown = LibraryShelf.entries[page]
-                        shelf(
-                            shown,
-                            if (shown != LibraryShelf.PLAYLISTS) below
-                            else
-                                PaddingValues(
-                                    start = below.calculateStartPadding(direction),
-                                    end = below.calculateEndPadding(direction),
-                                    bottom = below.calculateBottomPadding() + 88.dp,
-                                ),
-                        )
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+                    beyondViewportPageCount = 1,
+                    key = { LibraryShelf.entries[it].name },
+                ) { page ->
+                    val shown = LibraryShelf.entries[page]
+                    val tools = LibraryTools(presses, foremost = page == pager.currentPage)
+                    CompositionLocalProvider(LocalLibraryTools provides tools) {
+                        if (state.empty && shown != LibraryShelf.PLAYLISTS) EmptyShelf(below, presses)
+                        else shelf(shown, below)
                     }
                 }
         }
+    }
+}
+
+@Composable
+private fun EmptyShelf(padding: PaddingValues, presses: LibraryPresses) {
+    BandedShelf(padding, scrolled = { 0 }, band = { LibraryBand(facts = null) }) { under ->
+        Box(Modifier.fillMaxSize().padding(under)) { Welcome(presses::addFolder, presses::useDownloads) }
     }
 }
 

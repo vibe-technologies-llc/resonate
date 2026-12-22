@@ -1,10 +1,11 @@
 package org.resonate.android.ui.library
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -21,14 +23,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,12 +37,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
@@ -56,9 +57,8 @@ import org.resonate.android.nativecore.SharedPlaylist
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.ArtistPortrait
 import org.resonate.android.ui.components.CollectionRow
-import org.resonate.android.ui.components.SectionHeader
-import org.resonate.android.ui.components.Shortcut
-import org.resonate.android.ui.components.ShortcutPair
+import org.resonate.android.ui.components.IconTile
+import org.resonate.android.ui.components.RoundAction
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.bleeding
 import org.resonate.android.ui.navigation.LocalNavigator
@@ -81,44 +81,21 @@ val CollectionOrder.label: Int
 private val artistOrders = listOf(CollectionOrder.ALPHABETICAL, CollectionOrder.ADDED, CollectionOrder.PLAYS)
 
 @Composable
-private fun SortHeader(
-    title: String,
+private fun ArrangeCollections(
     order: CollectionOrder,
     orders: List<CollectionOrder>,
     onOrder: (CollectionOrder) -> Unit,
-    inset: Dp = Sizes.gutter,
 ) {
-    var open by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().padding(start = inset, end = inset, top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Box {
-            AssistChip(
-                onClick = { open = true },
-                label = { Text(stringResource(order.label), maxLines = 1) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(AssistChipDefaults.IconSize)) },
-                trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(AssistChipDefaults.IconSize)) },
-                modifier = Modifier.testTag("sort"),
-            )
-            GroupedMenu(
-                open,
-                { open = false },
-                listOf(
-                    orders.map { choice ->
-                        MenuEntry.Choice(stringResource(choice.label), choice == order) { onOrder(choice) }
-                    }
-                ),
-            )
-        }
-    }
+    ArrangeMenu(
+        Icons.AutoMirrored.Rounded.Sort,
+        stringResource(R.string.library_arrange, stringResource(order.label)),
+        listOf(
+            orders.map { choice ->
+                MenuEntry.Choice(stringResource(choice.label), choice == order) { onOrder(choice) }
+            }
+        ),
+        tag = "sort",
+    )
 }
 
 data class AlbumsState(
@@ -161,35 +138,43 @@ fun AlbumsTab(model: LibraryViewModel, padding: PaddingValues) {
 fun AlbumsShelf(state: AlbumsState, padding: PaddingValues, presses: AlbumsPresses) {
     val direction = LocalLayoutDirection.current
     val grid = rememberLazyGridState()
-    LoadedContent(state.albums, presses::retryAlbums, Modifier.padding(padding)) { shown ->
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(150.dp),
-            state = grid,
-            contentPadding =
-                PaddingValues(
-                    start = padding.calculateStartPadding(direction) + Sizes.gutter,
-                    end = padding.calculateEndPadding(direction) + Sizes.gutter,
-                    bottom = padding.calculateBottomPadding(),
-                ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize().testTag("albums"),
-        ) {
-            item("header", span = { GridItemSpan(maxLineSpan) }) {
-                SortHeader(
-                    pluralStringResource(R.plurals.count_albums, state.count, state.count),
-                    state.order,
-                    CollectionOrder.entries,
-                    presses::orderAlbums,
-                    inset = 0.dp,
-                )
-            }
-            items(shown, key = { it.key }) { album ->
-                AlbumCard(album, onClick = { presses.openAlbum(album) })
+    BandedShelf(
+        padding,
+        scrolled = { grid.scrolled },
+        band = {
+            LibraryBand(
+                facts = pluralStringResource(R.plurals.count_albums, state.count, state.count),
+                arrange = { ArrangeCollections(state.order, CollectionOrder.entries, presses::orderAlbums) },
+            )
+        },
+    ) { under ->
+        LoadedContent(state.albums, presses::retryAlbums, Modifier.padding(under)) { shown ->
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                state = grid,
+                contentPadding = under.withGutters(direction),
+                horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
+                verticalArrangement = Arrangement.spacedBy(GRID_RISE),
+                modifier = Modifier.fillMaxSize().testTag("albums"),
+            ) {
+                items(shown, key = { it.key }) { album ->
+                    AlbumCard(album, onClick = { presses.openAlbum(album) })
+                }
             }
         }
     }
 }
+
+private fun PaddingValues.withGutters(direction: LayoutDirection) =
+    PaddingValues(
+        start = calculateStartPadding(direction) + Sizes.gutter,
+        end = calculateEndPadding(direction) + Sizes.gutter,
+        top = calculateTopPadding(),
+        bottom = calculateBottomPadding(),
+    )
+
+private val GRID_GAP = 14.dp
+private val GRID_RISE = 16.dp
 
 data class ArtistsState(
     val artists: Loaded<List<ArtistHit>>,
@@ -230,27 +215,30 @@ fun ArtistsTab(model: LibraryViewModel, padding: PaddingValues) {
 @Composable
 fun ArtistsShelf(state: ArtistsState, padding: PaddingValues, presses: ArtistsPresses) {
     val list = rememberLazyListState()
-    LoadedContent(state.artists, presses::retryArtists, Modifier.padding(padding)) { shown ->
-        Box(Modifier.fillMaxSize()) {
-            LazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxSize().testTag("artists")) {
-                item("header") {
-                    SortHeader(
-                        pluralStringResource(R.plurals.count_artists, state.count, state.count),
-                        state.order,
-                        artistOrders,
-                        presses::orderArtists,
-                    )
+    BandedShelf(
+        padding,
+        scrolled = { list.scrolled },
+        band = {
+            LibraryBand(
+                facts = pluralStringResource(R.plurals.count_artists, state.count, state.count),
+                arrange = { ArrangeCollections(state.order, artistOrders, presses::orderArtists) },
+            )
+        },
+    ) { under ->
+        LoadedContent(state.artists, presses::retryArtists, Modifier.padding(under)) { shown ->
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(state = list, contentPadding = under, modifier = Modifier.fillMaxSize().testTag("artists")) {
+                    items(shown, key = { "artist:${it.name}" }) { artist ->
+                        CollectionRow(
+                            title = artist.shownName,
+                            supporting = artist.summary,
+                            onClick = { presses.openArtist(artist) },
+                            leading = { ArtistPortrait(artist.artworkTrack, Sizes.rowArt) },
+                        )
+                    }
                 }
-                items(shown, key = { "artist:${it.name}" }) { artist ->
-                    CollectionRow(
-                        title = artist.shownName,
-                        supporting = artist.summary,
-                        onClick = { presses.openArtist(artist) },
-                        leading = { ArtistPortrait(artist.artworkTrack, Sizes.rowArt) },
-                    )
-                }
+                FastScroller(list, shown.size, Modifier.align(Alignment.TopEnd).padding(under))
             }
-            FastScroller(list, shown.size, Modifier.align(Alignment.TopEnd).padding(padding))
         }
     }
 }
@@ -303,59 +291,96 @@ fun PlaylistsTab(model: LibraryViewModel, padding: PaddingValues) {
 fun PlaylistsShelf(state: PlaylistsState, padding: PaddingValues, presses: PlaylistsPresses) {
     val direction = LocalLayoutDirection.current
     val grid = rememberLazyGridState()
+    val library = LocalLibraryTools.current?.presses
+    BandedShelf(
+        padding,
+        scrolled = { grid.scrolled },
+        band = {
+            val playlists = state.playlists.size
+            LibraryBand(
+                facts = pluralStringResource(R.plurals.count_playlists, playlists, playlists),
+                lead = { if (library != null) MakePlaylist(library::newPlaylist, presses::pasteALink) },
+            )
+        },
+    ) { under ->
+        PlaylistsGrid(state, grid, under.withGutters(direction), presses, library)
+    }
+}
+
+@Composable
+private fun MakePlaylist(onNew: () -> Unit, onPaste: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        RoundAction(
+            Icons.Rounded.Add,
+            stringResource(R.string.library_new_playlist),
+            onClick = { open = true },
+            modifier = Modifier.testTag("new-playlist"),
+            accented = true,
+        )
+        GroupedMenu(
+            open,
+            { open = false },
+            listOf(
+                listOf(
+                    MenuEntry.Action(stringResource(R.string.library_new_playlist), Icons.Rounded.Add) { onNew() },
+                    MenuEntry.Action(stringResource(R.string.library_paste_a_link), Icons.Rounded.Link) { onPaste() },
+                )
+            ),
+        )
+    }
+}
+
+@Composable
+private fun SymbolCover(icon: ImageVector, ground: Color, ink: Color) {
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(1f).background(ground, MaterialTheme.shapes.medium),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.fillMaxSize(SYMBOL_SHARE))
+    }
+}
+
+private const val SYMBOL_SHARE = 0.36f
+
+@Composable
+private fun PlaylistsGrid(
+    state: PlaylistsState,
+    grid: LazyGridState,
+    padding: PaddingValues,
+    presses: PlaylistsPresses,
+    library: LibraryPresses?,
+) {
+    val scheme = MaterialTheme.colorScheme
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         state = grid,
-        contentPadding =
-            PaddingValues(
-                start = padding.calculateStartPadding(direction) + Sizes.gutter,
-                end = padding.calculateEndPadding(direction) + Sizes.gutter,
-                top = 12.dp,
-                bottom = padding.calculateBottomPadding(),
-            ),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = padding,
+        horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
+        verticalArrangement = Arrangement.spacedBy(GRID_RISE),
         modifier = Modifier.fillMaxSize().testTag("playlists"),
     ) {
-        item("shortcuts", span = { GridItemSpan(maxLineSpan) }) {
-            ShortcutPair(
-                first = { modifier ->
-                    Shortcut(
-                        icon = Icons.Rounded.Favorite,
-                        title = stringResource(R.string.library_favourites),
-                        detail = pluralStringResource(R.plurals.count_songs, state.favourites, state.favourites),
-                        onClick = presses::openFavourites,
-                        modifier = modifier.testTag("favourites"),
-                    )
-                },
-                second = { modifier ->
-                    Shortcut(
-                        icon = Icons.Rounded.Groups,
-                        title = stringResource(R.string.library_party),
-                        detail =
-                            state.party?.let { TogetherWords.partyLine(words(), it) }
-                                ?: stringResource(R.string.library_listen_together),
-                        onClick = presses::openParty,
-                        modifier = modifier.testTag("listening-party"),
-                    )
-                },
-            )
+        item("favourites") {
+            CoverCard(
+                title = stringResource(R.string.library_favourites),
+                detail = pluralStringResource(R.plurals.count_songs, state.favourites, state.favourites),
+                onClick = presses::openFavourites,
+                modifier = Modifier.testTag("favourites"),
+            ) {
+                SymbolCover(Icons.Rounded.Favorite, scheme.primary, scheme.onPrimary)
+            }
         }
-        item("heading", span = { GridItemSpan(maxLineSpan) }) {
-            SectionHeader(
-                stringResource(R.string.library_your_playlists),
-                action = stringResource(R.string.library_paste_a_link),
-                onAction = presses::pasteALink,
-                modifier = Modifier.bleeding(Sizes.gutter).testTag("playlists-heading"),
-            )
-        }
-        if (state.playlists.isEmpty()) {
-            item("none", span = { GridItemSpan(maxLineSpan) }) {
-                EmptyCollection(
-                    title = stringResource(R.string.library_no_playlists),
+        if (state.playlists.isEmpty() && library != null) {
+            item("none") {
+                CoverCard(
+                    title = stringResource(R.string.library_new_playlist),
                     detail = stringResource(R.string.library_playlist_invitation),
+                    onClick = library::newPlaylist,
                     modifier = Modifier.testTag("no-playlists"),
-                )
+                    detailLines = INVITATION_LINES,
+                ) {
+                    SymbolCover(Icons.Rounded.Add, scheme.onSurface.copy(alpha = EMPTY_COVER_ALPHA), scheme.onSurface)
+                }
             }
         }
         items(state.playlists, key = { "playlist:${it.id}" }) { playlist ->
@@ -370,5 +395,19 @@ fun PlaylistsShelf(state: PlaylistsState, padding: PaddingValues, presses: Playl
                     ),
             )
         }
+        item("party", span = { GridItemSpan(maxLineSpan) }) {
+            CollectionRow(
+                title = stringResource(R.string.library_party),
+                supporting =
+                    state.party?.let { TogetherWords.partyLine(words(), it) }
+                        ?: stringResource(R.string.library_listen_together),
+                onClick = presses::openParty,
+                leading = { IconTile(Icons.Rounded.Groups) },
+                modifier = Modifier.bleeding(Sizes.gutter).testTag("listening-party"),
+            )
+        }
     }
 }
+
+private const val INVITATION_LINES = 3
+private const val EMPTY_COVER_ALPHA = 0.08f

@@ -148,6 +148,7 @@ fun OverflowMenu(
     modifier: Modifier = Modifier,
     description: String = stringResource(R.string.library_more_options),
     icon: ImageVector = Icons.Rounded.MoreVert,
+    tag: String = "overflow",
     onOpen: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
@@ -157,7 +158,7 @@ fun OverflowMenu(
                 onOpen()
                 open = true
             },
-            modifier = Modifier.testTag("overflow"),
+            modifier = Modifier.testTag(tag),
         ) {
             Icon(icon, contentDescription = description)
         }

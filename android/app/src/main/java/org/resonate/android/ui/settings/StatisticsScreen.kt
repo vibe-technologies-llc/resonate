@@ -18,8 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -48,6 +46,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,7 +81,6 @@ import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sheets
-import org.resonate.android.ui.components.Shortcut
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.TrackRow
@@ -318,15 +316,12 @@ fun StatisticsPage(state: StatisticsPageState, presses: StatisticsPresses) {
             item(key = "periods") { Periods(state.period, presses::choosePeriod) }
             state.wrappedYear?.let { year ->
                 item(key = "wrapped") {
-                    Shortcut(
-                        icon = Icons.Rounded.History,
+                    SettingRow(
                         title = WrappedWords.entry(words, year),
-                        detail = stringResource(R.string.stats_wrapped_detail),
+                        icon = Icons.Rounded.History,
+                        supporting = stringResource(R.string.stats_wrapped_detail),
                         onClick = presses::openWrapped,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = Sizes.gutter, vertical = 4.dp)
-                                .testTag("wrapped-open"),
+                        modifier = Modifier.testTag("wrapped-open"),
                     )
                 }
             }
@@ -345,14 +340,12 @@ fun StatisticsPage(state: StatisticsPageState, presses: StatisticsPresses) {
                 is StatisticsState.Ready -> {
                     val listening = current.listening
                     val totals = listening.totals
-                    item(key = "listening-header") {
-                        SectionHeader(stringResource(R.string.stats_listening_header))
-                    }
-                    item(key = "listening") { ListeningFigures(listening, state.zone, state.locale) }
+                    item(key = "listening") { TimeListened(totals) }
                     val days = listening.detail?.days.orEmpty()
                     if (days.count { it.listenedMs > 0uL } > 1) {
                         item(key = "days") { DaysChart(daysShown(days, DAYS_DRAWN), state.zone, state.locale) }
                     }
+                    item(key = "figures") { ListeningFigures(listening, state.zone, state.locale) }
                     if (totals.topTracks.isNotEmpty()) {
                         val shown =
                             if (allSongs) totals.topTracks
@@ -459,64 +452,43 @@ private fun Periods(selected: Period, onSelect: (Period) -> Unit) {
 }
 
 @Composable
-private fun FigureTile(label: String, figure: Figure, modifier: Modifier = Modifier, hero: Boolean = false) {
+private fun FigureCell(label: String, figure: Figure, modifier: Modifier = Modifier, headline: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    val ink = if (hero) scheme.onPrimaryContainer else scheme.primary
-    Card(
-        modifier = modifier,
-        shape = if (hero) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = if (hero) scheme.primaryContainer else scheme.surfaceContainerHigh
-            ),
+    val style =
+        if (headline) MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold)
+        else MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+    Column(
+        modifier.semantics(mergeDescendants = true) {
+            contentDescription = "$label: ${figure.value} ${figure.unit}"
+        }
     ) {
-        Column(
-            Modifier.padding(if (hero) 20.dp else 16.dp).semantics(mergeDescendants = true) {
-                contentDescription = "$label: ${figure.value} ${figure.unit}"
-            }
-        ) {
-            Row {
+        Row {
+            Text(figure.value, style = style, maxLines = 1, modifier = Modifier.alignByBaseline())
+            if (figure.unit.isNotEmpty()) {
+                Spacer(Modifier.width(if (headline) 8.dp else 4.dp))
                 Text(
-                    figure.value,
+                    figure.unit,
                     style =
-                        if (hero) MaterialTheme.typography.displayMedium
-                        else MaterialTheme.typography.headlineMedium,
-                    color = ink,
-                    maxLines = 1,
+                        if (headline) MaterialTheme.typography.titleLarge
+                        else MaterialTheme.typography.titleSmall,
                     modifier = Modifier.alignByBaseline(),
                 )
-                if (figure.unit.isNotEmpty()) {
-                    Spacer(Modifier.width(if (hero) 8.dp else 4.dp))
-                    Text(
-                        figure.unit,
-                        style =
-                            if (hero) MaterialTheme.typography.titleLarge
-                            else MaterialTheme.typography.titleSmall,
-                        color = ink,
-                        modifier = Modifier.alignByBaseline(),
-                    )
-                }
             }
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (hero) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-            )
         }
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun Figures(tiles: List<Pair<String, Figure>>) {
+private fun Figures(cells: List<Pair<String, Figure>>) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        tiles.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { (label, figure) ->
-                    FigureTile(label, figure, Modifier.weight(1f))
-                }
+        cells.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                pair.forEach { (label, figure) -> FigureCell(label, figure, Modifier.weight(1f)) }
+                repeat(2 - pair.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -525,35 +497,25 @@ private fun Figures(tiles: List<Pair<String, Figure>>) {
 private fun count(value: ULong, unit: String = "") = Figure(grouped(value), unit)
 
 @Composable
+private fun TimeListened(totals: LibraryStatistics) {
+    FigureCell(
+        stringResource(R.string.stats_time_listening),
+        durationFigure(words(), totals.listenedMs),
+        Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp),
+        headline = true,
+    )
+}
+
+@Composable
 private fun ListeningFigures(listening: Listening, zone: ZoneId, locale: Locale) {
-    val totals = listening.totals
-    val words = words()
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FigureTile(
-            stringResource(R.string.stats_time_listening),
-            durationFigure(words, totals.listenedMs),
-            Modifier.fillMaxWidth(),
-            hero = true,
+    val detail = listening.detail
+    Figures(
+        listOfNotNull(
+            stringResource(R.string.stats_listens_tile) to count(listening.totals.plays),
+            detail?.let { stringResource(R.string.stats_different_songs) to count(it.songsHeard) },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FigureTile(
-                stringResource(R.string.stats_listens_tile),
-                count(totals.plays),
-                Modifier.weight(1f),
-            )
-            listening.detail?.let {
-                FigureTile(
-                    stringResource(R.string.stats_different_songs),
-                    count(it.songsHeard),
-                    Modifier.weight(1f),
-                )
-            }
-        }
-    }
-    listening.detail?.firstHeard?.let {
+    )
+    detail?.firstHeard?.let {
         Footnote(stringResource(R.string.stats_counting_since, dayLabel(it, zone, locale)))
     }
 }
@@ -594,62 +556,56 @@ private fun DaysChart(days: List<ListenedOnDay>, zone: ZoneId, locale: Locale) {
         } else {
             pluralStringResource(R.plurals.stats_days_described, days.size, days.size)
         }
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp)) {
+        Text(
+            pluralStringResource(R.plurals.stats_days_chart, days.size, days.size),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        busiest?.let {
             Text(
-                pluralStringResource(R.plurals.stats_days_chart, days.size, days.size),
-                style = MaterialTheme.typography.titleSmall,
+                stringResource(
+                    R.string.stats_busiest,
+                    dayLabel(it.starts, zone, locale),
+                    listenedLine(words, it.plays, it.listenedMs),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
             )
-            busiest?.let {
-                Text(
-                    stringResource(
-                        R.string.stats_busiest,
-                        dayLabel(it.starts, zone, locale),
-                        listenedLine(words, it.plays, it.listenedMs),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
+        }
+        Spacer(Modifier.height(12.dp))
+        Canvas(
+            Modifier.fillMaxWidth().height(96.dp).semantics {
+                contentDescription = described
             }
-            Spacer(Modifier.height(12.dp))
-            Canvas(
-                Modifier.fillMaxWidth().height(96.dp).semantics {
-                    contentDescription = described
-                }
-            ) {
-                val slot = size.width / days.size
-                val gap = (slot * 0.25f).coerceAtMost(4.dp.toPx())
-                val width = (slot - gap).coerceIn(1f, MAX_DAY_BAR_WIDTH.toPx())
-                val corner = (width / 2f).coerceAtMost(MAX_DAY_BAR_CORNER.toPx())
-                val radius = CornerRadius(corner, corner)
-                days.forEachIndexed { index, day ->
-                    val x = index * slot + (slot - width) / 2f
-                    drawRoundRect(track, Offset(x, 0f), Size(width, size.height), radius)
-                    val share = day.listenedMs.toFloat() / most.toFloat()
-                    val height =
-                        (size.height * share).coerceAtLeast(if (day.listenedMs > 0uL) corner * 2f else 0f)
-                    if (height > 0f)
-                        drawRoundRect(bar, Offset(x, size.height - height), Size(width, height), radius)
-                }
+        ) {
+            val slot = size.width / days.size
+            val gap = (slot * 0.25f).coerceAtMost(4.dp.toPx())
+            val width = (slot - gap).coerceIn(1f, MAX_DAY_BAR_WIDTH.toPx())
+            val corner = (width / 2f).coerceAtMost(MAX_DAY_BAR_CORNER.toPx())
+            val radius = CornerRadius(corner, corner)
+            days.forEachIndexed { index, day ->
+                val x = index * slot + (slot - width) / 2f
+                drawRoundRect(track, Offset(x, 0f), Size(width, size.height), radius)
+                val share = day.listenedMs.toFloat() / most.toFloat()
+                val height =
+                    (size.height * share).coerceAtLeast(if (day.listenedMs > 0uL) corner * 2f else 0f)
+                if (height > 0f)
+                    drawRoundRect(bar, Offset(x, size.height - height), Size(width, height), radius)
             }
-            Spacer(Modifier.height(8.dp))
-            Row {
-                Text(
-                    dayLabel(days.first().starts, zone, locale),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    dayLabel(days.last().starts, zone, locale),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row {
+            Text(
+                dayLabel(days.first().starts, zone, locale),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                dayLabel(days.last().starts, zone, locale),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -140,49 +140,21 @@ class JumpBackInTest {
     }
 
     @Test
-    fun favouritesTakeTheLastPlaceOnlyWhereThereAreSome() {
-        val shelf = albums((1..8).map { track(it.toULong(), album = "Album $it") })
-
-        val with = JumpBackIn.shown(shelf, favourites = true, columns = 2)
-        val without = JumpBackIn.shown(shelf, favourites = false, columns = 2)
-
-        assertEquals(6, with.size)
-        assertEquals(JumpBackTile.Favourites, with.last())
-        assertEquals(
-            listOf("Album 1", "Album 2", "Album 3", "Album 4", "Album 5"),
-            with.dropLast(1).map { it.title(English) },
-        )
-        assertEquals(6, without.size)
-        assertFalse(JumpBackTile.Favourites in without)
-    }
-
-    @Test
-    fun fewerThanTwoTilesShowNothing() {
-        val one = albums(listOf(track(1u, album = "Only")))
-
-        assertTrue(JumpBackIn.shown(emptyList(), favourites = true, columns = 2).isEmpty())
-        assertTrue(JumpBackIn.shown(one, favourites = false, columns = 2).isEmpty())
-        assertEquals(2, JumpBackIn.shown(one, favourites = true, columns = 2).size)
-    }
-
-    @Test
-    fun theGridIsTwoAcrossOnAPhoneFourWhenWideAndOneAtLargeText() {
-        assertEquals(2, JumpBackGrid.columns(wide = false, largeText = false))
-        assertEquals(4, JumpBackGrid.columns(wide = true, largeText = false))
-        assertEquals(1, JumpBackGrid.columns(wide = true, largeText = true))
-        assertEquals(4, JumpBackGrid.tiles(1))
-        assertEquals(6, JumpBackGrid.tiles(2))
-        assertEquals(8, JumpBackGrid.tiles(4))
-    }
-
-    @Test
-    fun aTileOpensItsAlbumOrTheFavouritesAndSpeaksItsAlbumAndArtist() {
+    fun aCoverOpensItsAlbum() {
         val album = albums(listOf(track(1u, artist = "Third Band", album = "Anchor"))).first()
 
         assertEquals(Screen.Album("anchor|third band", "Anchor", "Third Band", 1uL), album.screen)
-        assertEquals("Anchor, Third Band", album.spoken(English))
-        assertEquals(Screen.Favourites, JumpBackTile.Favourites.screen)
-        assertEquals("Favourites", JumpBackTile.Favourites.spoken(English))
+    }
+
+    @Test
+    fun homeLeadsWithTheSongLoadedThenTheAlbumHeardLastThenNothing() {
+        val loaded = track(9u, album = "Loaded")
+        val heard = albums(listOf(track(1u, album = "Heard"), track(2u, album = "Before")))
+
+        assertEquals(HomeLead.Loaded(loaded, sounding = true), HomeLead.of(loaded, true, heard))
+        assertEquals(HomeLead.Loaded(loaded, sounding = false), HomeLead.of(loaded, false, heard))
+        assertEquals(HomeLead.HeardLast(heard.first()), HomeLead.of(null, false, heard))
+        assertNull(HomeLead.of(null, false, emptyList()))
     }
 }
 

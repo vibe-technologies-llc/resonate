@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -42,16 +40,17 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,23 +63,29 @@ import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.ui.components.ArtistPortrait
+import org.resonate.android.ui.components.Credit
+import org.resonate.android.ui.components.CreditLine
 import org.resonate.android.ui.components.EmptyState
-import org.resonate.android.ui.components.PlayShuffleButtons
+import org.resonate.android.ui.components.PlaybackButtons
 import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.ResonateMark
+import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SleeveHeader
+import org.resonate.android.ui.components.SleeveReading
 import org.resonate.android.ui.components.SongArtwork
+import org.resonate.android.ui.components.SpecText
 import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.words
 
-internal val NARROW_HEADER_COVER_AT_MOST = Sizes.headerCover + 24.dp
+private val BELOW_WIDEST = 520.dp
 
 object Shelves {
     val albumWidth = 152.dp
     val playlistWidth = 152.dp
-    val artistWidth = 112.dp
+    val artistWidth = 104.dp
     val spacing = 12.dp
     val pageWidest = 840.dp
 }
@@ -187,7 +192,7 @@ fun CoverCard(
 ) {
     Column(
         modifier
-            .clip(MaterialTheme.shapes.large)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onClick, role = Role.Button)
             .semantics(mergeDescendants = true) {}
     ) {
@@ -198,7 +203,6 @@ fun CoverCard(
             style = MaterialTheme.typography.titleSmall,
             maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp),
         )
         if (detail != null) {
             SuppliedText(
@@ -207,7 +211,7 @@ fun CoverCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = detailLines,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 4.dp),
+                modifier = Modifier.padding(bottom = 4.dp),
             )
         }
     }
@@ -272,12 +276,17 @@ fun <T> Shelf(
 @Composable
 fun rememberRowHeldAtItsHead(head: Any?): LazyListState {
     val row = rememberLazyListState()
+    HoldAtItsHead(row, head)
+    return row
+}
+
+@Composable
+fun HoldAtItsHead(row: LazyListState, head: Any?) {
     val shown = remember { ShownHead(head) }
     if (shown.key != head) {
         shown.key = head
         Snapshot.withoutReadObservation { if (row.atItsHead) row.requestScrollToItem(0) }
     }
-    return row
 }
 
 private class ShownHead(var key: Any?)
@@ -286,10 +295,19 @@ private val LazyListState.atItsHead: Boolean
     get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
 
 @Composable
-fun rememberPastHeader(list: LazyListState): Boolean {
-    val past by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+fun rememberPastHeader(list: LazyListState, reading: SleeveReading, bar: Dp): Boolean {
+    val covered = with(LocalDensity.current) { bar.roundToPx() }
+    val past by
+        remember(list, reading, covered) {
+            derivedStateOf {
+                list.firstVisibleItemIndex > 0 ||
+                    list.firstVisibleItemScrollOffset.toLong() + covered > reading.titleGoneAfter.toLong()
+            }
+        }
     return past
 }
+
+val LocalSleeveInset = staticCompositionLocalOf { 0.dp }
 
 @Composable
 fun CollectionHeader(
@@ -299,115 +317,40 @@ fun CollectionHeader(
     onShuffle: () -> Unit,
     modifier: Modifier = Modifier,
     playable: Boolean = true,
-    overline: String? = null,
-    link: (@Composable () -> Unit)? = null,
-    extra: (@Composable (TextAlign) -> Unit)? = null,
-    coverShape: Shape = MaterialTheme.shapes.extraLarge,
+    credit: Credit? = null,
+    spec: String? = null,
+    extra: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
     cover: @Composable (Dp) -> Unit,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val wide = maxWidth >= 600.dp
-        val side = if (wide) minOf(maxWidth * 0.32f, Sizes.headerCover) else minOf(maxWidth - 96.dp, NARROW_HEADER_COVER_AT_MOST)
-        val details: @Composable (Alignment.Horizontal, TextAlign) -> Unit = { alignment, align ->
-            Column(horizontalAlignment = alignment, modifier = Modifier.fillMaxWidth()) {
-                if (overline != null) {
-                    Text(
-                        overline,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = align,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                }
-                SuppliedText(
-                    title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    textAlign = align,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-                if (link != null) {
-                    Spacer(Modifier.height(8.dp))
-                    link()
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = align,
-                )
-                if (extra != null) {
-                    Spacer(Modifier.height(12.dp))
-                    extra(align)
-                }
-            }
+    SleeveHeader(title, cover, modifier, topInset = LocalSleeveInset.current) {
+        if (credit != null) {
+            Spacer(Modifier.height(2.dp))
+            CreditLine(credit)
         }
-        if (wide) {
-            Column(Modifier.padding(vertical = 8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    Box(Modifier.shadow(8.dp, coverShape)) { cover(side) }
-                    Box(Modifier.weight(1f)) { details(Alignment.Start, TextAlign.Start) }
-                }
-                if (playable) {
-                    Spacer(Modifier.height(20.dp))
-                    PlayShuffleButtons(onPlay, onShuffle, modifier = Modifier.widthIn(max = 520.dp))
-                }
-                if (below != null) {
-                    Spacer(Modifier.height(12.dp))
-                    Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = Sizes.gutter)) { below() }
-                }
-            }
-        } else {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.shadow(12.dp, coverShape)) { cover(side) }
-                Spacer(Modifier.height(20.dp))
-                Box(Modifier.padding(horizontal = 24.dp)) {
-                    details(Alignment.CenterHorizontally, TextAlign.Center)
-                }
-                if (playable) {
-                    Spacer(Modifier.height(20.dp))
-                    PlayShuffleButtons(onPlay, onShuffle)
-                }
-                if (below != null) {
-                    Spacer(Modifier.height(12.dp))
-                    Box(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter)) { below() }
-                }
-            }
+        Spacer(Modifier.height(if (credit?.open == null) 6.dp else 2.dp))
+        Text(
+            summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!spec.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            SpecText(spec)
         }
-    }
-}
-
-@Composable
-fun ArtistLink(name: String, song: ULong?, onClick: (() -> Unit)?) {
-    Surface(
-        onClick = onClick ?: {},
-        enabled = onClick != null,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            Modifier.padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ArtistPortrait(song, 32.dp)
-            Spacer(Modifier.width(8.dp))
-            SuppliedText(
-                name,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (extra != null) {
+            Spacer(Modifier.height(8.dp))
+            extra()
         }
+        if (playable) {
+            Spacer(Modifier.height(16.dp))
+            PlaybackButtons(onPlay, onShuffle)
+        }
+        if (below != null) {
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.widthIn(max = BELOW_WIDEST).fillMaxWidth()) { below() }
+        }
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -415,7 +358,7 @@ fun ArtistLink(name: String, song: ULong?, onClick: (() -> Unit)?) {
 fun ShapeCover(side: Dp, shape: Shape) {
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RectangleShape,
         modifier = Modifier.size(side),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -553,7 +496,7 @@ fun EmptyCollection(
 }
 
 fun LazyListScope.sectionTitle(key: String, title: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    item(key) { org.resonate.android.ui.components.SectionHeader(title, action = action, onAction = onAction) }
+    item(key) { SectionHeader(title, action = action, onAction = onAction) }
 }
 
 private val WELCOME_BUTTON_WIDTH = 216.dp

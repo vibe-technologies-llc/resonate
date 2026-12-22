@@ -6,13 +6,13 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,10 +36,11 @@ import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.clock
+import org.resonate.android.ui.components.Credit
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.SectionHeader
-import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.Sheets
+import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberArtwork
 import org.resonate.android.ui.components.rememberSelection
@@ -52,7 +53,7 @@ import org.resonate.android.ui.search.Downloads
 import org.resonate.android.ui.search.OnlineSongSheet
 import org.resonate.android.ui.search.onlineSongActions
 import org.resonate.android.ui.shownArtist
-import org.resonate.android.ui.theme.ArtworkTheme
+import org.resonate.android.ui.theme.SleeveTheme
 import org.resonate.android.ui.theme.rememberSeedOf
 import org.resonate.android.words
 
@@ -185,7 +186,7 @@ fun AlbumScreen(state: AlbumScreenState, presses: AlbumPresses) {
     val songs = page?.tracks.orEmpty()
     val selection = rememberSelection<ULong>()
     LaunchedEffect(songs) { selection.retain(songs) { it.id } }
-    ArtworkTheme(seed) {
+    SleeveTheme(seed) {
         CollectionPage(
             title,
             state.page,
@@ -247,18 +248,19 @@ fun AlbumScreen(state: AlbumScreenState, presses: AlbumPresses) {
             item("header") {
                 CollectionHeader(
                     title = title,
-                    overline = stringResource(R.string.library_overline_album),
                     summary = collectionSummary(words(), shown.album?.year?.toString(), tracks = tracks),
                     onPlay = { presses.playInOrder(tracks) },
                     onShuffle = { presses.playShuffled(tracks) },
                     playable = tracks.isNotEmpty(),
-                    link = {
-                        if (various) ArtistLink(stringResource(R.string.library_various_artists), null, null)
-                        else if (owner.isNotBlank())
-                            ArtistLink(owner, cover) { presses.openAlbumArtist(owner, cover) }
-                    },
+                    credit =
+                        when {
+                            various -> Credit(stringResource(R.string.library_various_artists), supplied = false)
+                            owner.isBlank() -> null
+                            else -> Credit(owner) { presses.openAlbumArtist(owner, cover) }
+                        },
+                    spec = sharedSpec(words(), tracks),
                 ) { side ->
-                    SongArtwork(cover, side, shape = MaterialTheme.shapes.extraLarge)
+                    SongArtwork(cover, side, shape = RectangleShape)
                 }
             }
             if (tracks.isEmpty()) item("empty") { EmptyCollection() }
@@ -277,7 +279,7 @@ fun AlbumScreen(state: AlbumScreenState, presses: AlbumPresses) {
                                     onClick = { presses.play(tracks, row.index) },
                                     playing = track.id == state.playing,
                                     number = trackNumber(track, row.index),
-                                    supporting = track.shownArtist(words()),
+                                    supporting = track.shownArtist(words()).takeIf { it != owner }.orEmpty(),
                                     note = clock(track.durationMs),
                                     onMore = { presses.songOptions(track) },
                                     selection = selection.row(track.id),

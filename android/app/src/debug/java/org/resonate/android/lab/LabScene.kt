@@ -93,7 +93,7 @@ import org.resonate.android.nativecore.WrappedRow
 import org.resonate.android.nativecore.WrappedSlide
 import org.resonate.android.nativecore.WrappedYear
 import org.resonate.android.ui.components.HeldCovers
-import org.resonate.android.ui.home.JumpBackTile
+import org.resonate.android.ui.home.HeardAlbum
 import org.resonate.android.ui.home.ListeningGlance
 import org.resonate.android.ui.home.PlayedArtist
 import org.resonate.android.ui.library.AlbumPage
@@ -124,7 +124,7 @@ class LabCollectionPages(
 )
 
 class LabHome(
-    val played: List<JumpBackTile.Album>,
+    val played: List<HeardAlbum>,
     val recent: List<AlbumHit>,
     val mixes: List<SuggestedList>,
     val artists: List<PlayedArtist>,
@@ -650,10 +650,10 @@ class LabScene(
                 day = LocalDate.parse(getString("day")),
             )
 
-        private fun JSONArray.playedAlbums(): List<JumpBackTile.Album> =
+        private fun JSONArray.playedAlbums(): List<HeardAlbum> =
             List(length()) {
                 val item = getJSONObject(it)
-                JumpBackTile.Album(
+                HeardAlbum(
                     key = item.getString("key"),
                     title = item.getString("title"),
                     artist = item.getString("artist"),

@@ -80,6 +80,7 @@ class A11ySweepTest {
                     .fetchSemanticsNode()
                     .allNodes()
                     .filter { it.config.contains(SemanticsActions.OnClick) }
+                    .filterNot { it.config.contains(SemanticsProperties.HideFromAccessibility) }
                     .filter { it.isUnnamed() }
             assertTrue("$tab has unnamed controls: ${unnamed.map { it.id }}", unnamed.isEmpty())
         }

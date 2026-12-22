@@ -83,7 +83,7 @@ import org.resonate.android.nativecore.LibrarySearch
 import org.resonate.android.nativecore.SearchColumn
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.ArtistPortrait
-import org.resonate.android.ui.components.BrowseShortcuts
+import org.resonate.android.ui.components.BrowsePlaces
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.RowSelection
@@ -254,7 +254,7 @@ private fun LazyListScope.browse(
 ) {
     if (!online) item(key = "online-off") { OnlineOffCard(turnOnline) }
     recentSearches(recent, search, forget, forgetAll)
-    item(key = "browse") { BrowseShortcuts(open) }
+    item(key = "browse") { BrowsePlaces(open) }
     item(key = "tips-header") { SectionHeader(stringResource(R.string.search_tips)) }
     item(key = "tips") {
         FlowRow(

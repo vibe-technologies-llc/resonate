@@ -476,7 +476,6 @@
     <string name="player_repeat_one">Répéter le morceau</string>
     <string name="player_volume">Volume</string>
     <string name="player_zones">Zones</string>
-    <string name="player_sleep">Veille</string>
     <string name="player_lyrics">Paroles</string>
     <string name="player_queue">File d’attente</string>
     <string name="player_zones_shown">Zones, %1$s affichée</string>
@@ -933,10 +932,10 @@
     <string name="library_party">Soirée</string>
     <string name="library_listen_together">Écouter ensemble</string>
     <string name="library_your_playlists">Vos playlists</string>
+    <string name="library_search">Rechercher dans la bibliothèque</string>
+    <string name="library_arrange">Organiser : %1$s</string>
     <string name="library_paste_a_link">Coller un lien</string>
-    <string name="library_no_playlists">Pas encore de playlists</string>
     <string name="library_playlist_invitation">Regroupez des morceaux sous le nom de votre choix.</string>
-    <string name="library_overline_playlist">Playlist</string>
     <string name="library_favourites_empty">Touchez le cœur d’un morceau pour le retrouver ici.</string>
     <string name="library_made_for_you">Pour vous</string>
     <string name="library_mix_empty">Rien ne correspond encore à ce mix. Écoutez un peu de musique, puis revenez.</string>
@@ -946,9 +945,7 @@
     <string name="library_edit_album_tags">Modifier les tags de l’album</string>
     <string name="library_go_to_artist">Aller à l’artiste</string>
     <string name="library_album_options">Options de l’album</string>
-    <string name="library_overline_album">Album</string>
     <string name="library_artist_options">Options de l’artiste</string>
-    <string name="library_overline_artist">Artiste</string>
     <plurals name="library_not_held_releases">
         <item quantity="one">Absent de votre bibliothèque · %1$d parution</item>
         <item quantity="other">Absent de votre bibliothèque · %1$d parutions</item>
@@ -1011,7 +1008,11 @@
     <string name="library_playlist_nothing_to_undo">Aucune modification de playlist à annuler</string>
     <string name="home_your_listening">Vos écoutes</string>
     <string name="home_jump_back_in">Reprendre</string>
-    <string name="home_jump_back_in_spoken">%1$s, %2$s</string>
+    <string name="home_lead_playing">En cours de lecture</string>
+    <string name="home_lead_waiting">Là où vous vous êtes arrêté</string>
+    <string name="home_lead_last">Écouté en dernier</string>
+    <string name="home_lead_resume">Reprendre</string>
+    <string name="home_lead_open">Ouvrir le lecteur</string>
     <string name="home_recently_added">Ajoutés récemment</string>
     <string name="home_artists">Les artistes que vous écoutez</string>
     <plurals name="home_artist_plays">
@@ -1019,7 +1020,6 @@
         <item quantity="other">%1$d écoutes</item>
     </plurals>
     <string name="home_play_named">Lire %1$s</string>
-    <string name="home_devices">Vos appareils</string>
     <string name="home_remote">Télécommande</string>
     <string name="home_remote_detail">Associer des appareils et contrôler leur lecture</string>
     <string name="home_together">Écouter ensemble</string>
@@ -1375,11 +1375,9 @@
     <string name="server_unstar">Retirer %1$s des favoris</string>
     <string name="server_star">Ajouter %1$s aux favoris</string>
     <string name="server_artist_options">Options de l’artiste</string>
-    <string name="server_artist">Artiste</string>
     <string name="server_artist_empty">Rien n’est répertorié pour cet artiste.</string>
     <string name="server_albums">Albums</string>
     <string name="server_album_options">Options de l’album</string>
-    <string name="server_album">Album</string>
     <string name="server_album_empty">Rien n’est répertorié pour cet album.</string>
     <string name="server_title">Serveur</string>
     <string name="server_nothing_matches">Rien ne correspond</string>
@@ -1586,6 +1584,7 @@
     <string name="settings_equaliser_off">Désactivé</string>
     <string name="settings_version_unknown">Inconnu</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_sounding_through">Lecture sur</string>
     <string name="settings_search_nothing">Aucun paramètre trouvé</string>
     <string name="settings_search_nothing_detail">Essayez son, dossiers ou le nom d’un service.</string>
     <string name="settings_online_on">Pochettes, paroles et recherche de musique activées</string>
@@ -2135,7 +2134,6 @@
     <string name="stats_title">Statistiques d’écoute</string>
     <string name="stats_wrapped_detail">Un retour sur ce que vous avez écouté</string>
     <string name="stats_try_again">Réessayer</string>
-    <string name="stats_listening_header">Vos écoutes</string>
     <string name="stats_top_songs">Morceaux les plus écoutés</string>
     <string name="stats_show_fewer">Afficher moins</string>
     <string name="stats_show_all">Tout afficher</string>

@@ -70,7 +70,7 @@ class DeviceActivityScenesTest(private val scene: String, private val shade: Sha
         compose.onNodeWithTag("dismiss-new-release").assertIsDisplayed()
         capture("home-new-releases")
 
-        home.performScrollToKey("devices-title")
+        home.performScrollToKey("together-title")
         compose.onNodeWithTag("home-device").assertIsDisplayed()
         compose.onNodeWithText(spoken.resources.getQuantityString(R.plurals.queue_handoff_songs_playing, 4, 4))
             .assertIsDisplayed()

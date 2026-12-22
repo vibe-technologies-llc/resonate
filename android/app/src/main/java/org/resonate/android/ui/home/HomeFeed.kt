@@ -27,13 +27,13 @@ import org.resonate.android.ui.suggestions
 
 data class PlayedArtist(val name: String, val plays: ULong, val cover: ULong?)
 
-private data class HomeShelves(val played: List<JumpBackTile.Album>, val recent: List<AlbumHit>)
+private data class HomeShelves(val played: List<HeardAlbum>, val recent: List<AlbumHit>)
 
 private data class HomeListened(val heard: ListeningGlance.Heard, val artists: List<PlayedArtist>)
 
 class HomeFeed(private val library: LibraryRepository, private val scope: CoroutineScope) {
-    private val mutablePlayed = MutableStateFlow<List<JumpBackTile.Album>>(emptyList())
-    val played: StateFlow<List<JumpBackTile.Album>> = mutablePlayed.asStateFlow()
+    private val mutablePlayed = MutableStateFlow<List<HeardAlbum>>(emptyList())
+    val played: StateFlow<List<HeardAlbum>> = mutablePlayed.asStateFlow()
 
     private val mutableRecent = MutableStateFlow<List<AlbumHit>>(emptyList())
     val recent: StateFlow<List<AlbumHit>> = mutableRecent.asStateFlow()

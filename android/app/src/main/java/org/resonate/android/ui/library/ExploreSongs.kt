@@ -1,7 +1,6 @@
 package org.resonate.android.ui.library
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -235,14 +233,12 @@ internal fun ExploreMixToggle(
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(scheme.surfaceContainerHigh)
             .toggleable(value = enabled, role = Role.Switch, onValueChange = { onToggle() })
-            .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+            .padding(vertical = 8.dp)
             .testTag("explore-toggle"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Explore, contentDescription = null, tint = scheme.primary)
+        Icon(Icons.Rounded.Explore, contentDescription = null)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.explore_mix_mode), style = MaterialTheme.typography.titleSmall)

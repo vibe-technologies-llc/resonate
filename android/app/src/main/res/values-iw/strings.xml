@@ -523,7 +523,6 @@
     <string name="player_repeat_one">חזרה על שיר אחד</string>
     <string name="player_volume">עוצמת שמע</string>
     <string name="player_zones">אזורים</string>
-    <string name="player_sleep">שינה</string>
     <string name="player_lyrics">מילים</string>
     <string name="player_queue">תור</string>
     <string name="player_zones_shown">אזורים, מוצג: %1$s</string>
@@ -998,10 +997,10 @@
     <string name="library_party">מסיבה</string>
     <string name="library_listen_together">האזנה משותפת</string>
     <string name="library_your_playlists">רשימות ההשמעה שלך</string>
+    <string name="library_search">חיפוש בספרייה</string>
+    <string name="library_arrange">סידור: %1$s</string>
     <string name="library_paste_a_link">הדבקת קישור</string>
-    <string name="library_no_playlists">עדיין אין רשימות השמעה</string>
     <string name="library_playlist_invitation">אפשר לאסוף שירים תחת שם משלך.</string>
-    <string name="library_overline_playlist">רשימת השמעה</string>
     <string name="library_favourites_empty">לחיצה על הלב בכל שיר שומרת אותו כאן.</string>
     <string name="library_made_for_you">נוצר בשבילך</string>
     <string name="library_mix_empty">אין עדיין שום דבר שמתאים למיקס הזה. כדאי להקשיב קצת ולחזור.</string>
@@ -1011,9 +1010,7 @@
     <string name="library_edit_album_tags">עריכת תגיות האלבום</string>
     <string name="library_go_to_artist">מעבר לאמן</string>
     <string name="library_album_options">אפשרויות האלבום</string>
-    <string name="library_overline_album">אלבום</string>
     <string name="library_artist_options">אפשרויות האמן</string>
-    <string name="library_overline_artist">אמן</string>
     <plurals name="library_not_held_releases">
         <item quantity="one">לא בספרייה שלך · הוצאה אחת</item>
         <item quantity="two">לא בספרייה שלך · שתי הוצאות</item>
@@ -1081,7 +1078,11 @@
     <string name="library_playlist_nothing_to_undo">אין עריכה של רשימת השמעה לביטול</string>
     <string name="home_your_listening">ההאזנה שלך</string>
     <string name="home_jump_back_in">חזרה להאזנה</string>
-    <string name="home_jump_back_in_spoken">%1$s, %2$s</string>
+    <string name="home_lead_playing">מתנגן עכשיו</string>
+    <string name="home_lead_waiting">המקום שבו ההאזנה נעצרה</string>
+    <string name="home_lead_last">הושמע לאחרונה</string>
+    <string name="home_lead_resume">המשך</string>
+    <string name="home_lead_open">פתיחת הנגן</string>
     <string name="home_recently_added">נוספו לאחרונה</string>
     <string name="home_artists">אמנים שהושמעו</string>
     <plurals name="home_artist_plays">
@@ -1090,7 +1091,6 @@
         <item quantity="other">%1$d השמעות</item>
     </plurals>
     <string name="home_play_named">ניגון %1$s</string>
-    <string name="home_devices">המכשירים שלך</string>
     <string name="home_remote">שלט רחוק</string>
     <string name="home_remote_detail">צימוד מכשירים ושליטה בנגינה שלהם</string>
     <string name="home_together">האזנה משותפת</string>
@@ -1460,11 +1460,9 @@
     <string name="server_unstar">הסרת %1$s מהמועדפים</string>
     <string name="server_star">הוספת %1$s למועדפים</string>
     <string name="server_artist_options">אפשרויות האמן</string>
-    <string name="server_artist">אמן</string>
     <string name="server_artist_empty">אין דבר ברשימה של האמן הזה.</string>
     <string name="server_albums">אלבומים</string>
     <string name="server_album_options">אפשרויות האלבום</string>
-    <string name="server_album">אלבום</string>
     <string name="server_album_empty">אין דבר ברשימה של האלבום הזה.</string>
     <string name="server_title">שרת</string>
     <string name="server_nothing_matches">אין התאמות</string>
@@ -1671,6 +1669,7 @@
     <string name="settings_equaliser_off">כבוי</string>
     <string name="settings_version_unknown">לא ידוע</string>
     <string name="settings_version">גרסה %1$s</string>
+    <string name="settings_sounding_through">השמעה דרך</string>
     <string name="settings_search_nothing">לא נמצאו הגדרות</string>
     <string name="settings_search_nothing_detail">אפשר לנסות שמע, תיקיות או שם של שירות.</string>
     <string name="settings_online_on">עטיפות, מילים וחיפוש מוזיקה פועלים</string>
@@ -2247,7 +2246,6 @@
     <string name="stats_title">סטטיסטיקת האזנה</string>
     <string name="stats_wrapped_detail">מבט לאחור על מה שהושמע</string>
     <string name="stats_try_again">ניסיון חוזר</string>
-    <string name="stats_listening_header">ההאזנה שלך</string>
     <string name="stats_top_songs">השירים המובילים</string>
     <string name="stats_show_fewer">הצגת פחות</string>
     <string name="stats_show_all">הצגת הכול</string>

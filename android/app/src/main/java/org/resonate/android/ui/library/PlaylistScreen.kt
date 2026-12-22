@@ -51,11 +51,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,10 +71,10 @@ import org.resonate.android.nativecore.PlaylistLinkInfo
 import org.resonate.android.nativecore.SavedSearch
 import org.resonate.android.nativecore.SharedPlaylist
 import org.resonate.android.nativecore.SyncedDevice
-import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.CollectionRow
+import org.resonate.android.ui.components.Credit
 import org.resonate.android.ui.components.DragHandle
 import org.resonate.android.ui.components.IconTile
 import org.resonate.android.ui.components.LocalSheets
@@ -92,7 +92,7 @@ import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.shownTitle
-import org.resonate.android.ui.theme.ArtworkTheme
+import org.resonate.android.ui.theme.SleeveTheme
 import org.resonate.android.ui.theme.rememberSeedOf
 import org.resonate.android.ui.together.SharingSheet
 import org.resonate.android.words
@@ -292,7 +292,7 @@ fun PlaylistScreen(state: PlaylistScreenState, presses: PlaylistPresses) {
         )
     val words = words()
     val seed = rememberSeedOf(rememberArtwork(playlist?.covers?.firstOrNull(), 0u, 96))
-    ArtworkTheme(seed) {
+    SleeveTheme(seed) {
         CollectionPage(
             name,
             state.rows,
@@ -350,37 +350,35 @@ fun PlaylistScreen(state: PlaylistScreenState, presses: PlaylistPresses) {
                 Column {
                     CollectionHeader(
                         title = name,
-                        overline =
+                        credit =
                             when {
-                                search != null -> stringResource(R.string.library_saved_search)
-                                state.shared == null && followed -> stringResource(R.string.library_overline_followed)
-                                state.shared == null && playlist?.shared == true -> stringResource(R.string.library_overline_shared)
-                                state.shared == null -> stringResource(R.string.library_overline_playlist)
-                                mayEdit -> stringResource(R.string.library_overline_shared)
-                                else -> stringResource(R.string.library_overline_followed)
-                            },
+                                search != null -> R.string.library_saved_search
+                                state.shared == null && followed -> R.string.library_overline_followed
+                                state.shared == null && playlist?.shared == true -> R.string.library_overline_shared
+                                state.shared == null -> null
+                                mayEdit -> R.string.library_overline_shared
+                                else -> R.string.library_overline_followed
+                            }?.let { Credit(stringResource(it), supplied = false) },
+                        spec = sharedSpec(words, rows.map { it.track }),
                         summary = collectionSummary(words, tracks = rows.map { it.track }),
                         onPlay = { presses.playInOrder(rows.map { it.track }) },
                         onShuffle = { presses.playShuffled(rows.map { it.track }) },
                         playable = rows.isNotEmpty(),
                         extra =
                             when {
-                                search != null -> { align ->
-                                    SavedSearchLines(search.text, search.reading(words), align)
-                                }
-                                link != null -> { align ->
+                                search != null -> ({ SavedSearchLines(search.text, search.reading(words)) })
+                                link != null -> ({
                                     LinkedPlaylistLine(
                                         link = link,
                                         refreshing = state.refreshing,
                                         online = state.online,
-                                        align = align,
                                         onRefresh = presses::refreshPlaylistLink,
                                     )
-                                }
+                                })
                                 else -> null
                             },
                     ) { side ->
-                        PlaylistCover(playlist?.covers.orEmpty(), side, shape = MaterialTheme.shapes.extraLarge)
+                        PlaylistCover(playlist?.covers.orEmpty(), side, shape = RectangleShape)
                     }
                     if (search == null && mayEdit && rows.isNotEmpty()) {
                         CollectionRow(
@@ -452,20 +450,18 @@ fun PlaylistScreen(state: PlaylistScreenState, presses: PlaylistPresses) {
 }
 
 @Composable
-private fun SavedSearchLines(text: String, reading: String, align: TextAlign) {
+private fun SavedSearchLines(text: String, reading: String) {
     Column(Modifier.fillMaxWidth()) {
         Text(
             text.ifBlank { stringResource(R.string.library_playlist_every_song) },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = align,
             modifier = Modifier.fillMaxWidth().testTag("saved-search-text"),
         )
         Text(
             reading,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = align,
             modifier = Modifier.fillMaxWidth().testTag("saved-search-reading"),
         )
     }
@@ -476,7 +472,6 @@ private fun LinkedPlaylistLine(
     link: PlaylistLinkInfo,
     refreshing: Boolean,
     online: Boolean,
-    align: TextAlign,
     onRefresh: () -> Unit,
 ) {
     val refreshingFrom = stringResource(R.string.library_playlist_refreshing_from, link.service)
@@ -485,7 +480,6 @@ private fun LinkedPlaylistLine(
             LinkedPlaylistWords.line(words(), link),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = align,
             modifier = Modifier.weight(1f, fill = false).testTag("playlist-link-line"),
         )
         Spacer(Modifier.width(8.dp))

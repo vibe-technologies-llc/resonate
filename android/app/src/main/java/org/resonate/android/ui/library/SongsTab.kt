@@ -2,11 +2,8 @@ package org.resonate.android.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,17 +11,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +46,7 @@ import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.LocalSheets
-import org.resonate.android.ui.components.PlayShuffleButtons
+import org.resonate.android.ui.components.RoundAction
 import org.resonate.android.ui.components.Selection
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.Sizes
@@ -132,32 +127,52 @@ fun SongsShelf(
         remember(songs, words) {
             songs.takeIf { it.isNotEmpty() }?.let { rows -> length(words, rows.sumOf { it.durationMs }) }
         }
-    Box(Modifier.fillMaxSize()) {
+    val parts = filter.parts()
+    BandedShelf(
+        padding,
+        scrolled = { list.scrolled },
+        band = {
+            LibraryBand(
+                facts = pluralStringResource(R.plurals.count_songs, count, count),
+                detail = totalLength,
+                lead =
+                    if (songs.isEmpty()) null
+                    else {
+                        {
+                            RoundAction(
+                                Icons.Rounded.PlayArrow,
+                                stringResource(R.string.rows_play),
+                                onClick = { presses.playInOrder(songs) },
+                                modifier = Modifier.testTag("play-all"),
+                                accented = true,
+                            )
+                            RoundAction(
+                                Icons.Rounded.Shuffle,
+                                stringResource(R.string.rows_shuffle),
+                                onClick = { presses.playShuffled(songs) },
+                                modifier = Modifier.testTag("shuffle-all"),
+                            )
+                        }
+                    },
+                arrange = { ArrangeSongs(filter, parts, presses) },
+            )
+        },
+    ) { under ->
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = list,
-            contentPadding = padding,
+            contentPadding = under,
             modifier = Modifier.fillMaxSize().testTag("songs"),
         ) {
-            if (songs.isNotEmpty()) {
-                item("play") {
-                    PlayShuffleButtons(
-                        onPlay = { presses.playInOrder(songs) },
-                        onShuffle = { presses.playShuffled(songs) },
-                        modifier = Modifier.padding(top = 12.dp),
+            if (parts.isNotEmpty()) {
+                item("chips") {
+                    FilterChips(
+                        filter = filter,
+                        parts = parts,
+                        onRemove = { part -> presses.refine { it.without(part) } },
+                        onClear = presses::clearFilter,
                     )
                 }
-            }
-            item("chips") {
-                FilterChips(
-                    title = pluralStringResource(R.plurals.count_songs, count, count),
-                    detail = totalLength,
-                    filter = filter,
-                    onOrder = { order -> presses.refine { it.copy(order = order) } },
-                    onDescending = { descending -> presses.refine { it.copy(descending = descending) } },
-                    onFilters = presses::filters,
-                    onRemove = { part -> presses.refine { it.without(part) } },
-                    onClear = presses::clearFilter,
-                )
             }
             if (songs.isEmpty()) {
                 item("none") {
@@ -181,115 +196,63 @@ fun SongsShelf(
                 )
             }
         }
-        FastScroller(list, songs.size, Modifier.align(Alignment.TopEnd).padding(padding))
+        FastScroller(list, songs.size, Modifier.align(Alignment.TopEnd).padding(under))
+        }
     }
 }
 
 @Composable
+private fun ArrangeSongs(filter: TrackFilter, parts: List<FilterPart>, presses: SongsPresses) {
+    val filters =
+        if (parts.isEmpty()) stringResource(R.string.library_filters)
+        else stringResource(R.string.library_filters_count, parts.size)
+    ArrangeMenu(
+        Icons.Rounded.Tune,
+        stringResource(R.string.library_arrange, filter.orderLabel(words())),
+        listOf(
+            listOf(MenuEntry.Action(filters, Icons.Rounded.FilterList) { presses.filters() }),
+            TrackOrder.entries.map { order ->
+                MenuEntry.Choice(stringResource(order.label), order == filter.order) {
+                    presses.refine {
+                        if (order == it.order) it.copy(descending = !it.descending) else it.copy(order = order)
+                    }
+                }
+            },
+        ),
+        tag = "sort-songs",
+        lit = parts.isNotEmpty(),
+    )
+}
+
+@Composable
 private fun FilterChips(
-    title: String,
-    detail: String?,
     filter: TrackFilter,
-    onOrder: (TrackOrder) -> Unit,
-    onDescending: (Boolean) -> Unit,
-    onFilters: () -> Unit,
+    parts: List<FilterPart>,
     onRemove: (FilterPart) -> Unit,
     onClear: () -> Unit,
 ) {
-    val parts = filter.parts()
     val words = words()
-    var sorting by remember { mutableStateOf(false) }
-    Column {
-        Row(
-            Modifier.fillMaxWidth().padding(start = Sizes.gutter, end = Sizes.gutter, top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (detail != null) {
-                    Text(
-                        detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Box {
-                FilterChip(
-                    selected = filter.ordered,
-                    onClick = { sorting = true },
-                    label = { Text(filter.orderLabel(words), maxLines = 1) },
-                    leadingIcon = {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = Sizes.gutter, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        parts.forEach { part ->
+            item(part.name) {
+                InputChip(
+                    selected = true,
+                    onClick = { onRemove(part) },
+                    label = { Text(filter.label(words, part), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = {
                         Icon(
-                            if (filter.descending) Icons.Rounded.ArrowDownward
-                            else Icons.Rounded.ArrowUpward,
-                            null,
+                            Icons.Rounded.Close,
+                            stringResource(R.string.library_remove_named, filter.label(words, part)),
                             Modifier.size(FilterChipDefaults.IconSize),
                         )
                     },
-                    trailingIcon = {
-                        Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize))
-                    },
-                    modifier = Modifier.testTag("sort-songs"),
-                )
-                GroupedMenu(
-                    sorting,
-                    { sorting = false },
-                    listOf(
-                        TrackOrder.entries.map { order ->
-                            MenuEntry.Choice(stringResource(order.label), order == filter.order) {
-                                if (order == filter.order) onDescending(!filter.descending)
-                                else onOrder(order)
-                            }
-                        }
-                    ),
                 )
             }
-            FilterChip(
-                selected = parts.isNotEmpty(),
-                onClick = onFilters,
-                label = {
-                    Text(
-                        if (parts.isEmpty()) stringResource(R.string.library_filters)
-                        else stringResource(R.string.library_filters_count, parts.size),
-                        maxLines = 1,
-                    )
-                },
-                leadingIcon = {
-                    Icon(Icons.Rounded.FilterList, null, Modifier.size(FilterChipDefaults.IconSize))
-                },
-                modifier = Modifier.testTag("filter-songs"),
-            )
         }
-        if (parts.isNotEmpty() || filter.ordered) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = Sizes.gutter, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                parts.forEach { part ->
-                    item(part.name) {
-                        InputChip(
-                            selected = true,
-                            onClick = { onRemove(part) },
-                            label = {
-                                Text(filter.label(words, part), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    stringResource(R.string.library_remove_named, filter.label(words, part)),
-                                    Modifier.size(FilterChipDefaults.IconSize),
-                                )
-                            },
-                        )
-                    }
-                }
-                item("clear") { TextButton(onClick = onClear) { Text(stringResource(R.string.library_clear)) } }
-            }
-        }
+        item("clear") { TextButton(onClick = onClear) { Text(stringResource(R.string.library_clear)) } }
     }
 }

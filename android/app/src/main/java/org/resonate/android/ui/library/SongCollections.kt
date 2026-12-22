@@ -1,13 +1,10 @@
 package org.resonate.android.ui.library
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.ViewModel
@@ -44,14 +41,18 @@ import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.SuggestedSearch
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.PlaylistCover
+import org.resonate.android.ui.components.QuietLine
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.TrackRow
+import org.resonate.android.ui.components.rememberArtwork
 import org.resonate.android.ui.components.rememberSelection
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.search.DownloadCard
 import org.resonate.android.ui.search.DownloadChooser
 import org.resonate.android.ui.search.Downloads
+import org.resonate.android.ui.theme.SleeveTheme
+import org.resonate.android.ui.theme.rememberSeedOf
 import org.resonate.android.words
 
 data class MixPage(val tracks: List<Track>, val covers: List<ULong>)
@@ -118,7 +119,7 @@ class SuggestedViewModel(private val resonate: Resonate, search: SuggestedSearch
 
 data class SongCollectionState(
     val title: String,
-    val overline: String,
+    val seedSong: ULong? = null,
     val loaded: Loaded<List<Track>>,
     val playing: ULong?,
     val tag: String,
@@ -181,7 +182,6 @@ private class ModelSongCollectionPresses(
 fun favouritesState(loaded: Loaded<List<Track>>, playing: ULong?) =
     SongCollectionState(
         title = stringResource(R.string.library_favourites),
-        overline = stringResource(R.string.library_overline_playlist),
         loaded = loaded,
         playing = playing,
         tag = "favourites",
@@ -192,7 +192,6 @@ fun favouritesState(loaded: Loaded<List<Track>>, playing: ULong?) =
 fun suggestedState(name: String, detail: String, loaded: Loaded<List<Track>>, playing: ULong?) =
     SongCollectionState(
         title = name,
-        overline = stringResource(R.string.library_made_for_you),
         detail = detail,
         loaded = loaded,
         playing = playing,
@@ -223,17 +222,17 @@ fun MixScreen(mix: Mix) {
     SongCollection(
         state = SongCollectionState(
             title = stringResource(mix.title),
-            overline = stringResource(R.string.library_made_for_you),
             detail = stringResource(mix.subtitle),
             loaded = loaded.map { it.tracks },
             playing = playing,
             tag = "mix",
+            seedSong = covers.firstOrNull(),
             empty = stringResource(R.string.library_mix_empty),
         ),
         onRetry = model.retry::again,
         exploreScope = ExploreScope.Filtered(mix.filter()),
     ) { side ->
-        PlaylistCover(covers, side, shape = MaterialTheme.shapes.extraLarge)
+        PlaylistCover(covers, side, shape = RectangleShape)
     }
 }
 
@@ -248,12 +247,14 @@ fun SuggestedScreen(suggested: Screen.Suggested) {
     val playing by model.playing.collectAsStateWithLifecycle()
     val covers = loaded.valueOrNull()?.covers.orEmpty()
     SongCollection(
-        state = suggestedState(suggested.name, suggested.detail, loaded.map { it.tracks }, playing),
+        state =
+            suggestedState(suggested.name, suggested.detail, loaded.map { it.tracks }, playing)
+                .copy(seedSong = covers.firstOrNull()),
         onRetry = model.retry::again,
         exploreScope = ExploreScope.Saved(suggested.search.native()),
         keep = { resonate.features.keepSearchAsPlaylist(suggested.name, suggested.search.native()) },
     ) { side ->
-        PlaylistCover(covers, side, shape = MaterialTheme.shapes.extraLarge)
+        PlaylistCover(covers, side, shape = RectangleShape)
     }
 }
 
@@ -352,6 +353,18 @@ fun SongCollectionPage(
     downloadCard: @Composable () -> Unit = {},
     cover: @Composable (Dp) -> Unit,
 ) {
+    val seed = rememberSeedOf(rememberArtwork(state.seedSong, 0u, SEED_EDGE))
+    SleeveTheme(seed) { SongCollectionSleeve(state, presses, explore, downloadCard, cover) }
+}
+
+@Composable
+private fun SongCollectionSleeve(
+    state: SongCollectionState,
+    presses: SongCollectionPresses,
+    explore: SongCollectionExplore?,
+    downloadCard: @Composable () -> Unit,
+    cover: @Composable (Dp) -> Unit,
+) {
     val tracks = state.loaded.valueOrNull().orEmpty()
     val selection = rememberSelection<ULong>()
     LaunchedEffect(tracks) { selection.retain(tracks) { it.id } }
@@ -415,20 +428,9 @@ fun SongCollectionPage(
         item("header") {
             CollectionHeader(
                 title = state.title,
-                overline = state.overline,
                 summary = collectionSummary(words(), tracks = shown),
-                extra =
-                    state.detail?.let { text ->
-                        { align ->
-                            Text(
-                                text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = align,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    },
+                spec = sharedSpec(words(), shown),
+                extra = state.detail?.let { text -> { QuietLine(text) } },
                 onPlay = { presses.playCollection(shown, 0, false) },
                 onShuffle = { presses.playCollection(shown, 0, true) },
                 playable = shown.isNotEmpty(),
@@ -480,3 +482,5 @@ fun SongCollectionPage(
         }
     }
 }
+
+private const val SEED_EDGE = 96

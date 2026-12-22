@@ -6,11 +6,8 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,20 +17,15 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -46,20 +38,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.window.core.layout.WindowSizeClass
-import java.time.LocalDate
 import org.resonate.android.R
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.SuggestedList
-import org.resonate.android.ui.components.CoverTile
-import org.resonate.android.ui.components.CoverTiles
 import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.SuppliedText
-import org.resonate.android.ui.components.SymbolArt
-import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.icon
 import org.resonate.android.ui.library.ArtistCard
@@ -73,63 +59,20 @@ import org.resonate.android.ui.library.screen
 import org.resonate.android.ui.library.shownTitle
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.screen
-import org.resonate.android.words
 
-@Immutable
-data class HomeSections(
-    val tiles: List<JumpBackTile>,
-    val columns: Int,
-    val mixes: List<SuggestedList>,
-    val recent: List<AlbumHit>,
-    val artists: List<PlayedArtist>,
-    val heard: ListeningGlance.Heard?,
-    val glanceDay: LocalDate?,
-    val wide: Boolean,
-)
-
-@Composable
-fun rememberHomeSections(state: HomeState): HomeSections {
-    val wide =
-        currentWindowAdaptiveInfo()
-            .windowSizeClass
-            .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val columns = JumpBackGrid.columns(wide, rememberLargeText())
-    val tiles =
-        remember(state.played, state.anyFavourite, columns) {
-            JumpBackIn.shown(state.played, state.anyFavourite, columns)
-        }
-    return HomeSections(
-        tiles = tiles,
-        columns = columns,
-        mixes = state.mixes,
-        recent = state.recent,
-        artists = state.artists,
-        heard = state.heard,
-        glanceDay = state.day,
-        wide = wide,
-    )
-}
-
-fun LazyListScope.catalogSections(sections: HomeSections, presses: HomePresses, seeAll: String) {
-    if (sections.tiles.isEmpty()) {
-        recentlyAdded(sections.recent, presses, seeAll)
-        madeForYou(sections.mixes, presses, seeAll)
-    } else {
-        item("jump-back-title") { SectionHeader(stringResource(R.string.home_jump_back_in)) }
-        item("jump-back") { JumpBackGridOf(sections.tiles, sections.columns) { presses.open(it.screen) } }
-        madeForYou(sections.mixes, presses, seeAll)
-        recentlyAdded(sections.recent, presses, seeAll)
-    }
-    if (sections.artists.isNotEmpty()) {
+fun LazyListScope.catalogSections(state: HomeState, presses: HomePresses) {
+    jumpBackIn(state.played, presses)
+    recentlyAdded(state.recent, presses)
+    madeForYou(state.mixes, presses)
+    if (state.artists.isNotEmpty()) {
         item("artists-title") {
             SectionHeader(
                 stringResource(R.string.home_artists),
-                action = seeAll,
-                onAction = { presses.showLibrary(LibraryOpening.mostPlayedArtists) },
+                onOpen = { presses.showLibrary(LibraryOpening.mostPlayedArtists) },
             )
         }
         item("artists") {
-            Shelf(sections.artists, key = { "artist:${it.name}" }, Modifier.testTag("home-artists")) { artist ->
+            Shelf(state.artists, key = { "artist:${it.name}" }, Modifier.testTag("home-artists")) { artist ->
                 ArtistCard(
                     artist.name.ifBlank { stringResource(R.string.unknown_artist) },
                     artist.cover,
@@ -141,14 +84,28 @@ fun LazyListScope.catalogSections(sections: HomeSections, presses: HomePresses, 
     }
 }
 
-private fun LazyListScope.madeForYou(mixes: List<SuggestedList>, presses: HomePresses, seeAll: String) {
+private fun LazyListScope.jumpBackIn(albums: List<HeardAlbum>, presses: HomePresses) {
+    if (albums.isEmpty()) return
+    item("jump-back-title") { SectionHeader(stringResource(R.string.home_jump_back_in)) }
+    item("jump-back") {
+        val edge = min(HEARD_COVER * LocalDensity.current.fontScale, HEARD_COVER_WIDEST)
+        Shelf(albums, key = { it.key }, Modifier.testTag("jump-back-in")) { album ->
+            CoverCard(
+                title = album.title,
+                detail = album.artist.ifBlank { null },
+                onClick = { presses.open(album.screen) },
+                modifier = Modifier.width(edge).testTag("jump-back-tile"),
+            ) {
+                SongArtwork(album.cover, edge, shape = MaterialTheme.shapes.medium)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.madeForYou(mixes: List<SuggestedList>, presses: HomePresses) {
     if (mixes.isEmpty()) return
     item("mixes-title") {
-        SectionHeader(
-            stringResource(R.string.library_made_for_you),
-            action = seeAll,
-            onAction = { presses.open(Screen.Suggestions) },
-        )
+        SectionHeader(stringResource(R.string.library_made_for_you), onOpen = { presses.open(Screen.Suggestions) })
     }
     item("mixes") {
         Shelf(mixes, key = { it.id }, Modifier.testTag("home-mixes")) { list ->
@@ -157,50 +114,15 @@ private fun LazyListScope.madeForYou(mixes: List<SuggestedList>, presses: HomePr
     }
 }
 
-private fun LazyListScope.recentlyAdded(albums: List<AlbumHit>, presses: HomePresses, seeAll: String) {
+private fun LazyListScope.recentlyAdded(albums: List<AlbumHit>, presses: HomePresses) {
     if (albums.isEmpty()) return
     item("recent-title") {
         SectionHeader(
             stringResource(R.string.home_recently_added),
-            action = seeAll,
-            onAction = { presses.showLibrary(LibraryOpening.recentlyAdded) },
+            onOpen = { presses.showLibrary(LibraryOpening.recentlyAdded) },
         )
     }
     item("recent") { RecentAlbums(albums, onOpen = { presses.open(it.screen) }, onPlay = presses::playAlbum) }
-}
-
-@Composable
-private fun JumpBackGridOf(tiles: List<JumpBackTile>, columns: Int, onOpen: (JumpBackTile) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp).testTag("jump-back-in"),
-        verticalArrangement = Arrangement.spacedBy(CoverTiles.gap),
-    ) {
-        tiles.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CoverTiles.gap)) {
-                row.forEach { tile ->
-                    JumpBackTileView(tile, Modifier.weight(1f).fillMaxHeight()) { onOpen(tile) }
-                }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun JumpBackTileView(tile: JumpBackTile, modifier: Modifier, onClick: () -> Unit) {
-    val words = words()
-    CoverTile(
-        tile.title(words),
-        onClick = onClick,
-        modifier = modifier.testTag("jump-back-tile"),
-        supplied = tile is JumpBackTile.Album,
-        spoken = tile.spoken(words),
-    ) { edge ->
-        when (tile) {
-            is JumpBackTile.Album -> SongArtwork(tile.cover, edge, shape = RectangleShape)
-            JumpBackTile.Favourites -> SymbolArt(Icons.Rounded.Favorite, edge)
-        }
-    }
 }
 
 @Composable
@@ -256,11 +178,11 @@ private fun RecentAlbumCard(album: AlbumHit, edge: Dp, onOpen: (AlbumHit) -> Uni
     Column(Modifier.width(edge).testTag("recent-album")) {
         Box {
             Box(
-                Modifier.clip(MaterialTheme.shapes.extraLarge)
+                Modifier.clip(MaterialTheme.shapes.large)
                     .semantics { hideFromAccessibility() }
                     .clickable { onOpen(album) }
             ) {
-                SongArtwork(album.artworkTrack, edge, shape = MaterialTheme.shapes.extraLarge)
+                SongArtwork(album.artworkTrack, edge, shape = MaterialTheme.shapes.large)
             }
             PlayOnCover(title, { onPlay(album) }, Modifier.align(Alignment.BottomEnd).padding(10.dp))
         }
@@ -269,7 +191,7 @@ private fun RecentAlbumCard(album: AlbumHit, edge: Dp, onOpen: (AlbumHit) -> Uni
             Modifier.fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button) { onOpen(album) }
-                .padding(horizontal = 4.dp, vertical = 2.dp)
+                .padding(vertical = 2.dp)
         ) {
             SuppliedText(title, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
             SuppliedText(
@@ -290,6 +212,8 @@ private fun PlayOnCover(named: String, onClick: () -> Unit, modifier: Modifier =
     }
 }
 
+private val HEARD_COVER = 124.dp
+private val HEARD_COVER_WIDEST = 180.dp
 private val RECENT_COVER = 200.dp
 private val RECENT_COVER_WIDEST = 260.dp
 private val PLAY_BUTTON = 44.dp

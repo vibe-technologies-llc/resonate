@@ -6,6 +6,7 @@ import org.resonate.android.Words
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.length
+import org.resonate.android.ui.quality
 
 data class PlaylistEntry(val key: String, val position: Int, val track: Track)
 
@@ -79,6 +80,9 @@ fun collectionSummary(words: Words, vararg leading: String?, tracks: List<Track>
                 tracks.takeIf { it.isNotEmpty() }?.let { songs -> length(words, songs.sumOf { it.durationMs }) }
             ))
         .let(Bidi::joined)
+
+fun sharedSpec(words: Words, tracks: List<Track>): String? =
+    tracks.map { it.quality(words) }.distinct().singleOrNull()?.ifBlank { null }
 
 fun greeting(words: Words, hour: Int): String =
     when (hour) {

@@ -67,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -93,6 +94,7 @@ import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SleeveType
 import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.shownTitle
@@ -306,39 +308,29 @@ private fun LazyListScope.reportItems(report: AnalysisReport) {
 @Composable
 private fun VerdictCard(verdict: Verdict) {
     val scheme = MaterialTheme.colorScheme
-    val (container, content, icon) =
+    val (tint, icon) =
         when (verdict.tone) {
-            Tone.GOOD -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, Icons.Rounded.Verified)
-            Tone.WARNING -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, Icons.Rounded.WarningAmber)
-            Tone.BAD -> Triple(scheme.errorContainer, scheme.onErrorContainer, Icons.Rounded.ErrorOutline)
-            Tone.NEUTRAL -> Triple(scheme.surfaceContainerHighest, scheme.onSurface, Icons.AutoMirrored.Rounded.HelpOutline)
+            Tone.GOOD -> scheme.onSurface to Icons.Rounded.Verified
+            Tone.WARNING -> scheme.tertiary to Icons.Rounded.WarningAmber
+            Tone.BAD -> scheme.error to Icons.Rounded.ErrorOutline
+            Tone.NEUTRAL -> scheme.onSurfaceVariant to Icons.AutoMirrored.Rounded.HelpOutline
         }
-    Surface(
-        color = container,
-        contentColor = content,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp).testTag("verdict"),
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp).testTag("verdict"),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(40.dp))
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text(verdict.title, style = MaterialTheme.typography.titleLarge)
-                Text(verdict.detail, style = MaterialTheme.typography.bodyMedium)
-            }
+        Icon(icon, null, Modifier.size(32.dp), tint = tint)
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(verdict.title, style = SleeveType.headline(verdict.title))
+            Text(verdict.detail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun Plot(content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp),
-    ) {
-        Box(Modifier.padding(16.dp)) { content() }
-    }
+    Box(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp)) { content() }
 }
 
 @Composable
@@ -446,17 +438,13 @@ private fun MetricGrid(metrics: List<Metric>) {
 
 @Composable
 private fun MetricTile(metric: Metric, modifier: Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.large,
-        modifier = modifier,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(metric.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            Text(metric.value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-            Text(metric.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Column(modifier.padding(vertical = 4.dp)) {
+        Text(metric.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            metric.value,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        )
+        Text(metric.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

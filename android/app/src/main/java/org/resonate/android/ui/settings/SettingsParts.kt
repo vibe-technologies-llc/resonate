@@ -131,7 +131,7 @@ fun ListLoading() {
 
 @Composable
 fun SettingIcon(icon: ImageVector) {
-    Icon(icon, contentDescription = null)
+    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable

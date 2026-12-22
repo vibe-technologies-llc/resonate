@@ -161,6 +161,7 @@ import org.resonate.android.ui.equaliser.RoomCorrectionPageState
 import org.resonate.android.ui.equaliser.RoomCorrectionPresses
 import org.resonate.android.ui.equaliser.RunningTest
 import org.resonate.android.ui.equaliser.Testing
+import org.resonate.android.ui.home.HeardAlbum
 import org.resonate.android.ui.home.HomePage
 import org.resonate.android.ui.home.HomePresses
 import org.resonate.android.ui.home.HomeState
@@ -842,7 +843,6 @@ fun HomeOnStage(scene: LabScene, withReleasesAndDevices: Boolean = false) {
             refreshing = false,
             hour = STAGED_HOUR,
             played = scene.home.played,
-            anyFavourite = scene.favourites > 0,
             mixes = scene.home.mixes,
             recent = scene.home.recent,
             artists = scene.home.artists,
@@ -853,6 +853,8 @@ fun HomeOnStage(scene: LabScene, withReleasesAndDevices: Boolean = false) {
             newReleases = if (withReleasesAndDevices) stagedNewReleases(scene) else emptyList(),
             devices = if (withReleasesAndDevices) stagedSyncStatus(scene).devices.filter(::mayDrive) else emptyList(),
             handoffs = if (withReleasesAndDevices) stagedHandoffs() else emptyList(),
+            loaded = scene.queue?.current,
+            sounding = scene.queue?.playing == true,
         ),
         Unpressed,
     )
@@ -1492,6 +1494,12 @@ object Unpressed :
     override fun tools() {}
 
     override fun newPlaylist() {}
+
+    override fun search() {}
+
+    override fun settings() {}
+
+    override fun playHeard(album: HeardAlbum, shuffled: Boolean) {}
 
     override fun play(songs: List<Track>, index: Int) {}
 

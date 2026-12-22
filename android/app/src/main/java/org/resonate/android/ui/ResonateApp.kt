@@ -2,6 +2,7 @@ package org.resonate.android.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +36,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -71,7 +73,9 @@ import org.resonate.android.Welcoming
 import org.resonate.android.ui.components.ArtworkClock
 import org.resonate.android.ui.components.Banners
 import org.resonate.android.ui.components.FollowArtworkChanges
+import org.resonate.android.ui.components.FooterGround
 import org.resonate.android.ui.components.LocalArtworkClock
+import org.resonate.android.ui.components.LocalFooterGround
 import org.resonate.android.ui.components.LocalPageBottomPadding
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.SheetHost
@@ -213,10 +217,19 @@ fun AppShell(
         if (short && fitted != NavigationSuiteType.WideNavigationRailCollapsed)
             NavigationSuiteType.NavigationRail
         else fitted
+    val footerGround = remember { FooterGround() }
+    val surface = MaterialTheme.colorScheme.surface
+    val ground by animateColorAsState(footerGround.color ?: surface, label = "footerGround")
     NavigationSuiteScaffold(
         modifier = modifier,
         navigationSuiteType = suite,
         containerColor = MaterialTheme.colorScheme.surface,
+        navigationSuiteColors =
+            NavigationSuiteDefaults.colors(
+                shortNavigationBarContainerColor = ground,
+                navigationBarContainerColor = ground,
+                navigationRailContainerColor = ground,
+            ),
         navigationItems = {
             rootScreens.forEach { screen ->
                 val destination = destinations.getValue(screen)
@@ -256,13 +269,17 @@ fun AppShell(
         var footerHeight by remember { mutableIntStateOf(0) }
         val footerPadding = with(LocalDensity.current) { footerHeight.toDp() }
         Box(Modifier.fillMaxSize().then(bottom)) {
-            CompositionLocalProvider(LocalPageBottomPadding provides footerPadding) { pages() }
+            CompositionLocalProvider(
+                LocalPageBottomPadding provides footerPadding,
+                LocalFooterGround provides footerGround,
+            ) {
+                pages()
+            }
             Column(
                 Modifier.align(Alignment.BottomCenter),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 aboveFooter()
-                val ground = MaterialTheme.colorScheme.surface
                 Column(
                     Modifier.onSizeChanged { footerHeight = it.height }.drawWithCache {
                         val brush =

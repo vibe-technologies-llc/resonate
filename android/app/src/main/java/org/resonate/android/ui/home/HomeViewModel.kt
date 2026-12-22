@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -19,10 +18,13 @@ import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.SuggestedList
 import org.resonate.android.nativecore.SyncedDevice
+import org.resonate.android.nativecore.Track
+import org.resonate.android.nativecore.Transport
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.library.catalogChanges
 import org.resonate.android.ui.library.catalogReady
 import org.resonate.android.ui.library.playInOrder
+import org.resonate.android.ui.library.playShuffled
 import org.resonate.android.ui.library.savedSearchFully
 import org.resonate.android.ui.settings.mayDrive
 import org.resonate.android.ui.settings.orderedDevices
@@ -45,14 +47,7 @@ class HomeViewModel(private val resonate: Resonate) : ViewModel() {
 
     fun reread() = resonate.library.reread()
 
-    val anyFavourite: StateFlow<Boolean> =
-        resonate.library.allTracks
-            .map { songs -> songs.any { it.favourite } }
-            .distinctUntilChanged()
-            .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, shared, false)
-
-    val played: StateFlow<List<JumpBackTile.Album>> = feed.played
+    val played: StateFlow<List<HeardAlbum>> = feed.played
 
     val recent: StateFlow<List<AlbumHit>> = feed.recent
 
@@ -102,6 +97,26 @@ class HomeViewModel(private val resonate: Resonate) : ViewModel() {
         resonate.attempt(viewModelScope) { native ->
             val tracks = withContext(Dispatchers.IO) { native.albumTracks(album.key) }
             resonate.playInOrder(tracks)
+        }
+
+    val loaded: StateFlow<Track?> =
+        resonate.library.snapshot
+            .map { it?.current }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, shared, resonate.library.snapshot.value?.current)
+
+    val sounding: StateFlow<Boolean> =
+        resonate.library.snapshot
+            .map { it?.transport == Transport.PLAYING || it?.transport == Transport.LOADING }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, shared, false)
+
+    fun toggle() = resonate.playback.toggle()
+
+    fun playHeard(album: HeardAlbum, shuffled: Boolean) =
+        resonate.attempt(viewModelScope) { native ->
+            val tracks = withContext(Dispatchers.IO) { native.albumTracks(album.key) }
+            if (shuffled) resonate.playShuffled(tracks) else resonate.playInOrder(tracks)
         }
 
     fun playMix(list: SuggestedList) =

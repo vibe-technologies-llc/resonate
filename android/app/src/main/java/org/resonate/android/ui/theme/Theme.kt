@@ -8,23 +8,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -170,6 +173,43 @@ fun ArtworkTheme(scheme: ColorScheme, content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+object PageGround {
+    private const val COVER_SHARE_IN_THE_DARK = 0.38f
+    private const val COVER_SHARE_IN_THE_LIGHT = 0.6f
+
+    fun of(scheme: ColorScheme, dark: Boolean, pitchBlack: Boolean): Color =
+        if (pitchBlack) Color.Black
+        else
+            lerp(
+                scheme.surface,
+                scheme.primaryContainer,
+                if (dark) COVER_SHARE_IN_THE_DARK else COVER_SHARE_IN_THE_LIGHT,
+            )
+
+    fun worn(scheme: ColorScheme, dark: Boolean, pitchBlack: Boolean): ColorScheme {
+        val ground = of(scheme, dark, pitchBlack)
+        return scheme.copy(surface = ground, background = ground)
+    }
+}
+
+@Composable
+fun SleeveTheme(seed: Color?, content: @Composable () -> Unit) {
+    val drawn = rememberSchemeOf(seed)
+    val scheme =
+        if (seed == null) MaterialTheme.colorScheme
+        else PageGround.worn(drawn, LocalDarkTheme.current, LocalPitchBlack.current)
+    val ground by animateColorAsState(scheme.surface, tween(GROUND_ARRIVES_MS), label = "ground")
+    MaterialExpressiveTheme(
+        colorScheme = scheme.copy(surface = ground, background = ground),
+        motionScheme = MotionScheme.expressive(),
+        typography = ResonateTypography,
+        shapes = ResonateShapes,
+        content = content,
+    )
+}
+
+private const val GROUND_ARRIVES_MS = 280
 
 const val SEED_OUTLASTS_ITS_COVER_MS = 600L
 

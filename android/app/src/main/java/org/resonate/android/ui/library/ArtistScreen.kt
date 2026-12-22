@@ -2,14 +2,9 @@ package org.resonate.android.ui.library
 
 import android.net.Uri
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -19,8 +14,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,12 +24,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -51,6 +44,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.resonate.android.Bidi
 import org.resonate.android.DownloadPlan
 import org.resonate.android.DownloadState
 import org.resonate.android.R
@@ -62,11 +56,13 @@ import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
-import org.resonate.android.ui.components.ArtistPortrait
+import org.resonate.android.ui.components.Credit
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Picture
+import org.resonate.android.ui.components.QuietLine
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sheets
+import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberArtwork
 import org.resonate.android.ui.components.rememberPicture
@@ -79,7 +75,7 @@ import org.resonate.android.ui.search.DownloadChooser
 import org.resonate.android.ui.search.Downloads
 import org.resonate.android.ui.search.OnlineSongSheet
 import org.resonate.android.ui.search.onlineSongActions
-import org.resonate.android.ui.theme.ArtworkTheme
+import org.resonate.android.ui.theme.SleeveTheme
 import org.resonate.android.ui.theme.rememberSeedOf
 import org.resonate.android.words
 
@@ -265,14 +261,14 @@ fun ArtistScreen(state: ArtistScreenState, presses: ArtistPresses) {
     var everySongLacked by rememberSaveable { mutableStateOf(false) }
     val page = state.page.valueOrNull()
     val portraitSong = state.portraitSong
-    val portraitEdge = with(LocalDensity.current) { NARROW_HEADER_COVER_AT_MOST.roundToPx() }
+    val portraitEdge = LocalWindowInfo.current.containerSize.width
     val picture = rememberPicture(state.information?.picture, portraitEdge)
     val seed = rememberSeedOf(picture ?: rememberArtwork(portraitSong, 0u, 96))
     val every = page?.tracks.orEmpty()
     val listed = if (everySong || every.size <= SONGS_FOLDED) every else every.take(SONGS_FOLDED)
     val selection = rememberSelection<ULong>()
     LaunchedEffect(listed) { selection.retain(listed) { it.id } }
-    ArtworkTheme(seed) {
+    SleeveTheme(seed) {
         CollectionPage(
             state.name,
             state.page,
@@ -323,9 +319,9 @@ fun ArtistScreen(state: ArtistScreenState, presses: ArtistPresses) {
             item("header") {
                 CollectionHeader(
                     title = state.name,
-                    overline =
+                    credit =
                         about?.let { artistLine(it.kind, it.country, it.area) }?.ifBlank { null }
-                            ?: stringResource(R.string.library_overline_artist),
+                            ?.let { Credit(it, supplied = false) },
                     summary =
                         collectionSummary(
                             words(),
@@ -339,17 +335,8 @@ fun ArtistScreen(state: ArtistScreenState, presses: ArtistPresses) {
                     playable = tracks.isNotEmpty(),
                     extra =
                         about?.genres?.takeIf { it.isNotEmpty() }?.let { genres ->
-                            { _ ->
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp, androidx.compose.ui.Alignment.CenterHorizontally),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    genres.take(GENRES_SHOWN).forEach { Tag(it) }
-                                }
-                            }
+                            { QuietLine(Bidi.joined(genres.take(GENRES_SHOWN))) }
                         },
-                    coverShape = CircleShape,
                 ) { side ->
                     Portrait(picture, portraitSong, side)
                 }
@@ -458,19 +445,8 @@ fun ArtistScreen(state: ArtistScreenState, presses: ArtistPresses) {
 
 @Composable
 private fun Portrait(picture: android.graphics.Bitmap?, song: ULong?, side: Dp) {
-    if (picture != null) Picture(picture, Modifier.size(side), CircleShape, Icons.Rounded.Person)
-    else ArtistPortrait(song, side)
-}
-
-@Composable
-private fun Tag(text: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.small,
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-    }
+    if (picture != null) Picture(picture, Modifier.size(side), RectangleShape, Icons.Rounded.Person)
+    else SongArtwork(song, side, shape = RectangleShape, placeholder = Icons.Rounded.Person)
 }
 
 fun siteOf(link: String): String =

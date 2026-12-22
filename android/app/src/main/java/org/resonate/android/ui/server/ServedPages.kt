@@ -1,22 +1,21 @@
 package org.resonate.android.ui.server
 
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
 import org.resonate.android.nativecore.ServedAlbum
 import org.resonate.android.nativecore.ServedSong
+import org.resonate.android.ui.components.Credit
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.rememberServedCover
-import org.resonate.android.ui.library.ArtistLink
 import org.resonate.android.ui.library.CollectionHeader
 import org.resonate.android.ui.library.CollectionPage
 import org.resonate.android.ui.library.EmptyCollection
@@ -27,7 +26,7 @@ import org.resonate.android.ui.library.Shelf
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
-import org.resonate.android.ui.theme.ArtworkTheme
+import org.resonate.android.ui.theme.SleeveTheme
 import org.resonate.android.ui.theme.rememberSeedOf
 import org.resonate.android.words
 
@@ -72,7 +71,7 @@ fun ServedArtistPage(state: ServedArtistState, presses: ServedPagePresses) {
     val screen = state.artist
     val seed = rememberSeedOf(rememberServedCover(screen.uri, screen.cover, SEED_EDGE))
     val name = screen.name.ifBlank { stringResource(R.string.unknown_artist) }
-    ArtworkTheme(seed) {
+    SleeveTheme(seed) {
         CollectionPage(
             name,
             state.albums,
@@ -103,18 +102,16 @@ fun ServedArtistPage(state: ServedArtistState, presses: ServedPagePresses) {
             item("header") {
                 CollectionHeader(
                     title = name,
-                    overline = stringResource(R.string.server_artist),
                     summary = artistSummary(words(), albums),
                     onPlay = { presses.play(screen.uri) },
                     onShuffle = { presses.shuffle(screen.uri) },
                     playable = albums.isNotEmpty(),
-                    coverShape = CircleShape,
                 ) { side ->
                     ServedCover(
                         screen.uri,
                         screen.cover,
                         side,
-                        shape = CircleShape,
+                        shape = RectangleShape,
                         placeholder = Icons.Rounded.Person,
                     )
                 }
@@ -149,7 +146,7 @@ fun ServedAlbumPage(state: ServedAlbumState, presses: ServedPagePresses) {
     val screen = state.album
     val title = screen.name.ifBlank { stringResource(R.string.server_unknown_album) }
     val seed = rememberSeedOf(rememberServedCover(screen.uri, screen.cover, SEED_EDGE))
-    ArtworkTheme(seed) {
+    SleeveTheme(seed) {
         CollectionPage(
             title,
             state.songs,
@@ -180,20 +177,17 @@ fun ServedAlbumPage(state: ServedAlbumState, presses: ServedPagePresses) {
             item("header") {
                 CollectionHeader(
                     title = title,
-                    overline = stringResource(R.string.server_album),
                     summary = albumSummary(words(), shown),
                     onPlay = { presses.play(screen.uri) },
                     onShuffle = { presses.shuffle(screen.uri) },
                     playable = shown.isNotEmpty(),
-                    link = {
-                        if (screen.artist.isNotBlank()) ArtistLink(screen.artist, null, null)
-                    },
+                    credit = screen.artist.takeIf { it.isNotBlank() }?.let { Credit(it) },
                 ) { side ->
                     ServedCover(
                         screen.uri,
                         screen.cover,
                         side,
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = RectangleShape,
                     )
                 }
             }

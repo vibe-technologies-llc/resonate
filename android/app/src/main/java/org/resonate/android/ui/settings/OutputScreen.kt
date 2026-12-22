@@ -31,18 +31,15 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -77,6 +74,8 @@ import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SleeveType
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.kilohertz
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.words
@@ -503,47 +502,24 @@ private fun LazyListScope.outputSetups(
 private fun RouteCard(playing: AudioOutput?, playingName: String, pending: String?) {
     val scheme = MaterialTheme.colorScheme
     val words = words()
-    Card(
-        modifier =
-            Modifier.fillMaxWidth()
-                .padding(horizontal = Sizes.gutter, vertical = 8.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag("route"),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = scheme.primaryContainer,
-                contentColor = scheme.onPrimaryContainer,
-            ),
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = Sizes.gutter, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("route")
     ) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = scheme.primary,
-                contentColor = scheme.onPrimary,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.size(56.dp),
-            ) {
-                Icon(
-                    playing?.let(::iconFor) ?: Icons.Rounded.Speaker,
-                    contentDescription = null,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.output_playing_through),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(playingName, style = MaterialTheme.typography.titleLarge)
-                playing?.let { outputSubtitle(words, it) }?.takeIf { it != playingName }?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+        Text(
+            stringResource(R.string.output_playing_through),
+            style = MaterialTheme.typography.labelLarge,
+            color = scheme.onSurfaceVariant,
+        )
+        SuppliedText(playingName, style = SleeveType.headline(playingName))
+        playing?.let { outputSubtitle(words, it) }?.takeIf { it != playingName }?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
         if (pending != null) {
             Row(
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
