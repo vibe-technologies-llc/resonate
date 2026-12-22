@@ -1,6 +1,4 @@
-use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Context, Entity, ParentElement as _, Window,
-};
+use gpui::{App, AppContext as _, Context, Entity, GlobalContext as _, ParentElement as _, Window};
 
 use crate::{
     Notice, ResonateApp, Setting,

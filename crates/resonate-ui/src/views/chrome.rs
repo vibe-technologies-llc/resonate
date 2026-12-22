@@ -211,9 +211,17 @@ const fn closing_on(system: OperatingSystem) -> Closing {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn hide_the_app(cx: &mut App) {
+    cx.hide();
+}
+
+#[cfg(not(target_os = "macos"))]
+const fn hide_the_app(_: &mut App) {}
+
 pub(crate) fn close_the_window(window: &mut Window, cx: &mut App) {
     match closing_on(cx.platform_info().os) {
-        Closing::HidesTheApp => cx.hide(),
+        Closing::HidesTheApp => hide_the_app(cx),
         Closing::LeavesTheWindow => window.remove_window(),
     }
 }
@@ -221,7 +229,7 @@ pub(crate) fn close_the_window(window: &mut Window, cx: &mut App) {
 pub(crate) fn closed_by_the_system(_: &mut Window, cx: &mut App) -> bool {
     match closing_on(cx.platform_info().os) {
         Closing::HidesTheApp => {
-            cx.hide();
+            hide_the_app(cx);
             false
         }
 

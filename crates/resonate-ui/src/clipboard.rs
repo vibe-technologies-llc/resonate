@@ -307,17 +307,19 @@ delegate_noop!(Offering: ignore ExtDataControlOfferV1);
 mod tests {
     use std::sync::mpsc;
 
-    use gpui::TestAppContext;
+    use gpui::{Platform as _, TestAppContext, TestBackgroundExecutorExt as _};
 
     use super::*;
 
     fn held(cx: &TestAppContext) -> Option<String> {
-        cx.read_from_clipboard().and_then(|item| item.text())
+        cx.platform()
+            .read_from_clipboard()
+            .and_then(|item| item.text())
     }
 
     #[gpui::test]
     fn a_copy_hands_the_thread_its_text_and_waits_on_nothing(cx: &mut TestAppContext) {
-        cx.executor().allow_parking();
+        cx.background_executor().allow_parking();
 
         let (release, released) = mpsc::channel::<()>();
         let (heard, hearing) = mpsc::channel();
@@ -342,7 +344,7 @@ mod tests {
     fn a_compositor_answering_late_is_refused_and_the_fallback_keeps_the_clipboard(
         cx: &mut TestAppContext,
     ) {
-        cx.executor().allow_parking();
+        cx.background_executor().allow_parking();
 
         let (release, released) = mpsc::channel::<()>();
         let (claimed, claiming) = mpsc::channel();
@@ -375,11 +377,12 @@ mod tests {
 
     #[gpui::test]
     fn a_compositor_taking_the_copy_in_time_leaves_the_fallback_unwritten(cx: &mut TestAppContext) {
-        cx.executor().allow_parking();
+        cx.background_executor().allow_parking();
 
         let (answered, answering) = mpsc::channel();
 
-        cx.write_to_clipboard(ClipboardItem::new_string("Money".to_owned()));
+        cx.platform()
+            .write_to_clipboard(ClipboardItem::new_string("Money".to_owned()));
         cx.update(|cx| {
             copy_through(
                 "Slow Light".to_owned(),
@@ -403,7 +406,7 @@ mod tests {
 
     #[gpui::test]
     fn a_compositor_refusing_the_copy_is_answered_by_the_fallback_at_once(cx: &mut TestAppContext) {
-        cx.executor().allow_parking();
+        cx.background_executor().allow_parking();
 
         let (answered, answering) = mpsc::channel();
 
@@ -429,7 +432,7 @@ mod tests {
     fn a_copy_outrun_by_a_later_one_neither_claims_the_compositor_nor_writes_the_fallback(
         cx: &mut TestAppContext,
     ) {
-        cx.executor().allow_parking();
+        cx.background_executor().allow_parking();
 
         let (release, released) = mpsc::channel::<()>();
         let (claimed, claiming) = mpsc::channel();

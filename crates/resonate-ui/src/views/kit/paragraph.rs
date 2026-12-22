@@ -695,11 +695,10 @@ pub(crate) mod drawn {
     }
 
     pub(crate) fn shaped_as_on_screen(cx: &TestAppContext) -> TestAppContext {
-        TestAppContext::build_with_text_system(
-            cx.dispatcher.clone(),
-            None,
-            gpui_platform::current_platform(true).text_system(),
-        )
+        TestAppContext::builder()
+            .with_scheduler(cx.scheduler().clone())
+            .with_text_system(gpui_platform::current_platform(true).text_system())
+            .build()
     }
 
     struct Boxed {
@@ -927,12 +926,12 @@ mod tests {
             }
         }
 
-        fn boxed<'a>(cx: &'a mut TestAppContext, text: &'static str) -> &'a mut VisualTestContext {
+        fn boxed(cx: &mut TestAppContext, text: &'static str) -> VisualTestContext {
             let (_, window) = cx.add_window_view(|_, _| Boxed {
                 text: SharedString::new_static(text),
             });
 
-            window.run_until_parked();
+            window.run_until_parked_with_frame();
             window
         }
 
@@ -967,7 +966,7 @@ mod tests {
         fn an_english_sentence_is_left_to_gpui_and_wraps_as_it_always_did(cx: &mut TestAppContext) {
             let mut shaped = drawn::shaped_as_on_screen(cx);
 
-            let window = boxed(&mut shaped, ENGLISH);
+            let mut window = boxed(&mut shaped, ENGLISH);
 
             let broken = window.debug_bounds("broken").expect("the box was drawn");
             let whole = window.debug_bounds("whole").expect("the box was drawn");

@@ -666,7 +666,7 @@ fn listed_short(listed: usize, counted: u64, shows: MissingShows) -> Option<Stri
 mod tests {
     use std::sync::Arc;
 
-    use gpui::{BorrowAppContext as _, TestAppContext};
+    use gpui::{GlobalContext as _, TestAppContext};
     use resonate_core::{AlbumId, Mbid};
     use resonate_library::{
         AlbumQuery, ArtistQuery, ArtistRelease, Library, Medium, Release, ReleaseTrack,

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use gpui::{AppContext as _, BorrowAppContext as _, Context, Window};
+use gpui::{AppContext as _, Context, GlobalContext as _, Window};
 use resonate_core::{
     Calendar, CivilDate,
     wrapped::{reminder_due, year_to_remind_of},
@@ -135,7 +135,7 @@ mod tests {
         time::{Duration, SystemTime},
     };
 
-    use gpui::TestAppContext;
+    use gpui::{TestAppContext, TestBackgroundExecutorExt as _};
     use resonate_library::{Library, TrackQuery};
 
     use super::*;

@@ -15,7 +15,8 @@ use std::{
 use crossbeam_channel::Receiver;
 use gpui::{
     Bounds, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, ScrollHandle,
-    ScrollSource, TestAppContext, TouchPhase, VisualTestContext, point, px, size,
+    ScrollSource, TestAppContext, TestBackgroundExecutorExt as _, TouchPhase, VisualTestContext,
+    point, px, size,
 };
 use resonate_core::{
     Appearance, DesktopLook, Frames, Gate, Ground, MediaLocation, Metering, QueueStamp, Resumable,
@@ -220,8 +221,7 @@ impl Drop for Driven {
         }
 
         self.cx.update(|window, _| window.remove_window());
-        self.cx.run_until_parked();
-        self.cx.cx.update(|cx| cx.clear_globals());
+        self.cx.run_until_parked_with_frame();
     }
 }
 
@@ -249,7 +249,7 @@ impl Driven {
         );
 
         driven.cx.update(|_, cx| {
-            gpui::BorrowAppContext::update_global::<ResonateApp, _>(cx, |app, _| {
+            gpui::GlobalContext::update_global::<ResonateApp, _>(cx, |app, _| {
                 app.serving = crate::Serving::new(move |online| {
                     if online.enabled {
                         services.clone()
@@ -400,7 +400,7 @@ impl Driven {
         lyricists: Lyricists,
         sinks: Vec<SinkInfo>,
     ) -> Self {
-        cx.executor().allow_parking();
+        cx.background_executor().allow_parking();
 
         let online = Online {
             enabled: reference.is_some() || recognising.is_some(),
@@ -438,12 +438,11 @@ impl Driven {
             cx.bind_keys(app::bindings(cx.platform_info().os));
         });
 
-        let (root, cx) = cx.add_window_view(RootView::new);
-        let mut cx = cx.clone();
+        let (root, mut cx) = cx.add_window_view(RootView::new);
 
         cx.update(|window, _| window.activate_window());
         cx.simulate_resize(size(px(WIDE), px(TALL)));
-        cx.run_until_parked();
+        cx.run_until_parked_with_frame();
         Self {
             root,
             cx,
@@ -453,7 +452,7 @@ impl Driven {
     }
 
     pub(crate) fn staged(cx: &mut TestAppContext, name: SceneName) -> (Self, Staged) {
-        cx.executor().allow_parking();
+        cx.background_executor().allow_parking();
 
         let worn_by = Wearers::alongside();
 
@@ -462,12 +461,11 @@ impl Driven {
         let staged = cx
             .update(|cx| crate::stage(name, cx))
             .unwrap_or_else(|error| panic!("the {name} scene was not staged: {error}"));
-        let (root, cx) = cx.add_window_view(RootView::new);
-        let mut cx = cx.clone();
+        let (root, mut cx) = cx.add_window_view(RootView::new);
 
         cx.update(|window, _| window.activate_window());
         cx.simulate_resize(size(px(WIDE), px(TALL)));
-        cx.run_until_parked();
+        cx.run_until_parked_with_frame();
         (
             Self {
                 root,
@@ -489,11 +487,11 @@ impl Driven {
     }
 
     pub(crate) fn settle(&mut self) {
-        self.cx.run_until_parked();
+        self.cx.run_until_parked_with_frame();
         self.cx.executor().advance_clock(FRAME);
-        self.cx.run_until_parked();
+        self.cx.run_until_parked_with_frame();
         self.cx.update(|window, _| window.refresh());
-        self.cx.run_until_parked();
+        self.cx.run_until_parked_with_frame();
     }
 
     pub(crate) fn until(&mut self, holds: impl FnMut(&RootView, &gpui::App) -> bool) {
@@ -823,7 +821,7 @@ pub(crate) fn recording_what_is_stored(
 
 #[cfg(test)]
 mod tests {
-    use gpui::{BorrowAppContext as _, NavigationDirection};
+    use gpui::{GlobalContext as _, NavigationDirection};
     use resonate_core::Span;
     use resonate_engine::Placement;
     use resonate_library::{Direction, Maker, SortOrder};

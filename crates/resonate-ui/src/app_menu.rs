@@ -12,10 +12,17 @@ use crate::{
 };
 
 pub(crate) fn lay_out(cx: &mut App) {
+    #[cfg(target_os = "macos")]
+    hide_and_show_on_request(cx);
+
+    say_the_menus(cx);
+}
+
+#[cfg(target_os = "macos")]
+fn hide_and_show_on_request(cx: &mut App) {
     cx.on_action(|_: &Hide, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
-    say_the_menus(cx);
 }
 
 pub(crate) fn say_the_menus(cx: &mut App) {

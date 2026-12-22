@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Context, Div, Entity, ParentElement as _,
+    App, AppContext as _, Context, Div, Entity, GlobalContext as _, ParentElement as _,
     SharedString, Stateful, Styled as _, Task, Window, div,
 };
 use resonate_core::{RESONATE_HOST, Switch};

@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use gpui::{BorrowAppContext as _, Context, Entity, TestAppContext};
+use gpui::{Context, Entity, GlobalContext as _, TestAppContext, TestBackgroundExecutorExt as _};
 use parking_lot::Mutex;
 use resonate_core::{AlbumId, ArtistId, MediaLocation, SourceId};
 use resonate_library::{

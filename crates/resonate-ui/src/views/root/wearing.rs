@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{App, BorrowAppContext, Context};
+use gpui::{App, Context, GlobalContext};
 use resonate_core::{MediaLocation, SetupName, ZoneId};
 use resonate_engine::{Command, NodeName, Room, Sources, read_impulse};
 

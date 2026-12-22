@@ -145,7 +145,8 @@ where the file held offsets, in the same record layout. Its output was compared 
   `resonate-ui` builds its `Application` through `gpui_platform::application()`. A bump moves both
   revs together, and `cargo nextest run -p resonate-ui` is the check: the test scheduler refuses a wake
   from another thread, so `Driven::built_over` and the clipboard tests call
-  `executor().allow_parking()`.
+  `background_executor().allow_parking()`, and a parked executor draws nothing by itself, so a
+  test that waits for a frame calls `run_until_parked_with_frame`.
 
 ## The layering
 
@@ -452,8 +453,8 @@ here, add it there.
   and a Cast receiver's TLS (`resonate-cast`, so also in the binary without `online` or `sync`),
   linked whether or not `resonate-sync` names it; `resonate-sync` uses the same crate directly for
   sealing, HKDF, SHA-256, randomness and the peer signature check rather than link a second provider.
-- **`parking_lot` 0.12** beside the workspace's 0.13 (with `lock_api` and `parking_lot_core`): gpui,
-  `wgpu-sync`, `crossterm` and `hdf5-reader` (under `resonate-codec`'s SOFA reader) take 0.12, and
+- **`parking_lot` 0.12** beside the workspace's 0.13 (with `lock_api` and `parking_lot_core`):
+  `wgpu-sync` (under gpui's renderer), `crossterm` on Windows and `hdf5-reader` (under `resonate-codec`'s SOFA reader) take 0.12, and
   `resonate-ui`'s `RecursiveRwLock` (`theme.rs`) exists from 0.13, so the workspace cannot come down
   to share one copy.
 - **`md-5` 0.10** (with `digest`, `block-buffer` and `crypto-common` 0.10) beside the workspace's
@@ -462,16 +463,16 @@ here, add it there.
   when its dependent moves.
 - **gpui's rev brings its own older lines**: `rand` 0.9 and `getrandom` 0.3 beside the newer ones;
   they go when gpui moves. Its `jiff` and `ashpd` are the workspace's lines (1.1 and 0.14).
-- **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.23.0, the latest, takes 0.15, and
+- **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.23.1, the latest, takes 0.15, and
   `resonate-sync` and `resonate-upnp` use nothing 0.16 added, so a 0.16 of ours would build a second
   copy for nothing; it moves with `mdns-sd`.
 - **`wide` 0.7 and `safe_arch` 0.7** beside the workspace's 1.7 (`resonate-dsp`'s sum, and `zenjpeg`'s
-  under `jxl-encoder`): `imbl` 7.0.2, the latest published, takes `wide` 0.7 unconditionally for its HAMT's
+  under `jxl-encoder`): `imbl` 7.1.0, the latest published, takes `wide` 0.7 unconditionally for its HAMT's
   `u8x16` group, with no feature to drop it. It is in the engine's tree, so on every target the engine
   is built for, the phones included; it goes when `imbl` moves to `wide` 1 or the queue leaves `imbl`.
 - **`objc2` 0.5** (with `objc2-foundation` and `objc2-app-kit` 0.2) beside the 0.6 line (`objc2`
   0.6, `objc2-foundation` and `objc2-app-kit` 0.3) `resonate-apple` and gpui's platform crates take,
-  on macOS alone: gpui's `accesskit_macos` 0.26 is the only crate on the older line. `block2` has one
+  on macOS alone: gpui's `accesskit_macos` 0.27 is the only crate on the older line. `block2` has one
   copy there, since `objc2-foundation` 0.2 does not turn its `block2` feature on. Windows, Linux and
   the phones (iOS, Android) build one `objc2` line or none (`cargo tree -d -e normal --target
   aarch64-apple-darwin -p resonate`).

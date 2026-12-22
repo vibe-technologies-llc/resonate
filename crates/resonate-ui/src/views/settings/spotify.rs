@@ -4,8 +4,8 @@ use std::sync::{
 };
 
 use gpui::{
-    AppContext as _, BorrowAppContext as _, Context, Div, Entity, ParentElement as _, Stateful,
-    Task, Window,
+    AppContext as _, Context, Div, Entity, GlobalContext as _, ParentElement as _, Stateful, Task,
+    Window,
 };
 use resonate_library::{Error, LookupOp, ProfileLink, SpotifySignInFailure, Upkeep};
 

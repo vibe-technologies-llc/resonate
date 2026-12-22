@@ -406,7 +406,7 @@ mod tests {
     };
 
     use crossbeam_channel::bounded;
-    use gpui::{AsyncApp, TestAppContext, VisualContext as _};
+    use gpui::{AsyncApp, TestAppContext, TestBackgroundExecutorExt as _, WindowContext as _};
     use resonate_engine::Command;
     use resonate_lab::SceneName;
 
@@ -425,7 +425,7 @@ mod tests {
 
     fn redraw(driven: &mut Driven) {
         driven.cx.update(|window, _| window.refresh());
-        driven.cx.run_until_parked();
+        driven.cx.run_until_parked_with_frame();
     }
 
     fn settle_for(driven: &mut Driven, span: Duration) {
@@ -435,9 +435,9 @@ mod tests {
 
         let _ = driven
             .cx
-            .update(|window, cx| window.simulate_next_frame(cx));
+            .update(|window, cx| window.run_next_frame_callbacks(cx));
 
-        driven.cx.run_until_parked();
+        driven.cx.run_until_parked_with_frame();
         redraw(driven);
     }
 
@@ -533,7 +533,7 @@ mod tests {
         for _ in 0..4 {
             let _ = driven
                 .cx
-                .update(|window, cx| window.simulate_next_frame(cx));
+                .update(|window, cx| window.run_next_frame_callbacks(cx));
 
             driven.cx.run_until_parked();
         }
@@ -561,7 +561,7 @@ mod tests {
         driven
             .cx
             .update(|_, cx| root.update(cx, |root, cx| root.choose_pane(Pane::Queue, cx)));
-        driven.cx.run_until_parked();
+        driven.cx.run_until_parked_with_frame();
 
         let _ = take_frame(Instant::now());
 

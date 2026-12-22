@@ -1789,7 +1789,7 @@ mod tests {
             (lifted, model.shown().cloned())
         });
 
-        cx.executor().advance_clock(PROFILE_SETTLES * 2);
+        gpui::TestBackgroundExecutorExt::advance_clock(&cx.executor(), PROFILE_SETTLES * 2);
         cx.run_until_parked();
 
         let kept = store

@@ -482,7 +482,10 @@ mod held {
 mod driven {
     use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
-    use gpui::{OperatingSystem, PlatformInfo, PlatformTarget, TestAppContext};
+    use gpui::{
+        OperatingSystem, PlatformInfo, PlatformTarget, TestAppContext,
+        TestBackgroundExecutorExt as _,
+    };
     use resonate_core::{Span, Volume};
     use resonate_library::{Cut, Direction, Library, PlaylistOrder};
 
@@ -1539,7 +1542,7 @@ mod driven {
     fn on_a_mac_command_steers_the_window_and_control_is_left_to_the_chords_command_cannot_take(
         cx: &mut TestAppContext,
     ) {
-        cx.set_platform_info(ON_A_MAC);
+        cx.platform().set_platform_info(ON_A_MAC);
 
         let mut driven = Driven::open(cx, catalog());
 

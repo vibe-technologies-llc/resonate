@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Context, Entity, ParentElement as _, Task, Window,
+    App, AppContext as _, Context, Entity, GlobalContext as _, ParentElement as _, Task, Window,
 };
 use resonate_library::{Error, LastfmSession, LastfmSignIn};
 

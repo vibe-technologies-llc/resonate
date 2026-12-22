@@ -52,7 +52,8 @@ builds it and runs its tests, with no display and no output device. It is checke
   disagrees. The job names `TMPDIR` by its real path before the tests; on a Mac,
   `TMPDIR=$(cd "$TMPDIR" && pwd -P) cargo nextest run`.
 - **A process is refused threads past about two thousand**, where Linux allows tens of thousands:
-  the window's harness lets go of its engine as each test ends (`ui.md`'s *Driven by tests*).
+  each window test's engine and `Drawer` take a dozen, so the suite runs a process a test
+  (`cargo nextest run`), never in one.
 - **APFS refuses a name that is not UTF-8** (`EILSEQ`) and folds case: the tests of names that are
   not text are `cfg(all(unix, not(target_os = "macos")))`, and organise's test of a destination
   differing only in case takes the name it would link as already there.

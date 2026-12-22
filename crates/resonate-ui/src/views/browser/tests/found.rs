@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{Point, TestAppContext, px, size};
+use gpui::{Point, TestAppContext, TestBackgroundExecutorExt as _, px, size};
 use parking_lot::Mutex;
 use resonate_core::{ArtistsDrawn, MediaLocation, SourceId, TrackId, ZoneId};
 use resonate_library::{ARRIVING, ArtistProfile, Genre, Library, LifeSpan, Link};
@@ -79,7 +79,7 @@ fn a_song_downloaded_on_an_album_opened_from_the_search_stays_on_it_as_the_held_
     let music_folder = music.path().to_path_buf();
 
     driven.cx.update(|_, cx| {
-        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+        gpui::GlobalContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
             global.music_folder = Some(music_folder);
         });
     });
@@ -205,7 +205,7 @@ fn a_found_song_pressed_lands_once_as_the_held_track_and_plays(cx: &mut TestAppC
     let music_folder = music.path().to_path_buf();
 
     driven.cx.update(|_, cx| {
-        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+        gpui::GlobalContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
             global.music_folder = Some(music_folder);
         });
     });
@@ -258,7 +258,7 @@ fn a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own(cx: &mut T
     let music_folder = music.path().to_path_buf();
 
     driven.cx.update(|_, cx| {
-        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+        gpui::GlobalContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
             global.music_folder = Some(music_folder);
         });
     });
@@ -328,7 +328,7 @@ fn a_found_song_streamed_by(cx: &mut TestAppContext, then: Then) -> (Driven, Str
     let music_folder = music.path().to_path_buf();
 
     driven.cx.update(|_, cx| {
-        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+        gpui::GlobalContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
             global.music_folder = Some(music_folder);
         });
     });
@@ -454,7 +454,7 @@ fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_
     let music_folder = music.path().to_path_buf();
 
     driven.cx.update(|_, cx| {
-        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+        gpui::GlobalContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
             global.music_folder = Some(music_folder);
         });
     });

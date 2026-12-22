@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use gpui::{
-    App, BorrowAppContext as _, Context, Div, InteractiveElement as _, ParentElement as _,
+    App, Context, Div, GlobalContext as _, InteractiveElement as _, ParentElement as _,
     Styled as _, Task, div,
 };
 

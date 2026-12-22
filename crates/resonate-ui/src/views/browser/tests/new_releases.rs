@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{BorrowAppContext, TestAppContext};
+use gpui::{GlobalContext, TestAppContext};
 use resonate_library::{ArtistQuery, Library};
 use resonate_providers::Providers;
 

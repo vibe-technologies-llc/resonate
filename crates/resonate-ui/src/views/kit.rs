@@ -2442,13 +2442,12 @@ mod tests {
     #[gpui::test]
     fn names_that_fit_stay_whole_and_long_names_end_in_an_ellipsis(cx: &mut gpui::TestAppContext) {
         let platform = gpui_platform::current_platform(true);
-        let mut real = gpui::TestAppContext::build_with_text_system(
-            cx.dispatcher.clone(),
-            None,
-            platform.text_system(),
-        );
+        let mut real = gpui::TestAppContext::builder()
+            .with_scheduler(cx.scheduler().clone())
+            .with_text_system(platform.text_system())
+            .build();
 
-        let (names, cx) = real.add_window_view(|_, _| Names {
+        let (names, cx) = &real.add_window_view(|_, _| Names {
             layouts: Vec::new(),
         });
 

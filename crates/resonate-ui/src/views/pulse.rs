@@ -62,7 +62,10 @@ impl Pulse {
 mod tests {
     use std::time::Duration;
 
-    use gpui::{AppContext as _, Context, Entity, EventEmitter, TestAppContext};
+    use gpui::{
+        AppContext as _, Context, Entity, EventEmitter, TestAppContext,
+        TestBackgroundExecutorExt as _,
+    };
 
     use super::{Beat, Pulse};
 

@@ -2440,9 +2440,11 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `theme::alone()` exclusive, each a guard counted on its thread, and every read or write of
   `WORN` panics in a test build when its thread holds neither (`worn_read`, `worn_write`), so a
   test that forgot fails at once rather than racing a theme test.
-  **A `Driven` dropped closes its window, lets what was pending run and drops the globals**, so
-  the engine it started ends with its test: gpui leaks a test's `App`, each kept an engine's ten
-  threads and a `Drawer`'s two, and a Mac refuses a process its two thousandth thread (`macos.md`).
+  **A `Driven` dropped closes its window and lets what was pending run**, and leaves the globals
+  standing, since removing one draws the views still observing it against nothing; the engine a test
+  started ends with the test's own process. **Frames are delivered, never implied**: gpui's test
+  platform draws a scheduled frame only when ticked, so the harness parks through
+  `run_until_parked_with_frame`.
   Microphones are planted via `ListenModel::hearing_of`; `Driven::recognising` hands the window a
   `Fingerprinters` whose fake printer hears the playing file as another song;
   `Driven::reaching` a `Reaching` naming the reference and providers. A control below the fold is out of reach of a press (`Driven::scroll` the

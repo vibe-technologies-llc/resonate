@@ -1,6 +1,9 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{Bounds, Modifiers, MouseButton, Pixels, Point, TestAppContext, point};
+use gpui::{
+    Bounds, Modifiers, MouseButton, Pixels, Point, TestAppContext, TestBackgroundExecutorExt as _,
+    point,
+};
 use resonate_core::{Volume, ZoneId};
 use resonate_library::Library;
 

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Context, Div, Entity, ParentElement as _,
-    Stateful, Task, Window,
+    App, AppContext as _, Context, Div, Entity, GlobalContext as _, ParentElement as _, Stateful,
+    Task, Window,
 };
 use resonate_core::Switch;
 

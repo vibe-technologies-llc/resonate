@@ -2023,7 +2023,7 @@ mod tests {
         let music = folder.path().to_path_buf();
 
         driven.cx.update(|_, cx| {
-            gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+            gpui::GlobalContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
                 global.music_folder = Some(music);
             });
         });

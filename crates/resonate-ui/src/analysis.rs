@@ -478,7 +478,7 @@ fn settled(
 mod tests {
     use std::sync::Arc;
 
-    use gpui::{AppContext as _, Entity, TestAppContext};
+    use gpui::{AppContext as _, Entity, TestAppContext, TestBackgroundExecutorExt as _};
     use resonate_engine::Watch;
     use resonate_library::{Fingerprinters, Library};
 
