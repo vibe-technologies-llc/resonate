@@ -521,7 +521,9 @@ jobs:
       - name: Build and lint Android
         run: android/gradlew -p android :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
       - name: Resolve what the emulator jobs run their tests with, so it is cached for them
-        run: android/resolve-test-runner.sh -Presonate.debugAbis=x86_64
+        run: android/resolve-dependencies.sh :app:connectedDebugAndroidTest -Presonate.debugAbis=x86_64
+      - name: Resolve what the release job builds with, so it is cached for it
+        run: android/resolve-dependencies.sh :app:assembleRelease
       - name: Enforce Android dependencies and Rust checks
         run: |
           tree=$(cargo tree -p resonate-mobile --target x86_64-linux-android --prefix none)
@@ -555,6 +557,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
+      - name: Resolve what the release variant is built with, asking again when Maven Central refuses
+        run: android/resolve-dependencies.sh :app:assembleRelease
       - name: Build and check the release variant
         run: |
           android/gradlew -p android :app:assembleRelease
@@ -604,7 +608,7 @@ jobs:
       - name: Build the debug and test APKs for the emulator
         run: android/gradlew -p android :app:assembleDebug :app:assembleDebugAndroidTest -Presonate.debugAbis=x86_64
       - name: Resolve what the tests run with, asking again when Maven Central refuses
-        run: android/resolve-test-runner.sh -Presonate.debugAbis=x86_64
+        run: android/resolve-dependencies.sh :app:connectedDebugAndroidTest -Presonate.debugAbis=x86_64
       - name: Enable KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
