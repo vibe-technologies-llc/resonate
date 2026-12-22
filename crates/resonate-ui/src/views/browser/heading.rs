@@ -276,10 +276,8 @@ impl RootView {
         );
 
         let actions = if !has_held_tracks && has_missing_tracks {
-            kit::action_row()
+            kit::hero_actions()
                 .flex_nowrap()
-                .w_full()
-                .pt_2()
                 .child(self.in_the_pane_ring(
                     kit::button(
                         "download-album-missing",
@@ -380,14 +378,16 @@ impl RootView {
             .when_some(
                 heard_on(self, "album-heard-on", services, words_within, cx),
                 Div::child,
-            )
-            .child(actions);
+            );
 
-        kit::hero_heading().child(self.way_back(cx)).child(
-            kit::hero(self.rooms.hero_row.clone())
-                .child(kit::hero_art(cover))
-                .child(about),
-        )
+        kit::hero_heading()
+            .child(self.way_back(cx))
+            .child(
+                kit::hero(self.rooms.hero_row.clone())
+                    .child(kit::hero_art(cover))
+                    .child(about),
+            )
+            .child(actions)
     }
 
     fn artist_page_heading(&self, id: ArtistId, cx: &mut Context<Self>) -> Div {
@@ -503,11 +503,12 @@ impl RootView {
                 cx,
             )
         } else {
-            kit::action_row()
-                .flex_nowrap()
-                .w_full()
-                .pt_2()
-                .child(self.favour_mark("scope-favourite", Favoured::Artist(id), favourite, cx))
+            kit::hero_actions().flex_nowrap().child(self.favour_mark(
+                "scope-favourite",
+                Favoured::Artist(id),
+                favourite,
+                cx,
+            ))
         };
 
         let about = kit::hero_words()
@@ -536,70 +537,68 @@ impl RootView {
             .when_some(
                 heard_on(self, "artist-heard-on", services, words_within, cx),
                 Div::child,
-            )
-            .child(
-                action_bar
-                    .when(!genres.is_empty(), |row| {
-                        row.child(self.in_the_pane_ring_at(
-                            kit::icon_button(
-                                "artist-genres",
-                                Icon::Info,
-                                words::browser::genres_hint(),
-                            ),
-                            move |this, at, cx| this.show_the_artist(id, at, cx),
-                            cx,
-                        ))
-                    })
-                    .when_some(unheld, |row, (unheld, unread)| {
-                        row.child(
-                            self.in_the_pane_ring(
-                                kit::button(
-                                    "unheld-releases",
-                                    Some(Icon::Missing),
-                                    match unread {
-                                        0 => words::browser::releases_not_held(unheld),
-                                        unread => words::browser::ReleasesNotHeldMoreUnread {
-                                            count: unheld,
-                                            unread,
-                                        }
-                                        .said(),
-                                    },
-                                    words::browser::unheld_hint(),
-                                    Tone::Ghost,
-                                ),
-                                |this, _, cx| {
-                                    this.show_what_is_missing(MissingShows::Releases, cx);
-                                    this.set_pane(Pane::Missing, cx);
-                                },
-                                cx,
-                            ),
-                        )
-                        .when(unread > 0 && reads_further, |row| {
-                            row.child(self.in_the_pane_ring(
-                                kit::button(
-                                    "read-the-rest",
-                                    Some(Icon::Import),
-                                    words::browser::read_the_rest(),
-                                    words::browser::read_the_rest_hint(),
-                                    Tone::Ghost,
-                                ),
-                                move |this, _, cx| {
-                                    this.library
-                                        .update(cx, |library, cx| library.read_the_rest_of(id, cx));
-                                },
-                                cx,
-                            ))
-                        })
-                    })
-                    .child(div().flex_1())
-                    .child(self.artist_tabs(shows, any_records, tracks, cx)),
             );
 
-        kit::hero_heading().child(self.way_back(cx)).child(
-            kit::hero(self.rooms.hero_row.clone())
-                .child(kit::hero_art(portrait))
-                .child(about),
-        )
+        let actions = action_bar
+            .when(!genres.is_empty(), |row| {
+                row.child(self.in_the_pane_ring_at(
+                    kit::icon_button("artist-genres", Icon::Info, words::browser::genres_hint()),
+                    move |this, at, cx| this.show_the_artist(id, at, cx),
+                    cx,
+                ))
+            })
+            .when_some(unheld, |row, (unheld, unread)| {
+                row.child(
+                    self.in_the_pane_ring(
+                        kit::button(
+                            "unheld-releases",
+                            Some(Icon::Missing),
+                            match unread {
+                                0 => words::browser::releases_not_held(unheld),
+                                unread => words::browser::ReleasesNotHeldMoreUnread {
+                                    count: unheld,
+                                    unread,
+                                }
+                                .said(),
+                            },
+                            words::browser::unheld_hint(),
+                            Tone::Ghost,
+                        ),
+                        |this, _, cx| {
+                            this.show_what_is_missing(MissingShows::Releases, cx);
+                            this.set_pane(Pane::Missing, cx);
+                        },
+                        cx,
+                    ),
+                )
+                .when(unread > 0 && reads_further, |row| {
+                    row.child(self.in_the_pane_ring(
+                        kit::button(
+                            "read-the-rest",
+                            Some(Icon::Import),
+                            words::browser::read_the_rest(),
+                            words::browser::read_the_rest_hint(),
+                            Tone::Ghost,
+                        ),
+                        move |this, _, cx| {
+                            this.library
+                                .update(cx, |library, cx| library.read_the_rest_of(id, cx));
+                        },
+                        cx,
+                    ))
+                })
+            })
+            .child(div().flex_1())
+            .child(self.artist_tabs(shows, any_records, tracks, cx));
+
+        kit::hero_heading()
+            .child(self.way_back(cx))
+            .child(
+                kit::hero(self.rooms.hero_row.clone())
+                    .child(kit::hero_art(portrait))
+                    .child(about),
+            )
+            .child(actions)
     }
 
     fn artist_tabs(
@@ -682,10 +681,8 @@ impl RootView {
         shuffleable: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        kit::action_row()
+        kit::hero_actions()
             .flex_nowrap()
-            .w_full()
-            .pt_2()
             .child(self.play_all(cx))
             .when(shuffleable, |row| row.child(self.shuffle_all(cx)))
             .child(self.favour_mark("scope-favourite", what, already, cx))

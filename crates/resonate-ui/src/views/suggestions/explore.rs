@@ -741,9 +741,8 @@ impl RootView {
         let queueing = offers.clone();
         let downloading = offers.clone();
 
-        let actions = kit::action_row()
+        let actions = kit::hero_actions()
             .flex_nowrap()
-            .pt_2()
             .child(self.in_the_pane_ring(
                 kit::leading_button(
                     "explore-playlist-play",
@@ -836,10 +835,10 @@ impl RootView {
                                 self.hero_words_within(),
                             ))
                             .child(kit::subtitle(SharedString::from(playlist.subtitle.clone())))
-                            .child(kit::figure(explore_measured(&playlist)))
-                            .child(actions),
+                            .child(kit::figure(explore_measured(&playlist))),
                     ),
-            );
+            )
+            .child(actions);
 
         let mut rows = div()
             .id("explore-playlist-rows")

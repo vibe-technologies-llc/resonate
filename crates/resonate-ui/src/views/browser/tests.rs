@@ -225,7 +225,9 @@ fn an_artists_picture_stands_at_its_side_from_the_first_frame_its_page_draws(
 }
 
 #[gpui::test]
-fn a_picture_stands_at_one_height_however_tall_the_words_beside_it(cx: &mut TestAppContext) {
+fn a_picture_stands_at_one_height_over_its_actions_however_tall_the_words_beside_it(
+    cx: &mut TestAppContext,
+) {
     let folder = Folder::new();
     let wrapping = "An Artist Whose Name Wraps ".repeat(12);
 
@@ -255,6 +257,13 @@ fn a_picture_stands_at_one_height_however_tall_the_words_beside_it(cx: &mut Test
 
         let picture = driven.cx.debug_bounds(kit::HERO_ART).expect("a picture");
         let words = driven.cx.debug_bounds(kit::HERO_WORDS).expect("the words");
+        let actions = driven
+            .cx
+            .debug_bounds(kit::HERO_ACTIONS)
+            .expect("the actions");
+
+        assert_eq!(actions.left(), picture.left());
+        assert!(actions.top() >= picture.bottom().max(words.bottom()));
 
         (picture, words)
     });

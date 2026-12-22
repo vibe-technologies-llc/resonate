@@ -1276,7 +1276,7 @@ fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_st
         .id;
     let mut driven = Driven::open(cx, library);
 
-    driven.cx.simulate_resize(size(px(900.0), px(960.0)));
+    driven.cx.simulate_resize(size(px(900.0), px(1060.0)));
     driven.root.update(&mut driven.cx, |root, cx| {
         root.opened(Selection::Artist(ida), cx);
     });

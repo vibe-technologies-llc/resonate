@@ -2131,6 +2131,14 @@ pub(crate) fn hero_art(art: impl IntoElement) -> Div {
         .child(art)
 }
 
+pub(crate) fn hero_actions() -> Div {
+    action_row()
+        .debug_selector(|| HERO_ACTIONS.to_owned())
+        .w_full()
+        .pt_1()
+}
+
+pub(crate) const HERO_ACTIONS: &str = "hero-actions";
 pub(crate) const HERO_ART: &str = "hero-art";
 pub(crate) const HERO_WORDS: &str = "hero-words";
 

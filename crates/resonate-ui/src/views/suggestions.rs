@@ -516,9 +516,8 @@ impl RootView {
         };
         let list_len = woven.as_ref().map_or(shown, |entries| entries.len());
 
-        let actions = kit::action_row()
+        let actions = kit::hero_actions()
             .flex_nowrap()
-            .pt_2()
             .child(self.play_suggestion(
                 "opened-suggestion-play",
                 &suggestion.query,
@@ -581,10 +580,10 @@ impl RootView {
                             .child(kit::figure(measured_shown(suggestion, shown)))
                             .when(!reads.is_empty(), |column| {
                                 column.child(div().pt_1().child(listing::reads(&reads)))
-                            })
-                            .child(actions),
+                            }),
                     ),
-            );
+            )
+            .child(actions);
 
         kit::pane()
             .child(heading)
