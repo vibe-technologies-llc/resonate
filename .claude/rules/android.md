@@ -593,7 +593,8 @@ a 56 dp capsule (48 dp in a short window) lifted off the ground the footer wears
 (`LIFT_OVER_THE_GROUND`, `LocalFooterGround`), so it takes a cover's tint and is never a neutral grey on a tinted page, raised by
 a soft shadow (`CAPSULE_RISE`) and a hairline lit from above (`LIT_EDGE_ALPHA`, fading to `FAR_EDGE_ALPHA`; the pages stand over `RootBar`, `OVER_THE_ROOT_BAR`, so the bar never cuts that shadow), with the
 cover a disc as large as the ring around *Play* (`DISC_SIZE`), as far from the capsule's end as from its top and foot, the title, artist, previous, play and next. *Play* stands in a thin ring that fills with the song
-(`ProgressRing`) and says *Song progress* with its percentage. The title
+(`RingedByProgress`). The box holding both ring and button says *Song progress* with its percentage, never the ring
+itself: the button covers the ring whole, and Compose leaves a node another covers out of what a screen reader finds. The title
 and artist each keep one line at every text size, with the whole names still heard by TalkBack.
 At twice the text size six lines in the capsule hid most of the first song in Library.
 

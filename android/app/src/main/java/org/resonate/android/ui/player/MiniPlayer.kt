@@ -53,6 +53,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -236,16 +237,9 @@ private fun MiniTransport(presses: MiniPlayerPresses, state: MiniPlayerState, po
                 contentDescription = stringResource(R.string.player_previous),
             )
         }
-        Box(contentAlignment = Alignment.Center) {
-            if (state.showProgress) ProgressRing(position, state.durationMs)
-            IconButton(onClick = presses::toggle) {
-                Icon(
-                    if (state.active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription =
-                        stringResource(if (state.active) R.string.player_pause else R.string.player_play),
-                )
-            }
-        }
+        if (state.showProgress) {
+            RingedByProgress(position, state.durationMs) { ToggleButton(presses, state.active) }
+        } else ToggleButton(presses, state.active)
         IconButton(onClick = presses::next) {
             Icon(
                 Icons.Rounded.SkipNext,
@@ -256,7 +250,17 @@ private fun MiniTransport(presses: MiniPlayerPresses, state: MiniPlayerState, po
 }
 
 @Composable
-private fun ProgressRing(position: State<Long>, durationMs: Long) {
+private fun ToggleButton(presses: MiniPlayerPresses, active: Boolean) {
+    IconButton(onClick = presses::toggle) {
+        Icon(
+            if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = stringResource(if (active) R.string.player_pause else R.string.player_play),
+        )
+    }
+}
+
+@Composable
+private fun RingedByProgress(position: State<Long>, durationMs: Long, ringed: @Composable () -> Unit) {
     val hundredths by
         remember(position, durationMs) {
             derivedStateOf { (playedFraction(position.value, durationMs) * 100).toInt() }
@@ -268,16 +272,18 @@ private fun ProgressRing(position: State<Long>, durationMs: Long) {
             contentDescription = progress
             stateDescription = percent
             progressBarRangeInfo = ProgressBarRangeInfo(hundredths / 100f, 0f..1f)
-        }
+        },
+        contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(
             progress = { playedFraction(position.value, durationMs) },
-            modifier = Modifier.size(DISC_SIZE),
+            modifier = Modifier.size(DISC_SIZE).clearAndSetSemantics {},
             color = MaterialTheme.colorScheme.onSurface,
             strokeWidth = RING_STROKE,
             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = RING_TRACK_ALPHA),
             gapSize = 0.dp,
         )
+        ringed()
     }
 }
 
