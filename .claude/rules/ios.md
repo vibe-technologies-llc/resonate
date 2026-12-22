@@ -812,7 +812,15 @@ every route change (a pair of headphones at the same rate included), not from th
 - **Words a song's lyrics sing are offered as a chip of `SearchHints`** (*Sung in N songs*, `search.sung-in`, a lit `ShelfChip`) leading the row that also holds the search's readings (`SearchReadings`, monospaced capsules on the neutral ground, never glass, since they scroll with the rows), from `LibrarySearch.sung` (`mobile.md`'s *Lyrics*); pressed, it puts its `lyrics:"…"` query in the field.
 - **With shuffle on, a song pressed in the Search tab's results plays `Library.allTracks` shuffled from that song**, not the results alone (the results from that song, shuffle on, where it has left the catalog); with it off the results are the queue.
 - **Now Playing** is a full-screen cover zoomed out of the mini player's artwork
-  (`matchedTransitionSource`, `.zoom`), dismissed by dragging down. **The cover's band closes it
+  (`matchedTransitionSource`, `.zoom`), dismissed by dragging down. **The cover is the page**: on an upright phone with room
+  for the controls beneath it (`PlayerCover.bleeds`, `controlsNeed` 440 pt, held by `SleeveTests`), the cover is
+  a square the screen's full width from its very top, slightly veiled under the status bar and dissolving at its
+  foot into the field (`CoverMask`), with no corner and no shadow, and the title stands on the dissolve. A shorter
+  phone, an accessibility text size, a phone on its side and an iPad keep the framed cover (24 pt corner,
+  `CoverShadow`, shrunk while paused), smaller at accessibility sizes so the title and scrubber are on the first
+  screen. The title is heavy, *Play* is one solid circle in the primary ink with the glyph cut in the system
+  background (`CentreOfTheTransport`), and the source, rate, depth and mode are one monospaced line under the
+  scrubber with no box, each fact isolated where the line mixes directions (`SpecLine.inOrder`). **The cover's band closes it
   wherever the system's own dismissal does not begin**: the zoom's interactive dismissal was not
   begun by a swipe down on the cover's left and right sides, so `LargeArtwork` is a hit shape the
   screen's whole width (its gutter undone) carrying a `simultaneousGesture` that closes the cover
@@ -822,8 +830,8 @@ every route change (a pair of headphones at the same rate included), not from th
   when it goes down**: each slider's `DragGesture` is a `simultaneousGesture` (as the lyrics pane's is) and reads its heading
   once it has moved 8 pt (`SliderDrag`, `MotionTests`), letting go of a drag mostly down and committing nothing; as an
   exclusive `.gesture` with no minimum distance, a swipe down that began on either 44 pt band never dismissed the cover.
-  **The scrubber lays out at its grabbed height** (14 pt) and its 44 pt touch area is an overlay
-  hanging past it above and below: laid out at 44 pt with the 7 pt bar centred, it stood about
+  **The scrubber lays out at its grabbed height** (16 pt, 9 pt at rest) and its 44 pt touch area is an overlay
+  hanging past it above and below: laid out at 44 pt with the bar centred, it stood about
   18 pt of empty band between the titles and the bar.
   Its slider (like the volume row's) commits one seek on
   release, clears a drag the system cancelled through a `@GestureState` flag, and holds the scrubbed value, bar and times, until the clock comes within 1.5 s of it or four seconds pass (a pause and play straight after a seek keep the engine's lane busy and its snapshots late, and a shorter hold let the bar and times fall back to the old position and then jump to the new), the bar's flowed value set to it as the seek is sent and not moved by a reading that has not reached it.
@@ -851,10 +859,11 @@ every route change (a pair of headphones at the same rate included), not from th
   the cover's slot under the bar's linear curve and retimed the cover's spring as it resized.
   Repeat cycles off, all, one. The five transport buttons need at least 252 pt at the usual text
   size. Where they do not fit, `TransportRow` puts Shuffle and Repeat together beneath Previous,
-  Play and Next. Both rows stay left to right. The three mode circles grow from at least 44 pt
-  only as far as the narrowest column at a fold can hold them with their two gaps
+  Play and Next. Both rows stay left to right. *Lyrics*, *Zones*, AirPlay and *Up next* are four quiet peers with no glass,
+  the open one a solid circle. They grow from at least 44 pt
+  only as far as the narrowest column at a fold can hold them with their three gaps
   (`PlayerModeButtons`, held by `LayoutsTests`). Their symbols and the narrow transport's skips and
-  play button stop growing at the first accessibility size so all three stay within reach.
+  play button stop growing at the first accessibility size so all four stay within reach.
   Volume is the system's, drawn as the scrubber is (`VolumeRow`: a
   capsule between the speaker icons in one `HStack`, so nothing can sit off their line): an
   `MPVolumeView` lays its slider out late and again on the first touch, which left it off centre
@@ -872,16 +881,16 @@ every route change (a pair of headphones at the same rate included), not from th
   `layoutIfNeeded` and subview search took the main thread there; and `SystemVolumeLevel` reads the session's
   volume only in `watch()`: a `@State` initial value is built on every parent body, and
   `outputVolume` is a call into the audio server.
-  The glass row toggles two modes inside the cover: Lyrics (the compact `LyricsPane`) and Up next,
+  The mode row toggles two modes inside the cover: Lyrics (the compact `LyricsPane`) and Up next,
   each shrinking the artwork into a 56 pt header row. **Both are one layout** (`NowPlayingView.layout`):
   only the titles, the pane, the sleep countdown and the volume row come and go, while the scrubber,
-  transport and glass mode row keep their identity and move, so no glass control crossfades with a
+  transport and mode row keep their identity and move, so no control crossfades with a
   copy of itself. **The cover is one view moved by a transform**:
   each layout holds an empty slot (`LargeArtwork`, `CompactTitles`) reporting its bounds through
   `CoverSlot` (an anchor preference keyed by `CoverPlace`, so the slot followed is the one the mode
   names; while one layout fades out beside the other both report, and whichever came last in the
   tree won, which left the cover in the header until the fade ended and then jumped it back
-  unanimated), and `MovingCover`, an overlay above both, draws the artwork once (its shadow is
+  unanimated), and `MovingCover`, in the background behind both, draws the artwork once (its shadow is
   `CoverShadow`, a shadow-only `Canvas` rasterised once at scale 1 behind it and asynchronously
   (`rendersAsynchronously`, so its blur is not drawn on the main thread in the zoom's first frame), never `.shadow` on the
   artwork, which is blurred again on every frame the field behind it moves)
@@ -1010,7 +1019,7 @@ every route change (a pair of headphones at the same rate included), not from th
   none: between songs there is no stream until the next row binds, and the line lost its *Output*
   part, drew unshrunk and shrank back once the rate returned. The backdrop keeps its own 1.2 s palette crossfade. Under Reduce
   Motion the song swaps at once.
-- **The queue** (Now Playing's Up next, `UpNextList`) opens on Now playing at the top
+- **The queue** (Now Playing's Up next, `UpNextList`) opens on the playing row at the top, with no heading of its own, and
   with History above it, reached by scrolling up and drawn faded, then *Playing next* (the rows the
   engine's `Queued::next` holds, `Snapshot.next_first`/`next_count`) and *Continue playing* (*Up
   next* where nothing was asked to play next), as the desktop's four parts (`QueueParts`), each headed by a row of its own

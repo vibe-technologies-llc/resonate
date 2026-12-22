@@ -145,29 +145,8 @@ import Testing
         #expect(PlayerModeButtons.edge(scaled: 48) == 48)
         let large = PlayerModeButtons.edge(scaled: 120)
         #expect(large > 48)
-        #expect(3 * large + 2 * PlayerModeButtons.spacing <= PlayerSeam.narrowestSide)
-    }
-
-    @Test func playAndShuffleShareTheWidthOnlyWhereBothCanShowTheLongerLabel() {
-        let width = 320.0
-        let limit = (width - PlaybackPair.spacing) / 2
-        let even = PlaybackPair(proposed: width, widestLabel: limit)
-        let long = PlaybackPair(proposed: width, widestLabel: limit + 1)
-
-        #expect(!even.stacked)
-        #expect(even.buttonWidth == limit)
-        #expect(long.stacked)
-        #expect(long.buttonWidth == width)
-        #expect(!PlaybackPair(proposed: 440, widestLabel: limit + 1).stacked)
-    }
-
-    @Test func measuringPlaybackButtonsWithoutABoundAsksForTwoFullLabelsAndTheGap() {
-        let ideal = PlaybackPair(proposed: nil, widestLabel: 180)
-
-        #expect(!ideal.stacked)
-        #expect(ideal.width == 360 + PlaybackPair.spacing)
-        #expect(ideal == PlaybackPair(proposed: .infinity, widestLabel: 180))
-        #expect(PlaybackPair(proposed: 0, widestLabel: 180).buttonWidth == 0)
+        #expect(4 * large + 3 * PlayerModeButtons.spacing <= PlayerSeam.narrowestSide)
+        #expect(large >= 44)
     }
 
     @Test func theLibraryIsASplitOnlyWhereTheWidthIsRegularAndTheTextIsNotLarge() {

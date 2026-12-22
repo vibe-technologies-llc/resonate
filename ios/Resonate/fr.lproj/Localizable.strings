@@ -927,7 +927,6 @@
 "player.queue.history" = "Historique";
 "player.queue.move-to-next" = "Déplacer vers À suivre";
 "player.queue.nothing-more" = "Plus rien à lire";
-"player.queue.now-playing" = "Lecture en cours";
 "player.queue.playing-next" = "À suivre";
 "player.queue.remove" = "Retirer de la file d’attente";
 "player.queue.save" = "Enregistrer la file d’attente comme playlist";

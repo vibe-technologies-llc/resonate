@@ -153,7 +153,7 @@ struct PlayButton: View {
                 .touchTarget()
         }
         .buttonStyle(.plain)
-        .modifier(GlassWhen(enabled: large))
+        .modifier(CentreOfTheTransport(shown: large))
         .sensoryFeedback(.impact(weight: .medium), trigger: pressed)
         .keyboardShortcut(large ? KeyboardShortcut(.space, modifiers: []) : nil)
         .accessibilityLabel(said(playingish ? "player.pause" : "player.play"))
@@ -163,12 +163,15 @@ struct PlayButton: View {
     }
 }
 
-struct GlassWhen: ViewModifier {
-    let enabled: Bool
+private struct CentreOfTheTransport: ViewModifier {
+    let shown: Bool
 
     func body(content: Content) -> some View {
-        if enabled {
-            content.glassEffect(.regular.interactive(), in: .circle)
+        if shown {
+            content
+                .foregroundStyle(Color(.systemBackground))
+                .background(Color.primary, in: .circle)
+                .contentShape(.circle)
         } else {
             content
         }
@@ -205,17 +208,21 @@ struct NowPlayingView: View {
     var body: some View {
         let track = library.playingTrack
         @Bindable var asks = asks
-        ShapedScreen { shape in
-            arranged(track, PlayerArrangement.of(shape))
-        }
-        .overlayPreferenceValue(CoverSlot.self) { slots in
-            GeometryReader { proxy in
-                let place = CoverPlace(mode)
-                if let slot = slots[place] {
-                    MovingCover(track: track, slot: proxy[slot], large: place == .large)
+        ShapedScreen { shape, topInset in
+            let arrangement = PlayerArrangement.of(shape)
+            let width = shape.width + 2 * Self.gutter
+            let bleeding = arrangement == .upright && shape.horizontal == .compact
+                && PlayerCover.bleeds(width: width, height: shape.height, under: topInset)
+            arranged(track, arrangement, bleeding: bleeding ? PlayerBleed(edge: width, topInset: topInset) : nil)
+                .backgroundPreferenceValue(CoverSlot.self) { slots in
+                    GeometryReader { proxy in
+                        let place = CoverPlace(mode)
+                        if let slot = slots[place] {
+                            MovingCover(track: track, slot: proxy[slot], large: place == .large, bleeds: bleeding)
+                        }
+                    }
+                    .allowsHitTesting(false)
                 }
-            }
-            .allowsHitTesting(false)
         }
         .padding(.horizontal, Self.gutter)
         .background(NowPlayingField(track: track, rest: rest, asks: asks))
@@ -250,7 +257,7 @@ struct NowPlayingView: View {
     }
 
     @ViewBuilder
-    private func arranged(_ track: Track?, _ arrangement: PlayerArrangement) -> some View {
+    private func arranged(_ track: Track?, _ arrangement: PlayerArrangement, bleeding: PlayerBleed?) -> some View {
         switch arrangement.seam {
         case let .beside(leading, gap, trailing):
             atTheFold(track, scrolls: arrangement.scrolls, leading: leading, gap: gap, trailing: trailing)
@@ -260,9 +267,9 @@ struct NowPlayingView: View {
             if arrangement.sideBySide {
                 columns(track, scrolls: arrangement.scrolls)
             } else if arrangement.scrolls {
-                ScrollView { layout(track, tucks: false) }
+                ScrollView { layout(track, tucks: false, bleeding: nil) }
             } else {
-                layout(track, tucks: true)
+                layout(track, tucks: true, bleeding: bleeding)
             }
         }
     }
@@ -374,14 +381,15 @@ struct NowPlayingView: View {
         }
     }
 
-    private func layout(_ track: Track?, tucks: Bool) -> some View {
+    private func layout(_ track: Track?, tucks: Bool, bleeding: PlayerBleed?) -> some View {
         let large = mode == .artwork
         let focusedHeight: CGFloat? = typeSize.isAccessibilitySize ? Self.focusedHeightAtAccessibilitySizes : nil
         let tucked = tucks && mode == .lyrics && !typeSize.isAccessibilitySize
-        return VStack(spacing: large ? 20 : 16) {
+        return VStack(spacing: 16) {
             if large {
-                Spacer(minLength: 0)
-                LargeArtwork()
+                if bleeding == nil { Spacer(minLength: 0) }
+                LargeArtwork(bleeding: bleeding)
+                if bleeding != nil { Spacer(minLength: 0) }
                 PlayerTitles(track: track)
             } else {
                 CompactTitles(track: track)
@@ -486,16 +494,44 @@ struct CoverSlot: PreferenceKey {
     }
 }
 
+struct PlayerBleed: Equatable {
+    let edge: Double
+    let topInset: Double
+
+    var room: Double { PlayerCover.room(width: edge, under: topInset) }
+}
+
 struct LargeArtwork: View {
     private static let swipeNoticedPast: CGFloat = 24
+    private static let besideLargeText: CGFloat = 88
 
     @Environment(Navigation.self) private var navigation
+    @Environment(\.dynamicTypeSize) private var textSize
+    var bleeding: PlayerBleed?
 
     var body: some View {
+        if let bleeding {
+            Color.clear
+                .frame(height: bleeding.room)
+                .overlay(alignment: .top) {
+                    Color.clear
+                        .frame(width: bleeding.edge, height: bleeding.edge)
+                        .anchorPreference(key: CoverSlot.self, value: .bounds) { [.large: $0] }
+                        .offset(y: -bleeding.topInset)
+                }
+                .padding(.horizontal, -NowPlayingView.gutter)
+                .contentShape(.rect)
+                .simultaneousGesture(swipeDown)
+        } else {
+            framed
+        }
+    }
+
+    private var framed: some View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .anchorPreference(key: CoverSlot.self, value: .bounds) { [.large: $0] }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, textSize.isAccessibilitySize ? Self.besideLargeText : 8)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, -NowPlayingView.gutter)
             .contentShape(.rect)
@@ -518,7 +554,8 @@ struct LargeArtwork: View {
 
 struct MovingCover: View {
     private static let pausedScale: CGFloat = 0.84
-    private static let corner: CGFloat = 24
+    private static let framedCorner: CGFloat = 24
+    private static let compactCorner: CGFloat = 8
     private static let restsOver: Double = 0.5
     private static let settlesOver: Double = 0.25
     private static let settlesOnItsSlot: Animation = .smooth(duration: settlesOver)
@@ -532,15 +569,18 @@ struct MovingCover: View {
     let track: Track?
     let slot: CGRect
     let large: Bool
+    let bleeds: Bool
     @State private var edge: CGFloat = 0
 
     var body: some View {
         let playing = library.transport == .playing || library.transport == .loading
         let drawn = edge > 0 ? edge : max(slot.width, 1)
-        let resting = large && !playing && !reduceMotion ? Self.pausedScale : 1
-        ArtworkView(track: track, corner: Self.corner, handsOver: true)
+        let resting = large && !bleeds && !playing && !reduceMotion ? Self.pausedScale : 1
+        let corner = large ? (bleeds ? 0 : Self.framedCorner) : Self.compactCorner * drawn / max(slot.width, 1)
+        ArtworkView(track: track, corner: corner, handsOver: true)
             .frame(width: drawn, height: drawn)
-            .background { CoverShadow(corner: Self.corner) }
+            .mask { CoverMask(dissolves: large && bleeds) }
+            .background { if !bleeds { CoverShadow(corner: corner) } }
             .scaleEffect(resting)
             .motion(.spring(duration: Self.restsOver, bounce: 0.25), value: playing)
             .scaleEffect(slot.width / drawn)
@@ -588,10 +628,34 @@ enum NowPlayingOpening {
     private static func estimatedBucket() -> ArtworkBucket? {
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
         guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else { return nil }
-        let edge = min(window.bounds.width, window.bounds.height) - NowPlayingView.gutter * 2
+        let edge = min(window.bounds.width, window.bounds.height)
         guard edge > 0 else { return nil }
         return ArtworkBucket.fitting(points: edge, scale: window.traitCollection.displayScale)
     }
+}
+
+private struct CoverMask: View {
+    let dissolves: Bool
+
+    var body: some View {
+        ZStack {
+            LinearGradient(stops: Self.stops, startPoint: .top, endPoint: .bottom)
+            Color.black.opacity(dissolves ? 0 : 1)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static let steps = 8
+    private static let stops: [Gradient.Stop] =
+        [
+            Gradient.Stop(color: .black.opacity(PlayerCover.topVeil), location: 0),
+            Gradient.Stop(color: .black, location: PlayerCover.veiledUntil),
+        ]
+        + (0...steps).map { step in
+            let gone = Double(step) / Double(steps)
+            let strength = 1 - gone * gone * (3 - 2 * gone)
+            return Gradient.Stop(color: .black.opacity(strength), location: PlayerCover.wholeUntil + (1 - PlayerCover.wholeUntil) * gone)
+        }
 }
 
 struct CoverShadow: View {
@@ -619,6 +683,7 @@ struct CoverShadow: View {
 }
 
 struct PlayerTitles: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let track: Track?
     @State private var tallest = HeldHeight()
 
@@ -648,16 +713,18 @@ struct PlayerTitles: View {
             if let track {
                 SongMenu(track: track) {
                     Text(track.shownTitle)
-                        .font(.title2.weight(.bold))
+                        .font((textSize.isAccessibilitySize ? Font.title3 : .title).weight(.heavy))
+                        .tracking(-0.6)
                         .foregroundStyle(Color.primary)
-                        .titleLines(2)
+                        .lineLimit(textSize.isAccessibilitySize ? 4 : 2)
+                        .minimumScaleFactor(0.8)
                         .multilineTextAlignment(.leading)
                 }
                 SongMenu(track: track) {
                     Text(track.shownArtist)
                         .font(.title3)
                         .nowPlayingInk()
-                        .titleLines()
+                        .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
                 }
                 if !track.album.isEmpty {
                     SongMenu(track: track) {
@@ -762,8 +829,8 @@ struct PlayerScrubber: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var phase
     private static let holdAtMost: Duration = .seconds(4)
-    private static let restingHeight: CGFloat = 7
-    private static let grabbedHeight: CGFloat = 14
+    private static let restingHeight: CGFloat = 9
+    private static let grabbedHeight: CGFloat = 16
     private static let touchHeight: CGFloat = 44
     private static let stepMs: Double = 10_000
     private static let slightestMove: CGFloat = 2
@@ -979,9 +1046,6 @@ struct WaitingLine: View {
             .titleLines(2)
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.7)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(.quaternary, in: .capsule)
     }
 }
 
@@ -998,9 +1062,9 @@ struct QualityLine: View {
             Button {
                 tracing = true
             } label: {
-                Label(SignalWords.compact(path), systemImage: SignalWords.symbol(path.route))
+                Label(SpecLine.inOrder(SignalWords.compact(path)), systemImage: SignalWords.symbol(path.route))
                     .labelStyle(.titleAndIcon)
-                    .qualityCapsule()
+                    .qualityLine()
             }
             .buttonStyle(.plain)
             .accessibilityLabel(SignalWords.described(path))
@@ -1011,8 +1075,8 @@ struct QualityLine: View {
         } else {
             let line = Self.line(track, output: output)
             if !line.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text(line)
-                    .qualityCapsule()
+                Text(SpecLine.inOrder(line))
+                    .qualityLine()
                     .onChange(of: reading, initial: true) { _, now in
                         if now > 0 { lastOutput = now }
                     }
@@ -1034,23 +1098,20 @@ struct QualityLine: View {
     }
 }
 
-private struct QualityCapsule: ViewModifier {
+private struct QualityWords: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.caption2.weight(.semibold))
+            .font(.caption2.weight(.medium).monospaced())
             .nowPlayingInk()
             .titleLines()
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.7)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(.quaternary, in: .capsule)
     }
 }
 
 extension View {
-    fileprivate func qualityCapsule() -> some View {
-        modifier(QualityCapsule())
+    fileprivate func qualityLine() -> some View {
+        modifier(QualityWords())
     }
 }
 
@@ -1107,7 +1168,7 @@ struct SecondaryInk: ViewModifier {
         if lifted {
             content.nowPlayingInk()
         } else {
-            content.foregroundStyle(.secondary)
+            content.foregroundStyle(Color.quiet)
         }
     }
 }
@@ -1586,6 +1647,7 @@ struct PlayerModes: View {
     @ScaledMetric(relativeTo: .title3) private var scaledEdge: CGFloat = 48
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(FieldRest.self) private var rest: FieldRest?
+    @Environment(Navigation.self) private var navigation
     let mode: PlayerMode
     let choose: (PlayerMode) -> Void
     @State private var switched = 0
@@ -1593,23 +1655,31 @@ struct PlayerModes: View {
     private var edge: CGFloat { PlayerModeButtons.edge(scaled: scaledEdge) }
 
     var body: some View {
-        GlassEffectContainer(spacing: PlayerModeButtons.spacing) {
-            HStack(spacing: PlayerModeButtons.spacing) {
-                toggle(.lyrics, title: said("player.mode.lyrics"), symbol: "quote.bubble")
-                Group {
-                    if rest?.opening != true {
-                        RoutePicker().accessibilityLabel("AirPlay")
-                    } else {
-                        Image(systemName: "airplay.audio")
-                            .font(.title3)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .frame(width: edge, height: edge)
-                .glassEffect(.regular.interactive(), in: .circle)
-                toggle(.queue, title: said("player.mode.up-next"), symbol: "list.bullet")
+        HStack(spacing: PlayerModeButtons.spacing) {
+            toggle(.lyrics, title: said("player.mode.lyrics"), symbol: "quote.bubble")
+            Button { navigation.zones = true } label: {
+                Label("player.zones", systemImage: "hifispeaker.2")
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(width: edge, height: edge)
+                    .contentShape(.circle)
             }
+            .buttonStyle(.pressed)
+            .frame(maxWidth: .infinity)
+            Group {
+                if rest?.opening != true {
+                    RoutePicker().accessibilityLabel("AirPlay")
+                } else {
+                    Image(systemName: "airplay.audio")
+                        .font(.title3)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: edge, height: edge)
+            .frame(maxWidth: .infinity)
+            toggle(.queue, title: said("player.mode.up-next"), symbol: "list.bullet")
         }
+        .foregroundStyle(Color.primary)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sensoryFeedback(.selection, trigger: switched)
     }
@@ -1623,12 +1693,13 @@ struct PlayerModes: View {
             Label(title, systemImage: symbol)
                 .labelStyle(.iconOnly)
                 .font(.title3)
+                .foregroundStyle(active ? Color(.systemBackground) : Color.primary)
                 .frame(width: edge, height: edge)
+                .background(Color.primary.opacity(active ? 1 : 0), in: .circle)
                 .contentShape(.circle)
         }
-        .foregroundStyle(active ? Color.wornInk : Color.primary)
-        .glassEffect(active ? .regular.tint(Color.worn).interactive() : .regular.interactive(), in: .circle)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressed)
+        .frame(maxWidth: .infinity)
         .modeMark(active && differentiate)
         .accessibilityAddTraits(.isToggle)
         .accessibilityValue(said(active ? "common.on" : "common.off"))
@@ -2021,8 +2092,7 @@ struct QueueSections: View {
                     }
                 }
                 Section {
-                    QueueHeading(title: said("player.queue.now-playing")).id(playingRowId)
-                    QueueRow(row: rows[playing], current: true, edited: $edited)
+                    QueueRow(row: rows[playing], current: true, edited: $edited).id(playingRowId)
                 }
                 if parts.next.isEmpty {
                     Section {
@@ -2034,13 +2104,14 @@ struct QueueSections: View {
                                     Task { await library.mixSuggestionsIntoQueue() }
                                 } label: {
                                     HStack(spacing: 4) {
-                                        Image(systemName: "sparkles")
+                                        Image(systemName: "text.badge.plus")
                                             .accessibilityHidden(true)
                                         Text("explore.mix-queue")
                                     }
                                 }
-                                .font(.caption)
+                                .font(.subheadline)
                                 .buttonStyle(.borderless)
+                                .tint(.primary)
                             }
                         }
                         .listRowBackground(Color.clear)
@@ -2180,8 +2251,7 @@ struct QueueHeading: View {
 
     var body: some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
-            .secondaryInk()
+            .font(.title3.weight(.bold))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
             .accessibilityAddTraits(.isHeader)
@@ -2211,6 +2281,8 @@ struct QueueRow: View {
                 ExploreDownloadButton(uri: row.uri)
             }
         }
+        .songRowInsets()
+        .listRowSeparator(.hidden)
         .swipeActions(edge: .trailing) {
             Button("player.queue.remove", systemImage: "minus.circle", role: .destructive) {
                 edited += 1
@@ -2326,7 +2398,7 @@ struct SleepTimerState: View {
         if let text = SleepCountdown.text(library.sleepTimer, secondsLeft: library.clock.sleepSecondsLeft) {
             Text(text).font(.headline.monospacedDigit())
         } else {
-            Text("player.sleep.none").foregroundStyle(.secondary)
+            Text("player.sleep.none").foregroundStyle(Color.quiet)
         }
     }
 }

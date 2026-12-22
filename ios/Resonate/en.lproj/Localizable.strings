@@ -927,7 +927,6 @@
 "player.queue.history" = "History";
 "player.queue.move-to-next" = "Move to Playing next";
 "player.queue.nothing-more" = "Nothing more to play";
-"player.queue.now-playing" = "Now playing";
 "player.queue.playing-next" = "Playing next";
 "player.queue.remove" = "Remove from queue";
 "player.queue.save" = "Save queue as playlist";

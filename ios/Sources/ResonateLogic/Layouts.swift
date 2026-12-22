@@ -83,6 +83,8 @@ public struct PlayerArrangement: Sendable, Equatable {
         self.seam = seam
     }
 
+    public static let upright = PlayerArrangement(sideBySide: false, scrolls: false)
+
     public var stackedAtTheFold: Bool {
         if case .stacked = seam { true } else { false }
     }
@@ -103,10 +105,11 @@ public struct PlayerArrangement: Sendable, Equatable {
 }
 
 public enum PlayerModeButtons {
-    public static let spacing = 20.0
+    public static let count = 4
+    public static let spacing = 12.0
 
     public static func edge(scaled: Double) -> Double {
-        let widest = ((PlayerSeam.narrowestSide - 2 * spacing) / 3).rounded(.down)
+        let widest = ((PlayerSeam.narrowestSide - Double(count - 1) * spacing) / Double(count)).rounded(.down)
         return min(max(44, scaled), widest)
     }
 }
@@ -117,24 +120,6 @@ public enum LibraryArrangement: Sendable, Equatable {
 
     public static func of(horizontal: SizeClass, accessibilityText: Bool) -> LibraryArrangement {
         horizontal == .regular && !accessibilityText ? .split : .stack
-    }
-}
-
-public struct PlaybackPair: Sendable, Equatable {
-    public static let spacing = 12.0
-    public let width: Double
-    public let stacked: Bool
-    public let buttonWidth: Double
-
-    public init(proposed: Double?, widestLabel: Double) {
-        if let proposed, proposed.isFinite {
-            width = max(0, proposed)
-        } else {
-            width = 2 * widestLabel + Self.spacing
-        }
-        let half = (width - Self.spacing) / 2
-        stacked = half < widestLabel
-        buttonWidth = stacked ? width : half
     }
 }
 

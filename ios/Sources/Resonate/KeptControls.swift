@@ -9,6 +9,7 @@ enum KeptControls {
     static let route = KeptControl<AVRoutePickerView> {
         let picker = AVRoutePickerView()
         picker.prioritizesVideoDevices = false
+        picker.tintColor = .label
         return picker
     }
 

@@ -11,7 +11,7 @@ struct ShapedScreen<Content: View>: View {
     @Environment(\.horizontalSizeClass) private var horizontal
     @Environment(\.verticalSizeClass) private var vertical
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ViewBuilder let content: (ScreenShape) -> Content
+    @ViewBuilder let content: (ScreenShape, Double) -> Content
 
     var body: some View {
         GeometryReader { space in
@@ -23,7 +23,8 @@ struct ShapedScreen<Content: View>: View {
                     height: space.size.height,
                     accessibilityText: typeSize.isAccessibilitySize,
                     fold: Fold.within(space)
-                )
+                ),
+                space.safeAreaInsets.top
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
