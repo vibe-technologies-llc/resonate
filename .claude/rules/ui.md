@@ -1481,8 +1481,11 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `Drawn::OnThePage`, so it grows with the text size), never the column's height: gpui computes
     a layout only in prepaint, after the heading's height is fixed, so a picture sized to the
     words beside it was measured a frame behind and either drew small and grew, or slid the
-    column across as it settled, whatever held it back. A taller column stands higher than the
-    picture, its foot level with the picture's. What wraps must be told its width, and the column's
+    column across as it settled, whatever held it back. The picture stands
+    under the way back at one height on every page, and `kit::hero_words` is at least as tall as it with
+    its lines at the foot: a short column ends level with the picture, a taller one starts level with it
+    and runs past below, never pushing the picture down from the way back
+    (`a_picture_stands_at_one_height_however_tall_the_words_beside_it`). What wraps must be told its width, and the column's
     width is the row's less the picture: `kit::hero` measures the whole row into `Rooms::hero_row`,
     which no page moves, and `RootView::hero_words_within` (`kit::hero_words_within`, the row less
     `hero_side` and `kit::HERO_GAP`) is what `kit::hero_title` and the services'
@@ -2886,7 +2889,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   artist (clearing `artist_top_expanded` and resetting `Shows::discography` to `DiscographyFilter::All`);
   typing a page filter switches away to *Tracks*. *Overview* (`artist_overview`,
   `views/browser/artist_overview.rs`) draws: *Most listened* (top 5 held tracks from
-  `Library::artist_top_tracks` with proportional play bars, album links, hover queue controls and
+  `Library::artist_top_tracks` in rows of `theme::top_track_height`, the album's link close under the
+  title and both within the height of the cover beside them, the plays a column of their own between
+  the names and the format, blank for a song never played, with hover queue controls and
   full track context menus, expandable to 10 via `artist-top-toggle`; falls back to unheld songs
   when 0 tracks are held), a filterable *Discography* preview shelf (`discography_filter_bar`) with
   *See all*, a *Similar in your library* portrait shelf (`Library::similar_artists`), and a

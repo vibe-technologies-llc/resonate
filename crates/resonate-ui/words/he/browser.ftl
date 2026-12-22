@@ -155,7 +155,6 @@ overview = סקירה
 discography = דיסקוגרפיה
 most-listened = המושמעים ביותר
 top-tracks = הרצועות המובילות
-sorted-by-plays = ממוין לפי ההשמעות שלך
 show-more = הצגת עוד
 show-less = הצגת פחות
 show-more-hint = הצגת עד עשר מהרצועות המובילות של האמן הזה

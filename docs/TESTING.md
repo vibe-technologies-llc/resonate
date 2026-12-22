@@ -114,6 +114,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   instance had just written
 
 ## Testing
+- [S · 0.25.0] `a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own`
+  (`crates/resonate-ui/src/views/browser/tests/found.rs`) fails about one run in five: it counts the
+  listing's rows without waiting for the listing to be read again after the song is kept
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
   drag-icon behaviour is untried

@@ -1153,7 +1153,7 @@ fn an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_d
     let second_row = driven.bounds_of("artist-top-track-1");
 
     assert!(
-        first_row.size.height >= px(crate::theme::tall_row_height()),
+        first_row.size.height >= px(crate::theme::top_track_height()),
         "most listened track row was too cramped for two lines: {:?}",
         first_row.size.height
     );
@@ -1161,6 +1161,13 @@ fn an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_d
         second_row.top() - first_row.bottom() > px(0.0),
         "most listened track rows had no spacing between hover highlights"
     );
+
+    let heard = driven.bounds_of("artist-top-plays-0");
+    let unheard = driven.bounds_of("artist-top-plays-1");
+
+    assert_eq!(heard.left(), unheard.left());
+    assert!(heard.size.width >= px(crate::theme::row_plays()));
+
     assert!(driven.cx.debug_bounds("artist-top-track-4").is_some());
     assert!(driven.cx.debug_bounds("artist-top-track-5").is_none());
 
@@ -1269,7 +1276,7 @@ fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_st
         .id;
     let mut driven = Driven::open(cx, library);
 
-    driven.cx.simulate_resize(size(px(900.0), px(900.0)));
+    driven.cx.simulate_resize(size(px(900.0), px(960.0)));
     driven.root.update(&mut driven.cx, |root, cx| {
         root.opened(Selection::Artist(ida), cx);
     });

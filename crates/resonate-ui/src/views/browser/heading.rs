@@ -329,12 +329,7 @@ impl RootView {
                 })
         };
 
-        let about = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w(px(0.0))
-            .gap_1()
+        let about = kit::hero_words()
             .child(
                 div()
                     .flex_in_reading_order()
@@ -515,12 +510,7 @@ impl RootView {
                 .child(self.favour_mark("scope-favourite", Favoured::Artist(id), favourite, cx))
         };
 
-        let about = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w(px(0.0))
-            .gap_1()
+        let about = kit::hero_words()
             .child(
                 div()
                     .flex_in_reading_order()

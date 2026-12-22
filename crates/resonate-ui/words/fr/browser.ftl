@@ -153,7 +153,6 @@ overview = Aperçu
 discography = Discographie
 most-listened = Les plus écoutés
 top-tracks = Pistes phares
-sorted-by-plays = Triés par vos écoutes
 show-more = Afficher plus
 show-less = Afficher moins
 show-more-hint = Afficher jusqu’à dix pistes phares de cet artiste

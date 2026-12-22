@@ -1101,12 +1101,7 @@ impl RootView {
             kit::hero_side(),
             cx,
         );
-        let about = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w(px(0.0))
-            .gap_1()
+        let about = kit::hero_words()
             .child(kit::eyebrow(eyebrow))
             .child(name_selector)
             .child(kit::subtitle(under))

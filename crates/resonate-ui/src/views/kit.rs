@@ -2021,9 +2021,21 @@ pub(crate) fn hero(row: Rc<Cell<Pixels>>) -> Div {
     div()
         .relative()
         .flex_in_reading_order()
-        .items_end()
+        .items_start()
         .gap(px(HERO_GAP))
         .child(measures_its_width(row))
+}
+
+pub(crate) fn hero_words() -> Div {
+    div()
+        .debug_selector(|| HERO_WORDS.to_owned())
+        .flex()
+        .flex_col()
+        .flex_1()
+        .justify_end()
+        .min_w(px(0.0))
+        .min_h(px(hero_side()))
+        .gap_1()
 }
 
 pub(crate) fn hero_title(text: impl IntoElement + Spelt, room: Pixels) -> Stateful<Div> {
@@ -2120,6 +2132,7 @@ pub(crate) fn hero_art(art: impl IntoElement) -> Div {
 }
 
 pub(crate) const HERO_ART: &str = "hero-art";
+pub(crate) const HERO_WORDS: &str = "hero-words";
 
 pub(crate) fn measures_its_height(measured: Rc<Cell<Pixels>>) -> impl IntoElement {
     canvas(

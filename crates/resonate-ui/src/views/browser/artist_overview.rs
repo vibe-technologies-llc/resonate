@@ -18,6 +18,7 @@ use super::{
 use crate::{
     Selection, format,
     held::Rows,
+    models::Drawn,
     theme,
     views::{
         kit::{self, EndsInAnEllipsis, Reading as _, Tone},
@@ -39,9 +40,9 @@ const OVERVIEW_FOUND_SONGS: usize = 5;
 
 const OVERVIEW_DISCOGRAPHY_AT_MOST: usize = 16;
 
-const PLAY_BAR_WIDTH: f32 = 72.0;
+const TOP_TRACK_NAMES_LEADING: f32 = 1.4;
 
-const PLAY_BAR_HEIGHT: f32 = 4.0;
+const TOP_TRACK_NAMES_SHARE: f32 = 2.0;
 
 const SIMILAR_ARTIST_SIDE: f32 = 104.0;
 
@@ -280,11 +281,6 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Div {
         let has_plays = top_tracks.iter().any(|item| item.track.plays > 0);
-        let max_plays = top_tracks
-            .iter()
-            .map(|item| item.track.plays)
-            .max()
-            .unwrap_or(0);
         let expanded = self.shows.artist_top_expanded;
         let limit = if expanded {
             TOP_TRACKS_EXPANDED
@@ -306,7 +302,6 @@ impl RootView {
         } else {
             words::browser::top_tracks()
         };
-        let note = has_plays.then_some(words::browser::sorted_by_plays());
 
         let see_all = (total_tracks > shown.len()).then(|| {
             self.in_the_pane_ring(
@@ -336,151 +331,129 @@ impl RootView {
             let menued_row = menu::lit_by_its_menu(("artist-top-track", id.get()), cx);
             let played_rows = tracks_rows.clone();
             let menu_rows = tracks_rows.clone();
-            let play_share = if max_plays > 0 {
-                (track.plays as f32 / max_plays as f32).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
 
-            let row_el =
-                div()
-                    .flex_in_reading_order()
-                    .w_full()
-                    .items_center()
-                    .gap(px(listing::COLUMN_GAP))
-                    .px_4()
-                    .h(px(theme::tall_row_height()))
-                    .rounded_md()
-                    .text_size(px(theme::text_sm()))
-                    .when(is_playing, |row| row.bg(kit::chosen_wash()))
-                    .id(("artist-top-track", id.get()))
-                    .debug_selector(move || format!("artist-top-track-{index}"))
-                    .listed_as(|| spoken::song(&track.title, track.artist.as_deref()))
-                    .group(ROW_GROUP)
-                    .cursor_pointer()
-                    .hover(|entry| entry.bg(rgb(theme::hover())))
-                    .child(if is_playing {
-                        listing::playing_mark()
-                    } else {
-                        listing::number_cell(SharedString::from((index + 1).to_string()))
-                    })
-                    .child(self.cover(
-                        Pictured::Track {
-                            album: track.album_id,
-                            file: &track.location,
-                        },
-                        cx,
-                    ))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .gap_0p5()
-                            .child(
-                                div()
-                                    .text_size(px(theme::text_sm()))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgb(if is_playing {
-                                        theme::accent()
-                                    } else {
-                                        theme::text()
-                                    }))
-                                    .truncate()
-                                    .ends_in_an_ellipsis()
-                                    .child(SharedString::from(track.title.clone())),
-                            )
-                            .when_some(item.album_title.clone(), |col, album_title| {
-                                col.child(
-                                    div()
-                                        .flex_in_reading_order()
-                                        .min_w(px(0.0))
-                                        .text_size(px(theme::text_xs()))
-                                        .text_color(rgb(theme::muted()))
-                                        .child(self.opens(
-                                            ("artist-top-album", id.get()),
-                                            SharedString::from(album_title),
-                                            words::browser::open_album_hint(),
-                                            track.album_id.map(Selection::Album),
-                                            cx,
-                                        )),
-                                )
-                            }),
-                    )
-                    .when(has_plays, |row| {
-                        row.child(
+            let row_el = div()
+                .flex_in_reading_order()
+                .w_full()
+                .items_center()
+                .gap(px(listing::COLUMN_GAP))
+                .px_4()
+                .h(px(theme::top_track_height()))
+                .rounded_md()
+                .text_size(px(theme::text_sm()))
+                .when(is_playing, |row| row.bg(kit::chosen_wash()))
+                .id(("artist-top-track", id.get()))
+                .debug_selector(move || format!("artist-top-track-{index}"))
+                .listed_as(|| spoken::song(&track.title, track.artist.as_deref()))
+                .group(ROW_GROUP)
+                .cursor_pointer()
+                .hover(|entry| entry.bg(rgb(theme::hover())))
+                .child(if is_playing {
+                    listing::playing_mark()
+                } else {
+                    listing::number_cell(SharedString::from((index + 1).to_string()))
+                })
+                .child(self.cover_sized(
+                    Pictured::Track {
+                        album: track.album_id,
+                        file: &track.location,
+                    },
+                    Drawn::NowPlaying,
+                    theme::top_track_cover(),
+                    cx,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .flex_grow(TOP_TRACK_NAMES_SHARE)
+                        .min_w(px(0.0))
+                        .child(
                             div()
-                                .flex_in_reading_order()
-                                .flex_none()
-                                .items_center()
-                                .gap_2p5()
-                                .child(
-                                    div()
-                                        .w(px(PLAY_BAR_WIDTH))
-                                        .h(px(PLAY_BAR_HEIGHT))
-                                        .rounded_full()
-                                        .bg(rgb(theme::raised()))
-                                        .overflow_hidden()
-                                        .when(track.plays > 0, |bar| {
-                                            bar.child(
-                                                div()
-                                                    .h_full()
-                                                    .w(px((PLAY_BAR_WIDTH * play_share).max(4.0)))
-                                                    .rounded_full()
-                                                    .bg(rgb(theme::accent())),
-                                            )
-                                        }),
-                                )
-                                .child(div().w(px(72.0)).text_at_the_end().child(kit::figure(
-                                    words::browser::plays_counted(track.plays),
-                                ))),
+                                .text_size(px(theme::text_sm()))
+                                .line_height(px(theme::text_sm() * TOP_TRACK_NAMES_LEADING))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(rgb(if is_playing {
+                                    theme::accent()
+                                } else {
+                                    theme::text()
+                                }))
+                                .truncate()
+                                .ends_in_an_ellipsis()
+                                .child(SharedString::from(track.title.clone())),
                         )
-                    })
-                    .when(fitted.format, |row| {
-                        row.child(listing::format_cell(Some((track.codec, track.spec))))
-                    })
-                    .child(listing::length_cell(SharedString::from(
-                        track
-                            .duration
-                            .map(|duration| format::clock(duration, track.spec.rate))
-                            .unwrap_or_default(),
-                    )))
-                    .child(
-                        trailing_controls()
-                            .child(
-                                self.favour_mark_under(
-                                    ("artist-top-favourite", index),
-                                    Favoured::Track(id),
-                                    favourite,
-                                    ROW_GROUP,
-                                    cx,
-                                )
-                                .when(menued_row, |mark| mark.opacity(1.0)),
-                            )
-                            .child(
-                                self.row_controls(("artist-top-controls", index), cx)
-                                    .child(self.queue_track_control(
-                                        ("artist-top-next", index),
-                                        Placement::Next,
-                                        &tracks_rows,
-                                        index,
-                                        None,
-                                        cx,
-                                    ))
-                                    .child(self.queue_track_control(
-                                        ("artist-top-last", index),
-                                        Placement::Queued,
-                                        &tracks_rows,
-                                        index,
-                                        None,
+                        .when_some(item.album_title.clone(), |col, album_title| {
+                            col.child(
+                                div()
+                                    .flex_in_reading_order()
+                                    .min_w(px(0.0))
+                                    .text_size(px(theme::text_xs()))
+                                    .line_height(px(theme::text_xs() * TOP_TRACK_NAMES_LEADING))
+                                    .text_color(rgb(theme::muted()))
+                                    .child(self.opens(
+                                        ("artist-top-album", id.get()),
+                                        SharedString::from(album_title),
+                                        words::browser::open_album_hint(),
+                                        track.album_id.map(Selection::Album),
                                         cx,
                                     )),
-                            ),
+                            )
+                        }),
+                )
+                .when(has_plays, |row| {
+                    row.child(
+                        kit::figure(listing::times(track.plays))
+                            .debug_selector(move || format!("artist-top-plays-{index}"))
+                            .flex_1()
+                            .min_w(px(theme::row_plays()))
+                            .text_color(rgb(theme::muted())),
                     )
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        this.play_the_row(Plays::TheseRows, &played_rows, index, window, cx);
-                    }));
+                })
+                .when(fitted.format, |row| {
+                    row.child(listing::format_cell(Some((track.codec, track.spec))))
+                })
+                .child(listing::length_cell(SharedString::from(
+                    track
+                        .duration
+                        .map(|duration| format::clock(duration, track.spec.rate))
+                        .unwrap_or_default(),
+                )))
+                .child(
+                    trailing_controls()
+                        .child(
+                            self.favour_mark_under(
+                                ("artist-top-favourite", index),
+                                Favoured::Track(id),
+                                favourite,
+                                ROW_GROUP,
+                                cx,
+                            )
+                            .when(menued_row, |mark| mark.opacity(1.0)),
+                        )
+                        .child(
+                            self.row_controls(("artist-top-controls", index), cx)
+                                .child(self.queue_track_control(
+                                    ("artist-top-next", index),
+                                    Placement::Next,
+                                    &tracks_rows,
+                                    index,
+                                    None,
+                                    cx,
+                                ))
+                                .child(self.queue_track_control(
+                                    ("artist-top-last", index),
+                                    Placement::Queued,
+                                    &tracks_rows,
+                                    index,
+                                    None,
+                                    cx,
+                                )),
+                        ),
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.play_the_row(Plays::TheseRows, &played_rows, index, window, cx);
+                }));
 
             let row_el = menu::opens_a_menu(
                 row_el,
@@ -526,15 +499,7 @@ impl RootView {
                     .px_6()
                     .pb_2()
                     .child(kit::shelf_name(title))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .text_size(px(theme::text_xs()))
-                            .text_color(rgb(theme::faint()))
-                            .children(note),
-                    )
+                    .child(div().flex_1())
                     .children(see_all),
             )
             .child(list)

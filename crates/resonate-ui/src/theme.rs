@@ -1183,6 +1183,8 @@ const COLUMN_HEADER_HEIGHT: f32 = 34.0;
 const SIDEBAR_ROW: f32 = 35.0;
 const ROW_HEIGHT: f32 = 40.0;
 const TALL_ROW_HEIGHT: f32 = 48.0;
+const TOP_TRACK_HEIGHT: f32 = 56.0;
+const TOP_TRACK_COVER: f32 = 40.0;
 const ROW_NUMBER: f32 = 30.0;
 const ROW_ARTIST: f32 = 200.0;
 const ROW_FORMAT: f32 = 176.0;
@@ -1388,6 +1390,8 @@ measures! {
     sidebar_row => SIDEBAR_ROW,
     row_height => ROW_HEIGHT,
     tall_row_height => TALL_ROW_HEIGHT,
+    top_track_height => TOP_TRACK_HEIGHT,
+    top_track_cover => TOP_TRACK_COVER,
     row_number => ROW_NUMBER,
     row_artist => ROW_ARTIST,
     row_format => ROW_FORMAT,

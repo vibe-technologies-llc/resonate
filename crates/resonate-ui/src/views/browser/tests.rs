@@ -224,6 +224,46 @@ fn an_artists_picture_stands_at_its_side_from_the_first_frame_its_page_draws(
     }
 }
 
+#[gpui::test]
+fn a_picture_stands_at_one_height_however_tall_the_words_beside_it(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let wrapping = "An Artist Whose Name Wraps ".repeat(12);
+
+    folder.tagged("short.wav", 1, &[(b"INAM", "One"), (b"IART", "Kestrel")]);
+    folder.tagged("long.wav", 1, &[(b"INAM", "Two"), (b"IART", &wrapping)]);
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::open(cx, Arc::clone(&library));
+
+    let [first, second] = [0, 1].map(|at| {
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.set_pane(Pane::Artists, cx));
+        driven.settle();
+
+        let artist = driven
+            .read(|root, cx| root.library.read(cx).artists().get(at).map(|held| held.id))
+            .expect("an artist held");
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.opened(Selection::Artist(artist), cx);
+        });
+        driven.settle();
+
+        let picture = driven.cx.debug_bounds(kit::HERO_ART).expect("a picture");
+        let words = driven.cx.debug_bounds(kit::HERO_WORDS).expect("the words");
+
+        (picture, words)
+    });
+
+    assert!(first.1.size.height.max(second.1.size.height) > gpui::px(kit::hero_side()));
+    assert!(first.1.size.height.min(second.1.size.height) == gpui::px(kit::hero_side()));
+    assert_eq!(first.0, second.0);
+}
+
 fn asked_to_delete(driven: &mut Driven, track: &Track) {
     let root = driven.root.clone();
     let deleting = Deleting::of(track);

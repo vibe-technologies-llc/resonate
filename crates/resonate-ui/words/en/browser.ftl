@@ -146,7 +146,6 @@ overview = Overview
 discography = Discography
 most-listened = Most listened
 top-tracks = Top tracks
-sorted-by-plays = Sorted by your plays
 show-more = Show more
 show-less = Show less
 show-more-hint = Show up to ten top tracks by this artist

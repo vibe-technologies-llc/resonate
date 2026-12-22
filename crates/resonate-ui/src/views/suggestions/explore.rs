@@ -829,12 +829,7 @@ impl RootView {
                 kit::hero(self.rooms.hero_row.clone())
                     .child(kit::hero_art(art))
                     .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .gap_1()
+                        kit::hero_words()
                             .child(kit::eyebrow(words::suggestions::explore_playlist_eyebrow()))
                             .child(kit::hero_title(
                                 SharedString::from(playlist.name.clone()),
