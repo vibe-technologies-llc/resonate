@@ -94,8 +94,8 @@ fun Page(
 ) {
     val navigator = LocalNavigator.current
     val scrollBehavior =
-        when (size) {
-            TitleSize.SMALL -> TopAppBarDefaults.pinnedScrollBehavior()
+        when {
+            header != null || size == TitleSize.SMALL -> TopAppBarDefaults.pinnedScrollBehavior()
             else -> TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         }
     val navigation: @Composable () -> Unit = {
