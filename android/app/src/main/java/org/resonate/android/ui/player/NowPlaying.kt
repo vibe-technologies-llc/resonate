@@ -410,8 +410,9 @@ fun NowPlayingScreen(
                 var room by remember { mutableStateOf(0.dp) }
                 val bleeds =
                     !largeText && pane == Pane.ARTWORK && PlayerCover.bleeds(screen, room, topInset)
+                val bledHeight = PlayerCover.height(screen, room, topInset)
                 AnimatedVisibility(bleeds, enter = fadeIn(), exit = fadeOut()) {
-                    BledCover(track, next, screen, ground.value)
+                    BledCover(track, next, screen, bledHeight, ground.value)
                 }
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                     SideEffect { room = maxHeight }
@@ -492,10 +493,10 @@ fun NowPlayingScreen(
                         }
                     } else if (bleeds) {
                         Box(Modifier.fillMaxSize()) {
-                            Spacer(Modifier.fillMaxWidth().height(PlayerCover.room(screen, topInset)).then(drag))
+                            Spacer(Modifier.fillMaxWidth().height(PlayerCover.room(bledHeight, topInset)).then(drag))
                             Column(
                                 Modifier.fillMaxSize()
-                                    .padding(top = PlayerCover.room(screen, topInset))
+                                    .padding(top = PlayerCover.room(bledHeight, topInset))
                                     .padding(horizontal = 24.dp)
                             ) {
                                 controls(true)
@@ -528,14 +529,14 @@ fun NowPlayingScreen(
 }
 
 @Composable
-private fun BledCover(track: Track?, next: Track?, side: Dp, veil: Color) {
-    val edge = with(LocalDensity.current) { side.roundToPx() }
+private fun BledCover(track: Track?, next: Track?, width: Dp, height: Dp, veil: Color) {
+    val edge = with(LocalDensity.current) { height.roundToPx() }
     rememberCover(next, edge)
-    Box(Modifier.size(side).dissolvingAtItsFoot(PlayerCover.WHOLE_UNTIL, 1f).testTag("bled-cover")) {
+    Box(Modifier.size(width, height).dissolvingAtItsFoot(PlayerCover.WHOLE_UNTIL, 1f).testTag("bled-cover")) {
         Picture(rememberCover(track, edge), Modifier.fillMaxSize(), shape = RectangleShape)
         Box(
             Modifier.fillMaxWidth()
-                .height(side * PlayerCover.VEILED_UNTIL)
+                .height(width * PlayerCover.VEILED_UNTIL)
                 .background(
                     Brush.verticalGradient(
                         listOf(veil.copy(alpha = PlayerCover.TOP_VEIL), veil.copy(alpha = 0f))
@@ -695,6 +696,7 @@ private fun ColumnScope.Controls(
             checked = favourite,
             onCheckedChange = { enabled -> track?.let { presses.favourite(it, enabled) } },
             enabled = state.favouriteAllowed,
+            modifier = Modifier.offset(x = ICON_INSET),
         ) {
             Icon(
                 if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -904,6 +906,7 @@ private fun TransportButtons(
         IconToggleButton(
             checked = playing?.shuffle == true,
             onCheckedChange = presses::shuffle,
+            modifier = Modifier.offset(x = -ICON_INSET),
             colors =
                 IconButtonDefaults.iconToggleButtonColors(
                     checkedContentColor = MaterialTheme.colorScheme.primary
@@ -948,6 +951,7 @@ private fun TransportButtons(
         val repeat = playing?.repeat ?: Repeat.OFF
         IconToggleButton(
             checked = repeat != Repeat.OFF,
+            modifier = Modifier.offset(x = ICON_INSET),
             onCheckedChange = {
                 presses.repeat(
                     when (repeat) {
@@ -1092,6 +1096,7 @@ private fun SleepReading(remainingMs: Long?, onClick: () -> Unit) {
     }
 }
 
+private val ICON_INSET = 12.dp
 private val PLAY_CIRCLE = 76.dp
 private val SPEC_TOUCH = 40.dp
 private val SPEC_AT_LEAST = 9.sp

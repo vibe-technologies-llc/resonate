@@ -63,4 +63,13 @@ class SleeveShapeTest {
         assertFalse(PlayerCover.bleeds(width = 891.dp, height = 411.dp, topInset = 24.dp))
         assertFalse(PlayerCover.bleeds(width = 0.dp, height = 891.dp, topInset = 24.dp))
     }
+
+    @Test
+    fun thePlayersCoverTakesTheHeightItsControlsLeaveUpToThreeTenthsOverItsWidth() {
+        val snug = PlayerCover.height(width = 400.dp, height = 780.dp, topInset = 24.dp)
+
+        assertEquals(520.dp, PlayerCover.height(width = 400.dp, height = 1000.dp, topInset = 24.dp))
+        assertEquals(400.dp, PlayerCover.height(width = 400.dp, height = 700.dp, topInset = 24.dp))
+        assertEquals(PlayerCover.controlsPacked.value, 780f - PlayerCover.room(snug, 24.dp).value, 0.01f)
+    }
 }

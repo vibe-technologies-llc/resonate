@@ -59,12 +59,19 @@ object PlayerCover {
 
     private const val TITLES_RISE = 0.08f
 
+    private const val TALLEST_OVER_WIDTH = 1.3f
+
     val controlsNeed = 440.dp
+    val controlsPacked = 380.dp
 
     fun bleeds(width: Dp, height: Dp, topInset: Dp): Boolean =
         width > 0.dp && width <= height && height - room(width, topInset) >= controlsNeed
 
-    fun room(width: Dp, topInset: Dp): Dp = (width * (1f - TITLES_RISE) - topInset).coerceAtLeast(0.dp)
+    fun height(width: Dp, height: Dp, topInset: Dp): Dp =
+        ((height - controlsPacked + topInset) / (1f - TITLES_RISE)).coerceIn(width, width * TALLEST_OVER_WIDTH)
+
+    fun room(coverHeight: Dp, topInset: Dp): Dp =
+        (coverHeight * (1f - TITLES_RISE) - topInset).coerceAtLeast(0.dp)
 }
 
 enum class HeadlineScale {
