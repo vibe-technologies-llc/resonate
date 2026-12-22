@@ -3,10 +3,12 @@ package org.resonate.android.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.resonate.android.nativecore.DevicePlatform
 import org.resonate.android.nativecore.SyncStanding
 import org.resonate.android.nativecore.SyncStatus
 import org.resonate.android.nativecore.SyncTransfer
 import org.resonate.android.nativecore.SyncTransferState
+import org.resonate.android.nativecore.SyncedDevice
 
 class SyncActivityTest {
     private fun status(
@@ -14,7 +16,8 @@ class SyncActivityTest {
         moving: UInt = 0u,
         settled: Boolean = true,
         transfers: List<SyncTransfer> = emptyList(),
-    ) = SyncStatus(standing, "", emptyList(), moving, 0u, 0u, 0u, 0uL, settled, transfers)
+        devices: List<SyncedDevice> = emptyList(),
+    ) = SyncStatus(standing, "", devices, moving, 0u, 0u, 0u, 0uL, settled, transfers)
 
     private fun transfer(state: SyncTransferState, received: ULong, size: ULong) =
         SyncTransfer("Song", "Artist", "Phone", received, size, state)
@@ -76,4 +79,31 @@ class SyncActivityTest {
             syncActivity(status(settled = false), 1_000L, 1_000L + SYNC_ASKED_SHOWS_FOR_MS)
         )
     }
+
+    @Test
+    fun aDevicePairedWithNoOtherSaysNothingAsItConnects() {
+        val alone = listOf(device("phone", thisDevice = true))
+        val paired = alone + device("laptop", thisDevice = false)
+
+        assertNull(syncBanner(status(SyncStanding.CONNECTING), null, 0L))
+        assertNull(syncBanner(status(SyncStanding.CONNECTING, devices = alone), null, 0L))
+        assertEquals(
+            SyncActivity.Syncing,
+            syncBanner(status(SyncStanding.CONNECTING, devices = paired), null, 0L),
+        )
+        assertEquals(
+            SyncActivity.Syncing,
+            syncBanner(status(settled = false, devices = alone), 1_000L, 2_000L),
+        )
+    }
+
+    private fun device(name: String, thisDevice: Boolean) =
+        SyncedDevice(
+            platform = DevicePlatform.ANDROID,
+            id = name,
+            name = name,
+            online = true,
+            nearby = false,
+            thisDevice = thisDevice,
+        )
 }

@@ -51,7 +51,7 @@ import org.resonate.android.R
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.SYNC_ASKED_SHOWS_FOR_MS
 import org.resonate.android.ui.SyncActivity
-import org.resonate.android.ui.syncActivity
+import org.resonate.android.ui.syncBanner
 
 private const val NOTICE_SHOWN_FOR_MS = 6_000L
 private const val PERCENT_STEP = 10
@@ -87,7 +87,7 @@ fun Banners(modifier: Modifier = Modifier, showNotice: Boolean = true) {
                 value = SystemClock.elapsedRealtime()
             }
         }
-    val activity = syncActivity(sync, asked, now)
+    val activity = syncBanner(sync, asked, now)
     val notice = if (showNotice) timedNotice() else null
     val presses = remember(resonate.library) { LibraryBannersPresses(resonate.library) }
     BannerStack(BannersState(scanning, activity, showNotice, notice), presses, modifier)

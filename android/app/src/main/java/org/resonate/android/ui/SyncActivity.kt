@@ -37,3 +37,8 @@ fun syncActivity(status: SyncStatus?, askedAtMs: Long?, nowMs: Long): SyncActivi
         SyncActivity.Syncing
     else null
 }
+
+fun syncBanner(status: SyncStatus?, askedAtMs: Long?, nowMs: Long): SyncActivity? {
+    val withNobodyElse = askedAtMs == null && status?.devices.orEmpty().all { it.thisDevice }
+    return syncActivity(status, askedAtMs, nowMs).takeUnless { it == SyncActivity.Syncing && withNobodyElse }
+}
