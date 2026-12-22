@@ -10,7 +10,7 @@ struct ToolRow: View {
     let detail: String
     let symbol: String
     var ink: Color?
-    var detailLines = 2
+    var detailLines = 5
 
     var body: some View {
         HStack(spacing: 14) {

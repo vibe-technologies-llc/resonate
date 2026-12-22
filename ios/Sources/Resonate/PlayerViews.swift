@@ -731,7 +731,7 @@ struct PlayerTitles: View {
                         Text(track.album)
                             .font(.subheadline)
                             .nowPlayingInk()
-                            .titleLines()
+                            .lineLimit(1)
                     }
                 }
             } else {

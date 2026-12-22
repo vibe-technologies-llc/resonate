@@ -1249,6 +1249,8 @@ every route change (a pair of headphones at the same rate included), not from th
     shelf's name in its prompt, so the names above stay the scope and nothing else moves.
   - **Selecting takes both lines** (`SelectionMasthead`): the first counts the songs chosen beside *Done*, the
     second offers *Select all*, on an iPad's split view too, which otherwise draws no names.
+  - **A page pushed on this stack is titled inline** (`RootStack`): the root hides its bar, and a page left to
+    inherit its title's mode from it could draw the large title over its first rows.
   - The parts of a filter stand as tokens under the band, each clearing itself, with *Clear* (`FilterChips`).
 
   Each shelf is its own scroll view, swapped on a choice, so the tab bar still minimises and a song row keeps

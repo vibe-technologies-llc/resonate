@@ -435,7 +435,11 @@ struct RootStack<Content: View>: View {
         NavigationStack(path: navigation.path(root)) {
             content
                 .modifier(ThemedPage())
-                .navigationDestination(for: Destination.self) { DestinationView(destination: $0).modifier(ThemedPage()) }
+                .navigationDestination(for: Destination.self) { destination in
+                    DestinationView(destination: destination)
+                        .modifier(ThemedPage())
+                        .navigationBarTitleDisplayMode(root == .library ? .inline : .automatic)
+                }
         }
     }
 }
