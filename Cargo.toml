@@ -190,7 +190,7 @@ libspa = { version = "0.10.1", default-features = false }
 libc = { version = "0.2.192", default-features = false }
 
 rustix = {
-    version = "1.1.6",
+    version = "1.1.7",
     default-features = false,
     features = ["fs", "net", "process", "std", "termios"]
 }
