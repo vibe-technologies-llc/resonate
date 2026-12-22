@@ -148,7 +148,7 @@ fun MiniPlayerCapsule(
             shape = RoundedCornerShape(CAPSULE_CORNER),
             modifier =
                 Modifier.fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = if (short) 4.dp else 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
                     .testTag("mini-player")
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -171,14 +171,13 @@ fun MiniPlayerCapsule(
                     Modifier.padding(
                         start = inset,
                         end = 4.dp,
-                        top = inset,
-                        bottom = if (short) 2.dp else 6.dp,
+                        top = if (short) 0.dp else 4.dp,
                     ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Artwork(
                         track,
-                        if (short) 36.dp else 48.dp,
+                        if (short) 36.dp else 40.dp,
                         shape = RoundedCornerShape(CAPSULE_CORNER - inset),
                     )
                     Spacer(Modifier.width(12.dp))
@@ -251,8 +250,8 @@ private fun MiniTransport(presses: MiniPlayerPresses, active: Boolean) {
 @Composable
 private fun MiniProgress(position: State<Long>, durationMs: Long, visible: Boolean) {
     if (!visible) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
-            Spacer(Modifier.fillMaxWidth().height(3.dp))
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp)) {
+            Spacer(Modifier.fillMaxWidth().height(PROGRESS_HEIGHT))
         }
         return
     }
@@ -263,7 +262,7 @@ private fun MiniProgress(position: State<Long>, durationMs: Long, visible: Boole
     val progress = stringResource(R.string.player_song_progress)
     val percent = pluralStringResource(R.plurals.player_percent, hundredths, hundredths)
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp).semantics {
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp).semantics {
             contentDescription = progress
             stateDescription = percent
             progressBarRangeInfo = ProgressBarRangeInfo(hundredths / 100f, 0f..1f)
@@ -276,7 +275,7 @@ private fun MiniProgress(position: State<Long>, durationMs: Long, visible: Boole
                 gapSize = 0.dp,
                 trackColor = MaterialTheme.colorScheme.outline,
                 drawStopIndicator = {},
-                modifier = Modifier.fillMaxWidth().height(3.dp).clip(MaterialTheme.shapes.small),
+                modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT).clip(MaterialTheme.shapes.small),
             )
         }
     }
@@ -286,6 +285,7 @@ private fun playedFraction(positionMs: Long, durationMs: Long): Float =
     if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
 private val SHORT_WINDOW_BELOW = 480.dp
+private val PROGRESS_HEIGHT = 2.dp
 private val CAPSULE_CORNER = 16.dp
 private val ARTWORK_INSET = 8.dp
 private val SHORT_ARTWORK_INSET = 4.dp

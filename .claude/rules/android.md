@@ -548,7 +548,7 @@ mini-player's room is not counted twice. A text field's value is Compose state (
 `mutableStateOf`, read on as a `snapshotFlow` where typing drives work, or `rememberSaveable`), never a
 `StateFlow` collected back into it, whose frame of lag drops keyboard edits and moves the cursor. Each banner carries its own 8 dp above it and the column none,
 so with no banner shown the mini player's gap above equals the one below. The root labels take
-one line each with space between them and an ellipsis where needed, since at twice the text size
+one line each (`RootBar`, a 48 dp bar of our own over the gesture inset, icon over name with the accent alone marking the one shown, since the library's bar stands 64 dp; a rail is still the library's) with space between them and an ellipsis where needed, since at twice the text size
 the last letter of *Bibliothèque* stood on a line of its own beside *Rechercher*.
 The empty library's *Welcome* scrolls, so the banners arriving on a first scan never squeeze its
 buttons. *Add music folder* and *Use Downloads* share a row where each has at least 168 dp and
@@ -594,7 +594,7 @@ a line of progress, inset like the artwork, that says *Song progress* with its p
 and artist each keep one line at every text size, with the whole names still heard by TalkBack.
 At twice the text size six lines in the capsule hid most of the first song in Library.
 
-**The player's cover is the page** where an upright window has room for the controls beneath it (`PlayerCover.bleeds`, 440 dp, held by `SleeveShapeTest`): a square the screen's width from its very top (`BledCover`), veiled a little under the clock and dissolved at its foot, with no corner or shadow, *Close* and *More* on discs over it and the title standing on the dissolve. A shorter window, large text and landscape keep the framed cover and the header naming the album. *Play* is one solid 76 dp disc in the primary ink, and the controls spread over what the cover leaves.
+**The player's cover is the page** where an upright window has room for the controls beneath it (`PlayerCover.bleeds`, 440 dp, held by `SleeveShapeTest`): a square the screen's width from its very top (`BledCover`), veiled a little under the clock and dissolved at its foot, with no corner or shadow, *Close* and *More* on discs over it and the title standing on the dissolve. A shorter window, large text and landscape keep the framed cover and the header naming the album. *Play* is one solid 76 dp disc in the primary ink, and the room the cover leaves is shared out in small parts, a double one above the titles (`SPARE_ABOVE_THE_TITLES`) and one below each group, so no single gap opens among the controls.
 
 **The player leaves room for the cover or lyrics.** In one column the controls take at most two
 thirds of the safe height. In landscape from 640 dp across they sit beside the cover, taking three
@@ -628,7 +628,7 @@ back to the time alone, `Looping.nameKept`) and *Forget*; the list is read again
 **The seek bar draws the loop**: `CommitSlider`'s `band` (`Looping.band`, A and B as shares of the
 length) lays a `tertiary` band over the 4 dp track, `LOOP_BAND_SEEN_THROUGH` opaque so the played
 part shows through, with an edge (`LOOP_EDGE`) at each end set (`LoopingTest`). **The signal path
-is one line under the times** (`SpecLine`, tag `signal-path`): while `Snapshot.signal_path` names one it reads the
+is one line between the times** (beneath them at large text), shrinking before it is cut (`SpecLine`, tag `signal-path`): while `Snapshot.signal_path` names one it reads the
 source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz · 16 bit · Bit-perfect*, the mixer's
 mode said short as *Mixed* by `SignalWords.shortMode` so the line fits a phone), wears the
 route's icon (`SignalWords.icon`: phone, headphones, USB, Bluetooth, HDMI, car, renderer, Cast) and

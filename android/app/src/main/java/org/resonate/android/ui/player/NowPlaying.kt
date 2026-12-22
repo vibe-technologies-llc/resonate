@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -636,6 +638,7 @@ private fun ColumnScope.Controls(
     val compact = short || roomForLyrics || rememberLargeText()
     val goToAlbum = stringResource(R.string.player_go_to_album)
     val goToArtist = stringResource(R.string.player_go_to_artist)
+    if (spread) Spacer(Modifier.weight(SPARE_ABOVE_THE_TITLES))
     Row(verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
             track,
@@ -706,17 +709,17 @@ private fun ColumnScope.Controls(
             )
         }
     }
-    if (!compact) Spacer(Modifier.height(12.dp))
+    Between(spread, if (compact) 0.dp else 4.dp)
     Scrubber(presses, playing, position)
-    Between(spread, if (short) 0.dp else 4.dp)
+    Between(spread, 0.dp)
     Transport(presses, playing)
-    Between(spread, if (short) 0.dp else if (compact) 8.dp else 12.dp)
+    Between(spread, if (short) 0.dp else if (compact) 4.dp else 8.dp)
     if (!roomForLyrics) {
         Volume(presses, playing)
         Between(spread, 4.dp)
     }
     PlayerActions(state, presses, pane == Pane.LYRICS, onLyrics)
-    Spacer(Modifier.height(8.dp))
+    Between(spread, 8.dp)
 }
 
 @Composable
@@ -837,35 +840,42 @@ private fun ScrubberTimes(
         }
     val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     val large = rememberLargeText()
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.offset(y = -TIMES_RISE),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 clock(seconds.elapsed * 1000),
                 style = times,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (line.text.isNotEmpty() && !large) {
+                SpecLine(line, false, onOpen, Modifier.weight(1f).padding(horizontal = 8.dp))
+            }
             Text(
                 "-" + clock(seconds.remaining * 1000),
                 style = times,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (line.text.isNotEmpty()) SpecLine(line, large, onOpen)
+        if (line.text.isNotEmpty() && large) SpecLine(line, true, onOpen)
     }
 }
 
 @Composable
-private fun SpecLine(line: SignalLine, large: Boolean, onOpen: (() -> Unit)?) {
+private fun SpecLine(line: SignalLine, large: Boolean, onOpen: (() -> Unit)?, modifier: Modifier = Modifier) {
     val opens =
         if (onOpen == null) Modifier
         else
             Modifier.clickable(role = Role.Button, onClick = onOpen)
                 .testTag("signal-path")
                 .semantics { line.described?.let { contentDescription = it } }
-    Box(opens.heightIn(min = SPEC_TOUCH), contentAlignment = Alignment.Center) {
+    Box(modifier.then(opens).heightIn(min = SPEC_TOUCH), contentAlignment = Alignment.TopCenter) {
         Text(
             line.text,
             style = SleeveType.spec(),
+            autoSize = if (large) null else TextAutoSize.StepBased(SPEC_AT_LEAST, SPEC_AT_MOST, SPEC_STEP),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = if (large) 3 else 1,
@@ -1084,6 +1094,11 @@ private fun SleepReading(remainingMs: Long?, onClick: () -> Unit) {
 
 private val PLAY_CIRCLE = 76.dp
 private val SPEC_TOUCH = 40.dp
+private val SPEC_AT_LEAST = 9.sp
+private val SPEC_AT_MOST = 12.sp
+private val SPEC_STEP = 0.5.sp
+private val TIMES_RISE = 6.dp
+private const val SPARE_ABOVE_THE_TITLES = 2f
 private val TITLE_TRACKING = (-0.4).sp
 
 private val TWO_PANES_FROM = 640.dp

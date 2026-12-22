@@ -10,16 +10,24 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
@@ -54,11 +62,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -217,17 +227,17 @@ fun AppShell(
         if (short && fitted != NavigationSuiteType.WideNavigationRailCollapsed)
             NavigationSuiteType.NavigationRail
         else fitted
+    val alongTheFoot =
+        suite != NavigationSuiteType.WideNavigationRailCollapsed && suite != NavigationSuiteType.NavigationRail
     val footerGround = remember { FooterGround() }
     val surface = MaterialTheme.colorScheme.surface
     val ground by animateColorAsState(footerGround.color ?: surface, label = "footerGround")
     NavigationSuiteScaffold(
         modifier = modifier,
-        navigationSuiteType = suite,
+        navigationSuiteType = if (alongTheFoot) NavigationSuiteType.None else suite,
         containerColor = MaterialTheme.colorScheme.surface,
         navigationSuiteColors =
             NavigationSuiteDefaults.colors(
-                shortNavigationBarContainerColor = ground,
-                navigationBarContainerColor = ground,
                 navigationRailContainerColor = ground,
             ),
         navigationItems = {
@@ -258,41 +268,80 @@ fun AppShell(
         },
     ) {
         val bottom =
-            if (
-                suite == NavigationSuiteType.WideNavigationRailCollapsed ||
-                    suite == NavigationSuiteType.NavigationRail
-            )
-                Modifier.windowInsetsPadding(
-                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-                )
-            else Modifier
+            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).let { inset ->
+                if (alongTheFoot) Modifier.consumeWindowInsets(inset) else Modifier.windowInsetsPadding(inset)
+            }
         var footerHeight by remember { mutableIntStateOf(0) }
         val footerPadding = with(LocalDensity.current) { footerHeight.toDp() }
-        Box(Modifier.fillMaxSize().then(bottom)) {
-            CompositionLocalProvider(
-                LocalPageBottomPadding provides footerPadding,
-                LocalFooterGround provides footerGround,
-            ) {
-                pages()
-            }
-            Column(
-                Modifier.align(Alignment.BottomCenter),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                aboveFooter()
-                Column(
-                    Modifier.onSizeChanged { footerHeight = it.height }.drawWithCache {
-                        val brush =
-                            Brush.verticalGradient(
-                                0f to ground.copy(alpha = 0f),
-                                GROUND_WHOLE_FROM to ground,
-                                1f to ground,
-                            )
-                        onDrawBehind { drawRect(brush) }
-                    }
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().then(bottom)) {
+                CompositionLocalProvider(
+                    LocalPageBottomPadding provides footerPadding,
+                    LocalFooterGround provides footerGround,
                 ) {
-                    footer()
+                    pages()
                 }
+                Column(
+                    Modifier.align(Alignment.BottomCenter),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    aboveFooter()
+                    Column(
+                        Modifier.onSizeChanged { footerHeight = it.height }.drawWithCache {
+                            val brush =
+                                Brush.verticalGradient(
+                                    0f to ground.copy(alpha = 0f),
+                                    GROUND_WHOLE_FROM to ground,
+                                    1f to ground,
+                                )
+                            onDrawBehind { drawRect(brush) }
+                        }
+                    ) {
+                        footer()
+                    }
+                }
+            }
+            if (alongTheFoot) RootBar(root, select, ground)
+        }
+    }
+}
+
+@Composable
+private fun RootBar(root: Screen, select: (Screen) -> Unit, ground: Color) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .background(ground)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+            )
+            .selectableGroup()
+    ) {
+        rootScreens.forEach { screen ->
+            val destination = destinations.getValue(screen)
+            val selected = root == screen
+            val ink = if (selected) scheme.primary else scheme.onSurfaceVariant
+            Column(
+                Modifier.weight(1f)
+                    .heightIn(min = ROOT_BAR_HEIGHT)
+                    .selectable(selected = selected, role = Role.Tab) { select(screen) }
+                    .testTag("tab-${destination.tag}"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    if (selected) destination.selected else destination.unselected,
+                    contentDescription = null,
+                    tint = ink,
+                )
+                Text(
+                    stringResource(destination.label),
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -399,5 +448,6 @@ private fun InvitationArrivals() {
     }
 }
 
+private val ROOT_BAR_HEIGHT = 48.dp
 private const val SHORT_WINDOW_BELOW_DP = 480
 private const val GROUND_WHOLE_FROM = 0.7f
