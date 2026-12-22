@@ -182,7 +182,7 @@ flacenc = { version = "0.5.1", default-features = false, features = ["par"] }
 zstd = { version = "0.14.5", default-features = false, features = ["rust-backend"] }
 zune-core = { version = "0.5.5", default-features = false, features = ["std"] }
 zune-jpegxl = { version = "0.5.4", default-features = false, features = ["std", "threads"] }
-jxl-encoder = { version = "0.4.0", default-features = false, features = ["std", "jpeg-reencoding"] }
+jxl-encoder = { version = "0.4.1", default-features = false, features = ["std", "jpeg-reencoding"] }
 jxl-oxide = { version = "0.12.6", default-features = false }
 
 pipewire = { version = "0.10.1", default-features = false, features = ["v0_3_50"] }
