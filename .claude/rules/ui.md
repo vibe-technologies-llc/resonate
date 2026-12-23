@@ -384,11 +384,11 @@ so `editing` sees it.
   (artist omitted if blank), else *Resonate*; only when the text moved
   (`the_window_is_titled_by_what_plays_and_by_the_app_where_nothing_does`).
 - **The window is its own titlebar.** `WindowDecorations::Client`; the header draws
-  minimise/maximise/close, drags the window, opens the compositor's window menu; under
+  minimise/maximise/close, it and the sidebar's head drag the window, opens the compositor's window menu; under
   `Decorations::Server` neither controls nor drag handlers render, except where the header stands
   in the system's title bar (`chrome::THE_HEADER_STANDS_IN_THE_TITLE_BAR`, which is
   `TitlebarOptions::appears_transparent`): on Windows the caption is the window's own and the system
-  presses it (`windows.md`); on macOS the system draws its traffic lights inside the header, which
+  presses it (`windows.md`); on macOS the system draws its traffic lights inside the sidebar's head, which
   only moves the window. Who draws the controls and what moves the window are two questions:
   `chrome::the_window_controls_are_ours` (never on macOS) and `chrome::the_header_moves_the_window`.
   - **On macOS the traffic lights stand in the header.** `chrome::traffic_lights_placed` is
@@ -397,7 +397,7 @@ so `editing` sees it.
     `A_TRAFFIC_LIGHT_IS_TALL`, 14), since gpui makes the title bar a light's height plus twice that
     drop. The wordmark is inset by `chrome::room_for_the_traffic_lights` (86: the 16 before the
     lights, their 58 as macOS 26 draws them on a MacBook Pro, and `ROOM_AFTER_THE_TRAFFIC_LIGHTS`, 12,
-    since at 70 the mark stood against the green light) inside its own column, so the search field stays centred, and by nothing
+    since at 70 the mark stood against the green light) inside the sidebar's head (right to left, the header's controls are inset instead), and by nothing
     while the window fills the screen, where the system hides the lights. A press on the bar is
     noted and the first move after it calls `Window::start_window_move`; a double press is
     `Window::titlebar_double_click`, which does what the system's setting says; a right press opens
@@ -407,24 +407,35 @@ so `editing` sees it.
     (`the_traffic_lights_stand_mid_height_of_the_header_whatever_its_size`,
     `the_header_keeps_room_for_the_traffic_lights_only_while_the_system_draws_them`). Seen on a
     MacBook Pro M4 under macOS 26.
-  - Header: `theme::header_height()`, three columns; wordmark and controls each take sidebar width
-    less padding, so the search field (at most `theme::search_width()`) centres on the window.
+  - **The window is held from its reading start: the sidebar is its spine, and no bar crosses the
+    top.** The sidebar runs from the window's top edge to the playback bar, the wordmark in a
+    `theme::header_height()` strip at its head (`sidebar-crown`) that moves the window too. The
+    header is as tall, has no fill and no line, and is laid over the pane alone
+    (`Region::Header`, absolute): the pane pads its top by the header's height, and a page's sleeve
+    begins at the window's edge, so its colour runs up behind the search. The sleeve rounds the
+    window's end corner itself, the sidebar the start one.
+  - Header: the search field (`theme::search_width()` at most) centred on the window, not the
+    pane: the side after it is wider than the one before by the sidebar's width (its `flex_basis`),
+    until a narrow window leaves no room for that. The ear stands at its end, the zone switcher and the controls at the window's end. At rest
+    the field is a faint wash (`RESTING_SEARCH_FILL`, `RESTING_SEARCH_EDGE`) the page shows through;
+    focused it is the plain background with a lit edge.
     Control = `theme::WINDOW_CONTROL` (31, odd so the mark centres on a whole pixel) square.
     *Resonate* drops `WORDMARK_CAPITALS_CENTRED_BY` to centre capitals on the accent square. The square
     is `theme::wordmark_mark()` and grows with the text size, as the chosen tab's accent bar
     (`theme::chosen_mark()`, centred in its `sidebar_row`) does: fixed, both read as left behind
-    beside text drawn twice as large. When two sidebar widths leave less than `theme::heading_name()`
-    for search, the square stands alone and the controls take their own width, so even the largest
-    text leaves the window controls in reach. A hover lights the search field's edge and keeps
-    its fill steady while typing.
+    beside text drawn twice as large. Where the sidebar leaves less than
+    `HEADING_NAMES_BESIDE_THE_SIDEBAR` of `theme::heading_name()`, the ear and the field's hint are
+    left out (`ctrl-l` still listens) and the zone switcher gives its room to a search under way, so
+    even the largest text leaves the window controls in reach. A hover lights the search field's edge
+    and keeps its fill steady while typing.
   - `views/chrome.rs` owns the frame: `theme::RESIZE_BORDER` gutter outside the painted window
     (resize edges, shadow); rounded corners on non-tiled edges. **Shadow is cast by a rim**:
     `shadow_rim` casts the `BoxShadow` from four strips under the content along its edges (gpui's
     whole-box shadow cost a quarter of a tracks-pane frame's GPU time). **Gutter repaints only where
     the resize edge under the pointer changes** (`resize_cursor`, in paint).
   - **gpui clips a child to its parent's rectangle, not its rounding**: `chrome::rounded` = which
-    corners are round; `rounded_within_the_frame` = same less `FRAME_BORDER`, used by header (top)
-    and playback bar (bottom).
+    corners are round; `rounded_within_the_frame` = same less `FRAME_BORDER`, used by the sidebar
+    and the sleeve (top) and the playback bar (bottom).
   - **An edge held to the screen is not a resize edge.** `grabbed_edge` weighs only edges
     `held_edges` leaves free: none while maximised/fullscreen, whatever tiling the compositor
     reported (else a press on a maximised playback bar's bottom strip became a resize grab that ate
@@ -1451,7 +1462,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **A page says what it wears while its heading is drawn, and the region draws it beneath.**
     `Region::Pane` takes the sleeve off, draws the pane, then puts `sleeve_under` behind it, so a
     page that stops naming its art shows none. The sleeve is absolute at the pane's top and
-    `sleeve_height` tall, the heading down to the picture's foot taking `HEADING_TAKES` of it, so the colour reaches under the buttons; the rows scroll over it and it
+    `sleeve_height` tall, the header and the heading down to the picture's foot taking `HEADING_TAKES` of it, so the colour reaches under the buttons; the rows scroll over it and it
     does not move. It is drawn once per art, edge and palette on a `Drawer` thread, kept for
     `SLEEVES_KEPT` pages and fades in at `HANDS_OVER`
     (`an_opened_album_or_artist_wears_a_sleeve_and_a_listing_wears_none`).
@@ -2151,7 +2162,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   subscribes to `PartyPane`'s and `SettingsPane`'s beats with `Parts::the_pane_moved`, so the party
   pane's and the driven zones' 500 ms beats and the mirror's 1 s one leave the header, sidebar and bar
   cached (`the_party_panes_pulse_redraws_the_pane_and_leaves_the_other_regions_alone`). A cached view is laid out from a style,
-  not content, so `Region::laid_out` declares sizes. **The Windows header is always drawn whole**:
+  not content, so `Region::laid_out` declares sizes. **The Windows header and sidebar, which hold the caption, are always drawn whole**:
   gpui replays ordinary hitboxes from a cached view but drops its window-control hitboxes, so a
   reused header loses drag, minimise, maximise and close after its first frame. `part::cached`
   uses the same plain holder as while a screen reader listens, keeping the other regions cached.

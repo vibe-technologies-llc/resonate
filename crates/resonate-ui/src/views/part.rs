@@ -22,9 +22,14 @@ impl Region {
     fn laid_out(self) -> StyleRefinement {
         let style = StyleRefinement::default();
         match self {
-            Self::Header => style.flex_none().w_full().h(px(theme::header_height())),
+            Self::Header => style
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(px(theme::header_height())),
             Self::Sidebar => style.flex_none().h_full().w(px(theme::sidebar_width())),
-            Self::Pane => style.flex_1().min_w(px(0.0)).h_full(),
+            Self::Pane => style.size_full(),
             Self::Transport => style
                 .flex_none()
                 .w_full()
@@ -154,7 +159,7 @@ impl Parts {
 }
 
 fn cached(part: &Entity<Part>, region: Region) -> AnyElement {
-    let holds_caption = cfg!(windows) && region == Region::Header;
+    let holds_caption = cfg!(windows) && matches!(region, Region::Header | Region::Sidebar);
 
     if !spoken::listening() && !holds_caption {
         return AnyView::from(part.clone())

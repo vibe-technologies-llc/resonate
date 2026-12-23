@@ -22,67 +22,76 @@ use crate::{
     words,
 };
 
+const HEADER_PADDING: f32 = 24.0;
+
+const RESTING_SEARCH_FILL: u8 = 0x99;
+
+const RESTING_SEARCH_EDGE: u8 = 0x66;
+
+const CRAMPED_PADDING: f32 = 12.0;
+
+const HEADING_NAMES_BESIDE_THE_SIDEBAR: f32 = 2.0;
+
 impl RootView {
     pub(super) fn header(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let moves_the_window = chrome::the_header_moves_the_window(window);
         let controls_are_ours = chrome::the_window_controls_are_ours(window);
-        let corners = chrome::rounded_within_the_frame(window);
-        let compact =
-            window.viewport_size().width < px(2.0 * theme::sidebar_width() + theme::heading_name());
+        let cramped = window.viewport_size().width
+            < px(theme::sidebar_width() + HEADING_NAMES_BESIDE_THE_SIDEBAR * theme::heading_name());
+        let search = self.typed.search.read(cx);
+        let searching = search.is_focused(window) || !search.text().is_empty();
 
         div()
             .flex_in_reading_order()
             .flex_none()
             .items_center()
-            .gap_4()
+            .map(|bar| if cramped { bar.gap_2() } else { bar.gap_4() })
             .h(px(theme::header_height()))
-            .px_4()
-            .border_b_1()
-            .border_color(rgb(theme::border()))
-            .rounded_tl(corners.top_left)
-            .rounded_tr(corners.top_right)
-            .bg(rgb(theme::surface()))
+            .px(px(if cramped {
+                CRAMPED_PADDING
+            } else {
+                HEADER_PADDING
+            }))
             .when(moves_the_window, chrome::titlebar)
-            .child(self.brand(window, compact))
+            .when(!cramped, |bar| bar.child(div().flex_1().min_w(px(0.0))))
             .child(
                 div()
                     .flex_in_reading_order()
-                    .flex_1()
-                    .items_center()
-                    .justify_center()
-                    .gap_2()
+                    .w(px(theme::search_width()))
                     .min_w(px(0.0))
-                    .child(self.search_field(window, cx))
-                    .child(
-                        self.in_the_pane_ring(
-                            kit::icon_button(
-                                "listen",
-                                Icon::Listen,
-                                words::root::listen_hint(key!(listen)),
-                            )
-                            .flex_none()
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
-                            |this, _, cx| this.open_the_listener(cx),
-                            cx,
-                        ),
-                    ),
+                    .child(self.search_field(window, cramped, cx)),
             )
             .child(
                 div()
                     .flex_in_reading_order()
-                    .flex_none()
+                    .flex_1()
+                    .when(!cramped, |side| side.flex_basis(px(theme::sidebar_width())))
                     .items_center()
                     .gap_2()
-                    .when(!compact, |bar| bar.w(px(theme::sidebar_width() - 32.0)))
-                    .justify_at_the_end()
                     .when(kit::right_to_left(), |bar| {
                         bar.when_some(chrome::room_for_the_traffic_lights(window), |bar, room| {
                             bar.pl(room)
                         })
                     })
-                    .child(match self.sheets.read(cx).naming_a_bookmark() {
-                        Some(_) => self.bookmark_naming_field(cx),
-                        None => self.zone_switcher(cx),
+                    .when(!cramped, |row| {
+                        row.child(
+                            self.in_the_pane_ring(
+                                kit::icon_button(
+                                    "listen",
+                                    Icon::Listen,
+                                    words::root::listen_hint(key!(listen)),
+                                )
+                                .flex_none()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
+                                |this, _, cx| this.open_the_listener(cx),
+                                cx,
+                            ),
+                        )
+                    })
+                    .child(div().flex_1())
+                    .children(match self.sheets.read(cx).naming_a_bookmark() {
+                        Some(_) => Some(self.bookmark_naming_field(cx)),
+                        None => (!cramped || !searching).then(|| self.zone_switcher(cx)),
                     })
                     .when(controls_are_ours, |bar| {
                         bar.child(self.window_controls(window, cx))
@@ -91,16 +100,12 @@ impl RootView {
     }
 
     pub(crate) fn wordmark(&self, window: &Window) -> Div {
-        self.brand(window, false)
-    }
-
-    fn brand(&self, window: &Window, compact: bool) -> Div {
         div()
             .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
-            .when(!compact, |mark| mark.w(px(theme::sidebar_width() - 32.0)))
+            .w(px(theme::sidebar_width() - 32.0))
             .when(!kit::right_to_left(), |mark| {
                 mark.when_some(chrome::room_for_the_traffic_lights(window), |mark, room| {
                     mark.pl(room).overflow_hidden()
@@ -120,19 +125,22 @@ impl RootView {
                         theme::accent_ink(),
                     )),
             )
-            .when(!compact, |mark| {
-                mark.child(
-                    div()
-                        .pt(px(WORDMARK_CAPITALS_CENTRED_BY))
-                        .text_size(px(theme::text_base()))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(rgb(theme::text()))
-                        .child("Resonate"),
-                )
-            })
+            .child(
+                div()
+                    .pt(px(WORDMARK_CAPITALS_CENTRED_BY))
+                    .text_size(px(theme::text_base()))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(rgb(theme::text()))
+                    .child("Resonate"),
+            )
     }
 
-    pub(super) fn search_field(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn search_field(
+        &self,
+        window: &Window,
+        cramped: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let search = self.typed.search.read(cx);
         let searching = search.is_focused(window);
         let empty = search.text().is_empty();
@@ -141,22 +149,22 @@ impl RootView {
             .id("search")
             .flex_in_reading_order()
             .flex_1()
-            .max_w(px(theme::search_width()))
+            .min_w(px(0.0))
             .items_center()
             .gap_2()
             .h(px(theme::search_height()))
             .px_3()
-            .rounded_lg()
-            .bg(rgb(if searching {
-                theme::background()
+            .rounded_xl()
+            .bg(if searching {
+                rgb(theme::background())
             } else {
-                theme::raised()
-            }))
+                theme::tinted(theme::raised(), RESTING_SEARCH_FILL)
+            })
             .border_1()
             .border_color(if searching {
                 kit::field_lit()
             } else {
-                rgb(theme::soft_edge())
+                theme::tinted(theme::soft_edge(), RESTING_SEARCH_EDGE)
             })
             .text_size(px(theme::text_sm()))
             .cursor_text()
@@ -182,7 +190,9 @@ impl RootView {
             }))
             .child(self.typed.search.clone())
             .when(!empty, |field| field.child(self.clear_search(cx)))
-            .child(hint::explains("search-terms", words::root::search_hint()));
+            .when(!cramped, |field| {
+                field.child(hint::explains("search-terms", words::root::search_hint()))
+            });
 
         menu::opens_a_menu(
             box_of_words,
@@ -323,9 +333,23 @@ impl RootView {
             .flex_col()
             .flex_none()
             .p_3()
-            .pt_4()
+            .pt_2()
             .w(px(theme::sidebar_width() - 1.0))
             .child(browse);
+        let corners = chrome::rounded_within_the_frame(window);
+
+        let crown = div()
+            .debug_selector(|| "sidebar-crown".to_owned())
+            .flex_in_reading_order()
+            .flex_none()
+            .items_center()
+            .h(px(theme::header_height()))
+            .px_4()
+            .when(
+                chrome::the_header_moves_the_window(window),
+                chrome::titlebar,
+            )
+            .child(self.wordmark(window));
 
         let foot = div()
             .flex()
@@ -361,7 +385,12 @@ impl RootView {
             .w(px(theme::sidebar_width()))
             .end_border(px(1.0))
             .border_color(rgb(theme::border()))
+            .map(|sidebar| match kit::right_to_left() {
+                true => sidebar.rounded_tr(corners.top_right),
+                false => sidebar.rounded_tl(corners.top_left),
+            })
             .bg(rgb(theme::surface()))
+            .child(crown)
             .child(
                 div()
                     .relative()

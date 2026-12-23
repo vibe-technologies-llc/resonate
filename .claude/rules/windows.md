@@ -447,14 +447,14 @@ no workspace crate, and hands out a safe API over the `windows` crate:
 - **The window draws its own caption.** gpui's Windows backend reports `Decorations::Server`, so
   `chrome::the_window_controls_are_ours` and `chrome::the_header_moves_the_window` are true on Windows whatever the decorations say, and the window
   opens with `TitlebarOptions::appears_transparent` (gpui then hides the system caption and keeps
-  the resize frame). `THE_SYSTEM_PRESSES_THE_CAPTION`: the header is `WindowControlArea::Drag`
+  the resize frame). `THE_SYSTEM_PRESSES_THE_CAPTION`: the header and the sidebar's head are `WindowControlArea::Drag`
   (Windows moves the window, zooms on a double press and opens the system menu on a right press,
   so `titlebar` adds no handlers of its own there), and each window control is `occlude`d (so the
   drag area beneath is not hit) and marked `Min`, `Max` or `Close`, pressed by the system through
   gpui's non-client handling rather than by `Control::act` (gpui's `zoom` only maximises, and the
   system's maximise is a toggle that offers Snap Layouts). Everything else clickable in the header
   stops the press, which gpui reads as the non-client press handled.
-  The header is never cached (`ui.md`): gpui's cached-view replay omits window-control hitboxes,
+  Neither the header nor the sidebar is ever cached (`ui.md`): gpui's cached-view replay omits window-control hitboxes,
   which made its caption and all three buttons inert after a reused frame on Windows 11 under KVM.
 
 ## The integration suites

@@ -250,7 +250,8 @@ impl RootView {
                 self.sleeve_taken_off(cx);
 
                 let content = self.pane_within(window, cx);
-                let sleeve = self.sleeve_under(&shown, cx);
+                let sleeve =
+                    self.sleeve_under(&shown, chrome::rounded_within_the_frame(window), cx);
                 let named = match self.search_in_front(cx) {
                     Some(_) => words::root::search_region(),
                     None => self.pane.label(),
@@ -263,6 +264,7 @@ impl RootView {
                         .size_full()
                         .flex()
                         .flex_col()
+                        .pt(px(theme::header_height()))
                         .children(sleeve)
                         .child(content),
                     shown,

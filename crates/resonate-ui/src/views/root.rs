@@ -947,16 +947,23 @@ impl Render for RootView {
                 app.child(self.listening_view_drawn())
             })
             .when(!listening && welcoming.is_none(), |app| {
-                app.child(self.parts.header())
-                    .child(
-                        div()
-                            .flex_in_reading_order()
-                            .flex_1()
-                            .min_h(px(0.0))
-                            .child(self.parts.sidebar())
-                            .child(self.parts.pane()),
-                    )
-                    .child(self.parts.transport())
+                app.child(
+                    div()
+                        .flex_in_reading_order()
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .child(self.parts.sidebar())
+                        .child(
+                            div()
+                                .relative()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .h_full()
+                                .child(self.parts.pane())
+                                .child(self.parts.header()),
+                        ),
+                )
+                .child(self.parts.transport())
             })
             .child(self.drag_surface(cx))
             .child(self.pointer_watch(cx))

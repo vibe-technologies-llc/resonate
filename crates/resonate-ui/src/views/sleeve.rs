@@ -2,8 +2,8 @@ use std::{num::NonZeroUsize, time::Instant};
 
 use ahash::AHashSet;
 use gpui::{
-    AnyElement, Context, Corners, Div, ImageId, ObjectFit, Pixels as Across, SharedString, div,
-    img, linear_color_stop, linear_gradient, prelude::*, px, relative,
+    AnyElement, Context, Corners, Div, ImageId, Img, ObjectFit, Pixels as Across, SharedString,
+    div, img, linear_color_stop, linear_gradient, prelude::*, px, relative,
 };
 use resonate_core::Theme;
 use resonate_library::Raster;
@@ -169,7 +169,10 @@ fn is_plain() -> bool {
 }
 
 fn sleeve_height() -> f32 {
-    let heading = theme::way_back_height() + kit::hero_side() + HEADING_AROUND_ITS_PARTS;
+    let heading = theme::header_height()
+        + theme::way_back_height()
+        + kit::hero_side()
+        + HEADING_AROUND_ITS_PARTS;
 
     heading / sleeve::HEADING_TAKES
 }
@@ -217,6 +220,7 @@ impl RootView {
     pub(crate) fn sleeve_under(
         &self,
         page: &SharedString,
+        corners: Corners<Across>,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let Worn { art, led } = self
@@ -239,7 +243,7 @@ impl RootView {
 
         kept.map(|sleeve| {
             motion::faded_in(
-                sleeve_drawn(sleeve, led),
+                sleeve_drawn(sleeve, led, corners),
                 SharedString::from(format!("sleeve-{page}")),
                 motion::HANDS_OVER,
             )
@@ -367,8 +371,12 @@ impl RootView {
     }
 }
 
-fn sleeve_drawn(Sleeve { ground, picture }: Sleeve, led: Led) -> Div {
+fn sleeve_drawn(Sleeve { ground, picture }: Sleeve, led: Led, corners: Corners<Across>) -> Div {
     let height = px(sleeve_height());
+    let rounded = |drawn: Img| match right_to_left() {
+        true => drawn.rounded_tl(corners.top_left),
+        false => drawn.rounded_tr(corners.top_right),
+    };
 
     div()
         .debug_selector(|| SLEEVE.to_owned())
@@ -379,7 +387,7 @@ fn sleeve_drawn(Sleeve { ground, picture }: Sleeve, led: Led) -> Div {
         .h(height)
         .overflow_hidden()
         .child(
-            img(ground)
+            rounded(img(ground))
                 .absolute()
                 .top_0()
                 .left_0()
@@ -387,7 +395,7 @@ fn sleeve_drawn(Sleeve { ground, picture }: Sleeve, led: Led) -> Div {
                 .object_fit(ObjectFit::Fill),
         )
         .when_some(picture, |sleeve, picture| {
-            let drawn = img(picture)
+            let drawn = rounded(img(picture))
                 .absolute()
                 .top_0()
                 .size(height)
