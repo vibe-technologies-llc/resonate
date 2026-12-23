@@ -519,7 +519,7 @@ so `editing` sees it.
   vertically scrolls the tabs and leaves the foot above the playback bar. The two status rows are a
   pane row's height and inset with a `theme::pane_icon()` mark, so their marks and words line up
   with the tabs above and *Settings* below; a pinned playlist's row is `theme::pinned_row()`.
-  A rule separates the fixed foot from the tabs. `kit::navigation_row` draws a tab here and on the
+  No line parts the fixed foot from the tabs. `kit::navigation_row` draws a tab here and on the
   Settings rail. The chosen tab has a semibold name, an accent mark and a bar at the reading
   start over `theme::selection()`, so it stays distinct from a row under the pointer.
 - **A long menu nests what a row rarely needs, one level deep.** `Menu::nests(icon, label, fill)`

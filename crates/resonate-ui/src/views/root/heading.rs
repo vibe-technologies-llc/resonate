@@ -357,8 +357,6 @@ impl RootView {
             .flex_none()
             .gap_1()
             .p_3()
-            .border_t_1()
-            .border_color(rgb(theme::border()))
             .w(px(theme::sidebar_width() - 1.0))
             .when(downloads, |column| column.child(self.download_status(cx)))
             .when(enriching, |column| column.child(self.enrichment_status(cx)))
