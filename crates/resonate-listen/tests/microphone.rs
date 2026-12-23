@@ -51,6 +51,7 @@ context.objects = [
             factory.name = support.node.driver
             node.name = Dummy-Driver
             priority.driver = 20000
+            node.group = resonate-hosted-tone-driven
         }
     }
     { factory = adapter
@@ -81,6 +82,8 @@ context.objects = [
             media.class = Audio/Source
             audio.position = [ FL FR ]
             node.pause-on-idle = false
+            node.group = resonate-hosted-tone-driven
+            node.param.Props = { live = false }
             object.linger = true
         }
     }

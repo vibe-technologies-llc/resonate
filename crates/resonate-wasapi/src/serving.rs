@@ -445,12 +445,27 @@ mod tests {
 
     struct Lasting {
         bytes_left: usize,
+        byte: u8,
+    }
+
+    impl Lasting {
+        const fn for_frames(frames: usize) -> Self {
+            Self::marked(frames, 0)
+        }
+
+        const fn marked(frames: usize, byte: u8) -> Self {
+            Self {
+                bytes_left: frames * FRAME_BYTES,
+                byte,
+            }
+        }
     }
 
     impl AudioSource for Lasting {
         fn fill(&mut self, dst: &mut [u8]) -> usize {
             let filled = dst.len().min(self.bytes_left);
 
+            dst[..filled].fill(self.byte);
             self.bytes_left -= filled;
             filled
         }
@@ -695,10 +710,7 @@ mod tests {
 
     #[test]
     fn a_drain_is_told_once_the_device_has_played_past_the_last_frame_music_reached() {
-        let twelve_frames = Lasting {
-            bytes_left: 12 * FRAME_BYTES,
-        };
-        let opened = streaming(Box::new(twelve_frames));
+        let opened = streaming(Box::new(Lasting::for_frames(12)));
 
         opened.stream.drain().expect("asked to drain");
         quiet(&opened);
@@ -713,7 +725,7 @@ mod tests {
 
     #[test]
     fn a_pause_calls_off_a_drain() {
-        let opened = streaming(Box::new(Silent));
+        let opened = streaming(Box::new(Lasting::for_frames(12)));
 
         opened.stream.drain().expect("asked to drain");
         opened.stream.set_active(false).expect("paused");
@@ -731,7 +743,7 @@ mod tests {
     #[test]
     fn a_stream_asked_for_the_shape_it_holds_takes_the_new_source_its_priority_and_calls_off_a_drain()
      {
-        let opened = streaming(Box::new(Silent));
+        let opened = streaming(Box::new(Lasting::for_frames(12)));
 
         opened.stream.drain().expect("asked to drain");
 
@@ -740,11 +752,19 @@ mod tests {
             ..request(SampleFormat::F32)
         };
 
-        let reshaped = opened.stream.reshape(&lowered, Box::new(Marked(0x5A)));
+        let reshaped = opened
+            .stream
+            .reshape(&lowered, Box::new(Lasting::marked(12, 0x5A)));
 
         assert!(matches!(reshaped, Reshaped::Kept));
 
         wait_until(|| *opened.seen.heard_last.lock() == [0x5A; FRAMES_A_CYCLE * FRAME_BYTES]);
+        wait_until(|| {
+            opened
+                .seen
+                .calls_but_cycles()
+                .contains(&Call::Prioritise(false))
+        });
         opened.seen.played.store(u64::MAX, Ordering::Release);
         quiet(&opened);
 

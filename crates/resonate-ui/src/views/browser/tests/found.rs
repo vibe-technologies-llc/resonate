@@ -293,10 +293,7 @@ fn a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own(cx: &mut T
     driven.cx.executor().advance_clock(motion::LEAVES_OVER);
     driven.settle();
 
-    let (left, kept) = driven.read(|root, cx| {
-        let library = root.library.read(cx);
-        (library.downloads().is_empty(), library.listing().len())
-    });
+    let left = driven.read(|root, cx| root.library.read(cx).downloads().is_empty());
 
     assert!(shown_once_landed, "a landed download was gone at once");
     assert!(leaving, "a landed download stayed past its moment");
@@ -307,7 +304,14 @@ fn a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own(cx: &mut T
         driven.cx.debug_bounds("downloads").is_none(),
         "the sidebar's row stood with nothing left to follow"
     );
-    assert_eq!(kept, 1, "the song that left the list was not kept");
+
+    driven.until(|root, cx| !root.library.read(cx).listing().is_empty());
+
+    assert_eq!(
+        driven.read(|root, cx| root.library.read(cx).listing().len()),
+        1,
+        "the song that left the list was not kept once"
+    );
 }
 
 fn a_found_song_streamed_by(cx: &mut TestAppContext, then: Then) -> (Driven, Streams, Folder) {

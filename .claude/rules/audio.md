@@ -2305,7 +2305,9 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `passthrough`, so nothing converts; `dsp` for the microphone's capture and tone) and links the ports with `pw-link`,
   which needs `libpipewire-module-link-factory` loaded. `pw-cli` exits zero on a refused
   `set-param`, so a test asserts what flowed, never the exit status alone. A microphone test hears
-  a hosted `audiotestsrc` node (`a_recording_from_a_microphone_hears_the_tone_that_reaches_it`). A hosted test playing the other client turns a
+  a hosted `audiotestsrc` node (`a_recording_from_a_microphone_hears_the_tone_that_reaches_it`),
+  `live = false` and in one `node.group` with the dummy driver so that it follows: driving the graph
+  itself, it disarms its timer for good the first time a buffer comes back late ("out of buffers"). A hosted test playing the other client turns a
   stream by its node's id (`the_playback_node`, read off `pw-cli ls Node`): the application name
   is the client's as well as the node's, and `pw-cli` resolves a name to the client, which refuses
   `set-param` yet exits zero.

@@ -7975,8 +7975,7 @@ enum AskedAtTheTurn {
 impl AskedAtTheTurn {
     const fn pulled_before(&self) -> usize {
         match self {
-            Self::Nothing => 0,
-            Self::Volume(_) => 14_000,
+            Self::Nothing | Self::Volume(_) => 14_000,
             Self::Equaliser(_) => 9_500,
         }
     }
@@ -8270,16 +8269,16 @@ fn the_leaving_tail_the_chain_holds_at_a_turn_prepared_after(
 
     let pulled_before_the_ask = asked.pulled_before();
 
-    if let Some(command) = asked.command() {
-        play_until(
-            &player,
-            &graph,
-            SHORT_PULL_FRAMES * frame,
-            |_, graph| graph.played.len() >= pulled_before_the_ask * frame,
-            "the leaving row to play until its end is in the ring",
-        );
-        wait_for_the_boundary_to_wait(&player, &graph, &turned_to.prepared, resampled(FRAMES));
+    play_until(
+        &player,
+        &graph,
+        SHORT_PULL_FRAMES * frame,
+        |_, graph| graph.played.len() >= pulled_before_the_ask * frame,
+        "the leaving row to play until its end is in the ring",
+    );
+    wait_for_the_boundary_to_wait(&player, &graph, &turned_to.prepared, resampled(FRAMES));
 
+    if let Some(command) = asked.command() {
         player.request(command)?.wait_for(PATIENCE)?;
     }
 
