@@ -323,18 +323,16 @@ impl RootView {
             .child(browse);
         let corners = chrome::rounded_within_the_frame(window);
 
-        let crown = div()
-            .debug_selector(|| "sidebar-crown".to_owned())
-            .flex_in_reading_order()
-            .flex_none()
-            .items_center()
-            .h(px(theme::header_height()))
-            .px_6()
-            .when(
-                chrome::the_header_moves_the_window(window),
-                chrome::titlebar,
+        let beneath_the_traffic_lights = (!kit::right_to_left()
+            && chrome::room_for_the_traffic_lights(window).is_some())
+        .then(|| {
+            chrome::titlebar(
+                div()
+                    .debug_selector(|| "sidebar-crown".to_owned())
+                    .flex_none()
+                    .h(px(theme::header_height())),
             )
-            .child(self.wordmark(window));
+        });
 
         let foot = div()
             .flex()
@@ -373,7 +371,7 @@ impl RootView {
                 false => sidebar.rounded_tl(corners.top_left),
             })
             .bg(rgb(theme::surface()))
-            .child(crown)
+            .children(beneath_the_traffic_lights)
             .child(
                 div()
                     .relative()

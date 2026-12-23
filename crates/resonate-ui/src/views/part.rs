@@ -159,7 +159,7 @@ impl Parts {
 }
 
 fn cached(part: &Entity<Part>, region: Region) -> AnyElement {
-    let holds_caption = cfg!(windows) && matches!(region, Region::Header | Region::Sidebar);
+    let holds_caption = cfg!(windows) && region == Region::Header;
 
     if !spoken::listening() && !holds_caption {
         return AnyView::from(part.clone())
