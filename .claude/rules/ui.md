@@ -537,8 +537,10 @@ so `editing` sees it.
   and `WIDEST`, in pixels before the text size scales it, or, compact, one tab's row between its two
   insets. A width kept wider than the window has room for gives way until the pane has its
   `PANE_MIN_WIDTH`, never under `AS_BUILT` (`fit_the_sidebar_beside_the_pane`, each render), and
-  comes back with the window. `sidebar_edge` is a strip over the edge with the resize pointer and a
-  line lit under it; the grip is held in `Rails::sidebar`, moved by `drag_surface` like a rail,
+  comes back with the window. `sidebar_edge` is a strip `EDGE_IS_WIDE` pixels over the edge with the resize pointer and a
+  line lit while the grip is held or once the pointer has rested on it for `EDGE_LIGHTS_AFTER` (`EdgePointed`), so
+  crossing it lights nothing. It hears `on_hover`, never `group_hover`, which gpui leaves standing once the pointer is
+  out of the window (`the_edge_lights_under_a_resting_pointer_alone_and_goes_dark_as_it_leaves`); the grip is held in `Rails::sidebar`, moved by `drag_surface` like a rail,
   and the settings are written once, as it is let go. Dragged under halfway between compact and the
   narrowest it turns compact, and back out past there it is whole; a double press lays it as built.
 - **A compact sidebar is its marks alone.** `kit::navigation_mark` centres the icon and names the

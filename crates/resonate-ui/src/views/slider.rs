@@ -16,7 +16,7 @@ use crate::{
         kit::{self, Found as _, Reading as _, Side},
         looping::LoopDrawn,
         menu,
-        root::{SidebarGrip, VOLUME_STEP, share_of, speed_along, speed_stepped},
+        root::{EdgePointed, SidebarGrip, VOLUME_STEP, share_of, speed_along, speed_stepped},
         spoken::{self, Reading, Spoken},
     },
     words,
@@ -158,6 +158,7 @@ pub(crate) struct Rails {
     volume_aimed: Option<f32>,
     muted_from: Option<Volume>,
     pub(crate) sidebar: Option<SidebarGrip>,
+    pub(crate) sidebar_edge: EdgePointed,
 }
 
 impl Default for Rails {
@@ -173,6 +174,7 @@ impl Default for Rails {
             volume_aimed: None,
             muted_from: None,
             sidebar: None,
+            sidebar_edge: EdgePointed::Away,
         }
     }
 }

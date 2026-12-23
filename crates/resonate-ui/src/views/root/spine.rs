@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use gpui::{
-    App, Context, CursorStyle, Div, MouseButton, MouseDownEvent, Pixels, Point, Stateful, div,
-    prelude::*, px, rgb,
+    App, Context, CursorStyle, Div, MouseButton, MouseDownEvent, Pixels, Point, Stateful, Task,
+    div, prelude::*, px, rgb,
 };
 use resonate_core::Sidebar;
 
@@ -17,7 +19,9 @@ const EDGE: &str = "sidebar-edge";
 
 const EDGE_REACHES_INTO_THE_SIDEBAR: f32 = 2.0;
 
-const EDGE_IS_WIDE: f32 = 8.0;
+const EDGE_IS_WIDE: f32 = 5.0;
+
+const EDGE_LIGHTS_AFTER: Duration = Duration::from_millis(250);
 
 const EDGE_LINE: f32 = 2.0;
 
@@ -28,6 +32,12 @@ pub(crate) struct SidebarGrip {
     pressed_at: Pixels,
     wide: Pixels,
     was: Sidebar,
+}
+
+pub(crate) enum EdgePointed {
+    Away,
+    Settling(#[expect(dead_code, reason = "dropped to call the lighting off")] Task<()>),
+    Lit,
 }
 
 impl SidebarGrip {
@@ -43,12 +53,11 @@ impl SidebarGrip {
 
 impl RootView {
     pub(super) fn sidebar_edge(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let held = self.sidebar_is_held(cx);
+        let lit = self.sidebar_is_held(cx) || self.sidebar_edge_is_lit(cx);
 
         div()
             .id(EDGE)
             .debug_selector(|| EDGE.to_owned())
-            .group(EDGE)
             .absolute()
             .top_0()
             .bottom_0()
@@ -63,9 +72,9 @@ impl RootView {
                     .bottom_0()
                     .inset_at_the_start(px(0.0))
                     .w(px(EDGE_LINE))
-                    .when(held, |line| line.bg(rgb(theme::outline())))
-                    .group_hover(EDGE, |line| line.bg(rgb(theme::outline()))),
+                    .when(lit, |line| line.bg(rgb(theme::outline()))),
             )
+            .on_hover(cx.listener(|this, over: &bool, _, cx| this.point_at_the_edge(*over, cx)))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, _, cx| {
@@ -86,6 +95,30 @@ impl RootView {
                     cx.notify();
                 }),
             )
+    }
+
+    fn sidebar_edge_is_lit(&self, cx: &App) -> bool {
+        matches!(self.rails.read(cx).sidebar_edge, EdgePointed::Lit)
+    }
+
+    fn point_at_the_edge(&self, over: bool, cx: &mut Context<Self>) {
+        let pointed = if over {
+            EdgePointed::Settling(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(EDGE_LIGHTS_AFTER).await;
+
+                let _ = this.update(cx, |this, cx| {
+                    this.rails
+                        .update(cx, |rails, _| rails.sidebar_edge = EdgePointed::Lit);
+                    cx.notify();
+                });
+            }))
+        } else {
+            EdgePointed::Away
+        };
+
+        self.rails
+            .update(cx, |rails, _| rails.sidebar_edge = pointed);
+        cx.notify();
     }
 
     pub(crate) fn sidebar_is_held(&self, cx: &App) -> bool {
@@ -160,7 +193,7 @@ impl RootView {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{TestAppContext, point};
+    use gpui::{Modifiers, MouseExitEvent, TestAppContext, point};
     use resonate_core::SidebarWidth;
     use resonate_lab::SceneName;
 
@@ -169,6 +202,19 @@ mod tests {
         driven::{Driven, recording_what_is_stored},
         settings::SettingChange,
     };
+
+    fn edge_is_lit(driven: &mut Driven) -> bool {
+        let root = driven.root.clone();
+
+        driven
+            .cx
+            .update(|_, cx| root.read(cx).sidebar_edge_is_lit(cx))
+    }
+
+    fn rested(driven: &mut Driven) {
+        driven.cx.executor().advance_clock(EDGE_LIGHTS_AFTER);
+        driven.settle();
+    }
 
     fn carried_to(driven: &mut Driven, across: f32) -> Sidebar {
         let edge = driven.bounds_of(EDGE).center();
@@ -199,6 +245,49 @@ mod tests {
         assert_eq!(folded.width, SidebarWidth::NARROWEST);
         assert!(!opened.compact);
         assert!(opened.width > SidebarWidth::AS_BUILT);
+
+        theme::lay_the_sidebar(Sidebar::default());
+    }
+
+    #[gpui::test]
+    fn the_edge_lights_under_a_resting_pointer_alone_and_goes_dark_as_it_leaves(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+
+        driven.wearing_alone();
+        theme::lay_the_sidebar(Sidebar::default());
+
+        let edge = driven.bounds_of(EDGE).center();
+        let in_the_pane = point(edge.x + px(120.0), edge.y);
+
+        driven.hover(edge);
+
+        let passing = edge_is_lit(&mut driven);
+
+        driven.hover(in_the_pane);
+        rested(&mut driven);
+
+        let passed = edge_is_lit(&mut driven);
+
+        driven.hover(edge);
+        rested(&mut driven);
+
+        let resting = edge_is_lit(&mut driven);
+
+        driven.cx.simulate_event(MouseExitEvent {
+            position: edge,
+            pressed_button: None,
+            modifiers: Modifiers::none(),
+        });
+        rested(&mut driven);
+
+        let left_the_window = edge_is_lit(&mut driven);
+
+        assert!(!passing);
+        assert!(!passed);
+        assert!(resting);
+        assert!(!left_the_window);
 
         theme::lay_the_sidebar(Sidebar::default());
     }

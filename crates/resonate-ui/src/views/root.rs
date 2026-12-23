@@ -55,7 +55,7 @@ use self::{
 };
 pub(crate) use self::{
     pacing::{Pace, share_of, speed_along, speed_stepped},
-    spine::SidebarGrip,
+    spine::{EdgePointed, SidebarGrip},
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
