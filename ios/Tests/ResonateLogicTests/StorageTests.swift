@@ -92,7 +92,7 @@ import Testing
     @Test func aRowSaysItsArtistSizeAndFormat() {
         let song = SizedSong(track: track(1, artist: "Kestrel", codec: "FLAC", rate: 96_000, bits: 24), bytes: 42)
 
-        #expect(StorageRows.line(song, size: sizes) == "Kestrel · 42 B · FLAC · 24-bit · 96 kHz")
+        #expect(StorageRows.line(song) == "Kestrel · FLAC · 24-bit · 96 kHz")
     }
 
     @Test func theCeilingIsKeptByNameAndAnUnknownOneIsLossless() {

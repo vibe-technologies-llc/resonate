@@ -307,7 +307,7 @@ struct RootView: View {
         .task { await library.features.wrappedReminding.remind { navigation.presenting || welcoming.shown } }
         .tint(AppearanceState.shared.tint)
         .modifier(PlayerAccessory(loaded: library.loaded, zoom: player))
-        .safeAreaInset(edge: .top) { StatusBanner() }
+        .overlay(alignment: .top) { StatusBanner().padding(.top, StatusBanner.clearOfTheBar) }
         .fullScreenCover(isPresented: $navigation.nowPlaying, onDismiss: navigation.playerClosed) {
             NowPlayingView()
                 .tint(AppearanceState.shared.tint)
@@ -717,6 +717,7 @@ struct LiveSong<Content: View>: View {
 }
 
 struct StatusBanner: View {
+    static let clearOfTheBar: CGFloat = 52
     private static let fade: Animation = .linear(duration: 0.12)
 
     @Environment(Library.self) private var library
@@ -739,6 +740,7 @@ struct StatusBanner: View {
                     .transition(arrival)
             }
         }
+        .frame(maxWidth: .infinity)
         .motion(.smooth, calm: Self.fade, value: library.status)
         .motion(.smooth, calm: Self.fade, value: library.scanShown)
         .motion(.smooth, calm: Self.fade, value: library.features.syncActive)
@@ -767,7 +769,7 @@ struct SyncProgress: View {
                 navigation.paths[.settings, default: []].append(.sync)
             }
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Group {
                     switch activity {
                     case .fetching(_, let fraction?):
@@ -780,18 +782,17 @@ struct SyncProgress: View {
                 }
                 .frame(width: BannerGlyph.edge, height: BannerGlyph.edge)
                 .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.medium))
                     if let detail {
                         Text(detail)
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(Color.quiet)
                             .monospacedDigit()
                             .contentTransition(reduceMotion ? .identity : .numericText())
                     }
                 }
-                Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.quiet)
@@ -825,20 +826,15 @@ struct ScanProgress: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             ProgressView()
                 .frame(width: BannerGlyph.edge, height: BannerGlyph.edge)
                 .accessibilityHidden(true)
             Text(said("scan.reading.counted", library.scanned))
-                .font(.subheadline)
+                .font(.subheadline.weight(.medium))
                 .monospacedDigit()
                 .contentTransition(reduceMotion ? .identity : .numericText())
-            Spacer(minLength: 0)
-            Button("common.stop") { library.stopScanning() }
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.regular)
+            BannerAction(title: said("common.stop")) { library.stopScanning() }
         }
         .frame(minHeight: BannerGlyph.row)
         .bannerGlass()
@@ -858,15 +854,16 @@ extension StatusMessage.Offer {
 }
 
 struct BannerGlyph: View {
-    static let edge: CGFloat = 28
-    static let row: CGFloat = 44
+    static let edge: CGFloat = 22
+    static let row: CGFloat = 24
+    static let ground = Color(uiColor: .secondarySystemBackground).opacity(0.88)
 
     let symbol: String
     let colour: Color
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.title3.weight(.semibold))
+            .font(.body.weight(.semibold))
             .foregroundStyle(colour)
             .frame(width: Self.edge, height: Self.edge)
             .accessibilityHidden(true)
@@ -874,58 +871,85 @@ struct BannerGlyph: View {
 }
 
 extension View {
-    func bannerGlass(tint: Color? = nil) -> some View {
-        let glass = tint.map { Glass.regular.tint($0) } ?? Glass.regular
-        return padding(.horizontal, 14)
-            .padding(.vertical, 4)
-            .glassEffect(glass, in: .rect(cornerRadius: 22))
-            .padding(.horizontal, 12)
+    func bannerGlass() -> some View {
+        padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .glassEffect(.regular.tint(BannerGlyph.ground), in: .rect(cornerRadius: 23, style: .continuous))
+            .padding(.horizontal, Measure.gutter)
+            .frame(maxWidth: 520)
+    }
+}
+
+private struct BannerAction: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.tint)
+                .touchTarget()
+                .padding(.vertical, -10)
+        }
+        .buttonStyle(.pressed)
     }
 }
 
 struct StatusCard: View {
-    private static let failureTint = Color.orange.opacity(0.2)
+    private static let flungPast: CGFloat = -16
+    private static let pullsDownBy: CGFloat = 0.15
 
     @Environment(Library.self) private var library
     @Environment(\.dynamicTypeSize) private var textSize
+    @GestureState private var pulled: CGFloat = 0
     let message: StatusMessage
     @State private var expanded = false
 
     var body: some View {
         let failed = message.kind == .failure
 
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             BannerGlyph(
                 symbol: failed ? "exclamationmark.triangle.fill" : "info.circle.fill",
                 colour: failed ? Color.warning : Color.worn
             )
             Text(message.text)
-                .font(.subheadline)
+                .font(.subheadline.weight(.medium))
                 .lineLimit(expanded || textSize.isAccessibilitySize ? nil : 3)
-                .frame(maxWidth: .infinity, minHeight: BannerGlyph.row, alignment: .leading)
-                .contentShape(Rectangle())
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(.rect)
                 .onTapGesture { expanded.toggle() }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint(said(expanded ? "status.less.hint" : "status.whole.hint"))
             if let offer = message.offer {
-                Button(offer.title) { library.perform(offer) }
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.regular)
+                BannerAction(title: offer.title) { library.perform(offer) }
             }
-            Button {
-                library.dismissStatus()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(Color.quiet)
-                    .touchTarget()
+            if failed {
+                Button {
+                    library.dismissStatus()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(Color.quiet)
+                        .touchTarget()
+                        .padding(.vertical, -10)
+                        .padding(.horizontal, -12)
+                }
+                .buttonStyle(.pressed)
+                .accessibilityLabel("common.dismiss")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("common.dismiss")
         }
-        .bannerGlass(tint: failed ? Self.failureTint : nil)
+        .bannerGlass()
+        .offset(y: pulled < 0 ? pulled : pulled * Self.pullsDownBy)
+        .gesture(
+            DragGesture(minimumDistance: 6)
+                .updating($pulled) { drag, pulled, _ in pulled = drag.translation.height }
+                .onEnded { if $0.predictedEndTranslation.height < Self.flungPast { library.dismissStatus() } }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: Text("common.dismiss")) { library.dismissStatus() }
+        .motion(.smooth, value: pulled == 0)
     }
 }
 

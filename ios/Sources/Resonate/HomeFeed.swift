@@ -14,6 +14,7 @@ struct PlayedArtist: Identifiable, Equatable, Sendable {
 struct HomeShelves: Sendable {
     let played: [JumpBackTile]
     let recent: [AlbumHit]
+    let placeCovers: [String: Track]
 }
 
 struct HomeListened: Sendable {
@@ -28,6 +29,7 @@ final class HomeFeed {
 
     private(set) var played: [JumpBackTile] = []
     private(set) var recent: [AlbumHit] = []
+    private(set) var placeCovers: [String: Track] = [:]
     private(set) var mixes = OfferedMixes()
     private(set) var artists: [PlayedArtist] = []
     private(set) var glance: ListeningGlance?
@@ -76,6 +78,7 @@ final class HomeFeed {
         if let readShelves {
             if played != readShelves.played { played = readShelves.played }
             if recent != readShelves.recent { recent = readShelves.recent }
+            if placeCovers != readShelves.placeCovers { placeCovers = readShelves.placeCovers }
         }
         if let readMixes, mixes != readMixes { mixes = readMixes }
         if let readListened {
@@ -89,8 +92,17 @@ final class HomeFeed {
         try? await Work.onScreen {
             let heard = try native.filteredTracks(filter: JumpBackIn.heardLately, offset: 0, limit: JumpBackIn.songsRead)
             let recent = Array(try native.albums(order: .added).prefix(shelved))
-            return HomeShelves(played: JumpBackIn.albums(heard: heard), recent: recent)
+            return HomeShelves(played: JumpBackIn.albums(heard: heard), recent: recent, placeCovers: try placeCovers(in: native))
         }
+    }
+
+    nonisolated private static func placeCovers(in native: MobilePlayer) throws -> [String: Track] {
+        let places = SuggestedMix.searchBrowse.compactMap { mix in mix.filter.map { (mix.id, $0) } }
+        return PlaceCovers.distinct(
+            try places.map { id, filter in
+                PlaceCovers.Place(id: id, songs: try native.filteredTracks(filter: filter, offset: 0, limit: PlaceCovers.songsRead))
+            }
+        )
     }
 
     nonisolated private static func listened(in native: MobilePlayer) async -> HomeListened? {

@@ -95,8 +95,8 @@ public enum StorageRows {
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    public static func line(_ song: SizedSong, size: (UInt64) -> String) -> String {
-        [song.track.artist, size(song.bytes), format(song.track)].filter { !$0.isEmpty }.joined(separator: " · ")
+    public static func line(_ song: SizedSong) -> String {
+        [song.track.artist, format(song.track)].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

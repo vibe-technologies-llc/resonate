@@ -209,6 +209,14 @@ func onlineArtist(_ name: String = "Example Band") -> SearchArtist {
         #expect(bars.map(\.listenedMs) == [10, 60])
     }
 
+    @Test func aShortHistoryOfAllTimeIsDrawnByTheDayAndALongerOneByTheWeek() {
+        #expect(ListeningBar.span(asked: 0, over: [day("2026-03-01"), day("2026-03-20")]) == 30)
+        #expect(ListeningBar.span(asked: 0, over: [day("2026-03-01"), day("2026-06-20")]) == 365)
+        #expect(ListeningBar.span(asked: 0, over: [day("2025-03-01"), day("2026-06-20")]) == 0)
+        #expect(ListeningBar.span(asked: 7, over: [day("2026-03-01")]) == 7)
+        #expect(ListeningBar.span(asked: 0, over: []) == 0)
+    }
+
     @Test func barsComeOldestFirstWhateverOrderTheDaysCameIn() {
         let bars = ListeningBar.grouped([day("2026-03-05"), day("2026-03-01"), day("2026-03-03")], span: 30, calendar: calendar)
 

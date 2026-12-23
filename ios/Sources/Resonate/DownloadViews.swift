@@ -271,27 +271,55 @@ struct WantedView: View {
         let shown = features.wanted.filter { !missingOnly || !$0.held }
         let missing = features.wanted.filter { !$0.held }.map(\.song)
         ThemedList {
-            Section {
-                Text("wanted.intro").foregroundStyle(Color.quiet)
-                Toggle("wanted.missing-only", isOn: $missingOnly)
-                Toggle("wanted.automatic", isOn: Bindable(features.downloads).asksForWants)
-                if !features.online {
-                    Text("wanted.online-off")
-                } else if !missing.isEmpty {
-                    Button("wanted.download-all", systemImage: "arrow.down.circle") { features.downloads.enqueue(missing) }
-                }
+            if features.wanted.isEmpty {
+                DownloadProgress()
+                WantedNothing()
+            } else {
+                listed(shown, missing: missing)
             }
-            DownloadProgress()
-            if shown.isEmpty {
-                Text(said(features.wanted.isEmpty ? "wanted.empty" : "wanted.all-held"))
-                    .foregroundStyle(Color.quiet)
-            }
-            ForEach(shown, id: \.id) { WantedRow(wanted: $0) }
         }
         .navigationTitle("wanted.title")
         .refreshable { await features.rereadWanted() }
         .onAppear { features.loadWanted() }
         .downloadDestinationPrompt()
+    }
+
+    @ViewBuilder
+    private func listed(_ shown: [WantedSong], missing: [SearchSong]) -> some View {
+        let features = library.features
+        Section {
+            Text("wanted.intro").foregroundStyle(Color.quiet)
+            Toggle("wanted.missing-only", isOn: $missingOnly)
+            Toggle("wanted.automatic", isOn: Bindable(features.downloads).asksForWants)
+            if !features.online {
+                Text("wanted.online-off")
+            } else if !missing.isEmpty {
+                Button("wanted.download-all", systemImage: "arrow.down.circle") { features.downloads.enqueue(missing) }
+            }
+        }
+        DownloadProgress()
+        if shown.isEmpty {
+            Text("wanted.all-held")
+                .foregroundStyle(Color.quiet)
+        }
+        ForEach(shown, id: \.id) { WantedRow(wanted: $0) }
+    }
+}
+
+private struct WantedNothing: View {
+    @Environment(Navigation.self) private var navigation
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("wanted.empty.title", systemImage: "bookmark")
+        } description: {
+            Text("wanted.empty")
+        } actions: {
+            Button("tools.search") { navigation.openSearch() }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+        }
+        .listRowSeparator(.hidden)
     }
 }
 

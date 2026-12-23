@@ -281,6 +281,10 @@ struct SuggestedMix: Identifiable, Sendable {
         if case .search(let search) = source { search } else { nil }
     }
 
+    var filter: TrackFilter? {
+        if case .filter(let filter) = source { filter } else { nil }
+    }
+
     static var yours: [SuggestedMix] { madeYours() }
 
     static var searchBrowse: [SuggestedMix] {

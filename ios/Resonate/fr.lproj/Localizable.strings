@@ -330,9 +330,6 @@
 "folders.standing.read-only" = "Accès en lecture seule · les morceaux de vos appareils ne peuvent pas être conservés ici";
 "folders.standing.unavailable" = "Indisponible · choisissez de nouveau ce dossier pour rétablir l’accès";
 "folders.title" = "Dossiers de musique";
-"glance.chart.average" = "Moyenne";
-"glance.chart.day" = "Jour";
-"glance.chart.minutes" = "Minutes";
 "glance.open.hint" = "Affiche vos statistiques d’écoute";
 "glance.title" = "Vos écoutes";
 "headphone-correction.autoeq" = "AutoEq";
@@ -1876,6 +1873,7 @@
 "wanted.download" = "Télécharger";
 "wanted.download-all" = "Télécharger tous les manquants";
 "wanted.empty" = "Mettez de côté un enregistrement depuis la recherche en ligne pour le retrouver ici.";
+"wanted.empty.title" = "Rien de gardé pour l’instant";
 "wanted.held" = "Dans votre bibliothèque";
 "wanted.intro" = "Gardez les enregistrements que vous voulez et téléchargez-les lorsque l’un de vos fournisseurs a une correspondance.";
 "wanted.missing-only" = "Absents de la bibliothèque uniquement";

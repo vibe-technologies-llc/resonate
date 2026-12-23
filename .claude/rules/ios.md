@@ -126,7 +126,7 @@ from `Generated/lib` with AudioToolbox, CoreAudio, Security and SystemConfigurat
   `LabLookTests`): `-page NAME` (`LabPage.names`: a tab, a Library shelf, `album`, `artist` and
   `song-details` of the song playing, the first `playlist` or `mix`, `player`, `lyrics`, `queue`,
   `welcome` and most settings pages), `-scheme light|dark`, `-text small|large|xxxl|ax1|ax2|ax3|ax5`, `-accent NAME`,
-  `-search TEXT` and `-scroll POINTS`, which moves the tallest scroll view in front, and for the Library `-searching` (its field opened, focused where no text is given), `-selecting` (the first songs chosen) and `-filtered` (unheard songs only); `-hearted` favours twelve songs of the staged library. `LabOpener`,
+  `-search TEXT` and `-scroll POINTS`, which moves the tallest scroll view in front, no further than its content ends, and for the Library `-searching` (its field opened, focused where no text is given), `-selecting` (the first songs chosen) and `-filtered` (unheard songs only); `-hearted` favours twelve songs of the staged library. `LabOpener`,
   behind `RootView`, acts on them once the catalog is read, through the window's own traits, so no
   setting of the phone's is written; a staged launch neither restores nor keeps the navigation and
   never changes the app's icon (`LabStage.staging`). A language is the system's own
@@ -386,7 +386,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   Adding, removing and measuring a music folder (security-scoped bookmarks, a File Provider that may
   hang), the keychain reads at launch (`Features.readSecrets`), a landing's `Folders.fresh` and `delete`,
   the journals' recovery at launch and the joining of an enrichment pass or a download on erasing run on `Work.aside`, never the main actor.
-- **Status** is one `StatusMessage` (notice or failure, announced to VoiceOver), drawn with the scan and sync progress as one kind of card (`bannerGlass`: a 22 pt glass rectangle, a 28 pt `BannerGlyph` or spinner leading, a 44 pt row, capsule buttons and an *xmark* dismiss trailing; a failure tints the glass orange). A notice fades after
+- **Status** is one `StatusMessage` (notice or failure, announced to VoiceOver), drawn with the scan and sync progress as one kind of pill (`bannerGlass`: glass thickened with a neutral ground, `BannerGlyph.ground`, so a title under it never reads through, no wider than its words, centred; a `BannerGlyph` or spinner leading, which alone carries the colour, and a text button trailing). It floats under the navigation bar's row (`StatusBanner.clearOfTheBar`), so it never lies over a toolbar button. Only a failure has an *xmark*; either kind is flicked up to dismiss, with a VoiceOver action beside the gesture. A notice fades after
   6 s; a failure stays until dismissed, and no notice replaces it. The engine's `failure` (the boundary's cause sentence, `mobile.md`'s *A failure is told by its cause*) is shown once per distinct text per
   song, and a poll failure once until that part of polling recovers, so a dismissal holds.
   **A catalog that would not open is asked again, never given up on**: the failure's banner offers
@@ -1061,7 +1061,8 @@ every route change (a pair of headphones at the same rate included), not from th
   start only where the cover has gone. Where the width is regular or the height compact the cover stands beside
   the words (`SleeveShape.beside`, laid out by `SleeveArrangement`), and accessibility text sizes take a
   shorter cover. Pulled down, the cover grows from its foot. `SleevePage` runs the page under the bars, hides
-  the scroll edge effect until the title has scrolled past and only then draws the title in the bar.
+  the scroll edge effect until the headline reaches the bar, so it never slides sharp under the bar's buttons, and draws
+  the title in the bar once the headline is wholly under it (`SleeveTitlePlace`, held by `SleeveTests`).
 - **One primary action a page** (`PlaybackButtons`): *Play* is the accent capsule (`PrimaryAction`, its symbol
   and words separate views, since a `Label`'s icon in a list row takes the list's tint), *Shuffle* a neutral
   circle beside it (`RoundAction`), stacked where the words need the width.
@@ -1194,10 +1195,14 @@ every route change (a pair of headphones at the same rate included), not from th
     only those with a counted play, each a circle of its most played song's cover (`most_played_by`)
     over its name and its plays.
   - ***Browse*** (`LibraryPlaces`, the Search tab's too): Favourites, Recently added, Most played, Never heard,
-    High resolution and Saved for later as a compact two-column list of a symbol and a name.
+    High resolution and Saved for later as tiles two across (`PlaceTiles.swift`: `TileGrid`, `PlaceTile` on
+    `tileGround`), each a symbol over a name with the cover of a song from the place dissolving into the tile
+    from its trailing edge, mirrored in a right-to-left language. The covers are read with the feed
+    (`HomeFeed.placeCovers`), a different song for each place where there is one (`PlaceCovers`, held by
+    `PlaceCoversTests`), and *Favourites* takes its first song's; a place with no cover shows its own symbol large and faint.
   - ***Your playlists*** (`PlaylistShelf`, twelve in `Library.playlistOrder`, or one *New playlist* row
-    where there are none), ***Your listening*** (below), and at the foot *Listen together*: *Listening party*, the reachable paired devices opening their remote
-    controls directly, a *Remote control* link for pairing and sync, and available handoffs.
+    where there are none), ***Your listening*** (below), and at the foot *Listen together*: *Listening party* and *Remote control* (pairing and sync) as two
+    `TogetherTile`s, then the reachable paired devices opening their remote controls directly, and available handoffs.
 
   **A *See all* naming a
   kind opens the Library tab on that shelf in the order the shelf showed** (`Navigation.showLibrary`:
@@ -1216,13 +1221,13 @@ every route change (a pair of headphones at the same rate included), not from th
   or `catalogEpoch` moves (`CatalogReading`), on coming forward after `.background` and when Now
   Playing closes while Home is the page showing, and by pull to refresh, which reads whatever the
   moment says. A part that failed leaves the moment unset, so the next ask reads again.
-- **Home's *Your listening* is a glance at the last seven days**, drawn on the page with no card of its own (`HomeListeningGlance`, `ListeningGlanceViews.swift`; its words and sums in `ResonateLogic`'s `ListeningGlance`, held by `HomeTests`), under a *See all* header, and the whole card opens `Destination.statistics` (a `NavigationLink` in a horizontal `ScrollView` with scrolling disabled, so the list draws it no chevron). Brief durations (`ListenedTime.brief`, shared with Statistics) use compact `15h 10m`, `15h` (on whole hours or from 100 hours) and `10m` with no space before the unit. The card reads from one figure down: *Last 7 days*, the time listened in large title, its pace a day (over the days since the first play, seven at most) and how it moved against the seven days before (`ListeningTrend`: steady within 5 %, the percentage, *more than double* past 100 %, nothing with no week before), then a Swift Charts bar chart (`ListeningWeekChart`) of the seven days ending today, today's bar in the accent and bold in the weekday letters, the others the accent faded (more strongly drawn under Increase Contrast), an empty day a stub so its place still shows, and the average a dashed rule whose *avg* sits in the trailing axis, outside the bars; then up to four facts in an adaptive grid, each its figure over its caption with no symbol beside it: the run of days ending today or yesterday (from two), the weekday heard most (from seven days heard), the time and plays in all and the songs heard of the library's. With nothing heard these seven days the card leads with the all-time figure and says when a song was last heard, with no chart. With no counted play at all it says *No plays yet* and how a play counts, over the chart's seven stubs and no facts. It draws one column on a phone and at accessibility text sizes and the words beside the chart where the width is regular (`ListeningGlanceArrangement`), and the chart's own letters stop growing at the first accessibility size. To VoiceOver the card is one element speaking every figure as sentences (`ListeningGlance.spoken`), since the bars need no second reading there; the Statistics page steps through them. The glance is `HomeFeed.glance`, read with the feed (above) from an all-time `statistics` and `listening_detail` of its own, never through the Statistics page's `loadStatistics`, so a period picked there never reads as all time on Home and Home's read never resets it; until the first read lands the card is redacted and says it is reading. A day ending with the app open in the foreground is seen at the feed's next read, whose moment holds the day. The all-time first song and album are the Statistics page's, which leads with them.
+- **Home's *Your listening* is a glance at the last seven days**, drawn as one card on the tiles' ground (`tileGround`; `HomeListeningGlance`, `ListeningGlanceViews.swift`; its words and sums in `ResonateLogic`'s `ListeningGlance`, held by `HomeTests`), under a *See all* header, and the whole card opens `Destination.statistics` (a `NavigationLink` in a horizontal `ScrollView` with scrolling disabled, so the list draws it no chevron). Brief durations (`ListenedTime.brief`, shared with Statistics) use compact `15h 10m`, `15h` (on whole hours or from 100 hours) and `10m` with no space before the unit. The card reads from one figure down: the time listened with *Last 7 days* beside it on one line, its pace a day (over the days since the first play, seven at most) and how it moved against the seven days before (`ListeningTrend`: steady within 5 %, the percentage, *more than double* past 100 %, nothing with no week before), then seven capsules (`ListeningWeek`, drawn in SwiftUI with no axis and no average rule) for the days ending today, each filled from the foot of a faint track, today's in the accent and bold in the weekday letters, the others the accent faded (more strongly drawn under Increase Contrast), an empty day its track alone; then up to three facts in one row (all four, stacked, at accessibility text sizes), each its figure over its caption with no symbol beside it: the run of days ending today or yesterday (from two), the weekday heard most (from seven days heard), the time and plays in all and the songs heard of the library's. With nothing heard these seven days the card leads with the all-time figure and says when a song was last heard, with no chart. With no counted play at all it says *No plays yet* and how a play counts, over seven empty tracks and no facts. It draws one column on a phone and at accessibility text sizes and the words beside the chart where the width is regular (`ListeningGlanceArrangement`), and the chart's own letters stop growing at the first accessibility size. To VoiceOver the card is one element speaking every figure as sentences (`ListeningGlance.spoken`), since the bars need no second reading there; the Statistics page steps through them. The glance is `HomeFeed.glance`, read with the feed (above) from an all-time `statistics` and `listening_detail` of its own, never through the Statistics page's `loadStatistics`, so a period picked there never reads as all time on Home and Home's read never resets it; until the first read lands the card is redacted and says it is reading. A day ending with the app open in the foreground is seen at the feed's next read, whose moment holds the day. The all-time first song and album are the Statistics page's, which leads with them.
 - **The Playlists shelf is one grid of covers led by *Favourites*** (`LibraryPlaylists`): its tile is
   `ShelfTile` lit, the heart in `Color.wornInk` on the solid accent, so it reads as a cover beside the
   playlists' mosaics, with its count in a view of its own (`FavouritesEntry`, so a heart never rebuilds
   the shelf). With no playlist yet a *New playlist* tile stands beside it and opens the name alert, in
   place of an empty-page message under two cards. *Party* is one row at the foot (`PartyRow`, on
-  `Color.cardGroundOnAPlainPage`). At accessibility text sizes each is a row (`PlaylistsEntry`). A search
+  `tileGround`, in neutral ink). At accessibility text sizes each is a row (`PlaylistsEntry`). A search
   shows the playlists it matches alone.
 - **The Library's top is one composed header, two lines and no navigation bar** (`LibraryHeader.swift`,
   drawn by `LibraryView`; `LibraryShelf`, `ResonateLogic`, held by `LibraryShelvesTests`, and
@@ -1422,7 +1427,7 @@ and says *Kept: an order this version does not offer* under it until one is chos
   (`StatisticsLedger` over `Ledger`: equal cells with no card and no hairline, two across on a phone, three at regular width and one at accessibility text sizes, a short last line keeping its empty cells; a cell is its name over its figure over a detail, with no icon and no card of its own: time listened and plays where no chart leads the page, the daily average over the period or, for all time,
   since the first counted play, songs heard of the library, the busiest day, the library's size, albums
   and artists); the chart (`ListeningChart`, never fewer than seven places across, so a lone month is a bar and not a slab, drawn in SwiftUI: days for a week or month,
-  weeks for a year, months for all time, the day cut at the midnight of the phone's zone, `TimeZone.current.identifier` with its offset as the fallback; all time reads every day
+  weeks for a year, and for all time days while the plays span under 45 days, weeks under 300 and months past that, `ListeningBar.span`, so a young history is never one bar; the day cut at the midnight of the phone's zone, `TimeZone.current.identifier` with its offset as the fallback; all time reads every day
   heard, not the last year's, and a year's or all time's end labels and busiest day carry the year) that a tap or a drag
   selects a bar of (the bars grouped on `Work.aside` with the statistics, `Features.listeningBars`, and
   the selection the chart's own, so a drag redraws the chart, not the page, and groups nothing) to read its time and plays (to VoiceOver the chart is one adjustable element: swiping up or down steps the same selection from bar to bar and speaks that period's time and plays); most listened songs, albums and artists, five each
@@ -1535,7 +1540,7 @@ and says *Kept: an order this version does not offer* under it until one is chos
   by size*): every song largest first, a page of `largest_songs` at a time on `Work.onScreen`, the
   next asked as the row at the foot appears (`StoragePages`: the songs read, the `SizedSongAfter` the
   next page begins after, and whether a short page ended them), each row its cover, title and
-  `StorageRows.line` (artist, `ByteCountFormatter`'s size, format). A row's trailing swipe and menu
+  `StorageRows.line` (artist and format on one line), its size trailing in `figure()`. A row's trailing swipe and menu
   hold *Delete song* and *Delete from every device*, the latter whether or not sync is on, both
   through `Navigation.deleting` and `DeleteSongsConfirmation`, as a song's menu does: with sync off
   the catalog still queues the deletion in `songs_deleted_everywhere` for the next sync to tell, and
@@ -1737,8 +1742,8 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   Downloads live on a toolbar button's page (`DownloadsButton`), also on the online Songs and
   release pages, never above their results; its filled icon and spoken active count follow the
   queue independently of the search page. The page keeps provider setup, retry, cancellation and
-  clearing finished jobs. With no text `LibraryPlaces` puts a compact *Browse* list above recent
-  searches, in a grid that adapts to the width and stacks at accessibility text sizes. The links
+  clearing finished jobs. With no text `LibraryPlaces` puts Home's *Browse* tiles above recent
+  searches (a title and *Clear* over plain rows), stacked at accessibility text sizes. The tiles
   open *Favourites*, *Recently added*, *Most played*, *Never heard*, *High resolution* and
   *Saved for later* on the Search stack. The four browse mixes use `TrackFilter` like Android
   and have fixed ids so a restored page can resolve them without reading the suggested lists.

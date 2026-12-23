@@ -55,6 +55,7 @@ public struct SleeveShape: Equatable, Sendable {
     public static let largeTextHeight = 0.62
     public static let besideShare = 0.42
     public static let besideWidest = 380.0
+    private static let titleHeight = 52.0
 
     public let beside: Bool
     public let heightOverWidth: Double
@@ -76,9 +77,17 @@ public struct SleeveShape: Equatable, Sendable {
         beside ? 0 : coverHeight * (1 - SleeveFade.goneAt)
     }
 
-    public func titlePasses(within width: Double) -> Double {
-        cover(within: width).height * (beside ? 0.6 : SleeveFade.goneAt)
+    public func titlePlace(scrolled: Double, within width: Double, under barHeight: Double) -> SleeveTitlePlace {
+        let reachesTheBar = cover(within: width).height * (beside ? 0.6 : SleeveFade.goneAt) - barHeight
+        if scrolled <= reachesTheBar { return .below }
+        return scrolled > reachesTheBar + Self.titleHeight ? .passed : .passing
     }
+}
+
+public enum SleeveTitlePlace: Equatable, Sendable {
+    case below
+    case passing
+    case passed
 }
 
 public enum QuietInk {

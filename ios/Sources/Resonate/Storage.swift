@@ -345,12 +345,13 @@ private struct StorageSongRow: View {
                 .frame(width: artworkEdge, height: artworkEdge)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.track.shownTitle).titleLines()
-                Text(StorageRows.line(song, size: StorageSizes.shown))
+                Text(StorageRows.line(song))
                     .font(.subheadline)
                     .foregroundStyle(Color.quiet)
-                    .titleLines(2)
+                    .titleLines()
             }
             Spacer(minLength: 0)
+            Text(StorageSizes.shown(song.bytes)).figure()
         }
         .accessibilityElement(children: .combine)
     }

@@ -285,17 +285,33 @@ struct PartyView: View {
     @ViewBuilder
     private func beginSections(_ together: TogetherState) -> some View {
         Section {
-            Text("party.explained")
-            if let gate = together.partyGate {
-                Text(gate).foregroundStyle(Color.quiet).announced(gate)
-            } else {
-                Button("party.begin", systemImage: "person.2.wave.2") { together.beginParty() }
+            VStack(spacing: 22) {
+                Image(systemName: "person.2.wave.2.fill")
+                    .font(.largeTitle.weight(.medium))
+                    .imageScale(.large)
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                Text("party.explained")
+                    .foregroundStyle(Color.quiet)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let gate = together.partyGate {
+                    Text(gate).font(.headline).multilineTextAlignment(.center).announced(gate)
+                } else {
+                    VStack(spacing: 8) {
+                        PrimaryAction(title: said("party.begin"), symbol: "play.fill") { together.beginParty() }
+                        Button { together.accept(UIPasteboard.general.string ?? "") } label: {
+                            Text("party.paste-link").font(.headline).padding(.horizontal, 20).touchTarget()
+                        }
+                        .buttonStyle(.pressed)
+                        .foregroundStyle(.tint)
+                    }
                     .disabled(together.joining)
-                Button("party.paste-link", systemImage: "doc.on.clipboard") {
-                    together.accept(UIPasteboard.general.string ?? "")
                 }
-                .disabled(together.joining)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 28)
         }
         if together.joining {
             Section {

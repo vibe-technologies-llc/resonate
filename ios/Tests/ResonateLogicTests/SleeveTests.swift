@@ -43,6 +43,16 @@ struct SleeveTests {
         #expect(onItsSide.cover(within: 750).width == 315)
     }
 
+    @Test func theBarIsDrawnAsATitleReachesItAndNamesThePageOnceTheTitleHasGoneUnder() {
+        let upright = SleeveShape.of(horizontal: .compact, vertical: .regular, accessibilityText: false)
+        let reaches = 402 * SleeveFade.goneAt - 106
+
+        #expect(upright.titlePlace(scrolled: 0, within: 402, under: 106) == .below)
+        #expect(upright.titlePlace(scrolled: reaches - 1, within: 402, under: 106) == .below)
+        #expect(upright.titlePlace(scrolled: reaches + 1, within: 402, under: 106) == .passing)
+        #expect(upright.titlePlace(scrolled: 402, within: 402, under: 106) == .passed)
+    }
+
     @Test func aSpecLineOfMixedDirectionsKeepsEachFactWhole() {
         #expect(SpecLine.inOrder("FLAC · 44.1 kHz") == "FLAC · 44.1 kHz")
         #expect(SpecLine.inOrder("PCM · 16 סיביות") == "\u{2068}PCM\u{2069} · \u{2068}16 סיביות\u{2069}")

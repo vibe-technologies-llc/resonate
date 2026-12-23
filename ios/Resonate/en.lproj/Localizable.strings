@@ -330,9 +330,6 @@
 "folders.standing.read-only" = "Read-only access · songs from your devices cannot be kept here";
 "folders.standing.unavailable" = "Unavailable · choose this folder again to restore access";
 "folders.title" = "Music folders";
-"glance.chart.average" = "Average";
-"glance.chart.day" = "Day";
-"glance.chart.minutes" = "Minutes";
 "glance.open.hint" = "Shows your listening statistics";
 "glance.title" = "Your listening";
 "headphone-correction.autoeq" = "AutoEq";
@@ -1876,6 +1873,7 @@
 "wanted.download" = "Download";
 "wanted.download-all" = "Download all missing";
 "wanted.empty" = "Save a recording from Online search to find it here.";
+"wanted.empty.title" = "Nothing saved yet";
 "wanted.held" = "In your library";
 "wanted.intro" = "Keep recordings you want and download them when one of your providers has a match.";
 "wanted.missing-only" = "Missing from library only";

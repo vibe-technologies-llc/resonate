@@ -8,6 +8,17 @@ public struct ListeningBar: Identifiable, Equatable, Sendable {
 
     public var id: Date { starts }
 
+    private static let secondsADay: UInt64 = 86_400
+    private static let daysDrawnByTheDay: UInt64 = 45
+    private static let daysDrawnByTheWeek: UInt64 = 300
+
+    public static func span(asked: UInt32, over days: [ListenedOnDay]) -> UInt32 {
+        guard asked == 0, let first = days.map(\.starts).min(), let last = days.map(\.starts).max() else { return asked }
+        let covered = (last - first) / secondsADay
+        if covered < daysDrawnByTheDay { return 30 }
+        return covered < daysDrawnByTheWeek ? 365 : 0
+    }
+
     public static func unit(for span: UInt32) -> Calendar.Component {
         switch span {
         case 0: .month

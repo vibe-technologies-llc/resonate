@@ -276,14 +276,12 @@ private struct HomeDevices: View {
         let features = library.features
         let devices = features.syncSummary?.devices.filter { !$0.thisDevice && ($0.online || $0.nearby) } ?? []
         Section {
-            NavigationLink(value: Destination.party) {
-                ToolRow(title: said("tools.party"), detail: said("home.party.detail"), symbol: "person.2.wave.2")
+            TileGrid {
+                TogetherTile(title: said("tools.party"), detail: said("home.party.detail"), symbol: "person.2.wave.2", destination: .party)
+                TogetherTile(title: said("home.remote"), detail: said("home.remote.detail"), symbol: "appletvremote.gen4", destination: .sync)
             }
             ForEach(devices, id: \.id) { device in
                 KnownDeviceEntry(known: device)
-            }
-            NavigationLink(value: Destination.sync) {
-                ToolRow(title: said("home.remote"), detail: said("home.remote.detail"), symbol: "appletvremote.gen4")
             }
             if !features.syncHandoffs.isEmpty {
                 HandoffRows()
@@ -291,42 +289,5 @@ private struct HomeDevices: View {
         } header: {
             SectionTitle(title: said("home.together")).accessibilityAddTraits(.isHeader)
         }
-    }
-}
-
-struct LibraryPlaces: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .body) private var narrowest: CGFloat = 150
-    @ScaledMetric(relativeTo: .body) private var symbolColumn: CGFloat = 24
-
-    var body: some View {
-        let column = typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: narrowest), spacing: 12)
-        LazyVGrid(columns: [column], alignment: .leading, spacing: 0) {
-            place(said("favourites.title"), symbol: "heart", destination: .favourites)
-            ForEach(SuggestedMix.searchBrowse) { mix in
-                place(mix.title, symbol: mix.mark, destination: .mix(mix.id))
-            }
-            place(said("wanted.title"), symbol: "bookmark", destination: .wanted)
-        }
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .listRowSeparator(.hidden)
-    }
-
-    private func place(_ title: String, symbol: String, destination: Destination) -> some View {
-        NavigationLink(value: destination) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .frame(width: symbolColumn)
-                    .accessibilityHidden(true)
-                Text(title).titleLines(2).multilineTextAlignment(.leading)
-            }
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.pressed)
-        .navigationLinkIndicatorVisibility(.hidden)
-        .simultaneousGesture(TapGesture().onEnded { Keyboard.stow() })
     }
 }

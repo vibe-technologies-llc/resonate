@@ -81,6 +81,7 @@ private struct SearchTabContent: View {
         }
         .onlineSongActions($actions)
         .onAppear { search.recallRecents() }
+        .background { CatalogReading { await library.features.home.read() } }
         .onChange(of: query, initial: true) { _, query in library.features.onlineQuery = query }
     }
 
@@ -133,7 +134,19 @@ private struct SearchStart: View {
         SearchHeading(title: said("search.browse"), first: true)
         LibraryPlaces()
         if !search.recents.isEmpty {
-            Section {
+            Group {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("search.recents").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button { search.forgetRecents() } label: {
+                        Text("search.recents.clear-short").font(.subheadline.weight(.medium)).touchTarget()
+                    }
+                    .buttonStyle(.pressed)
+                    .foregroundStyle(.tint)
+                    .padding(.vertical, -10)
+                }
+                .listRowInsets(EdgeInsets(top: 32, leading: Measure.gutter, bottom: 6, trailing: Measure.gutter))
+                .listRowSeparator(.hidden)
                 ForEach(search.recents, id: \.self) { recent in
                     Button { choose(recent) } label: {
                         Label {
@@ -145,16 +158,7 @@ private struct SearchStart: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                }
-            } header: {
-                HStack {
-                    Text("search.recents")
-                    Spacer()
-                    Button { search.forgetRecents() } label: {
-                        Text("search.recents.clear-short").touchTarget()
-                    }
-                    .font(.subheadline)
-                    .textCase(nil)
+                    .listRowSeparator(.hidden)
                 }
             }
         }

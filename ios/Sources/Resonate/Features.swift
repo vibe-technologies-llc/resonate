@@ -103,6 +103,7 @@ final class Features {
     var statistics: LibraryStatistics?
     var listeningDetail: ListeningDetail?
     private(set) var listeningBars: [ListeningBar] = []
+    private(set) var listeningBarsSpan: UInt32 = 0
     private(set) var listenedCovers = ListenedCovers()
     var libraryBreakdown: LibraryBreakdown?
     var statisticsLoading = false
@@ -1616,13 +1617,15 @@ final class Features {
                 try native.listeningDetail(
                     days: days, limit: shown, timeZone: identifier, utcOffsetSeconds: offset)
             }
+            let span = ListeningBar.span(asked: days, over: detail.days)
             let covers = try await Work.onScreen { ListenedCovers.of(detail, from: native) }
-            let bars = try await Work.onScreen { ListeningBar.grouped(detail.days, span: days) }
+            let bars = try await Work.onScreen { ListeningBar.grouped(detail.days, span: span) }
             let breakdown = try await Work.onScreen { try native.libraryBreakdown() }
             guard let self, request == statisticsRequest else { return }
             if statistics != found { statistics = found }
             if listeningDetail != detail { listeningDetail = detail }
             if listeningBars != bars { listeningBars = bars }
+            if listeningBarsSpan != span { listeningBarsSpan = span }
             if listenedCovers != covers { listenedCovers = covers }
             if libraryBreakdown != breakdown { libraryBreakdown = breakdown }
             if statisticsDays != days { statisticsDays = days }

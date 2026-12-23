@@ -193,7 +193,9 @@ struct LabOpener: View {
             var front = windows.first(where: \.isKeyWindow)?.rootViewController
             while let presented = front?.presentedViewController { front = presented }
             guard let view = front?.view, let scroller = tallest(in: view) else { return }
-            scroller.setContentOffset(CGPoint(x: 0, y: offset - scroller.adjustedContentInset.top), animated: false)
+            let insets = scroller.adjustedContentInset
+            let lowest = scroller.contentSize.height + insets.bottom - scroller.bounds.height
+            scroller.setContentOffset(CGPoint(x: 0, y: min(offset - insets.top, lowest)), animated: false)
         }
 
         private func tallest(in view: UIView) -> UIScrollView? {

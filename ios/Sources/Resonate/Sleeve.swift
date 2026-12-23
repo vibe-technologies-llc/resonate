@@ -208,7 +208,8 @@ struct SleevePage: ViewModifier {
     @Environment(\.verticalSizeClass) private var vertical
     @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
-    @State private var passed = false
+    @State private var place = SleeveTitlePlace.below
+    @State private var barHeight = 0.0
 
     func body(content: Content) -> some View {
         let shape = SleeveShape.of(
@@ -218,13 +219,18 @@ struct SleevePage: ViewModifier {
         )
         content
             .environment(\.coverGround, true)
-            .scrollEdgeEffectHidden(!passed, for: .top)
+            .scrollEdgeEffectHidden(place == .below, for: .top)
             .ignoresSafeArea(.container, edges: .top)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                Double(geometry.contentOffset.y) > shape.titlePasses(within: Double(geometry.containerSize.width))
+            .onScrollGeometryChange(for: SleeveTitlePlace.self) { [barHeight] geometry in
+                shape.titlePlace(
+                    scrolled: Double(geometry.contentOffset.y),
+                    within: Double(geometry.containerSize.width),
+                    under: barHeight
+                )
             } action: { _, now in
-                passed = now
+                place = now
             }
+            .onGeometryChange(for: Double.self) { Double($0.safeAreaInsets.top) } action: { barHeight = $0 }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -232,9 +238,9 @@ struct SleevePage: ViewModifier {
                     Text(title)
                         .font(.headline)
                         .lineLimit(1)
-                        .opacity(passed ? 1 : 0)
-                        .motion(.smooth, value: passed)
-                        .accessibilityHidden(!passed)
+                        .opacity(place == .passed ? 1 : 0)
+                        .motion(.smooth, value: place)
+                        .accessibilityHidden(place != .passed)
                 }
             }
     }

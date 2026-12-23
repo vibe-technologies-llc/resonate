@@ -28,7 +28,7 @@ struct StatisticsView: View {
                 let charted = statistics.plays > 0 && !detail.days.isEmpty
                 Section {
                     if charted {
-                        ListeningChart(bars: features.listeningBars, span: loadedDays)
+                        ListeningChart(bars: features.listeningBars, span: features.listeningBarsSpan)
                             .padding(.top, 8)
                     }
                     StatisticsLedger(statistics: statistics, detail: detail, span: loadedDays, charted: charted)
@@ -344,18 +344,21 @@ struct ListeningBars: View {
     @Binding var selected: Date?
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 120
     private static let fewestPlaces = 7
+    private static let widestBar: CGFloat = 28
+    private static let barCorner: CGFloat = 5
 
     var body: some View {
         let chosen = bars.first { $0.starts == selected }
         VStack(alignment: .leading, spacing: 8) {
-            readout(chosen, bars)
+            readout(chosen, bars).padding(.bottom, 8)
             GeometryReader { proxy in
                 HStack(alignment: .bottom, spacing: bars.count > 40 ? 1 : 3) {
                     ForEach(bars) { bar in
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        RoundedRectangle(cornerRadius: bars.count > 40 ? 2 : Self.barCorner, style: .continuous)
                             .fill(Color.worn.opacity(chosen == nil || chosen == bar ? 1 : 0.35))
                             .frame(height: max(height * CGFloat(bar.listenedMs) / CGFloat(tallest), 2))
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: Self.widestBar)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ForEach(bars.count..<Self.places(for: bars.count), id: \.self) { _ in
                         Color.clear.frame(maxWidth: .infinity, maxHeight: 0)

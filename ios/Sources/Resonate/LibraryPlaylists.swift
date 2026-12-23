@@ -146,18 +146,14 @@ private struct PlaylistsEntry: View {
 }
 
 private struct PartyRow: View {
-    private static let corner: CGFloat = 16
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
         HStack(spacing: 14) {
             Image(systemName: "person.2.wave.2")
                 .font(.title3.weight(.medium))
-                .foregroundStyle(.tint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("library.party").font(.body.weight(.medium))
-                Text("library.party.detail").font(.subheadline).foregroundStyle(Color.quiet)
+                Text("library.party").font(.subheadline.weight(.semibold))
+                Text("library.party.detail").font(.caption).foregroundStyle(Color.quiet)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.forward")
@@ -166,9 +162,8 @@ private struct PartyRow: View {
                 .accessibilityHidden(true)
         }
         .multilineTextAlignment(.leading)
-        .padding(14)
-        .background(Color.cardGroundOnAPlainPage, in: shape)
-        .contentShape(shape)
+        .padding(TileLook.padding)
+        .tileGround()
         .accessibilityElement(children: .combine)
     }
 }

@@ -330,9 +330,6 @@
 "folders.standing.read-only" = "גישה לקריאה בלבד · אי אפשר לשמור כאן שירים מהמכשירים שלך";
 "folders.standing.unavailable" = "לא זמין · יש לבחור את התיקייה שוב כדי לשחזר את הגישה";
 "folders.title" = "תיקיות מוזיקה";
-"glance.chart.average" = "ממוצע";
-"glance.chart.day" = "יום";
-"glance.chart.minutes" = "דקות";
 "glance.open.hint" = "הצגת סטטיסטיקת ההאזנה";
 "glance.title" = "ההאזנה שלך";
 "headphone-correction.autoeq" = "AutoEq";
@@ -1876,6 +1873,7 @@
 "wanted.download" = "הורדה";
 "wanted.download-all" = "הורדת כל החסרים";
 "wanted.empty" = "יש לשמור הקלטה מחיפוש מקוון כדי למצוא אותה כאן.";
+"wanted.empty.title" = "עדיין לא נשמר דבר";
 "wanted.held" = "בספרייה שלך";
 "wanted.intro" = "אפשר לשמור הקלטות שרוצים ולהוריד אותן כשאחד הספקים מוצא התאמה.";
 "wanted.missing-only" = "רק מה שחסר בספרייה";
