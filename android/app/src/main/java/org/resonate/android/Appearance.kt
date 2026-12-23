@@ -23,7 +23,7 @@ enum class Accent(@StringRes val label: Int, val hex: Int) {
 
 data class Appearance(
     val mode: ThemeMode = ThemeMode.SYSTEM,
-    val accent: Accent? = null,
+    val accent: Accent? = Accent.MAUVE,
     val pitchBlack: Boolean = false,
     val highContrast: Boolean = false,
     val backgroundStrength: Float = Appearance.STRENGTH_DEFAULT,
@@ -51,9 +51,7 @@ class AppearanceStore(private val storage: SharedPreferences) {
 
     fun chooseAccent(accent: Accent?) {
         mutable.value = mutable.value.copy(accent = accent)
-        val edit = storage.edit()
-        if (accent == null) edit.remove(ACCENT) else edit.putString(ACCENT, accent.name)
-        edit.apply()
+        storage.edit().putString(ACCENT, accent?.name ?: FROM_THE_WALLPAPER).apply()
     }
 
     fun choosePitchBlack(pitchBlack: Boolean) {
@@ -82,7 +80,7 @@ class AppearanceStore(private val storage: SharedPreferences) {
         Appearance(
             mode = ThemeMode.entries.find { it.name == storage.getString(MODE, null) }
                 ?: ThemeMode.SYSTEM,
-            accent = Accent.entries.find { it.name == storage.getString(ACCENT, null) },
+            accent = accentKept(storage.getString(ACCENT, null)),
             pitchBlack = storage.getBoolean(PITCH_BLACK, false),
             highContrast = storage.getBoolean(HIGH_CONTRAST, false),
             backgroundStrength =
@@ -91,7 +89,12 @@ class AppearanceStore(private val storage: SharedPreferences) {
                 storage.getFloat(INTENSITY, Appearance.INTENSITY_DEFAULT).coerceIn(0f, 1f),
         )
 
+    private fun accentKept(name: String?): Accent? =
+        if (name == FROM_THE_WALLPAPER) null
+        else Accent.entries.find { it.name == name } ?: Appearance().accent
+
     private companion object {
+        const val FROM_THE_WALLPAPER = "WALLPAPER"
         const val MODE = "theme"
         const val ACCENT = "accent"
         const val PITCH_BLACK = "pitch-black"

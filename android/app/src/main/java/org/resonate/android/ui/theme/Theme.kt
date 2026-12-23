@@ -27,7 +27,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -45,12 +47,8 @@ import org.resonate.android.ThemeMode
 
 val ResonateViolet = Color(0xFF8772E7)
 
-val WarmGround = Color(0xFF79766F)
-
-val WarmGroundVariant = Color(0xFF7C766A)
-
 enum class Neutrals {
-    WARM,
+    PLAIN_GREY,
     OF_THE_SEED,
 }
 
@@ -120,16 +118,47 @@ fun schemeOf(
     dark: Boolean,
     pitchBlack: Boolean = false,
     contrastLevel: Double = STANDARD_CONTRAST,
-    neutrals: Neutrals = Neutrals.WARM,
-): ColorScheme =
-    dynamicColorScheme(
-        seedColor = seed,
-        isDark = dark,
-        isAmoled = pitchBlack,
-        neutral = WarmGround.takeIf { neutrals == Neutrals.WARM },
-        neutralVariant = WarmGroundVariant.takeIf { neutrals == Neutrals.WARM },
-        style = PaletteStyle.TonalSpot,
-        contrastLevel = contrastLevel,
+    neutrals: Neutrals = Neutrals.PLAIN_GREY,
+): ColorScheme {
+    val drawn =
+        dynamicColorScheme(
+            seedColor = seed,
+            isDark = dark,
+            isAmoled = pitchBlack,
+            style = PaletteStyle.TonalSpot,
+            contrastLevel = contrastLevel,
+        )
+
+    return when (neutrals) {
+        Neutrals.PLAIN_GREY -> drawn.onPlainGrey()
+        Neutrals.OF_THE_SEED -> drawn
+    }
+}
+
+private fun Color.asBrightInGrey(): Color {
+    val lit = luminance()
+    return Color(lit, lit, lit, alpha, ColorSpaces.LinearSrgb).convert(ColorSpaces.Srgb)
+}
+
+private fun ColorScheme.onPlainGrey(): ColorScheme =
+    copy(
+        background = background.asBrightInGrey(),
+        onBackground = onBackground.asBrightInGrey(),
+        surface = surface.asBrightInGrey(),
+        onSurface = onSurface.asBrightInGrey(),
+        surfaceVariant = surfaceVariant.asBrightInGrey(),
+        onSurfaceVariant = onSurfaceVariant.asBrightInGrey(),
+        inverseSurface = inverseSurface.asBrightInGrey(),
+        inverseOnSurface = inverseOnSurface.asBrightInGrey(),
+        outline = outline.asBrightInGrey(),
+        outlineVariant = outlineVariant.asBrightInGrey(),
+        surfaceBright = surfaceBright.asBrightInGrey(),
+        surfaceDim = surfaceDim.asBrightInGrey(),
+        surfaceContainer = surfaceContainer.asBrightInGrey(),
+        surfaceContainerHigh = surfaceContainerHigh.asBrightInGrey(),
+        surfaceContainerHighest = surfaceContainerHighest.asBrightInGrey(),
+        surfaceContainerLow = surfaceContainerLow.asBrightInGrey(),
+        surfaceContainerLowest = surfaceContainerLowest.asBrightInGrey(),
     )
 
 @Composable

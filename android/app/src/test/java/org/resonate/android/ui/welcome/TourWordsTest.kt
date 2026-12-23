@@ -111,7 +111,8 @@ class TourWordsTest {
             "Dark · Teal",
             TourWords.look(English, Appearance(ThemeMode.DARK, Accent.TEAL)),
         )
-        assertEquals("System · Wallpaper", TourWords.look(English, Appearance()))
+        assertEquals("System · Mauve", TourWords.look(English, Appearance()))
+        assertEquals("System · Wallpaper", TourWords.look(English, Appearance(accent = null)))
         assertEquals("No music yet", TourWords.library(English, LibraryHeld()))
         assertEquals("1 source chosen", TourWords.library(English, LibraryHeld(sources = 1)))
         assertEquals(

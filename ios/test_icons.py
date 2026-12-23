@@ -14,6 +14,12 @@ class Accents(unittest.TestCase):
         self.assertEqual(tuple(accents), icons.ACCENTS)
         self.assertTrue(all(0 <= colour <= 0xFFFFFF for colour in accents.values()))
 
+    def test_the_packaged_icon_is_drawn_in_the_accent_resonate_is_built_around(self):
+        native = icons.resonate_accents(REPOSITORY)[icons.native_accent(REPOSITORY)]
+        lifted = icons.lifted(native, icons.lifted_toward_white(REPOSITORY))
+
+        self.assertEqual(icons.PACKAGED_STOPS, (f'stop-color="#{lifted:06x}"', f'stop-color="#{native:06x}"'))
+
     def test_the_lift_is_a_share_of_the_way_to_white(self):
         self.assertTrue(0 < icons.lifted_toward_white(REPOSITORY) < 1)
 

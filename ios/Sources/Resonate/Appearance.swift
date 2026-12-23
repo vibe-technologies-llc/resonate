@@ -27,8 +27,8 @@ final class AppearanceState {
             resolvedTints = [:]
         }
     }
-    private(set) var tint = Color.accentColor
-    private(set) var ink = Color.white
+    private(set) var tint: Color
+    private(set) var ink: Color
     private(set) var iconRefused: String?
     @ObservationIgnored private var iconChange: Task<Void, Never>?
     @ObservationIgnored private var resolvedTints: [TintLook: Color.Resolved] = [:]
@@ -88,11 +88,11 @@ final class AppearanceState {
     }
 
     private static func tint(of accent: ResonateAccent?) -> Color {
-        accent.map(color) ?? Color.accentColor
+        color(of: accent ?? .native)
     }
 
     private static func ink(of accent: ResonateAccent?) -> Color {
-        accent.map(ink(on:)) ?? .white
+        ink(on: accent ?? .native)
     }
 
     static func ink(on accent: ResonateAccent) -> Color {
@@ -164,6 +164,11 @@ enum AccentColours {
             ? UIColor(white: cardWhiteInDark, alpha: cardOpacityInDark)
             : UIColor(white: 1, alpha: cardOpacityInLight)
     })
+
+    static func asPrinted(_ hex: UInt32) -> Color {
+        let printed = AccentMath.rgb(hex)
+        return Color(red: printed.red, green: printed.green, blue: printed.blue)
+    }
 
     static func worn(_ hex: UInt32) -> Color {
         Color(UIColor { traits in
@@ -322,7 +327,7 @@ struct AppearanceView: View {
                 }
                 .padding(.vertical, 4)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: swatch + 12), spacing: 12)], spacing: 16) {
-                    AccentSwatch(name: "Resonate", fill: AnyShapeStyle(Self.packaged), ink: .white, chosen: appearance.accent == nil, edge: swatch) {
+                    AccentSwatch(name: "Resonate", fill: AnyShapeStyle(Self.packaged), ink: Self.packagedInk, chosen: appearance.accent == nil, edge: swatch) {
                         appearance.wear(nil)
                     }
                     ForEach(ResonateAccent.every) { accent in
@@ -350,10 +355,11 @@ struct AppearanceView: View {
     }
 
     static let packaged = LinearGradient(
-        colors: [Color(red: 0x6E / 255, green: 0xA8 / 255, blue: 0xFE / 255), Color(red: 0x63 / 255, green: 0xD2 / 255, blue: 0x9B / 255)],
+        colors: [AccentColours.asPrinted(ResonateAccent.nativeLifted), AccentColours.asPrinted(ResonateAccent.native.hex)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
+    static let packagedInk = Color.black
 
     private func icon(of accent: ResonateAccent?) -> UIImage {
         UIImage(named: accent?.iconName ?? Self.primaryIcon) ?? UIImage()

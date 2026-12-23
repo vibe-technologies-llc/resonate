@@ -97,7 +97,7 @@ host's `cc` refuses Apple's `-target`, so `lld` is a requirement like clang. It 
 target directory (whatever `--profile` the library takes), and lays out `ios/Generated/`: `ResonateNativeFFI` (the
 header and a module map that links `resonate_mobile`), `ResonateNative` (the bindings) and `lib/`.
 It also reads the Resonate palette's seven accents out of `resonate-ui`'s `theme.rs` (the `RESONATE`
-flavour) and `launcher.rs`'s `LIFTED_TOWARD_WHITE`, writes them as `ResonateAccent.every`
+flavour) and `launcher.rs`'s `LIFTED_TOWARD_WHITE`, writes them as `ResonateAccent.every`, with the flavour's own as `native` and its lifted stop as `nativeLifted`
 (`Generated/ResonateNative/Accents.swift`), and draws `packaging/resonate.svg` recoloured as the
 desktop's launcher does (light stop the accent lifted toward white, deep stop the accent) with the ground full-bleed and the baked-in ring left out (`icons.full_bleed`: the system's own mask rounds the corners, and a drawn ring showed as a second outline in the Clear and Tinted looks; the mark stays bright on a near-black ground so the greyscale the system tints keeps its contrast), and `Resonate/Icon.png`, the primary, from the same drawing in the packaged colours, into
 `Generated/icons/Icon<Accent>{,@2x,@3x}.png` (1024, 120, 180 px) with `rsvg-convert`; `xtool.yml`'s
@@ -1581,7 +1581,7 @@ and says *Kept: an order this version does not offer* under it until one is chos
   counts line up down a list and a ticking figure never shifts its neighbours. An empty state says
   what is missing and the gesture that fills it in plain words, with no slogan.
 - **The accent is the desktop's, chosen on Settings › Appearance › Accent colour** (`Appearance.swift`):
-  *Resonate* (the default: the system accent and the packaged icon) or one of `ResonateAccent.every`,
+  *Resonate* (the default: `ResonateAccent.native`, the accent the desktop's `RESONATE` flavour is built around, mauve, and the packaged icon, its swatch filled as the icon's bars are) or one of `ResonateAccent.every`,
   kept as `accent` in the `appearance` suite. `AppearanceState.shared` (`@Observable`) is read by
   `.tint` at the root and the Now Playing cover and by `Color.worn` (the tint and its ink are stored, made again only when the accent moves, so every read hands out the same colour and a view comparing it sees no change), which every view drawing the
   accent itself uses instead of `Color.accentColor` (that reads the asset catalog, never a tint set

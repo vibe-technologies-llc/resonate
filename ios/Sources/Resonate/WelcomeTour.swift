@@ -383,7 +383,7 @@ private struct WelcomeLook: View {
                     AccentSwatch(
                         name: "Resonate",
                         fill: AnyShapeStyle(AppearanceView.packaged),
-                        ink: .white,
+                        ink: AppearanceView.packagedInk,
                         chosen: appearance.accent == nil,
                         edge: swatch
                     ) {

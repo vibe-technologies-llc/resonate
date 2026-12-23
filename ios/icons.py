@@ -23,13 +23,21 @@ def found(pattern, text, what):
     return matched.group(1)
 
 
-def resonate_accents(repository):
+def resonate_flavour(repository):
     theme = (repository / "crates/resonate-ui/src/theme.rs").read_text()
     start = theme.find("static RESONATE")
     if start < 0:
         raise Unreadable("the Resonate flavour is not in theme.rs")
     flavour = theme[start:]
-    flavour = flavour[: flavour.index("});")]
+    return flavour[: flavour.index("});")]
+
+
+def native_accent(repository):
+    return found(r"native: Accent::([A-Z][a-z]+)", resonate_flavour(repository), "the accent Resonate is built around").lower()
+
+
+def resonate_accents(repository):
+    flavour = resonate_flavour(repository)
     return {name: int(found(rf"{name}: 0x([0-9a-f]{{6}})", flavour, f"the {name} accent"), 16) for name in ACCENTS}
 
 

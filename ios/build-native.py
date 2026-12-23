@@ -30,6 +30,8 @@ SWIFT_ACCENTS = """public struct ResonateAccent: Sendable, Hashable, Identifiabl
     public static let every: [ResonateAccent] = [
 {rows}
     ]
+    public static let native = {native}
+    public static let nativeLifted: UInt32 = 0x{lifted:06x}
 }}
 """
 
@@ -84,9 +86,14 @@ def draw_primary_icon(destination):
     destination.with_name("Icon.rgb.png").replace(destination)
 
 
-def swift_accents(accents):
-    rows = ",\n".join(f'        ResonateAccent(name: "{name}", hex: 0x{colour:06x})' for name, colour in accents.items())
-    return SWIFT_ACCENTS.format(rows=rows)
+def swift_accent(name, colour):
+    return f'ResonateAccent(name: "{name}", hex: 0x{colour:06x})'
+
+
+def swift_accents(accents, native, toward_white):
+    rows = ",\n".join(f"        {swift_accent(name, colour)}" for name, colour in accents.items())
+    lifted = icons.lifted(accents[native], toward_white)
+    return SWIFT_ACCENTS.format(rows=rows, native=swift_accent(native, accents[native]), lifted=lifted)
 
 
 def linked_by_lld_against(sdk):
@@ -140,7 +147,8 @@ shutil.copy2(bindings / "ResonateNativeFFI.h", generated / "ResonateNativeFFI")
 shutil.copy2(bindings / "ResonateNative.swift", generated / "ResonateNative")
 shutil.copy2(library, generated / "lib")
 accents = icons.resonate_accents(repository)
-(generated / "ResonateNative/Accents.swift").write_text(swift_accents(accents))
+(generated / "ResonateNative/Accents.swift").write_text(
+    swift_accents(accents, icons.native_accent(repository), icons.lifted_toward_white(repository)))
 draw_icons(generated / "icons", accents)
 draw_primary_icon(repository / "ios/Resonate/Icon.png")
 app_info = plistlib.loads((repository / "ios/Resonate/Info.plist").read_bytes())

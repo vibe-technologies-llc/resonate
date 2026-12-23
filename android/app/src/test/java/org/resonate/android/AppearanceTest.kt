@@ -2,6 +2,7 @@ package org.resonate.android
 
 import java.io.File
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.resonate.android.ui.theme.PlayerTone
@@ -32,8 +33,9 @@ class AppearanceTest {
     }
 
     @Test
-    fun wallpaper_is_named_when_no_accent_is_chosen() {
-        assertEquals("Wallpaper", English.string(Appearance().accentLabel))
+    fun mauve_is_worn_until_another_accent_or_the_wallpaper_is_chosen() {
+        assertEquals("Mauve", English.string(Appearance().accentLabel))
+        assertEquals("Wallpaper", English.string(Appearance(accent = null).accentLabel))
         assertEquals("Teal", English.string(Appearance(accent = Accent.TEAL).accentLabel))
     }
 
@@ -48,6 +50,27 @@ class AppearanceTest {
         val seed = Color(0xFF7CB6EA)
         assertEquals(Color.Black, schemeOf(seed, dark = true, pitchBlack = true).surface)
         assertNotEquals(Color.Black, schemeOf(seed, dark = true).surface)
+    }
+
+    @Test
+    fun every_ground_is_a_plain_grey_whatever_the_accent() {
+        Accent.entries.forEach { accent ->
+            listOf(true, false).forEach { dark ->
+                val scheme = schemeOf(Color(0xFF000000.toInt() or accent.hex), dark)
+                val grounds =
+                    listOf(
+                        scheme.surface,
+                        scheme.surfaceContainerLow,
+                        scheme.surfaceContainer,
+                        scheme.surfaceContainerHighest,
+                        scheme.surfaceVariant,
+                    )
+                grounds.forEach { ground ->
+                    val channels = listOf(16, 8, 0).map { ground.toArgb() shr it and 0xFF }
+                    assertEquals("${accent.name} dark $dark $ground", 1, channels.toSet().size)
+                }
+            }
+        }
     }
 
     @Test
