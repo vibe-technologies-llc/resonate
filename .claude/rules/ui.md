@@ -523,10 +523,15 @@ so `editing` sees it.
   No line parts the fixed foot from the tabs. `kit::navigation_row` draws a tab here and on the
   Settings rail. The chosen tab has a semibold name and an accent mark over one soft neutral
   ground, `theme::chosen_ground()` (the text's own colour at `CHOSEN_ALPHA`; `theme::selection()` in
-  the two high-contrast themes), with no bar and no tint of the accent beneath it. Its name is
-  set lower by `CAPITALS_SIT_LOW_BY` of its size: a line is laid on whole pixels and rounds up, which
-  left the capitals a pixel above the middle of the ground. A button's label is set the
-  same way (`kit::level_with_its_icon`).
+  the two high-contrast themes), with no bar and no tint of the accent beneath it.
+- **A label beside an icon is set in the middle by its capitals, in device pixels** (`kit::level`,
+  `kit/level.rs`, under every tab's and button's label). gpui lays a line on whole device pixels and
+  hints its letters, so where a centred line lands depends on the display's scale and the text size:
+  a nudge that is right at 1x is a pixel wrong at 1.5x. `Level` fills its row's height and, as it is
+  placed, moves its label by the whole device pixels between where the capitals would fall and the
+  row's middle (`a_label_already_in_the_middle_is_left_where_it_is`,
+  `a_label_rounded_up_is_brought_down_by_whole_device_pixels`). `FontMetrics::descent` is negative
+  below the baseline, so gpui's own `baseline_offset` is not the line the painter uses.
 - **The sidebar's edge is dragged, and only so far** (`views/root/spine.rs`). `theme::sidebar_width()`
   answers from the `Sidebar` laid by `theme::lay_the_sidebar`: a `SidebarWidth` between `NARROWEST`
   and `WIDEST`, in pixels before the text size scales it, or, compact, one tab's row between its two

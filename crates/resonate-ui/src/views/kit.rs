@@ -21,9 +21,11 @@ use crate::{
     },
 };
 
+mod level;
 mod paragraph;
 mod reading;
 
+pub(crate) use level::level;
 #[cfg(all(test, not(target_os = "macos")))]
 pub(crate) use paragraph::drawn;
 pub(crate) use paragraph::{highlighted, paragraph};
@@ -375,12 +377,6 @@ pub(crate) fn width_of(text: &str, font: &Font, size: Pixels, cx: &App) -> Pixel
         .fold(px(0.0), |width, advance| width + advance)
 }
 
-const CAPITALS_SIT_LOW_BY: f32 = 0.04;
-
-fn level_with_its_icon(text_size: f32) -> Div {
-    div().relative().top(px(text_size * CAPITALS_SIT_LOW_BY))
-}
-
 pub(crate) fn button(
     id: impl Into<ElementId>,
     icon: Option<Icon>,
@@ -477,7 +473,7 @@ pub(crate) fn button_when(
                 }
             })
         })
-        .child(level_with_its_icon(theme::text_sm()).child(label))
+        .child(level(div().child(label)))
 }
 
 pub(crate) fn leading_button(
@@ -1308,12 +1304,15 @@ pub(crate) fn navigation_row(
         .names(about)
         .px_3()
         .child(
-            level_with_its_icon(theme::text_base())
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .ends_in_an_ellipsis()
-                .child(label),
+            level(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .ends_in_an_ellipsis()
+                    .child(label),
+            )
+            .filling_the_row(),
         )
 }
 
