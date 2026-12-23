@@ -9,9 +9,10 @@ const FNV_PRIME: u64 = 0x0100_0000_01b3;
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Theme {
     Resonate,
-    Midnight,
     Graphite,
+    Charcoal,
     Amoled,
+    Midnight,
     Plum,
     RosePine,
     RosePineMoon,
@@ -30,11 +31,12 @@ pub enum Theme {
 }
 
 impl Theme {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Resonate,
-        Self::Midnight,
         Self::Graphite,
+        Self::Charcoal,
         Self::Amoled,
+        Self::Midnight,
         Self::Plum,
         Self::RosePine,
         Self::RosePineMoon,
@@ -55,9 +57,10 @@ impl Theme {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Resonate => "resonate",
-            Self::Midnight => "midnight",
             Self::Graphite => "graphite",
+            Self::Charcoal => "charcoal",
             Self::Amoled => "amoled",
+            Self::Midnight => "midnight",
             Self::Plum => "plum",
             Self::RosePine => "rose-pine",
             Self::RosePineMoon => "rose-pine-moon",
@@ -79,9 +82,10 @@ impl Theme {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Resonate => "Resonate",
-            Self::Midnight => "Midnight",
             Self::Graphite => "Graphite",
+            Self::Charcoal => "Charcoal",
             Self::Amoled => "AMOLED",
+            Self::Midnight => "Midnight",
             Self::Plum => "Plum",
             Self::RosePine => "Rosé Pine",
             Self::RosePineMoon => "Rosé Pine Moon",

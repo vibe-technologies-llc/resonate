@@ -26,8 +26,8 @@
                         android:startY="3.5"
                         android:endX="20"
                         android:endY="20.5"
-                        android:startColor="#6EA8FE"
-                        android:endColor="#63D29B"
+                        android:startColor="#D3B8F9"
+                        android:endColor="#C09AF7"
                         android:type="linear" />
                 </aapt:attr>
             </path>

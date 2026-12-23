@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 
 ACCENTS = ("mauve", "blue", "teal", "green", "amber", "peach", "red")
-PACKAGED_STOPS = ('stop-color="#6ea8fe"', 'stop-color="#63d29b"')
+PACKAGED_STOPS = ('stop-color="#d3b8f9"', 'stop-color="#c09af7"')
 ROUNDED_GROUND = '<rect width="128" height="128" rx="28" fill="#16181d"/>'
 FULL_BLEED_GROUND = '<rect width="128" height="128" fill="#16181d"/>'
 BAKED_RING = '<rect x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="#1e2128" stroke-width="4"/>'

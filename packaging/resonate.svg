@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Resonate">
   <defs>
     <linearGradient id="wave" gradientUnits="userSpaceOnUse" x1="4" y1="3.5" x2="20" y2="20.5">
-      <stop offset="0" stop-color="#6ea8fe"/>
-      <stop offset="1" stop-color="#63d29b"/>
+      <stop offset="0" stop-color="#d3b8f9"/>
+      <stop offset="1" stop-color="#c09af7"/>
     </linearGradient>
   </defs>
 

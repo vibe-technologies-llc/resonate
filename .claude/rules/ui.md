@@ -1239,9 +1239,8 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
     blue; `dithered` amber; `failure` red; `suspect` peach; `converted`, `lossy` muted grey. One
     colour, one meaning in every palette. `theme::tinted` makes a colour a wash; `theme::selection` is
     the accent worn thin.
-- **Seventeen themes are dark and two are light; contrast tests hold each readable.** Nineteen
-  (`Theme::ALL`), the two light ones last: dark are Resonate's own cold near-black, a neutral a step off AMOLED's with cool white type and the mauve alone for colour, Midnight,
-  Graphite, AMOLED, Plum, Rosé Pine, Rosé Pine Moon, Catppuccin Mocha, Macchiato, Frappé, Nord,
+- **Eighteen themes are dark and two are light; contrast tests hold each readable.** Twenty
+  (`Theme::ALL`), the two light ones last: dark are the four neutrals (below), Midnight, Plum, Rosé Pine, Rosé Pine Moon, Catppuccin Mocha, Macchiato, Frappé, Nord,
   Gruvbox Dark, Tokyo Night, Dracula, One Dark, Solarized Dark and High Contrast (pure black
   ground, white text, every bar below at 7:1, drawn edges at 4.5:1; `high-contrast`); light are
   Resonate Light (`resonate-light`, cool white ground, the same mauve native accent) and High
@@ -1265,7 +1264,13 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
     the Colour card offers it as a ringed swatch ahead of the seven; choosing none again =
     `Setting::Accent(None)`, removing the `accent` key. Theme cards are `theme_swatch()` wide, five a
     row in a `settings_column()` card.
-  - **AMOLED's `background` and `surface` are pure black**; raised and hover still step up.
+  - **Four dark themes are neutral, a ladder of plain grey lit by mauve alone**: AMOLED (black),
+    Resonate (`0e`, the default), Graphite (`18`) and Charcoal (`22`). Every surface, edge and ink
+    has its three channels equal, and `background` and `surface` are one ground, so the header, the
+    sidebar, the page and the player bar are parted by hairlines and nothing in the chrome competes
+    with a cover's colour. Raised and hover still step up. A blue-grey ground turned the bar's wash
+    muddy (`a_neutral_theme_is_grey_all_through_lit_by_mauve_and_drawn_on_one_ground`). Their
+    accents are Resonate's, lifted a step as the ground lightens so each still reads on hover.
   - **Where a published palette names no hue for an accent, its terminal mapping decides** (Dracula's
     ANSI blue is its purple, magenta its pink). One Dark's body text is `d7dae0`, `abb2bf` muted;
     Solarized's text is `base2`, muted `base1`.
@@ -1278,11 +1283,11 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
 - **A palette is quoted or ramped; hand-writing twenty is how one drifts.** Quoted = a published
   palette's own hexes. Ramped = `ramp` over a `Recipe` (native accent, hue, chroma, alarm, `LitAt`)
   through a fixed lightness ladder (`Ladder`: `AFTER_DARK`, `BY_DAYLIGHT`, `IN_FULL_LIGHT`; a recipe
-  names its own), then all seven accents at the canonical hues. Midnight, Graphite, Plum, Resonate
+  names its own), then all seven accents at the canonical hues. Midnight, Plum, Resonate
   Light and High Contrast Light are recipes. Flavours are `static LazyLock`s. `hsl` is pinned by
-  `a_ramped_palette_reads_back_the_lightness_it_was_asked_for`. The five share the seven *hues* (an
+  `a_ramped_palette_reads_back_the_lightness_it_was_asked_for`. The four share the seven *hues* (an
   accent is what a colour *means*) but each lights them via its own `LitAt`
-  (`each_ramped_palette_lights_the_accents_its_own_way` for the dark three; `LIT_ON_PAPER`,
+  (`each_ramped_palette_lights_the_accents_its_own_way` for the dark two; `LIT_ON_PAPER`,
   `LIT_ON_WHITE` for the light two, which the contrast tests hold).
 - **One reading face, figures in tabular form; a second face only for codes.** Inter draws text and
   every figure: `theme::ui` carries `tnum`, so clocks, rates, counts and bitrates line up across rows
@@ -1459,7 +1464,15 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **The player bar is tinted the same way** (`bar_tint`): the cover's leading colour, one
     `Backdrop::sampled` picks, washes in from the song's side over `BAR_TINTED_FOR` of the bar and
     changes with the song through a `Handover`, held as `BarTint` by `NowPlaying`
-    (`the_bars_tint_keeps_its_faintest_words_readable`).
+    (`the_bars_tint_keeps_its_faintest_words_readable`). **On a dark ground the wash is a quiet
+    lift, never a slab** (`sleeve::tint`): it stands off the bar by `WASH_STANDS_OFF_THE_BAR_BY`
+    (1.2:1) at most, near what black alone gave AMOLED, and a cover darker than the bar is first
+    lightened to the bar's own luminance, so no wash darkens it
+    (`the_bars_tint_lifts_a_dark_bar_a_little_and_never_darkens_it`). On a grey bar
+    (`theme::is_grey`) it is the cover's own hue dimmed toward black, since mixing it into grey
+    drained it (`a_neutral_bar_is_tinted_in_the_covers_own_hue_with_no_grey_mixed_in`); on a
+    coloured palette's bar it is mixed into that bar, since a pure hue there clashed with the
+    palette. A light bar keeps the mix at `SEEN_ON_THE_LIGHT`.
 - **Every pane opens with the same heading; a page inside a category opens with a hero.**
   `kit::heading` holds a `kit::heading_row`: an eyebrow only where it says something the title does
   not (*Album*, *Playlist*, *Add songs*, *Settings*, *Search*; never the sidebar group a pane sits
@@ -1679,13 +1692,17 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   a control borrowing another's mark gets its own (`CLEAR`, `FILTER_CLEAR`, `CHECK_MARK`).
 - **The launcher's icon always wears the accent; the binary puts it there.** `launcher::AppIcon::of`
   is the whole decision: `packaging/resonate.svg` with its gradient stops turned to the worn accent
-  (root `id="resonate-in-the-accent"`), for every appearance, the default one included. The packaged
-  blue-to-green mark matches no accent, so where the default's mauve once kept it (Resonate and
-  AMOLED, their own accent or mauve) the icon stopped following the accent; it is now seen only
-  before the window first runs (`every_appearance_wears_its_accent_on_the_icon_the_default_one_included`).
+  (root `id="resonate-in-the-accent"`), for every appearance, the default one included
+  (`every_appearance_wears_its_accent_on_the_icon_the_default_one_included`). The packaged mark is
+  itself graded in the mauve a fresh install wears, the light stop lifted by `LIFTED_TOWARD_WHITE`
+  (`the_packaged_icon_is_graded_in_the_mauve_a_fresh_install_wears`), so nothing changes colour as
+  the window first runs. A change to those stops is made in `packaging/resonate.svg`,
+  `ios/icons.py`, `ios/altstore.py`'s `TINT` and Android's `ic_launcher_foreground.xml`, and the
+  `.ico`, `.icns` and `ios/Resonate/Icon.png` are drawn again.
   `AppIcon::drawn_here` reads that id (and the `data-written-over="the-packaged-icon"` an earlier
   build wrote); an icon under that name nobody here drew is left alone **unless it is a byte-for-byte
-  copy of the packaged icon**, which takes the accent
+  copy of the packaged icon**, this one or the blue-to-green one packaged up to 0.24, which takes the accent
+  (`a_copy_of_the_blue_to_green_icon_packaged_before_is_known_as_ours`)
   (`a_copy_of_the_packaged_icon_or_an_earlier_builds_takes_the_accent`). `run` shows the opening
   appearance, `RootView::dress` every later one, via the `Launcher` seam on `Stored` (no I/O in
   `resonate-ui`); the binary's `launcher::Icons` waits `SETTLES_AFTER` of quiet, writes a staged copy

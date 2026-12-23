@@ -122,6 +122,7 @@ mod said_through_the_catalog {
         "Resonate",
         "Midnight",
         "Graphite",
+        "Charcoal",
         "Plum",
         "Rosé Pine",
         "Rosé Pine Moon",

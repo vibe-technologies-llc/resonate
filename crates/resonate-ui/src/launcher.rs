@@ -4,7 +4,9 @@ use resvg::{tiny_skia, usvg};
 use crate::theme;
 
 const PACKAGED: &str = include_str!("../../../packaging/resonate.svg");
-const PACKAGED_STOPS: [&str; 2] = ["stop-color=\"#6ea8fe\"", "stop-color=\"#63d29b\""];
+const PACKAGED_STOPS: [&str; 2] = ["stop-color=\"#d3b8f9\"", "stop-color=\"#c09af7\""];
+const PACKAGED_BLUE_TO_GREEN_STOPS: [&str; 2] =
+    ["stop-color=\"#6ea8fe\"", "stop-color=\"#63d29b\""];
 const OPENS: &str = "<svg ";
 const OPENS_RECOLOURED: &str = "<svg id=\"resonate-in-the-accent\" ";
 const OPENS_OVER_THE_PACKAGED: &str =
@@ -49,7 +51,7 @@ impl AppIcon {
     }
 
     pub fn is_the_packaged_copy(held: &[u8]) -> bool {
-        held == PACKAGED.as_bytes()
+        held == PACKAGED.as_bytes() || held == packaged_blue_to_green().as_bytes()
     }
 
     pub fn png(&self, side: u32) -> Result<Vec<u8>, IconUndrawn> {
@@ -74,6 +76,15 @@ impl AppIcon {
             IconUndrawn::Unencoded
         })
     }
+}
+
+fn packaged_blue_to_green() -> String {
+    PACKAGED_STOPS
+        .into_iter()
+        .zip(PACKAGED_BLUE_TO_GREEN_STOPS)
+        .fold(PACKAGED.to_owned(), |drawing, (now, before)| {
+            drawing.replacen(now, before, 1)
+        })
 }
 
 fn stop(colour: u32) -> String {
@@ -130,12 +141,6 @@ mod tests {
                 "{appearance:?}"
             );
         }
-
-        assert_ne!(
-            AppIcon::of(Appearance::DEFAULT).drawing(),
-            PACKAGED,
-            "the default accent kept the packaged gradient"
-        );
     }
 
     #[test]
@@ -146,11 +151,26 @@ mod tests {
 
             assert!(AppIcon::drawn_here(drawn.as_bytes()));
             assert_eq!(marks(drawn), marks(PACKAGED));
-
-            for packaged in PACKAGED_STOPS {
-                assert!(!drawn.contains(packaged), "{drawn}");
-            }
         }
+    }
+
+    #[test]
+    fn the_packaged_icon_is_graded_in_the_mauve_a_fresh_install_wears() {
+        let mauve = theme::sample(Appearance::DEFAULT).accent;
+
+        assert_eq!(
+            PACKAGED_STOPS.map(str::to_owned),
+            [stop(theme::lifted(mauve, LIFTED_TOWARD_WHITE)), stop(mauve)]
+        );
+    }
+
+    #[test]
+    fn a_copy_of_the_blue_to_green_icon_packaged_before_is_known_as_ours() {
+        let before = packaged_blue_to_green();
+
+        assert_ne!(before, PACKAGED);
+        assert!(AppIcon::is_the_packaged_copy(before.as_bytes()));
+        assert!(!AppIcon::is_the_packaged_copy(b"<svg/>"));
     }
 
     #[test]

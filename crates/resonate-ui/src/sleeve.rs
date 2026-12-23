@@ -20,6 +20,8 @@ const SEEN_ON_THE_DARK: f32 = 0.62;
 
 const SEEN_ON_THE_LIGHT: f32 = 0.42;
 
+const WASH_STANDS_OFF_THE_BAR_BY: f32 = 1.2;
+
 const DARKEST: Colour = Colour([0.0; 3]);
 
 const LIGHTEST: Colour = Colour([FULL; 3]);
@@ -100,6 +102,13 @@ enum Legible {
 }
 
 impl Legible {
+    fn and_no_brighter_than(self, most: f32) -> Self {
+        match self {
+            Self::NoBrighterThan(legible) => Self::NoBrighterThan(legible.min(most)),
+            Self::NoDarkerThan(_) => self,
+        }
+    }
+
     fn under(self, colour: Colour) -> bool {
         let lit = colour.luminance();
 
@@ -419,13 +428,30 @@ pub(crate) fn picture_bgra(picture: Pixels<'_>, tones: Tones, against: Edge) -> 
 }
 
 pub(crate) fn tint(colour: u32, tones: Tones) -> u32 {
-    Colour::of(colour)
-        .toned(
-            Colour::of(tones.background),
-            tones.under(tones.headed_in),
-            tones.seen_at_most(),
-        )
-        .whole()
+    let colour = Colour::of(colour);
+    let bar = Colour::of(tones.background);
+    let legible = tones.under(tones.headed_in);
+
+    let washed = match tones.ground {
+        Ground::Light => colour.toned(bar, legible, tones.seen_at_most()),
+
+        Ground::Dark => {
+            let quiet = legible.and_no_brighter_than(brightest_wash_over(bar));
+            let glowing = colour.toned(LIGHTEST, Legible::NoDarkerThan(bar.luminance()), 1.0);
+
+            if theme::is_grey(tones.background) {
+                glowing.toned(DARKEST, quiet, 1.0)
+            } else {
+                glowing.toned(bar, quiet, tones.seen_at_most())
+            }
+        }
+    };
+
+    washed.whole()
+}
+
+fn brightest_wash_over(bar: Colour) -> f32 {
+    (bar.luminance() + DIMMEST).mul_add(WASH_STANDS_OFF_THE_BAR_BY, -DIMMEST)
 }
 
 #[cfg(test)]
@@ -618,6 +644,57 @@ mod tests {
         assert_eq!(picture_bgra(short, tones, Edge::Right), None);
     }
 
+    const COVER_COLOURS: [u32; 6] = [
+        0xff_ff_ff, 0xff_e0_10, 0x10_20_f0, 0x58_e0_70, 0x0a_10_30, 0x00_00_00,
+    ];
+
+    const A_CHANNELS_ROUNDING: f32 = 0.02;
+
+    #[test]
+    fn the_bars_tint_lifts_a_dark_bar_a_little_and_never_darkens_it() {
+        let _alone = theme::alone();
+
+        for theme in Theme::ALL
+            .into_iter()
+            .filter(|theme| theme.ground() == Ground::Dark)
+        {
+            wearing(theme);
+
+            let tones = Tones::of_the_bar();
+            let bar = theme::luminance(tones.background) + DIMMEST;
+
+            for colour in COVER_COLOURS {
+                let tinted = tint(colour, tones);
+                let stands_off = (theme::luminance(tinted) + DIMMEST) / bar;
+
+                assert!(
+                    (1.0 - A_CHANNELS_ROUNDING..=WASH_STANDS_OFF_THE_BAR_BY + A_CHANNELS_ROUNDING)
+                        .contains(&stands_off),
+                    "{theme:?}: {colour:06x} washes the bar in {tinted:06x}, {stands_off:.3}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_neutral_bar_is_tinted_in_the_covers_own_hue_with_no_grey_mixed_in() {
+        let _alone = theme::alone();
+
+        for theme in [
+            Theme::Resonate,
+            Theme::Graphite,
+            Theme::Charcoal,
+            Theme::Amoled,
+        ] {
+            wearing(theme);
+
+            let [_, red, green, blue] = tint(0x00_e0_00, Tones::of_the_bar()).to_be_bytes();
+
+            assert!(green > 0, "{theme:?} washes the bar in nothing");
+            assert_eq!([red, blue], [0, 0], "{theme:?}");
+        }
+    }
+
     #[test]
     fn the_bars_tint_keeps_its_faintest_words_readable() {
         let _alone = theme::alone();
@@ -628,7 +705,7 @@ mod tests {
             let tones = Tones::of_the_bar();
             let bar = READS_AT.min(theme::contrast(tones.headed_in, tones.raised));
 
-            for colour in [0xff_ff_ff, 0xff_e0_10, 0x10_20_f0, 0x00_00_00] {
+            for colour in COVER_COLOURS {
                 let tinted = tint(colour, tones);
 
                 assert!(

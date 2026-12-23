@@ -1,9 +1,15 @@
+<img src="packaging/resonate.svg" alt="" width="96">
+
 # Resonate
 
 A music player for people who care how their files reach the speaker, on Linux, Windows, macOS,
 Android and iOS.
 
 ![Resonate's window with a song playing](crates/resonate-ui-lab/references/playing-with-lyrics.png)
+
+| An artist's page | Lyrics |
+|---|---|
+| ![An artist's page wearing the artist's cover](crates/resonate-ui-lab/references/huge-library.page-artist.png) | ![The lyrics of the song playing](crates/resonate-ui-lab/references/playing-with-lyrics.pane-lyrics.png) |
 
 - **Bit-perfect where the hardware allows.** Resonate switches the output to the file's own rate,
   and resamples with its own high-quality filters where it can't. On Linux it is a native PipeWire
@@ -17,6 +23,9 @@ Android and iOS.
 - **Every room.** Separate zones on one device, plus UPnP and Google Cast speakers.
 - **Your servers.** Plays from Subsonic, Jellyfin, Emby and UPnP media servers.
 - **Together, without accounts.** Sync your devices, share playlists and hold listening parties.
+- **Quiet to look at.** Neutral greys and one mauve accent, with the colour left to your covers.
+  Four neutral dark themes, from pure black to charcoal, lead a set of twenty themes and seven
+  accents, light and high contrast included.
 
 It plays FLAC, ALAC, WAV, AIFF, WavPack, Monkey's Audio, DSD, MP3, AAC, Vorbis and Opus, and reads
 cue sheets. It speaks English, French and Hebrew.

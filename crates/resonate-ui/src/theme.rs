@@ -113,10 +113,6 @@ const LIT_ON_NAVY: LitAt = LitAt {
     saturation: 0.60,
     lightness: 0.68,
 };
-const LIT_ON_GREY: LitAt = LitAt {
-    saturation: 0.38,
-    lightness: 0.64,
-};
 const LIT_ON_PLUM: LitAt = LitAt {
     saturation: 0.78,
     lightness: 0.68,
@@ -221,18 +217,18 @@ fn ramp(recipe: &Recipe) -> Flavour {
 
 static RESONATE: LazyLock<Flavour> = LazyLock::new(|| Flavour {
     native: Accent::Mauve,
-    background: 0x08090b,
-    surface: 0x0f1013,
-    raised: 0x1a1b20,
-    hover: 0x25272d,
-    border: 0x1e2025,
-    outline: 0x70747f,
-    text: 0xf4f5f8,
-    muted: 0xb1b5be,
-    faint: 0x8f939e,
-    pitch: 0x08090c,
-    paper: 0xf6f7fa,
-    scrim: 0x050608ea,
+    background: 0x0e0e0e,
+    surface: 0x0e0e0e,
+    raised: 0x1b1b1b,
+    hover: 0x272727,
+    border: 0x232323,
+    outline: 0x787878,
+    text: 0xf3f3f3,
+    muted: 0xb0b0b0,
+    faint: 0x909090,
+    pitch: 0x090909,
+    paper: 0xf7f7f7,
+    scrim: 0x060606ea,
     alarm: 0xb4373a,
     accents: Accents {
         mauve: 0xc09af7,
@@ -256,15 +252,56 @@ static MIDNIGHT: LazyLock<Flavour> = LazyLock::new(|| {
     })
 });
 
-static GRAPHITE: LazyLock<Flavour> = LazyLock::new(|| {
-    ramp(&Recipe {
-        native: Accent::Blue,
-        hue: 0.0,
-        chroma: 0.0,
-        alarm: RED_HUE,
-        accents: LIT_ON_GREY,
-        ladder: &AFTER_DARK,
-    })
+static GRAPHITE: LazyLock<Flavour> = LazyLock::new(|| Flavour {
+    native: Accent::Mauve,
+    background: 0x181818,
+    surface: 0x181818,
+    raised: 0x242424,
+    hover: 0x303030,
+    border: 0x2d2d2d,
+    outline: 0x848484,
+    text: 0xf1f1f1,
+    muted: 0xb6b6b6,
+    faint: 0x9a9a9a,
+    pitch: 0x0c0c0c,
+    paper: 0xf7f7f7,
+    scrim: 0x0c0c0cea,
+    alarm: 0xb4373a,
+    accents: Accents {
+        mauve: 0xc9a8f9,
+        blue: 0x8cc0ee,
+        teal: 0x6cd5c7,
+        green: 0x6cd29e,
+        amber: 0xe8b270,
+        peach: 0xee9b78,
+        red: 0xf08e8e,
+    },
+});
+
+static CHARCOAL: LazyLock<Flavour> = LazyLock::new(|| Flavour {
+    native: Accent::Mauve,
+    background: 0x222222,
+    surface: 0x222222,
+    raised: 0x2e2e2e,
+    hover: 0x3a3a3a,
+    border: 0x383838,
+    outline: 0x929292,
+    text: 0xf1f1f1,
+    muted: 0xbfbfbf,
+    faint: 0xa8a8a8,
+    pitch: 0x101010,
+    paper: 0xf7f7f7,
+    scrim: 0x101010ea,
+    alarm: 0xb4373a,
+    accents: Accents {
+        mauve: 0xd2b6fa,
+        blue: 0x9ccaf1,
+        teal: 0x7cdbce,
+        green: 0x7dd9aa,
+        amber: 0xecbc82,
+        peach: 0xf2ad90,
+        red: 0xf4a3a3,
+    },
 });
 
 static AMOLED: LazyLock<Flavour> = LazyLock::new(|| Flavour {
@@ -643,6 +680,7 @@ fn flavour(theme: Theme) -> &'static Flavour {
         Theme::Resonate => &RESONATE,
         Theme::Midnight => &MIDNIGHT,
         Theme::Graphite => &GRAPHITE,
+        Theme::Charcoal => &CHARCOAL,
         Theme::Amoled => &AMOLED,
         Theme::Plum => &PLUM,
         Theme::RosePine => &ROSE_PINE,
@@ -815,6 +853,12 @@ pub(crate) fn sample(appearance: Appearance) -> Sample {
         raised: flavour.raised,
         accent: flavour.accent(appearance.accent),
     }
+}
+
+pub(crate) const fn is_grey(colour: u32) -> bool {
+    let [_, red, green, blue] = colour.to_be_bytes();
+
+    red == green && green == blue
 }
 
 pub(crate) fn background() -> u32 {
@@ -1787,12 +1831,42 @@ mod tests {
 
     #[test]
     fn each_ramped_palette_lights_the_accents_its_own_way() {
-        let rows = [&*MIDNIGHT, &*GRAPHITE, &*PLUM]
+        let [navy, plum] = [&*MIDNIGHT, &*PLUM]
             .map(|flavour| Accent::ALL.map(|accent| flavour.accent(Some(accent))));
 
-        assert_ne!(rows[0], rows[1]);
-        assert_ne!(rows[1], rows[2]);
-        assert_ne!(rows[0], rows[2]);
+        assert_ne!(navy, plum);
+    }
+
+    #[test]
+    fn a_neutral_theme_is_grey_all_through_lit_by_mauve_and_drawn_on_one_ground() {
+        for theme in [
+            Theme::Resonate,
+            Theme::Graphite,
+            Theme::Charcoal,
+            Theme::Amoled,
+        ] {
+            let flavour = flavour(theme);
+
+            for grey in [
+                flavour.background,
+                flavour.surface,
+                flavour.raised,
+                flavour.hover,
+                flavour.border,
+                flavour.outline,
+                flavour.text,
+                flavour.muted,
+                flavour.faint,
+                flavour.pitch,
+                flavour.paper,
+                flavour.scrim >> 8,
+            ] {
+                assert!(is_grey(grey), "{theme} draws {grey:06x}");
+            }
+
+            assert_eq!(flavour.native, Accent::Mauve, "{theme}");
+            assert_eq!(flavour.background, flavour.surface, "{theme}");
+        }
     }
 
     #[test]

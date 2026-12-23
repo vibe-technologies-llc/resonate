@@ -4,7 +4,7 @@ import zipfile
 
 SOURCE_ASSET = "resonate-altstore.json"
 SOURCE_IDENTIFIER = "org.resonate.ios.source"
-TINT = "6ea8fe"
+TINT = "c09af7"
 CATEGORY = "entertainment"
 NAME = "Resonate"
 SUBTITLE = "A music player for audio enthusiasts"

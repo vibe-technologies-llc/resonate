@@ -164,7 +164,7 @@ Handwritten Kotlin, Android tests and Gradle Kotlin scripts use ktfmt's Kotlin l
 four-space indentation, wrapped calls, trailing commas and one statement per line. Generated
 UniFFI code stays outside formatting passes.
 
-The launcher uses the same five-bar blue-to-mint mark as iOS and `packaging/resonate.svg`.
+The launcher uses the same five-bar mauve mark as iOS and `packaging/resonate.svg`.
 Android vector foreground and monochrome layers share its paths and use adaptive-icon safe
 padding over the same dark background. The launcher supplies its own mask, including Samsung's
 shape; themed icons use the monochrome layer rather than a tinted full-color tile.
