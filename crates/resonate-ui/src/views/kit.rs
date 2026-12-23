@@ -1292,6 +1292,8 @@ pub(crate) fn switch_row(
         .child(switch(SharedString::from(format!("{id}-track")), on))
 }
 
+const CAPITALS_SIT_LOW_BY: f32 = 0.04;
+
 pub(crate) fn navigation_row(
     label: &'static str,
     about: &'static str,
@@ -1303,6 +1305,8 @@ pub(crate) fn navigation_row(
         .px_3()
         .child(
             div()
+                .relative()
+                .top(px(theme::text_base() * CAPITALS_SIT_LOW_BY))
                 .flex_1()
                 .min_w_0()
                 .truncate()
