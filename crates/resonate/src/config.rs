@@ -8,12 +8,12 @@ use std::{
 use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
-    ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls,
-    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, Switches, SyncedSongs, TextSize, Theme,
-    Trim, Volume,
+    ScrollbarMode, Shown, SidebarWidth, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands,
+    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, Switches, SyncedSongs,
+    TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
-use resonate_core::{Appearance, Following};
+use resonate_core::{Appearance, Following, Sidebar};
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, PreviousRestarts, Quality,
     ReplayGainMode, Restoration, ShuffleStyle, SkipUnderRepeat, SmartShuffle,
@@ -137,6 +137,8 @@ pub struct Config {
     pub last_tab: Option<String>,
     pub artists_drawn: Option<ArtistsDrawn>,
     pub other_devices_folded: Option<bool>,
+    pub sidebar_width: Option<SidebarWidth>,
+    pub compact_sidebar: Option<bool>,
     pub window_size: Option<(u32, u32)>,
     pub last_settings_category: Option<String>,
     pub inbox: Option<PathBuf>,
@@ -287,6 +289,8 @@ impl fmt::Debug for Config {
             last_tab,
             artists_drawn,
             other_devices_folded,
+            sidebar_width,
+            compact_sidebar,
             window_size,
             last_settings_category,
             inbox,
@@ -419,6 +423,8 @@ impl fmt::Debug for Config {
             .field("last_tab", last_tab)
             .field("artists_drawn", artists_drawn)
             .field("other_devices_folded", other_devices_folded)
+            .field("sidebar_width", sidebar_width)
+            .field("compact_sidebar", compact_sidebar)
             .field("window_size", window_size)
             .field("last_settings_category", last_settings_category)
             .field("inbox", inbox)
@@ -724,6 +730,14 @@ impl Config {
     #[cfg(feature = "ui")]
     pub fn other_devices_folded(&self) -> bool {
         self.other_devices_folded.unwrap_or(false)
+    }
+
+    #[cfg(feature = "ui")]
+    pub fn sidebar(&self) -> Sidebar {
+        Sidebar {
+            width: self.sidebar_width.unwrap_or_default(),
+            compact: self.compact_sidebar.unwrap_or(false),
+        }
     }
 
     #[cfg(feature = "ui")]

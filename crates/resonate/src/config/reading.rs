@@ -11,9 +11,9 @@ use clap::ValueEnum as _;
 use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode,
-    SetupName, Setups, Shown, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls,
-    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim,
-    Valued, Volume,
+    SetupName, Setups, Shown, SidebarWidth, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands,
+    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize,
+    Theme, Trim, Valued, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, Plays, Quality,
@@ -538,6 +538,12 @@ impl Config {
             }
 
             Valued::OtherDevicesFolded => config.other_devices_folded = Some(at.boolean(value)?),
+
+            Valued::SidebarWidth => {
+                config.sidebar_width = Some(SidebarWidth::clamped(at.integer(value)? as f32));
+            }
+
+            Valued::CompactSidebar => config.compact_sidebar = Some(at.boolean(value)?),
             Valued::WindowSize => config.window_size = Some(at.one_of(value, window_size)?),
 
             Valued::LastSettingsCategory => {

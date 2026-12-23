@@ -30,6 +30,8 @@ const RESTING_SEARCH_FILL: u8 = 0x99;
 
 const RESTING_SEARCH_EDGE: u8 = 0x66;
 
+const SIDEBAR_BUTTON_INTO_THE_PADDING: f32 = 7.0;
+
 const CRAMPED_PADDING: f32 = 12.0;
 
 const HEADING_NAMES_BESIDE_THE_SIDEBAR: f32 = 2.0;
@@ -55,7 +57,15 @@ impl RootView {
                 HEADER_PADDING
             }))
             .when(moves_the_window, chrome::titlebar)
-            .when(!cramped, |bar| bar.child(div().flex_1().min_w(px(0.0))))
+            .when(!cramped, |bar| {
+                bar.child(
+                    div()
+                        .flex_in_reading_order()
+                        .flex_1()
+                        .start_margin(px(-SIDEBAR_BUTTON_INTO_THE_PADDING))
+                        .child(self.sidebar_button(cx)),
+                )
+            })
             .child(
                 div()
                     .flex_in_reading_order()
@@ -270,12 +280,14 @@ impl RootView {
         let tabs = cx.global::<ResonateApp>().tabs;
         let enriching = library.shows_the_lookup();
         let downloads = !library.downloads().is_empty() || library.keeps_left().is_some();
+        let compact = theme::sidebar().compact;
         let mut browse = div().flex().flex_col().gap_4();
 
         for section in Section::ALL {
             let mut listed = div().flex().flex_col().gap_0p5().children(
                 section
                     .label()
+                    .filter(|_| !compact)
                     .map(|label| kit::eyebrow(label).px_3().pb_1p5()),
             );
 
@@ -304,7 +316,7 @@ impl RootView {
 
                 listed = listed.child(self.pane_row(pane, count.filter(|_| tabs.counts), cx));
 
-                if pane == Pane::Playlists {
+                if pane == Pane::Playlists && !compact {
                     listed = listed.children(self.pinned_rows(cx));
                 }
             }
@@ -341,17 +353,20 @@ impl RootView {
             .w(px(theme::sidebar_width() - 1.0))
             .when(downloads, |column| column.child(self.download_status(cx)))
             .when(enriching, |column| column.child(self.enrichment_status(cx)))
-            .when_some(self.remote_playback(window, cx), |column, panel| {
-                column.child(panel)
-            })
+            .when_some(
+                self.remote_playback(window, cx).filter(|_| !compact),
+                |column, panel| column.child(panel),
+            )
             .child(
                 div()
                     .flex_in_reading_order()
                     .items_center()
                     .gap_1()
                     .child(self.pane_row(Pane::Settings, None, cx).flex_1())
-                    .child(self.command_palette_button(cx))
-                    .child(self.keyboard_shortcuts_button(cx)),
+                    .when(!compact, |foot| {
+                        foot.child(self.command_palette_button(cx))
+                            .child(self.keyboard_shortcuts_button(cx))
+                    }),
             );
 
         div()

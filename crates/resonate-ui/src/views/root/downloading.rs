@@ -103,6 +103,7 @@ impl RootView {
             theme::faint()
         };
 
+        let compact = theme::sidebar().compact;
         let row = div()
             .id("downloads")
             .debug_selector(|| "downloads".to_owned())
@@ -112,31 +113,33 @@ impl RootView {
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))
-            .px_3()
+            .when_else(compact, |row| row.justify_center(), |row| row.px_3())
             .rounded_md()
             .cursor_pointer()
             .hover(|row| row.bg(rgb(theme::hover())))
             .names(hint)
             .child(icons::icon(Icon::Download, theme::pane_icon(), mark))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(theme::text_sm()))
-                    .text_color(rgb(theme::muted()))
-                    .truncate()
-                    .ends_in_an_ellipsis()
-                    .child(said),
-            )
-            .child(icons::icon(
-                if open {
-                    Icon::ChevronDown
-                } else {
-                    Icon::ChevronUp
-                },
-                theme::row_marker_icon(),
-                theme::faint(),
-            ));
+            .when(!compact, |row| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(theme::text_sm()))
+                        .text_color(rgb(theme::muted()))
+                        .truncate()
+                        .ends_in_an_ellipsis()
+                        .child(said),
+                )
+                .child(icons::icon(
+                    if open {
+                        Icon::ChevronDown
+                    } else {
+                        Icon::ChevronUp
+                    },
+                    theme::row_marker_icon(),
+                    theme::faint(),
+                ))
+            });
 
         self.in_the_standing_ring(
             "downloads",

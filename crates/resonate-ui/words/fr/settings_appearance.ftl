@@ -78,3 +78,5 @@ text-size-meaning = Tout ce qui contient du texte — les caractères, les ligne
 floor-meaning = Une bande plus faible que { $floor } dB reste au plancher ; le graphe va de là jusqu’à la pleine échelle.
 bands-meaning = Chaque octave est découpée en { $bands } bandes, chacune prenant sa case la plus forte.
 falls-meaning = Une barre retombe de { $falls } dB par seconde dès que sa bande faiblit ; sa crête maintenue redescend à la moitié de cette vitesse.
+compact-sidebar = Barre latérale compacte
+the-tabs-as-icons-alone = Les onglets réduits à leurs icônes, chacun nommé sous le pointeur

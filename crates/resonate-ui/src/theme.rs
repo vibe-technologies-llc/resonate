@@ -5,7 +5,7 @@ use gpui::{
     px, rgba,
 };
 use parking_lot::RwLock;
-use resonate_core::{Accent, Appearance, DesktopLook, Ground, Theme};
+use resonate_core::{Accent, Appearance, DesktopLook, Ground, Sidebar, SidebarWidth, Theme};
 
 use crate::motion;
 
@@ -1066,6 +1066,13 @@ pub(crate) fn selection() -> u32 {
     (accent() << 8) | u32::from(SELECTION_ALPHA)
 }
 
+pub(crate) fn chosen_ground() -> Rgba {
+    match worn().theme {
+        Theme::HighContrast | Theme::HighContrastLight => rgba(selection()),
+        _ => tinted(text(), CHOSEN_ALPHA),
+    }
+}
+
 pub(crate) fn scrim() -> u32 {
     worn_read().flavour.scrim
 }
@@ -1172,7 +1179,8 @@ pub const WINDOW_MIN_WIDTH: f32 = 720.0;
 pub const WINDOW_MIN_HEIGHT: f32 = 520.0;
 
 pub(crate) const SIDEBAR_INSET: f32 = 12.0;
-const SIDEBAR_WIDTH: f32 = 216.0;
+const SIDEBAR_RULE: f32 = 1.0;
+const CHOSEN_ALPHA: u8 = 0x1a;
 const PANE_MIN_WIDTH: f32 = 400.0;
 const PANE_MIN_HEIGHT: f32 = 250.0;
 const SEARCH_WIDTH: f32 = 460.0;
@@ -1358,6 +1366,74 @@ pub fn header_height() -> f32 {
     2.0f32.mul_add(SIDEBAR_INSET, sidebar_row())
 }
 
+struct SidebarLaid {
+    chosen: Sidebar,
+    room: f32,
+}
+
+static SIDEBAR: RwLock<SidebarLaid> = RwLock::new(SidebarLaid {
+    chosen: Sidebar {
+        width: SidebarWidth::AS_BUILT,
+        compact: false,
+    },
+    room: f32::INFINITY,
+});
+
+impl SidebarLaid {
+    fn widest(&self) -> f32 {
+        self.room.max(f32::from(SidebarWidth::AS_BUILT.get()))
+    }
+
+    fn shown(&self) -> f32 {
+        f32::from(self.chosen.width.get()).min(self.widest())
+    }
+}
+
+pub fn lay_the_sidebar(chosen: Sidebar) {
+    SIDEBAR.write().chosen = chosen;
+}
+
+pub(crate) fn sidebar() -> Sidebar {
+    SIDEBAR.read().chosen
+}
+
+pub(crate) fn fit_the_sidebar_beside_the_pane(window: f32) {
+    let room = window / worn_read().scale - PANE_MIN_WIDTH;
+
+    SIDEBAR.write().room = room;
+}
+
+fn sidebar_of_marks() -> f32 {
+    2.0f32.mul_add(SIDEBAR_INSET, sidebar_row()) + SIDEBAR_RULE
+}
+
+pub fn sidebar_width() -> f32 {
+    let laid = SIDEBAR.read();
+
+    if laid.chosen.compact {
+        return sidebar_of_marks();
+    }
+    scaled(laid.shown())
+}
+
+pub(crate) fn sidebar_reaching(across: f32, was: Sidebar) -> Sidebar {
+    let narrowest = scaled(f32::from(SidebarWidth::NARROWEST.get()));
+
+    if across < f32::midpoint(sidebar_of_marks(), narrowest) {
+        return Sidebar {
+            compact: true,
+            ..was
+        };
+    }
+
+    let widest = SIDEBAR.read().widest();
+
+    Sidebar {
+        width: SidebarWidth::clamped((across / worn_read().scale).min(widest)),
+        compact: false,
+    }
+}
+
 macro_rules! measures {
     ($($measure:ident => $base:expr),+ $(,)?) => {
         $(
@@ -1381,7 +1457,6 @@ measures! {
     text_xl => TEXT_XL,
     text_title => TEXT_TITLE,
     text_lyric => TEXT_LYRIC,
-    sidebar_width => SIDEBAR_WIDTH,
     pane_min_width => PANE_MIN_WIDTH,
     pane_min_height => PANE_MIN_HEIGHT,
     search_width => SEARCH_WIDTH,

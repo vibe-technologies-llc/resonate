@@ -38,6 +38,7 @@ mod resume;
 mod rt;
 mod setups;
 mod share_hosts;
+mod sidebar;
 mod span;
 mod speed;
 mod stamp;
@@ -101,6 +102,7 @@ pub use crate::{
     rt::{RtFault, Silence},
     setups::{LONGEST_SETUP_NAME, SETUPS_AT_MOST, SetupName, Setups},
     share_hosts::ShareHosts,
+    sidebar::{Sidebar, SidebarWidth},
     span::Span,
     speed::{PlaybackSpeed, Speed, SpeedPitch},
     stamp::{QueueStamp, RowStamp},

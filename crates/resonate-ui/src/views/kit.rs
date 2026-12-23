@@ -1298,43 +1298,9 @@ pub(crate) fn navigation_row(
     icon: Icon,
     chosen: bool,
 ) -> Stateful<Div> {
-    let ink = if chosen {
-        theme::text()
-    } else {
-        theme::muted()
-    };
-    let mark = if chosen {
-        theme::accent()
-    } else {
-        theme::muted()
-    };
-
-    div()
-        .id(SharedString::new_static(label))
-        .named_as(Role::Tab, label, about)
-        .chosen(chosen)
+    navigation_tab(label, about, icon, chosen)
         .names(about)
-        .group(NAV_ROW_GROUP)
-        .relative()
-        .flex_in_reading_order()
-        .items_center()
-        .gap_2p5()
-        .h(px(theme::sidebar_row()))
         .px_3()
-        .rounded_lg()
-        .cursor_pointer()
-        .text_size(px(theme::text_base()))
-        .text_color(rgb(ink))
-        .when_else(
-            chosen,
-            |row| row.font_weight(FontWeight::SEMIBOLD),
-            |row| row.hover(|row| row.bg(rgb(theme::hover()))),
-        )
-        .child(chosen_ground(chosen))
-        .child(icons::lit_on_hover(
-            icons::icon(icon, theme::pane_icon(), mark),
-            NAV_ROW_GROUP,
-        ))
         .child(
             div()
                 .flex_1()
@@ -1345,27 +1311,69 @@ pub(crate) fn navigation_row(
         )
 }
 
+pub(crate) fn navigation_mark(
+    label: &'static str,
+    about: &'static str,
+    icon: Icon,
+    chosen: bool,
+) -> Stateful<Div> {
+    navigation_tab(label, about, icon, chosen)
+        .names(label)
+        .justify_center()
+}
+
+fn navigation_tab(
+    label: &'static str,
+    about: &'static str,
+    icon: Icon,
+    chosen: bool,
+) -> Stateful<Div> {
+    let (ink, mark) = if chosen {
+        (theme::text(), theme::accent())
+    } else {
+        (theme::muted(), theme::muted())
+    };
+
+    div()
+        .id(SharedString::new_static(label))
+        .named_as(Role::Tab, label, about)
+        .chosen(chosen)
+        .group(NAV_ROW_GROUP)
+        .relative()
+        .flex_in_reading_order()
+        .items_center()
+        .gap_2p5()
+        .h(px(theme::sidebar_row()))
+        .rounded_lg()
+        .cursor_pointer()
+        .text_size(px(theme::text_base()))
+        .text_color(rgb(ink))
+        .when_else(
+            chosen,
+            |row| row.font_weight(FontWeight::SEMIBOLD),
+            |row| {
+                row.child(
+                    focus::beneath_the_ring(div())
+                        .rounded_lg()
+                        .group_hover(NAV_ROW_GROUP, |ground| ground.bg(rgb(theme::hover()))),
+                )
+            },
+        )
+        .child(chosen_ground(chosen))
+        .child(icons::lit_on_hover(
+            icons::icon(icon, theme::pane_icon(), mark),
+            NAV_ROW_GROUP,
+        ))
+}
+
 fn chosen_ground(chosen: bool) -> impl IntoElement {
     motion::flips(
         focus::beneath_the_ring(div())
-            .flex_in_reading_order()
-            .items_center()
-            .rounded_md()
-            .bg(rgba(theme::selection())),
+            .rounded_lg()
+            .bg(theme::chosen_ground()),
         "chosen",
         chosen,
-        move |ground, from, to, share| {
-            let at = motion::turned(from, to, share);
-            let grown = theme::chosen_mark() * at;
-
-            ground.opacity(at).child(
-                div()
-                    .w(px(3.0))
-                    .h(px(grown))
-                    .rounded_full()
-                    .bg(rgb(theme::accent())),
-            )
-        },
+        move |ground, from, to, share| ground.opacity(motion::turned(from, to, share)),
     )
 }
 

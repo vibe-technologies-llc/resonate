@@ -436,6 +436,8 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::LastTab(tab) => Some(tab.as_str().into()),
         Setting::ArtistsDrawn(drawn) => Some(drawn.as_str().into()),
         Setting::OtherDevicesFolded(folded) => Some((*folded).into()),
+        Setting::SidebarWidth(width) => Some(i64::from(width.get()).into()),
+        Setting::CompactSidebar(compact) => Some((*compact).into()),
         Setting::WindowSize(size) => Some(format!("{}x{}", size.width(), size.height()).into()),
         Setting::LastSettingsCategory(category) => Some(category.as_str().into()),
         Setting::OrganiseAs(template) => Some(template.as_str().into()),

@@ -179,6 +179,8 @@ keys! {
     LastTab = "last-tab";
     ArtistsDrawn = "artists-drawn";
     OtherDevicesFolded = "other-devices-folded";
+    SidebarWidth = "sidebar-width";
+    CompactSidebar = "compact-sidebar";
     RememberWindowSize = "remember-window-size", on;
     WindowSize = "window-size";
     RememberSettingsCategory = "remember-settings-category", on;

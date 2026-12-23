@@ -76,3 +76,5 @@ text-size-meaning = Everything that holds text — the type, the rows, the sideb
 floor-meaning = A band quieter than { $floor } dB rests on the floor; the plot runs from there to full scale.
 bands-meaning = Each octave is cut into { $bands } bands, every band its loudest bin.
 falls-meaning = A bar falls { $falls } dB a second once its band quietens; its held peak lets go at half that.
+compact-sidebar = Compact sidebar
+the-tabs-as-icons-alone = The tabs as icons alone, each naming itself under the pointer

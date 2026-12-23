@@ -15,9 +15,9 @@ use futures_channel::oneshot;
 use gpui::{Pixels, Size, px, size};
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, ConfigKey, Frames, HeadYaw, Icon, Pictured,
-    PlaylistId, Presence, RemoteTrust, ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation,
-    Spectral, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch,
-    SyncedSongs, TextSize, Theme, Trim, Volume,
+    PlaylistId, Presence, RemoteTrust, ScrollbarMode, Shown, Sidebar, SidebarWidth, SpeakerAngle,
+    SpeakerElevation, Spectral, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed,
+    SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learning, Learnt, NodeName, NoiseShaping, Plays,
@@ -260,6 +260,8 @@ pub enum Setting {
     LastTab(crate::Pane),
     ArtistsDrawn(ArtistsDrawn),
     OtherDevicesFolded(bool),
+    SidebarWidth(SidebarWidth),
+    CompactSidebar(bool),
     WindowSize(WindowSize),
     LastSettingsCategory(SettingsCategory),
     Inbox(PathBuf),
@@ -402,6 +404,8 @@ impl Setting {
             Self::LastTab(_) => ConfigKey::LastTab,
             Self::ArtistsDrawn(_) => ConfigKey::ArtistsDrawn,
             Self::OtherDevicesFolded(_) => ConfigKey::OtherDevicesFolded,
+            Self::SidebarWidth(_) => ConfigKey::SidebarWidth,
+            Self::CompactSidebar(_) => ConfigKey::CompactSidebar,
             Self::WindowSize(_) => ConfigKey::WindowSize,
             Self::LastSettingsCategory(_) => ConfigKey::LastSettingsCategory,
             Self::Inbox(_) => ConfigKey::Inbox,
@@ -966,6 +970,7 @@ pub struct Stored {
     pub last_tab: Option<crate::Pane>,
     pub artists_drawn: ArtistsDrawn,
     pub other_devices_folded: bool,
+    pub sidebar: Sidebar,
     pub remember_window_size: bool,
     pub window_size: Option<WindowSize>,
     pub remember_settings_category: bool,

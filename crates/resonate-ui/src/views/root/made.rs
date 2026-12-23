@@ -385,6 +385,7 @@ impl RootView {
                 heading: Rc::new(Cell::new(px(0.0))),
                 columns_fit: listing::Fitting::default(),
                 reached_unseen: Rc::default(),
+                sidebar_grip: Cell::default(),
             },
             rails: cx.new(|_| Rails::default()),
             curve_grip: cx.new(|_| CurveGrip::default()),

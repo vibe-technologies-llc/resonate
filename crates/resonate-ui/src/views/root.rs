@@ -21,6 +21,7 @@ mod remembered;
 mod searched;
 mod searching;
 mod singing;
+mod spine;
 mod started;
 mod streamed;
 #[cfg(test)]
@@ -51,7 +52,7 @@ use resonate_library::{Cut, Library, PlaylistEntry, SortOrder, TokenHeld, Track,
 pub(crate) use self::pacing::{Pace, share_of, speed_along, speed_stepped};
 use self::{
     downloading::DownloadsPanel, footsteps::Footsteps, gathering::Gathering, magnifying::Magnifier,
-    remembered::Remembered, searched::Searched, typed_ahead::TypedAhead,
+    remembered::Remembered, searched::Searched, spine::SidebarGrip, typed_ahead::TypedAhead,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
@@ -521,6 +522,7 @@ pub(crate) struct Rooms {
     pub(crate) heading: Rc<Cell<Pixels>>,
     pub(crate) columns_fit: listing::Fitting,
     pub(crate) reached_unseen: Rc<Cell<bool>>,
+    pub(crate) sidebar_grip: Cell<Option<SidebarGrip>>,
 }
 
 pub(crate) struct Typed {
@@ -718,6 +720,7 @@ impl Render for RootView {
 
         self.drawn_at = SystemTime::now();
         self.follow_the_scale(window, cx);
+        theme::fit_the_sidebar_beside_the_pane(f32::from(window.viewport_size().width));
 
         let mouse_navigation = cx.global::<ResonateApp>().mouse_navigation;
         let grain = self.grain(window, cx);
@@ -947,6 +950,7 @@ impl Render for RootView {
             .when(!listening && welcoming.is_none(), |app| {
                 app.child(
                     div()
+                        .relative()
                         .flex_in_reading_order()
                         .flex_1()
                         .min_h(px(0.0))
@@ -959,7 +963,8 @@ impl Render for RootView {
                                 .h_full()
                                 .child(self.parts.pane())
                                 .child(self.parts.header()),
-                        ),
+                        )
+                        .child(self.sidebar_edge(cx)),
                 )
                 .child(self.parts.transport())
             })

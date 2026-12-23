@@ -2,8 +2,8 @@ use std::{num::NonZeroUsize, time::Instant};
 
 use ahash::AHashSet;
 use gpui::{
-    AnyElement, Context, Corners, Div, ImageId, Img, ObjectFit, Pixels as Across, SharedString,
-    div, img, linear_color_stop, linear_gradient, prelude::*, px, relative,
+    AnyElement, Context, Corners, Div, ImageId, Img, ObjectFit, Pixels as Across, div, img,
+    linear_color_stop, linear_gradient, prelude::*, px, relative,
 };
 use resonate_core::Theme;
 use resonate_library::Raster;
@@ -110,8 +110,15 @@ struct Worn {
     led: Led,
 }
 
+#[derive(Clone)]
+struct Laid {
+    sleeve: Sleeve,
+    led: Led,
+}
+
 pub(crate) struct Sleeves {
     worn: Option<Worn>,
+    laid: Handover<Option<Wanted>, Option<Laid>>,
     kept: Recent<Wanted, Option<Sleeve>>,
     drawing: AHashSet<Wanted>,
 }
@@ -120,6 +127,7 @@ impl Default for Sleeves {
     fn default() -> Self {
         Self {
             worn: None,
+            laid: Handover::default(),
             kept: Recent::new(SLEEVES_KEPT),
             drawing: AHashSet::new(),
         }
@@ -217,16 +225,55 @@ impl RootView {
             .update(cx, |panes, _| panes.sleeves.worn = None);
     }
 
-    pub(crate) fn sleeve_under(
+    pub(crate) fn sleeves_beneath(
         &self,
-        page: &SharedString,
         corners: Corners<Across>,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let Worn { art, led } = self
+    ) -> SmallVec<[AnyElement; 2]> {
+        let worn = self
             .browsing
-            .update(cx, |panes, _| panes.sleeves.worn.take())?;
+            .update(cx, |panes, _| panes.sleeves.worn.take());
 
+        match worn {
+            None => self.lay_the_sleeve(None, None, cx),
+            Some(worn) => self.lay_what_is_worn(worn, cx),
+        }
+
+        let laid = &self.browsing.read(cx).sleeves.laid;
+        let serial = laid.serial();
+        let handing = laid.leaving().is_some();
+        let left = laid.leaving().and_then(|leaving| leaving.what.clone());
+        let shown = laid.shown().cloned().flatten();
+
+        let leaving = left.map(|laid| {
+            handed_over(
+                sleeve_drawn(laid, corners),
+                ("sleeve-leaving", serial),
+                true,
+                motion::leaving_opacity,
+            )
+            .into_any_element()
+        });
+        let arriving = shown.map(|laid| {
+            handed_over(
+                sleeve_drawn(laid, corners),
+                ("sleeve", serial),
+                handing,
+                motion::arriving_opacity,
+            )
+            .into_any_element()
+        });
+
+        leaving.into_iter().chain(arriving).collect()
+    }
+
+    fn lay_the_sleeve(&self, wanted: Option<Wanted>, laid: Option<Laid>, cx: &mut Context<Self>) {
+        self.browsing.update(cx, |panes, _| {
+            panes.sleeves.laid.show(wanted, laid, Instant::now());
+        });
+    }
+
+    fn lay_what_is_worn(&self, Worn { art, led }: Worn, cx: &mut Context<Self>) {
         let wanted = Wanted {
             art: art.iter().map(|picture| picture.id).collect(),
             led,
@@ -238,17 +285,15 @@ impl RootView {
 
         let Some(kept) = kept else {
             self.draw_the_sleeve(art, wanted, cx);
-            return None;
+
+            if self.browsing.read(cx).sleeves.laid.shown().is_none() {
+                self.lay_the_sleeve(None, None, cx);
+            }
+
+            return;
         };
 
-        kept.map(|sleeve| {
-            motion::faded_in(
-                sleeve_drawn(sleeve, led, corners),
-                SharedString::from(format!("sleeve-{page}")),
-                motion::HANDS_OVER,
-            )
-            .into_any_element()
-        })
+        self.lay_the_sleeve(Some(wanted), kept.map(|sleeve| Laid { sleeve, led }), cx);
     }
 
     fn draw_the_sleeve(&self, art: Art, wanted: Wanted, cx: &mut Context<Self>) {
@@ -371,7 +416,11 @@ impl RootView {
     }
 }
 
-fn sleeve_drawn(Sleeve { ground, picture }: Sleeve, led: Led, corners: Corners<Across>) -> Div {
+fn sleeve_drawn(laid: Laid, corners: Corners<Across>) -> Div {
+    let Laid {
+        sleeve: Sleeve { ground, picture },
+        led,
+    } = laid;
     let height = px(sleeve_height());
     let rounded = |drawn: Img| match right_to_left() {
         true => drawn.rounded_tl(corners.top_left),

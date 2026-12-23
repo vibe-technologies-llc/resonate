@@ -25,6 +25,7 @@ use crate::{
 
 impl RootView {
     pub(super) fn enrichment_status(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let compact = theme::sidebar().compact;
         let row = div()
             .id("enriching")
             .named_as(
@@ -36,22 +37,24 @@ impl RootView {
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))
-            .px_3()
+            .when_else(compact, |row| row.justify_center(), |row| row.px_3())
             .rounded_md()
             .cursor_pointer()
             .hover(|row| row.bg(rgb(theme::hover())))
             .names(words::root::enriching_hint())
             .child(icons::icon(Icon::Globe, theme::pane_icon(), theme::faint()))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(theme::text_sm()))
-                    .text_color(rgb(theme::muted()))
-                    .truncate()
-                    .ends_in_an_ellipsis()
-                    .child(words::root::enriching_label()),
-            );
+            .when(!compact, |row| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(theme::text_sm()))
+                        .text_color(rgb(theme::muted()))
+                        .truncate()
+                        .ends_in_an_ellipsis()
+                        .child(words::root::enriching_label()),
+                )
+            });
 
         self.in_the_standing_ring(
             "enriching",
@@ -86,9 +89,16 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let chosen = pane == self.in_front(cx);
-        let row = kit::navigation_row(pane.label(), pane.about(), pane.icon(), chosen)
+        let compact = theme::sidebar().compact;
+
+        let drawn = if compact {
+            kit::navigation_mark(pane.label(), pane.about(), pane.icon(), chosen)
+        } else {
+            kit::navigation_row(pane.label(), pane.about(), pane.icon(), chosen)
+        };
+        let row = drawn
             .debug_selector(|| format!("tab-{}", pane.as_str()))
-            .when_some(count, |row, count| {
+            .when_some(count.filter(|_| !compact), |row, count| {
                 row.child(kit::figure(format::count(count)).text_color(rgb(theme::faint())))
             });
         self.in_the_standing_ring(
@@ -250,27 +260,30 @@ impl RootView {
                 self.sleeve_taken_off(cx);
 
                 let content = self.pane_within(window, cx);
-                let sleeve =
-                    self.sleeve_under(&shown, chrome::rounded_within_the_frame(window), cx);
+                let sleeves = self.sleeves_beneath(chrome::rounded_within_the_frame(window), cx);
                 let named = match self.search_in_front(cx) {
                     Some(_) => words::root::search_region(),
                     None => self.pane.label(),
                 };
-                motion::faded_in(
-                    div()
-                        .id(PANE_REGION)
-                        .regioned(named)
-                        .relative()
-                        .size_full()
-                        .flex()
-                        .flex_col()
-                        .pt(px(theme::header_height()))
-                        .children(sleeve)
-                        .child(content),
-                    shown,
-                    motion::ARRIVES_OVER,
-                )
-                .into_any_element()
+
+                div()
+                    .relative()
+                    .size_full()
+                    .children(sleeves)
+                    .child(motion::faded_in(
+                        div()
+                            .id(PANE_REGION)
+                            .regioned(named)
+                            .relative()
+                            .size_full()
+                            .flex()
+                            .flex_col()
+                            .pt(px(theme::header_height()))
+                            .child(content),
+                        shown,
+                        motion::ARRIVES_OVER,
+                    ))
+                    .into_any_element()
             }
 
             Region::Transport => self.transport(chrome::rounded_within_the_frame(window), cx),

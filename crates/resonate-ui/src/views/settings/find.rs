@@ -1218,6 +1218,7 @@ impl Group {
                     ConfigKey::SuggestionsTab,
                     ConfigKey::MissingTab,
                     ConfigKey::TabCounts,
+                    ConfigKey::CompactSidebar,
                 ],
             },
             Self::WindowState => Described {

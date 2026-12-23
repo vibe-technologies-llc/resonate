@@ -1449,6 +1449,7 @@ pub fn run(
     let copying_when_closed = copying.clone();
 
     theme::wear(appearance);
+    theme::lay_the_sidebar(stored.sidebar);
     theme::hear_the_desktop(bus.look);
     stored.launcher.show(AppIcon::of(theme::worn()));
 

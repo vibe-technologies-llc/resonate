@@ -521,8 +521,24 @@ so `editing` sees it.
   pane row's height and inset with a `theme::pane_icon()` mark, so their marks and words line up
   with the tabs above and *Settings* below; a pinned playlist's row is `theme::pinned_row()`.
   No line parts the fixed foot from the tabs. `kit::navigation_row` draws a tab here and on the
-  Settings rail. The chosen tab has a semibold name, an accent mark and a bar at the reading
-  start over `theme::selection()`, so it stays distinct from a row under the pointer.
+  Settings rail. The chosen tab has a semibold name and an accent mark over one soft neutral
+  ground, `theme::chosen_ground()` (the text's own colour at `CHOSEN_ALPHA`; `theme::selection()` in
+  the two high-contrast themes), with no bar and no tint of the accent beneath it.
+- **The sidebar's edge is dragged, and only so far** (`views/root/spine.rs`). `theme::sidebar_width()`
+  answers from the `Sidebar` laid by `theme::lay_the_sidebar`: a `SidebarWidth` between `NARROWEST`
+  and `WIDEST`, in pixels before the text size scales it, or, compact, one tab's row between its two
+  insets. A width kept wider than the window has room for gives way until the pane has its
+  `PANE_MIN_WIDTH`, never under `AS_BUILT` (`fit_the_sidebar_beside_the_pane`, each render), and
+  comes back with the window. `sidebar_edge` is a strip over the edge with the resize pointer and a
+  line lit under it; the grip is held in `Rooms::sidebar_grip`, moved by `drag_surface` like a rail,
+  and the settings are written once, as it is let go. Dragged under halfway between compact and the
+  narrowest it turns compact, and back out past there it is whole; a double press lays it as built.
+- **A compact sidebar is its marks alone.** `kit::navigation_mark` centres the icon and names the
+  tab under the pointer; the headings, counts, pinned playlists, other devices' cards and the two
+  buttons beside *Settings* are left out, the palette and the shortcuts keeping their keys, and the
+  download and enrichment rows are their marks. The button at the header's start (`sidebar_button`,
+  left out where the header is cramped) and *Compact sidebar* among the Window category's sidebar
+  tabs turn it, and the width it had is kept for when it is whole again.
 - **A long menu nests what a row rarely needs, one level deep.** `Menu::nests(icon, label, fill)`
   hangs a panel off a row with a chevron (`Takes::Opens`, nothing when `fill` offers nothing): every
   menu is the same groups in the same order, a line between each: what plays (*Play*, *Play
@@ -1461,11 +1477,14 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   first record that has one) at the end edge, the left in a right-to-left language, dissolving
   toward the words and its foot. A listing, a search and every tool pane stay plain.
   - **A page says what it wears while its heading is drawn, and the region draws it beneath.**
-    `Region::Pane` takes the sleeve off, draws the pane, then puts `sleeve_under` behind it, so a
-    page that stops naming its art shows none. The sleeve is absolute at the pane's top and
+    `Region::Pane` takes the sleeve off, draws the pane, then lays `sleeves_beneath` behind it, so a
+    page that stops naming its art shows none. **A sleeve never goes at once**: `Sleeves::laid` is a
+    `Handover`, so the one leaving fades out as the next fades in, or into the plain ground of a
+    listing, and it stands outside the pane's own fade so a change of pane does not cut it; while
+    the next is still being drawn the last stays. The sleeve is absolute at the pane's top and
     `sleeve_height` tall, the header and the heading down to the picture's foot taking `HEADING_TAKES` of it, so the colour reaches under the buttons; the rows scroll over it and it
     does not move. It is drawn once per art, edge and palette on a `Drawer` thread, kept for
-    `SLEEVES_KEPT` pages and fades in at `HANDS_OVER`
+    `SLEEVES_KEPT` pages and handed over in `HANDS_OVER`
     (`an_opened_album_or_artist_wears_a_sleeve_and_a_listing_wears_none`).
   - **No cover costs a word its contrast.** `Tones::under` gives the luminance the faintest ink of
     each part still reads against: 4.5:1, or what the palette itself gives that ink on `raised`

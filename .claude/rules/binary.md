@@ -552,6 +552,9 @@ subject.
 - `artists-drawn`: `resonate_core::ArtistsDrawn`, `grid` unless the file says `list`.
 - `other-devices-folded`: whether the sidebar's *Other devices* cards are folded, written by the
   window's heading alone; absent, as in a file from before it, they stand open (`ui.md`).
+- `sidebar-width` (an integer, `resonate_core::SidebarWidth`, a figure outside its range held to
+  the nearer end) and `compact-sidebar`: read together as `Config::sidebar`, laid at launch through
+  `Stored::sidebar` and written by the window as the sidebar's edge is let go (`ui.md`).
 - `spectrum-tilt` (`flat`, `pink`, `steep`), `spectrum-floor` (`60`, `78`, `96` dB under full
   scale), `spectrum-bands` (`thirds`, `sixths`, `twelfths`), `spectrum-falls` (`slowly`, `middling`,
   `quickly`): `resonate_core::Spectral`, each its default where absent.

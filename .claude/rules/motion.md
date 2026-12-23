@@ -68,8 +68,8 @@ share; `blended` lerps two colours.
 - `kit::switch`: knob thrown between two growing spacers, animation on a child so the track stays
   the `Stateful<Div>` `in_the_ring` takes.
 - `kit::segment` fades its wash in under the label (`shown_while`), a child so callers keep
-  building on the control. `kit::navigation_row` does the same on the sidebar and the Settings
-  rail, the accent bar growing from its middle. The bar's shuffle, repeat and queue toggles fade their accent dot the same way.
+  building on the control. `kit::navigation_tab` does the same on the sidebar and the Settings
+  rail, its ground fading in. The bar's shuffle, repeat and queue toggles fade their accent dot the same way.
 - `kit::radio` grows its dot; `kit::checked_row` (the Sort pop-up's orders) fades its trailing check by
   `shown_while`, and `kit::direction_row` fades its elevated ground and trailing check the same way, so the held choice hands them over as an arrow moves it. Play/pause, repeat glyph, mute mark `popped` on change.
 - `kit::star` (`motion::starred`): a newly favoured star scales past its size and back, keyed by the

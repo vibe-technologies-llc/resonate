@@ -34,6 +34,7 @@ const SUGGESTIONS_TAB_ID: &str = "show-the-suggestions-tab";
 
 const MISSING_TAB_ID: &str = "show-the-missing-tab";
 
+const COMPACT_SIDEBAR_ID: &str = "compact-the-sidebar";
 const TAB_COUNTS_ID: &str = "show-the-tab-counts";
 
 const REMEMBER_TAB_ID: &str = "remember-the-last-tab";
@@ -581,6 +582,17 @@ impl RootView {
         };
 
         kit::rows()
+            .child(self.in_the_ring(
+                COMPACT_SIDEBAR_ID,
+                switch_row(
+                    words::settings_appearance::compact_sidebar(),
+                    words::settings_appearance::the_tabs_as_icons_alone(),
+                    theme::sidebar().compact,
+                    COMPACT_SIDEBAR_ID,
+                ),
+                |this, _, cx| this.turn_the_sidebar(cx),
+                cx,
+            ))
             .child(self.in_the_ring(
                 SUGGESTIONS_TAB_ID,
                 switch_row(

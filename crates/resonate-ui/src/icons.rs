@@ -177,6 +177,7 @@ icons! {
     Share => "share",
     Party => "party",
     Window => "window",
+    Sidebar => "sidebar",
     Keyboard => "keyboard",
     Palette => "palette",
     WindowClose => "window-close",
@@ -220,6 +221,7 @@ impl Icon {
                 | Self::Muted
                 | Self::Undo
                 | Self::Redo
+                | Self::Sidebar
         )
     }
 

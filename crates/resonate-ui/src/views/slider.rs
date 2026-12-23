@@ -1,8 +1,8 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    AccessibleAction, AnyElement, App, Bounds, Context, Div, ElementId, KeyContext, Length,
-    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    AccessibleAction, AnyElement, App, Bounds, Context, CursorStyle, Div, ElementId, KeyContext,
+    Length, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
     SharedString, Task, canvas, div, prelude::*, px, relative, rgb,
 };
 use resonate_core::{TrackId, Volume, ZoneId};
@@ -337,6 +337,7 @@ impl RootView {
     fn let_everything_go(&mut self, cx: &mut Context<Self>) {
         self.release(cx);
         self.let_the_band_go(cx);
+        self.let_the_sidebar_go(cx);
     }
 
     fn dragged(&mut self, handle: Handle, fraction: f32, cx: &mut Context<Self>) {
@@ -350,16 +351,21 @@ impl RootView {
 
     pub(crate) fn drag_surface(&self, cx: &mut Context<Self>) -> Div {
         let held = self.rails.read(cx).is_held() || self.curve_grip.read(cx).held().is_some();
+        let resizes = self.sidebar_is_held();
 
         div()
             .absolute()
             .inset_0()
             .when(held, |surface| surface.occlude().cursor_pointer())
+            .when(resizes, |surface| {
+                surface.occlude().cursor(CursorStyle::ResizeLeftRight)
+            })
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 match event.pressed_button {
                     Some(MouseButton::Left) => {
                         this.drag(event.position, event.modifiers, cx);
                         this.drag_a_band(event.position, cx);
+                        this.drag_the_sidebar(event.position, cx);
                     }
 
                     Some(MouseButton::Right) => this.drag(event.position, event.modifiers, cx),
