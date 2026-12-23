@@ -5,8 +5,6 @@
 A music player for people who care how their files reach the speaker, on Linux, Windows, macOS,
 Android and iOS.
 
-![Resonate's window with a song playing](crates/resonate-ui-lab/references/playing-with-lyrics.png)
-
 | An artist's page | Lyrics |
 |---|---|
 | ![An artist's page wearing the artist's cover](crates/resonate-ui-lab/references/huge-library.page-artist.png) | ![The lyrics of the song playing](crates/resonate-ui-lab/references/playing-with-lyrics.pane-lyrics.png) |
