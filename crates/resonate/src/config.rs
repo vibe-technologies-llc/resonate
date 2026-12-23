@@ -13,7 +13,7 @@ use resonate_core::{
     TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
-use resonate_core::{Appearance, Following, Sidebar};
+use resonate_core::{Appearance, Following};
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, PreviousRestarts, Quality,
     ReplayGainMode, Restoration, ShuffleStyle, SkipUnderRepeat, SmartShuffle,
@@ -733,8 +733,8 @@ impl Config {
     }
 
     #[cfg(feature = "ui")]
-    pub fn sidebar(&self) -> Sidebar {
-        Sidebar {
+    pub fn sidebar(&self) -> resonate_core::Sidebar {
+        resonate_core::Sidebar {
             width: self.sidebar_width.unwrap_or_default(),
             compact: self.compact_sidebar.unwrap_or(false),
         }
