@@ -5,15 +5,15 @@ use gpui::{
 };
 use resonate_core::PlaylistId;
 
-use super::{PINNED_INSET, Pane, RootView, Section, WORDMARK_CAPITALS_CENTRED_BY};
+use super::{PINNED_INSET, Pane, RootView, Section};
 use crate::{
     KeyAction, ResonateApp,
     icons::{self, Icon},
     keymap, theme,
     views::{
         chrome,
-        hint::{self, Names},
-        kit::{self, EndsInAnEllipsis, Reading as _},
+        hint::Names,
+        kit::{self, EndsInAnEllipsis, Reading as _, Side},
         menu::{self, Menu},
         reorder::{self, LiftedTo},
         scrollbar::Scrollbars,
@@ -23,6 +23,8 @@ use crate::{
 };
 
 const HEADER_PADDING: f32 = 24.0;
+
+const LISTEN_INTO_THE_FIELDS_PADDING: f32 = 8.0;
 
 const RESTING_SEARCH_FILL: u8 = 0x99;
 
@@ -67,28 +69,13 @@ impl RootView {
                     .flex_1()
                     .when(!cramped, |side| side.flex_basis(px(theme::sidebar_width())))
                     .items_center()
+                    .justify_at_the_end()
                     .gap_2()
                     .when(kit::right_to_left(), |bar| {
                         bar.when_some(chrome::room_for_the_traffic_lights(window), |bar, room| {
                             bar.pl(room)
                         })
                     })
-                    .when(!cramped, |row| {
-                        row.child(
-                            self.in_the_pane_ring(
-                                kit::icon_button(
-                                    "listen",
-                                    Icon::Listen,
-                                    words::root::listen_hint(key!(listen)),
-                                )
-                                .flex_none()
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
-                                |this, _, cx| this.open_the_listener(cx),
-                                cx,
-                            ),
-                        )
-                    })
-                    .child(div().flex_1())
                     .children(match self.sheets.read(cx).naming_a_bookmark() {
                         Some(_) => Some(self.bookmark_naming_field(cx)),
                         None => (!cramped || !searching).then(|| self.zone_switcher(cx)),
@@ -113,21 +100,6 @@ impl RootView {
             })
             .child(
                 div()
-                    .flex_in_reading_order()
-                    .items_center()
-                    .justify_center()
-                    .size(px(theme::wordmark_mark()))
-                    .rounded_md()
-                    .bg(rgb(theme::accent()))
-                    .child(icons::icon(
-                        Icon::Resonate,
-                        theme::root_icon(),
-                        theme::accent_ink(),
-                    )),
-            )
-            .child(
-                div()
-                    .pt(px(WORDMARK_CAPITALS_CENTRED_BY))
                     .text_size(px(theme::text_base()))
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .text_color(rgb(theme::text()))
@@ -190,9 +162,7 @@ impl RootView {
             }))
             .child(self.typed.search.clone())
             .when(!empty, |field| field.child(self.clear_search(cx)))
-            .when(!cramped, |field| {
-                field.child(hint::explains("search-terms", words::root::search_hint()))
-            });
+            .when(!cramped, |field| field.child(self.listen_button(cx)));
 
         menu::opens_a_menu(
             box_of_words,
@@ -246,6 +216,21 @@ impl RootView {
             cx,
         )
         .into_any_element()
+    }
+
+    fn listen_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.in_the_pane_ring(
+            kit::icon_button(
+                "listen",
+                Icon::Listen,
+                words::root::listen_hint(key!(listen)),
+            )
+            .flex_none()
+            .margin_on(Side::end(), px(-LISTEN_INTO_THE_FIELDS_PADDING))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
+            |this, _, cx| this.open_the_listener(cx),
+            cx,
+        )
     }
 
     pub(super) fn clear_search(&self, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -344,7 +329,7 @@ impl RootView {
             .flex_none()
             .items_center()
             .h(px(theme::header_height()))
-            .px_4()
+            .px_6()
             .when(
                 chrome::the_header_moves_the_window(window),
                 chrome::titlebar,

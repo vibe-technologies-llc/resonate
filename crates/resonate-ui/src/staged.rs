@@ -733,7 +733,7 @@ mod tests {
             assert!((play.x - px(width / 2.0)).abs() <= px(1.0));
         }
 
-        let speed = driven.bounds_of("speed");
+        let speed = driven.bounds_of("playback-options");
 
         assert!(speed.size.width > px(theme::toggle_control()));
         assert!(speed.right() <= driven.bounds_of("volume-icon").left());

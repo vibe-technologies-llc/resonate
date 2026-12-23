@@ -1,8 +1,8 @@
 const CLUSTER_GAP: f32 = 4.0;
 const VOLUME_LEAD: f32 = 8.0;
 const VOLUME_GAP: f32 = 8.0;
-const SLEEP_PADDING: f32 = 16.0;
-const SLEEP_GAP: f32 = 6.0;
+const OPTIONS_PADDING: f32 = 16.0;
+const OPTIONS_GAP: f32 = 6.0;
 const PATH_GAP: f32 = 6.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,8 +19,7 @@ pub(crate) struct StatusWidths {
 pub(crate) struct StatusKept {
     pub(crate) shuffle: bool,
     pub(crate) repeat: bool,
-    pub(crate) sleep: bool,
-    pub(crate) speed: bool,
+    pub(crate) options: bool,
     pub(crate) rail: bool,
     pub(crate) reading: bool,
 }
@@ -28,17 +27,15 @@ pub(crate) struct StatusKept {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum StatusPart {
     Reading,
-    Speed,
-    Sleep,
+    Options,
     Repeat,
     Shuffle,
     Rail,
 }
 
-const STATUS_GIVES_WAY: [StatusPart; 6] = [
+const STATUS_GIVES_WAY: [StatusPart; 5] = [
     StatusPart::Reading,
-    StatusPart::Speed,
-    StatusPart::Sleep,
+    StatusPart::Options,
     StatusPart::Repeat,
     StatusPart::Shuffle,
     StatusPart::Rail,
@@ -48,8 +45,7 @@ impl StatusKept {
     pub(crate) const EVERYTHING: Self = Self {
         shuffle: true,
         repeat: true,
-        sleep: true,
-        speed: true,
+        options: true,
         rail: true,
         reading: true,
     };
@@ -60,12 +56,8 @@ impl StatusKept {
                 reading: false,
                 ..self
             },
-            StatusPart::Speed => Self {
-                speed: false,
-                ..self
-            },
-            StatusPart::Sleep => Self {
-                sleep: false,
+            StatusPart::Options => Self {
+                options: false,
                 ..self
             },
             StatusPart::Repeat => Self {
@@ -84,23 +76,20 @@ impl StatusKept {
     }
 
     fn width(self, widths: StatusWidths) -> f32 {
-        let read_beside_its_icon = |reading: Option<f32>| {
-            reading.map_or(widths.toggle, |reading| {
-                widths
-                    .toggle
-                    .max(SLEEP_PADDING + widths.icon + SLEEP_GAP + reading)
-            })
-        };
-        let sleep = read_beside_its_icon(widths.sleep_reading);
-        let speed = read_beside_its_icon(widths.speed_reading);
+        let readings: f32 = [widths.speed_reading, widths.sleep_reading]
+            .into_iter()
+            .flatten()
+            .map(|reading| OPTIONS_GAP + reading)
+            .sum();
+        let options = widths.toggle.max(OPTIONS_PADDING + widths.icon + readings);
+
         let beside = |kept: bool, width: f32| if kept { CLUSTER_GAP + width } else { 0.0 };
         let inside = |kept: bool, width: f32| if kept { VOLUME_GAP + width } else { 0.0 };
 
         widths.toggle
             + beside(self.shuffle, widths.toggle)
             + beside(self.repeat, widths.toggle)
-            + beside(self.sleep, sleep)
-            + beside(self.speed, speed)
+            + beside(self.options, options)
             + CLUSTER_GAP
             + VOLUME_LEAD
             + widths.icon
@@ -202,8 +191,7 @@ mod tests {
             StatusKept {
                 shuffle: false,
                 repeat: false,
-                sleep: false,
-                speed: false,
+                options: false,
                 rail: false,
                 reading: false,
             }
@@ -224,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn a_running_timer_widens_the_sleep_control_it_is_weighed_as() {
+    fn a_running_timer_widens_the_options_control_it_is_weighed_as() {
         let sleeping = StatusWidths {
             sleep_reading: Some(34.0),
             ..STATUS
@@ -249,7 +237,7 @@ mod tests {
         assert_eq!(
             status_kept(without_the_reading.width(paced) - 1.0, paced),
             StatusKept {
-                speed: false,
+                options: false,
                 ..without_the_reading
             }
         );

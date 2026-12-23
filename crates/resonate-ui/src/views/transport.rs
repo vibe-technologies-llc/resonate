@@ -49,6 +49,8 @@ use crate::{
 
 const CONTROL_GROUP: &str = "transport-control";
 
+const PLAYBACK_OPTIONS: &str = "playback-options";
+
 const VOLUME_ICON_GROUP: &str = "volume-icon";
 
 const TITLE_GAP: f32 = 4.0;
@@ -414,7 +416,7 @@ impl RootView {
                 toggle: theme::toggle_control(),
                 icon: theme::toggle_icon(),
                 sleep_reading: state.sleeping.map(|_| theme::sleep_reading()),
-                speed_reading: (!state.speed.chosen.is_normal()).then(theme::speed_reading),
+                speed_reading: is_paced(state.speed).then(theme::speed_reading),
                 rail: theme::volume_width() + theme::RAIL_THUMB,
                 reading: theme::volume_reading(),
             },
@@ -438,11 +440,8 @@ impl RootView {
             .when(kept.repeat, |cluster| {
                 cluster.child(self.repeat_button(state.repeat, inks, cx))
             })
-            .when(kept.sleep, |cluster| {
-                cluster.child(self.sleep_button(state.sleeping, cx))
-            })
-            .when(kept.speed, |cluster| {
-                cluster.child(self.speed_button(state.speed, cx))
+            .when(kept.options, |cluster| {
+                cluster.child(self.playback_options_button(state.speed, state.sleeping, cx))
             })
             .child(self.volume_bar(
                 state.volume.get(),
@@ -524,13 +523,36 @@ impl RootView {
         )
     }
 
-    fn sleep_button(&self, sleeping: Option<Asleep>, cx: &mut Context<Self>) -> Stateful<Div> {
-        let colour = match sleeping {
-            Some(_) => theme::accent(),
-            None => theme::muted(),
+    fn playback_options_button(
+        &self,
+        speed: SpeedState,
+        sleeping: Option<Asleep>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let paced = is_paced(speed);
+        let lights = paced || sleeping.is_some();
+        let colour = if lights {
+            theme::accent()
+        } else {
+            theme::muted()
         };
+        let icon = match (paced, sleeping) {
+            (true, None) => Icon::for_speed(speed.chosen.speed),
+            (false, Some(_)) => Icon::Sleep,
+            (true, Some(_)) | (false, None) => Icon::More,
+        };
+        let says = playback_options_say(speed, sleeping);
+
+        let reading = |said: SharedString, wide: f32| {
+            kit::figure(said)
+                .w(px(wide))
+                .text_center()
+                .text_color(rgb(theme::accent()))
+        };
+
         let control = div()
-            .id("sleep")
+            .id(PLAYBACK_OPTIONS)
+            .debug_selector(|| PLAYBACK_OPTIONS.to_owned())
             .group(CONTROL_GROUP)
             .flex_in_reading_order()
             .flex_none()
@@ -543,81 +565,31 @@ impl RootView {
             .rounded_md()
             .cursor_pointer()
             .hover(|button| button.bg(rgb(theme::hover())))
-            .child(lit(Icon::Sleep, colour, sleeping.is_some()))
-            .when_some(sleeping, |button, asleep| {
-                button.child(
-                    kit::figure(sleep_reading(asleep))
-                        .w(px(theme::sleep_reading()))
-                        .text_center()
-                        .text_color(rgb(theme::accent())),
-                )
-            })
-            .said_as(Role::Button, sleeping_says(sleeping))
-            .names(sleeping_says(sleeping));
-
-        let control = self.in_the_standing_ring_at(
-            "sleep",
-            control,
-            move |this, at, cx| this.open_a_menu(sleep_menu(at, sleeping), cx),
-            cx,
-        );
-
-        menu::opens_a_menu(control, move |_, at, _| sleep_menu(at, sleeping), cx)
-    }
-
-    fn speed_button(&self, speed: SpeedState, cx: &mut Context<Self>) -> Stateful<Div> {
-        let chosen = speed.chosen;
-        let paced = !chosen.speed.is_normal();
-        let colour = match (speed.held, paced) {
-            (true, _) => theme::faint(),
-            (false, true) => theme::accent(),
-            (false, false) => theme::muted(),
-        };
-        let says = speed_says(speed);
-
-        let control = div()
-            .id("speed")
-            .debug_selector(|| "speed".to_owned())
-            .group(CONTROL_GROUP)
-            .flex_in_reading_order()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .gap_1p5()
-            .h(px(theme::toggle_control()))
-            .min_w(px(theme::toggle_control()))
-            .px_2()
-            .rounded_md()
-            .child(lit(
-                Icon::for_speed(chosen.speed),
-                colour,
-                paced && !speed.held,
-            ))
+            .child(lit(icon, colour, lights))
             .when(paced, |button| {
-                button.child(
-                    kit::figure(format::speed(chosen.speed))
-                        .w(px(theme::speed_reading()))
-                        .text_center()
-                        .text_color(rgb(colour)),
-                )
+                button.child(reading(
+                    SharedString::from(format::speed(speed.chosen.speed)),
+                    theme::speed_reading(),
+                ))
+            })
+            .when_some(sleeping, |button, asleep| {
+                button.child(reading(sleep_reading(asleep), theme::sleep_reading()))
             })
             .said_as(Role::Button, &says)
             .names(says);
 
-        if speed.held {
-            return control;
-        }
-
         let control = self.in_the_standing_ring_at(
-            "speed",
-            control
-                .cursor_pointer()
-                .hover(|button| button.bg(rgb(theme::hover()))),
-            move |this, at, cx| this.open_a_menu(speed_menu(at, chosen), cx),
+            PLAYBACK_OPTIONS,
+            control,
+            move |this, at, cx| this.open_a_menu(playback_options(at, speed, sleeping), cx),
             cx,
         );
 
-        menu::opens_a_menu(control, move |_, at, _| speed_menu(at, chosen), cx)
+        menu::opens_a_menu(
+            control,
+            move |_, at, _| playback_options(at, speed, sleeping),
+            cx,
+        )
     }
 
     pub(crate) fn custom_speed(&self, label: &SharedString, cx: &mut Context<Self>) -> AnyElement {
@@ -1771,9 +1743,31 @@ fn shuffled_as(style: ShuffleStyle) -> &'static str {
     }
 }
 
-fn sleep_menu(at: Point<Pixels>, sleeping: Option<Asleep>) -> Menu {
-    let mut menu = Menu::at(at);
+pub(crate) fn playback_options(
+    at: Point<Pixels>,
+    speed: SpeedState,
+    sleeping: Option<Asleep>,
+) -> Menu {
+    let menu = Menu::at(at);
+    let menu = if speed.held {
+        menu
+    } else {
+        offers_the_speed(menu, speed.chosen).apart()
+    };
 
+    menu.nests(
+        Icon::Sleep,
+        words::transport::sleep_timer(),
+        offers_the_sleep_timer,
+    )
+    .when_some(sleeping, |menu, _| {
+        menu.does(Icon::Close, words::transport::sleep_off(), |this, _, cx| {
+            this.send(Command::SleepUntil(None), cx);
+        })
+    })
+}
+
+fn offers_the_sleep_timer(mut menu: Menu) -> Menu {
     for minutes in SLEEP_MINUTES {
         menu = menu.does(
             Icon::Sleep,
@@ -1789,8 +1783,7 @@ fn sleep_menu(at: Point<Pixels>, sleeping: Option<Asleep>) -> Menu {
         );
     }
 
-    menu = menu
-        .apart()
+    menu.apart()
         .does(
             Icon::Tracks,
             words::transport::end_of_track(),
@@ -1804,33 +1797,27 @@ fn sleep_menu(at: Point<Pixels>, sleeping: Option<Asleep>) -> Menu {
             |this, _, cx| {
                 this.send(Command::SleepUntil(Some(Until::EndOfQueue)), cx);
             },
-        );
-
-    if sleeping.is_none() {
-        return menu;
-    }
-
-    menu.apart()
-        .does(Icon::Close, words::transport::sleep_off(), |this, _, cx| {
-            this.send(Command::SleepUntil(None), cx);
-        })
+        )
 }
 
-pub(crate) fn speed_menu(at: Point<Pixels>, chosen: PlaybackSpeed) -> Menu {
-    let mut menu = Menu::at(at);
-
-    for preset in Speed::PRESETS {
-        menu = menu.chooses(
-            format::speed(preset),
-            chosen.speed == preset,
-            move |this, _, cx| this.set_speed(preset, cx),
-        );
-    }
-
-    menu = menu
+fn offers_the_speed(menu: Menu, chosen: PlaybackSpeed) -> Menu {
+    let mut menu = menu
+        .slides_the_speed(words::transport::speed())
         .apart()
-        .slides_the_speed(words::transport::custom_speed())
-        .apart();
+        .nests(
+            Icon::Speed,
+            words::transport::common_speeds(),
+            |mut menu| {
+                for preset in Speed::PRESETS {
+                    menu = menu.chooses(
+                        format::speed(preset),
+                        chosen.speed == preset,
+                        move |this, _, cx| this.set_speed(preset, cx),
+                    );
+                }
+                menu
+            },
+        );
 
     for pitch in SpeedPitch::ALL {
         menu = menu.chooses(pitched(pitch), chosen.pitch == pitch, move |this, _, cx| {
@@ -1847,17 +1834,26 @@ fn pitched(pitch: SpeedPitch) -> &'static str {
     }
 }
 
-fn speed_says(speed: SpeedState) -> SharedString {
-    if speed.held {
-        return SharedString::new_static(words::transport::speed_held());
-    }
+fn is_paced(speed: SpeedState) -> bool {
+    !speed.held && !speed.chosen.speed.is_normal()
+}
 
-    if speed.chosen.speed.is_normal() {
-        return SharedString::new_static(words::transport::speed_normal());
+fn playback_options_say(speed: SpeedState, sleeping: Option<Asleep>) -> SharedString {
+    let paced = match (speed.held, is_paced(speed)) {
+        (true, _) => Some(words::transport::speed_held().to_owned()),
+        (false, true) => Some(words::transport::speed_at(format::speed(
+            speed.chosen.speed,
+        ))),
+        (false, false) => None,
+    };
+    let slept = sleeping.map(sleeping_says);
+
+    match (paced, slept) {
+        (None, None) => SharedString::new_static(words::transport::playback_options()),
+        (Some(paced), None) => SharedString::from(paced),
+        (None, Some(slept)) => SharedString::new_static(slept),
+        (Some(paced), Some(slept)) => SharedString::from(format!("{paced} · {slept}")),
     }
-    SharedString::from(words::transport::speed_at(format::speed(
-        speed.chosen.speed,
-    )))
 }
 
 fn sleep_reading(asleep: Asleep) -> SharedString {
@@ -1871,21 +1867,11 @@ fn sleep_reading(asleep: Asleep) -> SharedString {
     }
 }
 
-fn sleeping_says(sleeping: Option<Asleep>) -> &'static str {
-    match sleeping {
-        None => words::transport::set_a_sleep_timer(),
-        Some(Asleep {
-            until: Until::After(_),
-            ..
-        }) => words::transport::sleep_timer_running(),
-        Some(Asleep {
-            until: Until::EndOfTrack,
-            ..
-        }) => words::transport::stops_at_the_end_of_the_track(),
-        Some(Asleep {
-            until: Until::EndOfQueue,
-            ..
-        }) => words::transport::stops_at_the_end_of_the_queue(),
+fn sleeping_says(asleep: Asleep) -> &'static str {
+    match asleep.until {
+        Until::After(_) => words::transport::sleep_timer_running(),
+        Until::EndOfTrack => words::transport::stops_at_the_end_of_the_track(),
+        Until::EndOfQueue => words::transport::stops_at_the_end_of_the_queue(),
     }
 }
 
@@ -2121,7 +2107,7 @@ mod tests {
                         Inks::of_the_theme(),
                     )),
                     node_of(&root.queue_button(cx)),
-                    node_of(&root.sleep_button(None, cx)),
+                    node_of(&root.playback_options_button(SpeedState::default(), None, cx)),
                 ]
             })
         });
@@ -2144,7 +2130,7 @@ mod tests {
                 "Next track",
                 "Shuffle",
                 "Queue",
-                "Set a sleep timer"
+                "Speed and sleep timer"
             ]
             .map(|label| Some(label.to_owned()))
         );

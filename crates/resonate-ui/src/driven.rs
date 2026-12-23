@@ -3424,7 +3424,7 @@ mod tests {
         driven.play(&files);
 
         assert!(
-            tabbed_onto(&mut driven, "sleep"),
+            tabbed_onto(&mut driven, "playback-options"),
             "tab never reached the sleep timer"
         );
 
@@ -3436,7 +3436,7 @@ mod tests {
             "enter opened no menu on the sleep timer"
         );
 
-        driven.cx.simulate_keystrokes("down enter");
+        driven.cx.simulate_keystrokes("up enter enter");
         driven.until(|root, cx| root.player.read(cx).state().sleeping.is_some());
 
         assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
@@ -3471,7 +3471,7 @@ mod tests {
         driven.play(&files);
 
         assert!(
-            tabbed_onto(&mut driven, "speed"),
+            tabbed_onto(&mut driven, "playback-options"),
             "tab never reached the speed control"
         );
 
@@ -3483,7 +3483,7 @@ mod tests {
             "enter opened no menu on the speed control"
         );
 
-        driven.cx.simulate_keystrokes("down enter");
+        driven.cx.simulate_keystrokes("down enter enter");
         driven.until(|root, cx| !root.player.read(cx).state().speed.chosen.is_normal());
         stored_through_the_writer(&mut driven, &recorded);
 
@@ -3505,7 +3505,7 @@ mod tests {
 
         driven.play(&files);
 
-        assert!(tabbed_onto(&mut driven, "speed"));
+        assert!(tabbed_onto(&mut driven, "playback-options"));
 
         driven.cx.simulate_keystrokes("enter");
         driven.settle();
@@ -3517,12 +3517,8 @@ mod tests {
         let labels = driven.read(|root, cx| root.menu.read(cx).opened().map(Menu::labels));
         let labels = labels.expect("enter opened no menu on the speed control");
 
-        assert_eq!(labels[..presets.len()], presets[..]);
-        assert!(
-            labels
-                .iter()
-                .any(|label| label == words::transport::custom_speed())
-        );
+        assert_eq!(labels[1..=presets.len()], presets[..]);
+        assert_eq!(labels[0], words::transport::speed());
         assert!(driven.read(|root, cx| root.menu.read(cx).opened().is_some_and(Menu::slides)));
 
         let custom = resonate_core::Speed::from_hundredths(135).expect("a speed in range");

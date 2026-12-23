@@ -416,15 +416,13 @@ so `editing` sees it.
     window's end corner itself, the sidebar the start one.
   - Header: the search field (`theme::search_width()` at most) centred on the window, not the
     pane: the side after it is wider than the one before by the sidebar's width (its `flex_basis`),
-    until a narrow window leaves no room for that. The ear stands at its end, the zone switcher and the controls at the window's end. At rest
+    until a narrow window leaves no room for that. The ear stands inside the field at its end
+    (`listen_button`), the zone switcher and the controls at the window's end. At rest
     the field is a faint wash (`RESTING_SEARCH_FILL`, `RESTING_SEARCH_EDGE`) the page shows through;
     focused it is the plain background with a lit edge.
     Control = `theme::WINDOW_CONTROL` (31, odd so the mark centres on a whole pixel) square.
-    *Resonate* drops `WORDMARK_CAPITALS_CENTRED_BY` to centre capitals on the accent square. The square
-    is `theme::wordmark_mark()` and grows with the text size, as the chosen tab's accent bar
-    (`theme::chosen_mark()`, centred in its `sidebar_row`) does: fixed, both read as left behind
-    beside text drawn twice as large. Where the sidebar leaves less than
-    `HEADING_NAMES_BESIDE_THE_SIDEBAR` of `theme::heading_name()`, the ear and the field's hint are
+    The wordmark is the word *Resonate* alone, with no mark beside it. Where the sidebar leaves less than
+    `HEADING_NAMES_BESIDE_THE_SIDEBAR` of `theme::heading_name()`, the ear is
     left out (`ctrl-l` still listens) and the zone switcher gives its room to a search under way, so
     even the largest text leaves the window controls in reach. A hover lights the search field's edge
     and keeps its fill steady while typing.
@@ -1910,7 +1908,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `kit::switch_row` and the Listen sheet's *Keep listening* are the switch, never the
     `kit::switch` mark inside them.
   - **What is spoken**: the playback bar is a group *Playback* holding *Now playing: title, artist*,
-    previous/play-pause/next, shuffle, repeat and queue as toggles, the sleep control, mute, and the
+    previous/play-pause/next, shuffle, repeat and queue as toggles, the playback options, mute, and the
     seek and volume rails as sliders (`read_as`: 0 to 100 with the said value, *1:23 of 4:56* or
     *40%*; Increment/Decrement step the rail as its keys do, SetValue lands it via
     `RootView::set_by_a_reader`); the sidebar is a navigation landmark of page tabs, the one in front
@@ -2217,7 +2215,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   (`a_bookmark_is_named_from_what_plays_listed_by_the_name_renamed_and_cleared`).
   - **What does not fit is left out whole, never clipped.** `views/gives_way.rs` = arithmetic over theme
     measures, no gpui. Status cluster measured into `Rooms::status` a frame behind;
-    `status_kept` drops volume reading, speed control, sleep control, repeat, shuffle, then volume rail, until the
+    `status_kept` drops volume reading, the playback options, repeat, shuffle, then volume rail, until the
     rest fits; never the queue button or the speaker. `signal_kept` likewise against `Rooms::playing`
     (`kit::width_of`): depth and rate give way; the codec badge stays.
   - **The bar is `theme::transport_height()` (92) on `surface` under a `soft_edge` rule, inset on each side by what the cover leaves above and below it (`bar_inset`, 16), and the centre column is padded at its top by the rail's room under the track (`RAIL_ROOM_UNDER_THE_TRACK`), so the play disc and the drawn track sit as far from the bar's top as from its bottom.** The play
@@ -2716,28 +2714,30 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`RootView::pinned_rows`); the index still lists every pinned playlist first.
 - **An empty opened playlist says why and offers the way out** (*Add songs* for a list, *Edit search*
   for a saved query matching nothing; a narrowed playlist says the search matched nothing in it).
-- **The speed control sits beside the sleep control and opens a `Menu`** (`speed_button`,
-  `speed_menu`): the seven `Speed::PRESETS` (0.5× to 2× by quarters) as checked choices, then
-  *Custom speed*, a rail (`Handle::Speed`, `Menu::slides_the_speed`, drawn by
+- **Speed and the sleep timer share one control, the playback options, and it opens a `Menu`**
+  (`playback_options_button`, `playback_options`). At rest it is `Icon::More`, muted. First comes
+  *Speed*, a rail (`Handle::Speed`, `Menu::slides_the_speed`, drawn by
   `RootView::custom_speed`) from 0.5× to 2× in twentieths (`speed_along`, `share_of`,
-  `CUSTOM_SPEED_STEP`) with its reading beside its name, then *Keep the pitch* and *Pitch follows
-  the speed*. The rail previews while held and sets the speed on release, as the seek rail
+  `CUSTOM_SPEED_STEP`) with its reading beside its name, then *Common speeds*, the seven
+  `Speed::PRESETS` (0.5× to 2× by quarters) as checked choices beneath, *Keep the pitch* and *Pitch
+  follows the speed*, and last *Sleep timer* with its choices beneath. The rail previews while held and sets the speed on release, as the seek rail
   seeks, so a drag reaches the engine once and not on every move; its keys and a
   reader's value set it at once (`speed_stepped`). `RootView::set_a_custom_speed` rebuilds the
   open menu around the speed set, so the menu stays and its checks follow. The rail is no row the
   menu's keys step through (`Entry::is_reachable`); the menu's own ground follows a drag that
   leaves the rail (`RootView::drag`), since it stands over the window's drag surface. *Play
-  faster* and *Play slower* still step through the nine `Speed::STEPS`. At 1× it is a muted glyph (`Icon::Speed`); at another speed the glyph and its
-  reading (`format::speed`: *1.5×*, *0.75×*, the region's decimal mark, `theme::speed_reading`
-  wide, weighed by `StatusWidths::speed_reading`) in the accent. Where `SpeedState::held` says a
-  speed would not be heard (a party, an audition, a DoP stream) it is drawn faint, opens nothing
-  and says so. A choice goes to the zone acted on (`RootView::set_speed`, `set_speed_pitch`) and,
+  faster* and *Play slower* still step through the nine `Speed::STEPS`. At
+  another speed the control is the speed's glyph and its reading (`format::speed`: *1.5×*, *0.75×*,
+  the region's decimal mark, `theme::speed_reading` wide) in the accent, with a timer running the
+  moon and its countdown, and with both `Icon::More` and both readings (`StatusWidths` weighs each).
+  Where `SpeedState::held` says a speed would not be heard (a party, an audition, a DoP stream) the
+  menu leaves the speed out and the control's hint says why. A choice goes to the zone acted on (`RootView::set_speed`, `set_speed_pitch`) and,
   for the first zone, into the `speed` and `speed-pitch` keys (`Setting::Speed`,
   `Setting::SpeedPitch`, the zone's own like `volume`); another zone's speed is kept with it by
   `keep_the_zone` (`library.md`).
-- **The sleep control draws no clock of its own.** It opens a `Menu` rather than cycling: seven
-  choices (`SLEEP_MINUTES`' five lengths, end of track, end of queue), eight while a timer runs. Accent
-  wash and countdown sit in one `when_some` on `PlayerState::sleeping`; a part second rounds up.
+- **The sleep timer draws no clock of its own.** *Sleep timer* opens seven choices
+  (`SLEEP_MINUTES`' five lengths, end of track, end of queue), and *Turn the sleep timer off* stands
+  under it while a timer runs. A part second of the countdown rounds up.
   Deliberately not a setting: a sleep timer is a nightly decision.
 - **The queue is reached from the playback bar, not the sidebar.** `Pane::Queue` only by the bar's
   queue button or `ctrl-u`, a `toggle` accent when open, no count; `RootView::behind_queue` remembers
@@ -4027,7 +4027,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     where pressed goes through `in_the_pane_ring_at` (a canvas keeps its bottom-left corner;
     `a_mark_opening_a_menu_where_pressed_opens_it_from_the_keyboard_too`); the ring wrappers `_at`
     hand the caret back to the window as they open it, so the menu's arrows and `enter` answer. The
-    playback bar's sleep timer is `in_the_standing_ring_at` (`tab_reaches_the_sleep_timer_and_enter_opens_its_menu_and_sets_a_timer`).
+    playback bar's options are `in_the_standing_ring_at` (`tab_reaches_the_sleep_timer_and_enter_opens_its_menu_and_sets_a_timer`).
     A lyric line is a tab stop through `in_the_pane_ring_for_keys_at` (`ringed_for_keys`: the
     `PressControl` action alone, so the line's own pointer click, guarded by `by_the_pointer`, stays the
     seek): `enter` opens the line's menu, *Copy this line*, *Copy the whole sheet* and, on a timed

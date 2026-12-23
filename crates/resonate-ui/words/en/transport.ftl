@@ -36,7 +36,8 @@ minutes = { $count ->
     [one] { $count } minute
    *[other] { $count } minutes
 }
-set-a-sleep-timer = Set a sleep timer
+playback-options = Speed and sleep timer
+sleep-timer = Sleep timer
 sleep-timer-running = A sleep timer is running — press to change it or turn it off
 stops-at-the-end-of-the-track = Playing stops at the end of this track — press to change it or turn it off
 stops-at-the-end-of-the-queue = Playing stops at the end of the queue — press to change it or turn it off
@@ -55,9 +56,9 @@ download-playing-hint = Download this suggested song to your library
 downloaded-playing-hint = Queued for download
 download-to-library = Download to library
 suggested-from = Suggested · { $service }
-speed-normal = Playback speed: normal
 speed-at = Playback speed: { $speed }
 speed-held = Playback speed is held at normal here
 pitch-kept = Keep the pitch
 pitch-tape = Pitch follows the speed
-custom-speed = Custom speed
+speed = Speed
+common-speeds = Common speeds

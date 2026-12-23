@@ -36,7 +36,8 @@ minutes = { $count ->
     [one] { $count } minute
    *[other] { $count } minutes
 }
-set-a-sleep-timer = Régler une minuterie d’arrêt
+playback-options = Vitesse et minuterie d’arrêt
+sleep-timer = Minuterie d’arrêt
 sleep-timer-running = Une minuterie d’arrêt est en cours — appuyez pour la modifier ou la désactiver
 stops-at-the-end-of-the-track = La lecture s’arrête à la fin de cette piste — appuyez pour modifier ou désactiver
 stops-at-the-end-of-the-queue = La lecture s’arrête à la fin de la file d’attente — appuyez pour modifier ou désactiver
@@ -55,9 +56,9 @@ download-playing-hint = Télécharger ce morceau suggéré dans votre bibliothè
 downloaded-playing-hint = Ajouté aux téléchargements
 download-to-library = Télécharger dans la bibliothèque
 suggested-from = Suggestion · { $service }
-speed-normal = Vitesse de lecture : normale
 speed-at = Vitesse de lecture : { $speed }
 speed-held = La vitesse de lecture reste normale ici
 pitch-kept = Garder la hauteur
 pitch-tape = La hauteur suit la vitesse
-custom-speed = Vitesse personnalisée
+speed = Vitesse
+common-speeds = Vitesses courantes

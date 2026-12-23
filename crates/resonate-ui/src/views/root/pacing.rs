@@ -3,7 +3,7 @@ use resonate_core::{PlaybackSpeed, Speed, SpeedPitch};
 use resonate_engine::{Command, SpeedState};
 
 use super::RootView;
-use crate::{Setting, views::transport::speed_menu};
+use crate::{Setting, views::transport::playback_options};
 
 pub(crate) const CUSTOM_SPEED_STEP: u16 = 5;
 
@@ -70,7 +70,15 @@ impl RootView {
     }
 
     pub(crate) fn set_a_custom_speed(&mut self, speed: Speed, cx: &mut Context<Self>) {
-        let pitch = self.speed_now(cx).chosen.pitch;
+        let now = self.speed_now(cx);
+        let sleeping = self.player_acted_on(cx).read(cx).state().sleeping;
+        let paced = SpeedState {
+            chosen: PlaybackSpeed {
+                speed,
+                ..now.chosen
+            },
+            ..now
+        };
 
         self.set_speed(speed, cx);
         self.menu.update(cx, |opened, _| {
@@ -78,7 +86,7 @@ impl RootView {
                 if !menu.slides() {
                     return menu;
                 }
-                speed_menu(menu.at_where_opened(), PlaybackSpeed { speed, pitch })
+                playback_options(menu.at_where_opened(), paced, sleeping)
                     .opened_on(menu.owner().cloned())
             });
         });

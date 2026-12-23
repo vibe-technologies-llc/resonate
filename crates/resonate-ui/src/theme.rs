@@ -1250,7 +1250,6 @@ const MENU_ROW: f32 = 30.0;
 const MENU_ICON: f32 = 15.0;
 const GHOST_WIDTH: f32 = 260.0;
 const ROOT_ICON: f32 = 16.0;
-const WORDMARK_MARK: f32 = 24.0;
 const CHOSEN_MARK: f32 = 18.0;
 const SETTINGS_COLUMN: f32 = 720.0;
 const CURVE_HEIGHT_AT_LEAST: f32 = 160.0;
@@ -1460,7 +1459,6 @@ measures! {
     menu_icon => MENU_ICON,
     ghost_width => GHOST_WIDTH,
     root_icon => ROOT_ICON,
-    wordmark_mark => WORDMARK_MARK,
     chosen_mark => CHOSEN_MARK,
     settings_column => SETTINGS_COLUMN,
     curve_height_at_least => CURVE_HEIGHT_AT_LEAST,

@@ -37,7 +37,8 @@ minutes = { $count ->
     [two] שתי דקות
    *[other] { $count } דקות
 }
-set-a-sleep-timer = הגדרת טיימר שינה
+playback-options = מהירות וטיימר שינה
+sleep-timer = טיימר שינה
 sleep-timer-running = טיימר שינה פועל — לחיצה לשינוי או לכיבוי
 stops-at-the-end-of-the-track = הנגינה תיפסק בסוף הרצועה הזו — לחיצה לשינוי או לכיבוי
 stops-at-the-end-of-the-queue = הנגינה תיפסק בסוף התור — לחיצה לשינוי או לכיבוי
@@ -56,9 +57,9 @@ download-playing-hint = הורדת השיר המוצע הזה לספרייה ש�
 downloaded-playing-hint = ממתין להורדה
 download-to-library = הורדה לספרייה
 suggested-from = מוצע · { $service }
-speed-normal = מהירות הניגון: רגילה
 speed-at = מהירות הניגון: { $speed }
 speed-held = מהירות הניגון כאן נשארת רגילה
 pitch-kept = שמירה על גובה הצליל
 pitch-tape = גובה הצליל עוקב אחרי המהירות
-custom-speed = מהירות מותאמת אישית
+speed = מהירות
+common-speeds = מהירויות נפוצות

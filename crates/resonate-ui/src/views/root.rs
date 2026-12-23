@@ -130,8 +130,6 @@ pub(crate) fn somewhere_in(rows: usize) -> usize {
     now.checked_rem(rows).unwrap_or_default()
 }
 
-const WORDMARK_CAPITALS_CENTRED_BY: f32 = 1.0;
-
 fn unsaved(written: Result<crate::Result<()>, oneshot::Canceled>) -> Option<Notice> {
     match written {
         Ok(Ok(())) => None,
