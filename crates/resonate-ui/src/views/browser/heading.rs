@@ -304,12 +304,10 @@ impl RootView {
             self.page_actions(Favoured::Album(id), favourite, true, true, cx)
                 .when(has_missing_tracks, |row| {
                     row.child(self.in_the_pane_ring(
-                        kit::button(
+                        kit::icon_button(
                             "download-album-missing",
-                            Some(Icon::Download),
-                            words::browser::download_missing(missing),
+                            Icon::Download,
                             words::browser::get_album_rest_hint(),
-                            Tone::Outlined,
                         ),
                         move |this, _, cx| {
                             this.library

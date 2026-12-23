@@ -182,7 +182,6 @@ appears-on = Apparaît sur
 not-in-library = Hors bibliothèque
 download-album = Télécharger l’album
 download-album-hint = Demander aux fournisseurs chaque piste de cet album
-download-missing = Télécharger les manquants ({ $count })
 play-album-hint = Lire cet album
 play-artist-hint = Lire cet artiste
 not-in-library-releases =

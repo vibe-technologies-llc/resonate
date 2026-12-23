@@ -184,7 +184,6 @@ appears-on = מופיע באלבומים
 not-in-library = לא בספרייה
 download-album = הורדת האלבום
 download-album-hint = בקשה מהספקים לכל הרצועות באלבום הזה
-download-missing = הורדת החסרות ({ $count })
 play-album-hint = ניגון האלבום הזה
 play-artist-hint = ניגון האמן הזה
 not-in-library-releases = לא בספרייה שלך · { $count ->

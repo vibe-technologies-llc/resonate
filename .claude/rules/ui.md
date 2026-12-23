@@ -1505,7 +1505,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - An album hero shows its release kind eyebrow (`Release::kind`, falling back to *ALBUM*),
     optional disambiguation note, a release facts line (date, country, label, catalog number),
     compact service links, a primary *Download album* action when no tracks are held yet (or
-    *Download missing* with count when partial), and the info mark; right-pressing the cover opens
+    a bare `Icon::Download` mark, its words in the tooltip, when partial), and the info mark; right-pressing the cover opens
     `album_menu_of`. An artist hero shows its artist kind eyebrow, inline top genres, total time
     listened in its subtitle (or *Not in your library* with Play/Shuffle hidden when 0 tracks are
     held), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*

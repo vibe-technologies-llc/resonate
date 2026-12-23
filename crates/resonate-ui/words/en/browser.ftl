@@ -175,7 +175,6 @@ appears-on = Appears on
 not-in-library = Not in library
 download-album = Download album
 download-album-hint = Ask the providers for every track on this album
-download-missing = Download missing ({ $count })
 play-album-hint = Play this album
 play-artist-hint = Play this artist
 not-in-library-releases = Not in your library · { $count ->
