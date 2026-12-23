@@ -8,6 +8,18 @@ use smallvec::SmallVec;
 
 use crate::{theme, words};
 
+const FIRST_STRONG_ISOLATE: char = '\u{2068}';
+
+const POP_ISOLATE: char = '\u{2069}';
+
+pub(crate) fn opening_year(year: i32) -> String {
+    if resonate_words::spoken().is_right_to_left() {
+        format!("{FIRST_STRONG_ISOLATE}{year}{POP_ISOLATE}")
+    } else {
+        year.to_string()
+    }
+}
+
 const PARTS_HELD_INLINE: usize = 6;
 
 pub type Parts<T> = SmallVec<[T; PARTS_HELD_INLINE]>;
@@ -163,6 +175,17 @@ fn rounded(db: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_year_opening_a_line_stands_apart_only_where_the_line_is_read_from_the_right() {
+        assert_eq!(opening_year(2001), "2001");
+
+        resonate_words::speak(resonate_words::Language::Hebrew);
+
+        assert_eq!(opening_year(2001), "\u{2068}2001\u{2069}");
+
+        resonate_words::speak(resonate_words::Language::English);
+    }
 
     #[test]
     fn a_count_drawn_is_grouped_the_way_the_region_settled_writes_it() {

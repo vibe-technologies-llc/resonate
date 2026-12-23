@@ -139,6 +139,11 @@ impl Sleeves {
     pub(crate) fn is_drawing(&self) -> bool {
         !self.drawing.is_empty()
     }
+
+    #[cfg(test)]
+    fn is_handing_over(&self) -> bool {
+        self.laid.leaving().is_some()
+    }
 }
 
 pub(crate) struct BarTint {
@@ -485,6 +490,8 @@ fn tinted_bar(colour: u32, corners: Corners<Across>) -> Div {
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+
     use gpui::TestAppContext;
     use resonate_core::Appearance;
     use resonate_lab::SceneName;
@@ -495,9 +502,21 @@ mod tests {
     fn drawn_once_settled(driven: &mut Driven) -> bool {
         driven.settle();
         driven.until(|root, cx| !root.browsing.read(cx).sleeves.is_drawing());
-        driven.settle();
+        handed_over_whole(driven);
 
         driven.cx.debug_bounds(SLEEVE).is_some()
+    }
+
+    fn handed_over_whole(driven: &mut Driven) {
+        let began = Instant::now();
+
+        while driven.read(|root, cx| root.browsing.read(cx).sleeves.is_handing_over()) {
+            assert!(began.elapsed() < motion::HANDS_OVER * 20);
+
+            thread::sleep(motion::HANDS_OVER / 4);
+            driven.root.update(&mut driven.cx, |_, cx| cx.notify());
+            driven.settle();
+        }
     }
 
     fn first_album(driven: &mut Driven) -> Selection {
@@ -547,6 +566,31 @@ mod tests {
 
             assert!(drawn_once_settled(&mut driven), "{opened:?}");
         }
+    }
+
+    #[gpui::test]
+    fn a_sleeve_left_for_a_listing_fades_out_beneath_it(cx: &mut TestAppContext) {
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+
+        let opened = first_album(&mut driven);
+
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.opened(opened, cx));
+
+        assert!(drawn_once_settled(&mut driven));
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.set_pane(Pane::Statistics, cx);
+        });
+        driven.settle();
+
+        assert!(driven.read(|root, cx| root.browsing.read(cx).sleeves.is_handing_over()));
+        assert!(driven.cx.debug_bounds(SLEEVE).is_some());
+
+        handed_over_whole(&mut driven);
+
+        assert!(driven.cx.debug_bounds(SLEEVE).is_none());
     }
 
     #[gpui::test]

@@ -23,7 +23,9 @@ message signatures and the fallback.
   on first use (`fluent-bundle`'s concurrent bundle), so English pays nothing for languages not
   spoken. Fluent isolates an interpolated value in right-to-left sentences, according to the
   bundle's language, so a Latin song title or a number does not change the order of the surrounding
-  words. Left-to-right catalogs retain the existing output.
+  words. Left-to-right catalogs retain the existing output. A line joined by hand that opens on a
+  year isolates it itself (`format::opening_year`), since cosmic-text drops the figures a line read
+  from the right opens on.
   `plain(index)` formats a message with no variables once per language and
   keeps it, so it is `&'static str` (`Choice::label`, a const-like label stay static);
   `formatted(index, args)` formats each call. A message missing from the spoken language is said in

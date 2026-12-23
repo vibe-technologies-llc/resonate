@@ -789,7 +789,7 @@ fn summary(listed: Measured, year: Option<i32>) -> String {
     let mut parts: format::Parts<String> = smallvec![words::browser::tracks_counted(rows)];
 
     if let Some(year) = year {
-        parts.insert(0, year.to_string());
+        parts.insert(0, format::opening_year(year));
     }
 
     if let Some(total) = listed.length {

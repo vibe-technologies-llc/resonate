@@ -531,14 +531,14 @@ so `editing` sees it.
   placed, moves its label by the whole device pixels between where the capitals would fall and the
   row's middle (`a_label_already_in_the_middle_is_left_where_it_is`,
   `a_label_rounded_up_is_brought_down_by_whole_device_pixels`). `FontMetrics::descent` is negative
-  below the baseline, so gpui's own `baseline_offset` is not the line the painter uses.
+  below the baseline, so the baseline gpui offers from those metrics is not the line the painter uses.
 - **The sidebar's edge is dragged, and only so far** (`views/root/spine.rs`). `theme::sidebar_width()`
   answers from the `Sidebar` laid by `theme::lay_the_sidebar`: a `SidebarWidth` between `NARROWEST`
   and `WIDEST`, in pixels before the text size scales it, or, compact, one tab's row between its two
   insets. A width kept wider than the window has room for gives way until the pane has its
   `PANE_MIN_WIDTH`, never under `AS_BUILT` (`fit_the_sidebar_beside_the_pane`, each render), and
   comes back with the window. `sidebar_edge` is a strip over the edge with the resize pointer and a
-  line lit under it; the grip is held in `Rooms::sidebar_grip`, moved by `drag_surface` like a rail,
+  line lit under it; the grip is held in `Rails::sidebar`, moved by `drag_surface` like a rail,
   and the settings are written once, as it is let go. Dragged under halfway between compact and the
   narrowest it turns compact, and back out past there it is whole; a double press lays it as built.
 - **A compact sidebar is its marks alone.** `kit::navigation_mark` centres the icon and names the
@@ -2967,13 +2967,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     two presses (arming held on `OpenedRecord::Album` so any way the card closes lowers it) =
     `forget_the_match`. Escape closes the card after a magnified cover, before a toast; leaving the
     album closes it; its scrim occludes.
-  - Artist hero: `profile_line`, `heard_on`, genres from the info mark (`kit::tag`). Where
+  - Artist hero: the eyebrow, the name and one line of figures, the genres and services being behind
+    the info mark. Where
     `ArtistDetail::releases_unheld` > 0 a `Tone::Ghost` button *N releases not held* (plus *, M more
     unread*) under `words::browser::unheld_hint` opens `Pane::Missing`; with unread releases and `can_enrich`, *Read the
-    rest* = `read_the_rest_of` (`library.md`). **An artist's services are capped at `SERVICES_SHOWN`
-    (4)** (a release's card and the genre card are uncapped). **Each service is the link it was named
+    rest* = `read_the_rest_of` (`library.md`). **Each service is the link it was named
     from**: `service_names` keeps the first URL per service beside its `Service::title` (omitting
-    `Service::Other`); `heard_on` and the record card draw one pressable name per service, *Open on …*,
+    `Service::Other`); the artist's overview and the record card draw one pressable name per service, *Open on …*,
     handing that exact URL to `cx.open_url`; the press stops propagation and ignores a right click.
 - **The artists pane is a grid or a list; the heading chooses.** `resonate_core::ArtistsDrawn` = `Grid`
   (default) or `List`. `artist_grid` shares the albums grid's `grid_width`/`grid_columns` with round
@@ -4431,7 +4431,7 @@ room before the categories would scroll, down to one card's height; past one car
 scroll. The sum it measures does not move with the list's own height, so a change settles in one
 frame and cannot oscillate
 (`devices_without_room_give_way_to_the_categories_down_to_one_card_and_never_fold`,
-`other_devices_make_way_for_the_services_row_as_for_every_category`). Watches are released when the
+`other_devices_make_way_for_the_last_row_as_for_every_category`). Watches are released when the
 device, sync service or window goes away.
 
 A song is rated explicit by its file content advisory, provider rating or title qualifier; a clean advisory overrides a title qualifier and an unmarked title is never assumed clean. No row draws the rating. A held track menu offers clean and explicit version searches using the title without its rating qualifier and the artist. These searches change no files; results still need the listener to choose a recording.

@@ -49,10 +49,13 @@ use resonate_core::{AlbumId, ArtistsDrawn, MediaLocation, PlaylistId, QueueStamp
 use resonate_engine::{Command, Placement, PlayerState, RepeatMode};
 use resonate_library::{Cut, Library, PlaylistEntry, SortOrder, TokenHeld, Track, TrackQuery};
 
-pub(crate) use self::pacing::{Pace, share_of, speed_along, speed_stepped};
 use self::{
     downloading::DownloadsPanel, footsteps::Footsteps, gathering::Gathering, magnifying::Magnifier,
-    remembered::Remembered, searched::Searched, spine::SidebarGrip, typed_ahead::TypedAhead,
+    remembered::Remembered, searched::Searched, typed_ahead::TypedAhead,
+};
+pub(crate) use self::{
+    pacing::{Pace, share_of, speed_along, speed_stepped},
+    spine::SidebarGrip,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
@@ -522,7 +525,6 @@ pub(crate) struct Rooms {
     pub(crate) heading: Rc<Cell<Pixels>>,
     pub(crate) columns_fit: listing::Fitting,
     pub(crate) reached_unseen: Rc<Cell<bool>>,
-    pub(crate) sidebar_grip: Cell<Option<SidebarGrip>>,
 }
 
 pub(crate) struct Typed {

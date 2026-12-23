@@ -1,5 +1,5 @@
 use gpui::{
-    Context, CursorStyle, Div, MouseButton, MouseDownEvent, Pixels, Point, Stateful, div,
+    App, Context, CursorStyle, Div, MouseButton, MouseDownEvent, Pixels, Point, Stateful, div,
     prelude::*, px, rgb,
 };
 use resonate_core::Sidebar;
@@ -43,7 +43,7 @@ impl SidebarGrip {
 
 impl RootView {
     pub(super) fn sidebar_edge(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let held = self.sidebar_is_held();
+        let held = self.sidebar_is_held(cx);
 
         div()
             .id(EDGE)
@@ -76,22 +76,24 @@ impl RootView {
                         return;
                     }
 
-                    this.rooms.sidebar_grip.set(Some(SidebarGrip {
+                    let grip = SidebarGrip {
                         pressed_at: event.position.x,
                         wide: px(theme::sidebar_width()),
                         was: theme::sidebar(),
-                    }));
+                    };
+
+                    this.rails.update(cx, |rails, _| rails.sidebar = Some(grip));
                     cx.notify();
                 }),
             )
     }
 
-    pub(crate) fn sidebar_is_held(&self) -> bool {
-        self.rooms.sidebar_grip.get().is_some()
+    pub(crate) fn sidebar_is_held(&self, cx: &App) -> bool {
+        self.rails.read(cx).sidebar.is_some()
     }
 
     pub(crate) fn drag_the_sidebar(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let Some(grip) = self.rooms.sidebar_grip.get() else {
+        let Some(grip) = self.rails.read(cx).sidebar else {
             return;
         };
         let reached = grip.reaching(at.x);
@@ -103,7 +105,7 @@ impl RootView {
     }
 
     pub(crate) fn let_the_sidebar_go(&mut self, cx: &mut Context<Self>) {
-        let Some(grip) = self.rooms.sidebar_grip.take() else {
+        let Some(grip) = self.rails.update(cx, |rails, _| rails.sidebar.take()) else {
             return;
         };
         let laid = theme::sidebar();
@@ -153,5 +155,110 @@ impl RootView {
             |this, _, cx| this.turn_the_sidebar(cx),
             cx,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, point};
+    use resonate_core::SidebarWidth;
+    use resonate_lab::SceneName;
+
+    use super::*;
+    use crate::{
+        driven::{Driven, recording_what_is_stored},
+        settings::SettingChange,
+    };
+
+    fn carried_to(driven: &mut Driven, across: f32) -> Sidebar {
+        let edge = driven.bounds_of(EDGE).center();
+
+        driven.drag(edge, point(px(across), edge.y));
+
+        theme::sidebar()
+    }
+
+    #[gpui::test]
+    fn the_edge_carries_the_sidebar_no_further_than_its_range_and_folds_it_to_marks(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+
+        driven.wearing_alone();
+        theme::lay_the_sidebar(Sidebar::default());
+
+        let widest = carried_to(&mut driven, 5_000.0);
+        let narrowest = carried_to(&mut driven, 170.0);
+        let folded = carried_to(&mut driven, 20.0);
+        let opened = carried_to(&mut driven, 260.0);
+
+        assert_eq!(widest.width, SidebarWidth::WIDEST);
+        assert_eq!(narrowest.width, SidebarWidth::NARROWEST);
+        assert!(!narrowest.compact);
+        assert!(folded.compact);
+        assert_eq!(folded.width, SidebarWidth::NARROWEST);
+        assert!(!opened.compact);
+        assert!(opened.width > SidebarWidth::AS_BUILT);
+
+        theme::lay_the_sidebar(Sidebar::default());
+    }
+
+    #[gpui::test]
+    fn a_dragged_width_is_kept_once_as_the_edge_is_let_go(cx: &mut TestAppContext) {
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+
+        driven.wearing_alone();
+        theme::lay_the_sidebar(Sidebar::default());
+
+        let recorded = recording_what_is_stored(&mut driven);
+        let laid = carried_to(&mut driven, 300.0);
+
+        driven.until(|_, _| {
+            recorded.lock().iter().any(|change| {
+                matches!(change, SettingChange::Store(Setting::CompactSidebar(false)))
+            })
+        });
+
+        let widths: Vec<SidebarWidth> = recorded
+            .lock()
+            .iter()
+            .filter_map(|change| match change {
+                SettingChange::Store(Setting::SidebarWidth(width)) => Some(*width),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(widths, [laid.width]);
+
+        theme::lay_the_sidebar(Sidebar::default());
+    }
+
+    #[gpui::test]
+    fn a_wide_sidebar_gives_way_until_the_pane_has_its_room(cx: &mut TestAppContext) {
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+
+        driven.wearing_alone();
+        theme::lay_the_sidebar(Sidebar {
+            width: SidebarWidth::WIDEST,
+            compact: false,
+        });
+
+        theme::fit_the_sidebar_beside_the_pane(2_000.0);
+
+        let roomy = theme::sidebar_width();
+
+        theme::fit_the_sidebar_beside_the_pane(640.0);
+
+        let tight = theme::sidebar_width();
+
+        theme::fit_the_sidebar_beside_the_pane(100.0);
+
+        let tightest = theme::sidebar_width();
+
+        assert_eq!(roomy, f32::from(SidebarWidth::WIDEST.get()));
+        assert_eq!(tight, 640.0 - theme::pane_min_width());
+        assert_eq!(tightest, f32::from(SidebarWidth::AS_BUILT.get()));
+
+        theme::lay_the_sidebar(Sidebar::default());
     }
 }

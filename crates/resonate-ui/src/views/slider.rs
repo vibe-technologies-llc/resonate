@@ -16,7 +16,7 @@ use crate::{
         kit::{self, Found as _, Reading as _, Side},
         looping::LoopDrawn,
         menu,
-        root::{VOLUME_STEP, share_of, speed_along, speed_stepped},
+        root::{SidebarGrip, VOLUME_STEP, share_of, speed_along, speed_stepped},
         spoken::{self, Reading, Spoken},
     },
     words,
@@ -157,6 +157,7 @@ pub(crate) struct Rails {
     volume_unkept: Option<(ZoneId, Volume)>,
     volume_aimed: Option<f32>,
     muted_from: Option<Volume>,
+    pub(crate) sidebar: Option<SidebarGrip>,
 }
 
 impl Default for Rails {
@@ -171,6 +172,7 @@ impl Default for Rails {
             volume_unkept: None,
             volume_aimed: None,
             muted_from: None,
+            sidebar: None,
         }
     }
 }
@@ -351,7 +353,7 @@ impl RootView {
 
     pub(crate) fn drag_surface(&self, cx: &mut Context<Self>) -> Div {
         let held = self.rails.read(cx).is_held() || self.curve_grip.read(cx).held().is_some();
-        let resizes = self.sidebar_is_held();
+        let resizes = self.sidebar_is_held(cx);
 
         div()
             .absolute()

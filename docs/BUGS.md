@@ -55,6 +55,9 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Lyrics
 
 ## Window
+- [M · blocked: cosmic-text] A name read right to left that opens on a figure (*2001 שירים*) is drawn
+  without it on Linux: cosmic-text 0.19 drops the figures leading such a line. The window's own
+  lines isolate theirs (`format::opening_year`, and every catalog's placeables), a tag's text does not
 
 ## Android
 

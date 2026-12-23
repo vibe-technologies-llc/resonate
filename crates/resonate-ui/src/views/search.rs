@@ -1204,7 +1204,8 @@ impl RootView {
 
                     (None, Some(year)) => {
                         format!(
-                            "{year} · {}",
+                            "{} · {}",
+                            format::opening_year(year),
                             words::browser::tracks_counted(album.track_count)
                         )
                     }
