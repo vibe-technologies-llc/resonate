@@ -113,7 +113,11 @@ impl RootView {
             _ => None,
         };
         let mark = self.want_mark(asks, cx);
-        let fitted = self.rooms.columns_fit.shown();
+        let lists = match beside {
+            Beside::AnAlbum => listing::Lists::OneAlbum,
+            Beside::ARun | Beside::ASearch { .. } => listing::Lists::ManyAlbums,
+        };
+        let fitted = self.rooms.columns_fit.shown_of(lists);
         let (title, lit_title, lit_artist) = match &beside {
             Beside::AnAlbum | Beside::ARun => (title, Lit::new(), Lit::new()),
 
@@ -181,7 +185,8 @@ impl RootView {
                     .group_hover(ROW_GROUP, |cell| cell.text_color(rgb(theme::text()))),
             )
             .child(
-                listing::artist_cell(
+                listing::artist_cell_among(
+                    lists,
                     self.performed_by(("missing-artist", index), artist, performer, cx)
                         .debug_selector(move || format!("unheld-artist-{index}"))
                         .flex_shrink(1.0)

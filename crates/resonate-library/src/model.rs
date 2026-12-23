@@ -139,7 +139,6 @@ pub struct VaultObject {
 pub struct Measured {
     pub rows: u32,
     pub length: Option<Duration>,
-    pub lossless: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

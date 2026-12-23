@@ -232,6 +232,12 @@ pub(crate) struct Shown {
     pub(crate) album: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lists {
+    ManyAlbums,
+    OneAlbum,
+}
+
 impl Shown {
     const EVERY_COLUMN: Self = Self {
         format: true,
@@ -248,22 +254,29 @@ impl Shown {
         album: false,
     };
 
-    fn within(room: Pixels, with_cover: bool, controls: usize) -> Self {
-        if room <= px(0.0) {
-            return Self::EVERY_COLUMN;
-        }
-
+    fn within(room: Pixels, lists: Lists, controls: usize) -> Self {
         [Self::EVERY_COLUMN, Self::WITHOUT_FORMAT]
             .into_iter()
-            .find(|shown| shown.width(with_cover, controls) <= f32::from(room))
+            .map(|shown| shown.of(lists))
+            .find(|shown| room <= px(0.0) || shown.width(lists, controls) <= f32::from(room))
             .unwrap_or(Self::NAMES_ALONE)
     }
 
-    fn width(self, with_cover: bool, controls: usize) -> f32 {
+    const fn of(self, lists: Lists) -> Self {
+        match lists {
+            Lists::ManyAlbums => self,
+            Lists::OneAlbum => Self {
+                album: false,
+                ..self
+            },
+        }
+    }
+
+    fn width(self, lists: Lists, controls: usize) -> f32 {
         let scale = theme::worn().text_size.scale();
         let beside_names = [
             Some(theme::row_number()),
-            with_cover.then(theme::row_cover),
+            (lists == Lists::ManyAlbums).then(theme::row_cover),
             self.album.then_some(ALBUM_AT_LEAST * scale),
             self.format.then(theme::row_format),
             Some(theme::row_length()),
@@ -280,21 +293,25 @@ impl Shown {
 
 pub(crate) struct Fitting {
     room: Rc<Cell<Pixels>>,
-    shown: Cell<Shown>,
+    controls: Cell<usize>,
 }
 
 impl Default for Fitting {
     fn default() -> Self {
         Self {
             room: Rc::new(Cell::new(px(0.0))),
-            shown: Cell::new(Shown::EVERY_COLUMN),
+            controls: Cell::new(browser::TRACK_CONTROLS),
         }
     }
 }
 
 impl Fitting {
     pub(crate) fn shown(&self) -> Shown {
-        self.shown.get()
+        self.shown_of(Lists::ManyAlbums)
+    }
+
+    pub(crate) fn shown_of(&self, lists: Lists) -> Shown {
+        Shown::within(self.room.get(), lists, self.controls.get())
     }
 }
 
@@ -346,6 +363,13 @@ fn artist_room() -> Div {
         .flex_basis(px(theme::row_artist()))
         .min_w(px(0.0))
         .overflow_hidden()
+}
+
+fn artist_room_among(lists: Lists) -> Div {
+    match lists {
+        Lists::ManyAlbums => artist_room(),
+        Lists::OneAlbum => artist_room().flex_grow(1.0),
+    }
 }
 
 pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
@@ -431,7 +455,11 @@ pub(crate) fn matched_within(cut: kit::Cut, lit: Lit) -> Matched {
 }
 
 pub(crate) fn artist_cell(artist: impl IntoElement) -> Div {
-    artist_room()
+    artist_cell_among(Lists::ManyAlbums, artist)
+}
+
+pub(crate) fn artist_cell_among(lists: Lists, artist: impl IntoElement) -> Div {
+    artist_room_among(lists)
         .flex_in_reading_order()
         .text_color(rgb(theme::muted()))
         .truncate()
@@ -532,16 +560,16 @@ fn row_mark(icon: Icon) -> Div {
 
 pub(crate) fn columns(
     numbered: &'static str,
-    with_cover: bool,
+    lists: Lists,
     trailing_controls: usize,
     sorted: Sorted,
     fitting: &Fitting,
     controls: &Controls,
     cx: &mut Context<RootView>,
 ) -> Div {
-    let shown = Shown::within(fitting.room.get(), with_cover, trailing_controls);
+    fitting.controls.set(trailing_controls);
 
-    fitting.shown.set(shown);
+    let shown = fitting.shown_of(lists);
 
     let number = heads(
         sorted.number,
@@ -562,7 +590,7 @@ pub(crate) fn columns(
     let artist = heads(
         Sortable::Artist,
         words::listing::artist(),
-        artist_room(),
+        artist_room_among(lists),
         sorted,
         controls,
         cx,
@@ -599,7 +627,7 @@ pub(crate) fn columns(
         .relative()
         .child(kit::measures_its_width(Rc::clone(&fitting.room)))
         .child(number)
-        .when(with_cover, |header| {
+        .when(lists == Lists::ManyAlbums, |header| {
             header.child(div().w(px(theme::row_cover())).flex_none())
         })
         .child(title)
@@ -715,15 +743,16 @@ mod tests {
     use super::*;
 
     fn fitted_in(room: f32) -> Shown {
-        Shown::within(px(room), true, browser::TRACK_CONTROLS)
+        Shown::within(px(room), Lists::ManyAlbums, browser::TRACK_CONTROLS)
     }
 
     #[test]
     fn a_narrowing_listing_gives_up_the_format_then_the_album_before_the_names() {
         let _worn = crate::theme::alongside();
 
-        let every = Shown::EVERY_COLUMN.width(true, browser::TRACK_CONTROLS);
-        let without_format = Shown::WITHOUT_FORMAT.width(true, browser::TRACK_CONTROLS);
+        let every = Shown::EVERY_COLUMN.width(Lists::ManyAlbums, browser::TRACK_CONTROLS);
+        let without_format =
+            Shown::WITHOUT_FORMAT.width(Lists::ManyAlbums, browser::TRACK_CONTROLS);
 
         assert_eq!(fitted_in(every), Shown::EVERY_COLUMN);
         assert_eq!(fitted_in(every - 1.0), Shown::WITHOUT_FORMAT);
@@ -735,6 +764,19 @@ mod tests {
     #[test]
     fn a_listing_not_yet_measured_draws_every_column() {
         assert_eq!(fitted_in(0.0), Shown::EVERY_COLUMN);
+    }
+
+    #[test]
+    fn one_albums_songs_never_name_it_and_give_its_room_to_the_format() {
+        let _worn = crate::theme::alongside();
+
+        let within = |room: f32| Shown::within(px(room), Lists::OneAlbum, browser::TRACK_CONTROLS);
+        let too_narrow_among_many =
+            Shown::EVERY_COLUMN.width(Lists::ManyAlbums, browser::TRACK_CONTROLS) - 1.0;
+
+        assert!([0.0, 1.0, 9_000.0].iter().all(|room| !within(*room).album));
+        assert!(!fitted_in(too_narrow_among_many).format);
+        assert!(within(too_narrow_among_many).format);
     }
 
     #[test]

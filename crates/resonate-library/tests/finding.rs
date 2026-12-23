@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use resonate_core::MediaLocation;
 use resonate_library::{
-    AlbumQuery, ArtistMatch, ArtistQuery, Codec, Library, Result, SavedQuery, SortOrder, TrackQuery,
+    AlbumQuery, ArtistMatch, ArtistQuery, Library, Result, SavedQuery, SortOrder, TrackQuery,
 };
 
 use crate::support::{
@@ -329,8 +329,6 @@ fn search_text_that_would_break_the_index_query_is_treated_as_words() -> Result<
 
 #[test]
 fn a_count_answers_for_the_whole_match_where_a_page_answers_for_itself() -> Result<()> {
-    const MP3: i64 = 7;
-
     let tree = Tree::new();
 
     for index in 0..5 {
@@ -344,31 +342,9 @@ fn a_count_answers_for_the_whole_match_where_a_page_answers_for_itself() -> Resu
         );
     }
 
-    let database = tree.path().join("library.db");
-    let library = Library::open(&database)?;
+    let library = Library::open(&tree.path().join("library.db"))?;
 
     scan(&library, &options(&tree))?;
-
-    beside(&database)
-        .execute(
-            "UPDATE tracks SET codec = ?1 WHERE title IN ('track 0', 'track 1')",
-            [MP3],
-        )
-        .expect("the catalog takes a codec");
-
-    assert_eq!(
-        library
-            .tracks(&TrackQuery {
-                sort: SortOrder::Title,
-                reading: SortOrder::Title.reads(),
-                ..TrackQuery::default()
-            })?
-            .iter()
-            .filter(|track| track.codec == Codec::Mp3)
-            .count(),
-        2,
-        "the code this test writes is not the one the catalog reads as mp3"
-    );
 
     let paged = TrackQuery {
         sort: SortOrder::Title,
@@ -385,10 +361,6 @@ fn a_count_answers_for_the_whole_match_where_a_page_answers_for_itself() -> Resu
     })?;
 
     assert_eq!(whole.rows, 5);
-    assert_eq!(
-        whole.lossless, 3,
-        "the two rows written as mp3 were counted lossless"
-    );
     assert!(whole.length.is_some());
 
     let capped = library.measured(&paged)?;

@@ -83,7 +83,6 @@ kind = סוג
 about-this-record = על ההוצאה הזו
 genres = ז׳אנרים
 on = בשירותים
-all-lossless = הכול ללא אובדן
 albums-counted = { $count ->
     [one] אלבום אחד
     [two] שני אלבומים
@@ -140,10 +139,8 @@ releases-not-in-your-library = לא בספרייה שלך · { $count ->
 disc-named = דיסק { $disc } · { $named }
 disc = דיסק { $disc }
 discs = { $count } דיסקים
-on-services = בשירותים:{" "}
 open-on = פתיחה בשירות { $service }
 unnamed-artist = אמן { $id }
-lossless = { $count } ללא אובדן
 shown = { $named } · { $drawn } מוצגים
 way-back-hint = חזרה למקום שממנו זה נפתח — { $keys }
 narrow-by-the-search = צמצום לפי “{ $words }”

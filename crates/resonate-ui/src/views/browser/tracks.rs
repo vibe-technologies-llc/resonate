@@ -81,6 +81,11 @@ impl RootView {
         });
         let heading = self.heading(cx);
         let in_an_album = matches!(self.library.read(cx).selection(), Selection::Album(_));
+        let lists = if in_an_album {
+            listing::Lists::OneAlbum
+        } else {
+            listing::Lists::ManyAlbums
+        };
         let credited: Option<String> = match self.library.read(cx).selection() {
             Selection::Album(album) => self
                 .library
@@ -144,7 +149,7 @@ impl RootView {
             .when(!nothing && listing_shown, |pane| {
                 pane.child(listing::columns(
                     "#",
-                    !in_an_album,
+                    lists,
                     if self.adding_songs_to.is_some() {
                         TRACK_ADD_CONTROLS
                     } else {
@@ -309,7 +314,12 @@ impl RootView {
             .library
             .read(cx)
             .favours(Favoured::Track(id), track.favourite.is_some());
-        let fitted = self.rooms.columns_fit.shown();
+        let lists = if in_an_album {
+            listing::Lists::OneAlbum
+        } else {
+            listing::Lists::ManyAlbums
+        };
+        let fitted = self.rooms.columns_fit.shown_of(lists);
         let album_title = if fitted.album {
             self.album_titled(track.album_id, cx)
         } else {
@@ -369,7 +379,8 @@ impl RootView {
                 lit_title,
                 playing,
             ))
-            .child(listing::artist_cell(
+            .child(listing::artist_cell_among(
+                lists,
                 self.opens(
                     ("track-artist", index),
                     listing::matched(

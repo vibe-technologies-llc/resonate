@@ -14,8 +14,6 @@ const PATCHES_ACROSS: usize = 12;
 
 const PATCHES_DOWN: usize = 6;
 
-const LISTED_FROM: f32 = HEADING_TAKES - 0.08;
-
 const SEEN_ON_THE_DARK: f32 = 0.62;
 
 const SEEN_ON_THE_LIGHT: f32 = 0.42;
@@ -289,7 +287,7 @@ fn along(from: f32, to: f32, at: f32) -> f32 {
 }
 
 fn listed(down: f32) -> f32 {
-    along(LISTED_FROM, HEADING_TAKES, down)
+    along(0.0, HEADING_TAKES, down)
 }
 
 fn middle(nth: usize, side: usize) -> f32 {
@@ -594,6 +592,38 @@ mod tests {
             .zip(tones.background.to_be_bytes())
         {
             assert!(drawn.abs_diff(own) <= 1, "{last:06x} at its foot");
+        }
+    }
+
+    const A_TENTH_FALLS_AT_MOST: f32 = 0.25;
+
+    #[test]
+    fn a_ground_fades_a_little_at_a_time_and_never_drops_at_the_headings_foot() {
+        let _alone = theme::alone();
+
+        for theme in [Theme::Resonate, Theme::Charcoal, Theme::Amoled] {
+            let tones = wearing(theme);
+            let white = painted(|_, _| 0xff_ff_ff);
+
+            let ground = ground_bgra(&[of(&white)], tones).expect("a ground of a white cover");
+
+            let lit: Vec<f32> = (0..DOWN)
+                .map(|row| {
+                    let across = row * ACROSS..(row + 1) * ACROSS;
+
+                    across.map(|at| f32::from(ground[at * 4 + 1])).sum::<f32>() / ACROSS as f32
+                })
+                .collect();
+            let whole = lit[0] - lit[DOWN - 1];
+            let steepest = lit
+                .windows(DOWN / 10)
+                .map(|tenth| tenth[0] - tenth[tenth.len() - 1])
+                .fold(0.0, f32::max);
+
+            assert!(
+                steepest <= whole * A_TENTH_FALLS_AT_MOST,
+                "{theme:?} falls {steepest} of {whole} in a tenth of its height"
+            );
         }
     }
 

@@ -369,40 +369,6 @@ pub(super) fn service_names(links: &[Link]) -> Vec<HeardOn> {
     named
 }
 
-const SERVICES_SHOWN: usize = 4;
-
-pub(super) fn heard_on(
-    root: &RootView,
-    id: &'static str,
-    services: Vec<HeardOn>,
-    room: Pixels,
-    cx: &mut Context<RootView>,
-) -> Option<Div> {
-    if services.is_empty() {
-        return None;
-    }
-
-    let mut line = kit::wraps_within(room)
-        .items_center()
-        .text_size(px(theme::text_sm()))
-        .text_color(rgb(theme::muted()))
-        .child(words::browser::on_services());
-
-    for (at, heard) in services.into_iter().take(SERVICES_SHOWN).enumerate() {
-        if at > 0 {
-            line = line.child(div().px_1().child("·"));
-        }
-
-        line = line.child(service_link(
-            root,
-            ElementId::NamedInteger(id.into(), at as u64),
-            heard,
-            cx,
-        ));
-    }
-    Some(line)
-}
-
 pub(super) fn fact_row(fact: &Fact) -> Div {
     div()
         .flex_in_reading_order()

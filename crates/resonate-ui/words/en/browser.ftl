@@ -83,7 +83,6 @@ kind = Kind
 about-this-record = About this record
 genres = Genres
 on = On
-all-lossless = all lossless
 albums-counted = { $count ->
     [one] { $count } album
    *[other] { $count } albums
@@ -131,10 +130,8 @@ releases-not-in-your-library = Not in your library · { $count ->
 disc-named = Disc { $disc } · { $named }
 disc = Disc { $disc }
 discs = { $count } discs
-on-services = On{"\u00A0"}
 open-on = Open on { $service }
 unnamed-artist = artist { $id }
-lossless = { $count } lossless
 shown = { $named } · { $drawn } shown
 way-back-hint = Back to where this was opened from — { $keys }
 narrow-by-the-search = Narrow by “{ $words }”

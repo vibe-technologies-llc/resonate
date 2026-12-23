@@ -1441,7 +1441,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `views/sleeve.rs` the drawing). An album, playlist, suggestion or explore playlist lies on a
   *ground* of its covers' colours (`wears_the_ground_of`: the covers side by side, each averaged
   into `PATCHES_ACROSS` by `PATCHES_DOWN` patches and smoothed by a B-spline, never a blur of the
-  picture itself), fading to the pane's background at its foot, with no line under the heading. An
+  picture itself), fading to the pane's
+  background at its foot a little at every row, so no step shows under the buttons
+  (`a_ground_fades_a_little_at_a_time_and_never_drops_at_the_headings_foot`), with no line under the heading. An
   artist's page adds the picture itself (`wears_the_picture`: the portrait, else the cover of the
   first record that has one) at the end edge, the left in a right-to-left language, dissolving
   toward the words and its foot. A listing, a search and every tool pane stay plain.
@@ -1518,11 +1520,11 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `a_row_played_from_a_listing_read_in_part_queues_the_whole_listing_from_that_row`).
     **With shuffle on, a row pressed in a search of the whole library (nothing scoped) plays the whole library from that song** (`with_the_whole_library`), shuffle left on, so a search picks where the shuffle starts and does not narrow it; a row on an album or artist page the box still narrows plays that page's listing, and a pressed song the library read does not hold (`is:hidden`) falls to the listing drawn (`play_from_the_listing_read_whole`). `RootView::play` clears the playing-playlist mark that only `play_playlist` sets.
   - An album hero shows its release kind eyebrow (`Release::kind`, falling back to *ALBUM*),
-    optional disambiguation note, a release facts line (date, country, label, catalog number),
-    compact service links, a primary *Download album* action when no tracks are held yet (or
+    optional disambiguation note and one line of its year, count of tracks and length (what its
+    release and its services say is on the record card alone, behind the info mark), a primary *Download album* action when no tracks are held yet (or
     a bare `Icon::Download` mark, its words in the tooltip, when partial), and the info mark; right-pressing the cover opens
-    `album_menu_of`. An artist hero shows its artist kind eyebrow, inline top genres, total time
-    listened in its subtitle (or *Not in your library* when 0 tracks are held, Play and
+    `album_menu_of`. An artist hero shows its artist kind eyebrow and one line of what is held, total time
+    listened in it, its place, years, genres and services being the *Overview*'s *About* card's (or *Not in your library* when 0 tracks are held, Play and
     Shuffle then asking the services that play in place, in turn, for the songs crediting the artist and
     playing the first service's that has any, a notice saying why where none does:
     `RootView::play_from_the_services`), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*
@@ -1541,6 +1543,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     under a title is `kit::linked_subtitle` (`kit::subtitle` over an `opens` stretched the link across
     the column).
 - **A track row is the same cells wherever drawn: number, cover, title, artist, album, format, length.**
+  An album's own page draws neither the cover nor the album (`listing::Lists::OneAlbum`), which its
+  heading already says, and shares the room between title and artist, which left to the title alone
+  opened a gap between them (`an_albums_own_page_draws_no_album_column_and_the_tracks_pane_still_does`).
   `listing::columns` = the header the tracks pane, queue and opened playlist put over their rows;
   `number_cell`, `title_cell`, `artist_cell`, `album_cell`, `format_cell`, `length_cell` the cells under
   it, so no two disagree about a width. The column labels share the pane's ground with the
@@ -1550,7 +1555,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   height. There is no heard cell: how often a song was heard is the
   Sort pop-up's plays and last-played orders and the inspector's card. Title, artist and album give way
   together (`artist_room` and `album_room` start from `theme::row_artist()`, `title_room` a quarter
-  wider, all shrink, only the title growing). The title is medium, semibold while playing.
+  wider, all shrink, only the title growing, but on an album's own page, where the artist grows
+  as much: `artist_room_among`). The title is medium, semibold while playing.
   The album cell is a link like the artist's
   (`RootView::album_link`: `listing::matched` lights a search match in `Column::Album`,
   `RootView::opens` gives the pointer lighting, the link role and `Selection::Album`); a row's album

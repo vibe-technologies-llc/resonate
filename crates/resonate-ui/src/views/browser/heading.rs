@@ -4,14 +4,13 @@ use gpui::{
     Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px, rgb,
 };
 use resonate_core::{AlbumId, ArtistId};
-use resonate_library::{ArtistDetail, ArtistTotals, Favoured, Measured, ReleaseDetail};
+use resonate_library::{ArtistDetail, ArtistTotals, Favoured, Measured};
 use smallvec::smallvec;
 
 use super::{
     artists::portrait_frame,
     menus::{AlbumMenu, ArtistMenu, album_menu_of, artist_menu_of},
-    pressings::pressings,
-    record::{genre_names, heard_on, is_matched, record_of, service_names},
+    record::{genre_names, is_matched, record_of},
 };
 use crate::{
     Drawn, LibraryModel, Portrayed, ResonateApp, Selection, format,
@@ -32,8 +31,6 @@ use crate::{
     },
     words,
 };
-
-const HERO_GENRES_SHOWN: usize = 4;
 
 impl RootView {
     pub(super) fn heading(&self, cx: &mut Context<Self>) -> Div {
@@ -219,10 +216,6 @@ impl RootView {
         let disambiguation = release
             .and_then(|release| release.disambiguation.clone())
             .filter(|note| !note.trim().is_empty());
-        let release_facts = release.and_then(album_facts_line);
-        let services = release
-            .map(|release| service_names(&release.links))
-            .unwrap_or_default();
         let record = release.and_then(record_of);
 
         let findable = library.can_enrich() && !release.is_some_and(is_matched);
@@ -365,20 +358,7 @@ impl RootView {
                         ),
                 )
             })
-            .child(kit::subtitle(under))
-            .when_some(release_facts, |column, facts| {
-                column.child(
-                    div()
-                        .text_size(px(theme::text_xs()))
-                        .text_color(rgb(theme::muted()))
-                        .truncate()
-                        .child(SharedString::from(facts)),
-                )
-            })
-            .when_some(
-                heard_on(self, "album-heard-on", services, words_within, cx),
-                Div::child,
-            );
+            .child(kit::subtitle(under));
 
         kit::hero_heading()
             .child(self.way_back(cx))
@@ -404,13 +384,7 @@ impl RootView {
         let disambiguation = detail
             .and_then(|detail| detail.disambiguation.clone())
             .filter(|note| !note.trim().is_empty());
-        let profile = detail.and_then(profile_line);
-        let genres = detail
-            .map(|detail| genre_names(&detail.genres))
-            .unwrap_or_default();
-        let services = detail
-            .map(|detail| service_names(&detail.links))
-            .unwrap_or_default();
+        let has_genres = detail.is_some_and(|detail| !genre_names(&detail.genres).is_empty());
         let missing_shown = cx.global::<ResonateApp>().tabs.missing;
         let unheld = detail
             .map(|detail| {
@@ -480,20 +454,6 @@ impl RootView {
             cx,
         );
 
-        let inline_genres = (!genres.is_empty()).then(|| {
-            let mut tags = div()
-                .flex_in_reading_order()
-                .flex_wrap()
-                .items_center()
-                .gap_1p5()
-                .pt_0p5();
-
-            for genre in genres.iter().take(HERO_GENRES_SHOWN) {
-                tags = tags.child(kit::tag(genre.clone()));
-            }
-            tags
-        });
-
         let action_bar = if has_held_tracks {
             self.page_actions(Favoured::Artist(id), favourite, cx)
         } else {
@@ -525,18 +485,10 @@ impl RootView {
                     }),
             )
             .child(kit::hero_title(SharedString::from(name), words_within))
-            .child(kit::subtitle(under))
-            .when_some(profile, |column, profile| {
-                column.child(kit::subtitle(profile))
-            })
-            .children(inline_genres)
-            .when_some(
-                heard_on(self, "artist-heard-on", services, words_within, cx),
-                Div::child,
-            );
+            .child(kit::subtitle(under));
 
         let actions = action_bar
-            .when(!genres.is_empty(), |row| {
+            .when(has_genres, |row| {
                 row.child(self.in_the_pane_ring_at(
                     kit::icon_button("artist-genres", Icon::Info, words::browser::genres_hint()),
                     move |this, at, cx| this.show_the_artist(id, at, cx),
@@ -789,51 +741,6 @@ impl ArtistShows {
     }
 }
 
-fn album_facts_line(release: &ReleaseDetail) -> Option<String> {
-    let mut parts: format::Parts<String> = format::Parts::new();
-
-    if let Some(date) = release.date.as_deref() {
-        parts.push(date.to_owned());
-    }
-
-    if let Some(label) = release.label.as_deref() {
-        parts.push(label.to_owned());
-    }
-
-    if let Some(format) = pressings(&release.media) {
-        parts.push(format);
-    }
-
-    (!parts.is_empty()).then(|| parts.join(" · "))
-}
-
-fn profile_line(detail: &ArtistDetail) -> Option<String> {
-    let mut parts: format::Parts<String> = format::Parts::new();
-
-    if let Some(kind) = detail.kind.as_deref() {
-        parts.push(kind.to_owned());
-    }
-
-    if let Some(place) = detail.area.as_deref().or(detail.country.as_deref()) {
-        parts.push(place.to_owned());
-    }
-
-    if let Some(years) = years_of(detail.span.begin.as_deref(), detail.span.end.as_deref()) {
-        parts.push(years);
-    }
-
-    (!parts.is_empty()).then(|| parts.join(" · "))
-}
-
-fn years_of(begin: Option<&str>, end: Option<&str>) -> Option<String> {
-    match (begin.map(year_of), end.map(year_of)) {
-        (Some(begin), Some(end)) => Some(format!("{begin}–{end}")),
-        (Some(begin), None) => Some(format!("{begin}–")),
-        (None, Some(end)) => Some(format!("–{end}")),
-        (None, None) => None,
-    }
-}
-
 pub(crate) fn year_of(date: &str) -> &str {
     date.get(..4).unwrap_or(date)
 }
@@ -882,7 +789,6 @@ fn held_by_the_artist(totals: ArtistTotals, now: SystemTime) -> String {
 
 fn summary(listed: Measured, year: Option<i32>) -> String {
     let rows = listed.rows as usize;
-    let lossless = listed.lossless as usize;
     let mut parts: format::Parts<String> = smallvec![words::browser::tracks_counted(rows)];
 
     if let Some(year) = year {
@@ -891,12 +797,6 @@ fn summary(listed: Measured, year: Option<i32>) -> String {
 
     if let Some(total) = listed.length {
         parts.push(format::spanned(total));
-    }
-
-    if lossless > 0 && lossless == rows {
-        parts.push(words::browser::all_lossless().to_owned());
-    } else if lossless > 0 {
-        parts.push(words::browser::lossless(lossless));
     }
 
     parts.join(" · ")

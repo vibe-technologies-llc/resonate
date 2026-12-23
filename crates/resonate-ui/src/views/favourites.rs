@@ -210,7 +210,7 @@ impl RootView {
             .min_h(px(0.0))
             .child(listing::columns(
                 "#",
-                true,
+                listing::Lists::ManyAlbums,
                 TRACK_CONTROLS,
                 sorting::favourites_sorted(self, cx),
                 &self.rooms.columns_fit,

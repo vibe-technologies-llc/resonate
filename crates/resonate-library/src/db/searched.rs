@@ -332,20 +332,16 @@ pub(crate) fn measured_narrowed(
     let (sql, binds) = match whole {
         true => (
             format!(
-                "SELECT count(*), sum(tracks.duration * 1.0 / tracks.sample_rate),
-                        sum(tracks.codec IN ({})){}",
-                lossless_codes(),
+                "SELECT count(*), sum(tracks.duration * 1.0 / tracks.sample_rate){}",
                 scoped.from,
             ),
             scoped.binds,
         ),
         false => (
             format!(
-                "SELECT count(*), sum(seconds), sum(lossless) FROM
-                 (SELECT tracks.duration * 1.0 / tracks.sample_rate AS seconds,
-                         tracks.codec IN ({}) AS lossless{}
+                "SELECT count(*), sum(seconds) FROM
+                 (SELECT tracks.duration * 1.0 / tracks.sample_rate AS seconds{}
                   ORDER BY {} LIMIT ? OFFSET ?)",
-                lossless_codes(),
                 scoped.from,
                 track_order(query, scoped.ranked)
             ),
@@ -368,7 +364,6 @@ pub(crate) fn measured_narrowed(
                 Ok(Measured {
                     rows: row.get::<_, i64>(0)? as u32,
                     length: played(row.get::<_, Option<f64>>(1)?),
-                    lossless: row.get::<_, Option<i64>>(2)?.unwrap_or_default() as u32,
                 })
             })
             .map_err(|source| Error::store(StoreOp::Query, source))
@@ -504,15 +499,6 @@ pub(crate) fn distinct_pictures(
     }
 
     Ok(pictured)
-}
-
-fn lossless_codes() -> String {
-    Codec::ALL
-        .iter()
-        .filter(|codec| codec.is_lossless())
-        .map(|codec| store::codec_code(*codec).to_string())
-        .collect::<Vec<String>>()
-        .join(",")
 }
 
 pub(super) fn scoped_missing(narrowing: Option<&str>) -> Option<Scoped> {

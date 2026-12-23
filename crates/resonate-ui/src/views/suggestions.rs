@@ -590,7 +590,7 @@ impl RootView {
             .children(mix_banner)
             .child(listing::columns(
                 "#",
-                true,
+                listing::Lists::ManyAlbums,
                 TRACK_CONTROLS,
                 sorting::unsorted(),
                 &self.rooms.columns_fit,

@@ -1513,6 +1513,35 @@ mod tests {
     }
 
     #[gpui::test]
+    fn an_albums_own_page_draws_no_album_column_and_the_tracks_pane_still_does(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let library = albums_scanned_out_of_alphabetical_order(&folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        assert!(driven.cx.debug_bounds("sort-by-album").is_some());
+
+        driven.click("track-album-0");
+
+        assert!(driven.cx.debug_bounds("sort-by-title").is_some());
+        assert!(driven.cx.debug_bounds("sort-by-album").is_none());
+        assert!(driven.cx.debug_bounds("track-album-0").is_none());
+
+        let title = driven
+            .cx
+            .debug_bounds("sort-by-title")
+            .expect("the title's heading");
+        let artist = driven
+            .cx
+            .debug_bounds("sort-by-artist")
+            .expect("the artist's heading");
+
+        assert!(title.size.width < artist.size.width * 1.3);
+    }
+
+    #[gpui::test]
     fn a_zone_added_is_shown_with_a_queue_of_its_own_and_switching_back_touches_neither(
         cx: &mut TestAppContext,
     ) {

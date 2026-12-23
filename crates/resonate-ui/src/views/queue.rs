@@ -811,7 +811,7 @@ impl RootView {
             .child(heading)
             .child(listing::columns(
                 "",
-                true,
+                listing::Lists::ManyAlbums,
                 ROW_CONTROLS,
                 sorting::queue_sorted(self, cx),
                 &self.rooms.columns_fit,

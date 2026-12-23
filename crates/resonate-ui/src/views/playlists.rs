@@ -723,7 +723,7 @@ impl RootView {
             .when(!entries.is_empty(), |pane| {
                 pane.child(listing::columns(
                     "#",
-                    true,
+                    listing::Lists::ManyAlbums,
                     rows.control_count(),
                     sorting::playlist_sorted(self, cx),
                     &self.rooms.columns_fit,
