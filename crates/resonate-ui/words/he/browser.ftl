@@ -186,6 +186,10 @@ download-album = הורדת האלבום
 download-album-hint = בקשה מהספקים לכל הרצועות באלבום הזה
 play-album-hint = ניגון האלבום הזה
 play-artist-hint = ניגון האמן הזה
+shuffle-artist-hint = ניגון האמן הזה, בערבוב
+looking-for-songs-by = מחפש שירים של { $artist }
+no-service-to-play-from = אין בספרייה שלך שירים של { $artist }, ולא הוגדר שירות שאפשר לנגן ממנו
+no-songs-served = לא נמצאו שירים של { $artist } אצל { $services }
 not-in-library-releases = לא בספרייה שלך · { $count ->
     [one] הוצאה אחת
     [two] שתי הוצאות

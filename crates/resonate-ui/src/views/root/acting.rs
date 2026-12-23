@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use gpui::{App, Context, Task, Window};
-use resonate_core::{Span, TrackId};
+use gpui::{App, Context, SharedString, Task, Window};
+use resonate_core::{MediaLocation, Span, TrackId};
 use resonate_engine::{Command, Placement};
 use resonate_library::{Cut, SavedQuery, Track};
 
-use super::{RootView, listed, read_each};
+use super::{RootView, listed, read_each, somewhere_in};
 use crate::{
-    Selection,
+    Notice, ResonateApp, Selection,
+    served::Serves,
     toast::{self},
     views::{
         playlists::Held,
@@ -16,6 +17,64 @@ use crate::{
     },
     words,
 };
+
+const SERVICES_APART: &str = ", ";
+
+#[derive(Default)]
+struct ServedOfAnArtist {
+    songs: Vec<MediaLocation>,
+    answered: Vec<String>,
+    refused: Vec<String>,
+}
+
+fn served_of(services: &[Arc<dyn Serves>], artist: &str) -> ServedOfAnArtist {
+    let mut served = ServedOfAnArtist::default();
+
+    for serves in services {
+        let service = serves.title().to_owned();
+
+        match serves.search(artist) {
+            Ok(found) => {
+                served.songs = found
+                    .songs
+                    .into_iter()
+                    .filter(|song| {
+                        song.artists
+                            .as_ref()
+                            .is_some_and(|names| names.credits(artist))
+                    })
+                    .map(|song| song.location)
+                    .collect();
+                served.answered.push(service);
+            }
+
+            Err(error) => {
+                tracing::warn!(%error, %service, "a service could not be asked for an artist's songs");
+                served.refused.push(service);
+            }
+        }
+
+        if !served.songs.is_empty() {
+            break;
+        }
+    }
+    served
+}
+
+fn nothing_served(served: &ServedOfAnArtist, artist: &str) -> Notice {
+    match served.refused.is_empty() {
+        true => Notice::Noted(
+            words::browser::NoSongsServed {
+                artist,
+                services: served.answered.join(SERVICES_APART),
+            }
+            .said(),
+        ),
+        false => Notice::Trouble(words::better::could_not_ask(
+            served.refused.join(SERVICES_APART),
+        )),
+    }
+}
 
 impl RootView {
     pub(super) fn move_reached_rows(&mut self, step: Step, cx: &mut Context<Self>) {
@@ -375,6 +434,63 @@ impl RootView {
                         cx,
                     );
                 }
+            });
+            let _ = outcome;
+        });
+
+        self.gathers(reading, cx);
+    }
+
+    pub(crate) fn play_from_the_services(
+        &mut self,
+        artist: SharedString,
+        shuffled: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let app = cx.global::<ResonateApp>();
+        let mut services = app.serving.opened(&app.online);
+
+        services.retain(|serves| serves.plays_songs());
+
+        if services.is_empty() {
+            self.report(
+                Notice::Noted(words::browser::no_service_to_play_from(&*artist)),
+                cx,
+            );
+            return;
+        }
+
+        self.report(
+            Notice::Noted(words::browser::looking_for_songs_by(&*artist)),
+            cx,
+        );
+
+        let zone = self.zone_acted_on(cx);
+        let sought = artist.clone();
+        let asking = cx
+            .background_executor()
+            .spawn(async move { served_of(&services, &sought) });
+
+        let reading = cx.spawn(async move |this, cx| {
+            let served = asking.await;
+            let outcome = this.update(cx, |this, cx| {
+                if served.songs.is_empty() {
+                    this.report(nothing_served(&served, &artist), cx);
+                    return;
+                }
+
+                this.act_on_the_zone(zone, cx, |this, cx| {
+                    let start_at = match shuffled {
+                        true => somewhere_in(served.songs.len()),
+                        false => 0,
+                    };
+
+                    this.play_served(served.songs, start_at, cx);
+
+                    if shuffled {
+                        this.send(Command::SetShuffle(true), cx);
+                    }
+                });
             });
             let _ = outcome;
         });

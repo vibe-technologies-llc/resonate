@@ -1443,7 +1443,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **A page says what it wears while its heading is drawn, and the region draws it beneath.**
     `Region::Pane` takes the sleeve off, draws the pane, then puts `sleeve_under` behind it, so a
     page that stops naming its art shows none. The sleeve is absolute at the pane's top and
-    `sleeve_height` tall, the heading down to the picture's foot taking `HEADING_TAKES` of it; the rows scroll over it and it
+    `sleeve_height` tall, the heading down past its action row taking `HEADING_TAKES` of it, so the
+    colour reaches under the buttons; the rows scroll over it and it
     does not move. It is drawn once per art, edge and palette on a `Drawer` thread, kept for
     `SLEEVES_KEPT` pages and fades in at `HANDS_OVER`
     (`an_opened_album_or_artist_wears_a_sleeve_and_a_listing_wears_none`).
@@ -1494,7 +1495,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `an_artists_picture_stands_at_its_side_from_the_first_frame_its_page_draws`).
   - Action row = `kit::hero_actions`, a row of its own under the `kit::hero`, starting at the picture's
     reading edge and never the last line of the words, where a tall column hung it below the picture's
-    foot: Play, Shuffle (album, artist), favourite, a sort icon where the listing sorts. The opened
+    foot: Play, Shuffle (album, artist), favourite, and on an album or artist page a sort icon at the
+    row's far end where the listing sorts (before an artist's tabs). The opened
     playlist, suggestion and explore playlist lay theirs the same way. Shuffle begins at a time-chosen row and enables queue shuffle
     (`RootView::play_shuffled`). **Play plays in order**: every whole-list Play sends
     `SetShuffle(false)` via `RootView::plays_in_order` first. A row pressed to play from leaves shuffle
@@ -1507,8 +1509,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     compact service links, a primary *Download album* action when no tracks are held yet (or
     a bare `Icon::Download` mark, its words in the tooltip, when partial), and the info mark; right-pressing the cover opens
     `album_menu_of`. An artist hero shows its artist kind eyebrow, inline top genres, total time
-    listened in its subtitle (or *Not in your library* with Play/Shuffle hidden when 0 tracks are
-    held), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*
+    listened in its subtitle (or *Not in your library* when 0 tracks are held, Play and
+    Shuffle then asking the services that play in place, in turn, for the songs crediting the artist and
+    playing the first service's that has any, a notice saying why where none does:
+    `RootView::play_from_the_services`), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*
     choice at the row's right; right-pressing the portrait opens `artist_menu_of`. Play next, Add
     to queue, Add to playlist are not on the page. The row does not wrap (taffy sizes a wrapping
     flex item at min-content width).

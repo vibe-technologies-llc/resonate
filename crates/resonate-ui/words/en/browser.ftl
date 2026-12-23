@@ -177,6 +177,10 @@ download-album = Download album
 download-album-hint = Ask the providers for every track on this album
 play-album-hint = Play this album
 play-artist-hint = Play this artist
+shuffle-artist-hint = Play this artist, shuffled
+looking-for-songs-by = Looking for songs by { $artist }
+no-service-to-play-from = Nothing by { $artist } is in your library, and no service is set up to play from
+no-songs-served = No songs by { $artist } on { $services }
 not-in-library-releases = Not in your library · { $count ->
     [one] { $count } release
    *[other] { $count } releases

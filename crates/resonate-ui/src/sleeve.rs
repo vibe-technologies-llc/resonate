@@ -14,7 +14,7 @@ const PATCHES_ACROSS: usize = 12;
 
 const PATCHES_DOWN: usize = 6;
 
-const LISTED_FROM: f32 = HEADING_TAKES - 0.14;
+const LISTED_FROM: f32 = HEADING_TAKES - 0.08;
 
 const SEEN_ON_THE_DARK: f32 = 0.62;
 

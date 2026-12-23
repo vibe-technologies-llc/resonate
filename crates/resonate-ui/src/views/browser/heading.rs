@@ -301,7 +301,7 @@ impl RootView {
                     ))
                 })
         } else {
-            self.page_actions(Favoured::Album(id), favourite, true, true, cx)
+            self.page_actions(Favoured::Album(id), favourite, cx)
                 .when(has_missing_tracks, |row| {
                     row.child(self.in_the_pane_ring(
                         kit::icon_button(
@@ -323,6 +323,8 @@ impl RootView {
                         cx,
                     ))
                 })
+                .child(div().flex_1())
+                .child(self.orders_a_listing("order-tracks", Ordered::Tracks, cx))
         };
 
         let about = kit::hero_words()
@@ -493,21 +495,17 @@ impl RootView {
         });
 
         let action_bar = if has_held_tracks {
-            self.page_actions(
-                Favoured::Artist(id),
-                favourite,
-                shows == ArtistShows::Tracks,
-                true,
-                cx,
-            )
+            self.page_actions(Favoured::Artist(id), favourite, cx)
         } else {
-            kit::hero_actions().flex_nowrap().child(self.favour_mark(
-                "scope-favourite",
-                Favoured::Artist(id),
-                favourite,
-                cx,
-            ))
+            let named = SharedString::from(name.clone());
+
+            kit::hero_actions()
+                .flex_nowrap()
+                .child(self.play_the_artist_served(named.clone(), cx))
+                .child(self.shuffle_the_artist_served(named, cx))
+                .child(self.favour_mark("scope-favourite", Favoured::Artist(id), favourite, cx))
         };
+        let sorts = has_held_tracks && shows == ArtistShows::Tracks;
 
         let about = kit::hero_words()
             .child(
@@ -587,6 +585,9 @@ impl RootView {
                 })
             })
             .child(div().flex_1())
+            .when(sorts, |row| {
+                row.child(self.orders_a_listing("order-tracks", Ordered::Tracks, cx))
+            })
             .child(self.artist_tabs(shows, any_records, tracks, cx));
 
         kit::hero_heading()
@@ -671,22 +672,46 @@ impl RootView {
         ))
     }
 
-    fn page_actions(
-        &self,
-        what: Favoured,
-        already: bool,
-        sortable: bool,
-        shuffleable: bool,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn page_actions(&self, what: Favoured, already: bool, cx: &mut Context<Self>) -> Div {
         kit::hero_actions()
             .flex_nowrap()
             .child(self.play_all(cx))
-            .when(shuffleable, |row| row.child(self.shuffle_all(cx)))
+            .child(self.shuffle_all(cx))
             .child(self.favour_mark("scope-favourite", what, already, cx))
-            .when(sortable, |row| {
-                row.child(self.orders_a_listing("order-tracks", Ordered::Tracks, cx))
-            })
+    }
+
+    fn play_the_artist_served(
+        &self,
+        artist: SharedString,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        self.in_the_pane_ring(
+            kit::leading_button(
+                "play-artist-served",
+                Icon::Play,
+                words::browser::play(),
+                words::browser::play_artist_hint(),
+            ),
+            move |this, _, cx| this.play_from_the_services(artist.clone(), false, cx),
+            cx,
+        )
+    }
+
+    fn shuffle_the_artist_served(
+        &self,
+        artist: SharedString,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        self.in_the_pane_ring(
+            kit::round_button(
+                "shuffle-artist-served",
+                Icon::Shuffle,
+                words::browser::shuffle(),
+                words::browser::shuffle_artist_hint(),
+            ),
+            move |this, _, cx| this.play_from_the_services(artist.clone(), true, cx),
+            cx,
+        )
     }
 
     pub(crate) fn play_all(&self, cx: &mut Context<Self>) -> Stateful<Div> {

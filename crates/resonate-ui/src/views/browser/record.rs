@@ -385,7 +385,7 @@ pub(super) fn heard_on(
     let mut line = kit::wraps_within(room)
         .items_center()
         .text_size(px(theme::text_sm()))
-        .text_color(rgb(theme::faint()))
+        .text_color(rgb(theme::muted()))
         .child(words::browser::on_services());
 
     for (at, heard) in services.into_iter().take(SERVICES_SHOWN).enumerate() {

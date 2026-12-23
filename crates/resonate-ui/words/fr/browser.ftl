@@ -184,6 +184,10 @@ download-album = Télécharger l’album
 download-album-hint = Demander aux fournisseurs chaque piste de cet album
 play-album-hint = Lire cet album
 play-artist-hint = Lire cet artiste
+shuffle-artist-hint = Lire cet artiste dans un ordre aléatoire
+looking-for-songs-by = Recherche de morceaux de { $artist }
+no-service-to-play-from = Rien de { $artist } n’est dans votre bibliothèque, et aucun service n’est configuré pour en lire
+no-songs-served = Aucun morceau de { $artist } sur { $services }
 not-in-library-releases =
     Hors bibliothèque · { $count ->
         [one] { $count } parution
