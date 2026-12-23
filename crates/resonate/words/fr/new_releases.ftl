@@ -19,4 +19,4 @@ new-releases-found = { $count ->
    *[other] { $count } nouveautés
 }
 title-by = { $title } de { $artist }
-and-more = et { $count } autres dans Suggestions
+and-more = et { $count } autres sur l’accueil

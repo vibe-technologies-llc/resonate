@@ -1006,7 +1006,7 @@ pub(super) fn tab(text: &str) -> Option<&'static str> {
         "playlists" => Some("playlists"),
         "party" => Some("party"),
         "favourites" => Some("favourites"),
-        "suggestions" => Some("suggestions"),
+        "home" | "suggestions" => Some("home"),
         "missing" => Some("missing"),
         "server" => Some("server"),
         "lyrics" => Some("lyrics"),

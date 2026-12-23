@@ -405,7 +405,7 @@ kept-held-under-other-names = car il est lié sous d’autres noms, qui garderai
 kept-attributes-not-carried = car la copie n’a pas pu recevoir le propriétaire, les droits ou les attributs du fichier
 new-releases-found =
     { $count ->
-        [one] { $count } nouvelle parution des artistes de votre bibliothèque, dans Suggestions
-       *[other] { $count } nouvelles parutions des artistes de votre bibliothèque, dans Suggestions
+        [one] { $count } nouvelle parution des artistes de votre bibliothèque, sur l’accueil
+       *[other] { $count } nouvelles parutions des artistes de votre bibliothèque, sur l’accueil
     }
 dismiss-the-new-release = écarter la nouvelle parution

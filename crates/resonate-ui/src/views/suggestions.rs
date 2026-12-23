@@ -10,24 +10,25 @@ use gpui::{
 use resonate_core::AlbumId;
 use resonate_engine::Placement;
 use resonate_library::{
-    ExploreOffer, Library, MixEntry, NewRelease, PICTURED_BY_AT_MOST, Reason, SavedQuery, Search,
-    Suggestion, SuggestionKind, Track, TrackQuery,
+    Album, ExploreOffer, Library, MixEntry, NewRelease, PICTURED_BY_AT_MOST, Reason, SavedQuery,
+    Search, Suggestion, SuggestionKind, Track, TrackQuery,
 };
 
 use crate::{
-    Drawn, LibraryModel, Pane, Previewed, format,
+    Drawn, LibraryModel, Pane, Previewed, ResonateApp, format,
     held::Rows,
     icons::Icon,
     theme, toast,
     views::{
         browser::{self, Chooses, Plays, Rowed, TRACK_CONTROLS},
         hint::Names,
+        home::{home_row, home_shelf},
         kit::{self, Casts as _, EndsInAnEllipsis, Press, Reading as _},
         listing,
         mosaic::{self, Mosaic},
         pointed::{self, LitUnderThePointer as _},
         reorder::{Listed, Shift},
-        root::{RootView, empty, listed},
+        root::{RootView, listed},
         scrollbar::Scrollbars,
         sorting,
         spoken::{self, Spoken as _},
@@ -37,8 +38,6 @@ use crate::{
 
 const SUGGESTION_CELL: &str = "suggestion-cell";
 
-const SHELF_PADDING: f32 = 24.0;
-
 pub(crate) struct SuggestionsPane {
     library: Entity<LibraryModel>,
     catalog: Arc<Library>,
@@ -46,6 +45,7 @@ pub(crate) struct SuggestionsPane {
     rows: UniformListScrollHandle,
     offered: Arc<[Suggestion]>,
     fresh: Arc<[NewRelease]>,
+    heard_last: Arc<[Album]>,
     opened: Option<Previewed>,
     _previewing: Task<()>,
     explore: explore::ExplorePane,
@@ -65,6 +65,7 @@ impl SuggestionsPane {
             rows: UniformListScrollHandle::default(),
             offered: Arc::default(),
             fresh: Arc::default(),
+            heard_last: Arc::default(),
             opened: None,
             _previewing: Task::ready(()),
             explore: explore::ExplorePane::default(),
@@ -79,11 +80,15 @@ impl SuggestionsPane {
     }
 
     fn take_what_landed(&mut self, library: &Entity<LibraryModel>, cx: &mut Context<Self>) {
-        let (offered, fresh) = library.update(cx, |library, _| {
-            (library.take_the_offers(), library.take_the_new_releases())
+        let (offered, fresh, heard_last) = library.update(cx, |library, _| {
+            (
+                library.take_the_offers(),
+                library.take_the_new_releases(),
+                library.take_the_albums_heard_last(),
+            )
         });
 
-        if offered.is_none() && fresh.is_none() {
+        if offered.is_none() && fresh.is_none() && heard_last.is_none() {
             return;
         }
 
@@ -95,11 +100,27 @@ impl SuggestionsPane {
             self.fresh = fresh;
         }
 
+        if let Some(heard_last) = heard_last {
+            self.heard_last = heard_last;
+        }
+
         cx.notify();
     }
 
     pub(crate) fn offered(&self) -> Arc<[Suggestion]> {
         Arc::clone(&self.offered)
+    }
+
+    pub(crate) fn heard_last(&self) -> Arc<[Album]> {
+        Arc::clone(&self.heard_last)
+    }
+
+    pub(crate) fn shelves(&self) -> ScrollHandle {
+        self.shelves.clone()
+    }
+
+    pub(crate) fn show_the_shelves(&mut self, cx: &mut Context<Self>) {
+        self.open(None, cx);
     }
 
     pub(crate) const fn opened(&self) -> Option<&Previewed> {
@@ -113,7 +134,7 @@ impl SuggestionsPane {
     #[cfg(test)]
     pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
         vec![
-            ("suggestions", self.shelves.clone()),
+            ("home", self.shelves.clone()),
             ("explore-playlist-rows", self.explore.opened_scroll()),
         ]
     }
@@ -202,50 +223,40 @@ impl SuggestionsPane {
 }
 
 impl RootView {
-    pub(crate) fn suggestions_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let pane = self.suggestions.read(cx);
-        let offered = Arc::clone(&pane.offered);
-        let fresh = Arc::clone(&pane.fresh);
-        let opened = pane.opened.clone();
-        let scroll = pane.shelves.clone();
-        let has_explore_playlist = pane.explore.opened_playlist().is_some();
+    pub(crate) fn opened_offer(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !cx.global::<ResonateApp>().tabs.suggestions {
+            return None;
+        }
 
         if self.explore_enabled(cx)
-            && has_explore_playlist
+            && self
+                .suggestions
+                .read(cx)
+                .explore
+                .opened_playlist()
+                .is_some()
             && let Some(playlist_view) = self.opened_explore_playlist(cx)
         {
-            return playlist_view;
+            return Some(playlist_view);
         }
 
-        if let Some(opened) = opened
-            && let Some(suggestion) = offered.iter().find(|held| held.query == opened.query)
-        {
-            let suggestion = suggestion.clone();
+        let pane = self.suggestions.read(cx);
+        let opened = pane.opened.clone()?;
 
-            return self.opened_suggestion(&suggestion, &opened.tracks, cx);
-        }
+        let suggestion = pane
+            .offered
+            .iter()
+            .find(|held| held.query == opened.query)?
+            .clone();
 
-        let nothing = offered.is_empty() && fresh.is_empty();
+        Some(self.opened_suggestion(&suggestion, &opened.tracks, cx))
+    }
+
+    pub(crate) fn suggestion_shelves(&mut self, cx: &mut Context<Self>) -> Vec<Div> {
+        let offered = self.suggestions.read(cx).offered();
         let explore = self.explore_enabled(cx);
-
-        let mut shelves = div()
-            .id("suggestions")
-            .debug_selector(|| "suggestions".to_owned())
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w(px(0.0))
-            .gap_8()
-            .p(px(SHELF_PADDING))
-            .overflow_y_scroll()
-            .restrict_scroll_to_axis()
-            .track_scroll(&scroll);
         let shelved = in_shelf_order(&offered);
-        let mut explore_placed = false;
-
-        if !fresh.is_empty() {
-            shelves = shelves.child(self.new_releases_shelf(&fresh, cx));
-        }
+        let mut shelves = Vec::new();
 
         for kind in SuggestionKind::ALL {
             let cards: Vec<AnyElement> = shelved
@@ -261,83 +272,34 @@ impl RootView {
                 .collect();
 
             if !cards.is_empty() {
-                shelves = shelves.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_4()
-                        .child(kit::group_title(kind.name()).flex_none())
-                        .child(
-                            div()
-                                .flex_in_reading_order()
-                                .flex_wrap()
-                                .content_start()
-                                .gap(px(theme::grid_gap()))
-                                .children(cards),
-                        ),
-                );
+                shelves.push(home_shelf(kind.name()).child(home_row().children(cards)));
             }
 
             if explore && kind == SuggestionKind::ForYou {
-                shelves = shelves.child(self.explore_playlists_shelf(cx));
-                explore_placed = true;
+                shelves.extend(self.explore_playlists_shelf(cx));
             }
         }
 
-        if explore && !explore_placed {
-            shelves = shelves
-                .when(nothing, |shelves| {
-                    shelves.child(kit::figure(words::suggestions::scan_more()))
-                })
-                .child(self.explore_playlists_shelf(cx));
-        } else if explore && nothing {
-            shelves = shelves.child(kit::figure(words::suggestions::scan_more()));
+        if offered.is_empty() {
+            shelves.push(div().child(kit::figure(words::suggestions::scan_more())));
         }
-        kit::pane()
-            .child(suggestions_heading(offered.len()))
-            .when(nothing && !explore, |pane| {
-                pane.child(empty(
-                    Icon::Suggestions,
-                    words::suggestions::nothing_offered(),
-                    Some(words::suggestions::scan_more()),
-                ))
-            })
-            .when(!nothing || explore, |pane| {
-                pane.child(
-                    div()
-                        .relative()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .min_h(px(0.0))
-                        .child(kit::measures_the_grid(self.rooms.grid_width.clone()))
-                        .child(Scrollbars::of(cx).around("suggestions-scrollbar", scroll, shelves)),
-                )
-            })
-            .into_any_element()
+
+        shelves
     }
 
-    fn new_releases_shelf(&self, fresh: &[NewRelease], cx: &mut Context<Self>) -> Div {
+    pub(crate) fn new_releases_shelf(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let fresh = Arc::clone(&self.suggestions.read(cx).fresh);
         let side = self.grid_side();
 
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(kit::group_title(words::suggestions::new_releases()).flex_none())
-            .child(
-                div()
-                    .flex_in_reading_order()
-                    .flex_wrap()
-                    .content_start()
-                    .gap(px(theme::grid_gap()))
-                    .children(
-                        fresh
-                            .iter()
-                            .map(|release| self.new_release_cell(release, side, cx)),
-                    ),
+        (!fresh.is_empty()).then(|| {
+            home_shelf(words::suggestions::new_releases()).child(
+                home_row().children(
+                    fresh
+                        .iter()
+                        .map(|release| self.new_release_cell(release, side, cx)),
+                ),
             )
+        })
     }
 
     fn suggestion_card(
@@ -555,11 +517,12 @@ impl RootView {
             .child(self.in_the_pane_ring(
                 kit::way_back(
                     "suggestions-back",
-                    words::suggestions::suggestions(),
-                    words::suggestions::back_hint(),
+                    Pane::Home.label(),
+                    words::home::back_hint(),
                 ),
                 |this, _, cx| {
-                    this.suggestions.update(cx, |pane, cx| pane.open(None, cx));
+                    this.suggestions
+                        .update(cx, |pane, cx| pane.show_the_shelves(cx));
                     cx.notify();
                 },
                 cx,
@@ -955,23 +918,6 @@ fn icon_of(reason: Reason) -> Icon {
     }
 }
 
-fn suggestions_heading(offered: usize) -> Div {
-    kit::heading().child(
-        kit::heading_row().child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w(px(theme::heading_name()))
-                .gap_1()
-                .child(kit::title(words::suggestions::suggestions()))
-                .when(offered > 0, |column| {
-                    column.child(kit::subtitle(words::suggestions::lists(offered)))
-                }),
-        ),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
@@ -1007,7 +953,7 @@ mod tests {
         let mut driven = Driven::opened_in(cx, library, folder);
 
         driven.until(|root, cx| !root.offered_in_shelf_order(cx).is_empty());
-        driven.click("tab-suggestions");
+        driven.click("tab-home");
         driven.until_drawn("suggestion-open-0");
 
         (driven, ids)
@@ -1060,7 +1006,7 @@ mod tests {
         let (mut driven, ids) = suggestions_shown(cx, &folder);
         let offered = driven.read(|root, cx| root.offered_in_shelf_order(cx).len());
 
-        assert_eq!(driven.read(|root, _| root.pane), Pane::Suggestions);
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Home);
         assert!(driven.cx.debug_bounds("suggestions-back").is_none());
         assert!(
             driven

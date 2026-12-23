@@ -186,7 +186,7 @@ impl RootView {
             | Pane::Statistics
             | Pane::Party
             | Pane::Favourites
-            | Pane::Suggestions
+            | Pane::Home
             | Pane::Missing
             | Pane::Lyrics
             | Pane::Inspector

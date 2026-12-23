@@ -271,36 +271,34 @@ impl RootView {
         let saved = library.playlists().len();
         let missing = self.missing.read(cx).counted().tracks as usize;
         let favourites = library.favourited().held();
-        let offered = self.suggestions.read(cx).offered().len();
         let plays = self.statistics.read(cx).counts().plays as usize;
         let tabs = cx.global::<ResonateApp>().tabs;
-        let serving = self.server.read(cx).is_open();
         let enriching = library.shows_the_lookup();
         let downloads = !library.downloads().is_empty() || library.keeps_left().is_some();
         let mut browse = div().flex().flex_col().gap_4();
 
         for section in Section::ALL {
-            let mut listed = div()
-                .flex()
-                .flex_col()
-                .gap_0p5()
-                .child(kit::eyebrow(section.label()).px_3().pb_1p5());
+            let mut listed = div().flex().flex_col().gap_0p5().children(
+                section
+                    .label()
+                    .map(|label| kit::eyebrow(label).px_3().pb_1p5()),
+            );
 
             for pane in Pane::BROWSE
                 .into_iter()
-                .filter(|pane| pane.section() == section && pane.is_there(tabs, serving))
+                .filter(|pane| pane.section() == section && pane.is_shown(tabs))
             {
                 let count = match pane {
                     Pane::Albums => Some(albums),
                     Pane::Artists => Some(artists),
                     Pane::Tracks => Some(tracks),
                     Pane::Statistics => (plays > 0).then_some(plays),
-                    Pane::Party => None,
                     Pane::Playlists => Some(saved),
                     Pane::Favourites => (favourites > 0).then_some(favourites),
-                    Pane::Suggestions => (offered > 0).then_some(offered),
                     Pane::Missing => (missing > 0).then_some(missing),
-                    Pane::Queue
+                    Pane::Home
+                    | Pane::Party
+                    | Pane::Queue
                     | Pane::Server
                     | Pane::Lyrics
                     | Pane::Inspector

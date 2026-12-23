@@ -38,7 +38,7 @@ const fn as_built(scene: SceneName) -> Reference {
     }
 }
 
-pub const REFERENCES: [Reference; 15] = [
+pub const REFERENCES: [Reference; 17] = [
     as_built(SceneName::Empty),
     as_built(SceneName::HugeLibrary),
     as_built(SceneName::LongTitles),
@@ -54,6 +54,14 @@ pub const REFERENCES: [Reference; 15] = [
     Reference {
         scene: SceneName::HebrewRtl,
         switched: &[(Switch::Pane, "albums")],
+    },
+    Reference {
+        scene: SceneName::HugeLibrary,
+        switched: &[(Switch::Pane, "home")],
+    },
+    Reference {
+        scene: SceneName::HebrewRtl,
+        switched: &[(Switch::Pane, "home")],
     },
     Reference {
         scene: SceneName::HugeLibrary,

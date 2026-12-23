@@ -4,7 +4,7 @@ use resonate_library::{AsDrawn, Cut, Track};
 
 use super::{Pane, RootView, listed, read_each};
 use crate::{
-    Selection,
+    ResonateApp, Selection,
     toast::{self},
     views::{
         favourites::Shelved,
@@ -245,7 +245,7 @@ impl RootView {
                 (rows > 0).then_some((Shift::Listing(Listed::Missing), rows))
             }
 
-            Pane::Suggestions => {
+            Pane::Home => {
                 let pane = self.suggestions.read(cx);
                 let offered = pane.offered();
 
@@ -253,7 +253,11 @@ impl RootView {
                     .opened()
                     .filter(|opened| offered.iter().any(|held| held.query == opened.query))
                 else {
-                    let rows = offered.len();
+                    let rows = if cx.global::<ResonateApp>().tabs.suggestions {
+                        offered.len()
+                    } else {
+                        0
+                    };
 
                     return (rows > 0).then_some((Shift::Listing(Listed::Offered), rows));
                 };

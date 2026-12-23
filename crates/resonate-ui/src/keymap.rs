@@ -102,13 +102,13 @@ key_actions! {
     CommandPalette = "command-palette", OpenCommandPalette, Anywhere, command_palette;
     Shortcuts = "shortcuts", ShowShortcuts, AwayFromAField, shortcuts;
     ListeningView = "listening-view", ToggleListeningView, Anywhere, listening_view;
+    ShowHome = "show-home", ShowThePane(Pane::Home), Anywhere;
     ShowAlbums = "show-albums", ShowThePane(Pane::Albums), Anywhere;
     ShowArtists = "show-artists", ShowThePane(Pane::Artists), Anywhere;
     ShowTracks = "show-tracks", ShowThePane(Pane::Tracks), Anywhere;
     ShowStatistics = "show-statistics", ShowThePane(Pane::Statistics), Anywhere;
     ShowFavourites = "show-favourites", ShowThePane(Pane::Favourites), Anywhere;
     ShowPlaylists = "show-playlists", ShowThePane(Pane::Playlists), Anywhere;
-    ShowSuggestions = "show-suggestions", ShowThePane(Pane::Suggestions), Anywhere;
     ShowParty = "show-party", ShowThePane(Pane::Party), Anywhere;
     ShowMissing = "show-missing", ShowThePane(Pane::Missing), Anywhere;
     ShowServices = "show-services", ShowThePane(Pane::Server), Anywhere;
@@ -122,15 +122,23 @@ key_actions! {
     Scan = "scan", ScanTheLibrary, AwayFromAField;
 }
 
+const SHOW_HOME_BEFORE_IT_HELD_THE_SUGGESTIONS: &str = "show-suggestions";
+
 impl KeyAction {
     pub fn parse(spelt: &str) -> Option<Self> {
+        let spelt = match spelt.trim() {
+            SHOW_HOME_BEFORE_IT_HELD_THE_SUGGESTIONS => Self::ShowHome.as_str(),
+            spelt => spelt,
+        };
+
         Self::ALL
             .into_iter()
-            .find(|action| action.as_str() == spelt.trim())
+            .find(|action| action.as_str() == spelt)
     }
 
     pub(crate) const fn showing(pane: Pane) -> Self {
         match pane {
+            Pane::Home => Self::ShowHome,
             Pane::Albums => Self::ShowAlbums,
             Pane::Artists => Self::ShowArtists,
             Pane::Tracks => Self::ShowTracks,
@@ -139,7 +147,6 @@ impl KeyAction {
             Pane::Queue => Self::Queue,
             Pane::Playlists => Self::ShowPlaylists,
             Pane::Favourites => Self::ShowFavourites,
-            Pane::Suggestions => Self::ShowSuggestions,
             Pane::Missing => Self::ShowMissing,
             Pane::Server => Self::ShowServices,
             Pane::Lyrics => Self::ShowLyrics,
@@ -761,13 +768,13 @@ mod tests {
         KeyAction::ClearLoop,
         KeyAction::Bookmark,
         KeyAction::ClearQueue,
+        KeyAction::ShowHome,
         KeyAction::ShowAlbums,
         KeyAction::ShowArtists,
         KeyAction::ShowTracks,
         KeyAction::ShowStatistics,
         KeyAction::ShowFavourites,
         KeyAction::ShowPlaylists,
-        KeyAction::ShowSuggestions,
         KeyAction::ShowParty,
         KeyAction::ShowMissing,
         KeyAction::ShowServices,
@@ -823,6 +830,14 @@ mod tests {
     fn merged(system: OperatingSystem, said: &[(&str, &[&str])]) -> Keymap {
         Keymap::merged(system, &rebound(said))
             .unwrap_or_else(|error| panic!("the keys would not merge: {error}"))
+    }
+
+    #[test]
+    fn a_key_bound_to_the_suggestions_by_an_earlier_build_shows_home() {
+        assert_eq!(
+            KeyAction::parse("show-suggestions"),
+            Some(KeyAction::ShowHome)
+        );
     }
 
     #[test]

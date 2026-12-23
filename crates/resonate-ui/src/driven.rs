@@ -442,6 +442,7 @@ impl Driven {
 
         cx.update(|window, _| window.activate_window());
         cx.simulate_resize(size(px(WIDE), px(TALL)));
+        begins_on_the_tracks(&root, &mut cx);
         cx.run_until_parked_with_frame();
         Self {
             root,
@@ -465,6 +466,7 @@ impl Driven {
 
         cx.update(|window, _| window.activate_window());
         cx.simulate_resize(size(px(WIDE), px(TALL)));
+        begins_on_the_tracks(&root, &mut cx);
         cx.run_until_parked_with_frame();
         (
             Self {
@@ -806,6 +808,13 @@ impl crate::settings::Settings for Recorded {
     }
 }
 
+fn begins_on_the_tracks(root: &Entity<RootView>, cx: &mut VisualTestContext) {
+    root.update(cx, |root, cx| {
+        root.set_pane(crate::Pane::Tracks, cx);
+        root.shows.search = Default::default();
+    });
+}
+
 pub(crate) fn recording_what_is_stored(
     driven: &mut Driven,
 ) -> Arc<parking_lot::Mutex<Vec<crate::settings::SettingChange>>> {
@@ -890,7 +899,7 @@ mod tests {
     fn a_press_on_a_sidebar_tab_opens_its_pane(cx: &mut TestAppContext) {
         let mut driven = Driven::open(cx, catalog());
 
-        assert_eq!(driven.read(|root, _| root.pane), Pane::default());
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Tracks);
 
         driven.click("tab-visualiser");
 
@@ -4753,7 +4762,7 @@ mod tests {
         let mut driven = Driven::opened_in(cx, library, &folder);
 
         driven.until(|root, cx| !root.suggestions.read(cx).offered().is_empty());
-        driven.click("tab-suggestions");
+        driven.click("tab-home");
 
         driven.click("suggestion-open-0");
 
@@ -6100,7 +6109,7 @@ mod tests {
         let mut driven = Driven::opened_in(cx, library, &folder);
 
         driven.until(|root, cx| !root.suggestions.read(cx).offered().is_empty());
-        driven.click("tab-suggestions");
+        driven.click("tab-home");
         driven.click("suggestion-open-0");
         driven.until(|root, cx| {
             root.suggestions
@@ -6121,7 +6130,7 @@ mod tests {
         driven.click_with(named("track", ids[0].get()), HELD_TO_CHOOSE_APART);
 
         assert_eq!(chosen_rows(&mut driven), [0, 2]);
-        assert_eq!(driven.read(|root, _| root.pane), Pane::Suggestions);
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Home);
 
         driven.cx.simulate_keystrokes("enter");
         driven.until(|root, cx| root.player.read(cx).queue().len() == 2);

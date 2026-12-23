@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use resonate_core::WantId;
-use resonate_library::Suggestion;
+use resonate_library::{Album, Suggestion};
 
 use super::LibraryModel;
 
@@ -15,5 +15,9 @@ impl LibraryModel {
 
     pub(crate) const fn take_the_offers(&mut self) -> Option<Arc<[Suggestion]>> {
         self.landed.offered.take()
+    }
+
+    pub(crate) const fn take_the_albums_heard_last(&mut self) -> Option<Arc<[Album]>> {
+        self.landed.heard_last.take()
     }
 }

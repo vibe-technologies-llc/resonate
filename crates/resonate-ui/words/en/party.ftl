@@ -44,7 +44,7 @@ people-here = { $count ->
 }
 end-the-party = End the party
 leave = Leave
-listening-party = Listening Party
+listening-party = Listening party
 now-playing = Now playing
 round-trip = { $millis } ms round trip
 invite-people = Invite people

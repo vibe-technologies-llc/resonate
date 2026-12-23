@@ -103,6 +103,16 @@ enum PlaylistsPage {
     Ready(Arc<ExplorePlaylists>),
 }
 
+impl PlaylistsPage {
+    fn has_nowhere_to_look(&self) -> bool {
+        match self {
+            Self::Offline => true,
+            Self::Ready(found) => found.services == 0,
+            Self::Loading | Self::Failed => false,
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub(super) enum MixPage {
     #[default]
@@ -585,7 +595,7 @@ impl RootView {
             }))
     }
 
-    pub(super) fn explore_playlists_shelf(&mut self, cx: &mut Context<Self>) -> Div {
+    pub(super) fn explore_playlists_shelf(&mut self, cx: &mut Context<Self>) -> Option<Div> {
         let app = cx.global::<ResonateApp>();
         let day = Calendar::local().day_of(SystemTime::now());
         let revision = self.library.read(cx).revision();
@@ -606,13 +616,17 @@ impl RootView {
             (page, Arc::clone(&pane.explore.blueprints))
         });
 
+        if page.has_nowhere_to_look() {
+            return None;
+        }
+
         let mut heading = div()
             .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_between()
             .gap_3()
-            .child(kit::group_title(words::suggestions::explore()));
+            .child(kit::shelf_name(words::suggestions::explore()));
 
         if matches!(page, PlaylistsPage::Ready(_)) {
             heading = heading.child(self.in_the_pane_ring(
@@ -637,9 +651,7 @@ impl RootView {
         let mut shelf = div().flex().flex_col().gap_4().child(heading);
 
         match page {
-            PlaylistsPage::Offline => {
-                shelf = shelf.child(kit::figure(words::suggestions::explore_offline()));
-            }
+            PlaylistsPage::Offline => {}
 
             PlaylistsPage::Loading => {
                 if !blueprints.is_empty() {
@@ -672,41 +684,38 @@ impl RootView {
             }
 
             PlaylistsPage::Ready(found) => {
-                if found.services == 0 {
-                    shelf = shelf.child(kit::figure(words::suggestions::explore_no_services()));
-                } else {
-                    if !found.playlists.is_empty() {
-                        let cards: Vec<AnyElement> = found
-                            .playlists
-                            .iter()
-                            .enumerate()
-                            .map(|(index, playlist)| {
-                                self.explore_playlist_card(index, playlist, cx)
-                                    .into_any_element()
-                            })
-                            .collect();
+                if !found.playlists.is_empty() {
+                    let cards: Vec<AnyElement> = found
+                        .playlists
+                        .iter()
+                        .enumerate()
+                        .map(|(index, playlist)| {
+                            self.explore_playlist_card(index, playlist, cx)
+                                .into_any_element()
+                        })
+                        .collect();
 
-                        shelf = shelf.child(
-                            div()
-                                .flex_in_reading_order()
-                                .flex_wrap()
-                                .content_start()
-                                .gap(px(theme::grid_gap()))
-                                .children(cards),
-                        );
-                    }
-                    if found.failed > 0 {
-                        shelf = shelf
-                            .child(kit::figure(words::suggestions::explore_failed()))
-                            .child(self.explore_retry(cx));
-                    } else if found.playlists.is_empty() {
-                        shelf = shelf.child(kit::figure(words::suggestions::explore_empty()));
-                    }
+                    shelf = shelf.child(
+                        div()
+                            .flex_in_reading_order()
+                            .flex_wrap()
+                            .content_start()
+                            .gap(px(theme::grid_gap()))
+                            .children(cards),
+                    );
+                }
+
+                if found.failed > 0 {
+                    shelf = shelf
+                        .child(kit::figure(words::suggestions::explore_failed()))
+                        .child(self.explore_retry(cx));
+                } else if found.playlists.is_empty() {
+                    shelf = shelf.child(kit::figure(words::suggestions::explore_empty()));
                 }
             }
         }
 
-        shelf
+        Some(shelf)
     }
 
     pub(super) fn opened_explore_playlist(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -814,8 +823,8 @@ impl RootView {
             .child(self.in_the_pane_ring(
                 kit::way_back(
                     "explore-playlist-back",
-                    words::suggestions::suggestions(),
-                    words::suggestions::back_hint(),
+                    crate::Pane::Home.label(),
+                    words::home::back_hint(),
                 ),
                 |this, _, cx| {
                     this.suggestions

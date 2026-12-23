@@ -78,6 +78,12 @@ impl RootView {
                 self.show_playlist(None, cx);
                 self.set_pane(Pane::Playlists, cx);
             }
+
+            Landing::TheWholeOfHome => {
+                self.suggestions
+                    .update(cx, |pane, cx| pane.show_the_shelves(cx));
+                self.set_pane(Pane::Home, cx);
+            }
         }
 
         let arrived = (self.pane, self.library.read(cx).selection());
@@ -256,9 +262,7 @@ impl RootView {
 
     pub(super) fn step_pane(&mut self, step: Step, cx: &mut Context<Self>) {
         let tabs = cx.global::<ResonateApp>().tabs;
-        let serving = self.server.read(cx).is_open();
-
-        let stepped = stepped_pane(self.in_front(cx), step, tabs, serving);
+        let stepped = stepped_pane(self.in_front(cx), step, tabs);
 
         self.choose_pane(stepped, cx);
     }

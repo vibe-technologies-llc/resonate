@@ -10,8 +10,7 @@ use crate::{Selection, Tabs, models::Notice};
 mod rails;
 mod setups;
 
-const A_SERVICE: bool = true;
-const NO_SERVICE: bool = false;
+const REACHED_FROM_ELSEWHERE: [Pane; 4] = [Pane::Queue, Pane::Party, Pane::Server, Pane::Settings];
 
 const EVERY_TAB: Tabs = Tabs {
     suggestions: true,
@@ -241,24 +240,21 @@ fn the_pane_keys_walk_the_sidebar_and_wrap_at_either_end() {
     let listed = Pane::BROWSE;
     let (first, last) = (listed[0], listed[listed.len() - 1]);
 
+    assert_eq!(stepped_pane(first, Step::Below, EVERY_TAB), listed[1]);
     assert_eq!(
-        stepped_pane(first, Step::Below, EVERY_TAB, A_SERVICE),
-        listed[1]
-    );
-    assert_eq!(
-        stepped_pane(last, Step::Below, EVERY_TAB, A_SERVICE),
+        stepped_pane(last, Step::Below, EVERY_TAB),
         first,
         "the end did not wrap"
     );
     assert_eq!(
-        stepped_pane(first, Step::Above, EVERY_TAB, A_SERVICE),
+        stepped_pane(first, Step::Above, EVERY_TAB),
         last,
         "the start did not wrap"
     );
 
-    let walked = listed.iter().fold(first, |pane, _| {
-        stepped_pane(pane, Step::Below, EVERY_TAB, A_SERVICE)
-    });
+    let walked = listed
+        .iter()
+        .fold(first, |pane, _| stepped_pane(pane, Step::Below, EVERY_TAB));
 
     assert_eq!(
         walked, first,
@@ -269,40 +265,12 @@ fn the_pane_keys_walk_the_sidebar_and_wrap_at_either_end() {
 #[test]
 fn a_pane_the_sidebar_does_not_list_steps_onto_the_first_one_it_does() {
     assert_eq!(
-        stepped_pane(Pane::Queue, Step::Below, EVERY_TAB, A_SERVICE),
+        stepped_pane(Pane::Queue, Step::Below, EVERY_TAB),
         Pane::BROWSE[1]
     );
     assert_eq!(
-        stepped_pane(Pane::Settings, Step::Below, EVERY_TAB, A_SERVICE),
+        stepped_pane(Pane::Settings, Step::Below, EVERY_TAB),
         Pane::BROWSE[1]
-    );
-}
-
-#[test]
-fn the_pane_keys_step_onto_the_services_row_last_in_the_collection() {
-    assert_eq!(
-        stepped_pane(Pane::Missing, Step::Below, EVERY_TAB, A_SERVICE),
-        Pane::Server
-    );
-    assert_eq!(
-        stepped_pane(Pane::Server, Step::Below, EVERY_TAB, A_SERVICE),
-        Pane::Lyrics
-    );
-    assert_eq!(
-        stepped_pane(Pane::Lyrics, Step::Above, EVERY_TAB, A_SERVICE),
-        Pane::Server
-    );
-}
-
-#[test]
-fn the_pane_keys_pass_over_the_services_row_where_no_service_is_set() {
-    assert_eq!(
-        stepped_pane(Pane::Missing, Step::Below, EVERY_TAB, NO_SERVICE),
-        Pane::Lyrics
-    );
-    assert_eq!(
-        stepped_pane(Pane::Lyrics, Step::Above, EVERY_TAB, NO_SERVICE),
-        Pane::Missing
     );
 }
 
@@ -313,14 +281,14 @@ fn every_pane_is_listed_once_and_read_back_from_the_name_it_is_stored_under() {
         assert_eq!(Pane::ALL.iter().filter(|other| **other == pane).count(), 1);
     }
 
-    for pane in Pane::BROWSE
-        .into_iter()
-        .chain([Pane::Queue, Pane::Settings])
-    {
+    for pane in Pane::BROWSE.into_iter().chain(REACHED_FROM_ELSEWHERE) {
         assert!(Pane::ALL.contains(&pane));
     }
 
-    assert_eq!(Pane::ALL.len(), Pane::BROWSE.len() + 2);
+    assert_eq!(
+        Pane::ALL.len(),
+        Pane::BROWSE.len() + REACHED_FROM_ELSEWHERE.len()
+    );
 }
 
 #[test]
@@ -339,26 +307,47 @@ fn the_pane_keys_step_over_a_tab_that_is_hidden() {
     };
 
     assert_eq!(
-        stepped_pane(Pane::Playlists, Step::Below, hidden, NO_SERVICE),
-        Pane::Party
-    );
-    assert_eq!(
-        stepped_pane(Pane::Party, Step::Below, hidden, NO_SERVICE),
+        stepped_pane(Pane::Playlists, Step::Below, hidden),
         Pane::Lyrics
     );
     assert_eq!(
-        stepped_pane(Pane::Lyrics, Step::Above, hidden, NO_SERVICE),
-        Pane::Party
+        stepped_pane(Pane::Lyrics, Step::Above, hidden),
+        Pane::Playlists
     );
     assert_eq!(
-        stepped_pane(Pane::Playlists, Step::Below, EVERY_TAB, NO_SERVICE),
-        Pane::Suggestions
+        stepped_pane(Pane::Playlists, Step::Below, EVERY_TAB),
+        Pane::Missing
     );
 }
 
 #[test]
+fn home_stands_first_in_the_sidebar_and_neither_the_services_nor_a_party_has_a_row() {
+    assert_eq!(Pane::BROWSE[0], Pane::Home);
+    assert_eq!(Pane::default(), Pane::Home);
+
+    for elsewhere in REACHED_FROM_ELSEWHERE {
+        assert!(!Pane::BROWSE.contains(&elsewhere));
+    }
+}
+
+#[test]
+fn a_party_stands_under_home_and_pressing_home_goes_back_to_the_whole_of_it() {
+    let party = in_front_of(Pane::Party, Selection::Everything);
+
+    assert_eq!(party, Pane::Home);
+    assert_eq!(
+        landing(Pane::Home, party, Selection::Everything, NO_PLAYLIST_OPEN),
+        Landing::TheWholeOfHome
+    );
+}
+
+#[test]
+fn a_tab_remembered_as_the_suggestions_opens_home() {
+    assert_eq!(Pane::parse("suggestions"), Some(Pane::Home));
+}
+
+#[test]
 fn the_missing_tab_is_hidden_until_it_is_asked_for() {
-    assert!(Pane::Suggestions.is_shown(Tabs::AS_BUILT));
     assert!(!Pane::Missing.is_shown(Tabs::AS_BUILT));
     assert!(Pane::Missing.is_shown(EVERY_TAB));
 }

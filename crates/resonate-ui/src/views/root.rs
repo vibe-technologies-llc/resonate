@@ -167,16 +167,16 @@ pub(crate) enum Magnified {
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub enum Pane {
+    #[default]
+    Home,
     Albums,
     Artists,
-    #[default]
     Tracks,
     Statistics,
     Party,
     Queue,
     Playlists,
     Favourites,
-    Suggestions,
     Missing,
     Server,
     Lyrics,
@@ -288,25 +288,28 @@ impl Following {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section {
+    Start,
     Library,
     Collection,
     Playing,
 }
 
 impl Section {
-    const ALL: [Self; 3] = [Self::Library, Self::Collection, Self::Playing];
+    const ALL: [Self; 4] = [Self::Start, Self::Library, Self::Collection, Self::Playing];
 
-    fn label(self) -> &'static str {
+    fn label(self) -> Option<&'static str> {
         match self {
-            Self::Library => words::root::section_library(),
-            Self::Collection => words::root::section_collection(),
-            Self::Playing => words::root::section_now_playing(),
+            Self::Start => None,
+            Self::Library => Some(words::root::section_library()),
+            Self::Collection => Some(words::root::section_collection()),
+            Self::Playing => Some(words::root::section_now_playing()),
         }
     }
 }
 
 impl Pane {
     pub const ALL: [Self; 16] = [
+        Self::Home,
         Self::Albums,
         Self::Artists,
         Self::Tracks,
@@ -315,7 +318,6 @@ impl Pane {
         Self::Queue,
         Self::Playlists,
         Self::Favourites,
-        Self::Suggestions,
         Self::Missing,
         Self::Server,
         Self::Lyrics,
@@ -325,17 +327,15 @@ impl Pane {
         Self::Settings,
     ];
 
-    pub const BROWSE: [Self; 14] = [
+    pub const BROWSE: [Self; 12] = [
+        Self::Home,
         Self::Albums,
         Self::Artists,
         Self::Tracks,
         Self::Statistics,
         Self::Favourites,
         Self::Playlists,
-        Self::Suggestions,
-        Self::Party,
         Self::Missing,
-        Self::Server,
         Self::Lyrics,
         Self::Inspector,
         Self::Visualiser,
@@ -344,9 +344,9 @@ impl Pane {
 
     pub const fn is_shown(self, tabs: Tabs) -> bool {
         match self {
-            Self::Suggestions => tabs.suggestions,
             Self::Missing => tabs.missing,
-            Self::Albums
+            Self::Home
+            | Self::Albums
             | Self::Party
             | Self::Artists
             | Self::Tracks
@@ -385,7 +385,7 @@ impl Pane {
             Self::Queue => words::root::pane_queue(),
             Self::Playlists => words::root::pane_playlists(),
             Self::Favourites => words::root::pane_favourites(),
-            Self::Suggestions => words::root::pane_suggestions(),
+            Self::Home => words::root::pane_home(),
             Self::Missing => words::root::pane_missing(),
             Self::Server => words::root::pane_services(),
             Self::Lyrics => words::root::pane_lyrics(),
@@ -406,7 +406,7 @@ impl Pane {
             Self::Queue => "queue",
             Self::Playlists => "playlists",
             Self::Favourites => "favourites",
-            Self::Suggestions => "suggestions",
+            Self::Home => "home",
             Self::Missing => "missing",
             Self::Server => "server",
             Self::Lyrics => "lyrics",
@@ -426,7 +426,7 @@ impl Pane {
             "queue" => Some(Self::Queue),
             "playlists" => Some(Self::Playlists),
             "favourites" => Some(Self::Favourites),
-            "suggestions" => Some(Self::Suggestions),
+            "home" | "suggestions" => Some(Self::Home),
             "missing" => Some(Self::Missing),
             "server" => Some(Self::Server),
             "lyrics" => Some(Self::Lyrics),
@@ -449,7 +449,7 @@ impl Pane {
             Self::Queue => words::root::about_queue(),
             Self::Playlists => words::root::about_playlists(),
             Self::Favourites => words::root::about_favourites(),
-            Self::Suggestions => words::root::about_suggestions(),
+            Self::Home => words::root::about_home(),
             Self::Missing => words::root::about_missing(),
             Self::Server => words::root::about_server(),
             Self::Lyrics => words::root::about_lyrics(),
@@ -463,12 +463,12 @@ impl Pane {
     pub(crate) const fn section(self) -> Section {
         match self {
             Self::Albums | Self::Artists | Self::Tracks | Self::Statistics => Section::Library,
-            Self::Party
-            | Self::Playlists
-            | Self::Favourites
-            | Self::Suggestions
-            | Self::Missing
-            | Self::Server => Section::Collection,
+            Self::Home | Self::Party => Section::Start,
+
+            Self::Playlists | Self::Favourites | Self::Missing | Self::Server => {
+                Section::Collection
+            }
+
             Self::Queue
             | Self::Lyrics
             | Self::Inspector
@@ -488,7 +488,7 @@ impl Pane {
             Self::Queue => Icon::Queue,
             Self::Playlists => Icon::Playlists,
             Self::Favourites => Icon::Favourite,
-            Self::Suggestions => Icon::Suggestions,
+            Self::Home => Icon::Home,
             Self::Missing => Icon::Missing,
             Self::Server => Icon::Server,
             Self::Lyrics => Icon::Lyrics,
@@ -1186,12 +1186,14 @@ enum Landing {
     Unscoped(Pane),
     Scoped,
     EveryPlaylist,
+    TheWholeOfHome,
 }
 
 const fn in_front_of(pane: Pane, selection: Selection) -> Pane {
     match (pane, selection) {
         (Pane::Tracks, Selection::Album(_)) => Pane::Albums,
         (Pane::Tracks, Selection::Artist(_)) => Pane::Artists,
+        (Pane::Party, _) => Pane::Home,
         (pane, _) => pane,
     }
 }
@@ -1206,16 +1208,17 @@ fn landing(pressed: Pane, in_front: Pane, selection: Selection, opened: bool) ->
     match (pressed == in_front, pressed) {
         (true, Pane::Albums | Pane::Artists | Pane::Tracks) if scoped => Landing::Unscoped(pressed),
         (true, Pane::Playlists) if opened => Landing::EveryPlaylist,
+        (true, Pane::Home) => Landing::TheWholeOfHome,
         (false, _) if holds_the_scope => Landing::Scoped,
         (false, Pane::Tracks) if scoped => Landing::Unscoped(Pane::Tracks),
         (true | false, _) => Landing::On(pressed),
     }
 }
 
-fn stepped_pane(from: Pane, step: Step, tabs: Tabs, serving: bool) -> Pane {
+fn stepped_pane(from: Pane, step: Step, tabs: Tabs) -> Pane {
     let listed: Vec<Pane> = Pane::BROWSE
         .into_iter()
-        .filter(|pane| pane.is_there(tabs, serving))
+        .filter(|pane| pane.is_shown(tabs))
         .collect();
     let at = listed
         .iter()

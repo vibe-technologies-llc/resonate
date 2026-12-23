@@ -1,6 +1,7 @@
 use gpui::{AnyElement, Context, Div, Stateful};
 
 use crate::{
+    ResonateApp,
     icons::Icon,
     theme,
     views::{
@@ -46,7 +47,25 @@ impl RootView {
         theme::grid_row() - theme::grid_cover() + self.grid_side()
     }
 
-    pub(super) fn add_songs(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn library_without_songs(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        if self.library.read(cx).unreadable() {
+            kit::trouble(
+                Icon::Tracks,
+                words::browser::library_unreadable(),
+                Some(words::browser::library_unreadable_more()),
+            )
+        } else if cx.global::<ResonateApp>().music_folder.is_none() {
+            self.add_songs(cx)
+        } else {
+            empty(
+                Icon::Tracks,
+                words::browser::no_tracks_yet(),
+                Some(words::browser::drop_songs_more()),
+            )
+        }
+    }
+
+    fn add_songs(&mut self, cx: &mut Context<Self>) -> AnyElement {
         kit::empty_offering(
             Icon::Tracks,
             words::browser::add_songs(),

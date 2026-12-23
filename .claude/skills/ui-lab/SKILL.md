@@ -56,10 +56,11 @@ cargo ui-lab record playing-with-lyrics.pane-lyrics
 
 `crates/resonate-ui-lab/references/` keeps one PNG a reference: every scene as built, plus
 `playing-with-lyrics.pane-lyrics`, `hebrew-rtl.pane-albums`,
+`huge-library.pane-home`, `hebrew-rtl.pane-home`,
 `long-titles.theme-resonate-light.text-size-large`, `huge-library.page-artist`,
 `huge-library.page-playlist`, `hebrew-rtl.page-artist` and
 `long-titles.page-album.theme-resonate-light` (`ui-lab list` names them on its `reference:`
-line). `check` shoots each once (about a minute for all fifteen, longer under load) and compares it pixel by pixel with its picture; it prints `same`, `changed`, `resized`,
+line). `check` shoots each once (about a minute for all seventeen, longer under load) and compares it pixel by pixel with its picture; it prints `same`, `changed`, `resized`,
 `unrecorded` or `stale` a line, and on a change keeps the fresh shot and `<name>.difference.png`
 (the reference dimmed to grey, every changed pixel red) in the scratch folder it names, exiting 1.
 Look at the marked copy first: a change you meant is accepted by `cargo ui-lab record <name>` (or a

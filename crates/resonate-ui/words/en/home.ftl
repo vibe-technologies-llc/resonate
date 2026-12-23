@@ -1,0 +1,9 @@
+jump-back-in = Jump back in
+open-the-party = Open
+back-hint = Back to Home
+playing-now = Playing now
+where-you-left-off = Where you left off
+heard-last = Heard last
+resume = Resume
+pause = Pause
+listen-together = Listen together

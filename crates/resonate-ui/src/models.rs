@@ -278,6 +278,7 @@ struct Standing {
     statistics: Statistics,
     heard: Option<Heard>,
     suggestions: Arc<[Suggestion]>,
+    heard_last: Arc<[Album]>,
     new_releases: Arc<[NewRelease]>,
     roots: Vec<PathBuf>,
     hidden: HiddenTracks,
@@ -925,6 +926,7 @@ struct Landed {
     heard: Option<Heard>,
     short_of: Option<ShortOf>,
     offered: Option<Arc<[Suggestion]>>,
+    heard_last: Option<Arc<[Album]>>,
     fresh: Option<Arc<[NewRelease]>>,
     around: Option<AroundTheRows>,
 }
@@ -1352,6 +1354,7 @@ impl LibraryModel {
                 heard: None,
                 short_of: None,
                 offered: None,
+                heard_last: None,
                 fresh: None,
                 around: None,
             },

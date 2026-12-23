@@ -1,4 +1,3 @@
-nothing-offered = Rien à suggérer pour l’instant
 scan-more = Analysez davantage de musique : les listes qu’elle permet de remplir d’elles-mêmes apparaîtront ici.
 play-hint = Lire le contenu de cette liste, dans l’ordre
 shuffle-hint = Lire le contenu de cette liste, dans un ordre aléatoire
@@ -7,16 +6,10 @@ save-hint = Garder ceci comme une playlist qui se remplit d’elle-même
 saved-hint = Une playlist se remplit déjà à partir de cette recherche
 open-hint = Voir le contenu de cette liste
 search-hint = Mettre la recherche de cette liste dans le champ de recherche et l’afficher dans le volet des pistes
-back-hint = Retour à toutes les suggestions
-suggestions = Suggestions
 suggestion-of = Suggestion · { $kind }
 play = Lire
 shuffle = Lecture aléatoire
 first-shown = { $whole } · les { $shown } premières affichées
-lists = { $count ->
-    [one] { $count } liste
-   *[other] { $count } listes
-}
 tracks =
     { $count ->
         [one] { $count } piste

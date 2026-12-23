@@ -18,4 +18,4 @@ new-releases-found = { $count ->
    *[other] { $count } new releases
 }
 title-by = { $title } by { $artist }
-and-more = and { $count } more under Suggestions
+and-more = and { $count } more on Home

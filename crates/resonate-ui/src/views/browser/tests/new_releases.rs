@@ -67,7 +67,7 @@ fn a_release_the_window_finds_new_is_shelved_under_suggestions_told_once_and_dis
     driven.until_ticking(A_LOOK_IS_WAITED_ON_IN_STEPS_OF, |root, cx| {
         !root.library.read(cx).is_looking_for_new_releases()
     });
-    driven.click("tab-suggestions");
+    driven.click("tab-home");
     driven.until_drawn(cell);
 
     assert!(unasked, "a look ran with new-releases off");

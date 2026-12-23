@@ -1308,7 +1308,10 @@ mod tests {
     }
 
     fn open_the_server(driven: &mut Driven) {
-        driven.click("tab-server");
+        driven.root.clone().update(&mut driven.cx, |root, cx| {
+            root.choose_pane(Pane::Server, cx)
+        });
+        driven.settle();
     }
 
     #[gpui::test]
@@ -1329,25 +1332,17 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_services_row_stands_last_in_the_collection_only_while_a_service_is_set(
-        cx: &mut TestAppContext,
-    ) {
-        let mut driven = Driven::serving(cx, vec![Arc::new(Held)], Online::default());
-
-        assert!(driven.cx.debug_bounds("tab-server").is_none());
-
+    fn neither_the_services_nor_a_party_has_a_row_in_the_sidebar(cx: &mut TestAppContext) {
         let mut driven = Driven::serving(cx, vec![Arc::new(Held)], an_account());
 
-        let row = driven.bounds_of("tab-server");
-
-        assert!(driven.bounds_of("tab-party").bottom() <= row.top());
-        assert!(row.bottom() <= driven.bounds_of("tab-lyrics").top());
+        assert!(driven.cx.debug_bounds("tab-home").is_some());
+        assert!(driven.cx.debug_bounds("tab-server").is_none());
+        assert!(driven.cx.debug_bounds("tab-party").is_none());
+        assert!(driven.cx.debug_bounds("tab-suggestions").is_none());
     }
 
     #[gpui::test]
-    fn a_service_let_go_takes_its_row_with_it_and_leaves_the_pane_for_the_first_tab(
-        cx: &mut TestAppContext,
-    ) {
+    fn a_service_let_go_leaves_its_pane_for_the_first_tab(cx: &mut TestAppContext) {
         let mut driven = Driven::serving(cx, vec![Arc::new(Held)], an_account());
 
         open_the_server(&mut driven);
@@ -1361,59 +1356,15 @@ mod tests {
 
         online_set_to(&mut driven, false);
 
-        assert!(driven.cx.debug_bounds("tab-server").is_none());
         assert_eq!(driven.read(|root, _| root.pane), Pane::default());
 
         online_set_to(&mut driven, true);
 
-        assert!(driven.cx.debug_bounds("tab-server").is_some());
         assert_eq!(driven.read(|root, _| root.pane), Pane::default());
     }
 
     #[gpui::test]
-    fn the_pane_keys_stop_at_the_services_row_and_read_its_first_page_only_then(
-        cx: &mut TestAppContext,
-    ) {
-        let service = Arc::new(NotPlayed {
-            keeps: true,
-            ..NotPlayed::default()
-        });
-        let read = Arc::clone(&service.first_pages_read);
-        let times_read = || read.load(std::sync::atomic::Ordering::SeqCst);
-        let mut driven = Driven::serving(cx, vec![service], an_account());
-
-        driven.click("tab-party");
-
-        assert_eq!(times_read(), 0, "the account was touched before the row");
-
-        driven.cx.simulate_keystrokes("ctrl-tab");
-        driven.until(|root, cx| matches!(root.server.read(cx).page(), Page::Read(_)));
-
-        assert_eq!(driven.read(|root, _| root.pane), Pane::Server);
-        assert_eq!(times_read(), 1);
-
-        driven.cx.simulate_keystrokes("ctrl-tab");
-        driven.settle();
-
-        assert_eq!(driven.read(|root, _| root.pane), Pane::Lyrics);
-    }
-
-    #[gpui::test]
-    fn with_no_service_set_the_pane_keys_pass_from_the_collection_to_what_is_playing(
-        cx: &mut TestAppContext,
-    ) {
-        let mut driven = Driven::serving(cx, vec![Arc::new(Held)], Online::default());
-
-        driven.click("tab-party");
-
-        driven.cx.simulate_keystrokes("ctrl-tab");
-        driven.settle();
-
-        assert_eq!(driven.read(|root, _| root.pane), Pane::Lyrics);
-    }
-
-    #[gpui::test]
-    fn the_smallest_window_scrolls_the_categories_to_the_services_row_and_keeps_settings_standing(
+    fn the_smallest_window_scrolls_the_categories_to_the_last_row_and_keeps_settings_standing(
         cx: &mut TestAppContext,
     ) {
         let mut driven = Driven::serving(cx, vec![Arc::new(Held)], an_account());
@@ -1429,14 +1380,14 @@ mod tests {
         let categories = driven.centre_of("tab-albums");
 
         driven.scroll_at(categories, SCROLLED_PAST_EVERY_CATEGORY);
-        driven.click("tab-server");
+        driven.click("tab-analysis");
 
-        assert_eq!(driven.read(|root, _| root.pane), Pane::Server);
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Analysis);
         assert!(driven.bounds_of("tab-settings").bottom() <= shortest);
     }
 
     #[gpui::test]
-    fn other_devices_make_way_for_the_services_row_as_for_every_category(cx: &mut TestAppContext) {
+    fn other_devices_make_way_for_the_last_row_as_for_every_category(cx: &mut TestAppContext) {
         let mut driven = Driven::serving(cx, vec![Arc::new(Held)], an_account());
 
         driven.root.update(&mut driven.cx, |root, cx| {
@@ -1474,9 +1425,9 @@ mod tests {
         assert!(driven.bounds_of("remote-devices").size.height < cards);
         assert!(driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y) <= px(1.0));
 
-        driven.click("tab-server");
+        driven.click("tab-analysis");
 
-        assert_eq!(driven.read(|root, _| root.pane), Pane::Server);
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Analysis);
     }
 
     #[gpui::test]
@@ -1984,16 +1935,16 @@ mod tests {
 
         driven.click("tab-albums");
         driven.settle();
-        driven.click("tab-server");
+        open_the_server(&mut driven);
         driven.settle();
 
         assert_eq!(driven.read(|root, _| root.pane), Pane::Server);
         assert_eq!(times_read(), 1, "a page read is not read again");
 
-        driven.click("tab-server");
+        open_the_server(&mut driven);
         driven.settle();
 
-        assert_eq!(times_read(), 1, "a press on the row in front reads nothing");
+        assert_eq!(times_read(), 1, "the pane chosen again reads nothing");
     }
 
     #[gpui::test]

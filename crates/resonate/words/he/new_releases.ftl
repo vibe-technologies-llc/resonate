@@ -22,4 +22,4 @@ new-releases-found = { $count ->
    *[other] { $count } הוצאות חדשות
 }
 title-by = { $title } מאת { $artist }
-and-more = ועוד { $count } תחת הצעות
+and-more = ועוד { $count } בדף הבית

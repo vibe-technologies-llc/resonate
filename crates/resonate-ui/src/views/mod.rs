@@ -13,6 +13,7 @@ pub(crate) mod field;
 pub(crate) mod focus;
 mod gives_way;
 pub(crate) mod hint;
+pub(crate) mod home;
 mod inspector;
 pub(crate) mod kit;
 mod list_offer;

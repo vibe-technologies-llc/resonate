@@ -340,6 +340,7 @@ impl RootView {
         }
 
         match self.pane {
+            Pane::Home => self.home_pane(cx),
             Pane::Albums => self.albums(cx),
             Pane::Artists => self.artists(cx),
             Pane::Tracks => self.tracks(cx),
@@ -348,7 +349,6 @@ impl RootView {
             Pane::Queue => self.queue_pane(cx),
             Pane::Playlists => self.playlists_pane(cx),
             Pane::Favourites => self.favourites_pane(cx),
-            Pane::Suggestions => self.suggestions_pane(cx),
             Pane::Missing => self.missing_pane(cx),
             Pane::Server => self.server_pane(cx),
             Pane::Lyrics => self.lyrics_pane(cx),

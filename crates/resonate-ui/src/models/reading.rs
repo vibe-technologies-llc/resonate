@@ -431,6 +431,7 @@ impl LibraryModel {
             }
 
             self.landed.offered = Some(standing.suggestions);
+            self.landed.heard_last = Some(standing.heard_last);
             self.landed.fresh = Some(standing.new_releases);
             self.roots = standing.roots;
 

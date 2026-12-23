@@ -11,9 +11,9 @@ use ahash::AHashMap;
 use gpui::{App, AsyncApp, WeakEntity};
 use resonate_core::{AlbumId, ArtistId, PlaylistId};
 use resonate_library::{
-    AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, ArtistTotals, FromTheLink, Library, Missing,
-    NEW_RELEASES_LISTED_AT_MOST, Playlist, Reference, RootsWatch, ScanHandle, ScanOptions,
-    TrackQuery, Upkeep, Window,
+    Album, AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, ArtistTotals, FromTheLink, Library,
+    Missing, NEW_RELEASES_LISTED_AT_MOST, Playlist, Reference, RootsWatch, ScanHandle, ScanOptions,
+    SortOrder, TrackQuery, Upkeep, Window,
 };
 
 use super::{
@@ -27,6 +27,12 @@ use super::{
     put_it_back, unnamed_playlist,
 };
 use crate::{held::Rows, toast, words};
+
+const EVERY_SONG_HEARD: &str = "plays:>0";
+
+const HEARD_LAST_READ: usize = 200;
+
+const ALBUMS_HEARD_LAST: usize = 12;
 
 #[derive(Default)]
 pub(super) struct Watching {
@@ -615,12 +621,36 @@ pub(super) fn standing(
             false => None,
         },
         suggestions: library.suggestions()?,
+        heard_last: albums_heard_last(library)?.into(),
         new_releases: library
             .new_releases(Some(NEW_RELEASES_LISTED_AT_MOST))?
             .into(),
         roots: library.roots()?,
         hidden: library.hidden_tracks(HIDDEN_LISTED_AT_MOST)?,
     })
+}
+
+fn albums_heard_last(library: &Library) -> resonate_library::Result<Vec<Album>> {
+    let songs = library.tracks(&TrackQuery {
+        text: Some(EVERY_SONG_HEARD.to_owned()),
+        on_an_album: true,
+        sort: SortOrder::Played,
+        reading: SortOrder::Played.reads(),
+        limit: Some(HEARD_LAST_READ),
+        ..TrackQuery::default()
+    })?;
+    let mut albums: Vec<AlbumId> = Vec::new();
+
+    for album in songs.iter().filter_map(|song| song.album_id) {
+        if albums.len() < ALBUMS_HEARD_LAST && !albums.contains(&album) {
+            albums.push(album);
+        }
+    }
+
+    albums
+        .into_iter()
+        .filter_map(|album| library.album(album).transpose())
+        .collect()
 }
 
 pub(super) fn what_was_heard(library: &Library, window: Window) -> resonate_library::Result<Heard> {

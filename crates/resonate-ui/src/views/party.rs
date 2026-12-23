@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::{
-    Notice, ResonateApp, clipboard,
+    Notice, Pane, ResonateApp, clipboard,
     icons::{self, Icon},
     theme,
     together::{
@@ -369,7 +369,7 @@ impl PartyPane {
         }
     }
 
-    fn keep_redrawing(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn keep_redrawing(&mut self, cx: &mut Context<Self>) {
         self.redraws
             .beats_while_drawn(PANE_REDRAWN_EVERY, |pane: &mut Self| &mut pane.redraws, cx);
     }
@@ -494,20 +494,28 @@ impl RootView {
             )
         });
 
-        kit::heading().child(
-            kit::heading_row()
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w(px(theme::heading_name()))
-                        .gap_1()
-                        .child(kit::title(words::party::listening_party()))
-                        .child(kit::subtitle(under)),
-                )
-                .child(kit::actions().children(leaving)),
-        )
+        let back = self.in_the_pane_ring(
+            kit::way_back("party-back", Pane::Home.label(), words::home::back_hint()),
+            |this, _, cx| this.choose_pane(Pane::Home, cx),
+            cx,
+        );
+
+        kit::heading()
+            .child(div().flex_in_reading_order().child(back))
+            .child(
+                kit::heading_row()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(theme::heading_name()))
+                            .gap_1()
+                            .child(kit::title(words::party::listening_party()))
+                            .child(kit::subtitle(under)),
+                    )
+                    .child(kit::actions().children(leaving)),
+            )
     }
 
     fn nobody_here(&self, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -984,7 +992,7 @@ impl RootView {
         card(words::party::asked_for()).child(asked)
     }
 
-    fn begin_a_party(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn begin_a_party(&mut self, cx: &mut Context<Self>) {
         let Some(together) = cx.global::<ResonateApp>().together.clone() else {
             return;
         };

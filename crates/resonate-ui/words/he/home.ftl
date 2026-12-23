@@ -1,0 +1,9 @@
+jump-back-in = המשך מאיפה שעצרת
+open-the-party = פתיחה
+back-hint = חזרה לדף הבית
+playing-now = מתנגן עכשיו
+where-you-left-off = המקום שבו ההאזנה נעצרה
+heard-last = הושמע לאחרונה
+resume = המשך
+pause = השהיה
+listen-together = האזנה משותפת

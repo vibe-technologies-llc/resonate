@@ -1,0 +1,9 @@
+jump-back-in = Reprendre l’écoute
+open-the-party = Ouvrir
+back-hint = Retour à l’accueil
+playing-now = En cours de lecture
+where-you-left-off = Là où vous vous êtes arrêté
+heard-last = Écouté en dernier
+resume = Reprendre
+pause = Pause
+listen-together = Écouter ensemble

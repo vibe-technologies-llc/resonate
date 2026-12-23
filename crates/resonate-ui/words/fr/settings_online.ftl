@@ -113,4 +113,4 @@ look-for-new-releases = Chercher les nouvelles parutions des artistes de la bibl
 off-no-artist-is-asked-for-new = Désactivé : aucun artiste n’est interrogé sur ce qu’il a sorti depuis
 only-from-favourite-artists = Uniquement les artistes favoris
 off-every-artist-held-is-asked = Désactivé : chaque artiste de la bibliothèque connu de MusicBrainz est interrogé
-new-releases-note = MusicBrainz est interrogé sur un artiste à la fois, chacun au plus une fois par jour, en arrière-plan et jamais sur une connexion limitée sauf si les recherches y sont autorisées. Ce qui est sorti depuis la dernière fois apparaît sous Nouveautés dans Suggestions et est annoncé une fois par une notification.
+new-releases-note = MusicBrainz est interrogé sur un artiste à la fois, chacun au plus une fois par jour, en arrière-plan et jamais sur une connexion limitée sauf si les recherches y sont autorisées. Ce qui est sorti depuis la dernière fois apparaît sous Nouveautés sur l’accueil et est annoncé une fois par une notification.

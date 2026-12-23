@@ -113,4 +113,4 @@ look-for-new-releases = Look for new releases from the artists held
 off-no-artist-is-asked-for-new = Off, no artist is asked about what they have put out since
 only-from-favourite-artists = Only from favourite artists
 off-every-artist-held-is-asked = Off, every held artist MusicBrainz names is asked
-new-releases-note = MusicBrainz is asked about one artist at a time, each at most once a day, in the background and never on a metered connection unless lookups are allowed there. What came out since the last asking is shown under New releases in Suggestions and told once in a notification.
+new-releases-note = MusicBrainz is asked about one artist at a time, each at most once a day, in the background and never on a metered connection unless lookups are allowed there. What came out since the last asking is shown under New releases on Home and told once in a notification.

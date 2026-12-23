@@ -205,6 +205,7 @@ pub(crate) fn what_it_does(action: &dyn Action) -> Option<&'static str> {
 
 fn showing(pane: Pane) -> &'static str {
     match pane {
+        Pane::Home => words::shortcuts::show_home(),
         Pane::Albums => words::shortcuts::show_the_albums(),
         Pane::Artists => words::shortcuts::show_the_artists(),
         Pane::Tracks => words::shortcuts::show_the_tracks(),
@@ -213,7 +214,6 @@ fn showing(pane: Pane) -> &'static str {
         Pane::Queue => words::shortcuts::queue(),
         Pane::Playlists => words::shortcuts::show_the_playlists(),
         Pane::Favourites => words::shortcuts::show_the_favourites(),
-        Pane::Suggestions => words::shortcuts::show_the_suggestions(),
         Pane::Missing => words::shortcuts::show_what_is_missing(),
         Pane::Server => words::shortcuts::show_the_services(),
         Pane::Lyrics => words::shortcuts::show_the_lyrics(),

@@ -68,7 +68,7 @@ the root's list:
 - `ServicesPane` (`views/served.rs`): the services search field and the subscription its enter asks
   the service through (handing the caret back to the window's own focus, which it holds a clone of),
   and the rows' scroll, which `RootView::scroll_of` hands out for `Pane::Server`. `ServerModel`
-  stays the root's, since the sidebar asks it whether the Services row stands.
+  stays the root's, since `Pane::is_there` asks it whether there is a service to browse.
 - `QueuePane` (`views/queue.rs`): the rows' scroll (`QueuePane::rows`, which `RootView::scroll_of`,
   `rows_a_page`, `show_row` and `lift_the_playing_row` hand out for the queue) and the height it is
   measured at, the order and reading chosen (`QueuePane::order`, which `queue_sorted` and the Sort
@@ -95,8 +95,9 @@ the root's list:
 - `StatisticsPane` (`views/statistics.rs`): the scroll, the counts, what was heard most, the days
   and their `Chart`, the habits.
 - `SuggestionsPane` (`views/suggestions.rs`): the shelves' and the opened list's scrolls, what the
-  catalog offers and the suggestion opened (`Previewed`) with the task reading its rows, which names
-  them in the library's cache (`LibraryModel::remember`).
+  catalog offers, the albums heard last (`SuggestionsPane::heard_last`) and the suggestion opened
+  (`Previewed`) with the task reading its rows, which names them in the library's cache
+  (`LibraryModel::remember`). Home draws all of it.
 - `SettingsFields` (`views/settings/fields.rs`): every `Field` the settings pane holds (the online
   keys and tokens, each service's account, Discord, sync, the layout and the music folder, the
   minimum length, the settings filter, the equaliser's figure, AutoEq search and *Keep as*) and the
@@ -366,7 +367,7 @@ is drawn alone, around the rows and on the record card, is `BrowsePanes`'.
 
 The root still draws them (`RootView::party_pane`, `RootView::inspector`, `RootView::server_pane`,
 `RootView::queue_pane`, `RootView::lyrics_pane`, `RootView::analysis_pane`,
-`RootView::missing_pane`, `RootView::statistics_pane`, `RootView::suggestions_pane`,
+`RootView::missing_pane`, `RootView::statistics_pane`, `RootView::home_pane`,
 `RootView::settings`, `RootView::matching_sheet`, `RootView::downloads_over_the_app`,
 `RootView::wrapped_sheet`, `RootView::sharing_sheet`, `RootView::party_offer_sheet`,
 `RootView::list_offer_sheet`, `RootView::zone_switcher`, `RootView::menu_over_the_app`,
@@ -695,7 +696,7 @@ so `editing` sees it.
   - `Listed::Favourites`, `Missing`, `Suggested` carry the reach into those rows (`enter` plays a
     track; on a Missing row opens the album or artist); Missing's two tabs let go of the reach on
     switching (`let_go_of_the_reach_in`). `Listed::Offered`/`Heard` reach the non-`uniform_list`
-    panes (Suggestions' cards in `in_shelf_order`, Statistics' three tables as one run): `show_row`
+    panes (the suggestions' cards on Home in `in_shelf_order`, Statistics' three tables as one run): `show_row`
     sets `reached_unseen`, the element carries `kit::brought_into_view`, a canvas that moves the
     pane's `ScrollHandle` on next prepaint and spends the flag.
 - **Media keys are a fallback, not the feature.** A desktop grabbing transport keys calls MPRIS; where
@@ -1767,7 +1768,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `LibraryModel`, and `COVERS_BUDGET` 16 MiB in `serving.rs`; the Listen sheet's picture:
     `Image::remove_asset`). **A byte budget never takes a picture still drawn**: an entry looked at
     within `IN_USE_FOR` (2 s) is spared, so the budget evicts only what has gone idle and the entry
-    count alone is a hard bound. The Suggestions pane draws every card's four covers each frame,
+    count alone is a hard bound. Home draws every suggestion card's four covers each frame,
     more than 32 MiB holds; under a hard budget each decode landing pushed out a cover still on
     screen, which the next frame asked for again, and the mosaics flickered forever
     (`a_page_drawing_more_than_the_budget_keeps_every_picture_it_draws_until_it_is_left`).
@@ -1946,7 +1947,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     is the list *Listening by day* (`statistics::listed_days`), each bar a list item placed *n of m*
     labelled by what the hover names (*yesterday · 3 plays · 1h 0m listened*); *Listening by hour*,
     *Listening by weekday* and *Genres most heard* are lists alike, and a ledger cell says its name
-    and reading (`read_plainly`). A Suggestions card is
+    and reading (`read_plainly`). A suggestion's card is
     a list item (`("suggestion-card", index)`) of *name, reason, tracks · length* (`said_of`),
     selected where reached. The Missing pane's rows are list items: an album heading *title, owner,
     n missing*, a disc *Disc n*, a track `browser::unheld_said` (*title, artist, not in your
@@ -2518,8 +2519,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   queue, unscanned playlist row and doubled row carry ids minted apart from the catalog's).
   `listing::scanned` takes the answer, not `Track::favourite`. A failing write removes its entry
   (`Edited::Failed`, `unfavour_what_did_not_save` restores the replaced `named` row).
-- **Three panes, each the same six edits.** `Pane::Favourites`, `Pane::Suggestions` under
-  `Section::Collection`; `Pane::Statistics` under `Section::Library`. Each: a variant, a place in
+- **A pane is six edits.** `Pane::Favourites` stands under `Section::Collection`,
+  `Pane::Statistics` under `Section::Library`, each made by the same six: a variant, a place in
   `Pane::BROWSE`, arms in `label`/`about`/`section`/`icon`, an arm in `RootView::content`, a sidebar
   count, a `mod` line. Favourites stacks artists shelf, albums shelf, track rows; its count is all
   three. While it lists songs its heading carries *Shuffle*, *Play* and *Sort*. *Sort* opens
@@ -2627,16 +2628,43 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `resonate-core::CivilDate` of the day `Calendar::local` puts each bar's midnight on (the calendar
   history buckets plays by); `Chart::in_calendar` takes one so tests hold the axis to UTC and a zone
   east of it (`a_day_is_dated_in_the_listeners_calendar_rather_than_greenwichs`).
-- **New releases head Suggestions.** What the look for new releases found and nobody has held,
+- **Home is the first row of the sidebar, the pane a launch opens and the one a hidden or missing
+  pane falls back to** (`Pane::Home`, `views/home.rs`; `Section::Start`, the one section with no
+  label over it). It follows the phones' Home (`ios.md`), and the *Suggestions* pane, the *Listening
+  party* row and the *Services* row are gone into it or out of the sidebar
+  (`home_stands_first_in_the_sidebar_and_neither_the_services_nor_a_party_has_a_row`). It has no
+  title of its own; from the top:
+  - **The lead** (`Lead`): the song in the queue under *Playing now* or *Where you left off* with
+    *Resume* or *Pause*, its cover opening the listening view; with nothing in the queue the album
+    heard last with *Play* and *Shuffle*, its cover opening the album. It is a `kit::hero` and the
+    page wears its cover's ground, as an opened album does. With neither there is no lead.
+  - ***Jump back in***: one grid row of the albums heard last (`LibraryModel`'s `albums_heard_last`,
+    read with the standing and at most twelve), without the album that leads.
+  - *New releases*, then the suggestion shelves, below.
+  - ***Listen together***, last: one card for the party, starting one or opening `Pane::Party`, and
+    at one naming its song and how many are there. The party pane stands under Home (`in_front_of`)
+    and its way back returns there
+    (`home_leads_with_what_was_left_then_the_albums_heard_last_and_ends_with_the_party`,
+    `the_party_card_opens_the_party_which_stands_under_home_until_the_way_back`).
+
+  An empty library draws the *Start your library* page and nothing else
+  (`an_empty_library_is_offered_a_folder_on_home_and_nothing_else`). Pressing Home while it is in
+  front closes the suggestion opened on it or leaves the party (`Landing::TheWholeOfHome`,
+  `pressing_home_closes_the_suggestion_opened_on_it`). `suggestions-tab` keeps its key and hides the
+  suggestion shelves alone
+  (`the_suggestions_switched_off_leave_home_its_party_and_the_albums_heard_last`); a `last-tab` of
+  `suggestions` and a key bound to `show-suggestions` by an earlier build are read as Home. A driven
+  test begins on the tracks (`begins_on_the_tracks`), not on Home.
+- **New releases come before the suggestions on Home.** What the look for new releases found and nobody has held,
   wanted or dismissed (`library.md`'s *New releases*) lands with the standing as `take_the_new_releases`
-  and is drawn above every other shelf under *New releases*: each a `new_release_cell`, the not-held
+  and is drawn above the suggestion shelves under *New releases*: each a `new_release_cell`, the not-held
   album cell with the artist, the kind and the day it came out (the year where MusicBrainz names no
   day) under the title, its cover from the Cover Art Archive dimmed where there is one, the
   download mark wanting it whole (`want_album`) and a close mark in its corner dismissing it
-  (`dismiss_new_release`). A pane holding only new releases is not empty.
+  (`dismiss_new_release`). 
 - **Suggestions: shelves by kind; a card opens onto what it would hold.** `SuggestionKind::ALL` groups
-  cards under *Made for you*, *Rediscover*, *From your listening*, *Eras*, *Genres*, *Artists*, *Sound*, each a `kit::group_title` over a
-  wrapping row. **A card is a cover cell, not a boxed card with buttons**: the mosaic at
+  cards under *Made for you*, *Rediscover*, *From your listening*, *Eras*, *Genres*, *Artists*, *Sound*, each a `kit::shelf_name` over a
+  wrapping row (`home_shelf`, `home_row`). **A card is a cover cell, not a boxed card with buttons**: the mosaic at
   `grid_side()`, then the name (lit under the pointer, `pointed.rs`), the reason on one line and the
   count and length in `faint`, as an album or playlist cell reads; *Play* is `kit::play_on_the_art`
   (the round accent mark a playlist cell raises too) and the queue and save marks stand on a
@@ -2955,12 +2983,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   answers nothing until the listing is whole; a page query narrows them via `still_answering`.
 - **The server pane browses whichever services play in place and is there only while one is set.**
   `Pane::Server` (`Icon::Server`, key `server`, labelled *Services* since YouTube Music is no server)
-  is the last row of the Collection section, in `Pane::BROWSE` after `Missing`, and `Pane::is_there`
-  is what the sidebar, `stepped_pane` and `set_pane` ask: it weighs `ServerModel::is_open` (a service
-  the live `Online` sets, online on) beside `Tabs`, so with no service there is no row, the pane keys
-  pass from the collection to what is playing and `set_pane` lands on the first tab, and a service let
-  go takes the row and the pane with it. A press is `choose_pane(Pane::Server)`. `Tabs` does not hide
-  the row: that would be a stored setting of its own. The remembered tab never lands on it at start,
+  has no row in the sidebar and is not in `Pane::BROWSE`, so the pane keys pass it by: the palette's
+  *Services* and the `show-services` key open it
+  (`neither_the_services_nor_a_party_has_a_row_in_the_sidebar`). `Pane::is_there` is what the palette,
+  the keys and `set_pane` ask: it weighs `ServerModel::is_open` (a service the live `Online` sets,
+  online on) beside `Tabs`, so with no service it is not offered and `set_pane` lands on Home, and a
+  service let go takes the pane with it
+  (`a_service_let_go_leaves_its_pane_for_the_first_tab`). The remembered tab never lands on it at start,
   because a first page reads the listener's account and `ServerModel::shown` reads it only once the
   pane is shown. The window reaches the services through the
   `Serving` seam on `Lookups` (`ResonateApp::serving`): a `Fn(&Online) -> Vec<Arc<dyn Serves>>` the
@@ -3006,7 +3035,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `an_artist_opens_to_its_albums_and_an_album_to_its_songs_and_a_song_plays_the_album_from_it`).
 - **The network's media servers are one more service in the pane** (`providers.md`'s *A media
   server on the network played in place*), there wherever `online` is on, so with online on the
-  Services row always stands. A service that `Serves::lists_the_network` is read only once the pane
+  Services pane can always be opened. A service that `Serves::lists_the_network` is read only once the pane
   is shown, as one that keeps songs is (`waits_to_be_shown`), since its first page is a search
   multicast on the network; it is titled *Media servers* and counted in servers, its artist (a
   server) is eyebrowed *Media server* and counted in folders, and its album *Folder on the server*.
@@ -3820,7 +3849,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   cent); *Motion* (`reduced-motion`, `ResonateApp::reduced_motion`, `RootView::reduce_motion`;
   `motion.md`); *Scrollbars*: Always / While scrolling (`ScrollbarMode::AutoHidden`, default) /
   Never (`ResonateApp::scrollbars`); *Live spectrum*. Window's: *Window buttons* (worn via
-  `RootView::show_window_buttons` onto the global, not `theme`); *Sidebar tabs*: `suggestions-tab`,
+  `RootView::show_window_buttons` onto the global, not `theme`); *Sidebar tabs*: `suggestions-tab`
+  (the suggestions on Home),
   `missing-tab`, `tab-counts` onto `ResonateApp::tabs` via `RootView::show_tabs`; *Window state*
   (`remember-*`); *The volume wheel* (`ResonateApp::scroll_volume`, `scroll-volume`); *Mouse
   navigation* (`mouse-navigation`). Playback holds *Resuming*, *Repeating a track* and *The
@@ -4325,7 +4355,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   and the thread ends when all four have
   (`what_each_channel_says_is_passed_on_and_the_hearing_ends_once_every_one_is_closed`).
 
-The desktop collection orders Favourites, Playlists, Suggestions and Listening Party before Missing. The enrichment status opens the Library category's *Rescan, refresh and retag* page, with live lookup counts and cancellation alongside scan and tag controls. Accounts holds service sign-ins, server credentials and scrobbling, including Spotify, TIDAL, Subsonic, Jellyfin, Last.fm and ListenBrainz; Online retains network policy.
+The sidebar runs Home, the library, the collection (Favourites, Playlists, Missing) and what is playing. The enrichment status opens the Library category's *Rescan, refresh and retag* page, with live lookup counts and cancellation alongside scan and tag controls. Accounts holds service sign-ins, server credentials and scrobbling, including Spotify, TIDAL, Subsonic, Jellyfin, Last.fm and ListenBrainz; Online retains network policy.
 
 Other devices playing appear as compact cards at the sidebar foot across panes (`views/remote.rs`):
 platform mark, device name and playing or paused state on one line, cover beside title, artist and
@@ -4368,9 +4398,10 @@ A song is rated explicit by its file content advisory, provider rating or title 
 
 A song row nests Share into song.link and Upload file to 0x0.st (public). The upload runs on the background executor and copies the returned public URL, with progress and failure toasts. Only whole local files are uploaded; cue spans and remote sources are refused rather than exposing an entire backing file.
 
-### Explore in Suggestions
+### Explore on Home
 
-Suggestions places a generated Explore playlists shelf right below Made for you, rendering
+Home places a generated Explore playlists shelf right below Made for you, and none while there is
+nowhere to look (Online off or no streaming service: `PlaylistsPage::has_nowhere_to_look`), rendering
 each `ExplorePlaylist` as a mosaic card with Play and Queue controls and opening into a full
 playlist view with Play, Shuffle, Queue, Download all and Refresh actions. An opened local
 mix offers an Include suggestions toggle (`mix_explore_button`) that weaves streamed

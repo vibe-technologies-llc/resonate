@@ -16,7 +16,7 @@ use super::{
     rows::trailing_controls,
 };
 use crate::{
-    ListedRow, ResonateApp, Selection, format,
+    ListedRow, Selection, format,
     held::Rows,
     icons::Icon,
     theme,
@@ -30,7 +30,7 @@ use crate::{
         playlists::{Held, ROW_GROUP},
         reorder,
         reorder::{Chosen, Lifted, Listed, Shift},
-        root::{Deleting, Pane, RootView, empty, listed, row},
+        root::{Deleting, Pane, RootView, listed, row},
         scrollbar::Scrollbars,
         sorting, spoken,
         spoken::Spoken,
@@ -47,21 +47,7 @@ impl RootView {
         let scoped = self.library.read(cx).selection() != Selection::Everything;
 
         if tracks.is_empty() && !narrowed && !scoped {
-            return if self.library.read(cx).unreadable() {
-                kit::trouble(
-                    Icon::Tracks,
-                    words::browser::library_unreadable(),
-                    Some(words::browser::library_unreadable_more()),
-                )
-            } else if cx.global::<ResonateApp>().music_folder.is_none() {
-                self.add_songs(cx)
-            } else {
-                empty(
-                    Icon::Tracks,
-                    words::browser::no_tracks_yet(),
-                    Some(words::browser::drop_songs_more()),
-                )
-            };
+            return self.library_without_songs(cx);
         }
 
         let playing = self.playing_now(cx).track;

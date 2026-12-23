@@ -736,7 +736,7 @@ it (`a_zone_taken_away_from_under_a_party_leaves_it_and_one_beside_it_does_not`,
 
 ## Surfaces
 
-The window's **Listening Party** pane (`views/party.rs`; it says that in the sidebar with `Icon::Party`, headphones, though `party` stays its tab name in `last-tab`, so a kept tab still reads): with no party a welcome, what happens in three steps and *Start a listening party*; at one, a card of the song, with the cover where the zone shown is hearing it, the standing and the round trip, the host's invitation (the QR code, the link and *Copy link*), who is here, the chat and what is asked for, in two columns where the pane has room, and *End the party* or *Leave* in the heading. And `resonate party
+The window's **Listening Party** pane (`views/party.rs`; opened from the *Listen together* card at the foot of Home, under which it stands, with a way back there, and with no row of its own in the sidebar): with no party a welcome, what happens in three steps and *Start a listening party*; at one, a card of the song, with the cover where the zone shown is hearing it, the standing and the round trip, the host's invitation (the QR code, the link and *Copy link*), who is here, the chat and what is asked for, in two columns where the pane has room, and *End the party* or *Leave* in the heading. And `resonate party
 start FILES` and `resonate party join LINK`, which run until interrupted or the room ends. Pasting a link
 into the search field joins at once, being asked for; a `resonate://party/` argument or `OpenUri` asks first (below, `binary.md`). The phones read
 one `ListeningParty` through `party_shown`, polled while shown. **A party link that arrives from outside the
