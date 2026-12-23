@@ -525,7 +525,8 @@ so `editing` sees it.
   ground, `theme::chosen_ground()` (the text's own colour at `CHOSEN_ALPHA`; `theme::selection()` in
   the two high-contrast themes), with no bar and no tint of the accent beneath it. Its name is
   set lower by `CAPITALS_SIT_LOW_BY` of its size: a line is laid on whole pixels and rounds up, which
-  left the capitals a pixel above the middle of the ground.
+  left the capitals a pixel above the middle of the ground. A button's label is set the
+  same way (`kit::level_with_its_icon`).
 - **The sidebar's edge is dragged, and only so far** (`views/root/spine.rs`). `theme::sidebar_width()`
   answers from the `Sidebar` laid by `theme::lay_the_sidebar`: a `SidebarWidth` between `NARROWEST`
   and `WIDEST`, in pixels before the text size scales it, or, compact, one tab's row between its two
