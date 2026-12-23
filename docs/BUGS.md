@@ -38,6 +38,12 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Search
 
 ## Sync
+- [S · 0.25.1] What a visit to a shared playlist's server heard reaches the catalog only where the visit
+  ends well: one that breaks off, finds the space made anew or finds it closed after hearing records
+  (`visited_at`, `reset_once` in `shared/service.rs`) has moved the list and its cursor and drops
+  `changed`, so the catalog shows the old rows until someone's next edit; found by reading, no test yet
+- [S · 0.25.1] An edit landing between `materialised`'s read of the catalog and its `shared_write` is still
+  written over; closing it needs the write to name the list it expects, checked in its transaction
 
 ## Equaliser
 

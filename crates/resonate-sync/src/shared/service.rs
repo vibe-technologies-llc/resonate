@@ -318,6 +318,15 @@ struct Running {
     retry_after: Duration,
 }
 
+enum SinceTheLook {
+    Untouched,
+    Edited {
+        listed: LocalShared,
+        digest: Vec<u8>,
+    },
+    Removed,
+}
+
 struct Doing<'a> {
     catalog: &'a dyn SharedCatalog,
     clock: &'a mut Clock,
@@ -856,7 +865,31 @@ impl Running {
         self.store.keep(&kept)
     }
 
+    fn edited_since_the_look(&self, at: usize) -> Result<SinceTheLook> {
+        let kept = &self.lists[at];
+
+        let (Some(local), Some(seen), true) = (kept.at, &kept.seen, kept.access.may_edit()) else {
+            return Ok(SinceTheLook::Untouched);
+        };
+        let Some(listed) = self.catalog.shared_read(local).map_err(Error::Catalog)? else {
+            return Ok(SinceTheLook::Removed);
+        };
+        let digest = digest_of(&listed);
+
+        Ok(if *seen == digest {
+            SinceTheLook::Untouched
+        } else {
+            SinceTheLook::Edited { listed, digest }
+        })
+    }
+
     fn materialised(&mut self, at: usize) -> Result<()> {
+        match self.edited_since_the_look(at)? {
+            SinceTheLook::Untouched => {}
+            SinceTheLook::Edited { listed, digest } => self.edited(at, &listed, digest)?,
+            SinceTheLook::Removed => return self.leaving_at(at),
+        }
+
         let device = self.lists[at].device;
         let catalog = Arc::clone(&self.catalog);
         let kept = &mut self.lists[at];
@@ -1000,6 +1033,17 @@ impl Running {
             self.retry_after = (self.retry_after * 2).min(LAST_RETRY);
             self.poll_due = Instant::now() + wait;
         }
+
+        if self.owes_a_server_that_answers() {
+            self.poll_due = Instant::now();
+        }
+    }
+
+    fn owes_a_server_that_answers(&self) -> bool {
+        self.lists.iter().any(|kept| {
+            !kept.owed.is_empty()
+                && self.standings.get(&kept.space) == Some(&SharedStanding::Reached)
+        })
     }
 
     async fn heads(

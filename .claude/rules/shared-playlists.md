@@ -161,7 +161,11 @@ between them. `synced_playlists` leaves flagged rows out, so the personal ledger
   stay in the list and keep their place, shown from `SharedShown::unheld`; a moved row is the longest
   rising run's complement, so one drag is one op
   (`whatever_the_listener_did_the_list_comes_to_read_as_the_catalog_does`). The alias a catalog wrote is
-  not told as a rename.
+  not told as a rename. **What others wrote is laid over the catalog only once the catalog is read
+  again** (`materialised`, `edited_since_the_look`): an exchange waits on the network between the look
+  and the write, so an edit made meanwhile is taken in first, its ops owed and sent at once
+  (`owes_a_server_that_answers`), and a list removed meanwhile is left rather than written anew
+  (`an_edit_made_while_the_list_is_being_read_is_kept_and_reaches_the_other_person`).
 - **A followed copy refuses every edit** (`undo::edited`, `Error::PlaylistReadOnly`), but may be
   removed, which is leaving; a copy changed anyway is written back. **On the phones the catalog tells
   it, not the service**: `MusicPlaylist.followed` is `playlist_shares.editable = 0`, so a followed list

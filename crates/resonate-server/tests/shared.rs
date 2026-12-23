@@ -6,7 +6,7 @@ use std::{
     process::{self, Command},
     sync::{
         Arc,
-        atomic::{AtomicU32, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     },
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -353,8 +353,81 @@ struct Doorman {
     _runtime: tokio::runtime::Runtime,
 }
 
+#[derive(Default)]
+struct Gate {
+    shut: AtomicBool,
+    held: AtomicU32,
+}
+
+impl Gate {
+    fn shut(&self) {
+        self.shut.store(true, Ordering::Release);
+    }
+
+    fn open(&self) {
+        self.shut.store(false, Ordering::Release);
+    }
+
+    fn holds_someone(&self) -> bool {
+        self.held.load(Ordering::Acquire) > 0
+    }
+
+    async fn passed(&self) {
+        if !self.shut.load(Ordering::Acquire) {
+            return;
+        }
+
+        self.held.fetch_add(1, Ordering::AcqRel);
+
+        while self.shut.load(Ordering::Acquire) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+}
+
+async fn passed_to(server: SocketAddr, mut client: TcpStream) {
+    if let Ok(mut upstream) = TcpStream::connect(server).await {
+        let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
+    }
+}
+
 impl Doorman {
     fn closing_then_passing_to(server: SocketAddr, clean_closes: u32) -> Self {
+        let closing = AtomicU32::new(clean_closes);
+
+        Self::answering(move |client| {
+            let closes_cleanly = closing
+                .try_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+                    left.checked_sub(1)
+                })
+                .is_ok();
+
+            if closes_cleanly {
+                tokio::spawn(async move {
+                    if let Ok(mut socket) = tokio_tungstenite::accept_async(client).await {
+                        let _ = socket.close(None).await;
+                    }
+                });
+            } else {
+                tokio::spawn(passed_to(server, client));
+            }
+        })
+    }
+
+    fn passing_through(gate: &Arc<Gate>, server: SocketAddr) -> Self {
+        let gate = Arc::clone(gate);
+
+        Self::answering(move |client| {
+            let gate = Arc::clone(&gate);
+
+            tokio::spawn(async move {
+                gate.passed().await;
+                passed_to(server, client).await;
+            });
+        })
+    }
+
+    fn answering(answer: impl Fn(TcpStream) + Send + 'static) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
@@ -366,30 +439,10 @@ impl Doorman {
             ))))
             .expect("listening");
         let address = listener.local_addr().expect("an address");
-        let closing = Arc::new(AtomicU32::new(clean_closes));
 
         runtime.spawn(async move {
             while let Ok((client, _)) = listener.accept().await {
-                let closes_cleanly = closing
-                    .try_update(Ordering::AcqRel, Ordering::Acquire, |left| {
-                        left.checked_sub(1)
-                    })
-                    .is_ok();
-                if closes_cleanly {
-                    tokio::spawn(async move {
-                        if let Ok(mut socket) = tokio_tungstenite::accept_async(client).await {
-                            let _ = socket.close(None).await;
-                        }
-                    });
-                } else {
-                    tokio::spawn(async move {
-                        let mut client = client;
-
-                        if let Ok(mut upstream) = TcpStream::connect(server).await {
-                            let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
-                        }
-                    });
-                }
+                answer(client);
             }
         });
 
@@ -510,6 +563,14 @@ fn two_sharing(
     hosted: &Hosted,
     titles: &[&str],
 ) -> (Person, LocalPlaylistId, Person, LocalPlaylistId) {
+    two_sharing_where_ben_reaches(hosted, hosted.address, titles)
+}
+
+fn two_sharing_where_ben_reaches(
+    hosted: &Hosted,
+    bens_way: SocketAddr,
+    titles: &[&str],
+) -> (Person, LocalPlaylistId, Person, LocalPlaylistId) {
     let ada = hosted.person("Ada", Shelf::default());
     let list = ada.shelf.made("Mix", titles);
 
@@ -528,7 +589,7 @@ fn two_sharing(
         "a list on a server of its own is not sent to the hosted page"
     );
 
-    let ben = hosted.person("Ben", Shelf::default());
+    let ben = hosted.person_reaching("Ben", bens_way);
 
     ben.shared
         .join(&code_in(&invites.edit.expect("an edit link")), None)
@@ -651,6 +712,46 @@ fn a_rename_reaches_the_other_person_and_a_song_removed_goes_from_both() {
     eventually("the new name arriving", &ben, || {
         ben.shelf.named(theirs).as_deref() == Some("Summer")
     });
+    eventually("the removal arriving", &ada, || {
+        ada.shelf.titles_of(list) == Some(vec!["Two".to_owned()])
+    });
+}
+
+#[test]
+fn an_edit_made_while_the_list_is_being_read_is_kept_and_reaches_the_other_person() {
+    let hosted = hosted("edited-while-read");
+    let gate = Arc::new(Gate::default());
+
+    let door = Doorman::passing_through(&gate, hosted.address);
+    let (ada, list, ben, theirs) =
+        two_sharing_where_ben_reaches(&hosted, door.address, &["One", "Two"]);
+
+    eventually("the songs arriving", &ben, || {
+        ben.shelf
+            .titles_of(theirs)
+            .is_some_and(|titles| titles.len() == 2)
+            && shown_on(&ben)[0].owed == 0
+    });
+
+    gate.shut();
+    ada.shelf.renamed(list, "Summer");
+
+    eventually("the new name reaching the server", &ada, || {
+        let shown = &shown_on(&ada)[0];
+
+        shown.name == "Summer" && shown.owed == 0
+    });
+    eventually("Ben asking the server", &ben, || gate.holds_someone());
+
+    ben.shelf.edit(theirs, &["Two"]);
+    gate.open();
+
+    eventually("the new name arriving", &ben, || {
+        ben.shelf.named(theirs).as_deref() == Some("Summer")
+    });
+
+    assert_eq!(ben.shelf.titles_of(theirs), Some(vec!["Two".to_owned()]));
+
     eventually("the removal arriving", &ada, || {
         ada.shelf.titles_of(list) == Some(vec!["Two".to_owned()])
     });
