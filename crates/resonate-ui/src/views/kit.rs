@@ -2131,11 +2131,15 @@ pub(crate) fn hero_art(art: impl IntoElement) -> Div {
         .child(art)
 }
 
-pub(crate) fn hero_actions() -> Div {
+pub(crate) fn hero_actions(room: Pixels) -> Div {
     action_row()
         .debug_selector(|| HERO_ACTIONS.to_owned())
-        .w_full()
-        .pt_1()
+        .pt_2()
+        .when_else(
+            room > px(0.0),
+            |row| row.w(room),
+            |row| row.w_full().flex_nowrap(),
+        )
 }
 
 pub(crate) const HERO_ACTIONS: &str = "hero-actions";

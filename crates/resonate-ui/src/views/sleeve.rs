@@ -31,7 +31,7 @@ const TINTS_KEPT: NonZeroUsize = NonZeroUsize::new(32).expect("thirty-two is not
 
 const SLEEVE: &str = stringify!(sleeve);
 
-const HEADING_AROUND_ITS_PARTS: f32 = 64.0;
+const HEADING_AROUND_ITS_PARTS: f32 = 52.0;
 
 const BAR_TINTED_FOR: f32 = 0.5;
 
@@ -169,10 +169,7 @@ fn is_plain() -> bool {
 }
 
 fn sleeve_height() -> f32 {
-    let heading = theme::way_back_height()
-        + kit::hero_side()
-        + theme::button_height()
-        + HEADING_AROUND_ITS_PARTS;
+    let heading = theme::way_back_height() + kit::hero_side() + HEADING_AROUND_ITS_PARTS;
 
     heading / sleeve::HEADING_TAKES
 }

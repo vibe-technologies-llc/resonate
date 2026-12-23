@@ -197,7 +197,7 @@ impl RootView {
         let (cover, actions) = match &lead {
             Lead::Queued { sounds, .. } => (
                 self.the_queued_songs_cover(cover, cx),
-                kit::hero_actions().child(self.resume_button(*sounds, cx)),
+                kit::hero_actions(self.hero_words_within()).child(self.resume_button(*sounds, cx)),
             ),
 
             Lead::HeardLast(album) => {
@@ -205,7 +205,7 @@ impl RootView {
 
                 (
                     self.the_heard_albums_cover(cover, id, cx),
-                    kit::hero_actions()
+                    kit::hero_actions(self.hero_words_within())
                         .child(self.play_songs_button(
                             move |this, window, cx| {
                                 this.plays_in_order(cx);
@@ -253,7 +253,7 @@ impl RootView {
                         ),
                 )
             })
-            .child(actions.pt_3());
+            .child(actions);
 
         kit::hero(self.rooms.hero_row.clone())
             .flex_none()

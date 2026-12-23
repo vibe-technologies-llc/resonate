@@ -1451,8 +1451,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **A page says what it wears while its heading is drawn, and the region draws it beneath.**
     `Region::Pane` takes the sleeve off, draws the pane, then puts `sleeve_under` behind it, so a
     page that stops naming its art shows none. The sleeve is absolute at the pane's top and
-    `sleeve_height` tall, the heading down past its action row taking `HEADING_TAKES` of it, so the
-    colour reaches under the buttons; the rows scroll over it and it
+    `sleeve_height` tall, the heading down to the picture's foot taking `HEADING_TAKES` of it, so the colour reaches under the buttons; the rows scroll over it and it
     does not move. It is drawn once per art, edge and palette on a `Drawer` thread, kept for
     `SLEEVES_KEPT` pages and fades in at `HANDS_OVER`
     (`an_opened_album_or_artist_wears_a_sleeve_and_a_listing_wears_none`).
@@ -1502,18 +1501,18 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     under the way back at one height on every page, and `kit::hero_words` is at least as tall as it with
     its lines at the foot: a short column ends level with the picture, a taller one starts level with it
     and runs past below, never pushing the picture down from the way back
-    (`a_picture_stands_at_one_height_over_its_actions_however_tall_the_words_beside_it`). What wraps must be told its width, and the column's
+    (`a_picture_stands_at_one_height_however_tall_the_words_and_actions_beside_it`). What wraps must be told its width, and the column's
     width is the row's less the picture: `kit::hero` measures the whole row into `Rooms::hero_row`,
     which no page moves, and `RootView::hero_words_within` (`kit::hero_words_within`, the row less
     `hero_side` and `kit::HERO_GAP`) is what `kit::hero_title` and the services'
     `kit::wraps_within` take; until the row is first measured the title is one line ending in an
     ellipsis (`a_heros_words_wrap_within_the_row_less_the_picture_and_its_gap`,
     `an_artists_picture_stands_at_its_side_from_the_first_frame_its_page_draws`).
-  - Action row = `kit::hero_actions`, a row of its own under the `kit::hero`, starting at the picture's
-    reading edge and never the last line of the words, where a tall column hung it below the picture's
-    foot: Play, Shuffle (album, artist), favourite, and on an album or artist page a sort icon at the
-    row's far end where the listing sorts (before an artist's tabs). The opened
-    playlist, suggestion and explore playlist lay theirs the same way. Shuffle begins at a time-chosen row and enables queue shuffle
+  - Action row = `kit::hero_actions`, the last line of the words beside the picture, starting at their
+    reading edge and wrapping within `RootView::hero_words_within`: Play, Shuffle (album, artist),
+    favourite, the page's own marks and, where the listing sorts, the sort icon straight after them.
+    The opened playlist, suggestion and explore playlist and Home's lead lay theirs the same way. An
+    artist's tabs choose what stands below, so they are a row of their own under the hero. Shuffle begins at a time-chosen row and enables queue shuffle
     (`RootView::play_shuffled`). **Play plays in order**: every whole-list Play sends
     `SetShuffle(false)` via `RootView::plays_in_order` first. A row pressed to play from leaves shuffle
     as is and queues what Play would (`RootView::play_the_listing_from`: held rows where they are the
@@ -1529,9 +1528,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     Shuffle then asking the services that play in place, in turn, for the songs crediting the artist and
     playing the first service's that has any, a notice saying why where none does:
     `RootView::play_from_the_services`), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*
-    choice at the row's right; right-pressing the portrait opens `artist_menu_of`. Play next, Add
-    to queue, Add to playlist are not on the page. The row does not wrap (taffy sizes a wrapping
-    flex item at min-content width).
+    choice under the hero; right-pressing the portrait opens `artist_menu_of`. Play next, Add
+    to queue, Add to playlist are not on the page. The row wraps only once it is told its width (taffy sizes a
+    wrapping flex item with none at min-content width).
   - The opened playlist uses the same hero, cover = `views/mosaic.rs` art, beside it a faint line of
     when it was made and last played; Play and Shuffle; *Add songs*, *Sort*, *Tidy* for a list; the
     pin; `Icon::More` opening the index card's right-press menu. The title opens the shared rename

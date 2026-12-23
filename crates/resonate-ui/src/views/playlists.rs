@@ -854,7 +854,7 @@ impl RootView {
         };
 
         let normal = named.as_ref().is_none_or(|named| named.query.is_none());
-        let actions = kit::hero_actions()
+        let actions = kit::hero_actions(self.hero_words_within())
             .when(!entries.is_empty(), |bar| {
                 let played = Arc::clone(entries);
                 bar.child(self.in_the_pane_ring(
@@ -1110,7 +1110,8 @@ impl RootView {
                         .text_color(rgb(theme::muted()))
                         .child(history),
                 )
-            });
+            })
+            .child(actions);
 
         kit::hero_heading()
             .child(div().flex_in_reading_order().child(self.in_the_pane_ring(
@@ -1129,7 +1130,6 @@ impl RootView {
                     .child(kit::hero_art(art))
                     .child(about),
             )
-            .child(actions)
             .when(!reads.is_empty(), |pane| pane.child(listing::reads(&reads)))
             .when_some(naming, |pane, naming| {
                 pane.child(self.naming_row(naming, cx))

@@ -269,8 +269,7 @@ impl RootView {
         );
 
         let actions = if !has_held_tracks && has_missing_tracks {
-            kit::hero_actions()
-                .flex_nowrap()
+            kit::hero_actions(self.hero_words_within())
                 .child(self.in_the_pane_ring(
                     kit::button(
                         "download-album-missing",
@@ -316,7 +315,6 @@ impl RootView {
                         cx,
                     ))
                 })
-                .child(div().flex_1())
                 .child(self.orders_a_listing("order-tracks", Ordered::Tracks, cx))
         };
 
@@ -358,16 +356,14 @@ impl RootView {
                         ),
                 )
             })
-            .child(kit::subtitle(under));
+            .child(kit::subtitle(under))
+            .child(actions);
 
-        kit::hero_heading()
-            .child(self.way_back(cx))
-            .child(
-                kit::hero(self.rooms.hero_row.clone())
-                    .child(kit::hero_art(cover))
-                    .child(about),
-            )
-            .child(actions)
+        kit::hero_heading().child(self.way_back(cx)).child(
+            kit::hero(self.rooms.hero_row.clone())
+                .child(kit::hero_art(cover))
+                .child(about),
+        )
     }
 
     fn artist_page_heading(&self, id: ArtistId, cx: &mut Context<Self>) -> Div {
@@ -459,33 +455,12 @@ impl RootView {
         } else {
             let named = SharedString::from(name.clone());
 
-            kit::hero_actions()
-                .flex_nowrap()
+            kit::hero_actions(self.hero_words_within())
                 .child(self.play_the_artist_served(named.clone(), cx))
                 .child(self.shuffle_the_artist_served(named, cx))
                 .child(self.favour_mark("scope-favourite", Favoured::Artist(id), favourite, cx))
         };
         let sorts = has_held_tracks && shows == ArtistShows::Tracks;
-
-        let about = kit::hero_words()
-            .child(
-                div()
-                    .flex_in_reading_order()
-                    .items_center()
-                    .gap_2()
-                    .child(kit::eyebrow(eyebrow))
-                    .when_some(disambiguation, |row, note| {
-                        row.child(
-                            div()
-                                .text_size(px(theme::text_xs()))
-                                .text_color(rgb(theme::muted()))
-                                .truncate()
-                                .child(SharedString::from(note)),
-                        )
-                    }),
-            )
-            .child(kit::hero_title(SharedString::from(name), words_within))
-            .child(kit::subtitle(under));
 
         let actions = action_bar
             .when(has_genres, |row| {
@@ -536,11 +511,34 @@ impl RootView {
                     ))
                 })
             })
-            .child(div().flex_1())
             .when(sorts, |row| {
                 row.child(self.orders_a_listing("order-tracks", Ordered::Tracks, cx))
-            })
-            .child(self.artist_tabs(shows, any_records, tracks, cx));
+            });
+        let tabs =
+            div()
+                .flex_in_reading_order()
+                .child(self.artist_tabs(shows, any_records, tracks, cx));
+
+        let about = kit::hero_words()
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .items_center()
+                    .gap_2()
+                    .child(kit::eyebrow(eyebrow))
+                    .when_some(disambiguation, |row, note| {
+                        row.child(
+                            div()
+                                .text_size(px(theme::text_xs()))
+                                .text_color(rgb(theme::muted()))
+                                .truncate()
+                                .child(SharedString::from(note)),
+                        )
+                    }),
+            )
+            .child(kit::hero_title(SharedString::from(name), words_within))
+            .child(kit::subtitle(under))
+            .child(actions);
 
         kit::hero_heading()
             .child(self.way_back(cx))
@@ -549,7 +547,7 @@ impl RootView {
                     .child(kit::hero_art(portrait))
                     .child(about),
             )
-            .child(actions)
+            .child(tabs)
     }
 
     fn artist_tabs(
@@ -625,8 +623,7 @@ impl RootView {
     }
 
     fn page_actions(&self, what: Favoured, already: bool, cx: &mut Context<Self>) -> Div {
-        kit::hero_actions()
-            .flex_nowrap()
+        kit::hero_actions(self.hero_words_within())
             .child(self.play_all(cx))
             .child(self.shuffle_all(cx))
             .child(self.favour_mark("scope-favourite", what, already, cx))

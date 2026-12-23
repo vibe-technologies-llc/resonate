@@ -225,7 +225,7 @@ fn an_artists_picture_stands_at_its_side_from_the_first_frame_its_page_draws(
 }
 
 #[gpui::test]
-fn a_picture_stands_at_one_height_over_its_actions_however_tall_the_words_beside_it(
+fn a_picture_stands_at_one_height_however_tall_the_words_and_actions_beside_it(
     cx: &mut TestAppContext,
 ) {
     let folder = Folder::new();
@@ -262,8 +262,9 @@ fn a_picture_stands_at_one_height_over_its_actions_however_tall_the_words_beside
             .debug_bounds(kit::HERO_ACTIONS)
             .expect("the actions");
 
-        assert_eq!(actions.left(), picture.left());
-        assert!(actions.top() >= picture.bottom().max(words.bottom()));
+        assert_eq!(actions.left(), words.left());
+        assert!(actions.left() > picture.right());
+        assert_eq!(actions.bottom(), words.bottom());
 
         (picture, words)
     });
