@@ -312,17 +312,6 @@ impl RootView {
             browse = browse.child(listed);
         }
 
-        let content = div()
-            .id("sidebar-content")
-            .flex()
-            .flex_col()
-            .flex_none()
-            .p_3()
-            .pt_2()
-            .w(px(theme::sidebar_width() - 1.0))
-            .child(browse);
-        let corners = chrome::rounded_within_the_frame(window);
-
         let beneath_the_traffic_lights = (!kit::right_to_left()
             && chrome::room_for_the_traffic_lights(window).is_some())
         .then(|| {
@@ -333,13 +322,22 @@ impl RootView {
                     .h(px(theme::header_height())),
             )
         });
+        let content = div()
+            .id("sidebar-content")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .p(px(theme::SIDEBAR_INSET))
+            .w(px(theme::sidebar_width() - 1.0))
+            .child(browse);
+        let corners = chrome::rounded_within_the_frame(window);
 
         let foot = div()
             .flex()
             .flex_col()
             .flex_none()
             .gap_1()
-            .p_3()
+            .p(px(theme::SIDEBAR_INSET))
             .w(px(theme::sidebar_width() - 1.0))
             .when(downloads, |column| column.child(self.download_status(cx)))
             .when(enriching, |column| column.child(self.enrichment_status(cx)))

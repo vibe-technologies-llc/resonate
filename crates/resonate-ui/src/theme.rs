@@ -1171,7 +1171,7 @@ const TEXT_LYRIC: f32 = 36.0;
 pub const WINDOW_MIN_WIDTH: f32 = 720.0;
 pub const WINDOW_MIN_HEIGHT: f32 = 520.0;
 
-const HEADER_HEIGHT: f32 = 52.0;
+pub(crate) const SIDEBAR_INSET: f32 = 12.0;
 const SIDEBAR_WIDTH: f32 = 216.0;
 const PANE_MIN_WIDTH: f32 = 400.0;
 const PANE_MIN_HEIGHT: f32 = 250.0;
@@ -1354,6 +1354,10 @@ impl Control {
     }
 }
 
+pub fn header_height() -> f32 {
+    2.0f32.mul_add(SIDEBAR_INSET, sidebar_row())
+}
+
 macro_rules! measures {
     ($($measure:ident => $base:expr),+ $(,)?) => {
         $(
@@ -1377,7 +1381,6 @@ measures! {
     text_xl => TEXT_XL,
     text_title => TEXT_TITLE,
     text_lyric => TEXT_LYRIC,
-    header_height => HEADER_HEIGHT,
     sidebar_width => SIDEBAR_WIDTH,
     pane_min_width => PANE_MIN_WIDTH,
     pane_min_height => PANE_MIN_HEIGHT,

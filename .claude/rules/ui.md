@@ -393,7 +393,7 @@ so `editing` sees it.
   `chrome::the_window_controls_are_ours` (never on macOS) and `chrome::the_header_moves_the_window`.
   - **On macOS the traffic lights stand in the header.** `chrome::traffic_lights_placed` is
     `TitlebarOptions::traffic_light_position`: `TRAFFIC_LIGHTS_FROM_THE_EDGE` (16) in and mid-height
-    of `theme::header_height()` (19 down at the middling text size, a light being
+    of `theme::header_height()` (22 down at the middling text size, a light being
     `A_TRAFFIC_LIGHT_IS_TALL`, 14), since gpui makes the title bar a light's height plus twice that
     drop. The welcome's wordmark is inset by `chrome::room_for_the_traffic_lights` (86: the 16 before the
     lights, their 58 as macOS 26 draws them on a MacBook Pro, and `ROOM_AFTER_THE_TRAFFIC_LIGHTS`, 12,
@@ -409,7 +409,9 @@ so `editing` sees it.
     MacBook Pro M4 under macOS 26.
   - **The window is held from its reading start: the sidebar is its spine, and no bar crosses the
     top.** The sidebar runs from the window's top edge to the playback bar and names
-    nothing at its head: its first tab stands level with the search. Only on macOS does an empty strip
+    nothing at its head: its first tab stands as far from the top as
+    from the sides (`SIDEBAR_INSET`), and `theme::header_height()` is a tab's row between two such
+    insets, so the tab is centred on the search's line whatever the text size. Only on macOS does an empty strip
     of `theme::header_height()` (`sidebar-crown`) stand over the tabs, for the traffic lights, and
     move the window. The header is of that height, has no fill and no line, and is laid over the pane alone
     (`Region::Header`, absolute): the pane pads its top by the header's height, and a page's sleeve
