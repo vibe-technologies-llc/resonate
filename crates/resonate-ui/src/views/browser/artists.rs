@@ -662,7 +662,6 @@ impl RootView {
                     .flex_col()
                     .gap_4()
                     .px_6()
-                    .pt_4()
                     .pb_6()
                     .child(kit::measures_the_grid(self.rooms.grid_width.clone()))
                     .when_some(filters, |col, bar| {

@@ -253,7 +253,7 @@ impl RootView {
             .restrict_scroll_to_axis()
             .track_scroll(&self.scrolls(cx).artist_overview);
 
-        let mut column = div().flex().flex_col().gap_6().pt_4().pb_8();
+        let mut column = div().flex().flex_col().gap_6().pb_8();
 
         if !top_tracks.is_empty() {
             column =
