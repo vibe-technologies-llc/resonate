@@ -15,7 +15,6 @@ mod shelf;
 mod tests;
 mod tracks;
 
-use self::rows::CONTROL_GAP;
 pub(crate) use self::{
     artist_overview::DiscographyFilter,
     artists::portrait_frame,
@@ -26,7 +25,7 @@ pub(crate) use self::{
     },
     missing_rows::{Unheld, fetching_colour},
     record::OpenedRecord,
-    rows::{controls_place, cursor_ring, reached_ring},
+    rows::{CONTROL_GAP, controls_place, controls_place_of, cursor_ring, reached_ring},
 };
 use crate::{
     theme,
@@ -38,9 +37,7 @@ use crate::{
 
 pub(crate) const ROW_CONTROLS: usize = 4;
 
-pub(crate) const TRACK_CONTROLS: usize = 3;
-
-pub(crate) const TRACK_ADD_CONTROLS: usize = 2;
+pub(crate) const TRACK_CONTROLS: usize = 2;
 
 pub(crate) fn controls_width(controls: usize) -> f32 {
     theme::row_control() * controls as f32 + CONTROL_GAP * controls.saturating_sub(1) as f32

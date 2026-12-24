@@ -5,15 +5,14 @@ use gpui::{
     rgb, uniform_list,
 };
 use resonate_core::{Span, TrackId};
-use resonate_engine::Placement;
-use resonate_library::{Codec, Column, Cut, Favoured, HeldMedium, Lit, PlaylistEntry, Track};
+use resonate_library::{Codec, Column, Cut, Favoured, HeldMedium, Lit, Track};
 
 use super::{
-    Chooses, Plays, Rowed, TRACK_ADD_CONTROLS, TRACK_CONTROLS,
+    Chooses, Plays, Rowed, TRACK_CONTROLS,
     heading::ArtistShows,
     menus::{chosen_tracks_menu, lyric_sheet_of, syncs_with_other_devices},
     missing_rows::Unheld,
-    rows::trailing_controls,
+    rows::{CONTROL_GAP, controls_place_of},
 };
 use crate::{
     ListedRow, Selection, format,
@@ -136,11 +135,7 @@ impl RootView {
                 pane.child(listing::columns(
                     "#",
                     lists,
-                    if self.adding_songs_to.is_some() {
-                        TRACK_ADD_CONTROLS
-                    } else {
-                        TRACK_CONTROLS
-                    },
+                    TRACK_CONTROLS,
                     sorting::tracks_sorted(self, cx),
                     &self.rooms.columns_fit,
                     &self.controls,
@@ -383,14 +378,9 @@ impl RootView {
             .when(fitted.format, |row| {
                 row.child(listing::format_cell(Some((track.codec, track.spec))))
             })
-            .child(listing::length_cell(SharedString::from(
-                track
-                    .duration
-                    .map(|duration| format::clock(duration, track.spec.rate))
-                    .unwrap_or_default(),
-            )))
             .child(
-                trailing_controls()
+                controls_place_of(TRACK_CONTROLS)
+                    .gap(px(CONTROL_GAP))
                     .child(
                         self.favour_mark_under(
                             ("track-favourite", index),
@@ -401,45 +391,35 @@ impl RootView {
                         )
                         .when(menued_row, |mark| mark.opacity(1.0)),
                     )
-                    .child(
-                        self.row_controls(("track-controls", index), cx)
-                            .when_some(adding_to, |controls, target| {
-                                let cut = Cut::of(track);
-                                controls.child(self.in_the_pane_ring(
-                                    kit::icon_button(
-                                        ("add-song-to-playlist", index),
-                                        Icon::Plus,
-                                        words::playlists::add_song_hint(),
-                                    ),
-                                    move |this, _, cx| {
-                                        cx.stop_propagation();
-                                        this.library.update(cx, |library, cx| {
-                                            library.add_to_playlist(target, vec![cut.clone()], cx);
-                                        });
-                                    },
-                                    cx,
-                                ))
-                            })
-                            .when(adding_to.is_none(), |controls| {
-                                controls
-                                    .child(self.queue_track_control(
-                                        ("track-next", index),
-                                        Placement::Next,
-                                        tracks,
-                                        index,
-                                        chooses,
-                                        cx,
-                                    ))
-                                    .child(self.queue_track_control(
-                                        ("track-last", index),
-                                        Placement::Queued,
-                                        tracks,
-                                        index,
-                                        chooses,
-                                        cx,
-                                    ))
-                            }),
-                    ),
+                    .child(self.row_controls(("track-controls", index), cx).when_some(
+                        adding_to,
+                        |controls, target| {
+                            let cut = Cut::of(track);
+                            controls.child(self.in_the_pane_ring(
+                                kit::icon_button(
+                                    ("add-song-to-playlist", index),
+                                    Icon::Plus,
+                                    words::playlists::add_song_hint(),
+                                ),
+                                move |this, _, cx| {
+                                    cx.stop_propagation();
+                                    this.library.update(cx, |library, cx| {
+                                        library.add_to_playlist(target, vec![cut.clone()], cx);
+                                    });
+                                },
+                                cx,
+                            ))
+                        },
+                    )),
+            )
+            .child(
+                listing::length_cell(SharedString::from(
+                    track
+                        .duration
+                        .map(|duration| format::clock(duration, track.spec.rate))
+                        .unwrap_or_default(),
+                ))
+                .debug_selector(move || format!("track-length-{index}")),
             )
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if let Some(Chooses { shift, row }) = chooses
@@ -683,16 +663,4 @@ pub(crate) fn run_heading(named: impl IntoElement) -> Div {
             .text_color(rgb(theme::faint()))
             .child(named),
     )
-}
-
-pub(super) fn queueing(
-    tracks: &Rows<Track>,
-    index: usize,
-) -> impl Fn() -> Arc<[PlaylistEntry]> + 'static {
-    let tracks = tracks.clone();
-    move || {
-        tracks
-            .get(index)
-            .map_or_else(|| Arc::from([]), |track| listed(slice::from_ref(track)))
-    }
 }

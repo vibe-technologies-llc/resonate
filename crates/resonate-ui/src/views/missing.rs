@@ -399,7 +399,6 @@ impl RootView {
             .when_some(release.kind.clone(), |row, kind| {
                 row.child(kit::badge(kind, theme::muted()))
             })
-            .child(listing::length_cell(SharedString::from(year)).text_color(rgb(theme::faint())))
             .child(controls_place().child(self.in_the_pane_ring(
                 kit::icon_button(
                     ("dismiss-release", index),
@@ -415,6 +414,7 @@ impl RootView {
                 },
                 cx,
             )))
+            .child(listing::length_cell(SharedString::from(year)).text_color(rgb(theme::faint())))
     }
 
     fn missing_tabs(
@@ -613,7 +613,6 @@ fn run_band(
                 .flex_none()
                 .text_color(rgb(theme::faint())),
         )
-        .child(controls_place())
 }
 
 fn in_a_card(listed: Stateful<Div>, place: Place) -> Div {

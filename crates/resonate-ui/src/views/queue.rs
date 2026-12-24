@@ -8,8 +8,8 @@ use gpui::{
 use resonate_core::{AlbumId, FrameSpan, MediaLocation, Span, TrackId};
 use resonate_engine::{Command, Placement, Player, QueueItem, QueueRows, Queued};
 use resonate_library::{
-    CatalogStamp, Cut, Direction, Favoured, Library, Lit, NamesMoved, RowOrder, Track,
-    folded_letters,
+    CatalogStamp, Cut, Direction, ExploreOffer, Favoured, Library, Lit, NamesMoved, RowOrder,
+    Track, folded_letters,
 };
 use smallvec::{SmallVec, smallvec};
 
@@ -19,13 +19,13 @@ use crate::{
     models::queued_rows,
     theme,
     views::{
-        browser::ROW_CONTROLS,
+        browser::controls_place_of,
         hint,
         kit::{self, EndsInAnEllipsis, Press, Reading as _, Tone},
         listing::{self, Pictured},
         menu::{self, Called, Menu},
         playlists::{Held, ROW_GROUP},
-        reorder::{self, Carried, CarriedOver, Chosen, LiftedTo, Shift, Step},
+        reorder::{self, Carried, CarriedOver, Chosen, LiftedTo, Shift},
         root::{Following, PlayingRow, RootView, empty, row},
         scrollbar::Scrollbars,
         sorting::{self, Ordered},
@@ -421,6 +421,8 @@ fn queued_cut(item: &QueueItem) -> Cut {
 
 const HANDOFFS_OFFERED: usize = 2;
 
+const A_DOWNLOAD: usize = 1;
+
 const KEPT_GESTURES: usize = 16;
 
 const HEARD_FADED: f32 = 0.55;
@@ -793,7 +795,6 @@ impl RootView {
 
         let parts = self.queue_parts(cx);
         let from = self.playing_from(cx);
-        let queued = queue.len();
         let (scroll, measured) = {
             let pane = self.queue.read(cx);
             (pane.rows(), Rc::clone(&pane.height))
@@ -813,7 +814,7 @@ impl RootView {
             .child(listing::columns(
                 "",
                 listing::Lists::ManyAlbums,
-                ROW_CONTROLS,
+                A_DOWNLOAD,
                 sorting::queue_sorted(self, cx),
                 &self.rooms.columns_fit,
                 &self.controls,
@@ -894,13 +895,12 @@ impl RootView {
                                         .explored_offer(&item.location)
                                         .filter(|offer| offer.keeps)
                                         .cloned();
-                                    let explored_queued = explored_offer.as_ref().is_some_and(
-                                        |offer| {
+                                    let explored_queued =
+                                        explored_offer.as_ref().is_some_and(|offer| {
                                             this.library
                                                 .read(cx)
                                                 .is_explored_queued(&offer.location)
-                                        },
-                                    );
+                                        });
                                     let explored_badge = explored_offer.as_ref().map(|offer| {
                                         SharedString::from(words::queue::suggested_from(
                                             offer.service.as_str(),
@@ -996,10 +996,7 @@ impl RootView {
                                             ))
                                         })
                                         .child(cover)
-                                        .child(listing::title_cell(
-                                            drawn.title,
-                                            Lit::new(),
-                                        ))
+                                        .child(listing::title_cell(drawn.title, Lit::new()))
                                         .child(listing::artist_cell(
                                             this.opens(
                                                 ("queue-artist", index),
@@ -1026,92 +1023,13 @@ impl RootView {
                                                 None => listing::format_cell(drawn.shape),
                                             })
                                         })
+                                        .child(this.download_of(
+                                            index,
+                                            explored_offer.clone(),
+                                            explored_queued,
+                                            cx,
+                                        ))
                                         .child(listing::length_cell(drawn.length))
-                                        .child(
-                                            this.row_controls(("queue-controls", index), cx)
-                                                .when_some(
-                                                    explored_offer.clone(),
-                                                    |controls, offer| {
-                                                        controls.child(if explored_queued {
-                                                            kit::mark_when(
-                                                                Press::Greyed,
-                                                                ("queue-downloaded", index),
-                                                                Icon::Check,
-                                                                words::queue::downloaded_song_hint(),
-                                                                ROW_GROUP,
-                                                            )
-                                                        } else {
-                                                            this.in_the_pane_ring(
-                                                                kit::icon_button(
-                                                                    ("queue-download", index),
-                                                                    Icon::Download,
-                                                                    words::queue::download_song_hint(),
-                                                                ),
-                                                                move |this, _, cx| {
-                                                                    cx.stop_propagation();
-                                                                    this.download_explored(
-                                                                        &offer, cx,
-                                                                    );
-                                                                },
-                                                                cx,
-                                                            )
-                                                        })
-                                                    },
-                                                )
-                                                .child(this.mover(
-                                                    "raise",
-                                                    Step::Above,
-                                                    index,
-                                                    queued,
-                                                    &carried,
-                                                    cx,
-                                                ))
-                                                .child(this.mover(
-                                                    "lower",
-                                                    Step::Below,
-                                                    index,
-                                                    queued,
-                                                    &carried,
-                                                    cx,
-                                                ))
-                                                .child(this.add_control(
-                                                    ("queue-to-playlist", index),
-                                                    if acting_on.is_one_row() {
-                                                        words::playlists::add_hint()
-                                                    } else {
-                                                        words::playlists::add_reached_hint()
-                                                    },
-                                                    move || Held::of(Arc::clone(&holding)),
-                                                    cx,
-                                                ))
-                                                .child(this.in_the_pane_ring(
-                                                    kit::icon_button(
-                                                        ("remove", index),
-                                                        Icon::Close,
-                                                        if acting_on.is_one_row() {
-                                                            words::queue::remove_hint()
-                                                        } else {
-                                                            words::queue::remove_reached_hint()
-                                                        },
-                                                    ),
-                                                    move |this, _, cx| {
-                                                        cx.stop_propagation();
-
-                                                        if this
-                                                            .player
-                                                            .read(cx)
-                                                            .is_queued_at(drawn_at)
-                                                        {
-                                                            this.drop_rows(
-                                                                Shift::Queue,
-                                                                acting_on,
-                                                                cx,
-                                                            );
-                                                        }
-                                                    },
-                                                    cx,
-                                                )),
-                                        )
                                         .on_click(cx.listener(
                                             move |this, event: &ClickEvent, _, cx| {
                                                 let extending = event.modifiers().shift;
@@ -1159,18 +1077,15 @@ impl RootView {
                                                 .when_some(scanned, |menu, track| {
                                                     menu.favours(Favoured::Track(track), favourite)
                                                 })
-                                                .when_some(
-                                                    explored_offer.clone(),
-                                                    |menu, offer| {
-                                                        menu.does(
-                                                            Icon::Download,
-                                                            words::queue::download_to_library(),
-                                                            move |this, _, cx| {
-                                                                this.download_explored(&offer, cx);
-                                                            },
-                                                        )
-                                                    },
-                                                )
+                                                .when_some(explored_offer.clone(), |menu, offer| {
+                                                    menu.does(
+                                                        Icon::Download,
+                                                        words::queue::download_to_library(),
+                                                        move |this, _, cx| {
+                                                            this.download_explored(&offer, cx);
+                                                        },
+                                                    )
+                                                })
                                                 .reaches(scanned, album, artist_id)
                                                 .apart()
                                                 .when_some(scanned, Menu::shares)
@@ -1210,6 +1125,44 @@ impl RootView {
                 .child(Scrollbars::of(cx).vertical("queue-scrollbar", scroll)),
             )
             .into_any_element()
+    }
+
+    fn download_of(
+        &self,
+        index: usize,
+        offer: Option<ExploreOffer>,
+        queued: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let place = controls_place_of(A_DOWNLOAD);
+        let Some(offer) = offer else {
+            return place;
+        };
+
+        let mark = if queued {
+            kit::mark_when(
+                Press::Greyed,
+                ("queue-downloaded", index),
+                Icon::Check,
+                words::queue::downloaded_song_hint(),
+                ROW_GROUP,
+            )
+        } else {
+            self.in_the_pane_ring(
+                kit::icon_button(
+                    ("queue-download", index),
+                    Icon::Download,
+                    words::queue::download_song_hint(),
+                ),
+                move |this, _, cx| {
+                    cx.stop_propagation();
+                    this.download_explored(&offer, cx);
+                },
+                cx,
+            )
+        };
+
+        place.child(self.row_controls(("queue-controls", index), cx).child(mark))
     }
 
     fn holds_what_was_taken_out(&self, queue: &QueueRows, cx: &App) -> bool {
@@ -1721,7 +1674,7 @@ impl QueueLength {
 mod tests {
     use std::{path::PathBuf, sync::Arc, time::Duration};
 
-    use gpui::{App, TestAppContext, Window};
+    use gpui::{App, TestAppContext};
     use resonate_core::{MediaLocation, Span, TrackId, ZoneId};
     use resonate_engine::Command;
     use resonate_library::{Direction, Library, NamesMoved, RowOrder, Track, TrackQuery};
@@ -2268,29 +2221,6 @@ mod tests {
             .expect("the engine takes a command");
     }
 
-    fn pressed_on_the_frame_drawn(
-        at: gpui::Point<gpui::Pixels>,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        let press = gpui::MouseDownEvent {
-            button: gpui::MouseButton::Left,
-            position: at,
-            modifiers: gpui::Modifiers::none(),
-            click_count: 1,
-            first_mouse: false,
-        };
-        let lift = gpui::MouseUpEvent {
-            button: gpui::MouseButton::Left,
-            position: at,
-            modifiers: gpui::Modifiers::none(),
-            click_count: 1,
-        };
-
-        window.dispatch_event(gpui::PlatformInput::MouseDown(press), cx);
-        window.dispatch_event(gpui::PlatformInput::MouseUp(lift), cx);
-    }
-
     fn one_more_row_landed(driven: &mut Driven) {
         let queued = driven.read(|root, cx| root.player.read(cx).queue());
         let mut more = QueueItem::clone(queued.first().expect("a queued row"));
@@ -2520,49 +2450,6 @@ mod tests {
 
         driven.root.update(&mut driven.cx, |root, cx| {
             root.shift_carried(&carried, 3, cx);
-        });
-        one_more_row_landed(&mut driven);
-
-        assert_eq!(
-            named_in_order(&mut driven)[..4],
-            ["alpha", "charlie", "delta", "bravo"]
-        );
-    }
-
-    #[gpui::test]
-    fn a_raise_pressed_on_a_frame_drawn_before_another_reorder_landed_moves_nothing(
-        cx: &mut TestAppContext,
-    ) {
-        let folder = Folder::new();
-        let (mut driven, _) = queue_of(cx, &folder, &[1, 1, 1, 1]);
-        let drawn_at = driven.read(|root, cx| root.player.read(cx).queued().revision);
-        let raise = driven.centre_of("raise-2");
-
-        driven.hover(raise);
-
-        driven.read(|root, cx| behind_the_window(root, cx, Command::Order(vec![1, 0, 2, 3])));
-
-        let engine = driven.read(|root, cx| root.player.read(cx).engine());
-        let began = std::time::Instant::now();
-
-        while engine.queued().revision == drawn_at {
-            assert!(
-                began.elapsed() < std::time::Duration::from_secs(10),
-                "the engine never took the reorder"
-            );
-
-            std::thread::yield_now();
-        }
-
-        let root = driven.root.clone();
-
-        driven.cx.update(|window, cx| {
-            let player = root.read(cx).player.clone();
-
-            player.update(cx, |player, _| {
-                player.read_the_queue_leaving_the_frame_drawn();
-            });
-            pressed_on_the_frame_drawn(raise, window, cx);
         });
         one_more_row_landed(&mut driven);
 

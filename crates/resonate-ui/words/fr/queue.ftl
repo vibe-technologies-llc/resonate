@@ -1,5 +1,3 @@
-remove-hint = Retirer cette ligne de la file d’attente
-remove-reached-hint = Retirer de la file d’attente chaque ligne sélectionnée
 queued-hint = Mettre chaque ligne de la file d’attente dans une playlist
 clear-hint = Retirer chaque ligne de la file d’attente et arrêter
 history = Historique

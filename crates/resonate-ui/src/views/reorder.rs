@@ -1,9 +1,8 @@
 use std::{sync::Arc, time::Duration};
 
 use gpui::{
-    AnyElement, Bounds, Context, Div, DragMoveEvent, IntoElement, Pixels, Point, Render,
-    SharedString, Stateful, Task, UniformListScrollHandle, Window, div, point, prelude::*, px, rgb,
-    rgba,
+    Bounds, Context, Div, DragMoveEvent, IntoElement, Pixels, Point, Render, SharedString,
+    Stateful, Task, UniformListScrollHandle, Window, div, point, prelude::*, px, rgb, rgba,
 };
 use resonate_core::{AlbumId, PlaylistId, Span};
 use resonate_engine::Placement;
@@ -11,10 +10,9 @@ use resonate_library::{Album, PlaylistEntry, Track};
 
 use crate::{
     held::Rows,
-    icons::{self, Icon},
     theme,
     views::{
-        kit::{self, EndsInAnEllipsis as _, Reading as _},
+        kit::{EndsInAnEllipsis as _, Reading as _},
         root::RootView,
     },
     words,
@@ -133,20 +131,6 @@ impl Step {
             Self::Above => end.checked_sub(1),
             Self::Below if end + 1 < held => Some(end + 1),
             Self::Below => None,
-        }
-    }
-
-    const fn glyph(self) -> Icon {
-        match self {
-            Self::Above => Icon::ChevronUp,
-            Self::Below => Icon::ChevronDown,
-        }
-    }
-
-    fn saying(self) -> String {
-        match self {
-            Self::Above => words::reorder::one_place_sooner(key!(raise_row)),
-            Self::Below => words::reorder::one_place_later(key!(lower_row)),
         }
     }
 }
@@ -869,45 +853,7 @@ impl Creep {
     }
 }
 
-impl RootView {
-    pub(crate) fn mover(
-        &self,
-        id: &'static str,
-        step: Step,
-        row: usize,
-        held: usize,
-        drawn: &Carried,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let shift = drawn.shift;
-        let over = drawn.over.clone();
-        let moving = self.acting_on_chosen(shift, row, cx);
-        let Some(to) = moving
-            .bounds()
-            .and_then(|bounds| step.landing(bounds, held))
-        else {
-            return div()
-                .flex_in_reading_order()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(theme::row_control()))
-                .child(icons::icon(
-                    step.glyph(),
-                    theme::row_control_icon(),
-                    theme::soft_edge(),
-                ))
-                .into_any_element();
-        };
-
-        kit::icon_button((id, row), step.glyph(), step.saying())
-            .on_click(cx.listener(move |this, _, _, cx| {
-                cx.stop_propagation();
-                this.shift_drawn(&over, shift, &moving, to, cx);
-            }))
-            .into_any_element()
-    }
-}
+impl RootView {}
 
 #[cfg(test)]
 mod tests {

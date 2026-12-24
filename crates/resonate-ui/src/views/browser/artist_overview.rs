@@ -5,7 +5,6 @@ use gpui::{
     prelude::*, px, rgb,
 };
 use resonate_core::ArtistId;
-use resonate_engine::Placement;
 use resonate_library::{Album, AlbumNotHeld, ArtistDetail, ArtistTopTrack, ArtistTotals, Favoured};
 
 use super::{
@@ -13,7 +12,6 @@ use super::{
     albums::Caption,
     heading::{ArtistShows, year_of},
     record::{Fact, fact_row, genre_names, service_link, service_names},
-    rows::trailing_controls,
 };
 use crate::{
     Selection, format,
@@ -409,44 +407,22 @@ impl RootView {
                 .when(fitted.format, |row| {
                     row.child(listing::format_cell(Some((track.codec, track.spec))))
                 })
+                .child(
+                    self.favour_mark_under(
+                        ("artist-top-favourite", index),
+                        Favoured::Track(id),
+                        favourite,
+                        ROW_GROUP,
+                        cx,
+                    )
+                    .when(menued_row, |mark| mark.opacity(1.0)),
+                )
                 .child(listing::length_cell(SharedString::from(
                     track
                         .duration
                         .map(|duration| format::clock(duration, track.spec.rate))
                         .unwrap_or_default(),
                 )))
-                .child(
-                    trailing_controls()
-                        .child(
-                            self.favour_mark_under(
-                                ("artist-top-favourite", index),
-                                Favoured::Track(id),
-                                favourite,
-                                ROW_GROUP,
-                                cx,
-                            )
-                            .when(menued_row, |mark| mark.opacity(1.0)),
-                        )
-                        .child(
-                            self.row_controls(("artist-top-controls", index), cx)
-                                .child(self.queue_track_control(
-                                    ("artist-top-next", index),
-                                    Placement::Next,
-                                    &tracks_rows,
-                                    index,
-                                    None,
-                                    cx,
-                                ))
-                                .child(self.queue_track_control(
-                                    ("artist-top-last", index),
-                                    Placement::Queued,
-                                    &tracks_rows,
-                                    index,
-                                    None,
-                                    cx,
-                                )),
-                        ),
-                )
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     this.play_the_row(Plays::TheseRows, &played_rows, index, window, cx);
                 }));

@@ -19,6 +19,7 @@ use crate::{
     models::Picture,
     theme,
     views::{
+        browser,
         hint::Names,
         kit::{self, Casts as _, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         listing,
@@ -544,13 +545,9 @@ impl RootView {
                         .child(kit::figure(badge).text_color(rgb(theme::accent()))),
                 )
             })
-            .child(listing::length_cell(SharedString::from(length)))
             .child(
-                div()
-                    .flex_in_reading_order()
-                    .flex_none()
-                    .items_center()
-                    .gap_1()
+                browser::controls_place_of(browser::TRACK_CONTROLS)
+                    .gap(px(browser::CONTROL_GAP))
                     .when(downloads || queued, |cell| {
                         cell.child(if queued {
                             kit::mark_when(
@@ -591,6 +588,7 @@ impl RootView {
                         cx,
                     )),
             )
+            .child(listing::length_cell(SharedString::from(length)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_mixed(&all_entries, index, false, cx);
             }))
@@ -1096,31 +1094,34 @@ impl RootView {
                         .child(kit::figure(source)),
                 )
             })
+            .child(browser::controls_place_of(browser::TRACK_CONTROLS).when(
+                downloads || queued,
+                |cell| {
+                    cell.child(if queued {
+                        kit::mark_when(
+                            Press::Greyed,
+                            ("explore-queued", index),
+                            Icon::Check,
+                            words::suggestions::explore_downloaded_song(title.as_str()),
+                            "explore-row",
+                        )
+                    } else {
+                        self.in_the_pane_ring(
+                            kit::icon_button(
+                                ("explore-download", index),
+                                Icon::Download,
+                                words::suggestions::explore_download_song(title.as_str()),
+                            ),
+                            move |this, _, cx| {
+                                cx.stop_propagation();
+                                this.download_explored(&saving, cx);
+                            },
+                            cx,
+                        )
+                    })
+                },
+            ))
             .child(listing::length_cell(SharedString::from(length)))
-            .when(downloads || queued, |cell| {
-                cell.child(if queued {
-                    kit::mark_when(
-                        Press::Greyed,
-                        ("explore-queued", index),
-                        Icon::Check,
-                        words::suggestions::explore_downloaded_song(title.as_str()),
-                        "explore-row",
-                    )
-                } else {
-                    self.in_the_pane_ring(
-                        kit::icon_button(
-                            ("explore-download", index),
-                            Icon::Download,
-                            words::suggestions::explore_download_song(title.as_str()),
-                        ),
-                        move |this, _, cx| {
-                            cx.stop_propagation();
-                            this.download_explored(&saving, cx);
-                        },
-                        cx,
-                    )
-                })
-            })
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_explored_playlist(&offers, index, false, cx);
             }))

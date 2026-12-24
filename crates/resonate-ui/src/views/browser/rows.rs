@@ -1,10 +1,9 @@
 use gpui::{
     App, Context, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px, rgb,
 };
-use resonate_engine::Placement;
 use resonate_library::{Favoured, Track};
 
-use super::{Chooses, Plays, ROW_CONTROLS, controls_width, tracks::queueing};
+use super::{Plays, ROW_CONTROLS, controls_width};
 use crate::{
     held::Rows,
     theme,
@@ -12,26 +11,11 @@ use crate::{
     words,
 };
 
-pub(super) const CONTROL_GAP: f32 = 2.0;
+pub(crate) const CONTROL_GAP: f32 = 2.0;
 
 const ROW_CONTROLS_AT_REST: f32 = 0.4;
 
 impl RootView {
-    pub(super) fn queue_track_control(
-        &self,
-        id: (&'static str, usize),
-        at: Placement,
-        tracks: &Rows<Track>,
-        index: usize,
-        chooses: Option<Chooses>,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        match chooses {
-            Some(Chooses { shift, row }) => self.queue_chosen_control(id, at, shift, row, cx),
-            None => self.queue_control(id, at, queueing(tracks, index), cx),
-        }
-    }
-
     pub(super) fn play_the_row(
         &mut self,
         plays: Plays,
@@ -112,21 +96,13 @@ pub(crate) fn controls_place() -> Div {
     controls_place_of(ROW_CONTROLS)
 }
 
-pub(super) fn controls_place_of(controls: usize) -> Div {
+pub(crate) fn controls_place_of(controls: usize) -> Div {
     div()
         .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_at_the_end()
         .w(px(controls_width(controls)))
-}
-
-pub(crate) fn trailing_controls() -> Div {
-    div()
-        .flex_in_reading_order()
-        .flex_none()
-        .items_center()
-        .gap_0p5()
 }
 
 pub(crate) fn reached_ring() -> Div {

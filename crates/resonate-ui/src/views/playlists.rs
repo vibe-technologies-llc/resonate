@@ -25,8 +25,8 @@ use crate::{
         menu::{self, Called, Menu, Offers},
         mosaic::{self, Mosaic},
         pointed::{self, LitUnderThePointer as _},
-        reorder::{self, Carried, CarriedOver, Chosen, LiftedTo, Listed, Shift, Step},
-        root::{Pane, RootView, empty, listed, row, somewhere_in, tall_row},
+        reorder::{self, Carried, CarriedOver, Chosen, LiftedTo, Listed, Shift},
+        root::{Pane, RootView, empty, row, somewhere_in, tall_row},
         scrollbar::Scrollbars,
         sheets,
         sorting::{self, Ordered, Ordering as _},
@@ -161,14 +161,6 @@ impl Rows {
 
     pub(crate) const fn are_edited(self) -> bool {
         !matches!(self, Self::Matched)
-    }
-
-    pub(crate) const fn control_count(self) -> usize {
-        match self {
-            Self::InHand => 6,
-            Self::Kept | Self::Narrowed => 4,
-            Self::Matched => 3,
-        }
     }
 }
 
@@ -724,7 +716,7 @@ impl RootView {
                 pane.child(listing::columns(
                     "#",
                     listing::Lists::ManyAlbums,
-                    rows.control_count(),
+                    listing::NO_CONTROLS,
                     sorting::playlist_sorted(self, cx),
                     &self.rooms.columns_fit,
                     &self.controls,
@@ -1250,14 +1242,8 @@ impl RootView {
         } else {
             Chosen::of(Span::one(index))
         };
-        let acts_on_one = acting_on.count() == 1;
         let position = entry.position;
 
-        let dropping = if reaches {
-            acting_on.clone()
-        } else {
-            Chosen::of(Span::one(position))
-        };
         let carried = Carried {
             shift,
             rows: acting_on.clone(),
@@ -1278,7 +1264,7 @@ impl RootView {
         };
 
         let menued = Arc::clone(&holding);
-        let queued_from_the_menu = Arc::clone(&queueing);
+        let queued_from_the_menu = queueing;
         let playing = held.clone();
         let album = drawn.album;
         let artist_id = drawn.artist_id;
@@ -1337,71 +1323,6 @@ impl RootView {
                 row.child(listing::format_cell(drawn.shape))
             })
             .child(listing::length_cell(drawn.length))
-            .child(
-                self.row_controls(("entry-controls", index), cx)
-                    .child(self.queue_control(
-                        ("entry-next", index),
-                        Placement::Next,
-                        {
-                            let queueing = Arc::clone(&queueing);
-                            move || Arc::clone(&queueing)
-                        },
-                        cx,
-                    ))
-                    .child(self.queue_control(
-                        ("entry-last", index),
-                        Placement::Queued,
-                        move || Arc::clone(&queueing),
-                        cx,
-                    ))
-                    .when(rows.are_moved(), |controls| {
-                        controls
-                            .child(self.mover(
-                                "raise-entry",
-                                Step::Above,
-                                index,
-                                last,
-                                &carried,
-                                cx,
-                            ))
-                            .child(self.mover(
-                                "lower-entry",
-                                Step::Below,
-                                index,
-                                last,
-                                &carried,
-                                cx,
-                            ))
-                    })
-                    .child(self.add_control(
-                        ("entry-to-playlist", index),
-                        if acts_on_one {
-                            words::playlists::add_hint()
-                        } else {
-                            words::playlists::add_reached_hint()
-                        },
-                        move || Held::out_of(opened, Arc::clone(&holding)),
-                        cx,
-                    ))
-                    .when(rows.are_edited(), |controls| {
-                        controls.child(self.in_the_pane_ring(
-                            kit::icon_button(
-                                ("drop-entry", index),
-                                Icon::Close,
-                                if acts_on_one {
-                                    words::playlists::remove_hint()
-                                } else {
-                                    words::playlists::remove_reached_hint()
-                                },
-                            ),
-                            move |this, _, cx| {
-                                cx.stop_propagation();
-                                this.drop_chosen(shift, &dropping, cx);
-                            },
-                            cx,
-                        ))
-                    }),
-            )
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if reaches {
                     if this.reach_by_click(shift, index, event.modifiers(), cx) {
@@ -1692,75 +1613,6 @@ impl RootView {
             let _ = written;
         })
         .detach();
-    }
-
-    pub(crate) fn queue_control(
-        &self,
-        id: impl Into<ElementId>,
-        at: Placement,
-        holding: impl Fn() -> Arc<[PlaylistEntry]> + 'static,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let (icon, saying) = queueing_look(at);
-
-        let holding = Rc::new(holding);
-        self.in_the_pane_ring(
-            kit::icon_button(id, icon, saying),
-            move |this, _, cx| {
-                cx.stop_propagation();
-                this.queue(&holding(), at, cx);
-            },
-            cx,
-        )
-    }
-
-    pub(crate) fn queue_chosen_control(
-        &self,
-        id: impl Into<ElementId>,
-        at: Placement,
-        shift: Shift,
-        row: usize,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let (icon, saying) = queueing_look(at);
-
-        self.in_the_pane_ring(
-            kit::icon_button(id, icon, saying),
-            move |this, _, cx| {
-                cx.stop_propagation();
-
-                let chosen = this.acting_on_chosen(shift, row, cx);
-                let tracks = this.tracks_chosen(shift, &chosen, cx);
-
-                this.queue(&listed(&tracks), at, cx);
-            },
-            cx,
-        )
-    }
-
-    pub(crate) fn add_control(
-        &self,
-        id: impl Into<ElementId>,
-        saying: &'static str,
-        holding: impl Fn() -> Held + 'static,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let holding = Rc::new(holding);
-        self.in_the_pane_ring(
-            kit::icon_button(id, Icon::Plus, saying),
-            move |this, window, cx| {
-                cx.stop_propagation();
-                this.hold_for_a_playlist(holding(), window, cx);
-            },
-            cx,
-        )
-    }
-}
-
-fn queueing_look(at: Placement) -> (Icon, &'static str) {
-    match at {
-        Placement::Next => (Icon::QueueNext, words::playlists::next_hint()),
-        Placement::Queued | Placement::At(_) => (Icon::QueueLast, words::playlists::queue_hint()),
     }
 }
 

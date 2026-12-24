@@ -216,6 +216,8 @@ pub(crate) fn reads(clauses: &[String]) -> Div {
     row
 }
 
+pub(crate) const NO_CONTROLS: usize = 0;
+
 pub(crate) const COLUMN_GAP: f32 = 12.0;
 
 pub(crate) const ROW_INSET: f32 = 24.0;
@@ -280,7 +282,7 @@ impl Shown {
             self.album.then_some(ALBUM_AT_LEAST * scale),
             self.format.then(theme::row_format),
             Some(theme::row_length()),
-            Some(browser::controls_width(controls)),
+            (controls > 0).then(|| browser::controls_width(controls)),
         ]
         .into_iter()
         .flatten()
@@ -552,13 +554,13 @@ fn row_mark(icon: Icon) -> Div {
 pub(crate) fn columns(
     numbered: &'static str,
     lists: Lists,
-    trailing_controls: usize,
+    controls_before_the_length: usize,
     sorted: Sorted,
     fitting: &Fitting,
     controls: &Controls,
     cx: &mut Context<RootView>,
 ) -> Div {
-    fitting.controls.set(trailing_controls);
+    fitting.controls.set(controls_before_the_length);
 
     let shown = fitting.shown_of(lists);
 
@@ -625,12 +627,14 @@ pub(crate) fn columns(
         .child(artist)
         .when(shown.album, |header| header.child(album))
         .when(shown.format, |header| header.child(format))
+        .when(controls_before_the_length > 0, |header| {
+            header.child(
+                div()
+                    .w(px(browser::controls_width(controls_before_the_length)))
+                    .flex_none(),
+            )
+        })
         .child(length)
-        .child(
-            div()
-                .w(px(browser::controls_width(trailing_controls)))
-                .flex_none(),
-        )
 }
 
 fn heads(

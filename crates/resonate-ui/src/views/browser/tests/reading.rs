@@ -95,7 +95,7 @@ fn the_playback_bar_runs_from_the_right_in_hebrew_while_its_media_keys_and_seek_
 }
 
 #[gpui::test]
-fn a_song_row_runs_from_the_right_in_hebrew_its_controls_at_the_left_end(cx: &mut TestAppContext) {
+fn a_song_row_runs_from_the_right_in_hebrew_its_length_at_the_left_end(cx: &mut TestAppContext) {
     let folder = Folder::new();
 
     folder.tone("song.wav", 3);
@@ -110,14 +110,14 @@ fn a_song_row_runs_from_the_right_in_hebrew_its_controls_at_the_left_end(cx: &mu
 
     let english = (
         driven.bounds_of("track-1"),
-        driven.bounds_of("track-next-0"),
+        driven.bounds_of("track-length-0"),
     );
 
     spoken_in(&mut driven, Language::Hebrew);
 
     let hebrew = (
         driven.bounds_of("track-1"),
-        driven.bounds_of("track-next-0"),
+        driven.bounds_of("track-length-0"),
     );
 
     assert!(english.1.left() > english.0.center().x);

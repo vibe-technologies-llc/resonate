@@ -5,9 +5,9 @@ use resonate_core::ReleaseTrackId;
 use resonate_library::{Column, Found, HeldReleaseTrack, Lit, Mbid, MissingTrack, Performer};
 
 use super::{
-    ROW_CONTROLS, TRACK_ADD_CONTROLS, TRACK_CONTROLS,
+    ROW_CONTROLS, TRACK_CONTROLS,
     menus::{MissingOnAnAlbum, found_menu, releases_to_want},
-    rows::controls_place_of,
+    rows::{CONTROL_GAP, controls_place_of},
     tracks::run_heading,
 };
 use crate::{
@@ -79,10 +79,9 @@ impl RootView {
             Asks::Row(release_track) => self.library.read(cx).told_want(*release_track),
             Asks::Found(found) => self.library.read(cx).told_found(found),
         };
-        let controls = match (&beside, self.adding_songs_to.is_some()) {
-            (Beside::ARun, _) => ROW_CONTROLS,
-            (_, true) => TRACK_ADD_CONTROLS,
-            (_, false) => TRACK_CONTROLS,
+        let controls = match &beside {
+            Beside::ARun => ROW_CONTROLS,
+            Beside::AnAlbum | Beside::ASearch { .. } => TRACK_CONTROLS,
         };
         let performer = match &asks {
             Asks::Found(found) => found.performer.clone(),
@@ -236,10 +235,9 @@ impl RootView {
                         .when(fitted.format, |row| row.child(format))
                 },
             )
-            .child(listing::length_cell(length).text_color(rgb(theme::faint())))
             .child(
                 controls_place_of(controls)
-                    .gap_1()
+                    .gap(px(CONTROL_GAP))
                     .when_some(dismissed, |controls, release_track| {
                         controls.child(self.in_the_pane_ring(
                             kit::icon_button(
@@ -257,7 +255,8 @@ impl RootView {
                         ))
                     })
                     .child(mark),
-            );
+            )
+            .child(listing::length_cell(length).text_color(rgb(theme::faint())));
 
         let row = row.id(id);
         let row = match missing {

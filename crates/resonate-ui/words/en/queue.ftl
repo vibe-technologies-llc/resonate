@@ -1,5 +1,3 @@
-remove-hint = Take this row out of the queue
-remove-reached-hint = Take every reached row out of the queue
 queued-hint = Put every queued row in a playlist
 clear-hint = Take every row out of the queue and stop
 history = History
