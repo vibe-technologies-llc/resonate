@@ -1,7 +1,7 @@
 pkgbase=resonate-player-git
 pkgname=('resonate-player-git' 'resonate-signin-git')
 _pkgname=resonate
-pkgver=0.25.0.r3817.ge1d6c7956
+pkgver=0.25.0.r3820.g69f6b3c5d
 pkgrel=1
 pkgdesc='A high-fidelity music player with native PipeWire output'
 arch=('x86_64' 'aarch64')
