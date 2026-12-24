@@ -1809,12 +1809,12 @@ impl RootView {
                                 div()
                                     .truncate()
                                     .ends_in_an_ellipsis()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgb(if playing {
-                                        theme::accent()
+                                    .font_weight(if playing {
+                                        FontWeight::SEMIBOLD
                                     } else {
-                                        theme::text()
-                                    }))
+                                        FontWeight::MEDIUM
+                                    })
+                                    .text_color(rgb(theme::text()))
                                     .child(name),
                             )
                             .when_some(kind, |row, (label, colour)| {

@@ -1363,7 +1363,7 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   (`a_shadow_is_cast_by_the_kit_and_no_view_builds_its_own` walks the views; `chrome.rs`'s rim and
   `focus.rs`'s inset ring are the two that are not casts). A glow is no shadow: `Casts::glowing` is
   the kit's one coloured light, the listening view's backdrop alone casting it. **A wash, a veil and a cover's edge have
-  one name each**: `kit::chosen_wash()` under a chosen row (a selected track row, a radio row, a
+  one name each**: `kit::chosen_wash()` under a chosen row (an open artist's row, a radio row, a
   device, a band), `kit::mark_wash(shade)` under a mark standing on its colour (an avatar, the zone
   switcher while several zones stand, the remote's play mark; never a tinted tile behind an icon
   that only decorates: an empty pane's mark and a nav row's are drawn bare), `kit::cover_veil()` over a
@@ -1610,7 +1610,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   song, and only a held track's cell links, a row with no album drawing an empty cell. A screen
   reader still names a row by `spoken::song` (title, artist). A title carries no badge, neither an explicit mark nor a count of
   other copies (those are reached from the row's menu); text cells end in an ellipsis. The playing row draws `listing::playing_mark`
-  in the number cell and its title in the accent. Row controls sit in `browser::row_controls`,
+  in the number cell, the one accent on it, and a semibold title in the text's colour over the chosen
+  tab's neutral ground (`theme::chosen_ground()`), as the sidebar marks its tab. Row controls sit in `browser::row_controls`,
   **always drawn, quiet until their row is under the pointer**: `row_controls` draws them at
   `ROW_CONTROLS_AT_REST` (0.4) and whole on `group_hover(ROW_GROUP)`, so a listing is not a wall of
   marks and a keyboard ring landing in one still shows where it stands. They were once hidden until

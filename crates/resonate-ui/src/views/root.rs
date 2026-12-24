@@ -1245,7 +1245,7 @@ fn stepped_pane(from: Pane, step: Step, tabs: Tabs) -> Pane {
     listed[next]
 }
 
-pub(crate) fn row(selected: bool) -> Div {
+pub(crate) fn row(playing: bool) -> Div {
     div()
         .flex_in_reading_order()
         .w_full()
@@ -1254,11 +1254,11 @@ pub(crate) fn row(selected: bool) -> Div {
         .px(px(listing::ROW_INSET))
         .h(px(theme::row_height()))
         .text_size(px(theme::text_sm()))
-        .when(selected, |row| row.bg(kit::chosen_wash()))
+        .when(playing, |row| row.bg(theme::chosen_ground()))
 }
 
-pub(crate) fn tall_row(selected: bool) -> Div {
-    row(selected).h(px(theme::tall_row_height()))
+pub(crate) fn tall_row(playing: bool) -> Div {
+    row(playing).h(px(theme::tall_row_height()))
 }
 
 pub(crate) fn empty(icon: Icon, message: &'static str, more: Option<&'static str>) -> AnyElement {

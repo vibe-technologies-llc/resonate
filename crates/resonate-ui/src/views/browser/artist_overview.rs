@@ -341,7 +341,7 @@ impl RootView {
                 .h(px(theme::top_track_height()))
                 .rounded_md()
                 .text_size(px(theme::text_sm()))
-                .when(is_playing, |row| row.bg(kit::chosen_wash()))
+                .when(is_playing, |row| row.bg(theme::chosen_ground()))
                 .id(("artist-top-track", id.get()))
                 .debug_selector(move || format!("artist-top-track-{index}"))
                 .listed_as(|| spoken::song(&track.title, track.artist.as_deref()))
@@ -373,12 +373,12 @@ impl RootView {
                             div()
                                 .text_size(px(theme::text_sm()))
                                 .line_height(px(theme::text_sm() * TOP_TRACK_NAMES_LEADING))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(rgb(if is_playing {
-                                    theme::accent()
+                                .font_weight(if is_playing {
+                                    FontWeight::SEMIBOLD
                                 } else {
-                                    theme::text()
-                                }))
+                                    FontWeight::MEDIUM
+                                })
+                                .text_color(rgb(theme::text()))
                                 .truncate()
                                 .ends_in_an_ellipsis()
                                 .child(SharedString::from(track.title.clone())),

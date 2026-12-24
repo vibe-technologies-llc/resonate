@@ -157,7 +157,8 @@ impl RootView {
                                         let listed = this.marked_where_reached(
                                             shift,
                                             index,
-                                            tall_row(chosen)
+                                            tall_row(false)
+                                                .when(chosen, |row| row.bg(kit::chosen_wash()))
                                                 .id(("artist", id.get()))
                                                 .debug_selector(move || {
                                                     format!("artist-{}", id.get())

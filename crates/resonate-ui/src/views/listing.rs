@@ -385,17 +385,13 @@ pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
 }
 
 fn titled(cell: Div, title: SharedString, lit: Lit, playing: bool) -> Div {
-    cell.text_color(rgb(if playing {
-        theme::accent()
-    } else {
-        theme::text()
-    }))
-    .font_weight(if playing {
-        FontWeight::SEMIBOLD
-    } else {
-        FontWeight::MEDIUM
-    })
-    .child(matched(title, lit))
+    cell.text_color(rgb(theme::text()))
+        .font_weight(if playing {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::MEDIUM
+        })
+        .child(matched(title, lit))
 }
 
 pub(crate) struct Matched {
