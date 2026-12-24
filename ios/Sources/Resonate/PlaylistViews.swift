@@ -397,7 +397,7 @@ struct PlaylistRow: View, Equatable {
     var body: some View {
         let track = entry.track
         let position = entry.position
-        TrackRow(track: track, ownsMenus: false) {
+        BareTrackRow(track: track) {
             library.play(library.features.playlistRows, at: position)
         }
         .swipeActions(edge: .trailing) {

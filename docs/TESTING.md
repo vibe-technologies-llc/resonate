@@ -52,6 +52,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   refused without the multicast entitlement have not been seen
 
 ## iOS
+- [S · 0.25.0] Two of the iOS logic tests fail now and then on a busy machine, since they sleep on the wall clock:
+  `asksArePacedByTheGapBetweenTraces` (its 2 ms sleep outlasting the first trace, so nothing is left to pace)
+  and `aFailureForTextTypedPastIsNotReported`
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
   the shared sink, a hog-mode rate switch and its restoration, a 24-bit ramp read back bit for bit
   through a loopback device) need an output device, and the hog and bit-exact halves a device named

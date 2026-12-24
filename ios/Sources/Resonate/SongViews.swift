@@ -529,6 +529,30 @@ struct CollectionRow: View {
 }
 
 struct TrackRow: View {
+    @Environment(SelectedSongs.self) private var selected: SelectedSongs?
+    let track: Track
+    var current: Bool?
+    var numbered: UInt32?
+    var credited = true
+    var showsAlbum = false
+    var query: String?
+    let play: () -> Void
+
+    var body: some View {
+        BareTrackRow(
+            track: track,
+            current: current,
+            numbered: numbered,
+            credited: credited,
+            showsAlbum: showsAlbum,
+            query: query,
+            play: play
+        )
+        .modifier(StandardTrackMenus(track: track, selected: selected))
+    }
+}
+
+struct BareTrackRow: View {
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
     @Environment(SelectedSongs.self) private var selected: SelectedSongs?
@@ -538,16 +562,19 @@ struct TrackRow: View {
     var credited = true
     var showsAlbum = false
     var query: String?
-    var ownsMenus = true
     let play: () -> Void
 
     var body: some View {
-        Group {
-            if let selected, selected.selecting {
+        let selecting = selected?.selecting == true
+        ZStack {
+            if let selected, selecting {
                 selectable(in: selected)
             } else {
                 playable
             }
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if !selecting { queueing }
         }
         .songRowInsets()
     }
@@ -589,23 +616,24 @@ struct TrackRow: View {
             )
             if track.isServed { FavouriteButton(track: track) }
         }
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if library.features.served.mayQueue(track) {
-                Button("song.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                    navigation.feelQueued()
-                    library.playNext([track])
-                }
-                .tint(.indigo)
-                Button("song.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-                    navigation.feelQueued()
-                    library.addToQueue([track])
-                }
-                .tint(.orange)
-            }
-        }
-        .modifier(StandardTrackMenus(track: track, enabled: ownsMenus, selected: selected))
         .accessibilityAction(named: "song.details") { navigation.open(.inspector(track)) }
         .modifier(SelectableByName(track: track, selected: selected))
+    }
+
+    @ViewBuilder
+    private var queueing: some View {
+        if library.features.served.mayQueue(track) {
+            Button("song.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                navigation.feelQueued()
+                library.playNext([track])
+            }
+            .tint(.indigo)
+            Button("song.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                navigation.feelQueued()
+                library.addToQueue([track])
+            }
+            .tint(.orange)
+        }
     }
 
     private var title: AttributedString {
@@ -708,14 +736,14 @@ struct StandardTrackMenus: ViewModifier {
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
     let track: Track
-    let enabled: Bool
-    var selected: SelectedSongs?
+    let selected: SelectedSongs?
 
     func body(content: Content) -> some View {
-        if enabled {
-            let favourite = library.isFavourite(track)
-            content
-                .swipeActions(edge: .trailing) {
+        let offered = selected?.selecting != true
+        content
+            .swipeActions(edge: .trailing) {
+                if offered {
+                    let favourite = library.isFavourite(track)
                     Button(said(favourite ? "song.favourite.remove" : "song.favourite.add"), systemImage: favourite ? "heart.slash" : "heart") {
                         library.setFavourite(track, !favourite)
                     }
@@ -723,10 +751,10 @@ struct StandardTrackMenus: ViewModifier {
                     Button("song.add-to-playlist", systemImage: "text.badge.plus") { navigation.addToPlaylist([track]) }
                         .tint(.blue)
                 }
-                .contextMenu { TrackMenu(track: track, selected: selected) }
-        } else {
-            content
-        }
+            }
+            .contextMenu {
+                if offered { TrackMenu(track: track, selected: selected) }
+            }
     }
 }
 

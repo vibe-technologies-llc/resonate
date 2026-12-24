@@ -21,10 +21,10 @@ enum KeptControls {
         return driver
     }
 
-    static func warm() {
-        route.control.layoutIfNeeded()
-        volume.control.layoutIfNeeded()
-    }
+    static let warmings: [@MainActor () -> Void] = [
+        { route.control.layoutIfNeeded() },
+        { volume.control.layoutIfNeeded() },
+    ]
 }
 
 @MainActor

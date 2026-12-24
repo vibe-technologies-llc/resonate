@@ -2008,11 +2008,22 @@ struct PlayerMoreMenu: View {
 @MainActor
 enum PlayerWarmup {
     private static let afterLaunch: Duration = .seconds(2)
+    private static let betweenControls: Duration = .milliseconds(400)
 
     static func warm() async {
         try? await Task.sleep(for: afterLaunch)
-        guard !Task.isCancelled else { return }
-        KeptControls.warm()
+        for warming in KeptControls.warmings {
+            await untouched()
+            guard !Task.isCancelled else { return }
+            warming()
+            try? await Task.sleep(for: betweenControls)
+        }
+    }
+
+    private static func untouched() async {
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform(inModes: [.default]) { continuation.resume() }
+        }
     }
 }
 
@@ -2276,7 +2287,7 @@ struct QueueRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            TrackRow(track: row, current: false, ownsMenus: false) {
+            BareTrackRow(track: row, current: false) {
                 library.jump(to: row)
             }
             if row.isServed {

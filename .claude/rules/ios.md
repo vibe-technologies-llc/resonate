@@ -795,7 +795,8 @@ point marks the swipe that opened, so a cancelled drag leaves nothing to reset);
 since the system fixes the accessory's height, and a ring around the play button was dropped) and no
 heart (the song's heart is Now Playing's). **Now Playing builds no AirPlay picker or volume view**: every opening built an
 `AVRoutePickerView` in the zoom's first frame and, 600 ms in, an `MPVolumeView` (the first of each in a launch also loading its framework),
-so the process keeps one of each (`KeptControls`, built by `PlayerWarmup` 2 s after launch) and Now Playing borrows them:
+so the process keeps one of each (`KeptControls`, built by `PlayerWarmup` from 2 s after launch, one control at a time, 400 ms apart and
+each only while no finger is scrolling, since both in one turn held the main thread 61 to 77 ms and one is 17 to 21) and Now Playing borrows them:
 `RoutePicker` and `VolumeDriver` are a `KeptControlHost` that adopts the kept control while it is in a window and, leaving,
 hands it to another host still in one. **The picker is tinted the worn accent while it routes elsewhere** (`RoutePicker.whileRouted`
 into `activeTintColor`, read in the body that draws it so a change of accent reaches the kept control), where the system's own is blue. Inline (the
@@ -1031,7 +1032,7 @@ every route change (a pair of headphones at the same rate included), not from th
   `List` holding them all set every one up and scrolled past the whole history to the playing row on
   the main thread, so the pane came in a beat after the cover landed (and, built earlier, swallowed
   taps); widened on asking, a song change re-sections what was asked for, never a whole library; rows are told
-  they do not play (`TrackRow`'s `current`) rather than each reading `currentQueueId`, and the list
+  they do not play (`BareTrackRow`'s `current`) rather than each reading `currentQueueId`, and the list
   scrolls to that heading only while it is on screen. In the player the list takes the full width
   (the player's gutter undone), since its rows carry their own insets; empty, it says so.
   Rows reorder with `onMove` (SwiftUI's convention, which `move_in_queue` takes as is) and swipe to
@@ -1105,6 +1106,12 @@ every route change (a pair of headphones at the same rate included), not from th
   `TrackRow` (lit by `query` in search results, `showsAlbum` on an artist page) wherever listed, so a
   search result swipes, marks the playing song and is felt as a list row is; only its `PlayableTrack` (the title's weight and colour, the playing mark) reads `Library.isPlaying` (that song's own `PlayingFlag`), so a song change redraws only the leaving and arriving rows and not their lit subtitles or any other row; every artwork edge is a
   `@ScaledMetric`.
+- **A song's row has one static shape**: a `TrackRow` is a `BareTrackRow` under `StandardTrackMenus`, and whether
+  songs are being selected is read inside the row's `ZStack`, its swipe actions and its menu, never by an `if` around
+  the row. A `List` counts the rows a `ForEach` makes, and a row whose body is a branch makes it build every row
+  the window holds (300) to count them: coming back to Songs held the main thread 97 to 99 ms and holds it
+  73 to 74. A row with a menu and swipes of its own (the queue's, a playlist's) takes `BareTrackRow`, whose only
+  swipe is the leading one.
 - **Find another version** is in `SongPages` beside *Share link* (`Navigation.findVersions`,
   presented by the root as `VersionsSheet` and held until Now Playing closes, as the tag editor is):
   `Features.versionSearches` reads the searches and whether a version is chosen,
