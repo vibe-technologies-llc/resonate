@@ -1601,11 +1601,13 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   Sort pop-up's plays and last-played orders and the inspector's card. Title, artist and album give way
   together (`artist_room` and `album_room` start from `theme::row_artist()`, `title_room` a quarter
   wider, all shrink, only the title growing, but on an album's own page, where the artist grows
-  as much: `artist_room_among`). The title is medium, playing or not. **The length is the last cell**,
-  at the reading end, and what a row holds of controls stands before it in `controls_place_of`, so
-  the lengths line up on the edge. A track row has only the star (and *Add this song* while a playlist
-  is being filled), a queue row only a suggested song's download, an opened playlist's row nothing
-  (`listing::NO_CONTROLS`): queueing, adding to a playlist and taking out are the row's menu's, and moving a
+  as much: `artist_room_among`). The title is medium, playing or not. **A track row's
+  star stands at the reading end, the length just before it**; a row with no star (the queue's, an opened
+  playlist's) ends with its length. `listing::ControlsRoom` says how many controls a listing keeps room for
+  before and after the length, so the header and every row line up: `A_TRACKS` is one of each (*Add this
+  song* while a playlist is being filled, a missing song's dismiss or a suggested one's download before; the
+  star, the want mark or the dismiss after), a queue row has a suggested song's download before, and
+  `NONE` is the playlist's: queueing, adding to a playlist and taking out are the row's menu's, and moving a
   row is a drag's or `alt-up`/`alt-down`'s, never buttons on the row.
   The album cell is a link like the artist's
   (`RootView::album_link`: `listing::matched` lights a search match in `Column::Album`,
@@ -2950,8 +2952,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   - **A missing row on an album page is a download press.** `Beside::AnAlbum` makes an unheld release
     row clickable when it has no want (`LibraryModel::want`); *Get the rest* =
     `want_missing_tracks`: every unresolved release row wanted in one transaction, one provider poll.
-    `unheld_row` draws faint in the same cells (an empty album cell holds the place); `controls_place_of` takes the held row's controls
-    width (`TRACK_CONTROLS` 3, `TRACK_ADD_CONTROLS` 2, Missing `ROW_CONTROLS` 4). One mark: `Icon::Want`
+    `unheld_row` draws faint in the same cells (an empty album cell holds the place); it keeps the held row's room for controls
+    (`ControlsRoom::A_TRACKS`, its mark standing where the star does; in Missing, `ROW_CONTROLS` before the length). One mark: `Icon::Want`
     → `want` (bg, then `wants_landed`: `list_as_downloads`, `fetch_or_say_nobody_can`, reread) or
     `Icon::Wanted` → `unwant` (via `edit`); `Loaded::wanted` maps `ReleaseTrackId` to `WantId`. **A want
     says how it is going where pressed:** `WantStanding` from the shelves; `fetching_want` reads a

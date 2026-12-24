@@ -546,9 +546,9 @@ impl RootView {
                 )
             })
             .child(
-                browser::controls_place_of(browser::TRACK_CONTROLS)
-                    .gap(px(browser::CONTROL_GAP))
-                    .when(downloads || queued, |cell| {
+                browser::controls_place_of(listing::ControlsRoom::A_TRACKS.before_the_length).when(
+                    downloads || queued,
+                    |cell| {
                         cell.child(if queued {
                             kit::mark_when(
                                 Press::Greyed,
@@ -571,24 +571,25 @@ impl RootView {
                                 cx,
                             )
                         })
-                    })
-                    .child(self.in_the_pane_ring(
-                        kit::icon_button(
-                            ("woven-explore-dismiss", index),
-                            Icon::Close,
-                            words::suggestions::explore_dismiss_song(title.as_str()),
-                        ),
-                        move |this, _, cx| {
-                            cx.stop_propagation();
-                            this.suggestions.update(cx, |pane, _| {
-                                pane.explore.dismiss(dismissing.clone());
-                            });
-                            cx.notify();
-                        },
-                        cx,
-                    )),
+                    },
+                ),
             )
             .child(listing::length_cell(SharedString::from(length)))
+            .child(self.in_the_pane_ring(
+                kit::icon_button(
+                    ("woven-explore-dismiss", index),
+                    Icon::Close,
+                    words::suggestions::explore_dismiss_song(title.as_str()),
+                ),
+                move |this, _, cx| {
+                    cx.stop_propagation();
+                    this.suggestions.update(cx, |pane, _| {
+                        pane.explore.dismiss(dismissing.clone());
+                    });
+                    cx.notify();
+                },
+                cx,
+            ))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_mixed(&all_entries, index, false, cx);
             }))
@@ -1094,33 +1095,35 @@ impl RootView {
                         .child(kit::figure(source)),
                 )
             })
-            .child(browser::controls_place_of(browser::TRACK_CONTROLS).when(
-                downloads || queued,
-                |cell| {
-                    cell.child(if queued {
-                        kit::mark_when(
-                            Press::Greyed,
-                            ("explore-queued", index),
-                            Icon::Check,
-                            words::suggestions::explore_downloaded_song(title.as_str()),
-                            "explore-row",
-                        )
-                    } else {
-                        self.in_the_pane_ring(
-                            kit::icon_button(
-                                ("explore-download", index),
-                                Icon::Download,
-                                words::suggestions::explore_download_song(title.as_str()),
-                            ),
-                            move |this, _, cx| {
-                                cx.stop_propagation();
-                                this.download_explored(&saving, cx);
-                            },
-                            cx,
-                        )
-                    })
-                },
-            ))
+            .child(
+                browser::controls_place_of(listing::ControlsRoom::A_TRACKS.before_the_length).when(
+                    downloads || queued,
+                    |cell| {
+                        cell.child(if queued {
+                            kit::mark_when(
+                                Press::Greyed,
+                                ("explore-queued", index),
+                                Icon::Check,
+                                words::suggestions::explore_downloaded_song(title.as_str()),
+                                "explore-row",
+                            )
+                        } else {
+                            self.in_the_pane_ring(
+                                kit::icon_button(
+                                    ("explore-download", index),
+                                    Icon::Download,
+                                    words::suggestions::explore_download_song(title.as_str()),
+                                ),
+                                move |this, _, cx| {
+                                    cx.stop_propagation();
+                                    this.download_explored(&saving, cx);
+                                },
+                                cx,
+                            )
+                        })
+                    },
+                ),
+            )
             .child(listing::length_cell(SharedString::from(length)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_explored_playlist(&offers, index, false, cx);

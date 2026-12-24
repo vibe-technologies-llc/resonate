@@ -21,7 +21,7 @@ use crate::{
     icons::Icon,
     theme, toast,
     views::{
-        browser::{self, Chooses, Plays, Rowed, TRACK_CONTROLS},
+        browser::{self, Chooses, Plays, Rowed},
         hint::Names,
         home::{home_row, home_shelf},
         kit::{self, Casts as _, EndsInAnEllipsis, Press, Reading as _},
@@ -554,7 +554,7 @@ impl RootView {
             .child(listing::columns(
                 "#",
                 listing::Lists::ManyAlbums,
-                TRACK_CONTROLS,
+                listing::ControlsRoom::A_TRACKS,
                 sorting::unsorted(),
                 &self.rooms.columns_fit,
                 &self.controls,

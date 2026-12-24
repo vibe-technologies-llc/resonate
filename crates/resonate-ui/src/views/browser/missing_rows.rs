@@ -5,7 +5,7 @@ use resonate_core::ReleaseTrackId;
 use resonate_library::{Column, Found, HeldReleaseTrack, Lit, Mbid, MissingTrack, Performer};
 
 use super::{
-    ROW_CONTROLS, TRACK_CONTROLS,
+    ROW_CONTROLS,
     menus::{MissingOnAnAlbum, found_menu, releases_to_want},
     rows::{CONTROL_GAP, controls_place_of},
     tracks::run_heading,
@@ -20,7 +20,8 @@ use crate::{
         hint::Names,
         kit,
         kit::{EndsInAnEllipsis, Press, Reading as _},
-        listing, menu,
+        listing::{self, ControlsRoom},
+        menu,
         menu::AtTheReach,
         playlists::ROW_GROUP,
         root::{RootView, cover_rounding, framed_cover, row},
@@ -81,7 +82,7 @@ impl RootView {
         };
         let controls = match &beside {
             Beside::ARun => ROW_CONTROLS,
-            Beside::AnAlbum | Beside::ASearch { .. } => TRACK_CONTROLS,
+            Beside::AnAlbum | Beside::ASearch { .. } => ControlsRoom::A_TRACKS.before_the_length,
         };
         let performer = match &asks {
             Asks::Found(found) => found.performer.clone(),
@@ -112,6 +113,10 @@ impl RootView {
             _ => None,
         };
         let mark = self.want_mark(asks, cx);
+        let (mark_before_the_length, mark_after_the_length) = match &beside {
+            Beside::ARun => (Some(mark), None),
+            Beside::AnAlbum | Beside::ASearch { .. } => (None, Some(mark)),
+        };
         let lists = match beside {
             Beside::AnAlbum => listing::Lists::OneAlbum,
             Beside::ARun | Beside::ASearch { .. } => listing::Lists::ManyAlbums,
@@ -254,9 +259,10 @@ impl RootView {
                             cx,
                         ))
                     })
-                    .child(mark),
+                    .children(mark_before_the_length),
             )
-            .child(listing::length_cell(length).text_color(rgb(theme::faint())));
+            .child(listing::length_cell(length).text_color(rgb(theme::faint())))
+            .children(mark_after_the_length);
 
         let row = row.id(id);
         let row = match missing {

@@ -37,8 +37,6 @@ use crate::{
 
 pub(crate) const ROW_CONTROLS: usize = 4;
 
-pub(crate) const TRACK_CONTROLS: usize = 2;
-
 pub(crate) fn controls_width(controls: usize) -> f32 {
     theme::row_control() * controls as f32 + CONTROL_GAP * controls.saturating_sub(1) as f32
 }

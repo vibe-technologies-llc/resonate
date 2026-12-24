@@ -10,7 +10,7 @@ use crate::{
     icons::Icon,
     theme,
     views::{
-        browser::{Chooses, Plays, Rowed, SHELF_AT_MOST, TRACK_CONTROLS},
+        browser::{Chooses, Plays, Rowed, SHELF_AT_MOST},
         kit, listing,
         reorder::{Listed, Shift, Step},
         root::{RootView, empty},
@@ -211,7 +211,7 @@ impl RootView {
             .child(listing::columns(
                 "#",
                 listing::Lists::ManyAlbums,
-                TRACK_CONTROLS,
+                listing::ControlsRoom::A_TRACKS,
                 sorting::favourites_sorted(self, cx),
                 &self.rooms.columns_fit,
                 &self.controls,

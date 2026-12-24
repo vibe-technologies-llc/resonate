@@ -716,7 +716,7 @@ impl RootView {
                 pane.child(listing::columns(
                     "#",
                     listing::Lists::ManyAlbums,
-                    listing::NO_CONTROLS,
+                    listing::ControlsRoom::NONE,
                     sorting::playlist_sorted(self, cx),
                     &self.rooms.columns_fit,
                     &self.controls,

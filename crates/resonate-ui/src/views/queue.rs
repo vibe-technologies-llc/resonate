@@ -22,7 +22,7 @@ use crate::{
         browser::controls_place_of,
         hint,
         kit::{self, EndsInAnEllipsis, Press, Reading as _, Tone},
-        listing::{self, Pictured},
+        listing::{self, ControlsRoom, Pictured},
         menu::{self, Called, Menu},
         playlists::{Held, ROW_GROUP},
         reorder::{self, Carried, CarriedOver, Chosen, LiftedTo, Shift},
@@ -421,7 +421,10 @@ fn queued_cut(item: &QueueItem) -> Cut {
 
 const HANDOFFS_OFFERED: usize = 2;
 
-const A_DOWNLOAD: usize = 1;
+const A_DOWNLOAD: ControlsRoom = ControlsRoom {
+    before_the_length: 1,
+    after_the_length: 0,
+};
 
 const KEPT_GESTURES: usize = 16;
 
@@ -1134,7 +1137,7 @@ impl RootView {
         queued: bool,
         cx: &mut Context<Self>,
     ) -> Div {
-        let place = controls_place_of(A_DOWNLOAD);
+        let place = controls_place_of(A_DOWNLOAD.before_the_length);
         let Some(offer) = offer else {
             return place;
         };

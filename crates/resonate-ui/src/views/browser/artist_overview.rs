@@ -407,6 +407,12 @@ impl RootView {
                 .when(fitted.format, |row| {
                     row.child(listing::format_cell(Some((track.codec, track.spec))))
                 })
+                .child(listing::length_cell(SharedString::from(
+                    track
+                        .duration
+                        .map(|duration| format::clock(duration, track.spec.rate))
+                        .unwrap_or_default(),
+                )))
                 .child(
                     self.favour_mark_under(
                         ("artist-top-favourite", index),
@@ -417,12 +423,6 @@ impl RootView {
                     )
                     .when(menued_row, |mark| mark.opacity(1.0)),
                 )
-                .child(listing::length_cell(SharedString::from(
-                    track
-                        .duration
-                        .map(|duration| format::clock(duration, track.spec.rate))
-                        .unwrap_or_default(),
-                )))
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     this.play_the_row(Plays::TheseRows, &played_rows, index, window, cx);
                 }));

@@ -216,7 +216,28 @@ pub(crate) fn reads(clauses: &[String]) -> Div {
     row
 }
 
-pub(crate) const NO_CONTROLS: usize = 0;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ControlsRoom {
+    pub(crate) before_the_length: usize,
+    pub(crate) after_the_length: usize,
+}
+
+impl ControlsRoom {
+    pub(crate) const NONE: Self = Self {
+        before_the_length: 0,
+        after_the_length: 0,
+    };
+
+    pub(crate) const A_TRACKS: Self = Self {
+        before_the_length: 1,
+        after_the_length: 1,
+    };
+
+    fn widths(self) -> [Option<f32>; 2] {
+        [self.before_the_length, self.after_the_length]
+            .map(|controls| (controls > 0).then(|| browser::controls_width(controls)))
+    }
+}
 
 pub(crate) const COLUMN_GAP: f32 = 12.0;
 
@@ -256,7 +277,7 @@ impl Shown {
         album: false,
     };
 
-    fn within(room: Pixels, lists: Lists, controls: usize) -> Self {
+    fn within(room: Pixels, lists: Lists, controls: ControlsRoom) -> Self {
         [Self::EVERY_COLUMN, Self::WITHOUT_FORMAT]
             .into_iter()
             .map(|shown| shown.of(lists))
@@ -274,15 +295,18 @@ impl Shown {
         }
     }
 
-    fn width(self, lists: Lists, controls: usize) -> f32 {
+    fn width(self, lists: Lists, controls: ControlsRoom) -> f32 {
         let scale = theme::worn().text_size.scale();
+        let [before, after] = controls.widths();
+
         let beside_names = [
             Some(theme::row_number()),
             (lists == Lists::ManyAlbums).then(theme::row_cover),
             self.album.then_some(ALBUM_AT_LEAST * scale),
             self.format.then(theme::row_format),
             Some(theme::row_length()),
-            (controls > 0).then(|| browser::controls_width(controls)),
+            before,
+            after,
         ]
         .into_iter()
         .flatten()
@@ -295,14 +319,14 @@ impl Shown {
 
 pub(crate) struct Fitting {
     room: Rc<Cell<Pixels>>,
-    controls: Cell<usize>,
+    controls: Cell<ControlsRoom>,
 }
 
 impl Default for Fitting {
     fn default() -> Self {
         Self {
             room: Rc::new(Cell::new(px(0.0))),
-            controls: Cell::new(browser::TRACK_CONTROLS),
+            controls: Cell::new(ControlsRoom::A_TRACKS),
         }
     }
 }
@@ -554,13 +578,13 @@ fn row_mark(icon: Icon) -> Div {
 pub(crate) fn columns(
     numbered: &'static str,
     lists: Lists,
-    controls_before_the_length: usize,
+    room: ControlsRoom,
     sorted: Sorted,
     fitting: &Fitting,
     controls: &Controls,
     cx: &mut Context<RootView>,
 ) -> Div {
-    fitting.controls.set(controls_before_the_length);
+    fitting.controls.set(room);
 
     let shown = fitting.shown_of(lists);
 
@@ -616,6 +640,8 @@ pub(crate) fn columns(
         cx,
     );
 
+    let [before, after] = room.widths();
+
     kit::column_header()
         .relative()
         .child(kit::measures_its_width(Rc::clone(&fitting.room)))
@@ -627,14 +653,13 @@ pub(crate) fn columns(
         .child(artist)
         .when(shown.album, |header| header.child(album))
         .when(shown.format, |header| header.child(format))
-        .when(controls_before_the_length > 0, |header| {
-            header.child(
-                div()
-                    .w(px(browser::controls_width(controls_before_the_length)))
-                    .flex_none(),
-            )
-        })
+        .children(before.map(kept_for_controls))
         .child(length)
+        .children(after.map(kept_for_controls))
+}
+
+fn kept_for_controls(width: f32) -> Div {
+    div().w(px(width)).flex_none()
 }
 
 fn heads(
@@ -738,16 +763,15 @@ mod tests {
     use super::*;
 
     fn fitted_in(room: f32) -> Shown {
-        Shown::within(px(room), Lists::ManyAlbums, browser::TRACK_CONTROLS)
+        Shown::within(px(room), Lists::ManyAlbums, ControlsRoom::A_TRACKS)
     }
 
     #[test]
     fn a_narrowing_listing_gives_up_the_format_then_the_album_before_the_names() {
         let _worn = crate::theme::alongside();
 
-        let every = Shown::EVERY_COLUMN.width(Lists::ManyAlbums, browser::TRACK_CONTROLS);
-        let without_format =
-            Shown::WITHOUT_FORMAT.width(Lists::ManyAlbums, browser::TRACK_CONTROLS);
+        let every = Shown::EVERY_COLUMN.width(Lists::ManyAlbums, ControlsRoom::A_TRACKS);
+        let without_format = Shown::WITHOUT_FORMAT.width(Lists::ManyAlbums, ControlsRoom::A_TRACKS);
 
         assert_eq!(fitted_in(every), Shown::EVERY_COLUMN);
         assert_eq!(fitted_in(every - 1.0), Shown::WITHOUT_FORMAT);
@@ -765,9 +789,9 @@ mod tests {
     fn one_albums_songs_never_name_it_and_give_its_room_to_the_format() {
         let _worn = crate::theme::alongside();
 
-        let within = |room: f32| Shown::within(px(room), Lists::OneAlbum, browser::TRACK_CONTROLS);
+        let within = |room: f32| Shown::within(px(room), Lists::OneAlbum, ControlsRoom::A_TRACKS);
         let too_narrow_among_many =
-            Shown::EVERY_COLUMN.width(Lists::ManyAlbums, browser::TRACK_CONTROLS) - 1.0;
+            Shown::EVERY_COLUMN.width(Lists::ManyAlbums, ControlsRoom::A_TRACKS) - 1.0;
 
         assert!([0.0, 1.0, 9_000.0].iter().all(|room| !within(*room).album));
         assert!(!fitted_in(too_narrow_among_many).format);

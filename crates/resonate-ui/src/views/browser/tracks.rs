@@ -8,11 +8,11 @@ use resonate_core::{Span, TrackId};
 use resonate_library::{Codec, Column, Cut, Favoured, HeldMedium, Lit, Track};
 
 use super::{
-    Chooses, Plays, Rowed, TRACK_CONTROLS,
+    Chooses, Plays, Rowed,
     heading::ArtistShows,
     menus::{chosen_tracks_menu, lyric_sheet_of, syncs_with_other_devices},
     missing_rows::Unheld,
-    rows::{CONTROL_GAP, controls_place_of},
+    rows::controls_place_of,
 };
 use crate::{
     ListedRow, Selection, format,
@@ -23,7 +23,7 @@ use crate::{
         kit,
         kit::{EndsInAnEllipsis, Reading as _},
         listing,
-        listing::Pictured,
+        listing::{ControlsRoom, Pictured},
         menu,
         menu::{Called, Menu},
         playlists::{Held, ROW_GROUP},
@@ -135,7 +135,7 @@ impl RootView {
                 pane.child(listing::columns(
                     "#",
                     lists,
-                    TRACK_CONTROLS,
+                    ControlsRoom::A_TRACKS,
                     sorting::tracks_sorted(self, cx),
                     &self.rooms.columns_fit,
                     &self.controls,
@@ -379,19 +379,8 @@ impl RootView {
                 row.child(listing::format_cell(Some((track.codec, track.spec))))
             })
             .child(
-                controls_place_of(TRACK_CONTROLS)
-                    .gap(px(CONTROL_GAP))
-                    .child(
-                        self.favour_mark_under(
-                            ("track-favourite", index),
-                            Favoured::Track(id),
-                            favourite,
-                            ROW_GROUP,
-                            cx,
-                        )
-                        .when(menued_row, |mark| mark.opacity(1.0)),
-                    )
-                    .child(self.row_controls(("track-controls", index), cx).when_some(
+                controls_place_of(ControlsRoom::A_TRACKS.before_the_length).child(
+                    self.row_controls(("track-controls", index), cx).when_some(
                         adding_to,
                         |controls, target| {
                             let cut = Cut::of(track);
@@ -410,7 +399,8 @@ impl RootView {
                                 cx,
                             ))
                         },
-                    )),
+                    ),
+                ),
             )
             .child(
                 listing::length_cell(SharedString::from(
@@ -420,6 +410,16 @@ impl RootView {
                         .unwrap_or_default(),
                 ))
                 .debug_selector(move || format!("track-length-{index}")),
+            )
+            .child(
+                self.favour_mark_under(
+                    ("track-favourite", index),
+                    Favoured::Track(id),
+                    favourite,
+                    ROW_GROUP,
+                    cx,
+                )
+                .when(menued_row, |mark| mark.opacity(1.0)),
             )
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if let Some(Chooses { shift, row }) = chooses
