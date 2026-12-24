@@ -39,27 +39,31 @@ struct ServedActions: ViewModifier {
     let uri: String
 
     func body(content: Content) -> some View {
-        content
-            .swipeActions(edge: .leading) {
-                Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                    library.playServedNext(expanding: uri)
+        if library.features.served.plays(uri) {
+            content
+                .swipeActions(edge: .leading) {
+                    Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                        library.playServedNext(expanding: uri)
+                    }
+                    .tint(.indigo)
+                    Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                        library.addServedToQueue(expanding: uri)
+                    }
+                    .tint(.orange)
                 }
-                .tint(.indigo)
-                Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-                    library.addServedToQueue(expanding: uri)
+                .contextMenu {
+                    Button("common.play", systemImage: "play") { library.playServed(expanding: uri, shuffled: false) }
+                    Button("common.shuffle", systemImage: "shuffle") { library.playServed(expanding: uri, shuffled: true) }
+                    Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                        library.playServedNext(expanding: uri)
+                    }
+                    Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                        library.addServedToQueue(expanding: uri)
+                    }
                 }
-                .tint(.orange)
-            }
-            .contextMenu {
-                Button("common.play", systemImage: "play") { library.playServed(expanding: uri, shuffled: false) }
-                Button("common.shuffle", systemImage: "shuffle") { library.playServed(expanding: uri, shuffled: true) }
-                Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                    library.playServedNext(expanding: uri)
-                }
-                Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-                    library.addServedToQueue(expanding: uri)
-                }
-            }
+        } else {
+            content
+        }
     }
 }
 
@@ -175,7 +179,11 @@ struct ServedSongRow<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            row
+            if library.features.served.plays(song.uri) {
+                Button(action: play) { row }.buttonStyle(.plain)
+            } else {
+                row.accessibilityElement(children: .combine)
+            }
             if let favourite = song.favourite {
                 ServedStar(uri: song.uri, title: song.shownTitle, favourite: favourite)
             }
@@ -185,37 +193,35 @@ struct ServedSongRow<Trailing: View>: View {
         .servedActions(song.uri)
     }
 
+    @ViewBuilder
     private var row: some View {
-        Button(action: play) {
-            if let number {
-                HStack(spacing: 12) {
-                    Text("\(number)")
-                        .font(.callout.monospacedDigit())
-                        .foregroundStyle(Color.quiet)
-                        .frame(width: numberWidth)
-                    if pictured {
-                        ServedCoverView(uri: song.uri, cover: song.cover, edge: coverEdge)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(song.shownTitle).font(.body).titleLines()
-                        let line = detail ?? song.line(withAlbum: false)
-                        if !line.isEmpty {
-                            Text(line).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if let length = song.durationMs {
-                        Text(clock(length)).figure()
+        if let number {
+            HStack(spacing: 12) {
+                Text("\(number)")
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(Color.quiet)
+                    .frame(width: numberWidth)
+                if pictured {
+                    ServedCoverView(uri: song.uri, cover: song.cover, edge: coverEdge)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(song.shownTitle).font(.body).titleLines()
+                    let line = detail ?? song.line(withAlbum: false)
+                    if !line.isEmpty {
+                        Text(line).font(.subheadline).foregroundStyle(Color.quiet).titleLines()
                     }
                 }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-            } else {
-                ServedRow(uri: song.uri, cover: song.cover, title: song.shownTitle, detail: song.line(withAlbum: true))
-                    .contentShape(.rect)
+                Spacer(minLength: 0)
+                if let length = song.durationMs {
+                    Text(clock(length)).figure()
+                }
             }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        } else {
+            ServedRow(uri: song.uri, cover: song.cover, title: song.shownTitle, detail: song.line(withAlbum: true))
+                .contentShape(.rect)
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -438,24 +444,41 @@ struct ServedHeader<Artwork: View>: View {
     let subtitle: String
     let summary: String
     let playable: Bool
+    var offersPlayback = true
     let play: () -> Void
     let shuffle: () -> Void
     let artwork: (CGFloat) -> Artwork
 
     var body: some View {
-        SleeveHeader(title: title, subtitle: subtitle, summary: summary, playable: playable, play: play, shuffle: shuffle) {
+        SleeveHeader(
+            title: title,
+            subtitle: subtitle,
+            summary: summary,
+            playable: playable,
+            offersPlayback: offersPlayback,
+            play: play,
+            shuffle: shuffle
+        ) {
             GeometryReader { room in artwork(room.size.width) }
         }
     }
 }
 
 extension ServedHeader where Artwork == ServedCoverView {
-    init(place: ServedPlace, summary: String, playable: Bool, play: @escaping () -> Void, shuffle: @escaping () -> Void) {
+    init(
+        place: ServedPlace,
+        summary: String,
+        playable: Bool,
+        offersPlayback: Bool,
+        play: @escaping () -> Void,
+        shuffle: @escaping () -> Void
+    ) {
         self.init(
             title: place.name,
             subtitle: place.kind == .artist ? "" : place.artist,
             summary: summary,
             playable: playable,
+            offersPlayback: offersPlayback,
             play: play,
             shuffle: shuffle
         ) { edge in
@@ -478,6 +501,7 @@ struct ServedArtistPage: View {
                 place: place,
                 summary: said("counted.albums", albums.count),
                 playable: !albums.isEmpty,
+                offersPlayback: library.features.served.plays(place.uri),
                 play: { library.playServed(expanding: place.uri, shuffled: false) },
                 shuffle: { library.playServed(expanding: place.uri, shuffled: true) }
             )
@@ -522,7 +546,7 @@ struct ServedArtistPage: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .modifier(SleevePage(title: place.name))
-        .toolbar { ServedMenu(uri: place.uri) }
+        .toolbar { if library.features.served.plays(place.uri) { ServedMenu(uri: place.uri) } }
         .task(id: library.features.servedGeneration) { await load() }
     }
 
@@ -552,6 +576,7 @@ struct ServedAlbumPage: View {
                 place: place,
                 summary: servedSummary(of: songs),
                 playable: !songs.isEmpty,
+                offersPlayback: library.features.served.plays(place.uri),
                 play: { library.playServed(songs.map(\.uri), at: 0) },
                 shuffle: { library.shuffleServed(songs.map(\.uri)) }
             )
@@ -571,7 +596,7 @@ struct ServedAlbumPage: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .modifier(SleevePage(title: place.name))
-        .toolbar { ServedMenu(uri: place.uri) }
+        .toolbar { if library.features.served.plays(place.uri) { ServedMenu(uri: place.uri) } }
         .task(id: library.features.servedGeneration) { await load() }
     }
 

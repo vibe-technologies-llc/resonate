@@ -1059,7 +1059,7 @@
 "processing.true-peak" = "Prévention de l’écrêtage sur crête réelle";
 "processing.volume" = "Volume du lecteur";
 "providers.asked" = "Interrogé pour chaque morceau";
-"providers.asked.footer" = "Chaque fournisseur activé et prêt est interrogé, dans l’ordre ci-dessous : votre propre serveur, puis votre abonnement TIDAL, puis les services hébergés. La correspondance d’un fournisseur placé plus haut l’emporte sur celle d’un suivant s’il répond en quelques secondes. Les morceaux sont identifiés par leurs codes d’enregistrement, ou par titre, artiste et durée. Les identifiants restent dans le trousseau iOS de cet appareil uniquement.";
+"providers.asked.footer" = "Chaque fournisseur activé, prêt et laissé actif pour les téléchargements est interrogé, dans l’ordre ci-dessous : votre propre serveur, puis votre abonnement TIDAL, puis les services hébergés. La correspondance d’un fournisseur placé plus haut l’emporte sur celle d’un suivant s’il répond en quelques secondes. Les morceaux sont identifiés par leurs codes d’enregistrement, ou par titre, artiste et durée. Les identifiants restent dans le trousseau iOS de cet appareil uniquement.";
 "providers.asked.none" = "Aucun n’est prêt";
 "providers.field.client-secret" = "Secret client (si nécessaire)";
 "providers.field.key" = "Clé pour votre propre serveur (facultatif)";
@@ -1086,6 +1086,13 @@
 "providers.ready" = "Prêt";
 "providers.ready.hosted" = "Prêt · service hébergé";
 "providers.ready.own" = "Prêt · votre serveur";
+"providers.roles.title" = "Écoute et téléchargement";
+"providers.roles.stream" = "Écouter depuis %@";
+"providers.roles.stream.detail" = "Jouer ses morceaux ici sans les garder";
+"providers.roles.download" = "Télécharger depuis %@";
+"providers.roles.download.detail" = "S’en servir pour les téléchargements dans votre bibliothèque";
+"providers.roles.none" = "Aucun service n’est joignable pour l’instant. Configurez-en un plus haut et il sera listé ici.";
+"providers.roles.offline" = "Activez les fonctions en ligne dans Réglages pour choisir à quoi sert chaque service.";
 "providers.save" = "Enregistrer %@";
 "providers.saved" = "%@ enregistré";
 "providers.tidal.cancel" = "Annuler la connexion";
@@ -2034,6 +2041,13 @@
 "explore.title" = "Explorer";
 "explore.setting" = "Afficher les suggestions Explorer";
 "explore.setting.detail" = "Générer des playlists de découverte et mêler aux mix des suggestions en streaming venues des services de musique activés.";
+"explore.algorithm" = "Suggestions choisies par";
+"explore.algorithm.summary" = "Resonate, TIDAL ou YouTube Music";
+"explore.algorithm.inner.recommendations" = "Recommandations";
+"explore.algorithm.inner.artist-radios" = "Radios d’artistes";
+"explore.algorithm.resonate" = "L’algorithme de Resonate : des morceaux d’artistes proches de ceux que vous écoutez, cherchés sur vos services musicaux.";
+"explore.algorithm.tidal" = "Les radios d’artistes de TIDAL, jouées depuis vos services musicaux. Resonate choisit quand TIDAL n’a rien ou ne répond pas.";
+"explore.algorithm.youtube-music" = "Les radios de YouTube Music, demandées sans compte et jouées depuis vos services musicaux. Resonate choisit quand YouTube Music n’a rien ou ne répond pas.";
 "explore.loading" = "Recherche de morceaux à explorer…";
 "explore.empty" = "Aucun nouveau morceau trouvé pour ces artistes.";
 "explore.offline" = "Passez en ligne pour trouver des morceaux à explorer.";

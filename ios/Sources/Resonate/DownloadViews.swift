@@ -373,7 +373,7 @@ struct ProviderView: View {
         let providers = library.features.providers
         ThemedForm {
             Section {
-                LabeledContent("providers.asked", value: providers.asked.isEmpty ? said("providers.asked.none") : providersDetail(providers.asked))
+                LabeledContent("providers.asked", value: asked)
             } footer: {
                 Text("providers.asked.footer")
             }
@@ -394,8 +394,42 @@ struct ProviderView: View {
             ForEach(MusicProvider.every, id: \.self) { provider in
                 ProviderSection(saved: providers.account(provider), on: providers.isOn(provider))
             }
+            ServiceRolesSection()
         }
         .navigationTitle("providers.title")
+    }
+
+    private var asked: String {
+        let features = library.features
+        let titles = features.serviceBackends.isEmpty
+            ? features.downloadAccounts.map(\.provider.title)
+            : features.serviceRoles.downloading(among: features.serviceBackends).map(\.title)
+        return titles.isEmpty ? said("providers.asked.none") : titles.joined(separator: " · ")
+    }
+}
+
+struct ServiceRolesSection: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let features = library.features
+        Section("providers.roles.title") {
+            if !features.online {
+                Text("providers.roles.offline").foregroundStyle(Color.quiet)
+            } else if features.serviceBackends.isEmpty {
+                Text("providers.roles.none").foregroundStyle(Color.quiet)
+            }
+            ForEach(features.serviceBackends, id: \.scheme) { service in
+                ForEach(service.roles) { role in
+                    Toggle(isOn: Binding(
+                        get: { features.serviceRoles.isOn(role, of: service.scheme) },
+                        set: { features.turn(role, of: service.scheme, on: $0) }
+                    )) {
+                        ExplainedChoice(title: role.title(of: service.title), explanation: role.explanation)
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -56,6 +56,7 @@ struct SettingsView: View {
     private var hidden: Set<SettingsPlace> {
         var hidden: Set<SettingsPlace> = []
         if !library.features.serving { hidden.insert(.server) }
+        if !library.features.explore { hidden.insert(.suggestionAlgorithm) }
         if !library.boundRoutes.contains(where: { $0.id != library.route?.id }) { hidden.insert(.otherOutputs) }
         return hidden
     }
@@ -210,6 +211,8 @@ extension SettingsPlace {
             let run = library.recompressing
             guard run.running, run.total > 0 else { return summary }
             return said("storage.run.progress", min(run.tally.done + 1, run.total), run.total)
+        case .suggestionAlgorithm:
+            return features.suggestedBy.title
         case .providers:
             return providersDetail(features.downloadAccounts)
         case .scrobbling:
@@ -299,6 +302,44 @@ private struct ExploreSwitch: View {
                 symbol: SettingsPlace.explore.symbol,
                 detailLines: 3
             )
+        }
+    }
+}
+
+struct SuggestionAlgorithmView: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let features = library.features
+        ThemedForm {
+            Section {
+                Picker(
+                    "explore.algorithm",
+                    selection: Binding(get: { features.suggestedBy }, set: { features.suggest(by: $0) })
+                ) {
+                    ForEach(SuggestedBy.every, id: \.self) { algorithm in
+                        ExplainedChoice(title: algorithm.title, explanation: algorithm.explanation).tag(algorithm)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+        }
+        .navigationTitle("explore.algorithm")
+    }
+}
+
+struct ExplainedChoice: View {
+    let title: String
+    let explanation: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(explanation)
+                .font(.footnote)
+                .foregroundStyle(Color.quiet)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

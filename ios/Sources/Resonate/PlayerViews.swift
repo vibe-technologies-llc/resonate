@@ -2104,7 +2104,7 @@ struct QueueSections: View {
                         HStack {
                             QueueHeading(title: said("player.queue.up-next"))
                             Spacer(minLength: 0)
-                            if library.features.explore && library.features.online {
+                            if library.features.explore && library.features.online && library.features.served.anyPlays {
                                 Button {
                                     Task { await library.mixSuggestionsIntoQueue() }
                                 } label: {

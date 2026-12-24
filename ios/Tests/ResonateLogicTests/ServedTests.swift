@@ -127,9 +127,9 @@ private func song(
 }
 
 @Suite struct ServedChoiceTests {
-    private let subsonic = ServedService(scheme: "subsonic", title: "Subsonic", favourites: true)
-    private let tidal = ServedService(scheme: "tidal", title: "TIDAL", favourites: true)
-    private let monochrome = ServedService(scheme: "monochrome", title: "Monochrome", favourites: false)
+    private let subsonic = ServedService(scheme: "subsonic", title: "Subsonic", favourites: true, plays: true, downloads: true)
+    private let tidal = ServedService(scheme: "tidal", title: "TIDAL", favourites: true, plays: false, downloads: true)
+    private let monochrome = ServedService(scheme: "monochrome", title: "Monochrome", favourites: false, plays: true, downloads: false)
 
     @Test func theFirstServiceIsChosenAndOneServiceOffersNoChoice() {
         let one = ServedChoice(services: [tidal])
@@ -149,6 +149,29 @@ private func song(
         #expect(!choice.keepsFavourites(of: servedTrack("monochrome:track/1")))
         #expect(!choice.keepsFavourites(of: servedTrack("tidal:track/1")))
         #expect(!ServedChoice().keepsFavourites(of: servedTrack("subsonic:track/1")))
+    }
+
+    @Test func whatAServiceMayNotStreamIsOfferedForNoPlay() {
+        let choice = ServedChoice(services: [subsonic, tidal])
+
+        #expect(choice.plays("subsonic:album/1"))
+        #expect(!choice.plays("tidal:track/1"))
+        #expect(!choice.plays("monochrome:track/1"))
+        #expect(choice.anyPlays)
+        #expect(!ServedChoice(services: [tidal]).anyPlays)
+        #expect(!ServedChoice().anyPlays)
+    }
+
+    @Test func aPageOpenBeforeTheServicesAreKnownOffersItsPlay() {
+        #expect(ServedChoice().plays("tidal:album/1"))
+    }
+
+    @Test func aSongOfTheLibraryIsAlwaysQueuedAndAServedOneOnlyWhereItsServicePlays() {
+        let choice = ServedChoice(services: [subsonic, tidal])
+
+        #expect(choice.mayQueue(track(5)))
+        #expect(choice.mayQueue(servedTrack("subsonic:track/1")))
+        #expect(!choice.mayQueue(servedTrack("tidal:track/1")))
     }
 
     @Test func aChoiceIsKeptWhileItsServiceStaysServed() {

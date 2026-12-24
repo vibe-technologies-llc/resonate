@@ -91,8 +91,13 @@ final class Features {
     var explore: Bool {
         didSet { settings.set(explore, forKey: "explore") }
     }
+    private(set) var suggestedBy: SuggestedBy
+    private(set) var serviceRoles: ServiceRoleChoices {
+        didSet { servedChanged() }
+    }
+    private(set) var serviceBackends: [ServiceBackend] = []
     private(set) var servedGeneration = 0
-    @ObservationIgnored private var servedGiven: [DownloadAccount]?
+    @ObservationIgnored private var servedGiven: ServedBinding?
     private(set) var served = ServedChoice()
     var hostedServices: Bool {
         didSet { servedChanged() }
@@ -260,6 +265,8 @@ final class Features {
     init(library: Library) {
         self.library = library
         explore = settings.object(forKey: "explore") == nil || settings.bool(forKey: "explore")
+        suggestedBy = SuggestedBy.kept(in: settings)
+        serviceRoles = ServiceRoleChoices.kept(in: settings)
         online = settings.object(forKey: "online") == nil ? true : settings.bool(forKey: "online")
         hostedServices = settings.object(forKey: "hosted-services") == nil ? true : settings.bool(forKey: "hosted-services")
         enrichOnMetered = settings.bool(forKey: "enrich-on-metered")
@@ -283,20 +290,23 @@ final class Features {
 
     private func servedChanged() {
         let accounts = servedAccounts
-        guard accounts != servedGiven else { return }
-        servedGiven = accounts
+        let binding = ServedBinding(accounts: accounts, roles: serviceRoles)
+        guard binding != servedGiven else { return }
+        servedGiven = binding
         servedGeneration += 1
         let generation = servedGeneration
         Task { [weak self] in
             guard let native = try? await self?.library.player() else { return }
-            guard let (services, minted) = try? await Work.aside({ () -> ([ServedService], [MintedJellyfinDevice]) in
+            guard let (services, backends, minted) = try? await Work.aside({ () -> ([ServedService], [ServiceBackend], [MintedJellyfinDevice]) in
                 native.serveFrom(accounts: accounts)
-                return (native.servedServices(), native.mintedJellyfinDevices())
+                return (native.servedServices(), native.serviceBackends(accounts: accounts), native.mintedJellyfinDevices())
             }) else { return }
             guard let self else { return }
             keepMintedJellyfinDevices(minted)
             guard generation == servedGeneration else { return }
             served.offer(services)
+            serviceBackends = backends
+            downloads.wantsChanged()
         }
     }
 
@@ -437,6 +447,8 @@ final class Features {
         room.restore(native)
         native.configureOnline(enabled: online)
         native.configureHostedServices(enabled: hostedServices)
+        native.configureServiceRoles(chosen: serviceRoles.chosen)
+        native.configureSuggestionAlgorithm(algorithm: suggestedBy)
         native.configureEnrichOnMetered(allowed: enrichOnMetered)
         native.configureDownloadOnMetered(allowed: downloadOnMetered)
         let kept = historyKept
@@ -619,6 +631,26 @@ final class Features {
                 self?.settings.set(enabled, forKey: "hosted-services")
             }
         }
+    }
+
+    func suggest(by algorithm: SuggestedBy) {
+        guard algorithm != suggestedBy else { return }
+        algorithm.keep(in: settings)
+        library.native?.configureSuggestionAlgorithm(algorithm: algorithm)
+        suggestedBy = algorithm
+    }
+
+    func turn(_ role: ServiceRole, of scheme: String, on: Bool) {
+        var choices = serviceRoles
+        choices.turn(role, of: scheme, on: on)
+        guard choices != serviceRoles else { return }
+        choices.keep(in: settings)
+        library.native?.configureServiceRoles(chosen: choices.chosen)
+        serviceRoles = choices
+    }
+
+    var everyDownloadTurnedOff: Bool {
+        serviceRoles.turnsEveryDownloadOff(among: serviceBackends)
     }
 
     func setEnrichOnMetered(_ enabled: Bool) {

@@ -24,6 +24,7 @@ struct ExplorePlaylistsSection: View {
 
     private struct Request: Equatable {
         let services: Int
+        let suggestedBy: SuggestedBy
         let catalog: Int
         let day: Date
         let online: Bool
@@ -39,6 +40,7 @@ struct ExplorePlaylistsSection: View {
         let now = Date()
         let request = Request(
             services: library.features.servedGeneration,
+            suggestedBy: library.features.suggestedBy,
             catalog: library.catalogEpoch,
             day: Calendar.current.startOfDay(for: now),
             online: library.features.online,
@@ -61,6 +63,7 @@ struct ExplorePlaylistsSection: View {
             } else if let loaded,
                       loaded.request.online == request.online,
                       loaded.request.services == request.services,
+                      loaded.request.suggestedBy == request.suggestedBy,
                       loaded.request.retry == request.retry {
                 if let feed = loaded.feed {
                     if feed.services == 0 {
@@ -166,8 +169,20 @@ struct ExplorePlaylistView: View {
     @State private var playlist: ExplorePlaylist?
     @State private var loaded = false
     @State private var retry = 0
+    @State private var retried = 0
+
+    private struct Request: Equatable {
+        let services: Int
+        let suggestedBy: SuggestedBy
+        let retry: Int
+    }
 
     var body: some View {
+        let request = Request(
+            services: library.features.servedGeneration,
+            suggestedBy: library.features.suggestedBy,
+            retry: retry
+        )
         Group {
             if let playlist {
                 page(playlist)
@@ -178,12 +193,13 @@ struct ExplorePlaylistView: View {
                     .navigationTitle(fallbackName)
             }
         }
-        .task(id: retry) {
+        .task(id: request) {
             let now = Date()
             let zone = TimeZone.current
             let identifier = zone.identifier
             let offset = Int32(zone.secondsFromGMT(for: now))
-            let refresh = retry > 0
+            let refresh = request.retry != retried
+            retried = request.retry
             let found = try? await library.features.serverAnswer {
                 try $0.explorePlaylists(timeZone: identifier, utcOffsetSeconds: offset, refresh: refresh)
             }
@@ -230,7 +246,8 @@ struct ExplorePlaylistView: View {
                         }
                     }
                     Section {
-                        ExploreDownloadAllButton(songs: playlist.songs)
+                        let downloadable = playlist.songs.downloadable
+                        if !downloadable.isEmpty { ExploreDownloadAllButton(songs: downloadable) }
                         Button("explore.refresh", systemImage: "arrow.clockwise") { retry += 1 }
                     }
                 }
@@ -249,8 +266,10 @@ private struct ExplorePlaylistRow: View {
     var body: some View {
         let downloads = library.features.downloads
         ServedSongRow(song: offer.song, number: number, pictured: true, detail: offer.line, play: play) {
-            ExploreDownloadAction(title: offer.song.shownTitle, held: downloads.holds(offer.download)) {
-                downloads.enqueue([offer.download])
+            if offer.downloads {
+                ExploreDownloadAction(title: offer.song.shownTitle, held: downloads.holds(offer.download)) {
+                    downloads.enqueue([offer.download])
+                }
             }
         }
     }
@@ -258,11 +277,11 @@ private struct ExplorePlaylistRow: View {
 
 private struct ExploreDownloadAllButton: View {
     @Environment(Library.self) private var library
-    let songs: [ExploreSong]
+    let songs: [SearchSong]
 
     var body: some View {
         let downloads = library.features.downloads
-        let missing = songs.map(\.download).filter { !downloads.holds($0) }
+        let missing = songs.filter { !downloads.holds($0) }
         Button("explore.download-all", systemImage: "arrow.down.to.line") {
             downloads.enqueue(missing)
         }
@@ -294,16 +313,21 @@ struct ExploreDownloadButton: View {
     let uri: String
     @State private var offer: ExploreSong?
 
+    private struct Request: Equatable {
+        let uri: String
+        let services: Int
+    }
+
     var body: some View {
         Group {
-            if let offer {
+            if let offer, offer.downloads {
                 let downloads = library.features.downloads
                 ExploreDownloadAction(title: offer.song.title, held: downloads.holds(offer.download)) {
                     downloads.enqueue([offer.download])
                 }
             }
         }
-        .task(id: uri) {
+        .task(id: Request(uri: uri, services: library.features.servedGeneration)) {
             offer = await library.exploreDownload(for: uri)
         }
     }

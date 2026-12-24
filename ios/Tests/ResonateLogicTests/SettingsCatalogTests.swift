@@ -80,6 +80,21 @@ import Testing
         #expect(SettingsSearch.matching("navidrome", hiding: [.server]).isEmpty)
     }
 
+    @Test func whoPicksTheSuggestionsFollowsExploreAndIsFoundByAServiceItNames() {
+        let shown = SettingsSearch.matching("").map(\.place)
+
+        #expect(shown.firstIndex(of: .suggestionAlgorithm) == shown.firstIndex(of: .explore).map { $0 + 1 })
+        #expect(opened("youtube music") == [.suggestionAlgorithm])
+        #expect(opened("suggestions picked").first == .suggestionAlgorithm)
+    }
+
+    @Test func whatEachServiceIsUsedForIsFoundOnTheDownloadSources() {
+        let match = SettingsSearch.matching("stream and download").first
+
+        #expect(match?.place == .providers)
+        #expect(match?.said == "Stream and download")
+    }
+
     @Test func eachPageOpensOneDestinationKeptInTheSettingsStack() {
         for place in SettingsPlace.allCases {
             if case .page(let destination) = place.opening {

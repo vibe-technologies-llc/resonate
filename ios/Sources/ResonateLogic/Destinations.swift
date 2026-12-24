@@ -18,6 +18,7 @@ public enum Destination: Hashable, Codable, Sendable {
     case statistics
     case wanted
     case providers
+    case suggestionAlgorithm
     case scrobbling
     case spotify
     case sync
@@ -71,7 +72,7 @@ public enum Destination: Hashable, Codable, Sendable {
 
     public var belongsToSettings: Bool {
         switch self {
-        case .sound, .processing, .playback, .output, .scrobbling, .spotify, .providers, .sync, .server, .folders, .appearance,
+        case .sound, .processing, .playback, .output, .scrobbling, .spotify, .providers, .suggestionAlgorithm, .sync, .server, .folders, .appearance,
             .background, .headphoneCorrection, .microphoneMeasurement, .roomCorrection, .listeningTest, .otherOutputs,
             .enrichment, .musicbrainzCopy, .storage, .searchHistory, .notices, .syncSongs, .syncConnection, .syncControl, .syncDevice:
             true

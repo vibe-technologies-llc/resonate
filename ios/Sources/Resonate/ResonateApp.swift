@@ -659,6 +659,7 @@ struct DestinationView: View {
         case .statistics: StatisticsView()
         case .wanted: WantedView()
         case .providers: ProviderView()
+        case .suggestionAlgorithm: SuggestionAlgorithmView()
         case .scrobbling: ScrobblingView()
         case .spotify: SpotifyView()
         case .sync: SyncView()

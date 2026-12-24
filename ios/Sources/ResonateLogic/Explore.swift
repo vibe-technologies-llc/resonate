@@ -17,6 +17,12 @@ extension ExplorePlaylist {
     }
 }
 
+extension Sequence<ExploreSong> {
+    public var downloadable: [SearchSong] {
+        filter(\.downloads).map(\.download)
+    }
+}
+
 extension ExploreSong {
     public var line: String {
         [song.artist, service]

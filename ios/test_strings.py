@@ -5,7 +5,7 @@ import unittest
 
 import words
 
-PROPER = {"Resonate", "Monochrome", "Subsonic", "Jellyfin", "TIDAL", "Spotify", "AirPlay", "Localizable"}
+PROPER = {"Resonate", "Monochrome", "Subsonic", "Jellyfin", "TIDAL", "YouTube Music", "Spotify", "AirPlay", "Localizable"}
 
 NOT_WORDS = {"ResonateLogic/BackdropShader.swift"}
 

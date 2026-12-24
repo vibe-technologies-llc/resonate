@@ -1059,7 +1059,7 @@
 "processing.true-peak" = "True-peak clip prevention";
 "processing.volume" = "Player volume";
 "providers.asked" = "Asked for each song";
-"providers.asked.footer" = "Every provider that is on and ready is asked, in the order below: your own server, then your TIDAL subscription, then the hosted services. An earlier provider's match is taken over a later one's when it answers within a few seconds. Songs are matched by recording codes, or by title, artist and duration. Credentials are kept in the iOS keychain on this device only.";
+"providers.asked.footer" = "Every provider that is on, ready and left on for downloads is asked, in the order below: your own server, then your TIDAL subscription, then the hosted services. An earlier provider's match is taken over a later one's when it answers within a few seconds. Songs are matched by recording codes, or by title, artist and duration. Credentials are kept in the iOS keychain on this device only.";
 "providers.asked.none" = "None ready";
 "providers.field.client-secret" = "Client secret (if required)";
 "providers.field.key" = "Key for your own server (optional)";
@@ -1086,6 +1086,13 @@
 "providers.ready" = "Ready";
 "providers.ready.hosted" = "Ready · hosted service";
 "providers.ready.own" = "Ready · your server";
+"providers.roles.title" = "Stream and download";
+"providers.roles.stream" = "Stream from %@";
+"providers.roles.stream.detail" = "Play its songs here without keeping them";
+"providers.roles.download" = "Download from %@";
+"providers.roles.download.detail" = "Use it for downloads into your library";
+"providers.roles.none" = "No service is reachable yet. Set one up above and it is listed here.";
+"providers.roles.offline" = "Turn on online features in Settings to choose what each service is used for.";
 "providers.save" = "Save %@";
 "providers.saved" = "%@ saved";
 "providers.tidal.cancel" = "Cancel sign-in";
@@ -2034,6 +2041,13 @@
 "explore.title" = "Explore";
 "explore.setting" = "Show Explore suggestions";
 "explore.setting.detail" = "Generate discovery playlists and weave streamed suggestions into your mixes from enabled music services.";
+"explore.algorithm" = "Suggestions picked by";
+"explore.algorithm.summary" = "Resonate, TIDAL or YouTube Music";
+"explore.algorithm.inner.recommendations" = "Recommendations";
+"explore.algorithm.inner.artist-radios" = "Artist radios";
+"explore.algorithm.resonate" = "Resonate’s own algorithm: songs by artists close to the ones you play, looked up on your music services.";
+"explore.algorithm.tidal" = "TIDAL’s artist radios, played from your music services. Resonate picks where TIDAL has nothing or cannot be reached.";
+"explore.algorithm.youtube-music" = "YouTube Music’s radios, asked signed out and played from your music services. Resonate picks where YouTube Music has nothing or cannot be reached.";
 "explore.loading" = "Finding songs to explore…";
 "explore.empty" = "No new songs found for these artists.";
 "explore.offline" = "Go online to find songs to explore.";

@@ -63,6 +63,16 @@ public struct ServedChoice: Equatable, Sendable {
 
     public var service: ServedService? { services.first { $0.scheme == chosen } }
 
+    public var anyPlays: Bool { services.contains(where: \.plays) }
+
+    public func plays(_ uri: String) -> Bool {
+        services.isEmpty || services.contains { $0.scheme == PlayedInPlace.scheme(of: uri) && $0.plays }
+    }
+
+    public func mayQueue(_ track: Track) -> Bool {
+        !track.isServed || plays(track.uri)
+    }
+
     public mutating func offer(_ offered: [ServedService]) {
         services = offered
         if !offered.contains(where: { $0.scheme == chosen }) {

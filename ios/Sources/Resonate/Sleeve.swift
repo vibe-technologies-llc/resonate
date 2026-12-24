@@ -130,6 +130,7 @@ struct SleeveHeader<Artwork: View>: View {
     var spec: String?
     var openSubtitle: (() -> Void)?
     let playable: Bool
+    var offersPlayback = true
     let play: () -> Void
     let shuffle: () -> Void
     @ViewBuilder let artwork: () -> Artwork
@@ -161,9 +162,11 @@ struct SleeveHeader<Artwork: View>: View {
                 if let spec, !spec.isEmpty { Text(SpecLine.inOrder(spec)).spec().secondaryInk() }
             }
             .padding(.top, 4)
-            PlaybackButtons(play: { act(play) }, shuffle: { act(shuffle) })
-                .disabled(!playable)
-                .padding(.top, 12)
+            if offersPlayback {
+                PlaybackButtons(play: { act(play) }, shuffle: { act(shuffle) })
+                    .disabled(!playable)
+                    .padding(.top, 12)
+            }
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)

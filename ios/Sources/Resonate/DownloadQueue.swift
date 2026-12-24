@@ -260,7 +260,7 @@ final class DownloadQueue {
     private var mayAskForWants: Bool {
         let features = library.features
         return asksForWants && features.online && features.unmetered && !ProcessInfo.processInfo.isLowPowerModeEnabled
-            && !features.downloadAccounts.isEmpty && rememberedFolder != nil
+            && !features.downloadAccounts.isEmpty && !features.everyDownloadTurnedOff && rememberedFolder != nil
     }
 
     private func keepAskingForWants(_ generation: Int) async {

@@ -8,11 +8,13 @@ private func offer(
     artist: String? = "Kestrel",
     album: String? = "Salt Meadow",
     cover: String? = nil,
-    service: String = "TIDAL"
+    service: String = "TIDAL",
+    downloads: Bool = true
 ) -> ExploreSong {
     ExploreSong(
         song: ServedSong(uri: uri, title: "Sing", artist: artist, album: album, track: nil, durationMs: 215_000, format: nil, cover: cover, favourite: nil),
         service: service,
+        downloads: downloads,
         download: SearchSong(recording: "", title: "Sing", artist: artist ?? "", album: album ?? "", durationMs: 215_000, isrcs: [], served: uri)
     )
 }
@@ -30,6 +32,13 @@ private func playlist(_ songs: [ExploreSong], durationMs: UInt64) -> ExplorePlay
 }
 
 @Suite struct ExploreTests {
+    @Test func onlySongsOfServicesThatMayDownloadAreOfferedForDownload() {
+        let songs = [offer("tidal:track/1"), offer("subsonic:track/2", downloads: false), offer("tidal:track/3")]
+
+        #expect(songs.downloadable.map(\.served) == ["tidal:track/1", "tidal:track/3"])
+        #expect([offer("subsonic:track/2", downloads: false)].downloadable.isEmpty)
+    }
+
     @Test func aPlaylistIsSummedUpByItsSongsAndTheLengthItCarries() {
         let songs = [offer("tidal:track/1"), offer("tidal:track/2")]
 

@@ -1059,7 +1059,7 @@
 "processing.true-peak" = "מניעת חיתוך של שיא אמיתי";
 "processing.volume" = "עוצמת הנגן";
 "providers.asked" = "נשאל לכל שיר";
-"providers.asked.footer" = "כל ספק שפועל ומוכן נשאל, בסדר שלמטה: השרת שלך, אחר כך המנוי שלך ל-TIDAL, ואחר כך השירותים המתארחים. התאמה של ספק מוקדם נבחרת על פני זו של ספק מאוחר כשהוא עונה תוך כמה שניות. שירים מותאמים לפי קודי הקלטה, או לפי כותרת, אמן ומשך. פרטי ההתחברות נשמרים במחזיקת המפתחות של iOS במכשיר הזה בלבד.";
+"providers.asked.footer" = "כל ספק שפועל, מוכן ומופעל להורדות נשאל, בסדר שלמטה: השרת שלך, אחר כך המנוי שלך ל-TIDAL, ואחר כך השירותים המתארחים. התאמה של ספק מוקדם נבחרת על פני זו של ספק מאוחר כשהוא עונה תוך כמה שניות. שירים מותאמים לפי קודי הקלטה, או לפי כותרת, אמן ומשך. פרטי ההתחברות נשמרים במחזיקת המפתחות של iOS במכשיר הזה בלבד.";
 "providers.asked.none" = "אין ספק מוכן";
 "providers.field.client-secret" = "סוד לקוח (אם נדרש)";
 "providers.field.key" = "מפתח לשרת שלך (לא חובה)";
@@ -1086,6 +1086,13 @@
 "providers.ready" = "מוכן";
 "providers.ready.hosted" = "מוכן · שירות מתארח";
 "providers.ready.own" = "מוכן · השרת שלך";
+"providers.roles.title" = "הזרמה והורדה";
+"providers.roles.stream" = "הזרמה מ-%@";
+"providers.roles.stream.detail" = "ניגון השירים שלו כאן בלי לשמור אותם";
+"providers.roles.download" = "הורדה מ-%@";
+"providers.roles.download.detail" = "שימוש בו להורדות אל הספרייה שלך";
+"providers.roles.none" = "עדיין אין שירות שאפשר להגיע אליו. אפשר להגדיר אחד למעלה והוא יופיע כאן.";
+"providers.roles.offline" = "יש להפעיל את התכונות המקוונות בהגדרות כדי לבחור למה משמש כל שירות.";
 "providers.save" = "שמירת %@";
 "providers.saved" = "%@ נשמר";
 "providers.tidal.cancel" = "ביטול ההתחברות";
@@ -2034,6 +2041,13 @@
 "explore.title" = "גילוי";
 "explore.setting" = "הצגת הצעות גילוי";
 "explore.setting.detail" = "יצירת רשימות השמעה לגילוי ושילוב הצעות מוזרמות במיקסים שלך מתוך שירותי המוזיקה שהופעלו.";
+"explore.algorithm" = "מי בוחר את ההצעות";
+"explore.algorithm.summary" = "Resonate, TIDAL או YouTube Music";
+"explore.algorithm.inner.recommendations" = "המלצות";
+"explore.algorithm.inner.artist-radios" = "תחנות רדיו של אמנים";
+"explore.algorithm.resonate" = "האלגוריתם של Resonate: שירים של אמנים קרובים לאלה שמושמעים אצלך, מתוך שירותי המוזיקה שלך.";
+"explore.algorithm.tidal" = "תחנות הרדיו של האמנים ב-TIDAL, בהשמעה משירותי המוזיקה שלך. הבחירה עוברת ל-Resonate כשאין ב-TIDAL הצעות או כשאין תשובה.";
+"explore.algorithm.youtube-music" = "תחנות הרדיו של YouTube Music, ללא חשבון ובהשמעה משירותי המוזיקה שלך. הבחירה עוברת ל-Resonate כשאין ב-YouTube Music הצעות או כשאין תשובה.";
 "explore.loading" = "מחפש שירים לגילוי…";
 "explore.empty" = "לא נמצאו שירים חדשים לאמנים האלה.";
 "explore.offline" = "יש להתחבר לאינטרנט כדי למצוא שירים לגילוי.";

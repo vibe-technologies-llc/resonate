@@ -590,16 +590,18 @@ struct TrackRow: View {
             if track.isServed { FavouriteButton(track: track) }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button("song.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                navigation.feelQueued()
-                library.playNext([track])
+            if library.features.served.mayQueue(track) {
+                Button("song.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                    navigation.feelQueued()
+                    library.playNext([track])
+                }
+                .tint(.indigo)
+                Button("song.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                    navigation.feelQueued()
+                    library.addToQueue([track])
+                }
+                .tint(.orange)
             }
-            .tint(.indigo)
-            Button("song.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-                navigation.feelQueued()
-                library.addToQueue([track])
-            }
-            .tint(.orange)
         }
         .modifier(StandardTrackMenus(track: track, enabled: ownsMenus, selected: selected))
         .accessibilityAction(named: "song.details") { navigation.open(.inspector(track)) }

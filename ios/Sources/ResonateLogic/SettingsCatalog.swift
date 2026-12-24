@@ -49,6 +49,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
     case storage
     case online
     case explore
+    case suggestionAlgorithm
     case providers
     case server
     case scrobbling
@@ -73,7 +74,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
             .processing, .output, .playback, .sleepTimer:
             .sound
         case .folders, .enrichment, .musicbrainzCopy, .storage: .library
-        case .online, .explore, .providers, .server, .scrobbling, .spotify: .online
+        case .online, .explore, .suggestionAlgorithm, .providers, .server, .scrobbling, .spotify: .online
         case .sync, .syncSongs, .syncConnection, .syncControl: .devices
         case .accent, .background: .appearance
         case .searchHistory, .notices, .welcome, .version, .erase: .app
@@ -106,6 +107,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .storage: .page(.storage)
         case .online: .online
         case .explore: .explore
+        case .suggestionAlgorithm: .page(.suggestionAlgorithm)
         case .providers: .page(.providers)
         case .server: .page(.server)
         case .scrobbling: .page(.scrobbling)
@@ -142,6 +144,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .storage: said("settings.storage.title")
         case .online: said("settings.online.title")
         case .explore: said("explore.setting")
+        case .suggestionAlgorithm: said("explore.algorithm")
         case .providers: said("settings.providers.title")
         case .server: said("settings.server.title")
         case .scrobbling: said("settings.scrobbling.title")
@@ -178,6 +181,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .storage: said("settings.storage.summary")
         case .online: said("settings.online.summary")
         case .explore: said("explore.setting.detail")
+        case .suggestionAlgorithm: said("explore.algorithm.summary")
         case .providers: said("settings.providers.summary")
         case .server: said("settings.server.summary")
         case .scrobbling: said("settings.scrobbling.summary")
@@ -214,6 +218,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .storage: "internaldrive"
         case .online: "globe"
         case .explore: "safari"
+        case .suggestionAlgorithm: "music.quarternote.3"
         case .providers: "arrow.down.circle"
         case .server: "server.rack"
         case .scrobbling: "dot.radiowaves.left.and.right"
@@ -375,6 +380,11 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
                 said("settings.online.inner.network"),
             ]
         case .explore: []
+        case .suggestionAlgorithm:
+            [
+                said("explore.algorithm.inner.recommendations"),
+                said("explore.algorithm.inner.artist-radios"),
+            ]
         case .providers:
             [
                 said("settings.providers.inner.download-provider"),
@@ -382,6 +392,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
                 said("settings.providers.inner.sign-in-with-tidal"),
                 said("settings.providers.inner.hosted-services"),
                 said("settings.providers.inner.download-on-a-metered-connection"),
+                said("providers.roles.title"),
             ]
         case .server:
             [

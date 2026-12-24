@@ -2213,7 +2213,10 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   `MusicProvider.every`, each with its switch, its own credentials and Save, and a status
   (`DownloadAccount.readiness`): Monochrome and hifi-api are always ready (a blank server is the
   hosted service); Subsonic and Jellyfin need a server, user and password (the desktop's three; a Jellyfin account is browsed and played in place and never asked for a want); TIDAL a client
-  ID and refresh token. Every provider is on until switched off. **The boundary races them**, so
+  ID and refresh token. Every provider is on until switched off. Last on the page, *Stream and
+  download* (`ServiceRolesSection`) draws a toggle for each role each reachable service offers
+  (`service_backends`), kept in `ServiceRoleChoices` as the ones turned off (`service-roles-off`,
+  `tidal:stream`), so a service met later has both on; a service with both off stays listed there. **The boundary races them**, so
   `every` is the desktop's registration order (Subsonic, Jellyfin, TIDAL, hifi-api, Monochrome) and accounts
   are passed in it: the desktop has no order of the listener's, so neither does the phone.
   *Sign in with TIDAL* shows the code and its link while `finish_tidal_authorization` waits on
@@ -2268,8 +2271,8 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   reads `next_wanted_due`, sleeps until then held to 30 s at least and 30 min at most (the
   desktop's `RETRIES_ASKED_AT_LEAST` and `ASKED_EVERY`), then enqueues `poll_wanted_due`'s songs into
   the remembered folder, only while online, on a network that is neither expensive nor constrained
-  (Cellular and Low Data Mode wait), outside Low Power Mode, with a ready account and a remembered
-  writable folder (`mayAskForWants`): it never raises the folder sheet or the provider notice. A song it asked is not asked again on its
+  (Cellular and Low Data Mode wait), outside Low Power Mode, with a ready account, a service left on
+  for downloads (`everyDownloadTurnedOff`) and a remembered writable folder (`mayAskForWants`): it never raises the folder sheet or the provider notice. A song it asked is not asked again on its
   own for 30 min, so a provider that stays away cannot pile failed rows up. It ends, rather
   than waking every 30 s, when any of those conditions fails, nothing is due, the scene goes
   inactive or the switch is off, and restarts on any change of wants, accounts, providers, folder
@@ -2306,8 +2309,9 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   is `ProviderAccounts.served(online:hosted:)`: the download accounts on and ready, none while
   online is off, and a hosted Monochrome or hifi-api (`DownloadAccount.isHosted`) left out while
   hosted services are declined, so declining changes the list the boundary is handed. A change of
-  providers, online or hosted services calls `serve_from` (`servedChanged`), steps
-  `servedGeneration`, which every cover and page keys on, and offers `served_services` to
+  providers, online, hosted services or a service's roles calls `serve_from` (`servedChanged`, a
+  `ServedBinding` of the accounts and the roles compared with the last one given), reads
+  `service_backends`, steps `servedGeneration`, which every cover and page keys on, and offers `served_services` to
   `Features.served`, a `ServedChoice`: the services in the boundary's order and the chosen scheme,
   kept while that scheme is still served, else the first. Every read binds the accounts again first
   (`Features.serverAnswer`, on `Work.aside`; `serve_from` is idempotent for one list), so a browse
@@ -2324,7 +2328,9 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   (`ServedHeader`: cover, name, summary, Play and Shuffle, as `CollectionHeader`) and a shelf of
   albums; an album page lists its songs numbered by the service's track number, a row playing the
   album from it. Every row has Play, Shuffle, Play next and Add to queue in its context menu and
-  Play next and Add to queue as its leading swipe (`ServedActions`); an album or artist is expanded
+  Play next and Add to queue as its leading swipe (`ServedActions`), but where its service may not
+  stream (`ServedChoice.plays`): there a song is shown and is no button, and a page's Play, Shuffle
+  and More menu are not drawn; an album or artist is expanded
   to its songs (`served_song_uris`) before it is played or queued (`Library.playServed(expanding:)`),
   and a song plays the list it was pressed in (`Library.playServed(_:at:)`, `load_served` then the
   transport as `play(_:at:)` does). A queue holding served rows is saved and resumed by the
@@ -2440,7 +2446,7 @@ the plain ground when the background is off, so the background chosen is seen at
   output's name in heavy type over its rate and channels in the `spec()` style, opening *Audio output*, whose
   row the *Sound* group leaves out (a search finds it as a row like any other). Then *Sound* (Equaliser, Sound
   processing, Playback, Sleep timer), *Library* (Music folders, Artwork and details, MusicBrainz copy, Manage storage), *Online &
-  services* (Online features and Explore, switches; Download sources; Server while serving; Scrobbling;
+  services* (Online features and Explore, switches, *Suggestions picked by* beneath the second; Download sources; Server while serving; Scrobbling;
   Spotify), *Devices* (Device sync), *Appearance* (Accent colour, the accent worn drawn at its trailing edge, and Background) and *App* (Search
   history, Notices, *Welcome tour*, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol
   bare, in the primary ink, in a scaled column, the title and the status in up to two lines) opening a `Destination`, but for the switches,
@@ -2463,7 +2469,7 @@ the plain ground when the background is off, so the background chosen is seen at
   (*Equaliser · ABX*, `SettingsMatch.detail`), as Android words it. So sub-pages are found and open directly:
   *AutoEq* opens Headphone correction, *room* Room correction, *ABX* the listening test,
   *microphone* the measurement. The Server and *Curves for other outputs* are hidden while they
-  would show nothing.
+  would show nothing, and *Suggestions picked by* while Explore is off.
 - **The *Audio output* page offers the catalog on the network** (`OutputView`'s *The catalog on the
   network* section; `upnp.md`'s *On the phones*): a toggle (`Library.shareCatalog`, kept as
   `share-catalog-on-network` in the `library-features` defaults beside `renderers`, off by default and
@@ -2922,12 +2928,16 @@ artwork as `CollectionHeader` is; a served album or artist is its `place` form) 
 name, the detail and `ExplorePlaylist.summary` (the count and the playlist's `duration_ms`), Play
 and Shuffle alone beside it, then a `ServedSongRow` a song, numbered by place, with its cover
 (`pictured`), its length at the trailing edge, the artist and the service as its second
-line (`ExploreSong.line`) and `ExploreDownloadAction` in its trailing slot (`downloads.holds` its
-held state); the row's swipe and menu are a served song's. The toolbar holds `DownloadsButton` and
-a More menu of Play next, Add to queue, *Download all* (the songs not yet held, disabled once all
-are) and Refresh. Wherever Explore loads, `ExploreLoading` is the spinner leading its words on one
+line (`ExploreSong.line`) and, where its service may download (`ExploreSong.downloads`),
+`ExploreDownloadAction` in its trailing slot (`downloads.holds` its held state); the row's swipe and menu are a served song's. The toolbar holds `DownloadsButton` and
+a More menu of Play next, Add to queue, *Download all* (the songs that may be downloaded and are not yet held, disabled once all
+are, absent where none may be) and Refresh. Wherever Explore loads, `ExploreLoading` is the spinner leading its words on one
 line (the section and the page). `MixView` lists the mix's own songs alone: it offers no
 toggle weaving suggestions in, as Android's mix does (`android.md`). Now Playing and `QueueRow` show
-`ExploreDownloadButton` for remembered streamed suggestions, and the queue header offers
-mixing suggestions into the active queue. The Online settings switch persists the choice and
-defaults to on.
+`ExploreDownloadButton` for remembered streamed suggestions that may be downloaded, and the queue
+header offers mixing suggestions into the active queue while a service plays
+(`ServedChoice.anyPlays`). The Online settings switch persists the choice and defaults to on.
+Beneath it *Suggestions picked by* (`SuggestionAlgorithmView`, `Destination.suggestionAlgorithm`)
+chooses Resonate, TIDAL or YouTube Music (`SuggestedBy`, kept as `suggestion-algorithm`, any other
+spelling read as Resonate) and tells `configure_suggestion_algorithm`; the section and an open
+playlist read again when it moves.

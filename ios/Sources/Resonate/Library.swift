@@ -1166,8 +1166,7 @@ final class Library {
     }
 
     func exploreDownload(for uri: String) async -> ExploreSong? {
-        guard let native = try? await player() else { return nil }
-        return (try? await Work.aside { native.exploreDownloadFor(uri: uri) }) ?? nil
+        (try? await features.serverAnswer { $0.exploreDownloadFor(uri: uri) }) ?? nil
     }
 
     func mixSuggestionsIntoQueue() async {
@@ -1334,6 +1333,7 @@ final class Library {
     }
 
     func playNext(_ rows: [Track]) {
+        if rows.allSatisfy(\.isServed) { return playServedNext(rows.map(\.uri)) }
         let ids = rows.map(\.id)
         guard !ids.isEmpty else { return }
         editQueue(said("queue.playing-next", rows.count)) {
@@ -1342,6 +1342,7 @@ final class Library {
     }
 
     func addToQueue(_ rows: [Track]) {
+        if rows.allSatisfy(\.isServed) { return addServedToQueue(rows.map(\.uri)) }
         let ids = rows.map(\.id)
         guard !ids.isEmpty else { return }
         editQueue(said("queue.added", rows.count)) {
