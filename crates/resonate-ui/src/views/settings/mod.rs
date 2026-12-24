@@ -34,7 +34,7 @@ use std::{cell::Cell, path::PathBuf, rc::Rc};
 pub(crate) use abx::{ListeningTest, Setup};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, MouseButton, Pixels, Point,
-    Role, SharedString, Stateful, Window, canvas, div, prelude::*, px, relative, rems, rgb,
+    Role, SharedString, Stateful, Window, canvas, div, prelude::*, px, relative, rgb,
 };
 use resonate_core::{Appearance, Following, HeadYaw, SpeakerAngle, SpeakerElevation};
 use resonate_library::{DEFAULT_LAYOUT, HistoryKept};
@@ -318,7 +318,6 @@ impl RootView {
             .flex_none()
             .gap_0p5()
             .p_2()
-            .end_padding(rems(1.0))
             .w(theme::width(theme::settings_rail()))
             .bg(rgb(theme::surface()))
             .end_border(px(1.0))

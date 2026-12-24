@@ -82,6 +82,7 @@ country = Pays
 kind = Type
 about-this-record = À propos de ce disque
 genres = Genres
+elsewhere = Ailleurs
 on = Sur
 albums-counted = { $count ->
     [one] { $count } album
@@ -164,7 +165,6 @@ about-artist = À propos
 your-listening = Votre écoute
 total-plays = Écoutes totales
 time-listened = Temps d’écoute
-in-library = Dans la bibliothèque
 favourites = Favoris
 last-played = Dernière écoute
 never-played = Pas encore écouté

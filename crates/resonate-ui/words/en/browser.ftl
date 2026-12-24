@@ -82,6 +82,7 @@ country = Country
 kind = Kind
 about-this-record = About this record
 genres = Genres
+elsewhere = Elsewhere
 on = On
 albums-counted = { $count ->
     [one] { $count } album
@@ -157,7 +158,6 @@ about-artist = About
 your-listening = Your listening
 total-plays = Total plays
 time-listened = Time listened
-in-library = In library
 favourites = Favourites
 last-played = Last played
 never-played = Not played yet

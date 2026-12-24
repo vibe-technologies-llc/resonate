@@ -98,10 +98,6 @@ pub(crate) trait Reading: Styled + Sized {
         }
     }
 
-    fn items_at_the_start(self) -> Self {
-        self.items_on(Side::start())
-    }
-
     fn items_on(self, side: Side) -> Self {
         match side {
             Side::Left => self.items_start(),

@@ -376,7 +376,7 @@ const TITLE_SHARE_OF_AN_ARTIST: f32 = 1.25;
 
 fn title_room() -> Div {
     div()
-        .flex_grow(1.0)
+        .flex_grow(TITLE_SHARE_OF_AN_ARTIST)
         .flex_shrink(1.0)
         .flex_basis(px(theme::row_artist() * TITLE_SHARE_OF_AN_ARTIST))
         .min_w(px(0.0))
@@ -385,17 +385,11 @@ fn title_room() -> Div {
 
 fn artist_room() -> Div {
     div()
+        .flex_grow(1.0)
         .flex_shrink(1.0)
         .flex_basis(px(theme::row_artist()))
         .min_w(px(0.0))
         .overflow_hidden()
-}
-
-fn artist_room_among(lists: Lists) -> Div {
-    match lists {
-        Lists::ManyAlbums => artist_room(),
-        Lists::OneAlbum => artist_room().flex_grow(1.0),
-    }
 }
 
 pub(crate) fn title_cell(title: SharedString, lit: Lit) -> Div {
@@ -472,11 +466,7 @@ pub(crate) fn matched_within(cut: kit::Cut, lit: Lit) -> Matched {
 }
 
 pub(crate) fn artist_cell(artist: impl IntoElement) -> Div {
-    artist_cell_among(Lists::ManyAlbums, artist)
-}
-
-pub(crate) fn artist_cell_among(lists: Lists, artist: impl IntoElement) -> Div {
-    artist_room_among(lists)
+    artist_room()
         .flex_in_reading_order()
         .text_color(rgb(theme::muted()))
         .truncate()
@@ -557,6 +547,7 @@ pub(crate) fn number_cell(text: SharedString) -> Div {
     kit::figure(text)
         .w(px(theme::row_number()))
         .flex_none()
+        .text_center()
         .text_color(rgb(theme::faint()))
 }
 
@@ -570,8 +561,11 @@ pub(crate) fn playing_next_mark() -> Div {
 
 fn row_mark(icon: Icon) -> Div {
     div()
+        .flex()
         .w(px(theme::row_number()))
         .flex_none()
+        .items_center()
+        .justify_center()
         .child(icons::icon(icon, theme::row_marker_icon(), theme::text()))
 }
 
@@ -591,7 +585,10 @@ pub(crate) fn columns(
     let number = heads(
         sorted.number,
         numbered,
-        div().w(px(theme::row_number())).flex_none(),
+        div()
+            .w(px(theme::row_number()))
+            .flex_none()
+            .justify_center(),
         sorted,
         controls,
         cx,
@@ -607,7 +604,7 @@ pub(crate) fn columns(
     let artist = heads(
         Sortable::Artist,
         words::listing::artist(),
-        artist_room_among(lists),
+        artist_room(),
         sorted,
         controls,
         cx,

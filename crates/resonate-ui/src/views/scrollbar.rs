@@ -5,22 +5,25 @@ use std::{
 };
 
 use gpui::{
-    App, Bounds, Context, Div, DragMoveEvent, ElementId, IntoElement, MouseButton, Pixels, Point,
-    Render, ScrollHandle, SharedString, Size, Stateful, UniformListScrollHandle, Window, canvas,
-    div, fill, point, prelude::*, px, rgb, size,
+    AnyElement, App, Bounds, Context, CursorStyle, DispatchPhase, Div, DragMoveEvent, ElementId,
+    HitboxBehavior, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Point, Render, ScrollHandle, SharedString, Size, Stateful, UniformListScrollHandle, Window,
+    canvas, div, fill, point, prelude::*, px, size,
 };
 use resonate_core::ScrollbarMode;
 
 use crate::{app::ResonateApp, settling, theme, views::kit::Reading as _};
 
-pub(crate) const SHELF_INSET: f32 = 24.0;
+const SHELF_INSET: f32 = 24.0;
+const STRIP_ABOVE_ITS_BAR: f32 = 8.0;
 const TRACK_BREADTH: f32 = 12.0;
-const THUMB_BREADTH: f32 = 6.0;
 const SHORTEST_THUMB: f32 = 48.0;
 const SCROLLED_LINGERS: Duration = Duration::from_millis(1_200);
 const THUMB_ARRIVES_OVER: Duration = Duration::from_millis(100);
 const THUMB_LEAVES_OVER: Duration = Duration::from_millis(180);
 const LAST_SCROLLED: &str = "last-scrolled";
+const LIFTS_PAST: f32 = 2.0;
+const HAND_TELLS_ITS_WAY_PAST: f32 = 6.0;
 
 #[derive(Clone)]
 pub(crate) enum Target {
@@ -52,6 +55,13 @@ impl Axis {
             Self::Vertical => at.y,
             Self::Horizontal => at.x,
         })
+    }
+
+    const fn thumb_breadth(self) -> f32 {
+        match self {
+            Self::Vertical => 6.0,
+            Self::Horizontal => 4.0,
+        }
     }
 
     fn length(self, extent: Size<Pixels>) -> f32 {
@@ -187,6 +197,33 @@ impl Scrollbars {
         .right(px(SHELF_INSET))
     }
 
+    pub(crate) fn strip(
+        self,
+        id: &'static str,
+        scroll: ScrollHandle,
+        cells: Vec<AnyElement>,
+    ) -> Div {
+        div()
+            .relative()
+            .flex_none()
+            .child(
+                div()
+                    .id(id)
+                    .debug_selector(|| id.to_owned())
+                    .flex()
+                    .items_start()
+                    .gap_4()
+                    .px(px(SHELF_INSET))
+                    .pb(px(TRACK_BREADTH + STRIP_ABOVE_ITS_BAR))
+                    .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
+                    .track_scroll(&scroll)
+                    .children(cells),
+            )
+            .child(pulled_by_the_hand(id, scroll.clone()))
+            .child(self.horizontal(id, scroll))
+    }
+
     pub(crate) fn around(
         self,
         id: &'static str,
@@ -304,6 +341,127 @@ impl Scrolled {
 
         arrived.min(left).clamp(0.0, 1.0)
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Hand {
+    #[default]
+    Off,
+    Pressed {
+        at: Point<Pixels>,
+        offset: Pixels,
+    },
+    Pulling {
+        at: Point<Pixels>,
+        offset: Pixels,
+    },
+}
+
+impl Hand {
+    fn moved_to(self, to: Point<Pixels>) -> Self {
+        let Self::Pressed { at, offset } = self else {
+            return self;
+        };
+        let moved = to - at;
+
+        if moved.magnitude() <= f64::from(HAND_TELLS_ITS_WAY_PAST) {
+            self
+        } else if moved.x.abs() >= moved.y.abs() {
+            Self::Pulling { at, offset }
+        } else {
+            Self::Off
+        }
+    }
+
+    fn keeps_the_cell_from_lifting(self, to: Point<Pixels>) -> bool {
+        match self {
+            Self::Off => false,
+            Self::Pressed { at, .. } => (to - at).magnitude() > f64::from(LIFTS_PAST),
+            Self::Pulling { .. } => true,
+        }
+    }
+}
+
+fn pulled_by_the_hand(id: &'static str, scroll: ScrollHandle) -> impl IntoElement {
+    let held_under = SharedString::from(format!("{id}-hand"));
+
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, hitbox, window, _| {
+            let hand = window.with_global_id(held_under.into(), |global, window| {
+                window.with_element_state(global, |held: Option<Rc<Cell<Hand>>>, _| {
+                    let hand = held.unwrap_or_default();
+
+                    (Rc::clone(&hand), hand)
+                })
+            });
+
+            if matches!(hand.get(), Hand::Pulling { .. }) {
+                window.set_window_cursor_style(CursorStyle::ClosedHand);
+            }
+
+            window.on_mouse_event({
+                let hand = Rc::clone(&hand);
+                let scroll = scroll.clone();
+                move |event: &MouseDownEvent, phase, window, _| {
+                    if phase == DispatchPhase::Bubble
+                        && event.button == MouseButton::Left
+                        && scroll.max_offset().x > px(0.0)
+                        && hitbox.is_hovered(window)
+                    {
+                        hand.set(Hand::Pressed {
+                            at: event.position,
+                            offset: scroll.offset().x,
+                        });
+                    }
+                }
+            });
+            window.on_mouse_event({
+                let hand = Rc::clone(&hand);
+                move |event: &MouseMoveEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Bubble || hand.get() == Hand::Off {
+                        return;
+                    }
+
+                    if event.pressed_button != Some(MouseButton::Left) || cx.has_active_drag() {
+                        hand.set(Hand::Off);
+                        window.refresh();
+                        return;
+                    }
+
+                    hand.set(hand.get().moved_to(event.position));
+
+                    if let Hand::Pulling { at, offset } = hand.get() {
+                        let pulled = offset + event.position.x - at.x;
+                        let furthest = -scroll.max_offset().x;
+
+                        scroll
+                            .set_offset(point(pulled.clamp(furthest, px(0.0)), scroll.offset().y));
+                        window.refresh();
+                    }
+
+                    if hand.get().keeps_the_cell_from_lifting(event.position) {
+                        cx.stop_propagation();
+                    }
+                }
+            });
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                if phase != DispatchPhase::Bubble || event.button != MouseButton::Left {
+                    return;
+                }
+
+                if matches!(hand.replace(Hand::Off), Hand::Pulling { .. }) {
+                    window.refresh();
+                    cx.stop_propagation();
+                }
+            });
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .right_0()
+    .bottom(px(TRACK_BREADTH))
 }
 
 fn scrolled_presence(target: &Target, window: &mut Window, cx: &App) -> f32 {
@@ -455,25 +613,26 @@ fn bar(
                     let Some(thumb) = target.thumb(axis, axis.length(bounds.size)) else {
                         return;
                     };
-                    let inset = px((TRACK_BREADTH - THUMB_BREADTH) / 2.0);
+                    let breadth = axis.thumb_breadth();
+                    let inset = px((TRACK_BREADTH - breadth) / 2.0);
 
                     let (origin, extent) = match axis {
                         Axis::Vertical => (
                             point(bounds.origin.x + inset, bounds.origin.y + px(thumb.start)),
-                            size(px(THUMB_BREADTH), px(thumb.length)),
+                            size(px(breadth), px(thumb.length)),
                         ),
                         Axis::Horizontal => (
                             point(bounds.origin.x + px(thumb.start), bounds.origin.y + inset),
-                            size(px(thumb.length), px(THUMB_BREADTH)),
+                            size(px(thumb.length), px(breadth)),
                         ),
                     };
-                    let mut colour = rgb(if lit { theme::text() } else { theme::muted() });
+                    let mut colour = theme::scrollbar_thumb(lit);
 
-                    colour.a = presence;
+                    colour.a *= presence;
 
                     let mut quad = fill(Bounds::new(origin, extent), colour);
 
-                    quad.corner_radii = px(THUMB_BREADTH / 2.0).into();
+                    quad.corner_radii = px(breadth / 2.0).into();
                     window.paint_quad(quad);
                 },
             )
@@ -484,6 +643,35 @@ fn bar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hand_pulls_sideways_and_leaves_an_upright_drag_to_the_cell() {
+        let at = point(px(100.0), px(100.0));
+        let offset = px(-40.0);
+
+        let pressed = Hand::Pressed { at, offset };
+
+        assert_eq!(pressed.moved_to(point(px(104.0), px(101.0))), pressed);
+        assert_eq!(
+            pressed.moved_to(point(px(90.0), px(104.0))),
+            Hand::Pulling { at, offset }
+        );
+        assert_eq!(pressed.moved_to(point(px(103.0), px(90.0))), Hand::Off);
+        assert_eq!(Hand::Off.moved_to(point(px(0.0), px(100.0))), Hand::Off);
+    }
+
+    #[test]
+    fn a_cell_is_kept_from_lifting_until_the_hand_tells_its_way() {
+        let at = point(px(100.0), px(100.0));
+        let offset = px(0.0);
+
+        let pressed = Hand::Pressed { at, offset };
+
+        assert!(!pressed.keeps_the_cell_from_lifting(point(px(101.0), px(100.0))));
+        assert!(pressed.keeps_the_cell_from_lifting(point(px(104.0), px(100.0))));
+        assert!(Hand::Pulling { at, offset }.keeps_the_cell_from_lifting(at));
+        assert!(!Hand::Off.keeps_the_cell_from_lifting(point(px(100.0), px(160.0))));
+    }
 
     #[test]
     fn a_scrolled_thumb_fades_in_stays_and_fades_out() {

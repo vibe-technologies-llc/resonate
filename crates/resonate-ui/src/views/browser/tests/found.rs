@@ -1,8 +1,11 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{Point, TestAppContext, TestBackgroundExecutorExt as _, px, size};
+use gpui::{
+    Modifiers, MouseButton, Pixels, Point, TestAppContext, TestBackgroundExecutorExt as _, point,
+    px, size,
+};
 use parking_lot::Mutex;
-use resonate_core::{ArtistsDrawn, MediaLocation, SourceId, TrackId, ZoneId};
+use resonate_core::{ArtistId, ArtistsDrawn, MediaLocation, SourceId, TrackId, ZoneId};
 use resonate_library::{ARRIVING, ArtistProfile, Genre, Library, LifeSpan, Link};
 use resonate_providers::Providers;
 
@@ -19,7 +22,7 @@ use crate::{
     driven::{Driven, Folder, Reaching},
     icons::Icon,
     models::Selection,
-    motion,
+    motion, theme,
     views::{
         browser::{ArtistShows, DiscographyFilter},
         menu::Menu,
@@ -1249,10 +1252,7 @@ fn an_unheld_artist_opened_from_search_hides_play_and_shuffle_controls(cx: &mut 
     );
 }
 
-#[gpui::test]
-fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_strip(
-    cx: &mut TestAppContext,
-) {
+fn an_artist_of_twelve_records(cx: &mut TestAppContext) -> (Folder, Driven, ArtistId) {
     let folder = Folder::new();
 
     for index in 0..12 {
@@ -1287,14 +1287,34 @@ fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_st
     driven.until(|root, cx| root.around_the_rows(cx).records.len() == 12);
     driven.settle();
 
-    driven.scroll("artist-overview-discography", 120.0);
+    (folder, driven, ida)
+}
 
-    let strip = driven.read(|root, cx| {
+fn on_the_second_record(driven: &mut Driven) -> Point<Pixels> {
+    let strip = driven.bounds_of("artist-overview-discography");
+    let cover = px(theme::shelf_cover());
+
+    strip.origin + point(cover * 2.0, cover / 2.0)
+}
+
+fn the_strip_stands_at(driven: &mut Driven) -> Point<Pixels> {
+    driven.read(|root, cx| {
         root.browsing
             .read(cx)
             .shelf("artist-overview-discography")
             .offset()
-    });
+    })
+}
+
+#[gpui::test]
+fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_strip(
+    cx: &mut TestAppContext,
+) {
+    let (_folder, mut driven, _) = an_artist_of_twelve_records(cx);
+
+    driven.scroll("artist-overview-discography", 120.0);
+
+    let strip = the_strip_stands_at(&mut driven);
     let page = driven.read(|root, cx| root.scrolls(cx).artist_overview.offset());
 
     assert_eq!(
@@ -1307,4 +1327,54 @@ fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_st
         "a wheel turned over the discography left the artist page where it stood: {:?}",
         page.y
     );
+}
+
+#[gpui::test]
+fn the_discography_pulled_sideways_by_the_hand_moves_and_opens_nothing(cx: &mut TestAppContext) {
+    let (_folder, mut driven, ida) = an_artist_of_twelve_records(cx);
+    let held = on_the_second_record(&mut driven);
+
+    driven.drag(held, held - point(px(160.0), px(4.0)));
+
+    assert_eq!(the_strip_stands_at(&mut driven).x, px(-160.0));
+    assert_eq!(
+        driven.read(|root, cx| root.library.read(cx).selection()),
+        Selection::Artist(ida)
+    );
+
+    driven.drag(held, held + point(px(600.0), px(0.0)));
+
+    assert_eq!(the_strip_stands_at(&mut driven).x, px(0.0));
+}
+
+#[gpui::test]
+fn a_record_of_the_discography_is_lifted_upright_and_opened_by_a_press(cx: &mut TestAppContext) {
+    let (_folder, mut driven, _) = an_artist_of_twelve_records(cx);
+    let held = on_the_second_record(&mut driven);
+
+    driven
+        .cx
+        .simulate_mouse_down(held, MouseButton::Left, Modifiers::none());
+
+    for up in [4.0, 12.0, 24.0] {
+        driven.cx.simulate_mouse_move(
+            held - point(px(0.0), px(up)),
+            Some(MouseButton::Left),
+            Modifiers::none(),
+        );
+        driven.settle();
+    }
+
+    assert!(driven.cx.update(|_, cx| cx.has_active_drag()));
+    assert_eq!(the_strip_stands_at(&mut driven).x, px(0.0));
+
+    driven.cx.simulate_mouse_up(
+        held - point(px(0.0), px(24.0)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    driven.settle();
+    driven.click_at(held);
+
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Album(_)));
 }

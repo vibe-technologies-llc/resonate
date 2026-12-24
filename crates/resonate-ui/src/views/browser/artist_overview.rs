@@ -1,8 +1,8 @@
 use std::{sync::Arc, time::Duration};
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, ElementId, FontWeight, SharedString, Stateful, div,
-    prelude::*, px, rgb,
+    AnyElement, ClickEvent, Context, Div, ElementId, FontWeight, Pixels, SharedString, Stateful,
+    div, prelude::*, px, rgb,
 };
 use resonate_core::ArtistId;
 use resonate_library::{Album, AlbumNotHeld, ArtistDetail, ArtistTopTrack, ArtistTotals, Favoured};
@@ -11,7 +11,7 @@ use super::{
     Plays,
     albums::Caption,
     heading::{ArtistShows, year_of},
-    record::{Fact, fact_row, genre_names, service_link, service_names},
+    record::{Fact, genre_names, service_link, service_names},
 };
 use crate::{
     Selection, format,
@@ -24,7 +24,7 @@ use crate::{
         menu,
         playlists::ROW_GROUP,
         root::RootView,
-        scrollbar::{SHELF_INSET, Scrollbars},
+        scrollbar::Scrollbars,
         spoken::{self, Spoken},
     },
     words,
@@ -46,11 +46,17 @@ const SIMILAR_ARTIST_SIDE: f32 = 104.0;
 
 const ABOUT_SIDE_BY_SIDE: f32 = 680.0;
 
-const ABOUT_CARD_GAP: f32 = 16.0;
+const ABOUT_GAP: f32 = 48.0;
 
-const ABOUT_CARD_PADDING: f32 = 20.0;
+const ABOUT_FACTS_ACROSS_AT_MOST: usize = 4;
 
-const LISTENING_CARD_WIDTH: f32 = 320.0;
+const BIOGRAPHY_AT_MOST: f32 = 720.0;
+
+const BIOGRAPHY_LEADING: f32 = 1.55;
+
+const LISTENING_WIDTH: f32 = 320.0;
+
+const STATS_ACROSS: usize = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum DiscographyFilter {
@@ -599,26 +605,7 @@ impl RootView {
                         cx,
                     )),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex_none()
-                    .child(
-                        div()
-                            .id("artist-overview-discography")
-                            .debug_selector(|| "artist-overview-discography".to_owned())
-                            .flex()
-                            .items_start()
-                            .gap_4()
-                            .px(px(SHELF_INSET))
-                            .pb_3()
-                            .overflow_x_scroll()
-                            .restrict_scroll_to_axis()
-                            .track_scroll(&scroll)
-                            .children(cells),
-                    )
-                    .child(Scrollbars::of(cx).horizontal("artist-overview-discography", scroll)),
-            )
+            .child(Scrollbars::of(cx).strip("artist-overview-discography", scroll, cells))
     }
 
     fn artist_similar_shelf(
@@ -656,26 +643,7 @@ impl RootView {
                             .child(words::browser::based_on_shared_genres()),
                     ),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex_none()
-                    .child(
-                        div()
-                            .id("artist-similar-strip")
-                            .debug_selector(|| "artist-similar-strip".to_owned())
-                            .flex()
-                            .items_start()
-                            .gap_4()
-                            .px(px(SHELF_INSET))
-                            .pb_3()
-                            .overflow_x_scroll()
-                            .restrict_scroll_to_axis()
-                            .track_scroll(&scroll)
-                            .children(cells),
-                    )
-                    .child(Scrollbars::of(cx).horizontal("artist-similar-strip", scroll)),
-            )
+            .child(Scrollbars::of(cx).strip("artist-similar-strip", scroll, cells))
     }
 
     fn artist_about_section(
@@ -686,59 +654,57 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let row_width = self.rooms.hero_row.get();
-        let side_by_side = row_width == px(0.0) || row_width >= px(ABOUT_SIDE_BY_SIDE);
         let has_listening = totals.tracks > 0;
 
-        let about_inner_width = if row_width > px(0.0) {
-            let card_width = if side_by_side && has_listening {
-                (row_width - px(LISTENING_CARD_WIDTH + ABOUT_CARD_GAP)).max(px(0.0))
-            } else {
-                row_width
-            };
-            (card_width - px(ABOUT_CARD_PADDING * 2.0)).max(px(0.0))
+        let side_by_side =
+            has_listening && (row_width == px(0.0) || row_width >= px(ABOUT_SIDE_BY_SIDE));
+        let about_width = if side_by_side && row_width > px(0.0) {
+            row_width - px(LISTENING_WIDTH + ABOUT_GAP)
         } else {
-            px(0.0)
+            row_width
         };
-        let about_card = detail.and_then(|detail| {
-            self.artist_details_card(detail, biography, side_by_side, about_inner_width, cx)
-        });
-        let listening_card =
-            has_listening.then(|| self.artist_listening_card(totals, side_by_side));
 
-        if about_card.is_none() && listening_card.is_none() {
+        let about = detail
+            .and_then(|detail| self.artist_details(detail, biography, about_width, cx))
+            .map(|about| about.when(side_by_side, |about| about.flex_1()));
+        let listening = has_listening.then(|| {
+            self.artist_listening(totals).when_else(
+                side_by_side,
+                |listening| listening.flex_none().w(px(LISTENING_WIDTH)),
+                |listening| listening.w_full(),
+            )
+        });
+
+        if about.is_none() && listening.is_none() {
             return None;
         }
 
-        let container = if side_by_side {
+        Some(
             div()
-                .flex_in_reading_order()
-                .flex_row()
-                .items_start()
-                .gap_4()
                 .px_6()
-        } else {
-            div().flex().flex_col().gap_4().px_6()
-        };
-
-        Some(container.children(about_card).children(listening_card))
+                .when_else(
+                    side_by_side,
+                    |section| {
+                        section
+                            .flex_in_reading_order()
+                            .items_start()
+                            .gap(px(ABOUT_GAP))
+                    },
+                    |section| section.flex().flex_col().gap_6(),
+                )
+                .children(about)
+                .children(listening),
+        )
     }
 
-    fn artist_details_card(
+    fn artist_details(
         &self,
         detail: &ArtistDetail,
         biography: Option<SharedString>,
-        side_by_side: bool,
-        inner_width: gpui::Pixels,
+        width: Pixels,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let mut facts = Vec::new();
-
-        if let Some(kind) = detail.kind.clone() {
-            facts.push(Fact {
-                label: words::browser::kind(),
-                value: kind,
-            });
-        }
 
         if let Some(gender) = detail.gender.clone() {
             facts.push(Fact {
@@ -775,122 +741,81 @@ impl RootView {
 
         let genres = genre_names(&detail.genres);
         let services = service_names(&detail.links);
-        let note = detail
-            .disambiguation
-            .clone()
-            .filter(|note| !note.trim().is_empty());
 
-        if biography.is_none()
-            && facts.is_empty()
-            && genres.is_empty()
-            && services.is_empty()
-            && note.is_none()
-        {
+        if biography.is_none() && facts.is_empty() && genres.is_empty() && services.is_empty() {
             return None;
         }
 
-        let mut card = div()
+        let measured = |line: Div, within: Pixels| {
+            line.min_w(px(0.0))
+                .when(width > px(0.0), |line| line.w(width.min(within)))
+        };
+        let facts: Vec<AnyElement> = facts
+            .into_iter()
+            .map(|fact| {
+                kit::fact(fact.label, div().child(kit::paragraph(fact.value))).into_any_element()
+            })
+            .collect();
+
+        let mut about = div()
             .debug_selector(|| "artist-about-card".to_owned())
             .flex()
             .flex_col()
-            .when(side_by_side, |card| card.flex_1().min_w(px(0.0)))
-            .when(!side_by_side, |card| card.w_full())
-            .gap_3()
-            .p_5()
-            .rounded_lg()
-            .bg(rgb(theme::raised()))
-            .border_1()
-            .border_color(rgb(theme::border()))
-            .child(
-                div()
+            .min_w(px(0.0))
+            .gap_4()
+            .child(kit::shelf_name(words::browser::about_artist()));
+
+        if let Some(biography) = biography {
+            about = about.child(
+                measured(div(), px(BIOGRAPHY_AT_MOST))
                     .text_size(px(theme::text_base()))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme::text()))
-                    .child(kit::paragraph(words::browser::about_artist())),
-            );
-
-        if let Some(bio) = biography {
-            card = card.child(
-                div()
-                    .min_w(px(0.0))
-                    .when(inner_width > px(0.0), |el| el.w(inner_width))
-                    .text_size(px(theme::text_sm()))
-                    .line_height(px(theme::text_sm() * 1.55))
+                    .line_height(px(theme::text_base() * BIOGRAPHY_LEADING))
                     .text_color(rgb(theme::muted()))
-                    .child(kit::paragraph(bio)),
-            );
-        }
-
-        if let Some(note) = note {
-            card = card.child(
-                div()
-                    .text_size(px(theme::text_xs()))
-                    .text_color(rgb(theme::faint()))
-                    .child(kit::paragraph(note)),
+                    .child(kit::paragraph(biography)),
             );
         }
 
         if !facts.is_empty() {
-            let mut rows = div().flex().flex_col().gap_1p5();
+            let across = kit::facts_across(width, ABOUT_FACTS_ACROSS_AT_MOST);
 
-            for fact in &facts {
-                rows = rows.child(fact_row(fact));
-            }
-
-            card = card.child(rows);
+            about = about.child(measured(kit::facts(across, facts), px(BIOGRAPHY_AT_MOST)));
         }
 
         if !genres.is_empty() {
-            let mut tags = kit::wraps_within(inner_width).gap_1p5();
-
-            for genre in genres {
-                tags = tags.child(kit::tag(genre));
-            }
-
-            card = card.child(tags);
+            about = about.child(labelled(
+                words::browser::genres(),
+                kit::wraps_within(width)
+                    .gap_1p5()
+                    .children(genres.into_iter().map(kit::tag)),
+            ));
         }
 
         if !services.is_empty() {
-            let mut links = kit::wraps_within(inner_width)
-                .items_center()
-                .gap_x_3()
-                .gap_y_1p5();
+            let links = services.into_iter().enumerate().map(|(at, heard)| {
+                service_link(
+                    self,
+                    ElementId::NamedInteger("artist-about-service".into(), at as u64),
+                    heard,
+                    cx,
+                )
+            });
 
-            for (at, heard) in services.into_iter().enumerate() {
-                links = links.child(
-                    div()
-                        .text_size(px(theme::text_sm()))
-                        .text_color(rgb(theme::muted()))
-                        .child(service_link(
-                            self,
-                            ElementId::NamedInteger("artist-about-service".into(), at as u64),
-                            heard,
-                            cx,
-                        )),
-                );
-            }
-
-            card = card.child(links);
+            about = about.child(labelled(
+                words::browser::elsewhere(),
+                kit::wraps_within(width)
+                    .gap_x_4()
+                    .gap_y_1()
+                    .text_size(px(theme::text_sm()))
+                    .text_color(rgb(theme::text()))
+                    .children(links),
+            ));
         }
 
-        Some(card)
+        Some(about)
     }
 
-    fn artist_listening_card(&self, totals: ArtistTotals, side_by_side: bool) -> Div {
+    fn artist_listening(&self, totals: ArtistTotals) -> Div {
         let now = self.drawn_at();
-        let in_library = match totals.length {
-            Some(length) => format!(
-                "{} · {} · {}",
-                words::browser::albums_counted(totals.albums),
-                words::browser::tracks_counted(totals.tracks),
-                format::spanned(length),
-            ),
-            None => format!(
-                "{} · {}",
-                words::browser::albums_counted(totals.albums),
-                words::browser::tracks_counted(totals.tracks),
-            ),
-        };
         let listened = if totals.listened > Duration::ZERO {
             format::heard_for(totals.listened)
         } else {
@@ -901,89 +826,53 @@ impl RootView {
             .map(|played| format::since(played, now))
             .unwrap_or_else(|| words::browser::never_played().to_owned());
 
-        let stat = |label: &'static str, value: String| {
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w(px(0.0))
-                .gap_0p5()
-                .child(kit::eyebrow(label))
-                .child(
-                    div()
-                        .text_size(px(theme::text_base()))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(theme::text()))
-                        .truncate()
-                        .ends_in_an_ellipsis()
-                        .child(SharedString::from(value)),
-                )
-        };
+        let stats = [
+            (
+                words::browser::total_plays(),
+                format::count(totals.plays as usize),
+            ),
+            (words::browser::time_listened(), listened),
+            (
+                words::browser::favourites(),
+                format::count(totals.favourites as usize),
+            ),
+            (words::browser::last_played(), last_played),
+        ]
+        .into_iter()
+        .map(|(label, value)| stat(label, value).into_any_element())
+        .collect();
 
         div()
             .debug_selector(|| "artist-listening-card".to_owned())
             .flex()
             .flex_col()
-            .when(side_by_side, |card| {
-                card.flex_none().w(px(LISTENING_CARD_WIDTH))
-            })
-            .when(!side_by_side, |card| card.w_full())
             .gap_4()
-            .p_5()
-            .rounded_lg()
-            .bg(rgb(theme::raised()))
-            .border_1()
-            .border_color(rgb(theme::border()))
-            .child(
-                div()
-                    .text_size(px(theme::text_base()))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme::text()))
-                    .child(kit::paragraph(words::browser::your_listening())),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .child(
-                        div()
-                            .flex_in_reading_order()
-                            .gap_4()
-                            .child(stat(
-                                words::browser::total_plays(),
-                                format::count(totals.plays as usize),
-                            ))
-                            .child(stat(words::browser::time_listened(), listened)),
-                    )
-                    .child(
-                        div()
-                            .flex_in_reading_order()
-                            .gap_4()
-                            .child(stat(
-                                words::browser::favourites(),
-                                format::count(totals.favourites as usize),
-                            ))
-                            .child(stat(words::browser::last_played(), last_played)),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_0p5()
-                    .pt_2()
-                    .border_t_1()
-                    .border_color(rgb(theme::border()))
-                    .child(kit::eyebrow(words::browser::in_library()))
-                    .child(
-                        div()
-                            .text_size(px(theme::text_sm()))
-                            .text_color(rgb(theme::muted()))
-                            .child(kit::paragraph(SharedString::from(in_library))),
-                    ),
-            )
+            .child(kit::shelf_name(words::browser::your_listening()))
+            .child(kit::facts(STATS_ACROSS, stats))
     }
+}
+
+fn stat(label: &'static str, value: String) -> Div {
+    kit::fact(
+        label,
+        div()
+            .font_weight(FontWeight::MEDIUM)
+            .child(kit::paragraph(value)),
+    )
+}
+
+fn labelled(label: &'static str, held: Div) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1p5()
+        .child(
+            div()
+                .text_size(px(theme::text_xs()))
+                .text_color(rgb(theme::muted()))
+                .child(label),
+        )
+        .child(held)
 }
 
 fn span_of(detail: &ArtistDetail) -> Option<String> {

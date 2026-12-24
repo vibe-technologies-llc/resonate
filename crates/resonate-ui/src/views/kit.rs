@@ -63,6 +63,20 @@ pub(crate) const LIT: f32 = 0.82;
 
 const CHOICE_LEADING: f32 = 1.5;
 
+const CARD_EDGE: f32 = 1.0;
+
+const CARD_PADDING: f32 = 4.0;
+
+const CELL_PADDING: f32 = 10.0;
+
+const ROWS_BEGIN_AT: f32 = CARD_EDGE + CARD_PADDING + CELL_PADDING;
+
+pub(crate) const ROOM_BESIDE_A_TICK: f32 = 6.0;
+
+const FACT_AT_LEAST: f32 = 140.0;
+
+const FACT_GAP: f32 = 24.0;
+
 const RADIO: f32 = 14.0;
 
 const RADIO_DOT: f32 = 6.0;
@@ -431,6 +445,7 @@ pub(crate) fn button_when(
         .flex_in_reading_order()
         .flex_none()
         .items_center()
+        .justify_center()
         .gap_1p5()
         .h(px(theme::button_height()))
         .px_3()
@@ -889,7 +904,7 @@ pub(crate) fn checkbox_when(
         .items_center()
         .gap_2()
         .h(px(theme::pill_height()))
-        .px_1p5()
+        .px(px(ROOM_BESIDE_A_TICK))
         .rounded_md()
         .text_size(px(theme::text_sm()))
         .text_color(rgb(if ticked {
@@ -1124,10 +1139,10 @@ pub(crate) fn rows() -> Rows {
         card: div()
             .flex()
             .flex_col()
-            .p_1()
+            .p(px(CARD_PADDING))
             .rounded_xl()
             .bg(rgb(theme::surface()))
-            .border_1()
+            .border(px(CARD_EDGE))
             .border_color(rgb(theme::soft_edge())),
         notes: Vec::new(),
         held: 0,
@@ -1165,19 +1180,19 @@ impl IntoElement for Rows {
             .flex_col()
             .gap_2()
             .when(held > 0, |boxed| boxed.child(card))
-            .children(notes.into_iter().map(|note| note.px_4()))
+            .children(notes.into_iter().map(|note| note.px(px(ROWS_BEGIN_AT))))
     }
 }
 
 fn cell() -> Div {
-    div().flex().flex_col().gap_2().px_3().py_2()
+    div().flex().flex_col().gap_2().p(px(CELL_PADDING))
 }
 
 fn row_rule() -> Div {
     div()
         .flex_none()
         .h(px(RULE))
-        .my_1()
+        .my(px(CARD_PADDING))
         .bg(rgb(theme::soft_edge()))
 }
 
@@ -1191,8 +1206,13 @@ pub(crate) fn group_heading() -> Div {
         .flex_none()
         .items_center()
         .gap_2()
-        .px_4()
+        .start_padding(px(ROWS_BEGIN_AT))
+        .end_padding(px(ROWS_BEGIN_AT - room_around_a_mark()))
         .min_h(px(theme::row_control()))
+}
+
+fn room_around_a_mark() -> f32 {
+    (theme::hint_control() - theme::hint_icon()) / 2.0
 }
 
 pub(crate) fn group_title(text: impl Into<SharedString>) -> Stateful<Div> {
@@ -1263,7 +1283,7 @@ fn told(name: impl Into<SharedString>, under: impl Into<SharedString>) -> Div {
 
 pub(crate) trait Bleeds: Styled + Sized {
     fn bleeds(self) -> Self {
-        self.mx_neg_3().my_neg_2().px_3().py_2().rounded_lg()
+        self.m(px(-CELL_PADDING)).p(px(CELL_PADDING)).rounded_lg()
     }
 }
 
@@ -1405,15 +1425,7 @@ pub(crate) fn nav_row(
         .hover(|row| row.bg(rgb(theme::hover())))
         .gives_under_a_press()
         .names(under.clone())
-        .child(
-            div()
-                .flex_in_reading_order()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(theme::row_control()))
-                .child(icons::icon(icon, theme::row_control_icon(), theme::muted())),
-        )
+        .child(icons::icon(icon, theme::row_control_icon(), theme::muted()).flex_none())
         .child(named(name, under))
         .child(icons::lit_on_hover(
             icons::icon(
@@ -1881,6 +1893,61 @@ pub(crate) fn card_title(text: impl Into<SharedString>) -> Stateful<Div> {
         .child(paragraph(text))
 }
 
+pub(crate) fn fact(label: impl Into<SharedString>, value: Div) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_0p5()
+        .child(
+            div()
+                .text_size(px(theme::text_xs()))
+                .text_color(rgb(theme::muted()))
+                .truncate()
+                .ends_in_an_ellipsis()
+                .child(label.into()),
+        )
+        .child(
+            value
+                .text_size(px(theme::text_sm()))
+                .text_color(rgb(theme::text())),
+        )
+}
+
+pub(crate) fn facts_across(room: Pixels, at_most: usize) -> usize {
+    let least = FACT_AT_LEAST * theme::worn().text_size.scale();
+    let fitting = (f32::from(room) + FACT_GAP) / (least + FACT_GAP);
+
+    match room > px(0.0) {
+        true => (fitting as usize).clamp(1, at_most),
+        false => at_most,
+    }
+}
+
+pub(crate) fn facts(across: usize, told: Vec<AnyElement>) -> Div {
+    let across = across.max(1);
+    let mut told = told.into_iter().peekable();
+    let mut lines = div().flex().flex_col().gap_4();
+
+    while told.peek().is_some() {
+        let mut line = div().flex_in_reading_order().w_full().gap(px(FACT_GAP));
+
+        for _ in 0..across {
+            line = line.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .children(told.next()),
+            );
+        }
+
+        lines = lines.child(line);
+    }
+
+    lines
+}
+
 pub(crate) fn sheet() -> Div {
     div()
         .flex()
@@ -2243,6 +2310,14 @@ pub(crate) fn action_row() -> Div {
         .flex_wrap()
         .items_center()
         .gap_1p5()
+}
+
+pub(crate) fn of_one_width<const HELD: usize>(mut offers: [AnyElement; HELD]) -> Div {
+    if right_to_left() {
+        offers.reverse();
+    }
+
+    div().grid().grid_cols(HELD as u16).gap_2().children(offers)
 }
 
 pub(crate) fn wraps_within(room: Pixels) -> Div {

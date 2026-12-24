@@ -359,8 +359,7 @@ impl RootView {
                 SharedString::from(track.title.clone()),
                 lit_title,
             ))
-            .child(listing::artist_cell_among(
-                lists,
+            .child(listing::artist_cell(
                 self.opens(
                     ("track-artist", index),
                     listing::matched(

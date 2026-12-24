@@ -566,17 +566,17 @@ impl RootView {
                    count: Option<usize>,
                    cx: &mut Context<Self>| {
             self.in_the_pane_ring(
-                kit::segment(("artist-shows", shown as usize), label, shows == shown)
+                kit::tab(("artist-shows", shown as usize), label, shows == shown)
                     .gap_2()
-                    .when_some(count, |seg, count| {
-                        seg.child(kit::figure(format::count(count)).text_color(rgb(theme::faint())))
+                    .when_some(count, |tab, count| {
+                        tab.child(kit::figure(format::count(count)).text_color(rgb(theme::faint())))
                     }),
                 move |this, _, cx| this.show_of_the_artist(shown, cx),
                 cx,
             )
         };
 
-        let mut tabs = kit::segmented().child(tab(
+        let mut tabs = kit::tab_strip().child(tab(
             ArtistShows::Overview,
             words::browser::overview(),
             None,

@@ -63,8 +63,8 @@ the root's list:
 
 - `PartyPane` (`views/party.rs`): the chat field and the subscription its enter speaks through, the
   page's scroll, the hand-over armed by a first press, the `Pulse` redrawing the pane while it is shown.
-- `InspectorPane` (`views/inspector.rs`): the scroll, the room the heading measures, whether the
-  bitrate graph is open.
+- `InspectorPane` (`views/inspector.rs`): the scroll, and the room the heading and
+  the body measure.
 - `ServicesPane` (`views/served.rs`): the services search field and the subscription its enter asks
   the service through (handing the caret back to the window's own focus, which it holds a clone of),
   and the rows' scroll, which `RootView::scroll_of` hands out for `Pane::Server`. `ServerModel`
@@ -1174,7 +1174,7 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   `flex_in_reading_order` (a `RowReverse` while the language spoken `is_right_to_left`, a column
   left alone), and a side is said logically: `start_padding`, `end_padding`, `start_margin`,
   `start_border`, `end_border`, `inset_at_the_start`, `inset_at_the_end`, `justify_at_the_end`,
-  `items_at_the_start`, `self_at_the_start`, `text_at_the_start`, `text_at_the_end`, each through
+  `self_at_the_start`, `text_at_the_start`, `text_at_the_end`, each through
   `Side::start` or `Side::end`. A reversed row's `justify_start` is its left, so a cluster pushed
   to the far end says `justify_at_the_end`, never `justify_end`. Rows, column heads and cells,
   sheets' and headings' actions (`sheet_actions`, `actions`), the sidebar and its border, the
@@ -1301,8 +1301,9 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
     icon is recoloured from the worn palette's accent (`AppIcon::of(theme::worn())`).
   - **A fresh install wears the palette's own accent** (`native`; `Appearance::DEFAULT` names none);
     the Colour card offers it as a ringed swatch ahead of the seven; choosing none again =
-    `Setting::Accent(None)`, removing the `accent` key. Theme cards are `theme_swatch()` wide, five a
-    row in a `settings_column()` card.
+    `Setting::Accent(None)`, removing the `accent` key. Theme cards are `theme_swatch()` wide at least, five a
+    row in a `settings_column()` card, and grow alike to fill it (`SWATCH_WIDENS_BY` at most), so the
+    last ends where the card's other rows do.
   - **Four dark themes are neutral, a ladder of plain grey lit by mauve alone**: AMOLED (black),
     Resonate (`0e`, the default), Graphite (`18`) and Charcoal (`22`). Every surface, edge and ink
     has its three channels equal, and `background` and `surface` are one ground, so the header, the
@@ -1352,8 +1353,8 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   `soft_edge`, the short shadow, presses stopped). `kit::rule` is the soft hairline between a
   surface's parts. `kit::ledger(across, cells)` is figures that belong together on one surface: a
   `kit::section` cut into lines of `across` equal cells by hairlines (a short last line keeps its
-  empty cells, so the columns hold), used by the Statistics counts, number ones and moments, the
-  inspector's signal path and Wrapped's tallies. The sharing, matching and Wrapped cards and the playlist picker are `kit::sheet`s
+  empty cells, so the columns hold), used by the Statistics counts, number ones and moments, and
+  Wrapped's tallies. The sharing, matching and Wrapped cards and the playlist picker are `kit::sheet`s
   too (the picker's scrim keeps its own press, which leaves the naming), and the record card is a
   `kit::floating`. **A shadow is one of three casts and no view builds its own**:
   `kit::Casts::casting(Cast)` is `Long` (a sheet, the magnified cover, the drop card), `Short` (what
@@ -1391,7 +1392,8 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   chevron, its press opening a `Menu` of `Menu::chooses` entries, a check on the held one and room kept
   on the rest (*Fit toward*, *Preferred measurer*, *Heard through*; `pick` on a band's kind opens the
   segments under its row). What switches the whole pane between
-places of the same kind (the services the Services pane browses) is a `kit::tab_strip` of `kit::tab`s:
+places of the same kind (the services the Services pane browses, an artist page's three tabs) is a
+`kit::tab_strip` of `kit::tab`s:
 names at `text_base`, the chosen one in `text` at semibold over a 2 px accent underline
 (`TAB_MARK`, faded by `shown_while`), the rest muted and lit under the pointer, no box around them.
 Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
@@ -1569,7 +1571,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     release and its services say is on the record card alone, behind the info mark), a primary *Download album* action when no tracks are held yet (or
     a bare `Icon::Download` mark, its words in the tooltip, when partial), and the info mark; right-pressing the cover opens
     `album_menu_of`. An artist hero shows its artist kind eyebrow and one line of what is held, total time
-    listened in it, its place, years, genres and services being the *Overview*'s *About* card's (or *Not in your library* when 0 tracks are held, Play and
+    listened in it, its place, years, genres and services being the *Overview*'s *About* section's (or *Not in your library* when 0 tracks are held, Play and
     Shuffle then asking the services that play in place, in turn, for the songs crediting the artist and
     playing the first service's that has any, a notice saying why where none does:
     `RootView::play_from_the_services`), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*
@@ -1600,8 +1602,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   height. There is no heard cell: how often a song was heard is the
   Sort pop-up's plays and last-played orders and the inspector's card. Title, artist and album give way
   together (`artist_room` and `album_room` start from `theme::row_artist()`, `title_room` a quarter
-  wider, all shrink, only the title growing, but on an album's own page, where the artist grows
-  as much: `artist_room_among`). The title is medium, playing or not. **A track row's
+  wider) and grow together in the same shares (`TITLE_SHARE_OF_AN_ARTIST`), so a wide window spreads
+  its room over all three: with the title alone growing, the names stood at the left, everything
+  else at the right and a hole between them. The title is medium, playing or not. **A track row's
   star stands at the reading end, the length just before it**; a row with no star (the queue's, an opened
   playlist's) ends with its length. `listing::ControlsRoom` says how many controls a listing keeps room for
   before and after the length, so the header and every row line up: `A_TRACKS` is one of each (*Add this
@@ -1617,7 +1620,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   song, and only a held track's cell links, a row with no album drawing an empty cell. A screen
   reader still names a row by `spoken::song` (title, artist). A title carries no badge, neither an explicit mark nor a count of
   other copies (those are reached from the row's menu); text cells end in an ellipsis. The playing row draws `listing::playing_mark`
-  in the number cell in the text's colour, over the chosen tab's neutral ground
+  in the number cell, whose figures, heading and mark are all centred on one line, in the text's colour, over the chosen tab's neutral ground
   (`theme::chosen_ground()`), its title drawn as every other row's, with no accent and no heavier weight. Row controls sit in `browser::row_controls`,
   **always drawn, quiet until their row is under the pointer**: `row_controls` draws them at
   `ROW_CONTROLS_AT_REST` (0.4) and whole on `group_hover(ROW_GROUP)`, so a listing is not a wall of
@@ -1659,22 +1662,20 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   the forward walk. **The walk has the undo keys while the queue is in front**: `undo_edit`/`redo_edit`
   try `put_the_queue_back`/`take_the_queue_out_again` first on `Pane::Queue`. The heading is drawn
   over an emptied queue while a *Put back* step stands, *Clear* and *Save as a playlist* hidden.
-- **A part leaves out what the file does not declare; the inspector is a specification sheet in one
-  column.** `fields` takes an `Option` per row and draws only what is there, one faint line where a
-  whole part is empty. The signal path is a `kit::ledger` of three cells (Source, Processing,
-  Output); under it each part (`inspector::part`) is ruled off from the one above and named in a
-  `PART_MARGIN` (176) margin beside its first row (`margin`, where *Output* also wears its mode's
-  badge), its rows a property list to the right: no boxes, since eight bordered cards of key and
-  value read as a dashboard and the sheet reads as what it is. The analysis pane's cards
-  (`inspector::card`, `beside`) are still cards. The inspector stacks the signal path, Source,
-  Output, Bitrate (and its graph), ReplayGain, Heard, Container layout and Tags in one column at most `theme::inspector_column()`
-  (760) wide, centred in the pane (`mx_auto`, so a wide window leaves no gap on one side alone)
-  under the pane's `kit::heading`, which holds the song's title and by-line where the lyrics,
-  visualiser and analysis panes hold theirs, so the title stands still from one to the next:
-  dealt into two columns, cards of one row stood beside cards of eight and left ragged gaps. `beside` (two `flex_col` columns wrapping to one) is the analysis pane's, for its Levels and
-  Source.
-- **The inspector is the one pane reading the catalog, not the engine; the *Heard* card is why.** Every
-  other card is the `StreamDigest` or `OutputStatus`; play count and last play come off the `Track`
+- **A part leaves out what the file does not declare; the inspector is the signal path over parts of
+  facts.** A fact with nothing to say is not drawn, and a part with none says so in one faint line.
+  The signal path is one `kit::section` of three stages (Source, Processing, Output) read as a chain,
+  a chevron between each (`chained`), stacked where the pane is under `STAGES_STAND_BESIDE_FROM` wide.
+  Under it each part (`part`, `part_beside` with its badge) runs the pane's full width, ruled off
+  from the one above: its title over `kit::facts`, a grid of a muted label over its value, as many
+  columns as the measured room holds (`kit::facts_across`, `FACTS_ACROSS_AT_MOST` at most), so the
+  columns line up from part to part. In a narrow centred column of label and value rows the pane was
+  half empty on a wide window and every value stood far from its name. The analysis pane's cards
+  (`inspector::card`, `fields`, `beside`) are still cards of rows. The song's title and by-line stand
+  in the pane's `kit::heading` where the lyrics, visualiser and analysis panes hold theirs, so the
+  title stands still from one to the next.
+- **The inspector is the one pane reading the catalog, not the engine; the *Heard* part is why.** Every
+  other part is the `StreamDigest` or `OutputStatus`; play count and last play come off the `Track`
   `Playing` already resolves through `LibraryModel::track_of` (no query). A row no scan has seen
   answers *no library row*, not zero. `resonate_core::elapsed::since` (`format::since` re-exports it) reads dates as the largest span that fits.
 - **What a search matched is lit where drawn, by one element.** `listing::matched` answers
@@ -1690,6 +1691,15 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   one (the artist overview, the top results, the suggestion shelves) is `restrict_scroll_to_axis`,
   so a wheel moves the page and shift with the wheel, or a sideways swipe, moves the strip
   (`a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_strip`).
+  Every strip is `Scrollbars::strip`: the cells, room under them for the bar, and
+  **a hand that pulls it**. A press moved more than `HAND_TELLS_ITS_WAY_PAST` (6 px) mostly sideways
+  pulls the strip with the pointer (a closed hand, the release swallowed so it opens nothing); one
+  moved mostly upright is left to the cell, which lifts to be dropped on a playlist or the queue, and
+  one that never moved opens the cell. `pulled_by_the_hand` lays a canvas over the cells, since gpui
+  hands a mouse event to what was painted last first, and holds the move back until the hand has
+  told its way, or the cell under it would lift at 2 px
+  (`the_discography_pulled_sideways_by_the_hand_moves_and_opens_nothing`,
+  `a_record_of_the_discography_is_lifted_upright_and_opened_by_a_press`)
 - **The albums pane is a grid whose column count follows the window in the frame it moves, and
   whose cells fill its width.** A `uniform_list` row is `columns` cells of `RootView::grid_side()`:
   as many `theme::grid_cover()` cells as fit (`browser::columns_across`), each then grown to share
@@ -1713,7 +1723,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   a sentence naming the gesture that fills it (`text_base`, muted, ending in a full stop), every empty
   state having one. A pane whose heading already leads with the gesture offers it again in the
   empty state as `Tone::Outlined`, never a second primary (*New playlist*), and counts nothing in
-  its subtitle while it holds nothing. A failure (the library unread, a decode that stopped, a server or MusicBrainz out of reach,
+  its subtitle while it holds nothing. Two offered side by side are as wide as the wider
+  (`kit::of_one_width`), so the pair stands centred under the words
+  (`the_two_offers_of_an_empty_playlists_pane_are_as_wide_as_each_other`). A failure (the library unread, a decode that stopped, a server or MusicBrainz out of reach,
   a lyric source that did not answer) is
   `kit::trouble`/`trouble_offering`: the same shape with the mark in `theme::failure()`. **A search that matched
   nothing offers the spelling the catalog holds, as a press**: `kit::empty_offering` adds a
@@ -2995,7 +3007,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `RootView::draw_the_artists_as` writes `Setting::ArtistsDrawn` (`artists-drawn`) and
   `ResonateApp::artists_drawn`. Reach keys serve both.
 - **An artist's page has three tabs — *Overview*, *Discography*, and *Tracks* — defaulting to *Overview*.**
-  `artist_tabs` = `kit::segmented` *Overview*/*Discography*/*Tracks* with counts; `Shows::artist`
+  `artist_tabs` = a `kit::tab_strip` of *Overview*/*Discography*/*Tracks* with counts, the first name
+  on the page's own margin (a boxed `kit::segmented` floated on the hero's colour with its names
+  inset from everything above and below); `Shows::artist`
   (`ArtistShows`) is kept for the run and reset to `Overview` whenever `RootView::opened` opens an
   artist (clearing `artist_top_expanded` and resetting `Shows::discography` to `DiscographyFilter::All`);
   typing a page filter switches away to *Tracks*. *Overview* (`artist_overview`,
@@ -3006,8 +3020,12 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   full track context menus, expandable to 10 via `artist-top-toggle`; falls back to unheld songs
   when 0 tracks are held), a filterable *Discography* preview shelf (`discography_filter_bar`) with
   *See all*, a *Similar in your library* portrait shelf (`Library::similar_artists`), and a
-  two-column *About* + *Your listening* section (cached Wikipedia summary from
-  `LibraryModel::artist_biography`, origin/active/genres/links, and held plays/time/favourites).
+  *About* section beside *Your listening*, both on the page's ground under a `kit::shelf_name` with
+  no card round them: the cached Wikipedia summary from `LibraryModel::artist_biography` at a reading
+  width (`BIOGRAPHY_AT_MOST`), the origin and years as `kit::facts`, the genres and the services
+  under *Elsewhere*, and the plays, time, favourites and last play held as two by two figures
+  (`LISTENING_WIDTH`). What the hero says (the kind, the disambiguation, what is held) is not said
+  again.
   *Discography* (`artist_records`) draws `discography_filter_bar` (`DiscographyFilter`: *All*,
   *Albums*, *Singles & EPs*, *Compilations*, *Appears on*, *Not in library*) and groups held
   releases into *Albums*, *Singles & EPs*, *Compilations*, and *Appears on* grids of
@@ -3721,14 +3739,18 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   badge, the revert mark and the info mark; under it a `kit::Rows` (`kit::rows()`), a card on
   `surface` with a `soft_edge` border whose every child is a row, laid in a padded cell with a
   `soft_edge` hairline before each but the first (`Rows` is a `ParentElement`, so `.child` is the
-  whole API), then the group's `note`s under the card (`Rows::note`), at the rows' inset. **One label
+  whole API), then the group's `note`s under the card (`Rows::note`), at the rows' inset. **Every edge
+  is one inset**: a row begins `ROWS_BEGIN_AT` (the card's edge, its padding and `CELL_PADDING`) from
+  the card's outside on all four sides, a row alone in its card as far from the top as from the
+  start, and the heading, the notes, a nav row's icon, a grid of ticks (`ROOM_BESIDE_A_TICK`) and the
+  heading's last mark all stand on that line. No row pads itself again. **One label
   style**: `kit::row_name` (`text_sm`, medium, `text`) over a `muted` `text_xs` line under it
   (`kit::named`, or a `note` restyled where it must be read plainly); `kit::row` puts a name and its
   line on the left and a control on the right (at most `ROW_CONTROL_SHARE` of the row),
   `kit::stacked_row` and `kit::field` put a wide control (a long segmented choice, a field, a list, a
   grid) full width under them, `reading` a figure on the right. A pressable row
   (`kit::switch_row`, `kit::nav_row`, `kit::choice_row`, a folder) **bleeds** to its cell's edges
-  (`kit::Bleeds`: margins as deep as the cell's padding, the same inside, rounded), so its hover
+  (`kit::Bleeds`: margins as deep as the cell's `CELL_PADDING`, the same inside, rounded), so its hover
   wash, chosen wash and focus ring fill the cell. The card's own padding keeps a wash 4 px off its
   edge, and the hairline between cells (`row_rule`) stands 4 px clear of the cells either side and
   as wide as a wash, so a lit row sits evenly inside the card and lines up with the rule beside it. A row
@@ -3921,7 +3943,10 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   lands on Tracks instead, hiding the front pane moves off it at once.
 - **gpui scrolls a region and draws no bar, so `views/scrollbar.rs` does.** `Scrollbars::of` reads the
   setting where a pane is built; `vertical`/`horizontal`/`around` answer a bar over the region's edge,
-  or an empty absolute div under `Hidden`. A `horizontal` bar is inset `SHELF_INSET` (24) each side. A list that scrolls inside a
+  or an empty absolute div under `Hidden`. A `horizontal` bar is inset `SHELF_INSET` (24) each side and
+  thinner (`Axis::thumb_breadth`, 4 against 6). The thumb is `theme::scrollbar_thumb`, the text's
+  colour let through faintly and further under the pointer or while held, since the plain muted ink
+  lay under a strip as a white slab; the two high-contrast themes keep the whole ink. A list that scrolls inside a
   sheet or a panel carries one as a pane does: the downloads list, the Sort pop-up's orders, the
   matching sheet's recordings, the Listen sheet's *Heard earlier*, the playlist picker's rows. A
   bar reads the region's own `ScrollHandle` and paints the thumb in a `canvas`. **Nothing a bar knows
@@ -4204,14 +4229,15 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `Library::remove_root`, forgetting every track from it. Roots ride in the one `Loaded` snapshot and
   live in the library database, not `config.toml`: the one setting outside the `Settings` seam.
 - **The inspector renders the engine's `StreamDigest`, never a second read of the file** (`audio.md`).
-  Order: the signal path as one card of three columns (*Source*: codec in the lossless colour over
-  depth, rate, channels, container; *Processing* in words, a short headline (*Untouched*, *Repacked*,
-  *Dithered*, *Resampled* where the rate moved, else *Converted*) over what it went to (*To 16-bit /
-  48 kHz*, *To 48 kHz by the graph*); *Output*: mode in its colour over what was negotiated and the
-  sink; each a muted label over a `text_lg` semibold headline), then the detail cards in one column
-  (above), the bitrate graph after the Bitrate card, tags last.
-  `inspector::fields` is a property list: a muted label and its value at the same `text_sm`, a
-  `soft_edge` rule between rows, labels in sentence case. Follows the *playing* file only. The live profile restarts
+  Order: the signal path (*Source*: codec in the lossless colour over depth, rate, channels,
+  container; *Processing* in words, a short headline (*Untouched*, *Repacked*, *Dithered*,
+  *Resampled* where the rate moved, else *Converted*) over what it went to (*To 16-bit / 48 kHz*, *To
+  48 kHz by the graph*); *Output*: mode in its colour over what was negotiated and the sink), then
+  Source, Output, ReplayGain, Bitrate, Heard, Feel, Container layout and Tags, whose long values
+  (ids, copyright, encoder, comment) take half as many columns (`runs_long`). **The bitrate's graph is drawn in its part, never behind a
+  switch, and only where the rate varies** by `A_LINE_WORTH_DRAWING_VARIES_BY` or more
+  (`between_which_it_varies`): an even rate is a flat line saying nothing
+  (`a_bitrate_is_drawn_only_where_it_varies_enough_to_be_seen`). Follows the *playing* file only. The live profile restarts
   on every rebind (`StreamDigest::profiled_from`: a `ProfileBuilder`'s windows are unresumable
   mid-span); the engine publishes a new digest only after the profile has grown by a sixteenth
   (a step of one to thirty windows, `digest_is_due`), and the decoder runs ahead of the sink, so

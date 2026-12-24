@@ -17,6 +17,8 @@ use crate::{
     words,
 };
 
+const SWATCH_WIDENS_BY: f32 = 1.25;
+
 const ITS_OWN_ID: &str = "accent-of-the-palette";
 
 const FOLLOW_SCHEME_ID: &str = "follow-the-desktop-scheme";
@@ -284,9 +286,11 @@ impl RootView {
                 .chosen_among(palette.label(), String::new, chosen)
                 .flex()
                 .flex_col()
-                .flex_none()
+                .flex_grow(1.0)
+                .flex_basis(theme::width(theme::theme_swatch()))
+                .min_w(px(0.0))
+                .max_w(theme::width(theme::theme_swatch() * SWATCH_WIDENS_BY))
                 .gap_1p5()
-                .w(theme::width(theme::theme_swatch()))
                 .p_1p5()
                 .rounded_lg()
                 .cursor_pointer()

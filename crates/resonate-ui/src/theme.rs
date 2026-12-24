@@ -1073,6 +1073,15 @@ pub(crate) fn chosen_ground() -> Rgba {
     }
 }
 
+pub(crate) fn scrollbar_thumb(lit: bool) -> Rgba {
+    match (worn().theme, lit) {
+        (Theme::HighContrast | Theme::HighContrastLight, true) => tinted(text(), 0xff),
+        (Theme::HighContrast | Theme::HighContrastLight, false) => tinted(muted(), 0xff),
+        (_, true) => tinted(text(), THUMB_LIT_ALPHA),
+        (_, false) => tinted(text(), THUMB_ALPHA),
+    }
+}
+
 pub(crate) fn scrim() -> u32 {
     worn_read().flavour.scrim
 }
@@ -1181,6 +1190,8 @@ pub const WINDOW_MIN_HEIGHT: f32 = 520.0;
 pub(crate) const SIDEBAR_INSET: f32 = 12.0;
 const SIDEBAR_RULE: f32 = 1.0;
 const CHOSEN_ALPHA: u8 = 0x1a;
+const THUMB_ALPHA: u8 = 0x3c;
+const THUMB_LIT_ALPHA: u8 = 0x80;
 const PANE_MIN_WIDTH: f32 = 400.0;
 const PANE_MIN_HEIGHT: f32 = 250.0;
 const SEARCH_WIDTH: f32 = 460.0;
@@ -1262,7 +1273,6 @@ const CHOSEN_MARK: f32 = 18.0;
 const SETTINGS_COLUMN: f32 = 720.0;
 const CURVE_HEIGHT_AT_LEAST: f32 = 160.0;
 const CURVE_HEIGHT_AT_MOST: f32 = 320.0;
-const INSPECTOR_COLUMN: f32 = 760.0;
 const SETTINGS_RAIL: f32 = 188.0;
 const LYRIC_COLUMN: f32 = 720.0;
 const LYRIC_GUTTER: f32 = 32.0;
@@ -1541,7 +1551,6 @@ measures! {
     settings_column => SETTINGS_COLUMN,
     curve_height_at_least => CURVE_HEIGHT_AT_LEAST,
     curve_height_at_most => CURVE_HEIGHT_AT_MOST,
-    inspector_column => INSPECTOR_COLUMN,
     settings_rail => SETTINGS_RAIL,
     lyric_column => LYRIC_COLUMN,
     lyric_gutter => LYRIC_GUTTER,

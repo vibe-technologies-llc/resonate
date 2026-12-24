@@ -189,8 +189,7 @@ impl RootView {
                     .group_hover(ROW_GROUP, |cell| cell.text_color(rgb(theme::text()))),
             )
             .child(
-                listing::artist_cell_among(
-                    lists,
+                listing::artist_cell(
                     self.performed_by(("missing-artist", index), artist, performer, cx)
                         .debug_selector(move || format!("unheld-artist-{index}"))
                         .flex_shrink(1.0)

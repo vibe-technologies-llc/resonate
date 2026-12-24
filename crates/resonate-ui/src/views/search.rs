@@ -29,7 +29,7 @@ use crate::{
         pointed::{self, LitUnderThePointer},
         reorder::{self, Listed, Shift, Step},
         root::{Pane, RootView},
-        scrollbar::{SHELF_INSET, Scrollbars},
+        scrollbar::Scrollbars,
         sorting::Ordered,
         spoken::Spoken as _,
     },
@@ -2195,24 +2195,7 @@ impl RootView {
     fn strip(&self, id: &'static str, cells: Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
         let scroll = self.browsing.read(cx).shelf(id);
 
-        div()
-            .relative()
-            .flex_none()
-            .child(
-                div()
-                    .id(id)
-                    .debug_selector(|| id.to_owned())
-                    .flex()
-                    .items_start()
-                    .gap_4()
-                    .px(px(SHELF_INSET))
-                    .pb_3()
-                    .overflow_x_scroll()
-                    .restrict_scroll_to_axis()
-                    .track_scroll(&scroll)
-                    .children(cells),
-            )
-            .child(Scrollbars::of(cx).horizontal(id, scroll))
+        Scrollbars::of(cx).strip(id, scroll, cells)
     }
 
     fn ask_again(&self, cx: &mut Context<Self>) -> Stateful<Div> {

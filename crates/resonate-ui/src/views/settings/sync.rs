@@ -510,7 +510,6 @@ impl RootView {
                         .flex_in_reading_order()
                         .items_center()
                         .gap_6()
-                        .py_1()
                         .child(tile)
                         .child(column),
                 )

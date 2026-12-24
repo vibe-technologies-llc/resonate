@@ -1,4 +1,4 @@
-use gpui::{Context, SharedString, Window, div, prelude::*};
+use gpui::{Context, SharedString, Window, div, prelude::*, px};
 use resonate_core::AUDIO_EXTENSIONS;
 use resonate_library::{MinimumLength, MusicExtensions, MusicFilters};
 
@@ -31,6 +31,7 @@ impl RootView {
         let mut choices = div()
             .flex_in_reading_order()
             .flex_wrap()
+            .start_margin(px(-kit::ROOM_BESIDE_A_TICK))
             .gap_x_1()
             .gap_y_0p5();
 

@@ -2,8 +2,7 @@ use std::{borrow::Cow, cell::Cell, rc::Rc, time::SystemTime};
 
 use gpui::{
     AnyElement, Bounds, Canvas, Context, Div, FontWeight, Pixels, Point, ScrollHandle,
-    SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rems,
-    rgb,
+    SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rgb,
 };
 use resonate_core::{AppliedGain, ChannelLayout, Decibels, Feel, Frames, SampleRate};
 use resonate_engine::{
@@ -14,10 +13,10 @@ use resonate_engine::{
 
 use crate::{
     Selection, format,
-    icons::Icon,
+    icons::{self, Icon},
     theme,
     views::{
-        kit::{self, EndsInAnEllipsis, Reading as _, Tone},
+        kit::{self, EndsInAnEllipsis, Reading as _},
         plot,
         root::RootView,
         scrollbar::Scrollbars,
@@ -28,14 +27,13 @@ use crate::{
 };
 
 const GRAPH_COLUMNS: usize = 240;
-const GRAPH_HEIGHT: f32 = 160.0;
+const GRAPH_HEIGHT: f32 = 120.0;
 const GRAPH_LINE: f32 = 1.75;
+const A_LINE_WORTH_DRAWING_VARIES_BY: f64 = 1_000.0;
 const CARD_WIDTH: f32 = 232.0;
-const STAGES: usize = 3;
-const PART_MARGIN: f32 = 176.0;
-const A_PART_IS_NAMED_BESIDE_ITS_FIRST_ROW: f32 = 18.0;
-const ATOM_KIND_WIDTH: f32 = 56.0;
-const ATOM_AT_WIDTH: f32 = 112.0;
+const FACTS_ACROSS_AT_MOST: usize = 6;
+const LONG_TAKES_THE_ROOM_OF: usize = 2;
+const STAGES_STAND_BESIDE_FROM: f32 = 560.0;
 
 fn codes() -> [&'static str; 9] {
     [
@@ -55,18 +53,13 @@ fn codes() -> [&'static str; 9] {
 pub(crate) struct InspectorPane {
     scroll: ScrollHandle,
     room: Rc<Cell<Pixels>>,
-    graphing: bool,
+    body: Rc<Cell<Pixels>>,
 }
 
 impl InspectorPane {
     #[cfg(test)]
     pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
         vec![("inspector", self.scroll.clone())]
-    }
-
-    fn toggle_the_graph(&mut self, cx: &mut Context<Self>) {
-        self.graphing = !self.graphing;
-        cx.notify();
     }
 }
 
@@ -123,7 +116,8 @@ impl RootView {
         let sink = output
             .and_then(|output| model.sinks().iter().find(|sink| sink.id == output.sink))
             .map(|sink| sink.description.clone());
-        let graphing = self.inspector.read(cx).graphing;
+        let body = self.inspector.read(cx).body.clone();
+        let across = kit::facts_across(body.get(), FACTS_ACROSS_AT_MOST);
         let scroll = self.inspector.read(cx).scroll.clone();
         let state = model.state().clone();
 
@@ -135,39 +129,37 @@ impl RootView {
         });
         let heading = self.inspected(&state, &digest, cx);
 
-        let mut column = div()
+        let series = self
+            .player
+            .update(cx, |model, _| model.condensed(GRAPH_COLUMNS));
+        let carried = self.player.update(cx, |model, _| model.carried_lines());
+
+        let column = div()
+            .relative()
             .flex()
             .flex_col()
             .w_full()
-            .max_w(px(theme::inspector_column()))
-            .mx_auto()
-            .child(signal_path(&digest, output, sink))
-            .child(source(&digest.info).mt_3().border_t_0())
-            .child(sink_card(output))
-            .child(bitrate(self, &digest, graphing, cx));
-
-        if graphing && digest.profile.is_some() {
-            let series = self
-                .player
-                .update(cx, |model, _| model.condensed(GRAPH_COLUMNS));
-
-            column = column.child(graph(&digest, &series));
-        }
-
-        column = column
+            .gap_5()
+            .child(kit::measures_its_width(body.clone()))
+            .child(signal_path(&digest, output, sink, body.get()))
+            .child(source(&digest.info, across).border_t_0().pt_1())
+            .child(sink_card(output, across))
             .child(replay_gain(
                 digest.replay_gain_mode,
                 digest.replay_gain,
                 &digest.info.tags.heard_gain(),
+                across,
             ))
-            .child(heard_card(heard.as_ref()))
-            .children(felt.map(feel_card));
-
-        if let Some(layout) = digest.layout.as_ref() {
-            column = column.child(container(layout));
-        }
-
-        let carried = self.player.update(cx, |model, _| model.carried_lines());
+            .child(bitrate(&digest, &series, across))
+            .child(heard_card(heard.as_ref(), across))
+            .children(felt.map(|felt| feel_card(felt, across)))
+            .children(
+                digest
+                    .layout
+                    .as_ref()
+                    .map(|layout| container(layout, across)),
+            )
+            .child(tags(&digest.info.tags, carried, across));
         let pane = div()
             .id("inspector")
             .debug_selector(|| "inspector".to_owned())
@@ -178,7 +170,7 @@ impl RootView {
             .p_6()
             .overflow_y_scroll()
             .track_scroll(&scroll)
-            .child(column.child(tags(&digest.info.tags, carried)));
+            .child(column);
 
         kit::pane()
             .child(heading)
@@ -187,7 +179,12 @@ impl RootView {
     }
 }
 
-fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option<String>) -> Div {
+fn signal_path(
+    digest: &StreamDigest,
+    output: Option<OutputStatus>,
+    sink: Option<String>,
+    room: Pixels,
+) -> Div {
     let info = &digest.info;
     let codec = Codec::from_id(info.codec);
     let container = Container::from_id(info.container);
@@ -236,9 +233,9 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
         _ => words::inspector::gain(format::applied(digest.replay_gain)),
     };
 
-    kit::ledger(
-        STAGES,
-        vec![
+    chained(
+        room == px(0.0) || room >= px(STAGES_STAND_BESIDE_FROM),
+        [
             stage(
                 words::inspector::source(),
                 codec.as_str().to_owned(),
@@ -247,8 +244,7 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
                     format::quality(info.spec),
                     format!("{} · {container}", info.spec.channels),
                 ],
-            )
-            .into_any_element(),
+            ),
             stage(
                 words::inspector::processing(),
                 processing,
@@ -258,8 +254,7 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
                     .chain(done_to)
                     .chain([gain, replay_gain_said(digest.replay_gain_mode).to_owned()])
                     .collect(),
-            )
-            .into_any_element(),
+            ),
             stage(
                 words::inspector::output(),
                 mode_label.to_owned(),
@@ -271,10 +266,41 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
                     ),
                     sink.unwrap_or_else(|| words::inspector::no_sink().to_owned()),
                 ],
-            )
-            .into_any_element(),
+            ),
         ],
     )
+}
+
+fn chained(beside: bool, stages: [Div; 3]) -> Div {
+    let onward = if beside {
+        Icon::ChevronRight
+    } else {
+        Icon::ChevronDown
+    };
+    let mut chain = kit::section()
+        .p_5()
+        .gap_4()
+        .when(beside, |chain| chain.flex_row().flex_in_reading_order());
+
+    for (place, stage) in stages.into_iter().enumerate() {
+        chain = chain
+            .when(place > 0, |chain| {
+                chain.child(
+                    div()
+                        .flex_in_reading_order()
+                        .flex_none()
+                        .items_center()
+                        .child(icons::icon(
+                            onward,
+                            theme::row_control_icon(),
+                            theme::faint(),
+                        )),
+                )
+            })
+            .child(stage.when(beside, |stage| stage.flex_1()));
+    }
+
+    chain
 }
 
 fn remix_said(stages: Stages, from: ChannelLayout, to: ChannelLayout) -> Option<String> {
@@ -305,21 +331,17 @@ fn stage(label: &'static str, figure: String, colour: u32, lines: Vec<String>) -
             div()
                 .id(label)
                 .headed(3, label)
-                .pb_1()
                 .text_size(px(theme::text_xs()))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(theme::faint()))
+                .text_color(rgb(theme::muted()))
                 .child(label),
         )
         .child(
             div()
                 .font(theme::ui(FontWeight::SEMIBOLD))
+                .pb_1()
                 .text_size(px(theme::text_lg()))
-                .line_height(px(theme::text_lg() * 1.3))
                 .text_color(rgb(colour))
-                .truncate()
-                .ends_in_an_ellipsis()
-                .child(SharedString::from(figure)),
+                .child(kit::paragraph(figure)),
         );
 
     for line in lines {
@@ -327,15 +349,13 @@ fn stage(label: &'static str, figure: String, colour: u32, lines: Vec<String>) -
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::muted()))
-                .truncate()
-                .ends_in_an_ellipsis()
-                .child(SharedString::from(line)),
+                .child(kit::paragraph(line)),
         );
     }
     column
 }
 
-fn source(info: &MediaInfo) -> Div {
+fn source(info: &MediaInfo, across: usize) -> Div {
     let rate = info.spec.rate;
     let coded = info
         .bits_per_coded_sample
@@ -349,8 +369,9 @@ fn source(info: &MediaInfo) -> Div {
         Packing::Samples => rate.to_string(),
     };
 
-    fields(
-        summary(words::inspector::source()),
+    part(
+        words::inspector::source(),
+        across,
         vec![
             (words::inspector::sample_rate(), Some(reading)),
             (
@@ -381,11 +402,12 @@ fn source(info: &MediaInfo) -> Div {
     )
 }
 
-fn heard_card(heard: Option<&Heard>) -> Div {
+fn heard_card(heard: Option<&Heard>, across: usize) -> Div {
     let now = SystemTime::now();
     let Some(heard) = heard else {
-        return fields(
-            summary(words::inspector::heard()),
+        return part(
+            words::inspector::heard(),
+            across,
             vec![(
                 words::inspector::plays(),
                 Some(words::inspector::no_library_row().to_owned()),
@@ -393,8 +415,9 @@ fn heard_card(heard: Option<&Heard>) -> Div {
         );
     };
 
-    fields(
-        summary(words::inspector::heard()),
+    part(
+        words::inspector::heard(),
+        across,
         vec![
             (
                 words::inspector::plays(),
@@ -415,10 +438,11 @@ fn heard_card(heard: Option<&Heard>) -> Div {
     )
 }
 
-fn feel_card(felt: Option<Feel>) -> Div {
+fn feel_card(felt: Option<Feel>, across: usize) -> Div {
     let Some(feel) = felt else {
-        return fields(
-            summary(words::inspector::feel()),
+        return part(
+            words::inspector::feel(),
+            across,
             vec![(
                 words::inspector::tempo(),
                 Some(words::inspector::not_measured_yet()),
@@ -426,8 +450,9 @@ fn feel_card(felt: Option<Feel>) -> Div {
         );
     };
 
-    fields(
-        summary(words::inspector::feel()),
+    part(
+        words::inspector::feel(),
+        across,
         vec![
             (
                 words::inspector::tempo(),
@@ -459,10 +484,11 @@ fn graph_converting(output: OutputStatus) -> Option<String> {
         .map(SampleRate::kilohertz)
 }
 
-fn sink_card(output: Option<OutputStatus>) -> Div {
+fn sink_card(output: Option<OutputStatus>, across: usize) -> Div {
     let Some(output) = output else {
-        return fields(
-            summary(words::inspector::output()),
+        return part(
+            words::inspector::output(),
+            across,
             vec![(
                 words::inspector::stream(),
                 Some(words::inspector::closed().to_owned()),
@@ -475,8 +501,10 @@ fn sink_card(output: Option<OutputStatus>) -> Div {
         .to_duration(output.negotiated.rate)
         .as_millis();
 
-    fields(
-        summary_beside(words::inspector::output(), kit::badge(label, colour)),
+    part_beside(
+        words::inspector::output(),
+        Some(kit::badge(label, colour)),
+        across,
         vec![
             (
                 words::inspector::negotiated(),
@@ -516,26 +544,22 @@ fn sink_card(output: Option<OutputStatus>) -> Div {
     )
 }
 
-fn bitrate(
-    root: &RootView,
-    digest: &StreamDigest,
-    graphing: bool,
-    cx: &mut Context<RootView>,
-) -> impl IntoElement {
+fn bitrate(digest: &StreamDigest, series: &[BitRate], across: usize) -> Div {
     let rate = digest.info.spec.rate;
     let Some(profile) = digest.profile.as_ref() else {
-        return fields(
-            summary(words::inspector::bitrate()),
+        return part(
+            words::inspector::bitrate(),
+            across,
             vec![(
                 words::inspector::profile(),
                 Some(words::inspector::decoding().to_owned()),
             )],
-        )
-        .into_any_element();
+        );
     };
 
-    fields(
-        summary(words::inspector::bitrate()),
+    part(
+        words::inspector::bitrate(),
+        across,
         vec![
             (words::inspector::overall(), Some(kbps(profile.overall))),
             (words::inspector::now(), Some(instant(digest.packet, rate))),
@@ -568,39 +592,23 @@ fn bitrate(
             ),
         ],
     )
-    .child(div().mt_2().mb_1().child(root.in_the_pane_ring(
-        kit::button(
-            "bitrate-graph",
-            Some(Icon::Inspector),
-            if graphing {
-                words::inspector::hide_graph()
-            } else {
-                words::inspector::show_graph()
-            },
-            if graphing {
-                words::inspector::graph_open_hint()
-            } else {
-                words::inspector::graph_hint()
-            },
-            Tone::Outlined,
-        ),
-        |this, _, cx| {
-            this.inspector
-                .update(cx, |inspector, cx| inspector.toggle_the_graph(cx));
-        },
-        cx,
-    )))
-    .into_any_element()
+    .children(graph(digest, series))
 }
 
-fn replay_gain(mode: ReplayGainMode, applied: AppliedGain, gain: &ReplayGain) -> Div {
+fn replay_gain(
+    mode: ReplayGainMode,
+    applied: AppliedGain,
+    gain: &ReplayGain,
+    across: usize,
+) -> Div {
     let declared = gain.track_gain.is_some()
         || gain.track_peak.is_some()
         || gain.album_gain.is_some()
         || gain.album_peak.is_some();
 
-    fields(
-        summary(words::inspector::replay_gain()),
+    part(
+        words::inspector::replay_gain(),
+        across,
         vec![
             (
                 words::inspector::mode(),
@@ -628,59 +636,66 @@ fn replay_gain(mode: ReplayGainMode, applied: AppliedGain, gain: &ReplayGain) ->
     )
 }
 
-fn graph(digest: &StreamDigest, series: &[BitRate]) -> Div {
+fn between_which_it_varies(series: &[BitRate]) -> Option<(f64, f64)> {
     let top = series.iter().map(|rate| rate.get()).fold(0.0_f64, f64::max);
     let floor = series
         .iter()
         .map(|rate| rate.get())
         .fold(f64::INFINITY, f64::min);
 
-    let span = (top - floor).max(f64::EPSILON);
+    (top - floor >= A_LINE_WORTH_DRAWING_VARIES_BY).then_some((floor, top))
+}
+
+fn graph(digest: &StreamDigest, series: &[BitRate]) -> Option<Div> {
+    let (floor, top) = between_which_it_varies(series)?;
+
+    let span = top - floor;
     let rate = digest.info.spec.rate;
 
-    let mut shares: Vec<f32> = series
+    let shares: Vec<f32> = series
         .iter()
         .map(|point| (((point.get() - floor) / span) as f32).clamp(0.0, 1.0))
         .collect();
 
-    if let [level] = shares.as_slice() {
-        shares.push(*level);
-    }
-
-    summary(words::inspector::bitrate_over_time())
-        .child(
-            div()
-                .id("bitrate-graph")
-                .pictured_as(words::inspector::bitrate_over_time(), || {
-                    words::inspector::BitrateOverTimeSaid {
-                        floor: kbps(BitRate::new(floor).unwrap_or_default()),
-                        top: kbps(BitRate::new(top).unwrap_or_default()),
-                        window: format!("{WINDOW:.0}"),
-                    }
-                    .said()
-                })
-                .h(px(GRAPH_HEIGHT))
-                .w_full()
-                .my_2()
-                .child(traced(shares)),
-        )
-        .child(
-            div()
-                .flex_in_reading_order()
-                .justify_between()
-                .child(kit::figure(format::clock(digest.profiled_from, rate)))
-                .child(kit::figure(
-                    words::inspector::BitrateOverWindows {
-                        range: kbps_between(
-                            BitRate::new(floor).unwrap_or_default(),
-                            BitRate::new(top).unwrap_or_default(),
-                        ),
-                        window: format!("{WINDOW:.0}"),
-                    }
-                    .said(),
-                ))
-                .child(kit::figure(format::clock(digest.decoded, rate))),
-        )
+    Some(
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .id("bitrate-graph")
+                    .debug_selector(|| "bitrate-graph".to_owned())
+                    .pictured_as(words::inspector::bitrate_over_time(), || {
+                        words::inspector::BitrateOverTimeSaid {
+                            floor: kbps(BitRate::new(floor).unwrap_or_default()),
+                            top: kbps(BitRate::new(top).unwrap_or_default()),
+                            window: format!("{WINDOW:.0}"),
+                        }
+                        .said()
+                    })
+                    .h(px(GRAPH_HEIGHT))
+                    .w_full()
+                    .child(traced(shares)),
+            )
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .justify_between()
+                    .child(kit::figure(format::clock(digest.profiled_from, rate)))
+                    .child(kit::figure(
+                        words::inspector::BitrateOverWindows {
+                            range: kbps_between(
+                                BitRate::new(floor).unwrap_or_default(),
+                                BitRate::new(top).unwrap_or_default(),
+                            ),
+                            window: format!("{WINDOW:.0}"),
+                        }
+                        .said(),
+                    ))
+                    .child(kit::figure(format::clock(digest.decoded, rate))),
+            ),
+    )
 }
 
 fn traced(shares: Vec<f32>) -> Canvas<()> {
@@ -724,7 +739,7 @@ fn plotted(shares: &[f32], bounds: Bounds<Pixels>) -> Vec<Point<Pixels>> {
         .collect()
 }
 
-fn container(layout: &BoxLayout) -> Div {
+fn container(layout: &BoxLayout, across: usize) -> Div {
     let verdict = layout.faststart.map_or_else(
         || words::inspector::no_moov_and_mdat().to_owned(),
         |state| match state {
@@ -733,44 +748,31 @@ fn container(layout: &BoxLayout) -> Div {
         },
     );
 
-    let mut panel = fields(
-        summary(words::inspector::container_layout()),
-        vec![(words::inspector::faststart(), Some(verdict))],
-    );
+    let boxes = layout
+        .boxes
+        .iter()
+        .map(|entry| atom(*entry).into_any_element())
+        .collect();
 
-    for entry in &layout.boxes {
-        panel = panel.child(atom(*entry));
-    }
-    panel
+    part(
+        words::inspector::container_layout(),
+        across,
+        vec![(words::inspector::faststart(), Some(verdict))],
+    )
+    .child(kit::facts(across, boxes))
 }
 
 fn atom(entry: TopLevelBox) -> Div {
-    div()
-        .flex_in_reading_order()
-        .items_center()
-        .gap_3()
-        .py_1()
-        .text_size(px(theme::text_sm()))
-        .child(
-            kit::code(entry.kind.to_string())
-                .w(px(ATOM_KIND_WIDTH))
-                .text_size(px(theme::text_sm()))
-                .text_color(rgb(theme::text())),
-        )
-        .child(
-            kit::figure(words::inspector::at(entry.at.to_string()))
-                .w(px(ATOM_AT_WIDTH))
-                .text_size(px(theme::text_sm()))
-                .text_color(rgb(theme::faint())),
-        )
-        .child(
-            kit::figure(format::bytes(entry.bytes))
-                .text_size(px(theme::text_sm()))
-                .text_color(rgb(theme::muted())),
-        )
+    let placed = format!(
+        "{} · {}",
+        format::bytes(entry.bytes),
+        words::inspector::at(entry.at.to_string()),
+    );
+
+    kit::fact(entry.kind.to_string(), kit::figure(placed))
 }
 
-fn tags<'a>(set: &'a TagSet, carried: Option<usize>) -> Div {
+fn tags<'a>(set: &'a TagSet, carried: Option<usize>, across: usize) -> Div {
     use words::inspector as said;
 
     let numbered = |value: Option<u32>, total: Option<u32>| match (value, total) {
@@ -848,40 +850,97 @@ fn tags<'a>(set: &'a TagSet, carried: Option<usize>) -> Div {
         ),
     ];
 
-    fields(summary(said::tags()), named.into())
+    let (long, short): (Vec<_>, Vec<_>) = named
+        .into_iter()
+        .partition(|(name, value)| value.is_some() && runs_long(name));
+
+    if long.is_empty() {
+        return part(said::tags(), across, short);
+    }
+
+    part(said::tags(), across, short).child(kit::facts(
+        (across / LONG_TAKES_THE_ROOM_OF).max(1),
+        told(long),
+    ))
 }
 
-fn summary(title: &'static str) -> Div {
-    part().child(margin().child(kit::card_title(title)))
+fn runs_long(name: &str) -> bool {
+    is_a_code(name)
+        || [
+            words::inspector::copyright(),
+            words::inspector::encoder(),
+            words::inspector::comment(),
+        ]
+        .contains(&name)
 }
 
-fn summary_beside(title: &'static str, beside: Div) -> Div {
-    part().child(margin().child(kit::card_title(title)).child(beside))
+fn part<'a, Told: Into<Cow<'a, str>>>(
+    title: &'static str,
+    across: usize,
+    rows: Vec<(&'static str, Option<Told>)>,
+) -> Div {
+    part_beside(title, None, across, rows)
 }
 
-fn part() -> Div {
-    div()
-        .relative()
+fn part_beside<'a, Told: Into<Cow<'a, str>>>(
+    title: &'static str,
+    beside: Option<Div>,
+    across: usize,
+    rows: Vec<(&'static str, Option<Told>)>,
+) -> Div {
+    let told = told(rows);
+    let part = div()
         .flex()
         .flex_col()
         .min_w(px(0.0))
-        .start_padding(px(PART_MARGIN))
-        .py_3()
+        .gap_3()
+        .pt_5()
         .border_t_1()
         .border_color(rgb(theme::border()))
+        .child(
+            div()
+                .flex_in_reading_order()
+                .items_baseline()
+                .gap_2()
+                .child(kit::card_title(title).text_size(px(theme::text_base())))
+                .children(beside),
+        );
+
+    if told.is_empty() {
+        part.child(nothing_declared())
+    } else {
+        part.child(kit::facts(across, told))
+    }
 }
 
-fn margin() -> Div {
+fn told<'a, Told: Into<Cow<'a, str>>>(rows: Vec<(&'static str, Option<Told>)>) -> Vec<AnyElement> {
+    declared(rows)
+        .into_iter()
+        .map(|(name, value)| {
+            let value = if is_a_code(name) {
+                kit::code(value).truncate().ends_in_an_ellipsis()
+            } else {
+                div().child(kit::paragraph(value))
+            };
+
+            kit::fact(name, value).into_any_element()
+        })
+        .collect()
+}
+
+fn declared<'a, Told: Into<Cow<'a, str>>>(
+    rows: Vec<(&'static str, Option<Told>)>,
+) -> Vec<(&'static str, SharedString)> {
+    rows.into_iter()
+        .filter_map(|(name, value)| value.map(|value| (name, SharedString::new(value.into()))))
+        .collect()
+}
+
+fn nothing_declared() -> Div {
     div()
-        .absolute()
-        .inset_at_the_start(px(0.0))
-        .top(px(A_PART_IS_NAMED_BESIDE_ITS_FIRST_ROW))
-        .w(px(PART_MARGIN))
-        .flex()
-        .flex_col()
-        .items_at_the_start()
-        .gap_1()
-        .end_padding(rems(1.0))
+        .text_size(px(theme::text_sm()))
+        .text_color(rgb(theme::faint()))
+        .child(kit::paragraph(words::inspector::nothing_declared()))
 }
 
 pub(crate) fn beside(cards: Vec<AnyElement>) -> Div {
@@ -921,18 +980,10 @@ pub(crate) fn fields<'a, Told: Into<Cow<'a, str>>>(
     panel: Div,
     rows: Vec<(&'static str, Option<Told>)>,
 ) -> Div {
-    let told: Vec<(&'static str, SharedString)> = rows
-        .into_iter()
-        .filter_map(|(name, value)| value.map(|value| (name, SharedString::new(value.into()))))
-        .collect();
+    let told = declared(rows);
 
     if told.is_empty() {
-        return panel.child(
-            div()
-                .text_size(px(theme::text_sm()))
-                .text_color(rgb(theme::faint()))
-                .child(kit::paragraph(words::inspector::nothing_declared())),
-        );
+        return panel.child(nothing_declared());
     }
 
     let last = told.len() - 1;
@@ -1050,16 +1101,14 @@ mod tests {
     };
     use resonate_library::Library;
 
-    use super::remix_said;
+    use super::{BitRate, between_which_it_varies, remix_said};
     use crate::{
         Pane,
         driven::{Driven, Folder},
     };
 
     #[gpui::test]
-    fn the_inspector_measures_its_heading_and_keeps_the_graph_chosen_while_the_window_is_elsewhere(
-        cx: &mut TestAppContext,
-    ) {
+    fn the_inspector_measures_the_room_its_facts_are_laid_across(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let song = folder.tone("one.wav", 5);
         let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
@@ -1073,26 +1122,35 @@ mod tests {
             root.set_pane(Pane::Inspector, cx);
         });
         driven.until(|root, cx| root.player.read(cx).digest().is_some());
-
-        let measured = driven.read(|root, cx| root.inspector.read(cx).room.get());
-        let closed_at_first = driven.read(|root, cx| !root.inspector.read(cx).graphing);
-
-        driven.root.update(&mut driven.cx, |root, cx| {
-            root.inspector
-                .update(cx, |inspector, cx| inspector.toggle_the_graph(cx));
-            root.set_pane(Pane::Tracks, cx);
-        });
-        driven.settle();
-        driven.root.update(&mut driven.cx, |root, cx| {
-            root.set_pane(Pane::Inspector, cx);
-        });
         driven.settle();
 
-        let still_open = driven.read(|root, cx| root.inspector.read(cx).graphing);
+        let (heading, body) = driven.read(|root, cx| {
+            let inspector = root.inspector.read(cx);
 
-        assert!(measured > gpui::px(0.0));
-        assert!(closed_at_first);
-        assert!(still_open);
+            (inspector.room.get(), inspector.body.get())
+        });
+
+        assert!(heading > gpui::px(0.0));
+        assert!(body > gpui::px(0.0));
+    }
+
+    #[test]
+    fn a_bitrate_is_drawn_only_where_it_varies_enough_to_be_seen() {
+        let rates = |held: &[f64]| -> Vec<BitRate> {
+            held.iter()
+                .map(|rate| BitRate::new(*rate).expect("a bitrate"))
+                .collect()
+        };
+
+        assert_eq!(between_which_it_varies(&[]), None);
+        assert_eq!(
+            between_which_it_varies(&rates(&[320_000.0, 320_400.0])),
+            None
+        );
+        assert_eq!(
+            between_which_it_varies(&rates(&[900_000.0, 700_000.0, 850_000.0])),
+            Some((700_000.0, 900_000.0))
+        );
     }
 
     fn a_dac() -> SinkInfo {

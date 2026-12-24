@@ -331,10 +331,8 @@ impl RootView {
     }
 
     fn first_playlist_offers(&self, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex_in_reading_order()
-            .gap_2()
-            .child(self.in_the_pane_ring(
+        kit::of_one_width([
+            self.in_the_pane_ring(
                 kit::button(
                     "first-playlist",
                     Some(Icon::Plus),
@@ -346,8 +344,9 @@ impl RootView {
                     this.name_a_playlist(Naming::New, window, cx);
                 },
                 cx,
-            ))
-            .child(self.in_the_pane_ring(
+            )
+            .into_any_element(),
+            self.in_the_pane_ring(
                 kit::button(
                     "first-import",
                     Some(Icon::Import),
@@ -357,7 +356,9 @@ impl RootView {
                 ),
                 |this, _, cx| this.import_playlists(cx),
                 cx,
-            ))
+            )
+            .into_any_element(),
+        ])
     }
 
     fn playlist_grid(
@@ -2436,12 +2437,35 @@ fn counted(playlist: &Playlist) -> SharedString {
 mod tests {
     use std::{path::Path, sync::Arc, time::SystemTime};
 
+    use gpui::TestAppContext;
     use resonate_core::{FrameSpan, Frames, MediaLocation, PlaylistId, Span};
     use resonate_engine::{QueueItem, QueueRows, Queued};
-    use resonate_library::{Cut, Playlist, PlaylistEntry};
+    use resonate_library::{Cut, Library, Playlist, PlaylistEntry};
 
     use super::{Offered, Reaching};
-    use crate::views::reorder::Chosen;
+    use crate::{
+        driven::Driven,
+        views::{reorder::Chosen, root::Pane},
+    };
+
+    #[gpui::test]
+    fn the_two_offers_of_an_empty_playlists_pane_are_as_wide_as_each_other(
+        cx: &mut TestAppContext,
+    ) {
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.set_pane(Pane::Playlists, cx);
+        });
+        driven.settle();
+
+        let new = driven.bounds_of("first-playlist");
+        let import = driven.bounds_of("first-import");
+
+        assert_eq!(new.size, import.size);
+        assert_eq!(new.top(), import.top());
+    }
 
     fn saved(ids: &[u64]) -> Arc<[Playlist]> {
         ids.iter()

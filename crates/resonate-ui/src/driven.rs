@@ -10523,6 +10523,8 @@ mod tests {
             });
         }
 
+        driven.scroll("settings", 300.0);
+
         for (index, held) in [Restoration::Off, Restoration::Repair, Restoration::Extend]
             .into_iter()
             .enumerate()

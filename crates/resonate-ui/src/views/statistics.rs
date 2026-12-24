@@ -24,7 +24,7 @@ use crate::{
         browser::portrait_frame,
         hint::Names,
         kit::{self, EndsInAnEllipsis as _, Reading as _},
-        listing::Pictured,
+        listing::{self, Pictured},
         reorder::{self, Listed, Shift},
         root::{RootView, empty, framed_cover, tall_row},
         scrollbar::Scrollbars,
@@ -852,12 +852,9 @@ impl RootView {
         };
 
         tall_row(false)
-            .child(
-                kit::figure(SharedString::from((rank + 1).to_string()))
-                    .w(px(theme::row_number()))
-                    .flex_none()
-                    .text_color(rgb(theme::faint())),
-            )
+            .child(listing::number_cell(SharedString::from(
+                (rank + 1).to_string(),
+            )))
             .child(art)
             .child(
                 div()

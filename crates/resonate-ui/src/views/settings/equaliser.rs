@@ -45,7 +45,7 @@ use crate::{
     theme, toast,
     views::{
         hint::Names as _,
-        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
+        kit::{self, Bleeds as _, EndsInAnEllipsis as _, Reading as _, Tone},
         menu::Menu,
         plot,
         root::RootView,
@@ -344,10 +344,6 @@ impl RootView {
             .flex_in_reading_order()
             .items_center()
             .gap_2()
-            .py_1()
-            .px_1()
-            .rounded_md()
-            .when(chosen, |line| line.bg(kit::chosen_wash()))
             .child(self.band_number(row, chosen, cx))
             .child(self.kind_cell(row, band.kind, cx))
             .child(self.numeric_cell(row, Cell::Frequency, editing, cx))
@@ -373,6 +369,8 @@ impl RootView {
         div()
             .flex()
             .flex_col()
+            .bleeds()
+            .when(chosen, |band| band.bg(kit::chosen_wash()))
             .child(line)
             .when(shaping, |held| held.child(self.kinds(row, band.kind, cx)))
     }
@@ -1112,7 +1110,6 @@ impl RootView {
             .items_center()
             .justify_between()
             .gap_2()
-            .py_1()
             .child(
                 div()
                     .flex_in_reading_order()

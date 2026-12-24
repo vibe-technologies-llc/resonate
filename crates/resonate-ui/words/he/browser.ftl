@@ -82,6 +82,7 @@ country = מדינה
 kind = סוג
 about-this-record = על ההוצאה הזו
 genres = ז׳אנרים
+elsewhere = קישורים
 on = בשירותים
 albums-counted = { $count ->
     [one] אלבום אחד
@@ -166,7 +167,6 @@ about-artist = אודות
 your-listening = ההאזנה שלך
 total-plays = סך ההשמעות
 time-listened = זמן האזנה
-in-library = בספרייה
 favourites = מועדפים
 last-played = הניגון האחרון
 never-played = עוד לא הושמע

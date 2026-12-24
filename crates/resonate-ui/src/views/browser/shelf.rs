@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, Div, Stateful, div, prelude::*, px, rgb};
+use gpui::{AnyElement, App, Context, Div, Stateful, div, prelude::*, rgb};
 use resonate_library::{Album, Artist};
 
 use super::{Chooses, SHELF_AT_MOST};
@@ -10,7 +10,7 @@ use crate::{
         kit,
         reorder::{Listed, Shift},
         root::RootView,
-        scrollbar::{SHELF_INSET, Scrollbars},
+        scrollbar::Scrollbars,
     },
     words,
 };
@@ -107,19 +107,6 @@ pub(super) fn shelf(
     } else {
         named
     };
-    let strip = div()
-        .id(id)
-        .debug_selector(|| id.to_owned())
-        .flex()
-        .flex_none()
-        .items_start()
-        .gap_4()
-        .px(px(SHELF_INSET))
-        .pb_3()
-        .overflow_x_scroll()
-        .restrict_scroll_to_axis()
-        .track_scroll(&scroll)
-        .children(cells);
 
     div()
         .flex()
@@ -128,10 +115,5 @@ pub(super) fn shelf(
         .border_b_1()
         .border_color(rgb(theme::border()))
         .child(div().px_6().pt_3().pb_2().child(kit::eyebrow(eyebrow)))
-        .child(
-            div()
-                .relative()
-                .child(strip)
-                .child(bars.horizontal(id, scroll)),
-        )
+        .child(bars.strip(id, scroll, cells))
 }
