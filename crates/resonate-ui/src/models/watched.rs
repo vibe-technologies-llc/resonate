@@ -17,9 +17,9 @@ use resonate_library::{
 };
 
 use super::{
-    ARTIST_ALBUMS, ARTIST_TOP_TRACKS, Asked, Browsed, FAVOURITES_AT_MOST, GONE_QUIET_FOR, Grew,
-    Grown, HIDDEN_LISTED_AT_MOST, Heard, LOOK_AHEAD, LibraryModel, Loaded, MISSING_AT_MOST,
-    MOST_LISTENED, PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, Paged, Prompted,
+    ARTIST_ALBUMS, ARTIST_TOP_TRACKS, Asked, Browsed, CountedOver, FAVOURITES_AT_MOST,
+    GONE_QUIET_FOR, Grew, Grown, HIDDEN_LISTED_AT_MOST, Heard, LOOK_AHEAD, LibraryModel, Loaded,
+    MISSING_AT_MOST, MOST_LISTENED, PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, Paged, Prompted,
     ROOTS_LOOKED_AT_EVERY_UNSEEN, ROOTS_QUIET_FOR, ROOTS_READ_EVERY, Reached, Reading,
     SIMILAR_ARTISTS, Selection, Shelves, Standing, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER, Wanted,
     WantsRead,
@@ -615,7 +615,10 @@ pub(super) fn standing(
     heard: bool,
 ) -> resonate_library::Result<Standing> {
     Ok(Standing {
-        statistics: library.statistics(window)?,
+        counted: CountedOver {
+            window,
+            counts: library.statistics(window)?,
+        },
         heard: match heard {
             true => Some(what_was_heard(library, window)?),
             false => None,

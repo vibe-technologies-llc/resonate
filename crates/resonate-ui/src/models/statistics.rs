@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use gpui::Context;
 use resonate_core::{AlbumId, ArtistId};
-use resonate_library::{Album, Artist, Favoured, HiddenTracks, Statistics, Track, Window};
+use resonate_library::{Album, Artist, Favoured, HiddenTracks, Track, Window};
 
-use super::{Change, Favourited, Heard, LibraryModel, Wanted};
+use super::{Change, CountedOver, Favourited, Heard, LibraryModel, Wanted};
 
 impl LibraryModel {
     pub fn favourite_albums(&self) -> Arc<[Album]> {
@@ -43,8 +43,8 @@ impl LibraryModel {
         }
     }
 
-    pub(crate) const fn take_the_counts(&mut self) -> Option<Statistics> {
-        self.landed.counts.take()
+    pub(crate) const fn take_the_counts(&mut self) -> Option<CountedOver> {
+        self.landed.counted.take()
     }
 
     pub(crate) const fn take_what_was_heard(&mut self) -> Option<Heard> {

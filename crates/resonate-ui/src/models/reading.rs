@@ -423,7 +423,7 @@ impl LibraryModel {
         renewed(&mut self.favours.tracks, browsed.favourite_tracks);
 
         if let Some(standing) = browsed.standing {
-            self.landed.counts = Some(standing.statistics);
+            self.landed.counted = Some(standing.counted);
             self.hearing.owed = standing.heard.is_none();
 
             if let Some(heard) = standing.heard {

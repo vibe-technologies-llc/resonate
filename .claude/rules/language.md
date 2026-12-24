@@ -24,7 +24,8 @@ message signatures and the fallback.
   spoken. Fluent isolates an interpolated value in right-to-left sentences, according to the
   bundle's language, so a Latin song title or a number does not change the order of the surrounding
   words. Left-to-right catalogs retain the existing output. A line joined by hand that opens on a
-  year isolates it itself (`format::opening_year`), since cosmic-text drops the figures a line read
+  year, or a date that opens on its day, isolates it itself (`format::opening_year`,
+  `format::opening_figures`), since cosmic-text drops the figures a line read
   from the right opens on.
   `plain(index)` formats a message with no variables once per language and
   keeps it, so it is `&'static str` (`Choice::label`, a const-like label stay static);

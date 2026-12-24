@@ -18,7 +18,7 @@ use resonate_words::{Brevity, weekday_name};
 use crate::{
     LibraryModel, Selection, format,
     icons::Icon,
-    models::{Portrayed, renewed},
+    models::{CountedOver, Portrayed, renewed},
     theme,
     views::{
         browser::portrait_frame,
@@ -28,13 +28,28 @@ use crate::{
         reorder::{self, Listed, Shift},
         root::{RootView, empty, framed_cover, tall_row},
         scrollbar::Scrollbars,
-        sorting,
         spoken::{Placed, Spoken as _},
     },
     words,
 };
 
-const HOURS_ON_THE_AXIS: [&str; 5] = ["00:00", "06:00", "12:00", "18:00", "24:00"];
+const HOURS_BETWEEN_NAMES: usize = 6;
+
+const BARS_ALL_NAMED_AT_MOST: usize = 8;
+
+const NAMES_ON_THE_AXIS: usize = 5;
+
+const BARS_WIDER_THAN_THEIR_NAMES: usize = 16;
+
+const SECONDS_A_MINUTE: u64 = 60;
+
+const MINUTES_AN_HOUR: u64 = 60;
+
+const CEILINGS_IN_MINUTES: [u64; 18] = [
+    1, 2, 4, 6, 10, 20, 30, 40, 60, 120, 240, 360, 480, 600, 720, 960, 1_200, 1_440,
+];
+
+const MINUTES_BETWEEN_HIGHER_CEILINGS: u64 = 1_200;
 
 type Said = fn() -> &'static str;
 
@@ -47,6 +62,8 @@ const WHOLE_STRENGTH: u8 = 0xff;
 const AVATAR_LETTER_TO_SIDE: f32 = 0.42;
 
 const HEADLINE_LEADING: f32 = 1.15;
+
+const SCALE_LEADING: f32 = 1.4;
 
 const COUNTS_ACROSS: usize = 4;
 
@@ -94,7 +111,7 @@ struct Bar {
 
 pub(crate) struct StatisticsPane {
     scroll: ScrollHandle,
-    counts: Statistics,
+    counted: CountedOver,
     most_listened: Arc<MostListened>,
     by_day: Arc<[Day]>,
     habits: Arc<Habits>,
@@ -111,7 +128,7 @@ impl StatisticsPane {
     pub(crate) fn new(library: &Entity<LibraryModel>, cx: &mut Context<Self>) -> Self {
         let mut pane = Self {
             scroll: ScrollHandle::new(),
-            counts: Statistics::default(),
+            counted: CountedOver::default(),
             most_listened: Arc::default(),
             by_day: Arc::default(),
             habits: Arc::default(),
@@ -127,16 +144,16 @@ impl StatisticsPane {
     }
 
     fn take_what_landed(&mut self, library: &Entity<LibraryModel>, cx: &mut Context<Self>) {
-        let (counts, heard) = library.update(cx, |library, _| {
+        let (counted, heard) = library.update(cx, |library, _| {
             (library.take_the_counts(), library.take_what_was_heard())
         });
 
-        if counts.is_none() && heard.is_none() {
+        if counted.is_none() && heard.is_none() {
             return;
         }
 
-        if let Some(counts) = counts {
-            self.counts = counts;
+        if let Some(counted) = counted {
+            self.counted = counted;
         }
 
         if let Some(heard) = heard {
@@ -153,7 +170,7 @@ impl StatisticsPane {
     }
 
     pub(crate) const fn counts(&self) -> Statistics {
-        self.counts
+        self.counted.counts
     }
 }
 
@@ -161,6 +178,7 @@ impl StatisticsPane {
 pub(crate) struct Chart {
     bars: Vec<Bar>,
     tallest: Duration,
+    ceiling: Duration,
     average: Duration,
     average_share: f32,
     days_a_bar: usize,
@@ -210,12 +228,10 @@ impl Chart {
             .map(|bar| bar.listened)
             .max()
             .unwrap_or(Duration::ZERO);
-        let ceiling = tallest.as_secs_f32();
+        let ceiling = a_round_ceiling_over(tallest);
 
-        if ceiling > 0.0 {
-            for bar in &mut bars {
-                bar.share = (bar.listened.as_secs_f32() / ceiling).clamp(0.0, 1.0);
-            }
+        for bar in &mut bars {
+            bar.share = share_of(bar.listened, ceiling);
         }
 
         let average = u32::try_from(bars.len())
@@ -226,16 +242,13 @@ impl Chart {
                     held.saturating_add(bar.listened)
                 }) / drawn
             });
-        let average_share = match ceiling > 0.0 {
-            true => (average.as_secs_f32() / ceiling).clamp(0.0, 1.0),
-            false => 0.0,
-        };
 
         Self {
             bars,
             tallest,
+            ceiling,
             average,
-            average_share,
+            average_share: share_of(average, ceiling),
             days_a_bar,
             this_year,
         }
@@ -258,8 +271,52 @@ impl Chart {
         bar.plays > 0 && bar.listened == self.tallest
     }
 
-    fn axis(&self) -> Option<(String, String)> {
-        Some((spanned(*self.bars.first()?), spanned(*self.bars.last()?)))
+    fn names_on_the_axis(&self) -> Vec<Option<String>> {
+        let last = self.bars.len().saturating_sub(1);
+        let apart = match self.bars.len() <= BARS_ALL_NAMED_AT_MOST {
+            true => 1,
+            false => self.bars.len().div_ceil(NAMES_ON_THE_AXIS),
+        };
+
+        self.bars
+            .iter()
+            .enumerate()
+            .map(|(at, bar)| (last - at).is_multiple_of(apart).then(|| bar.last.named()))
+            .collect()
+    }
+}
+
+fn a_round_ceiling_over(tallest: Duration) -> Duration {
+    let minutes = tallest.as_secs().div_ceil(SECONDS_A_MINUTE);
+
+    let ceiling = match CEILINGS_IN_MINUTES
+        .into_iter()
+        .find(|ceiling| *ceiling >= minutes)
+    {
+        _ if tallest.is_zero() => 0,
+        Some(ceiling) => ceiling,
+        None => minutes.next_multiple_of(MINUTES_BETWEEN_HIGHER_CEILINGS),
+    };
+
+    Duration::from_secs(ceiling * SECONDS_A_MINUTE)
+}
+
+fn share_of(span: Duration, ceiling: Duration) -> f32 {
+    match ceiling.is_zero() {
+        true => 0.0,
+        false => (span.as_secs_f32() / ceiling.as_secs_f32()).clamp(0.0, 1.0),
+    }
+}
+
+fn on_the_scale(span: Duration) -> String {
+    let minutes = span.as_secs() / SECONDS_A_MINUTE;
+
+    match minutes / MINUTES_AN_HOUR {
+        hours if hours > 0 && minutes.is_multiple_of(MINUTES_AN_HOUR) => {
+            words::statistics::hours(hours)
+        }
+
+        _ => format::heard_for(span),
     }
 }
 
@@ -314,10 +371,10 @@ fn said(bar: Bar) -> String {
 }
 
 fn dated(date: CivilDate, this_year: i64) -> String {
-    match date.year == this_year {
+    format::opening_figures(match date.year == this_year {
         true => date.day_and_month(Brevity::Brief),
         false => date.day_month_and_year(),
-    }
+    })
 }
 
 fn the_pace_of(listened: Duration, days_heard: u32, days_spanned: usize) -> String {
@@ -338,20 +395,9 @@ fn the_pace_of(listened: Duration, days_heard: u32, days_spanned: usize) -> Stri
 }
 
 fn shares_of(spans: &[Duration]) -> Vec<f32> {
-    let ceiling = spans
-        .iter()
-        .max()
-        .copied()
-        .unwrap_or(Duration::ZERO)
-        .as_secs_f32();
+    let tallest = spans.iter().max().copied().unwrap_or(Duration::ZERO);
 
-    spans
-        .iter()
-        .map(|span| match ceiling > 0.0 {
-            true => (span.as_secs_f32() / ceiling).clamp(0.0, 1.0),
-            false => 0.0,
-        })
-        .collect()
+    spans.iter().map(|span| share_of(*span, tallest)).collect()
 }
 
 fn hour_named(hour: usize) -> String {
@@ -450,13 +496,13 @@ fn across(window: Window) -> &'static str {
 impl RootView {
     pub(crate) fn statistics_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let pane = self.statistics.read(cx);
-        let counts = pane.counts;
+        let counted = pane.counted;
+        let counts = counted.counts;
         let listened = Arc::clone(&pane.most_listened);
         let chart = Arc::clone(&pane.charted);
         let habits = Arc::clone(&pane.habits);
         let days_spanned = pane.by_day.len();
         let scroll = pane.scroll.clone();
-        let window = self.library.read(cx).window();
         let nothing = counts.plays == 0;
 
         let heard = Heard {
@@ -468,9 +514,9 @@ impl RootView {
         };
 
         kit::pane()
-            .child(self.statistics_heading(window, counts, cx))
+            .child(self.statistics_heading(counted, cx))
             .when(nothing, |pane| {
-                pane.child(match window {
+                pane.child(match counted.window {
                     Window::Everything => empty(
                         Icon::Statistics,
                         words::statistics::nothing_played(),
@@ -503,12 +549,8 @@ impl RootView {
             .into_any_element()
     }
 
-    fn statistics_heading(
-        &self,
-        window: Window,
-        counts: Statistics,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn statistics_heading(&self, counted: CountedOver, cx: &mut Context<Self>) -> Div {
+        let chosen = self.library.read(cx).window();
         let mut windows = kit::segmented();
 
         for (index, offered) in Window::ALL.into_iter().enumerate() {
@@ -517,7 +559,7 @@ impl RootView {
                     kit::segment(
                         ("statistics-window", index),
                         SharedString::new_static(spelled(offered)),
-                        offered == window,
+                        offered == chosen,
                     )
                     .names(words::statistics::window_hint()),
                     move |this, _, cx| {
@@ -530,40 +572,39 @@ impl RootView {
             );
         }
 
-        let chosen = sorting::shape(words::statistics::window()).child(windows);
+        let wrapped = self.in_the_pane_ring(
+            kit::button(
+                "open-wrapped",
+                Some(Icon::Statistics),
+                words::statistics::open_wrapped(),
+                words::statistics::open_wrapped_hint(),
+                kit::Tone::Outlined,
+            ),
+            |this, _, cx| this.open_wrapped(cx),
+            cx,
+        );
 
-        kit::heading()
-            .child(
-                kit::heading_row()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w(px(theme::heading_name()))
-                            .gap_1()
-                            .child(kit::title(words::statistics::statistics()))
-                            .child(kit::subtitle(
-                                words::statistics::PlaysAcross {
-                                    across: across(window),
-                                    count: counts.plays,
-                                }
-                                .said(),
-                            )),
-                    )
-                    .child(kit::actions().child(self.in_the_pane_ring(
-                        kit::button(
-                            "open-wrapped",
-                            Some(Icon::Statistics),
-                            words::statistics::open_wrapped(),
-                            words::statistics::open_wrapped_hint(),
-                            kit::Tone::Outlined,
-                        ),
-                        |this, _, cx| this.open_wrapped(cx),
-                        cx,
-                    ))),
-            )
-            .child(chosen)
+        kit::heading().child(
+            kit::heading_row()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w(px(theme::heading_name()))
+                        .gap_1()
+                        .child(kit::title(words::statistics::statistics()))
+                        .child(kit::subtitle(
+                            words::statistics::PlaysAcross {
+                                across: across(counted.window),
+                                count: counted.counts.plays,
+                            }
+                            .said(),
+                        )),
+                )
+                .child(wrapped)
+                .child(windows),
+        )
     }
 
     fn what_was_heard(&mut self, heard: &Heard<'_>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -586,19 +627,16 @@ impl RootView {
             .flex_col()
             .flex_1()
             .min_w(px(0.0))
-            .gap_4()
-            .p_6()
+            .gap_8()
+            .px_6()
+            .pt_5()
+            .pb_8()
             .overflow_y_scroll()
             .track_scroll(&scroll)
             .child(the_headline(wide, counts, habits, days_spanned))
             .children(self.number_ones(wide, listened, cx))
             .child(charted(chart))
-            .children(moments(wide, &habits.rhythm, chart.this_year))
-            .child(side_by_side(
-                wide,
-                hours_heard(&habits.rhythm),
-                weekdays_heard(&habits.rhythm),
-            ))
+            .child(when_it_was_heard(wide, &habits.rhythm, chart.this_year))
             .children(the_sound_heard(wide, habits))
             .child(self.most_listened_to(
                 MOST_LISTENED_TRACKS,
@@ -740,7 +778,7 @@ impl RootView {
 
         let across = if wide { NUMBER_ONES_ACROSS } else { 1 };
 
-        Some(kit::ledger(across, drawn))
+        Some(kit::facts(across, drawn))
     }
 
     fn most_listened_to<Id: Copy>(
@@ -754,7 +792,7 @@ impl RootView {
     ) -> Div {
         let shares = shares_of(&rows.iter().map(|held| held.listened).collect::<Vec<_>>());
         let scroll = self.statistics.read(cx).scroll.clone();
-        let mut listed = div().flex().flex_col().p_1();
+        let mut listed = div().flex().flex_col().mx(px(-listing::ROW_INSET));
 
         for (rank, held) in rows.iter().enumerate() {
             let reached = self.reaches(Shift::Listing(Listed::Heard), reached_from + rank, cx);
@@ -774,15 +812,13 @@ impl RootView {
             }));
         }
 
-        kit::section()
-            .child(kit::section_header().child(kit::section_name((kind.named)())))
-            .child(listed)
+        a_part((kind.named)()).gap_2().child(listed)
     }
 
     pub(crate) fn heard_rows(&self, cx: &App) -> usize {
         let pane = self.statistics.read(cx);
 
-        if pane.counts.plays == 0 {
+        if pane.counted.counts.plays == 0 {
             return 0;
         }
 
@@ -911,6 +947,15 @@ fn a_faint_line(text: String) -> Div {
         .ends_in_an_ellipsis()
 }
 
+fn a_part(named: &'static str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .min_w(px(0.0))
+        .gap_4()
+        .child(kit::shelf_name(named))
+}
+
 fn side_by_side(wide: bool, one: impl IntoElement, other: impl IntoElement) -> Div {
     let holder = |element: AnyElement| {
         div()
@@ -925,7 +970,8 @@ fn side_by_side(wide: bool, one: impl IntoElement, other: impl IntoElement) -> D
     div()
         .flex_in_reading_order()
         .w_full()
-        .gap_3()
+        .gap_x_12()
+        .gap_y_8()
         .when(!wide, |row| row.flex_col())
         .child(holder(one.into_any_element()))
         .child(holder(other.into_any_element()))
@@ -967,8 +1013,6 @@ fn the_headline(wide: bool, counts: Statistics, habits: &Habits, days_spanned: u
         .flex_in_reading_order()
         .w_full()
         .gap_6()
-        .pb_2()
-        .when(wide, |band| band.items_end())
         .when(!wide, |band| band.flex_col())
         .child(listened)
         .child(
@@ -977,7 +1021,7 @@ fn the_headline(wide: bool, counts: Statistics, habits: &Habits, days_spanned: u
                 .flex_col()
                 .when(wide, |holder| holder.flex_1())
                 .min_w(px(0.0))
-                .child(kit::ledger(across, counted(counts))),
+                .child(kit::facts(across, counted(counts))),
         )
 }
 
@@ -1012,12 +1056,12 @@ fn a_count(id: &'static str, named: &'static str, reading: String) -> Stateful<D
         .flex()
         .flex_col()
         .min_w(px(0.0))
-        .gap_0p5()
         .child(kit::eyebrow(named))
         .child(
             kit::figure(reading)
                 .font(theme::ui(FontWeight::MEDIUM))
                 .text_size(px(theme::text_xl()))
+                .line_height(px(theme::text_lyric() * HEADLINE_LEADING))
                 .text_color(rgb(theme::text())),
         )
 }
@@ -1048,7 +1092,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             "most-often-at",
             words::statistics::most_often_at(),
             hour_named(hour),
-            words::statistics::the_hour_heard_most().to_owned(),
+            words::statistics::listened(format::heard_for(rhythm.hours[hour])),
         ));
     }
 
@@ -1057,7 +1101,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             "most-often-on",
             words::statistics::most_often_on(),
             weekday_name(Brevity::Full, day),
-            words::statistics::the_day_heard_most().to_owned(),
+            words::statistics::listened(format::heard_for(rhythm.weekdays[day])),
         ));
     }
 
@@ -1067,7 +1111,18 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
         COUNTS_ACROSS_WHEN_NARROW
     };
 
-    (!drawn.is_empty()).then(|| kit::ledger(across, drawn))
+    (!drawn.is_empty()).then(|| kit::facts(across, drawn))
+}
+
+fn when_it_was_heard(wide: bool, rhythm: &Rhythm, this_year: i64) -> Div {
+    a_part(words::statistics::when_you_listen())
+        .gap_6()
+        .children(moments(wide, rhythm, this_year))
+        .child(side_by_side(
+            wide,
+            hours_heard(rhythm),
+            weekdays_heard(rhythm),
+        ))
 }
 
 fn moment(id: &'static str, named: &'static str, reading: String, note: String) -> AnyElement {
@@ -1121,17 +1176,54 @@ fn a_guide(from_the_top: f32, colour: gpui::Rgba) -> Div {
         .bg(colour)
 }
 
-fn charted(chart: &Chart) -> Div {
-    const GUIDES: [f32; 3] = [0.0, 0.5, 1.0];
+fn a_reading_of_the_scale(from_the_top: f32, reading: String) -> Div {
+    let line = theme::text_xs() * SCALE_LEADING;
 
-    let tallest = format::heard_for(chart.tallest);
-    let half = format::heard_for(chart.tallest / 2);
+    kit::figure(reading)
+        .absolute()
+        .left_0()
+        .top(px(theme::chart_height() * from_the_top - line / 2.0))
+        .line_height(px(line))
+}
+
+fn named_beneath(names: Vec<Option<String>>) -> Div {
+    let of = names.len();
+    let crowded = of > BARS_WIDER_THAN_THEIR_NAMES;
+
+    div()
+        .flex()
+        .w_full()
+        .gap(px(theme::CHART_BAR_GAP))
+        .children(names.into_iter().enumerate().map(|(at, name)| {
+            div()
+                .flex()
+                .flex_1()
+                .min_w(px(theme::CHART_BAR))
+                .h(px(theme::text_xs() * SCALE_LEADING))
+                .when_else(
+                    crowded && at == 0,
+                    |under| under.justify_start(),
+                    |under| {
+                        under.when_else(
+                            crowded && at + 1 == of,
+                            |under| under.justify_end(),
+                            |under| under.justify_center(),
+                        )
+                    },
+                )
+                .children(name.map(|name| kit::figure(name).flex_none()))
+        }))
+}
+
+fn charted(chart: &Chart) -> Div {
+    let halfway = chart.ceiling / 2;
+    let scale = [(0.0, chart.ceiling), (0.5, halfway), (1.0, Duration::ZERO)];
     let guide_colour = theme::tinted(theme::text(), GUIDE_LINE);
+
     let plot = div()
         .relative()
-        .flex_1()
-        .min_w(px(0.0))
-        .children(GUIDES.map(|at| a_guide(at, guide_colour)))
+        .w_full()
+        .children(scale.map(|(at, _)| a_guide(at, guide_colour)))
         .when(chart.average_share > 0.0, |plot| {
             plot.child(a_guide(
                 1.0 - chart.average_share,
@@ -1139,38 +1231,46 @@ fn charted(chart: &Chart) -> Div {
             ))
         })
         .child(listed_days(chart));
-
-    let scale = div()
-        .flex()
-        .flex_col()
+    let readings = div()
+        .relative()
         .flex_none()
         .w(px(theme::chart_axis()))
         .h(px(theme::chart_height()))
-        .justify_between()
-        .child(kit::figure(tallest))
-        .child(kit::figure(half))
-        .child(kit::figure("0"));
-    let axis = chart.axis().map(|(from, to)| {
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .pl(px(theme::chart_axis()))
-            .child(kit::figure(from))
-            .child(kit::figure(to))
-    });
+        .children(scale.map(|(at, span)| {
+            let reading = match span.is_zero() {
+                true => "0".to_owned(),
+                false => on_the_scale(span),
+            };
 
-    kit::section()
+            a_reading_of_the_scale(at, reading)
+        }));
+
+    div()
+        .flex()
+        .flex_col()
+        .gap_4()
         .child(
-            kit::section_header()
-                .child(kit::section_name(words::statistics::listening_by_day()))
+            div()
+                .flex_in_reading_order()
+                .flex_wrap()
+                .items_baseline()
+                .justify_between()
+                .gap_x_4()
+                .gap_y_1()
+                .child(kit::shelf_name(words::statistics::listening_by_day()))
                 .child(kit::figure(chart.says())),
         )
         .child(
-            kit::section_body()
-                .gap_2()
-                .child(div().flex().w_full().child(scale).child(plot))
-                .children(axis),
+            div().flex().w_full().child(readings).child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .gap_2()
+                    .child(plot)
+                    .child(named_beneath(chart.names_on_the_axis())),
+            ),
         )
 }
 
@@ -1211,7 +1311,7 @@ fn a_standing_bar(id: (&'static str, usize), standing: Standing) -> Stateful<Div
         .justify_end()
         .h_full()
         .min_w(px(theme::CHART_BAR))
-        .rounded_sm()
+        .rounded_t_sm()
         .hover(|column| column.bg(theme::tinted(theme::accent(), WASH_OF_A_RAISED_BAR)))
         .names_when_raised(move || raised.clone())
         .child(
@@ -1220,7 +1320,7 @@ fn a_standing_bar(id: (&'static str, usize), standing: Standing) -> Stateful<Div
                 .max_w(px(widest))
                 .h(relative(share))
                 .min_h(px(theme::CHART_BASELINE))
-                .rounded_sm()
+                .rounded_t_sm()
                 .bg(fill),
         )
 }
@@ -1265,6 +1365,7 @@ fn listed_columns(
     named: &'static str,
     columns: Vec<Column>,
     bar_id: &'static str,
+    widest: f32,
 ) -> Stateful<Div> {
     let of = columns.len();
     let mut bars = div()
@@ -1285,7 +1386,7 @@ fn listed_columns(
                 placed: Placed { at, of },
                 share: column.share,
                 fill: a_fill(column.share > 0.0, column.lit),
-                widest: theme::rhythm_bar_widest(),
+                widest,
             },
         ));
     }
@@ -1293,61 +1394,55 @@ fn listed_columns(
     bars
 }
 
-fn hours_heard(rhythm: &Rhythm) -> Div {
-    let columns = columns_of(&rhythm.hours, hour_said);
-    let axis = div()
+fn a_rhythm(named: &'static str, columns: Stateful<Div>, names: Vec<Option<String>>) -> Div {
+    div()
         .flex()
-        .items_center()
-        .justify_between()
-        .children(HOURS_ON_THE_AXIS.map(kit::figure));
-
-    kit::section()
-        .flex_1()
-        .child(kit::section_header().child(kit::section_name(words::statistics::when_in_the_day())))
+        .flex_col()
+        .gap_3()
+        .child(kit::card_title(named))
         .child(
-            kit::section_body()
+            div()
+                .flex()
+                .flex_col()
                 .gap_2()
-                .child(listed_columns(
-                    "listening-by-hour",
-                    words::statistics::listening_by_hour(),
-                    columns,
-                    "listening-hour",
-                ))
-                .child(axis),
+                .child(columns)
+                .child(named_beneath(names)),
         )
 }
 
-fn weekdays_heard(rhythm: &Rhythm) -> Div {
-    let columns = columns_of(&rhythm.weekdays, |at, listened| {
-        weekday_said(&weekday_name(Brevity::Full, at), listened)
-    });
-    let axis = div()
-        .flex()
-        .gap(px(theme::CHART_BAR_GAP))
-        .children((0..DAYS_IN_A_WEEK).map(|day| {
-            div()
-                .flex()
-                .flex_1()
-                .justify_center()
-                .child(kit::figure(weekday_name(Brevity::Brief, day)))
-        }));
+fn hours_heard(rhythm: &Rhythm) -> Div {
+    let names = (0..rhythm.hours.len())
+        .map(|hour| {
+            hour.is_multiple_of(HOURS_BETWEEN_NAMES)
+                .then(|| hour_named(hour))
+        })
+        .collect();
+    let columns = listed_columns(
+        "listening-by-hour",
+        words::statistics::listening_by_hour(),
+        columns_of(&rhythm.hours, hour_said),
+        "listening-hour",
+        theme::hour_bar_widest(),
+    );
 
-    kit::section()
-        .flex_1()
-        .child(
-            kit::section_header().child(kit::section_name(words::statistics::when_in_the_week())),
-        )
-        .child(
-            kit::section_body()
-                .gap_2()
-                .child(listed_columns(
-                    "listening-by-weekday",
-                    words::statistics::listening_by_weekday(),
-                    columns,
-                    "listening-weekday",
-                ))
-                .child(axis),
-        )
+    a_rhythm(words::statistics::when_in_the_day(), columns, names)
+}
+
+fn weekdays_heard(rhythm: &Rhythm) -> Div {
+    let names = (0..DAYS_IN_A_WEEK)
+        .map(|day| Some(weekday_name(Brevity::Brief, day)))
+        .collect();
+    let columns = listed_columns(
+        "listening-by-weekday",
+        words::statistics::listening_by_weekday(),
+        columns_of(&rhythm.weekdays, |at, listened| {
+            weekday_said(&weekday_name(Brevity::Full, at), listened)
+        }),
+        "listening-weekday",
+        theme::chart_bar_widest(),
+    );
+
+    a_rhythm(words::statistics::when_in_the_week(), columns, names)
 }
 
 fn the_sound_heard(wide: bool, habits: &Habits) -> Option<Div> {
@@ -1357,9 +1452,7 @@ fn the_sound_heard(wide: bool, habits: &Habits) -> Option<Div> {
     match (genres, sound) {
         (Some(genres), Some(sound)) => Some(side_by_side(wide, genres, sound)),
 
-        (Some(alone), None) | (None, Some(alone)) => {
-            Some(div().flex_in_reading_order().child(alone))
-        }
+        (Some(alone), None) | (None, Some(alone)) => Some(alone),
 
         (None, None) => None,
     }
@@ -1389,7 +1482,9 @@ fn genres_heard(genres: &[Ranked]) -> Div {
             .collect::<Vec<_>>(),
     );
     let of = genres.len();
-    let mut listed = kit::section_body()
+    let mut listed = div()
+        .flex()
+        .flex_col()
         .id("genres-most-heard")
         .named_as(Role::List, words::statistics::genres_most_heard(), "")
         .gap_3();
@@ -1431,12 +1526,7 @@ fn genres_heard(genres: &[Ranked]) -> Div {
         );
     }
 
-    kit::section()
-        .flex_1()
-        .child(
-            kit::section_header().child(kit::section_name(words::statistics::genres_most_heard())),
-        )
-        .child(listed)
+    a_part(words::statistics::genres_most_heard()).child(listed)
 }
 
 fn sound_heard(shares: FormatShares) -> Div {
@@ -1452,18 +1542,21 @@ fn sound_heard(shares: FormatShares) -> Div {
                 .text_color(rgb(theme::text())),
         )
         .child(kit::figure(words::statistics::of_it_lossless()).text_color(rgb(theme::muted())));
-    let stacked = div()
-        .flex_in_reading_order()
-        .w_full()
-        .h(px(theme::meter_height()))
-        .rounded_full()
-        .overflow_hidden()
-        .children(
-            parts
-                .iter()
-                .filter(|(_, share, _)| *share > 0.0)
-                .map(|(_, share, colour)| div().h_full().w(relative(*share)).bg(rgb(*colour))),
-        );
+    let stacked =
+        div()
+            .flex_in_reading_order()
+            .w_full()
+            .h(px(theme::meter_height()))
+            .gap(px(theme::CHART_BAR_GAP))
+            .children(parts.iter().filter(|(_, share, _)| *share > 0.0).map(
+                |(_, share, colour)| {
+                    div()
+                        .h_full()
+                        .w(relative(*share))
+                        .rounded_full()
+                        .bg(rgb(*colour))
+                },
+            ));
     let legend = div().flex().flex_col().gap_2().children(
         parts
             .iter()
@@ -1492,18 +1585,15 @@ fn sound_heard(shares: FormatShares) -> Div {
             }),
     );
 
-    kit::section()
-        .flex_1()
-        .child(
-            kit::section_header().child(kit::section_name(words::statistics::the_sound_you_hear())),
-        )
-        .child(
-            kit::section_body()
-                .gap_3()
-                .child(lead)
-                .child(stacked)
-                .child(legend),
-        )
+    a_part(words::statistics::the_sound_you_hear()).child(
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(lead)
+            .child(stacked)
+            .child(legend),
+    )
 }
 
 fn number_one(
@@ -1683,12 +1773,33 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_window_pressed_reads_what_was_heard_over_it(cx: &mut TestAppContext) {
+    fn a_window_pressed_reads_what_was_heard_over_it_and_names_the_last_one_until_it_lands(
+        cx: &mut TestAppContext,
+    ) {
         let folder = Folder::new();
         let (mut driven, _) = statistics_shown(cx, &folder);
 
-        driven.click("statistics-window-0");
-        driven.until(|root, cx| root.library.read(cx).window() == Window::Week);
+        let read_before = driven.read(|root, cx| root.statistics.read(cx).counted.window);
+
+        let root = driven.root.clone();
+        let named_while_reading = driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.library
+                    .update(cx, |library, cx| library.read_over(Window::Week, cx));
+                (
+                    root.library.read(cx).window(),
+                    root.statistics.read(cx).counted.window,
+                )
+            })
+        });
+
+        assert_ne!(read_before, Window::Week);
+        assert_eq!(named_while_reading, (Window::Week, read_before));
+
+        driven.until(|root, cx| root.statistics.read(cx).counted.window == Window::Week);
+
+        driven.click("statistics-window-2");
+        driven.until(|root, cx| root.library.read(cx).window() == Window::Year);
         driven.until(|root, cx| root.heard_rows(cx) == 1);
 
         driven.click("statistics-window-3");
@@ -1804,6 +1915,7 @@ mod tests {
                 .collect::<Vec<f32>>(),
             vec![0.25, 1.0, 0.5]
         );
+        assert_eq!(chart.ceiling, Duration::from_secs(2_400));
     }
 
     #[test]
@@ -1852,17 +1964,17 @@ mod tests {
 
         assert!(chart.bars.is_empty());
         assert_eq!(chart.tallest, Duration::ZERO);
-        assert_eq!(chart.axis(), None);
+        assert!(chart.names_on_the_axis().is_empty());
     }
 
     #[test]
-    fn one_day_is_one_bar_reading_today_at_both_ends_of_the_axis() {
+    fn one_day_is_one_bar_named_today() {
         let days = [a_day(0, 3, Duration::from_secs(900))];
         let chart = Chart::in_calendar(&days, now(), &Calendar::utc(), BARS_AT_MOST);
 
         assert_eq!(chart.bars.len(), 1);
-        assert_eq!(chart.bars[0].share, 1.0);
-        assert_eq!(chart.axis(), Some(("today".to_owned(), "today".to_owned())));
+        assert_eq!(chart.bars[0].share, 0.75);
+        assert_eq!(chart.names_on_the_axis(), [Some("today".to_owned())]);
     }
 
     #[test]
@@ -1954,11 +2066,44 @@ mod tests {
         ];
         let chart = Chart::in_calendar(&days, now(), &Calendar::utc(), BARS_AT_MOST);
 
-        assert!((chart.average_share - 2.0 / 3.0).abs() < 1e-5);
+        assert_eq!(chart.ceiling, Duration::from_secs(3_600));
+        assert!((chart.average_share - 2_000.0 / 3_600.0).abs() < 1e-5);
         assert_eq!(chart.average, Duration::from_secs(2_000));
         assert_eq!(chart.says(), "33m on average · 50m at the peak");
         assert!(chart.is_the_peak(chart.bars[1]));
         assert!(!chart.is_the_peak(chart.bars[0]));
+    }
+
+    #[test]
+    fn the_scale_stands_on_a_round_figure_whose_half_is_round_too() {
+        let read = |minutes: u64| {
+            let ceiling = a_round_ceiling_over(Duration::from_secs(minutes * SECONDS_A_MINUTE));
+
+            (on_the_scale(ceiling), on_the_scale(ceiling / 2))
+        };
+
+        assert_eq!(read(22), ("30m".to_owned(), "15m".to_owned()));
+        assert_eq!(read(41), ("1h".to_owned(), "30m".to_owned()));
+        assert_eq!(read(400), ("8h".to_owned(), "4h".to_owned()));
+        assert_eq!(read(1_441), ("40h".to_owned(), "20h".to_owned()));
+        assert_eq!(a_round_ceiling_over(Duration::ZERO), Duration::ZERO);
+    }
+
+    #[test]
+    fn a_long_run_names_a_few_bars_evenly_back_from_the_last() {
+        let days: Vec<Day> = (0..30)
+            .map(|index| a_day(29 - index, 1, Duration::from_secs(60)))
+            .collect();
+        let chart = Chart::in_calendar(&days, now(), &Calendar::utc(), BARS_AT_MOST);
+
+        let named: Vec<usize> = chart
+            .names_on_the_axis()
+            .iter()
+            .enumerate()
+            .filter_map(|(at, name)| name.as_ref().map(|_| at))
+            .collect();
+
+        assert_eq!(named, [5, 11, 17, 23, 29]);
     }
 
     #[test]

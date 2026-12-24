@@ -1353,8 +1353,7 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   `soft_edge`, the short shadow, presses stopped). `kit::rule` is the soft hairline between a
   surface's parts. `kit::ledger(across, cells)` is figures that belong together on one surface: a
   `kit::section` cut into lines of `across` equal cells by hairlines (a short last line keeps its
-  empty cells, so the columns hold), used by the Statistics counts, number ones and moments, and
-  Wrapped's tallies. The sharing, matching and Wrapped cards and the playlist picker are `kit::sheet`s
+  empty cells, so the columns hold), used by Wrapped's tallies. The sharing, matching and Wrapped cards and the playlist picker are `kit::sheet`s
   too (the picker's scrim keeps its own press, which leaves the naming), and the record card is a
   `kit::floating`. **A shadow is one of three casts and no view builds its own**:
   `kit::Casts::casting(Cast)` is `Long` (a sheet, the magnified cover, the drop card), `Short` (what
@@ -1388,6 +1387,8 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
 - **A choice is drawn by what it is, never a row of pills.** A few short values, one held:
   `kit::segmented` over `kit::segment`s (a statistics window, a Wrapped year, a lyric reading, a row
   cap, a speaker's place). The held segment wears the chosen tab's wash and weight.
+  A segment and a tab each keep the width of their name at semibold (`as_wide_as_when_chosen`), so
+  holding another moves none of its neighbours.
   A list with a long name or an open end: `kit::pick`, the held value and a
   chevron, its press opening a `Menu` of `Menu::chooses` entries, a check on the held one and room kept
   on the rest (*Fit toward*, *Preferred measurer*, *Heard through*; `pick` on a band's kind opens the
@@ -2667,31 +2668,46 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   - **The column stands in the window's middle in either direction**: `welcome-placed` is
     `mx_auto` within the panel, its insets the same on both sides
     (`the_welcome_column_stands_in_the_middle_of_the_window_in_either_language`).
-- **The Statistics pane reads top down from one figure to the rankings** (`views/statistics.rs`):
-  *Time listened* and its pace over every day the window spans (`the_pace_of`) set on the page at
-  `text_lyric`, no card and no gradient under it, beside four counts; the number ones with their
-  art, the chart, the moments (busiest day, longest run, the hour and the day heard most), when in
-  the day and the week, genres beside the sound, tracks, then albums beside artists. **Figures that
-  belong together are one `kit::ledger`, never a tile each**: the counts, the number ones and the
-  moments are each one bordered surface (`kit::section`'s shape) cut into equal cells by hairlines,
-  `across` cells a line (four, three and four when wide; two, one and two below), a cell an eyebrow
-  over its figure with no icon in a tinted square. **One colour, one meaning holds in a chart**:
-  every meter and bar is the accent (`a_fill`), the first or the peak whole and the rest worn
-  thinner; a genre is not given a hue of its own. **Two columns stand only from `statistics_two_columns()`**, read off the `grid_width` a
+- **The Statistics pane reads top down from one figure to the rankings** (`views/statistics.rs`), its
+  parts set on the pane's own ground with no card around any, each under a `kit::shelf_name`
+  (`a_part`), as the inspector and an artist's page are. The heading holds the title, *Wrapped* and the
+  windows on one line, the windows alone falling beneath at the start where there is no room. The
+  line under the title and what an empty pane says name the window the counts were read over
+  (`CountedOver`, the two landing together), never the one just pressed, whose segment is lit at once
+  (`a_window_pressed_reads_what_was_heard_over_it_and_names_the_last_one_until_it_lands`). Then:
+  *Time listened* and its pace over every day the window spans (`the_pace_of`) at `text_lyric` beside
+  four counts whose figures share its line height, so labels and figures stand level; the number ones
+  with their art; *Listening by day*; *When you listen*, the moments (busiest day, longest run, the
+  hour and the day heard most, each with its time) over the hours and the weekdays; genres beside the
+  sound, tracks, then albums beside artists. The counts, the number ones and the moments are
+  `kit::facts` (four, three and four across when wide; two, one and two below). **One colour, one
+  meaning holds in a chart**: every meter and bar is the accent (`a_fill`), the first or the peak whole
+  and the rest worn thinner; a genre is not given a hue of its own. **Two columns stand only from
+  `statistics_two_columns()`**, read off the `grid_width` a
   `kit::measures_the_grid` under the pane writes, not a wrapping row (taffy sizes a wrapping flex item
   at min-content width); below it everything stacks. A ranked row is a `tall_row`: rank, art, name over
   its by-line (the maker and plays), then a meter `theme::row_plays()` wide filled to its share of
   the first row and the time heard right-aligned in `theme::row_length()`, so the shares line up as
-  a column instead of a wash of a different length behind every name. The three lists stay one reach run in
-  order (`heard_rows`).
+  a column instead of a wash of a different length behind every name. A list reaches out by
+  `ROW_INSET` on both sides, so what a row holds stands on the edges of the headings and the reach
+  mark runs past them. The three lists stay one reach run in order (`heard_rows`).
 - **The statistics chart is `div`s, not a canvas** (a few dozen discrete bars; a `div` carries a
-  `hint::Names` hover free). `a_standing_bar` is every bar of the three charts, the peak lit, the rest
-  the accent worn thinner. The header says the average, drawn as a line, and the peak, and how many
+  `hint::Names` hover free). `a_standing_bar` is every bar of the three charts, square at its foot and
+  at most `chart_bar_widest()` or `hour_bar_widest()` wide, the peak lit, the rest
+  the accent worn thinner. **The scale stands on a round ceiling over the tallest bar**
+  (`a_round_ceiling_over`, whose half is round too:
+  `the_scale_stands_on_a_round_figure_whose_half_is_round_too`), each reading centred on the guide it
+  names. The header says the average, drawn as a line, and the peak, and how many
   days a folded bar holds, since a peak over four days is not a day's. A day with no plays still draws
-  its baseline; a run over `BARS_AT_MOST` (120) folds whole days into one bar. Axis: *today*, *yesterday*, else the date via
+  its baseline; a run over `BARS_AT_MOST` (120) folds whole days into one bar. Axis: up to eight bars
+  are each named, a longer run by five or fewer names evenly back from the last
+  (`a_long_run_names_a_few_bars_evenly_back_from_the_last`), a name centred beneath its own bar by a
+  row of cells laid out as the bars are (`named_beneath`), the outermost of a crowded row held inside
+  the plot. A name is *today*, *yesterday*, else the date via
   `resonate-core::CivilDate` of the day `Calendar::local` puts each bar's midnight on (the calendar
   history buckets plays by); `Chart::in_calendar` takes one so tests hold the axis to UTC and a zone
-  east of it (`a_day_is_dated_in_the_listeners_calendar_rather_than_greenwichs`).
+  east of it (`a_day_is_dated_in_the_listeners_calendar_rather_than_greenwichs`). A date is said
+  through `format::opening_figures`, since one read from the right opens on its day.
 - **Home is the first row of the sidebar, the pane a launch opens and the one a hidden or missing
   pane falls back to** (`Pane::Home`, `views/home.rs`; `Section::Start`, the one section with no
   label over it). It follows the phones' Home (`ios.md`), and the *Suggestions* pane, the *Listening

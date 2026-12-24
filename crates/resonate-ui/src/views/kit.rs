@@ -1074,10 +1074,6 @@ pub(crate) fn section_name(text: impl Into<SharedString>) -> Stateful<Div> {
         .child(paragraph(text))
 }
 
-pub(crate) fn section_body() -> Div {
-    div().flex().flex_col().gap_4().px_4().py_3()
-}
-
 pub(crate) fn field(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
     div()
         .flex()
@@ -1514,6 +1510,25 @@ pub(crate) fn segmented() -> Div {
         .border_color(rgb(theme::border()))
 }
 
+fn as_wide_as_when_chosen(label: SharedString) -> Div {
+    div()
+        .relative()
+        .child(
+            div()
+                .invisible()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(label.clone()),
+        )
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .justify_center()
+                .child(div().flex_none().child(label)),
+        )
+}
+
 pub(crate) fn segment(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -1558,7 +1573,7 @@ pub(crate) fn segment(
                     .lit_under_the_pointer(id, |option| option.text_color(rgb(theme::text())))
             },
         )
-        .child(label)
+        .child(as_wide_as_when_chosen(label))
 }
 
 pub(crate) fn tab_strip() -> Div {
@@ -1617,7 +1632,7 @@ pub(crate) fn tab(
                     .lit_under_the_pointer(id, |tab| tab.text_color(rgb(theme::text())))
             },
         )
-        .child(label)
+        .child(as_wide_as_when_chosen(label))
 }
 
 pub(crate) fn switch(id: impl Into<ElementId>, on: bool) -> Stateful<Div> {

@@ -13,10 +13,14 @@ const FIRST_STRONG_ISOLATE: char = '\u{2068}';
 const POP_ISOLATE: char = '\u{2069}';
 
 pub(crate) fn opening_year(year: i32) -> String {
+    opening_figures(year.to_string())
+}
+
+pub(crate) fn opening_figures(line: String) -> String {
     if resonate_words::spoken().is_right_to_left() {
-        format!("{FIRST_STRONG_ISOLATE}{year}{POP_ISOLATE}")
+        format!("{FIRST_STRONG_ISOLATE}{line}{POP_ISOLATE}")
     } else {
-        year.to_string()
+        line
     }
 }
 
@@ -183,6 +187,10 @@ mod tests {
         resonate_words::speak(resonate_words::Language::Hebrew);
 
         assert_eq!(opening_year(2001), "\u{2068}2001\u{2069}");
+        assert_eq!(
+            opening_figures("12 בדצמ׳".to_owned()),
+            "\u{2068}12 בדצמ׳\u{2069}"
+        );
 
         resonate_words::speak(resonate_words::Language::English);
     }

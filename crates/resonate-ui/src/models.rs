@@ -274,8 +274,14 @@ impl Grew {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct CountedOver {
+    pub(crate) window: Window,
+    pub(crate) counts: Statistics,
+}
+
 struct Standing {
-    statistics: Statistics,
+    counted: CountedOver,
     heard: Option<Heard>,
     suggestions: Arc<[Suggestion]>,
     heard_last: Arc<[Album]>,
@@ -922,7 +928,7 @@ struct Hearing {
 }
 
 struct Landed {
-    counts: Option<Statistics>,
+    counted: Option<CountedOver>,
     heard: Option<Heard>,
     short_of: Option<ShortOf>,
     offered: Option<Arc<[Suggestion]>>,
@@ -1350,7 +1356,7 @@ impl LibraryModel {
                 owed: true,
             },
             landed: Landed {
-                counts: None,
+                counted: None,
                 heard: None,
                 short_of: None,
                 offered: None,
