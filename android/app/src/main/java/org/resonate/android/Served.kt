@@ -24,6 +24,8 @@ import org.resonate.android.nativecore.MintedJellyfinDevice
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.MusicProvider
 import org.resonate.android.nativecore.ServedService
+import org.resonate.android.nativecore.ServiceBackend
+import org.resonate.android.nativecore.ServiceRoles
 import org.resonate.android.nativecore.Track
 
 val SERVED_SCHEMES = listOf("subsonic", "jellyfin", "tidal", "resonate", "hifi-api", "monochrome")
@@ -68,27 +70,36 @@ fun ProviderAccountBook?.servedAccounts(online: Boolean, hostedServices: Boolean
 fun chosenService(services: List<ServedService>, picked: String?): ServedService? =
     services.firstOrNull { it.scheme == picked } ?: services.firstOrNull()
 
+data class ServedFrom(val accounts: List<DownloadAccount>, val roles: List<ServiceRoles>)
+
 class Served(
     private val library: LibraryRepository,
     private val scope: CoroutineScope,
     online: StateFlow<Boolean>,
     book: StateFlow<ProviderAccountBook?>,
     hostedServices: StateFlow<Boolean>,
+    private val roles: StateFlow<List<ServiceRoles>>,
     private val deviceMinted: (List<MintedJellyfinDevice>) -> Unit,
 ) {
-    val accounts: StateFlow<List<DownloadAccount>> =
-        combine(online, book, hostedServices) { on, kept, hosted -> kept.servedAccounts(on, hosted) }
+    val from: StateFlow<ServedFrom> =
+        combine(online, book, hostedServices, roles) { on, kept, hosted, chosen ->
+                ServedFrom(kept.servedAccounts(on, hosted), chosen)
+            }
             .distinctUntilChanged()
-            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+            .stateIn(scope, SharingStarted.Eagerly, ServedFrom(emptyList(), roles.value))
 
     private val given = MutableStateFlow<List<ServedService>>(emptyList())
     val services: StateFlow<List<ServedService>> = given
 
+    private val reached = MutableStateFlow<List<ServiceBackend>>(emptyList())
+    val backends: StateFlow<List<ServiceBackend>> = reached
+
     val serving: StateFlow<Boolean> =
         services.map { it.isNotEmpty() }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    private class Bound(val native: MobilePlayer, val accounts: List<DownloadAccount>)
+    private class Bound(val native: MobilePlayer, val from: ServedFrom)
 
+    private val handing = Any()
     @Volatile private var bound: Bound? = null
     private var applying: Job? = null
     private val slots = Semaphore(COVERS_AT_ONCE)
@@ -111,14 +122,12 @@ class Served(
         bound = null
         applying =
             scope.launch {
-                accounts.collect { asked ->
+                from.collect {
                     forgetCovers()
                     bound = null
                     given.value =
                         withContext(Dispatchers.IO) {
-                            native.serveFrom(asked)
-                            keepMintedDevices(native)
-                            bound = Bound(native, asked)
+                            bound = Bound(native, serve(native))
                             native.servedServices()
                         }
                 }
@@ -126,15 +135,20 @@ class Served(
     }
 
     suspend fun bind(native: MobilePlayer) {
-        val asked = accounts.value
         val current = bound
-        if (current != null && current.native === native && current.accounts == asked) return
-        withContext(Dispatchers.IO) {
-            native.serveFrom(asked)
-            keepMintedDevices(native)
-            bound = Bound(native, asked)
-        }
+        if (current != null && current.native === native && current.from == from.value) return
+        withContext(Dispatchers.IO) { bound = Bound(native, serve(native)) }
     }
+
+    fun serve(native: MobilePlayer): ServedFrom =
+        synchronized(handing) {
+            val latest = from.value.copy(roles = roles.value)
+            native.configureServiceRoles(latest.roles)
+            reached.value = native.serviceBackends(latest.accounts)
+            native.serveFrom(latest.accounts)
+            latest
+        }
+            .also { keepMintedDevices(native) }
 
     private fun keepMintedDevices(native: MobilePlayer) {
         val minted = native.mintedJellyfinDevices()

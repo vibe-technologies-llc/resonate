@@ -113,6 +113,7 @@ fun ServerPage(state: ServerPageState, presses: ServerPresses, actions: ServedPr
     val firstPage = state.firstPage
     val found = state.found
     val title = chosen?.title.orEmpty()
+    val plays = chosen?.plays != false
     val words = words()
     Page(stringResource(R.string.server_title)) { padding ->
         val direction = LocalLayoutDirection.current
@@ -130,7 +131,7 @@ fun ServerPage(state: ServerPageState, presses: ServerPresses, actions: ServedPr
             val asked = found
             if (asked == null) {
                 LoadedContent(firstPage, presses::readFirstPageAgain) { shown ->
-                    FoundList(shown, below, actions, "served-first-page") {
+                    FoundList(shown, below, actions, plays, "served-first-page") {
                         EmptyState(
                             Icons.Rounded.Search,
                             searchHeadline(words, title),
@@ -140,7 +141,7 @@ fun ServerPage(state: ServerPageState, presses: ServerPresses, actions: ServedPr
                 }
             } else {
                 LoadedContent(asked, presses::searchServiceAgain) { shown ->
-                    FoundList(shown, below, actions, "served-found") {
+                    FoundList(shown, below, actions, plays, "served-found") {
                         EmptyState(
                             Icons.Rounded.Search,
                             stringResource(R.string.server_nothing_matches),
@@ -183,6 +184,7 @@ private fun FoundList(
     found: ServedFound,
     padding: PaddingValues,
     actions: ServedPresses,
+    plays: Boolean,
     tag: String,
     empty: @Composable () -> Unit,
 ) {
@@ -196,20 +198,25 @@ private fun FoundList(
         if (found.artists.isNotEmpty()) {
             item("artists") { SectionHeader(stringResource(R.string.server_artists)) }
             items(found.artists, key = { "artist:${it.uri}" }) { artist ->
-                ServedArtistRow(artist, onClick = { navigator.open(artist.screen()) }, actions = actions)
+                ServedArtistRow(artist, onClick = { navigator.open(artist.screen()) }, actions = actions, plays = plays)
             }
         }
         if (found.albums.isNotEmpty()) {
             item("albums") { SectionHeader(stringResource(R.string.server_albums)) }
             items(found.albums, key = { "album:${it.uri}" }) { album ->
-                ServedAlbumRow(album, onClick = { navigator.open(album.screen()) }, actions = actions)
+                ServedAlbumRow(album, onClick = { navigator.open(album.screen()) }, actions = actions, plays = plays)
             }
         }
         if (found.songs.isNotEmpty()) {
             item("songs") { SectionHeader(stringResource(R.string.server_songs)) }
             items(found.songs.size, key = { "song:${found.songs[it].uri}" }) { index ->
                 val song = found.songs[index]
-                ServedSongRow(song, onClick = { actions.playFrom(found.songs, index) }, actions = actions)
+                ServedSongRow(
+                    song,
+                    onPlay = { actions.playFrom(found.songs, index) },
+                    actions = actions,
+                    plays = plays,
+                )
             }
         }
     }

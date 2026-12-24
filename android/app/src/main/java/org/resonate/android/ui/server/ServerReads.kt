@@ -13,10 +13,9 @@ import org.resonate.android.ui.library.Loaded
 import org.resonate.android.ui.library.Retry
 
 suspend fun <T> Resonate.asked(load: (MobilePlayer) -> T): Result<T> {
-    val accounts = features.served.accounts.value
     return read { native ->
         withContext(Dispatchers.IO) {
-            native.serveFrom(accounts)
+            features.served.serve(native)
             load(native)
         }
     }
@@ -24,7 +23,7 @@ suspend fun <T> Resonate.asked(load: (MobilePlayer) -> T): Result<T> {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 fun <T> Resonate.servedRead(retry: Retry, load: (MobilePlayer) -> T): Flow<Loaded<T>> =
-    combine(features.served.accounts, retry.asked) { accounts, _ -> accounts }
+    combine(features.served.from, retry.asked) { from, _ -> from }
         .flatMapLatest {
             flow {
                 emit(Loaded.Loading)

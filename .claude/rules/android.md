@@ -566,7 +566,7 @@ translation or larger text can send the second button to a line of its own.
 **Settings is a page of navigation rows in six groups, the phones' shared root** (`SettingsScreen`,
 `SettingsCatalog.kt`): a search field, then *Sound* (Equaliser, Sound processing, Audio output, Playback),
 *Library* (Music folders, Library tools, Listening statistics, Made for you, Saved for later, Manage storage), *Online &
-services* (Online features, the root's one switch; Download sources; Server, only while serving;
+services* (Online features and Explore, the root's switches; *Suggestions picked by*, only while Explore is on; Download sources; Server, only while serving;
 Scrobbling; Spotify), *Devices* (Device sync), *Appearance* (Appearance) and *App* (Playback
 notifications, with *Allow* while refused; Check for updates, Android's alone so far; Welcome tour, opening the first-launch tour again; and the version, a
 newer release told under it). Under the search the page leads with what the phone plays through (`SoundingThrough`: the route named large over the stream's format, opening *Audio output*), so *Sound* lists no *Audio output* row while it shows; a typed query hides the lead and finds the row, and both carry the tag `setting-output`. Every row is an icon, its page's title and
@@ -1840,7 +1840,10 @@ stays empty (`ProviderAccountRecordsTest`, `ProviderAccountStoreTest`). Every ch
 renewed token's. Settings › Download sources lists the accounts with their switches and what each
 needs (`accountSummary`) and offers *Add a source* per kind; an account opens in its own page
 (`Screen.ProviderAccount`: an id, or none for a new one that is stored only on *Add*) with its
-fields, TIDAL sign-in and *Remove* (confirmed). *Ask the hosted services* stays one switch for all. A renewed refresh token reaches an open account page as that field alone once the listener has typed into the draft; a draft still equal to the stored account follows it whole.
+fields, TIDAL sign-in and *Remove* (confirmed). *Ask the hosted services* stays one switch for all. The page ends in *Stream and download*: a
+switch for each role each reachable service offers (`Served.backends`, `service_backends`), kept as
+`service-roles` by `KeptServiceRoles` (`tidal=stream,subsonic=none`, the services with a role off
+alone; text that does not read leaves everything on). A renewed refresh token reaches an open account page as that field alone once the listener has typed into the draft; a draft still equal to the stored account follows it whole.
 
 **A download is a job** (`downloads.rs`), several at once: `begin_download(song)` answers its
 number, `find_download(job, accounts)` races every account it is given through `Providers::first` (registration
@@ -1998,11 +2001,12 @@ with the *Saved N recordings for later* notice), and the card opening the artist
 **The Server page browses and plays every service that plays in place** (Subsonic, Jellyfin or Emby, TIDAL,
 the keyed Resonate server, hifi-api and Monochrome; `mobile.md`'s *Services played in place*; `Served.kt`,
 `ui/server/`). `Served` (`LibraryFeatures.served`) derives the accounts from the download accounts,
-the online switch and *Ask the hosted services*: every account that is on and ready
+the online switch, *Ask the hosted services* and each service's roles (`Served.from`, a `ServedFrom`): every account that is on and ready
 (`ProviderAccountBook.asked`, the list `find_download` is given), less a Monochrome or hifi-api
 account with no server while hosted services are declined (so a toggle changes the list handed
 over), and none while online is off (`servedAccounts`). `Served.begin` hands each change to
-`serve_from` (so the slot the player's own `Sources` read on every open follows the accounts) and
+`Served.serve`, which tells `configure_service_roles`, reads `service_backends` and calls
+`serve_from` under one lock (so the slot the player's own `Sources` read on every open follows the accounts) and
 publishes `served_services` as `Served.services`; every browse binds again first (`Resonate.asked`,
 `serve_from` being idempotent for the same list), so a read never races the collector. **It is a page of Settings, not a root, as
 on iOS and the desktop**: `Setting.SERVER` (*Online & services*) opens `Screen.Server` and is listed
@@ -2021,7 +2025,8 @@ boundary's sentence, which also says a browse a service does not offer; changed 
 again); an artist page is its header (Play and Shuffle over the artist's songs) and a shelf of
 album cards; an album page is the library album's, numbered by the service's track number, a row
 playing the album from it. Monochrome and the keyed Resonate server are searched for songs alone.
-Every row, card and page has *Play*, *Play next* and *Add to queue* in a menu; an album or artist
+Every row, card and page has *Play*, *Play next* and *Add to queue* in a menu, but where its
+service may not stream (`playSongsOf`), whose songs are listed and not pressed; an album or artist
 is expanded to its songs off the main thread (`served_song_uris`, in `ServerActions`) before the
 controller or the queue is given them, since a network call must not hold the ordered worker. **A
 served song plays through the controller as a library one does**: `Playback.playServed` sets media
@@ -2629,8 +2634,12 @@ the mark, while shutdown preserves it. Overriding that choice made every explici
 ### Explore in Suggestions
 
 Suggestions places generated Explore playlist cards right under the first shelf, opening
-`ExplorePlaylistScreen` with Play, Shuffle, Download all and Refresh controls. Local mix
+`ExplorePlaylistScreen` with Play, Shuffle, *Download all* (over the songs that may be downloaded, absent where none may) and Refresh controls. Local mix
 screens offer an Include suggestions toggle (`ExploreMixToggle`) that weaves streamed rows
 inline (`ExploreWovenRow`) and plays blended queues via `playMixed`. `QueueSheet` and
-`NowPlaying` show `ExploreDownloadButton` on remembered streamed suggestions, and `QueueSheet`
-offers `MixIntoQueueButton`. The Online settings switch persists the choice and defaults to on.
+`NowPlaying` show `ExploreDownloadButton` on remembered streamed suggestions that may be
+downloaded, and `QueueSheet` offers `MixIntoQueueButton` while a service plays. The Online settings
+switch persists the choice and defaults to on; *Suggestions picked by* beneath it
+(`Setting.SUGGESTED_BY`, `LibraryFeatures.suggestBy`) chooses Resonate, TIDAL or YouTube Music, kept
+as `suggestion-algorithm` (`StoredChoices.suggestedBy`, anything else read as Resonate) and told to
+`configure_suggestion_algorithm`, and what is drawn of Explore reads again when it moves.

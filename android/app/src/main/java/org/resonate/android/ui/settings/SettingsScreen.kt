@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Recommend
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Speaker
@@ -77,6 +78,7 @@ import org.resonate.android.Words
 import org.resonate.android.nativecore.NewerRelease
 import org.resonate.android.nativecore.PlaybackPreferences
 import org.resonate.android.nativecore.SignalPath
+import org.resonate.android.nativecore.SuggestedBy
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.OpensChevron
@@ -99,6 +101,7 @@ import org.resonate.android.words
 class SettingsViewModel(private val resonate: Resonate) : ViewModel() {
     val online = resonate.features.online
     val explore = resonate.features.explore
+    val suggestedBy = resonate.features.suggestedBy
     val appearance = resonate.features.appearance.appearance
     val serving = resonate.features.served.serving
     val preferences = resonate.library.preferences
@@ -112,6 +115,8 @@ class SettingsViewModel(private val resonate: Resonate) : ViewModel() {
     fun setOnline(enabled: Boolean) = resonate.features.setOnline(enabled)
 
     fun setExplore(enabled: Boolean) = resonate.features.setExplore(enabled)
+
+    fun suggestBy(algorithm: SuggestedBy) = resonate.features.suggestBy(algorithm)
 
     fun allowNotifications() = resonate.host.allowNotifications()
 
@@ -145,6 +150,7 @@ private val Setting.icon: ImageVector
             Setting.MUSICBRAINZ_COPY -> Icons.Rounded.Dataset
             Setting.ONLINE -> Icons.Rounded.Public
             Setting.EXPLORE -> Icons.Rounded.Explore
+            Setting.SUGGESTED_BY -> Icons.Rounded.Recommend
             Setting.PROVIDERS -> Icons.Rounded.CloudDownload
             Setting.SERVER -> Icons.Rounded.Cloud
             Setting.SCROBBLING -> Icons.Rounded.History
@@ -184,11 +190,24 @@ private val Setting.destination: Screen?
             Setting.APPEARANCE -> Screen.Appearance
             Setting.ONLINE,
             Setting.EXPLORE,
+            Setting.SUGGESTED_BY,
             Setting.NOTIFICATIONS,
             Setting.UPDATES,
             Setting.WELCOME_TOUR,
             Setting.VERSION -> null
         }
+
+fun suggestedByChoices(words: Words): List<Choice<SuggestedBy>> =
+    SuggestedBy.entries.map { algorithm ->
+        when (algorithm) {
+            SuggestedBy.RESONATE ->
+                Choice(algorithm, "Resonate", words.string(R.string.suggested_by_resonate))
+            SuggestedBy.TIDAL ->
+                Choice(algorithm, "TIDAL", words.string(R.string.suggested_by_tidal))
+            SuggestedBy.YOUTUBE_MUSIC ->
+                Choice(algorithm, "YouTube Music", words.string(R.string.suggested_by_youtube_music))
+        }
+    }
 
 fun equaliserStatus(words: Words, preferences: PlaybackPreferences?): String =
     when {
@@ -212,6 +231,7 @@ private fun versionOf(context: Context): String =
 data class SettingsState(
     val online: Boolean,
     val explore: Boolean,
+    val suggestedBy: SuggestedBy,
     val appearance: Appearance,
     val serving: Boolean,
     val preferences: PlaybackPreferences?,
@@ -234,6 +254,8 @@ interface SettingsPresses {
 
     fun setExplore(enabled: Boolean)
 
+    fun suggestBy(algorithm: SuggestedBy)
+
     fun allowNotifications()
 
     fun checkForUpdates(on: Boolean)
@@ -255,6 +277,8 @@ private class ModelSettingsPresses(
 
     override fun setExplore(enabled: Boolean) = model.setExplore(enabled)
 
+    override fun suggestBy(algorithm: SuggestedBy) = model.suggestBy(algorithm)
+
     override fun allowNotifications() = model.allowNotifications()
 
     override fun checkForUpdates(on: Boolean) = model.checkForUpdates(on)
@@ -273,6 +297,7 @@ fun SettingsScreen() {
     val context = LocalContext.current
     val online by model.online.collectAsStateWithLifecycle()
     val explore by model.explore.collectAsStateWithLifecycle()
+    val suggestedBy by model.suggestedBy.collectAsStateWithLifecycle()
     val appearance by model.appearance.collectAsStateWithLifecycle()
     val serving by model.serving.collectAsStateWithLifecycle()
     val preferences by model.preferences.collectAsStateWithLifecycle()
@@ -294,6 +319,7 @@ fun SettingsScreen() {
         SettingsState(
             online = online,
             explore = explore,
+            suggestedBy = suggestedBy,
             appearance = appearance,
             serving = serving,
             preferences = preferences,
@@ -316,10 +342,11 @@ fun SettingsPage(state: SettingsState, presses: SettingsPresses) {
     val othersKept = keptForOthers(state.route, state.bound).isNotEmpty()
     var query by rememberSaveable { mutableStateOf("") }
     val matches =
-        remember(query, state.serving, othersKept, words) {
+        remember(query, state.serving, state.explore, othersKept, words) {
             matchingSettings(words, query).filter { match ->
                 when (match.setting) {
                     Setting.SERVER -> state.serving
+                    Setting.SUGGESTED_BY -> state.explore
                     Setting.OUTPUT_CURVES -> othersKept
                     else -> true
                 }
@@ -377,6 +404,16 @@ fun SettingsPage(state: SettingsState, presses: SettingsPresses) {
                                 checked = state.explore,
                                 onCheckedChange = presses::setExplore,
                                 modifier = Modifier.testTag("setting-explore"),
+                            )
+                        Setting.SUGGESTED_BY ->
+                            ChoiceRow(
+                                title = title,
+                                choices = suggestedByChoices(words),
+                                selected = state.suggestedBy,
+                                onChoose = presses::suggestBy,
+                                icon = setting.icon,
+                                supporting = detail,
+                                modifier = Modifier.testTag("setting-suggested-by"),
                             )
                         Setting.APPEARANCE ->
                             SettingRow(

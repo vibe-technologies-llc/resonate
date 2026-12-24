@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -79,6 +80,7 @@ import org.resonate.android.nativecore.SearchRelease
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.OutputStream
 import org.resonate.android.nativecore.Snapshot
+import org.resonate.android.nativecore.SuggestedBy
 import org.resonate.android.nativecore.SyncConfig
 import org.resonate.android.nativecore.SyncStatus
 import org.resonate.android.nativecore.SyncedDevice
@@ -250,6 +252,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
     val online = MutableStateFlow(settings.getBoolean("online", true))
     val explore = MutableStateFlow(settings.getBoolean("explore", true))
     val hostedServices = MutableStateFlow(settings.getBoolean("hosted-services", true))
+    val suggestedBy = MutableStateFlow(StoredChoices.suggestedBy(settings::storedText))
+    private val serviceRoles = MutableStateFlow(KeptServiceRoles.read(settings.storedText(KeptServiceRoles.KEY)))
     val enrichOnMetered = MutableStateFlow(settings.getBoolean("enrich-on-metered", false))
     val downloadOnMetered = MutableStateFlow(StoredChoices.downloadOnMetered(settings::storedFlag))
     val downloadsWaitOnTheMeter = MutableStateFlow(false)
@@ -259,7 +263,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
             downloads.wantsChanged()
         }
     val served =
-        Served(library, scope, online, providerAccounts, hostedServices) { minted ->
+        Served(library, scope, online, providerAccounts, hostedServices, serviceRoles) { minted ->
             changeAccounts { it.deviceMinted(minted) }
         }
     val folders = MutableStateFlow<List<MusicFolder>>(emptyList())
@@ -539,6 +543,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
         native.configureOnline(online.value)
         native.configureHostedServices(hostedServices.value)
+        native.configureSuggestionAlgorithm(suggestedBy.value)
+        native.configureServiceRoles(serviceRoles.value)
         native.configureEnrichOnMetered(enrichOnMetered.value)
         native.configureDownloadOnMetered(downloadOnMetered.value)
         val kept = historyKept.value
@@ -782,6 +788,26 @@ class LibraryFeatures(private val context: Context, private val library: Library
     fun setExplore(enabled: Boolean) {
         explore.value = enabled
         settings.edit().putBoolean("explore", enabled).apply()
+    }
+
+    fun suggestBy(algorithm: SuggestedBy) {
+        work { native ->
+            native.configureSuggestionAlgorithm(algorithm)
+            suggestedBy.value = algorithm
+            settings
+                .edit()
+                .putString(StoredChoices.SUGGESTION_ALGORITHM, StoredChoices.keptAs(algorithm))
+                .commit()
+        }
+    }
+
+    fun turnService(scheme: String, role: ServiceRole, on: Boolean) {
+        val chosen = serviceRoles.updateAndGet { it.turned(scheme, role, on) }
+        settings.edit().putString(KeptServiceRoles.KEY, KeptServiceRoles.written(chosen)).apply()
+        work { native ->
+            served.serve(native)
+            downloads.wantsChanged()
+        }
     }
 
     fun setHostedServices(enabled: Boolean) {

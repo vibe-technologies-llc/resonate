@@ -236,6 +236,12 @@ enum class Setting(
         R.string.explore_setting_detail,
         emptyList(),
     ),
+    SUGGESTED_BY(
+        SettingsGroup.ONLINE,
+        R.string.suggested_by,
+        R.string.suggested_by_detail,
+        names = listOf("TIDAL", "YouTube Music"),
+    ),
     PROVIDERS(
         SettingsGroup.ONLINE,
         R.string.settings_providers_title,
@@ -245,6 +251,7 @@ enum class Setting(
             R.string.settings_inner_add_a_source,
             R.string.settings_inner_server_address,
             R.string.settings_inner_sign_in_with_tidal,
+            R.string.providers_roles,
         ),
     ),
     SERVER(

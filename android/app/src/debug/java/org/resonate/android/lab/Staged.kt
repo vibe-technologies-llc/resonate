@@ -41,6 +41,8 @@ import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.coroutines.EmptyCoroutineContext
 import org.resonate.android.Accent
+import org.resonate.android.ServiceRole
+import org.resonate.android.nativecore.SuggestedBy
 import org.resonate.android.Appearance
 import org.resonate.android.AudioOutput
 import org.resonate.android.KeptAccount
@@ -101,6 +103,7 @@ import org.resonate.android.nativecore.ServedAlbum
 import org.resonate.android.nativecore.ServedArtist
 import org.resonate.android.nativecore.ServedFound
 import org.resonate.android.nativecore.ServedService
+import org.resonate.android.nativecore.ServiceBackend
 import org.resonate.android.nativecore.ServedSong
 import org.resonate.android.nativecore.ShuffleStyle
 import org.resonate.android.nativecore.SongFeel
@@ -552,6 +555,7 @@ fun SettingsOnStage(scene: LabScene) =
         SettingsState(
             online = scene.online,
             explore = true,
+            suggestedBy = SuggestedBy.RESONATE,
             appearance = stagedAppearance(),
             serving = false,
             preferences = scene.preferences,
@@ -1061,6 +1065,26 @@ private fun stagedEmptyAccount(provider: MusicProvider) =
         refreshToken = "",
     )
 
+private fun stagedBackends() =
+    listOf(
+        ServiceBackend(
+            scheme = "subsonic",
+            title = "Subsonic",
+            offersStream = true,
+            offersDownload = true,
+            stream = true,
+            download = false,
+        ),
+        ServiceBackend(
+            scheme = "jellyfin",
+            title = "Jellyfin",
+            offersStream = true,
+            offersDownload = false,
+            stream = true,
+            download = false,
+        ),
+    )
+
 @Composable
 fun ProvidersOnStage(scene: LabScene) =
     ProvidersPage(
@@ -1076,6 +1100,8 @@ fun ProvidersOnStage(scene: LabScene) =
                 ),
             hostedServices = true,
             downloadOnMetered = false,
+            online = scene.online,
+            backends = if (scene.online) stagedBackends() else emptyList(),
         ),
         Unpressed,
     )
@@ -1104,8 +1130,8 @@ fun ProviderAccountOnStage(scene: LabScene) {
 
 @Composable
 fun ServerOnStage(scene: LabScene) {
-    val subsonic = ServedService("subsonic", "Subsonic", favourites = true)
-    val monochrome = ServedService("monochrome", "Monochrome", favourites = false)
+    val subsonic = ServedService("subsonic", "Subsonic", favourites = true, plays = true, downloads = true)
+    val monochrome = ServedService("monochrome", "Monochrome", favourites = false, plays = true, downloads = true)
     val field = rememberTextFieldState()
 
     ServerPage(
@@ -1605,6 +1631,8 @@ object Unpressed :
 
     override fun setExplore(enabled: Boolean) {}
 
+    override fun suggestBy(algorithm: SuggestedBy) {}
+
     override fun allowNotifications() {}
 
     override fun checkForUpdates(on: Boolean) {}
@@ -1968,6 +1996,8 @@ object Unpressed :
     override fun setHostedServices(enabled: Boolean) {}
 
     override fun setDownloadOnMetered(enabled: Boolean) {}
+
+    override fun turnService(scheme: String, role: ServiceRole, on: Boolean) {}
 
     override fun editAccount(field: ProviderField, value: String) {}
 

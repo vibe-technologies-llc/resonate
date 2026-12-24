@@ -293,7 +293,7 @@ fun UnboxedRow(
 fun CollectionRow(
     title: String,
     supporting: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     leading: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     titleText: AnnotatedString? = null,

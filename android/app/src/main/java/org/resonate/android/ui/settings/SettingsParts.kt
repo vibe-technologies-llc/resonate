@@ -302,6 +302,7 @@ fun <T> ChoiceRow(
     onChoose: (T) -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    supporting: String? = null,
     enabled: Boolean = true,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -309,7 +310,7 @@ fun <T> ChoiceRow(
         title = title,
         modifier = modifier,
         icon = icon,
-        supporting = choices.firstOrNull { it.value == selected }?.label,
+        supporting = supporting ?: choices.firstOrNull { it.value == selected }?.label,
         enabled = enabled,
         onClick = { open = true },
     )

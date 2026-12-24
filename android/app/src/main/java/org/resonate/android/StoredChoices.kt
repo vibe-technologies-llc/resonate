@@ -2,6 +2,7 @@ package org.resonate.android
 
 import android.content.SharedPreferences
 import org.resonate.android.nativecore.KeptHistory
+import org.resonate.android.nativecore.SuggestedBy
 
 object StoredChoices {
     const val MUSICBRAINZ_COPY = "sync-musicbrainz-copy-chosen"
@@ -19,6 +20,8 @@ object StoredChoices {
 
     const val HISTORY_KEPT_DAYS = "history-kept-days"
 
+    const val SUGGESTION_ALGORITHM = "suggestion-algorithm"
+
     fun musicbrainzCopy(stored: (String) -> Boolean?): Boolean = stored(MUSICBRAINZ_COPY) ?: true
 
     fun deletionsFromOthers(stored: (String) -> Boolean?): Boolean =
@@ -28,6 +31,16 @@ object StoredChoices {
 
     fun downloadOnMetered(stored: (String) -> Boolean?): Boolean =
         stored(DOWNLOAD_ON_METERED) ?: stored(STALL_DOWNLOADS_ON_METERED)?.not() ?: true
+
+    fun suggestedBy(stored: (String) -> String?): SuggestedBy =
+        SuggestedBy.entries.firstOrNull { keptAs(it) == stored(SUGGESTION_ALGORITHM) } ?: SuggestedBy.RESONATE
+
+    fun keptAs(algorithm: SuggestedBy): String =
+        when (algorithm) {
+            SuggestedBy.RESONATE -> "resonate"
+            SuggestedBy.TIDAL -> "tidal"
+            SuggestedBy.YOUTUBE_MUSIC -> "youtube-music"
+        }
 
     fun wrappedReminded(stored: (String) -> Long?): Long? = stored(WRAPPED_REMINDED)
 
@@ -54,3 +67,5 @@ fun SharedPreferences.storedFlag(key: String): Boolean? = if (contains(key)) get
 fun SharedPreferences.storedNumber(key: String): Int? = if (contains(key)) getInt(key, 0) else null
 
 fun SharedPreferences.storedLong(key: String): Long? = if (contains(key)) getLong(key, 0L) else null
+
+fun SharedPreferences.storedText(key: String): String? = getString(key, null)

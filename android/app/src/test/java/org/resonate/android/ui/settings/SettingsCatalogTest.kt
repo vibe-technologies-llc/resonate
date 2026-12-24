@@ -89,6 +89,20 @@ class SettingsCatalogTest {
     }
 
     @Test
+    fun whoPicksTheSuggestionsIsFoundByItsTitleItsAlgorithmAndTheServicesOfferingOne() {
+        assertEquals(listOf(Setting.SUGGESTED_BY), found("picked by"))
+        assertEquals(listOf(Setting.SUGGESTED_BY), found("algorithm"))
+        assertEquals(listOf(Setting.SUGGESTED_BY), found("youtube"))
+        assertTrue(found("tidal").containsAll(listOf(Setting.SUGGESTED_BY, Setting.PROVIDERS)))
+    }
+
+    @Test
+    fun whatEachServiceIsUsedForIsFoundUnderTheDownloadSources() {
+        assertEquals("Stream and download", Setting.PROVIDERS.match(English, "stream and download")?.shownDetail)
+        assertEquals(listOf(Setting.PROVIDERS), found("stream and download"))
+    }
+
+    @Test
     fun nothingMatchesNonsense() {
         assertNull(Setting.OUTPUT.match(English, "zzzz"))
         assertTrue(found("zzzz").isEmpty())

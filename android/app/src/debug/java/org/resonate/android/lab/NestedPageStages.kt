@@ -38,6 +38,7 @@ fun ExplorePlaylistOnStage(scene: LabScene) {
         ExploreSong(
             song = servedSong(track),
             service = "Subsonic",
+            downloads = true,
             download = SearchSong(
                 recording = "lab-explore-${track.id}",
                 title = track.title,
@@ -90,7 +91,7 @@ fun ServedArtistOnStage(scene: LabScene) {
     val served = stagedServed(scene)
     val artist = served.artists.first()
     val albums = served.albums.filter { it.artist == artist.name }
-    ServedArtistPage(ServedArtistState(artist.screen(), Loaded.Ready(albums)), Unpressed)
+    ServedArtistPage(ServedArtistState(artist.screen(), Loaded.Ready(albums), plays = true), Unpressed)
 }
 
 @Composable
@@ -101,7 +102,7 @@ fun ServedAlbumOnStage(scene: LabScene) {
         scene.library.filter { it.album == album.name && it.albumArtist == album.artist }
             .sortedWith(compareBy({ it.discNumber ?: 1u }, { it.trackNumber ?: UInt.MAX_VALUE }))
             .map(::servedSong)
-    ServedAlbumPage(ServedAlbumState(album.screen(), Loaded.Ready(songs)), Unpressed)
+    ServedAlbumPage(ServedAlbumState(album.screen(), Loaded.Ready(songs), plays = true), Unpressed)
 }
 
 private fun servedSong(track: Track): ServedSong =

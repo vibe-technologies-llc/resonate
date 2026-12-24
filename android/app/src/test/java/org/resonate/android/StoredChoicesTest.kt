@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.resonate.android.nativecore.KeptHistory
+import org.resonate.android.nativecore.SuggestedBy
 
 class StoredChoicesTest {
     private fun stored(vararg held: Pair<String, Boolean>): (String) -> Boolean? = mapOf(*held)::get
@@ -47,6 +48,19 @@ class StoredChoicesTest {
         assertTrue(StoredChoices.checkForUpdates(stored()))
         assertTrue(StoredChoices.checkForUpdates(stored("check-for-updates" to true)))
         assertFalse(StoredChoices.checkForUpdates(stored("check-for-updates" to false)))
+    }
+
+    @Test
+    fun resonatePicksTheSuggestionsUntilAnotherAlgorithmIsSavedUnderAKnownName() {
+        val saved = { value: String -> StoredChoices.suggestedBy(mapOf("suggestion-algorithm" to value)::get) }
+
+        assertEquals(SuggestedBy.RESONATE, StoredChoices.suggestedBy(mapOf<String, String>()::get))
+        assertEquals(SuggestedBy.RESONATE, saved("resonate"))
+        assertEquals(SuggestedBy.TIDAL, saved("tidal"))
+        assertEquals(SuggestedBy.YOUTUBE_MUSIC, saved("youtube-music"))
+        assertEquals(SuggestedBy.RESONATE, saved("a-later-algorithm"))
+        assertEquals(SuggestedBy.RESONATE, saved(""))
+        SuggestedBy.entries.forEach { assertEquals(it, saved(StoredChoices.keptAs(it))) }
     }
 
     @Test

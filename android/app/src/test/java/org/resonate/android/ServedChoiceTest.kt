@@ -6,9 +6,9 @@ import org.junit.Test
 import org.resonate.android.nativecore.ServedService
 
 class ServedChoiceTest {
-    private val subsonic = ServedService("subsonic", "Subsonic", true)
-    private val tidal = ServedService("tidal", "TIDAL", true)
-    private val monochrome = ServedService("monochrome", "Monochrome", false)
+    private val subsonic = ServedService("subsonic", "Subsonic", true, plays = true, downloads = true)
+    private val tidal = ServedService("tidal", "TIDAL", true, plays = true, downloads = true)
+    private val monochrome = ServedService("monochrome", "Monochrome", false, plays = true, downloads = true)
 
     @Test
     fun nothingIsChosenWhereNothingIsServed() {

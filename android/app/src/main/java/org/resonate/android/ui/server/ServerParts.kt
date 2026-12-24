@@ -101,12 +101,27 @@ fun ServedMenu(uri: String, actions: ServedPresses, description: String) {
     )
 }
 
+private fun servedMenu(
+    uri: String,
+    actions: ServedPresses,
+    name: String,
+    plays: Boolean,
+): (@Composable () -> Unit)? =
+    if (plays) {
+        { ServedMenu(uri, actions, stringResource(R.string.server_options_for, name)) }
+    } else null
+
 fun ServedArtist.screen(): Screen.ServedArtist = Screen.ServedArtist(uri, name, cover)
 
 fun ServedAlbum.screen(): Screen.ServedAlbum = Screen.ServedAlbum(uri, name, artist.orEmpty(), cover)
 
 @Composable
-fun ServedArtistRow(artist: ServedArtist, onClick: () -> Unit, actions: ServedPresses) {
+fun ServedArtistRow(
+    artist: ServedArtist,
+    onClick: () -> Unit,
+    actions: ServedPresses,
+    plays: Boolean,
+) {
     CollectionRow(
         title = artist.shownName,
         supporting = artistLine(words(), artist),
@@ -120,31 +135,24 @@ fun ServedArtistRow(artist: ServedArtist, onClick: () -> Unit, actions: ServedPr
                 placeholder = Icons.Rounded.Person,
             )
         },
-        trailing = {
-            ServedMenu(
-                artist.uri,
-                actions,
-                stringResource(R.string.server_options_for, artist.shownName),
-            )
-        },
+        trailing = servedMenu(artist.uri, actions, artist.shownName, plays),
         modifier = Modifier.testTag("served-artist"),
     )
 }
 
 @Composable
-fun ServedAlbumRow(album: ServedAlbum, onClick: () -> Unit, actions: ServedPresses) {
+fun ServedAlbumRow(
+    album: ServedAlbum,
+    onClick: () -> Unit,
+    actions: ServedPresses,
+    plays: Boolean,
+) {
     CollectionRow(
         title = album.shownName,
         supporting = albumLine(words(), album).ifBlank { null },
         onClick = onClick,
         leading = { ServedCover(album.uri, album.cover, Sizes.rowArt) },
-        trailing = {
-            ServedMenu(
-                album.uri,
-                actions,
-                stringResource(R.string.server_options_for, album.shownName),
-            )
-        },
+        trailing = servedMenu(album.uri, actions, album.shownName, plays),
         modifier = Modifier.testTag("served-album"),
     )
 }
@@ -164,14 +172,16 @@ fun ServedAlbumCard(album: ServedAlbum, onClick: () -> Unit, modifier: Modifier 
 @Composable
 fun ServedSongRow(
     song: ServedSong,
-    onClick: () -> Unit,
+    onPlay: () -> Unit,
     actions: ServedPresses,
+    plays: Boolean,
     number: String? = null,
 ) {
+    val menu = servedMenu(song.uri, actions, song.shownTitle, plays)
     CollectionRow(
         title = song.shownTitle,
         supporting = songLine(song, withAlbum = number == null).ifBlank { null },
-        onClick = onClick,
+        onClick = onPlay.takeIf { plays },
         leading = {
             if (number != null) {
                 Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
@@ -189,11 +199,7 @@ fun ServedSongRow(
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ServedStar(song, actions)
-                ServedMenu(
-                    song.uri,
-                    actions,
-                    stringResource(R.string.server_options_for, song.shownTitle),
-                )
+                menu?.invoke()
             }
         },
         modifier = Modifier.testTag("served-song"),

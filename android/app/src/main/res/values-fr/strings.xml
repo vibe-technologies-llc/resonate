@@ -1121,6 +1121,13 @@
     <string name="providers_yours">Vos sources</string>
     <string name="providers_none">Ajoutez une source ci-dessous pour télécharger des morceaux.</string>
     <string name="providers_add">Ajouter une source</string>
+    <string name="providers_roles">Écoute et téléchargement</string>
+    <string name="providers_roles_none">Aucun service n’est joignable pour l’instant. Configurez-en un plus haut et il sera listé ici.</string>
+    <string name="providers_roles_offline">Passez en ligne pour choisir à quoi sert chaque service.</string>
+    <string name="providers_stream_from">Écouter depuis %1$s</string>
+    <string name="providers_stream_from_detail">Jouer ses morceaux ici sans les garder</string>
+    <string name="providers_download_from">Télécharger depuis %1$s</string>
+    <string name="providers_download_from_detail">L’utiliser pour les téléchargements vers votre bibliothèque</string>
     <string name="provider_keystore">Les mots de passe, secrets et jetons restent chiffrés par Android Keystore.</string>
     <string name="provider_field_server">Adresse du serveur</string>
     <string name="provider_field_server_optional">Adresse du serveur (facultatif)</string>
@@ -2522,6 +2529,11 @@
     <string name="explore_playlist_overline">Explorer</string>
     <string name="explore_setting">Afficher les suggestions Explorer</string>
     <string name="explore_setting_detail">Générer des playlists de découverte et mêler aux mix des suggestions en streaming venues des services de musique activés.</string>
+    <string name="suggested_by">Suggestions choisies par</string>
+    <string name="suggested_by_detail">L’algorithme de Resonate, de TIDAL ou de YouTube Music</string>
+    <string name="suggested_by_resonate">L’algorithme de Resonate : des morceaux d’artistes proches de ceux que vous écoutez, cherchés sur vos services musicaux.</string>
+    <string name="suggested_by_tidal">Les radios d’artistes de TIDAL, jouées depuis vos services musicaux. Resonate choisit quand TIDAL n’a rien ou ne répond pas.</string>
+    <string name="suggested_by_youtube_music">Les radios de YouTube Music, demandées sans compte et jouées depuis vos services musicaux. Resonate choisit quand YouTube Music n’a rien ou ne répond pas.</string>
     <string name="explore_loading">Recherche de morceaux à explorer…</string>
     <string name="explore_empty">Aucun nouveau morceau trouvé pour ces artistes.</string>
     <string name="explore_offline">Passez en ligne pour trouver des morceaux à explorer.</string>

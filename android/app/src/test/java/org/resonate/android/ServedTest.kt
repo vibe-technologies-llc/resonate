@@ -161,7 +161,10 @@ class ServedTest {
     @Test
     fun aServedRowIsDrawnAStarOnlyWhereItsServiceKeepsFavourites() {
         val services =
-            listOf(ServedService("subsonic", "Subsonic", true), ServedService("monochrome", "Monochrome", false))
+            listOf(
+                ServedService("subsonic", "Subsonic", true, plays = true, downloads = true),
+                ServedService("monochrome", "Monochrome", false, plays = true, downloads = true),
+            )
 
         assertTrue(services.marksFavouritesOf(track(0uL, "subsonic:track/1")))
         assertFalse(services.marksFavouritesOf(track(0uL, "monochrome:track/7")))

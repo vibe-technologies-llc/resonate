@@ -65,6 +65,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.resonate.android.DownloadPlan
 import org.resonate.android.R
+import org.resonate.android.downloadSongsOf
 import org.resonate.android.heldKey
 import org.resonate.android.nativecore.ExploreFeed
 import org.resonate.android.nativecore.ExplorePlaylist
@@ -119,6 +120,9 @@ internal fun weaveAndroidMix(
     return woven
 }
 
+internal fun List<ExploreSong>.downloadable(): List<SearchSong> =
+    filter { it.downloads }.map { it.download }
+
 internal val ExplorePlaylistKind.icon: ImageVector
     get() =
         when (this) {
@@ -136,13 +140,14 @@ internal fun rememberExplorePlaylists(
     val resonate = LocalResonate.current
     val features = resonate.features
     val online by features.online.collectAsStateWithLifecycle()
-    val accounts by features.served.accounts.collectAsStateWithLifecycle()
+    val from by features.served.from.collectAsStateWithLifecycle()
+    val algorithm by features.suggestedBy.collectAsStateWithLifecycle()
     val catalog by resonate.snapshotPart { it?.catalogRevision }
     val now = ZonedDateTime.now()
     val day = now.toLocalDate()
-    var retried by remember(accounts, day, online) { mutableIntStateOf(0) }
-    var page by remember(accounts, day, online) { mutableStateOf<Loaded<ExplorePlaylistsFeed>>(Loaded.Loading) }
-    LaunchedEffect(accounts, day, online, retry, catalog) {
+    var retried by remember(from, algorithm, day, online) { mutableIntStateOf(0) }
+    var page by remember(from, algorithm, day, online) { mutableStateOf<Loaded<ExplorePlaylistsFeed>>(Loaded.Loading) }
+    LaunchedEffect(from, algorithm, day, online, retry, catalog) {
         if (!online) return@LaunchedEffect
         val refresh = retry != retried
         retried = retry
@@ -152,7 +157,7 @@ internal fun rememberExplorePlaylists(
                 val found =
                     withContext(Dispatchers.IO) {
                         resonate.library.holding { native ->
-                            native.serveFrom(accounts)
+                            features.served.serve(native)
                             native.explorePlaylists(now.zone.id, now.offset.totalSeconds, refresh)
                         }
                     }
@@ -175,13 +180,14 @@ internal fun rememberMixExplore(
     val resonate = LocalResonate.current
     val features = resonate.features
     val online by features.online.collectAsStateWithLifecycle()
-    val accounts by features.served.accounts.collectAsStateWithLifecycle()
+    val from by features.served.from.collectAsStateWithLifecycle()
+    val algorithm by features.suggestedBy.collectAsStateWithLifecycle()
     val catalog by resonate.snapshotPart { it?.catalogRevision }
     val now = ZonedDateTime.now()
     val day = now.toLocalDate()
-    var retried by remember(scope, accounts, day, online) { mutableIntStateOf(0) }
-    var page by remember(scope, accounts, day, online) { mutableStateOf<Loaded<ExploreFeed>>(Loaded.Loading) }
-    LaunchedEffect(scope, enabled, accounts, day, online, retry, catalog) {
+    var retried by remember(scope, from, algorithm, day, online) { mutableIntStateOf(0) }
+    var page by remember(scope, from, algorithm, day, online) { mutableStateOf<Loaded<ExploreFeed>>(Loaded.Loading) }
+    LaunchedEffect(scope, enabled, from, algorithm, day, online, retry, catalog) {
         if (!enabled || scope == null || !online) return@LaunchedEffect
         val refresh = retry != retried
         retried = retry
@@ -191,7 +197,7 @@ internal fun rememberMixExplore(
                 val found =
                     withContext(Dispatchers.IO) {
                         resonate.library.holding { native ->
-                            native.serveFrom(accounts)
+                            features.served.serve(native)
                             native.explore(scope, now.zone.id, now.offset.totalSeconds, refresh)
                         }
                     }
@@ -307,15 +313,17 @@ internal fun ExploreWovenRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(enabled = !queued, onClick = onDownload) {
-            Icon(
-                if (queued) Icons.Rounded.Check else Icons.Rounded.Download,
-                contentDescription =
-                    stringResource(
-                        if (queued) R.string.explore_downloaded else R.string.explore_download,
-                        song.title,
-                    ),
-            )
+        if (offer.downloads) {
+            IconButton(enabled = !queued, onClick = onDownload) {
+                Icon(
+                    if (queued) Icons.Rounded.Check else Icons.Rounded.Download,
+                    contentDescription =
+                        stringResource(
+                            if (queued) R.string.explore_downloaded else R.string.explore_download,
+                            song.title,
+                        ),
+                )
+            }
         }
         IconButton(onClick = onDismiss) {
             Icon(
@@ -331,6 +339,7 @@ internal fun ExploreDownloadButton(uri: String) {
     val resonate = LocalResonate.current
     val features = resonate.features
     val jobs by features.downloads.jobs.collectAsStateWithLifecycle()
+    val services by features.served.services.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val downloads = remember(resonate, coroutineScope) { Downloads(resonate, coroutineScope) }
     var offer by remember(uri) { mutableStateOf<ExploreSong?>(null) }
@@ -341,7 +350,7 @@ internal fun ExploreDownloadButton(uri: String) {
                 runCatching { resonate.library.holding { it.exploreDownloadFor(uri) } }.getOrNull()
             }
     }
-    val current = offer ?: return
+    val current = offer?.takeIf { it.downloads && services.downloadSongsOf(uri) } ?: return
     val held = DownloadPlan.held(jobs)
     val queued = current.download.heldKey() in held
     IconButton(
@@ -368,10 +377,10 @@ internal fun MixIntoQueueButton() {
     val resonate = LocalResonate.current
     val exploreEnabled by resonate.features.explore.collectAsStateWithLifecycle()
     val online by resonate.features.online.collectAsStateWithLifecycle()
-    val accounts by resonate.features.served.accounts.collectAsStateWithLifecycle()
+    val services by resonate.features.served.services.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
-    if (!exploreEnabled || !online) return
+    if (!exploreEnabled || !online || services.none { it.plays }) return
     IconButton(
         enabled = !working,
         onClick = {
@@ -381,7 +390,7 @@ internal fun MixIntoQueueButton() {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         resonate.library.holding { native ->
-                            native.serveFrom(accounts)
+                            resonate.features.served.serve(native)
                             native.mixSuggestionsIntoQueue(now.zone.id, now.offset.totalSeconds)
                         }
                     }
@@ -459,6 +468,7 @@ fun ExplorePlaylistPage(
     downloadCard: @Composable () -> Unit = {},
 ) {
     val playlist = state.playlist
+    val downloadable = playlist?.songs.orEmpty().downloadable()
     Page(playlist?.name ?: state.name, supplied = true) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().testTag("explore-playlist"),
@@ -525,11 +535,13 @@ fun ExplorePlaylistPage(
                                 Icon(Icons.Rounded.Shuffle, null)
                                 Text(stringResource(R.string.rows_shuffle))
                             }
-                            IconButton(onClick = { presses.download(playlist.songs.map { it.download }) }) {
-                                Icon(
-                                    Icons.Rounded.Download,
-                                    stringResource(R.string.explore_download_all),
-                                )
+                            if (downloadable.isNotEmpty()) {
+                                IconButton(onClick = { presses.download(downloadable) }) {
+                                    Icon(
+                                        Icons.Rounded.Download,
+                                        stringResource(R.string.explore_download_all),
+                                    )
+                                }
                             }
                             IconButton(onClick = presses::retry) {
                                 Icon(Icons.Rounded.Refresh, stringResource(R.string.explore_refresh))
@@ -563,17 +575,19 @@ fun ExplorePlaylistPage(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(
-                            enabled = !queued,
-                            onClick = { presses.download(listOf(offer.download)) },
-                        ) {
-                            Icon(
-                                if (queued) Icons.Rounded.Check else Icons.Rounded.Download,
-                                stringResource(
-                                    if (queued) R.string.explore_downloaded else R.string.explore_download,
-                                    song.title,
-                                ),
-                            )
+                        if (offer.downloads) {
+                            IconButton(
+                                enabled = !queued,
+                                onClick = { presses.download(listOf(offer.download)) },
+                            ) {
+                                Icon(
+                                    if (queued) Icons.Rounded.Check else Icons.Rounded.Download,
+                                    stringResource(
+                                        if (queued) R.string.explore_downloaded else R.string.explore_download,
+                                        song.title,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }

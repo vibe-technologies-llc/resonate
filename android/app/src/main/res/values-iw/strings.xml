@@ -1200,6 +1200,13 @@
     <string name="providers_yours">המקורות שלך</string>
     <string name="providers_none">יש להוסיף למטה מקור כדי להוריד שירים.</string>
     <string name="providers_add">הוספת מקור</string>
+    <string name="providers_roles">הזרמה והורדה</string>
+    <string name="providers_roles_none">עדיין אין שירות שאפשר להגיע אליו. אפשר להגדיר שירות למעלה והוא יופיע כאן.</string>
+    <string name="providers_roles_offline">יש להתחבר לרשת כדי לבחור למה ישמש כל שירות.</string>
+    <string name="providers_stream_from">הזרמה מ-%1$s</string>
+    <string name="providers_stream_from_detail">ניגון השירים שלו כאן בלי לשמור אותם</string>
+    <string name="providers_download_from">הורדה מ-%1$s</string>
+    <string name="providers_download_from_detail">שימוש בו להורדות לספרייה שלך</string>
     <string name="provider_keystore">סיסמאות, סודות ואסימונים נשמרים מוצפנים ב-Android Keystore.</string>
     <string name="provider_field_server">כתובת שרת</string>
     <string name="provider_field_server_optional">כתובת שרת (לא חובה)</string>
@@ -2650,6 +2657,11 @@
     <string name="explore_playlist_overline">גילוי</string>
     <string name="explore_setting">הצגת הצעות גילוי</string>
     <string name="explore_setting_detail">יצירת רשימות השמעה לגילוי ושילוב הצעות מוזרמות במיקסים מתוך שירותי המוזיקה שהופעלו.</string>
+    <string name="suggested_by">מי בוחר את ההצעות</string>
+    <string name="suggested_by_detail">האלגוריתם של Resonate או TIDAL או YouTube Music</string>
+    <string name="suggested_by_resonate">האלגוריתם של Resonate: שירים של אמנים קרובים לאלה שמושמעים אצלך, מתוך שירותי המוזיקה שלך.</string>
+    <string name="suggested_by_tidal">תחנות הרדיו של האמנים ב-TIDAL, בהשמעה משירותי המוזיקה שלך. הבחירה עוברת ל-Resonate כשאין ב-TIDAL הצעות או כשאין תשובה.</string>
+    <string name="suggested_by_youtube_music">תחנות הרדיו של YouTube Music, ללא חשבון ובהשמעה משירותי המוזיקה שלך. הבחירה עוברת ל-Resonate כשאין ב-YouTube Music הצעות או כשאין תשובה.</string>
     <string name="explore_loading">חיפוש שירים לגילוי…</string>
     <string name="explore_empty">לא נמצאו שירים חדשים לאמנים האלה.</string>
     <string name="explore_offline">יש להתחבר לרשת כדי למצוא שירים לגילוי.</string>
