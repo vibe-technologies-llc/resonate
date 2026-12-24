@@ -1610,8 +1610,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   song, and only a held track's cell links, a row with no album drawing an empty cell. A screen
   reader still names a row by `spoken::song` (title, artist). A title carries no badge, neither an explicit mark nor a count of
   other copies (those are reached from the row's menu); text cells end in an ellipsis. The playing row draws `listing::playing_mark`
-  in the number cell, the one accent on it, and a semibold title in the text's colour over the chosen
-  tab's neutral ground (`theme::chosen_ground()`), as the sidebar marks its tab. Row controls sit in `browser::row_controls`,
+  in the number cell in the text's colour, over the chosen tab's neutral ground
+  (`theme::chosen_ground()`), its title drawn as every other row's, with no accent and no heavier weight. Row controls sit in `browser::row_controls`,
   **always drawn, quiet until their row is under the pointer**: `row_controls` draws them at
   `ROW_CONTROLS_AT_REST` (0.4) and whole on `group_hover(ROW_GROUP)`, so a listing is not a wall of
   marks and a keyboard ring landing in one still shows where it stands. They were once hidden until
@@ -3595,7 +3595,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`HopAbove`/`HopBelow`; `ctrl-up`/`down` are the volume). A `Reach` is the run `anchor..row` plus
   `apart: Chosen` (sorted, merged `Span`s) and `chosen`, whether the run is itself chosen: a cursor on
   an unchosen row is `chosen: false`, drawn as a faint left edge (`reorder::cursor_marked`) or a faint
-  ring (`cursor_ring`). `Reach::selected` is the whole choice, `toggled` and `hopped_to` the two moves;
+  ring (`cursor_ring`), but not where a `ctrl`-click let the row go (`Reach::clicked_apart`): the edge would
+  read as still chosen, so none is drawn until a key moves the cursor, and letting go of the last row
+  chosen lets go of the reach. `Reach::selected` is the whole choice, `toggled` and `hopped_to` the two moves;
   every other gesture builds `Reach::at`/`spanning` and so drops the rows apart
   (`an_arrow_gives_up_the_rows_chosen_apart`). **Every action on a row in the choice acts on all of
   it** (`RootView::acting_on_chosen`: the choice if it holds the row, else the row): `enter` plays the

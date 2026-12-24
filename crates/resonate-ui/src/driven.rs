@@ -5578,6 +5578,15 @@ mod tests {
             driven.read(|root, cx| root.reached(cx).map(|reach| reach.row)),
             Some(0)
         );
+        assert!(!driven.read(|root, cx| root.stands_unchosen_on(
+            Shift::Listing(Listed::Tracks),
+            0,
+            cx
+        )));
+
+        driven.click_with(named("track", ids[2].get()), HELD_TO_CHOOSE_APART);
+
+        assert!(driven.read(|root, cx| root.reached(cx).is_none()));
     }
 
     #[gpui::test]

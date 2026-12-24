@@ -1320,7 +1320,7 @@ impl RootView {
                 listing::number_cell(SharedString::from((entry.position + 1).to_string()))
             })
             .child(cover)
-            .child(listing::title_cell(drawn.title, Lit::new(), current))
+            .child(listing::title_cell(drawn.title, Lit::new()))
             .child(listing::artist_cell(
                 self.opens(
                     ("entry-artist", index),
@@ -1809,11 +1809,7 @@ impl RootView {
                                 div()
                                     .truncate()
                                     .ends_in_an_ellipsis()
-                                    .font_weight(if playing {
-                                        FontWeight::SEMIBOLD
-                                    } else {
-                                        FontWeight::MEDIUM
-                                    })
+                                    .font_weight(FontWeight::MEDIUM)
                                     .text_color(rgb(theme::text()))
                                     .child(name),
                             )
@@ -2042,7 +2038,7 @@ impl RootView {
                                 line.child(icons::icon(
                                     Icon::Volume,
                                     theme::row_control_icon(),
-                                    theme::accent(),
+                                    theme::text(),
                                 ))
                             })
                             .when(searched, |line| {

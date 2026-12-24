@@ -278,6 +278,12 @@ impl Chosen {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cursor {
+    Drawn,
+    LeftByAClick,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Reach {
     pub(crate) shift: Shift,
@@ -285,6 +291,7 @@ pub(crate) struct Reach {
     pub(crate) row: usize,
     chosen: bool,
     apart: Chosen,
+    cursor: Cursor,
 }
 
 impl Reach {
@@ -299,6 +306,7 @@ impl Reach {
             row,
             chosen: true,
             apart: Chosen::default(),
+            cursor: Cursor::Drawn,
         }
     }
 
@@ -309,6 +317,7 @@ impl Reach {
             row,
             chosen: true,
             apart: self.apart.clone(),
+            cursor: Cursor::Drawn,
         }
     }
 
@@ -338,8 +347,22 @@ impl Reach {
         chosen
     }
 
+    #[cfg(test)]
     pub(crate) fn is_chosen(&self) -> bool {
         self.chosen
+    }
+
+    pub(crate) fn draws_a_bare_cursor(&self) -> bool {
+        !self.chosen && self.cursor == Cursor::Drawn
+    }
+
+    pub(crate) fn clicked_apart(&self, row: usize) -> Option<Self> {
+        let clicked = Self {
+            cursor: Cursor::LeftByAClick,
+            ..self.toggled(row)
+        };
+
+        (!clicked.selected().runs().is_empty()).then_some(clicked)
     }
 
     pub(crate) fn toggled(&self, row: usize) -> Self {
@@ -352,6 +375,7 @@ impl Reach {
                 row,
                 chosen: false,
                 apart: selected.without(row),
+                cursor: Cursor::Drawn,
             };
         }
 
@@ -361,6 +385,7 @@ impl Reach {
             row,
             chosen: true,
             apart: selected,
+            cursor: Cursor::Drawn,
         }
     }
 
@@ -378,6 +403,7 @@ impl Reach {
             } else {
                 selected
             },
+            cursor: Cursor::Drawn,
         }
     }
 
@@ -390,6 +416,7 @@ impl Reach {
             row: self.row.min(last),
             chosen: self.chosen,
             apart: self.apart.clone().within(held),
+            cursor: self.cursor,
         })
     }
 
@@ -417,6 +444,7 @@ impl Reach {
             } else {
                 chosen
             },
+            cursor: self.cursor,
         })
     }
 
@@ -1089,6 +1117,19 @@ mod tests {
         assert_eq!(reach.row, 3);
         assert!(!reach.is_chosen());
         assert!(!reach.reaches(3) && reach.reaches(7));
+    }
+
+    #[test]
+    fn a_row_let_go_by_a_click_draws_no_cursor_until_a_key_moves_it() {
+        let reach = Reach::at(Shift::Listing(Listed::Tracks), 3)
+            .toggled(7)
+            .clicked_apart(3)
+            .expect("the other row is still chosen");
+
+        assert_eq!(chosen_of(&reach), [7]);
+        assert!(!reach.draws_a_bare_cursor());
+        assert!(reach.hopped_to(4).draws_a_bare_cursor());
+        assert_eq!(reach.clicked_apart(7), None);
     }
 
     #[test]

@@ -175,7 +175,7 @@ impl RootView {
                 })
             })
             .child(
-                listing::title_cell(title, lit_title, false)
+                listing::title_cell(title, lit_title)
                     .debug_selector(move || format!("unheld-title-{index}"))
                     .text_color(rgb(if is_found {
                         theme::muted()

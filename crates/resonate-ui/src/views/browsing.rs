@@ -310,9 +310,9 @@ impl BrowsePanes {
     }
 
     pub(crate) fn stands_unchosen_on(&self, shift: Shift, row: usize) -> bool {
-        self.reach
-            .as_ref()
-            .is_some_and(|reach| reach.shift == shift && reach.row == row && !reach.is_chosen())
+        self.reach.as_ref().is_some_and(|reach| {
+            reach.shift == shift && reach.row == row && reach.draws_a_bare_cursor()
+        })
     }
 
     pub(crate) fn acting_on_chosen(&self, shift: Shift, row: usize) -> Chosen {

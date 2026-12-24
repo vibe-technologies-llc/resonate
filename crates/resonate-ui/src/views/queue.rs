@@ -999,7 +999,6 @@ impl RootView {
                                         .child(listing::title_cell(
                                             drawn.title,
                                             Lit::new(),
-                                            current,
                                         ))
                                         .child(listing::artist_cell(
                                             this.opens(

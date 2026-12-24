@@ -372,7 +372,7 @@ fn artist_room_among(lists: Lists) -> Div {
     }
 }
 
-pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
+pub(crate) fn title_cell(title: SharedString, lit: Lit) -> Div {
     title_room()
         .flex_in_reading_order()
         .items_center()
@@ -380,17 +380,12 @@ pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
             div().min_w(px(0.0)).truncate().ends_in_an_ellipsis(),
             title,
             lit,
-            playing,
         ))
 }
 
-fn titled(cell: Div, title: SharedString, lit: Lit, playing: bool) -> Div {
+fn titled(cell: Div, title: SharedString, lit: Lit) -> Div {
     cell.text_color(rgb(theme::text()))
-        .font_weight(if playing {
-            FontWeight::SEMIBOLD
-        } else {
-            FontWeight::MEDIUM
-        })
+        .font_weight(FontWeight::MEDIUM)
         .child(matched(title, lit))
 }
 
@@ -551,7 +546,7 @@ fn row_mark(icon: Icon) -> Div {
     div()
         .w(px(theme::row_number()))
         .flex_none()
-        .child(icons::icon(icon, theme::row_marker_icon(), theme::accent()))
+        .child(icons::icon(icon, theme::row_marker_icon(), theme::text()))
 }
 
 pub(crate) fn columns(

@@ -181,11 +181,11 @@ impl RootView {
             .and_then(|reach| reach.within(choosable));
 
         self.set_reach(
-            Some(match held {
-                Some(reach) if apart => reach.toggled(row),
-                Some(reach) => reach.widened_to(row),
-                None => Reach::at(shift, row),
-            }),
+            match held {
+                Some(reach) if apart => reach.clicked_apart(row),
+                Some(reach) => Some(reach.widened_to(row)),
+                None => Some(Reach::at(shift, row)),
+            },
             cx,
         );
         cx.notify();
