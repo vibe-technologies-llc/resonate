@@ -1704,6 +1704,20 @@ fn takes_out_again(offer: Option<Offer>) -> SharedString {
     SharedString::from(words::queue::takes_out_again(behind))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct QueueLength {
+    queue: u64,
+    rows: CatalogStamp,
+    total: Duration,
+    unmeasured: usize,
+}
+
+impl QueueLength {
+    fn measures(self, now: Self) -> bool {
+        self.queue == now.queue && self.rows.still_holds_at(now.rows)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::{path::PathBuf, sync::Arc, time::Duration};
@@ -2703,19 +2717,5 @@ mod tests {
 
         assert_eq!(walked, KEPT_GESTURES);
         assert_eq!(queue, queued(&held[held.len() - 1 - KEPT_GESTURES..]));
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct QueueLength {
-    queue: u64,
-    rows: CatalogStamp,
-    total: Duration,
-    unmeasured: usize,
-}
-
-impl QueueLength {
-    fn measures(self, now: Self) -> bool {
-        self.queue == now.queue && self.rows.still_holds_at(now.rows)
     }
 }

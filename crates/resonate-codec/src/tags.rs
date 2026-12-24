@@ -1279,7 +1279,7 @@ pub(crate) fn sound_check(value: &str) -> Option<ReplayGain> {
 
     Some(ReplayGain {
         track_gain: Decibels::new(gain).ok(),
-        track_peak: (peak > 0).then(|| peak as f32 / SOUND_CHECK_PEAK_FULL_SCALE),
+        track_peak: (peak > 0).then_some(peak as f32 / SOUND_CHECK_PEAK_FULL_SCALE),
         ..ReplayGain::default()
     })
 }

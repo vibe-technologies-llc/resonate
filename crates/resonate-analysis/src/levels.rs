@@ -237,7 +237,7 @@ impl Leveling {
                 identical: pairing.identical && frames > 0,
                 correlation: {
                     let energy = (pairing.left_left * pairing.right_right).sqrt();
-                    (energy > 0.0).then(|| (pairing.left_right / energy) as f32)
+                    (energy > 0.0).then_some((pairing.left_right / energy) as f32)
                 },
             }),
         }

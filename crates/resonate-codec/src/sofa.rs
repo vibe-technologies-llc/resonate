@@ -1668,7 +1668,7 @@ impl Direction {
 
     fn along(front: f64, left: f64, up: f64) -> Option<Self> {
         let length = (front * front + left * left + up * up).sqrt();
-        (length.is_finite() && length > f64::EPSILON).then(|| Self {
+        (length.is_finite() && length > f64::EPSILON).then_some(Self {
             front: front / length,
             left: left / length,
             up: up / length,

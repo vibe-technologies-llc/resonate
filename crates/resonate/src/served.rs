@@ -1661,10 +1661,15 @@ mod tests {
         ));
     }
 
+    #[cfg(unix)]
     const FFMPEG_REQUIRED_BY: &str = "RESONATE_YTMUSIC_FFMPEG_TESTS";
+    #[cfg(unix)]
     const SECONDS_OF_TONE: u32 = 3;
+    #[cfg(unix)]
     const OPUS_RATE: u64 = 48_000;
+    #[cfg(unix)]
     const BLOCKS_HEARD_FIRST: usize = 20;
+    #[cfg(unix)]
     const LOUD_AT_LEAST: i16 = 1_000;
 
     #[cfg(unix)]

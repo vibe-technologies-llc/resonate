@@ -798,7 +798,7 @@ struct Cell {
 
 impl Cell {
     fn of(own: f64, other: f64, shared: f64, noise: f64, dimensions: usize) -> Option<Self> {
-        (own > 0.0 && other > 0.0).then(|| Self {
+        (own > 0.0 && other > 0.0).then_some(Self {
             rounding: noise * (1.0 / own + 1.0 / other),
             apart: 1.0 - shared * shared / (own * other),
             dimensions,

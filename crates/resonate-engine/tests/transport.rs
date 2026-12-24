@@ -2729,7 +2729,7 @@ fn track_frame_in(played: &[u8], frame: usize) -> Option<i64> {
     let at = frame * S24_STRIDE;
     let left = i32::from_le_bytes(played.get(at..at + 4)?.try_into().ok()?);
     let right = i32::from_le_bytes(played.get(at + 4..at + 8)?.try_into().ok()?);
-    (right == left + 1).then(|| (i64::from(left) + (1 << 23) - 1) / 2)
+    (right == left + 1).then_some((i64::from(left) + (1 << 23) - 1) / 2)
 }
 
 fn moment_of(heard: &[(usize, Moment)], frame: usize) -> Moment {
@@ -10916,7 +10916,7 @@ fn loudness(bytes: &[u8]) -> f64 {
 fn level_at(heard: &[i16], meant: &[i16], at: usize) -> Option<f64> {
     let meant = f64::from(*meant.get(at)?);
     let heard = f64::from(*heard.get(at)?);
-    (meant.abs() >= LOUD_ENOUGH_TO_READ_A_LEVEL).then(|| heard / meant)
+    (meant.abs() >= LOUD_ENOUGH_TO_READ_A_LEVEL).then_some(heard / meant)
 }
 
 fn mean_level(heard: &[i16], meant: &[i16], over: Range<usize>) -> f64 {

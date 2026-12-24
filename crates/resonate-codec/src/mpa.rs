@@ -349,7 +349,7 @@ fn lame_tag_at_the_head<S: Read + Seek + ?Sized>(source: &mut S) -> Option<LameT
 
     let peak = u32::from_be_bytes(lame.get(LAME_PEAK_AT..LAME_PEAK_AT + 4)?.try_into().ok()?);
     let mut gain = ReplayGain {
-        track_peak: (peak > 0).then(|| peak as f32 / LAME_PEAK_FULL_SCALE),
+        track_peak: (peak > 0).then_some(peak as f32 / LAME_PEAK_FULL_SCALE),
         ..ReplayGain::default()
     };
 

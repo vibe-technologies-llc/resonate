@@ -502,7 +502,7 @@ fn on_quantiser_steps(steps: &Steps) -> bool {
 }
 
 fn anti_aliased_from(rate: u32) -> Option<u32> {
-    (rate < LOWEST_FULL_BAND_RATE).then(|| (rate as f32 / 2.0 * ANTI_ALIAS_EDGE) as u32)
+    (rate < LOWEST_FULL_BAND_RATE).then_some((rate as f32 / 2.0 * ANTI_ALIAS_EDGE) as u32)
 }
 
 fn spectral_verdict(rate: u32, cutoff: Option<Cutoff>, extent_hz: Option<u32>) -> Verdict {

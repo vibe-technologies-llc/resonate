@@ -51,7 +51,7 @@ fn crossing(tones: &[Tone], level_db: f64) -> Option<f64> {
     heard.windows(2).find_map(|pair| {
         let [(low_hz, low_db), (high_hz, high_db)] = [pair[0], pair[1]];
         (low_db >= level_db && high_db < level_db)
-            .then(|| low_hz + (level_db - low_db) / (high_db - low_db) * (high_hz - low_hz))
+            .then_some(low_hz + (level_db - low_db) / (high_db - low_db) * (high_hz - low_hz))
     })
 }
 
