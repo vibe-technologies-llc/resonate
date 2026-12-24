@@ -15,16 +15,16 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Device sync
 
 ## iOS
-- [M · 0.25.0] Opening Now Playing still holds the main thread: the longest gap between frames is 93 to
+- [M · 0.25.1] Opening Now Playing still holds the main thread: the longest gap between frames is 93 to
   105 ms the first time and about 80 ms after, and opening its lyrics 41 to 51 ms (a 120 Hz iPhone, release,
   3,000 songs, three runs; 146 to 155, 115 to 130 and 45 to 62 ms with the navigation stack). What is left is
   the cover's own views being built and laid out in the zoom's first frame, its glass (about 13 ms) and
   `TransportRow`'s `ViewThatFits` (about 6 ms) the largest parts with a name; resolving its symbols ahead of
   the first opening gained nothing
-- [M · 0.25.0] Showing a Library shelf again holds the main thread 55 to 75 ms, about 46 of them the shelf's band,
+- [M · 0.25.1] Showing a Library shelf again holds the main thread 55 to 75 ms, about 46 of them the shelf's band,
   masthead and `List` being made with no rows at all; keeping every visited shelf mounted would save it at
   the cost of each one's updates
-- [M · 0.25.0] Pushing an album or an artist holds the main thread 54 to 78 ms and swiping back 40 to 45, and Up next
+- [M · 0.25.1] Pushing an album or an artist holds the main thread 54 to 78 ms and swiping back 40 to 45, and Up next
   opens in about 70 (a 120 Hz iPhone, release, 3,000 songs)
 
 ## Later: Analysis

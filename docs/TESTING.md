@@ -52,7 +52,7 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   refused without the multicast entitlement have not been seen
 
 ## iOS
-- [S · 0.25.0] Two of the iOS logic tests fail now and then on a busy machine, since they sleep on the wall clock:
+- [S · 0.25.1] Two of the iOS logic tests fail now and then on a busy machine, since they sleep on the wall clock:
   `asksArePacedByTheGapBetweenTraces` (its 2 ms sleep outlasting the first trace, so nothing is left to pace)
   and `aFailureForTextTypedPastIsNotReported`
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
@@ -122,10 +122,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   instance had just written
 
 ## Testing
-- [S · 0.25.0] `ui-lab check` fails on `huge-library.pane-home` from the day after it is recorded:
+- [S · 0.25.1] `ui-lab check` fails on `huge-library.pane-home` from the day after it is recorded:
   Home's *Made for you* cards turn with the calendar's day (`taken_in_turn`), which the desktop's
   stage reads off the clock where the phones' export is weighed at `LAB_MOMENT`
-- [S · 0.25.0] `a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own`
+- [S · 0.25.1] `a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own`
   (`crates/resonate-ui/src/views/browser/tests/found.rs`) fails about one run in five: it counts the
   listing's rows without waiting for the listing to be read again after the song is kept
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
