@@ -148,6 +148,7 @@ impl Served {
             tracing::warn!(%location, "this service's songs are not played from here");
             return Some(Vec::new());
         }
+
         let named = service.named_by(location)?;
 
         if let Named::Song(_) = named {
@@ -407,6 +408,10 @@ impl resonate_ui::Serves for ServedBy {
 
     fn plays_songs(&self) -> bool {
         self.0.plays_songs()
+    }
+
+    fn delivers_songs(&self) -> bool {
+        self.0.delivers_songs()
     }
 
     fn keeps_songs(&self) -> bool {
@@ -1649,6 +1654,7 @@ mod tests {
                 "{played}"
             );
         }
+
         assert!(is_played_in_place(&SourceId::local()));
         assert!(!is_played_in_place(
             &SourceId::new("elsewhere").expect("a scheme")
@@ -1756,6 +1762,7 @@ mod tests {
                 decoder.next_block(&mut block).expect("a clean decode"),
                 DecodeStatus::Decoded
             );
+
             if let SampleData::S16(held) = block.data() {
                 heard.extend_from_slice(held);
             }
@@ -1787,9 +1794,11 @@ mod tests {
                 std::env::var(FFMPEG_REQUIRED_BY).as_deref() != Ok("required"),
                 "ffmpeg would not make a {ext} fixture, and {FFMPEG_REQUIRED_BY} asks for it"
             );
+
             tracing::warn!(ext, "skipped: ffmpeg would not make the fixture");
             return;
         };
+
         a_real_stream_decodes_and_seeks_back(file, ext, rate);
     }
 

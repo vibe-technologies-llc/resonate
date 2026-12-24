@@ -269,6 +269,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             online: resonate_ui::Online {
                 enabled: config.is_on(Switch::Online),
                 explore_disabled: !config.is_on(Switch::Explore),
+                suggestion_algorithm: config.suggestion_algorithm(),
                 after_scan: config.is_on(Switch::EnrichAfterScan),
                 enrich_on_metered: config.is_on(Switch::EnrichOnMetered),
                 musicbrainz_mirror: config.is_on(Switch::MusicbrainzMirror),

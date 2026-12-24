@@ -11,9 +11,10 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_core::Link;
+use resonate_core::{Link, SuggestionAlgorithm};
 use resonate_providers::{
-    Delivery, Error, Extension, Identity, Obtained, Opened, Opening, Provider, ProviderOp,
+    Delivery, Error, Extension, Identity, Obtained, Opened, Opening, PlaysInPlace, Provider,
+    ProviderOp,
 };
 use resonate_ytmusic::{Cookies, YtMusic};
 use serde_json::{Value, json};
@@ -47,6 +48,11 @@ impl Asked {
             .starts_with("POST /youtubei/v1/search?prettyPrint=false ")
     }
 
+    fn is_a_radio(&self) -> bool {
+        self.line
+            .starts_with("POST /youtubei/v1/next?prettyPrint=false ")
+    }
+
     fn header(&self, named: &str) -> Option<&str> {
         self.headers.iter().find_map(|header| {
             let (name, value) = header.split_once(':')?;
@@ -58,6 +64,7 @@ impl Asked {
 struct Answers {
     client_data: String,
     songs: String,
+    radio: String,
 }
 
 struct Music {
@@ -117,6 +124,7 @@ impl Music {
         Self::serving(Answers {
             client_data: CLIENT_DATA.to_owned(),
             songs: songs.to_owned(),
+            radio: String::new(),
         })
     }
 
@@ -133,6 +141,8 @@ impl Music {
                 };
                 let body = if request.is_a_search() {
                     &answers.songs
+                } else if request.is_a_radio() {
+                    &answers.radio
                 } else {
                     &answers.client_data
                 };
@@ -358,6 +368,62 @@ fn a_search_is_signed_out_of_the_songs_filter_as_the_web_client_read_from_the_se
     }
 }
 
+fn queued(video: &str, title: &str, byline: &str) -> Value {
+    json!({ "playlistPanelVideoRenderer": {
+        "videoId": video,
+        "title": { "runs": [{ "text": title }] },
+        "longBylineText": { "runs": [{ "text": byline }] },
+        "lengthText": { "runs": [{ "text": "3:20" }] },
+    } })
+}
+
+fn radio_of(rows: &[Value]) -> String {
+    json!({ "contents": { "singleColumnMusicWatchNextResultsRenderer": { "tabbedRenderer": {
+        "watchNextTabbedResultsRenderer": { "tabs": [{ "tabRenderer": { "content": {
+            "musicQueueRenderer": { "content": { "playlistPanelRenderer": { "contents": rows } } }
+        } } }] }
+    } } } })
+    .to_string()
+}
+
+#[test]
+fn an_artists_radio_is_asked_from_one_of_their_songs_signed_out_and_the_tool_is_not_run() {
+    let fake = keeping(&[("774", 1)]);
+    let music = Music::serving(Answers {
+        client_data: CLIENT_DATA.to_owned(),
+        songs: SONGS.to_owned(),
+        radio: radio_of(&[
+            queued(LANTERN, "Lantern", "Tideline • Lantern • 2017"),
+            json!({ "automixPreviewVideoRenderer": {} }),
+            queued(ANOTHER, "Far Shore", "Another Band • Shores • 2019"),
+        ]),
+    });
+
+    let provider = music.provider(&fake, Cookies::read("firefox"));
+
+    let radio = provider.recommended("tideline").expect("a radio");
+    let unnamed = provider.recommended("Nobody Listed").expect("an answer");
+
+    let radios: Vec<_> = music
+        .asked()
+        .into_iter()
+        .filter(Asked::is_a_radio)
+        .collect();
+    let body: Value = serde_json::from_str(&radios[0].body).expect("a document");
+
+    assert_eq!(provider.picks_as(), Some(SuggestionAlgorithm::YoutubeMusic));
+    assert_eq!(radio.len(), 1);
+    assert_eq!(radio[0].title, "Far Shore");
+    assert_eq!(radio[0].album.as_deref(), Some("Shores"));
+    assert!(unnamed.is_empty());
+    assert_eq!(radios.len(), 1);
+    assert_eq!(body["videoId"], LANTERN);
+    assert_eq!(body["playlistId"], format!("RDAMVM{LANTERN}"));
+    assert_eq!(body["context"]["client"]["clientName"], "WEB_REMIX");
+    assert_eq!(radios[0].header("cookie"), None);
+    assert!(fake.calls().is_empty());
+}
+
 #[test]
 fn the_client_version_is_read_once_and_kept() {
     let fake = keeping(&[("774", 1)]);
@@ -381,6 +447,7 @@ fn a_service_that_names_no_client_version_is_the_provider_away() {
     let music = Music::serving(Answers {
         client_data: "<html>your browser is out of date</html>".to_owned(),
         songs: SONGS.to_owned(),
+        radio: String::new(),
     });
 
     let refused = music

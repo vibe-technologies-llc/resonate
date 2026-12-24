@@ -1,4 +1,4 @@
-use resonate_core::SourceId;
+use resonate_core::{SourceId, SuggestionAlgorithm};
 use resonate_fetch::{Patience, Seeking, escaped, followed, is_a_document, unreached};
 use resonate_providers::{
     Album, AlbumSongs, Artist, ArtistAlbums, Error, Found, Id, Named, PlaysInPlace, ProviderOp,
@@ -281,6 +281,17 @@ impl PlaysInPlace for HifiApi {
             None => self.searched_on_the_server(words),
         }
         .map(Found::explicit_first)
+    }
+
+    fn picks_as(&self) -> Option<SuggestionAlgorithm> {
+        self.hosted_v1().map(|_| SuggestionAlgorithm::Tidal)
+    }
+
+    fn recommended(&self, artist: &str) -> Result<Vec<Song>> {
+        match self.hosted_v1() {
+            Some(hosted) => hosted.radio_of(artist),
+            None => Err(self.not_browsed(ProviderOp::Browse)),
+        }
     }
 
     fn streamed(&self, song: &Id) -> Result<Streamed> {

@@ -30,6 +30,7 @@ use crate::{
         scrollbar::Scrollbars,
         sorting::{self, Ordered},
         spoken::{self, Placed, Spoken},
+        suggestions::explore_sources,
     },
     words,
 };
@@ -891,6 +892,7 @@ impl RootView {
                                         .server
                                         .read(cx)
                                         .explored_offer(&item.location)
+                                        .filter(|offer| offer.keeps)
                                         .cloned();
                                     let explored_queued = explored_offer.as_ref().is_some_and(
                                         |offer| {
@@ -1298,15 +1300,7 @@ impl RootView {
                         .when(queued, |bar| {
                             let can_mix = self.explore_enabled(cx)
                                 && cx.global::<ResonateApp>().online.enabled
-                                && !cx
-                                    .global::<ResonateApp>()
-                                    .sourcing
-                                    .providers(
-                                        &cx.global::<ResonateApp>().online,
-                                        crate::settings::Asking::EveryProvider,
-                                    )
-                                    .song_catalogs()
-                                    .is_empty();
+                                && !explore_sources(cx.global::<ResonateApp>()).is_empty();
                             bar.when(can_mix, |bar| {
                                 bar.child(self.in_the_pane_ring(
                                     kit::button(

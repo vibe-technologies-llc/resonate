@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use resonate_core::SourceId;
+use resonate_core::{SourceId, title_words};
 use resonate_fetch::escaped;
 use resonate_providers::{
     Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Error, Found, Id, Mix, MixSongs, Named,
@@ -16,6 +16,7 @@ pub(crate) const SONGS_OF_AN_ALBUM_AT_MOST: usize = 100;
 pub(crate) const ALBUMS_OF_AN_ARTIST_AT_MOST: usize = 50;
 pub(crate) const FAVOURITES_AT_MOST: usize = 50;
 pub(crate) const SONGS_OF_A_MIX_AT_MOST: usize = 100;
+pub(crate) const SONGS_OF_A_RADIO_AT_MOST: usize = 50;
 pub(crate) const IMAGES: &str = "https://resources.tidal.com/images/";
 const DELIVERED_AS: &str = "flac";
 const ALBUM_COVER: &str = "album:";
@@ -102,6 +103,14 @@ pub(crate) struct V1Artist {
 }
 
 impl V1Artist {
+    fn is_named(&self, words: &str) -> bool {
+        !words.is_empty()
+            && self
+                .name
+                .as_deref()
+                .is_some_and(|name| title_words(name) == words)
+    }
+
     pub(crate) fn artist(self) -> Option<Artist> {
         Some(Artist {
             id: Id::new(&self.id.to_string())?,
@@ -404,6 +413,33 @@ pub(crate) trait AsksV1 {
             },
             songs,
         })
+    }
+
+    fn radio_of(&self, artist: &str) -> Result<Vec<Song>> {
+        let wanted = title_words(artist);
+        let found: V1Found = self.browsed(&format!(
+            "search?query={}&limit={BROWSED_AT_MOST}&offset=0&types=ARTISTS",
+            escaped(artist)
+        ))?;
+        let Some(artist) = found
+            .artists
+            .into_iter()
+            .find(|found| found.is_named(&wanted))
+        else {
+            return Ok(Vec::new());
+        };
+
+        let tracks: Items<V1Track> = self.browsed(&format!(
+            "artists/{}/radio?limit={SONGS_OF_A_RADIO_AT_MOST}&offset=0",
+            artist.id
+        ))?;
+        let songs = tracks.items.into_iter().filter_map(V1Track::song).collect();
+        Ok(Found {
+            songs,
+            ..Found::default()
+        }
+        .explicit_first()
+        .songs)
     }
 
     fn artist_albums(&self, id: &Id) -> Result<ArtistAlbums> {

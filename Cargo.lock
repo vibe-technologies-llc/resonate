@@ -7284,6 +7284,7 @@ dependencies = [
  "resonate-vault",
  "resonate-words",
  "resonate-words-build",
+ "resonate-ytmusic",
  "rusqlite",
  "rustix",
  "serde_json",

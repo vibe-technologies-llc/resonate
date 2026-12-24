@@ -6,10 +6,10 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_core::{AlbumId, SourceId};
+use resonate_core::{AlbumId, SourceId, SuggestionAlgorithm};
 use resonate_library::{
-    AlbumQuery, CoverArt, Favoured, ImageFormat, KeptSong, Library, Result, SavedQuery, Search,
-    SortOrder, Sources, TrackQuery,
+    AlbumQuery, CoverArt, ExploreSources, Favoured, ImageFormat, KeptSong, Library, Result,
+    SavedQuery, Search, SortOrder, Sources, TrackQuery,
 };
 use resonate_providers::{Error as ProvidedError, ProviderOp, Providers, Result as ProvidedResult};
 
@@ -337,6 +337,9 @@ struct ExploreCatalog {
     searched: Mutex<Vec<String>>,
     opened: Mutex<Vec<String>>,
     away: bool,
+    picks: Option<SuggestionAlgorithm>,
+    recommends: Vec<resonate_providers::Song>,
+    asked_like: Mutex<Vec<String>>,
 }
 
 impl ExploreCatalog {
@@ -347,7 +350,26 @@ impl ExploreCatalog {
             searched: Mutex::default(),
             opened: Mutex::default(),
             away: false,
+            picks: None,
+            recommends: Vec::new(),
+            asked_like: Mutex::default(),
         }
+    }
+
+    fn recommending(
+        scheme: &str,
+        picks: SuggestionAlgorithm,
+        recommends: Vec<resonate_providers::Song>,
+    ) -> Self {
+        Self {
+            picks: Some(picks),
+            recommends,
+            ..Self::with(scheme, Vec::new())
+        }
+    }
+
+    fn named(self: &Arc<Self>, namespace: &str) -> resonate_providers::SongCatalog {
+        resonate_providers::SongCatalog::new(namespace.to_owned(), Arc::clone(self) as _)
     }
 }
 
@@ -396,6 +418,22 @@ impl resonate_providers::PlaysInPlace for ExploreCatalog {
         })
     }
 
+    fn picks_as(&self) -> Option<SuggestionAlgorithm> {
+        self.picks
+    }
+
+    fn recommended(&self, artist: &str) -> ProvidedResult<Vec<resonate_providers::Song>> {
+        self.asked_like.lock().push(artist.to_owned());
+
+        if self.away {
+            return Err(ProvidedError::Busy {
+                provider: self.source.clone(),
+                op: ProviderOp::Browse,
+            });
+        }
+        Ok(self.recommends.clone())
+    }
+
     fn streamed(
         &self,
         id: &resonate_providers::Id,
@@ -424,6 +462,10 @@ impl resonate_providers::PlaysInPlace for ExploreCatalog {
             ProviderOp::Cover,
         ))
     }
+}
+
+fn searched_on(catalogs: &[resonate_providers::SongCatalog]) -> ExploreSources {
+    ExploreSources::new(SuggestionAlgorithm::Resonate, catalogs, &[])
 }
 
 fn explore_song(id: &str, title: &str, artist: &str) -> resonate_providers::Song {
@@ -471,11 +513,11 @@ fn explore_uses_the_library_and_mix_seeds_and_keeps_new_songs_from_answering_ser
         ..ExploreCatalog::with("away", Vec::new())
     });
 
-    let sources = [
+    let sources = searched_on(&[
         resonate_providers::SongCatalog::new("first".to_owned(), first.clone()),
         resonate_providers::SongCatalog::new("second".to_owned(), second.clone()),
         resonate_providers::SongCatalog::new("away".to_owned(), away.clone()),
-    ];
+    ]);
     let cache = resonate_library::ExploreCache::default();
 
     let home = library.explore(None, &sources, &cache, false)?;
@@ -510,6 +552,202 @@ fn explore_uses_the_library_and_mix_seeds_and_keeps_new_songs_from_answering_ser
     Ok(())
 }
 
+fn a_library_of_the_orbiters() -> Result<(Tree, Library, std::path::PathBuf)> {
+    let (tree, library, database) = a_music_folder_on_disk()?;
+
+    held_as(&tree, "held.wav", "Held Song", RATE as usize);
+    scan(&library, &options(&tree))?;
+    Ok((tree, library, database))
+}
+
+fn ids(found: &resonate_library::ExploreResult) -> Vec<&str> {
+    found
+        .songs
+        .iter()
+        .map(|offer| offer.song.id.as_str())
+        .collect()
+}
+
+#[test]
+fn a_service_chosen_to_pick_and_play_is_asked_for_songs_like_an_artist_and_no_other_is_searched()
+-> Result<()> {
+    let (_tree, library, _database) = a_library_of_the_orbiters()?;
+    let tidal = Arc::new(ExploreCatalog::recommending(
+        "tidal",
+        SuggestionAlgorithm::Tidal,
+        vec![
+            explore_song("held", "Held Song", "The Orbiters"),
+            explore_song("like", "Close Orbit", "Solar Drift"),
+        ],
+    ));
+    let other = Arc::new(ExploreCatalog::with(
+        "other",
+        vec![explore_song("searched", "Searched", "The Orbiters")],
+    ));
+
+    let catalogs = [other.named("other"), tidal.named("tidal")];
+    let sources = ExploreSources::new(SuggestionAlgorithm::Tidal, &catalogs, &[]);
+    let cache = resonate_library::ExploreCache::default();
+
+    let found = library.explore(None, &sources, &cache, false)?;
+
+    assert_eq!(sources.algorithm(), SuggestionAlgorithm::Tidal);
+    assert_eq!(ids(&found), ["like"]);
+    assert_eq!(tidal.asked_like.lock().len(), 1);
+    assert!(tidal.searched.lock().is_empty());
+    assert!(other.searched.lock().is_empty());
+
+    let own = ExploreSources::new(SuggestionAlgorithm::Resonate, &catalogs, &[]);
+    let searched = library.explore(None, &own, &cache, false)?;
+
+    assert!(!own.same_sources(&sources));
+    assert_eq!(ids(&searched), ["searched"]);
+    Ok(())
+}
+
+#[test]
+fn songs_picked_by_a_service_that_does_not_play_are_found_on_the_ones_that_do_and_kept()
+-> Result<()> {
+    let (_tree, library, database) = a_library_of_the_orbiters()?;
+    let picking = Arc::new(ExploreCatalog::recommending(
+        "ytmusic",
+        SuggestionAlgorithm::YoutubeMusic,
+        vec![
+            explore_song("video-1", "Close Orbit", "Solar Drift"),
+            explore_song("video-2", "Nowhere Else", "Solar Drift"),
+        ],
+    ));
+    let playing = Arc::new(ExploreCatalog::with(
+        "first",
+        vec![explore_song("like", "Close Orbit", "Solar Drift")],
+    ));
+
+    let sources = ExploreSources::new(
+        SuggestionAlgorithm::YoutubeMusic,
+        &[playing.named("first")],
+        &[picking.named("ytmusic")],
+    );
+    let cache = resonate_library::ExploreCache::default();
+
+    let found = library.explore(None, &sources, &cache, false)?;
+
+    assert_eq!(ids(&found), ["like"]);
+    assert_eq!(found.songs[0].catalog, "first");
+    assert_eq!(playing.searched.lock().len(), 2);
+
+    drop(library);
+
+    let reopened = Library::open(&database)?;
+    let fresh = resonate_library::ExploreCache::default();
+
+    assert_eq!(reopened.explore(None, &sources, &fresh, false)?, found);
+    assert_eq!(picking.asked_like.lock().len(), 1);
+    assert_eq!(playing.searched.lock().len(), 2);
+
+    reopened.explore(None, &sources, &fresh, true)?;
+
+    assert_eq!(picking.asked_like.lock().len(), 2);
+    Ok(())
+}
+
+#[test]
+fn resonate_picks_where_the_chosen_service_is_away_has_nothing_or_is_not_set_up() -> Result<()> {
+    let (_tree, library, _database) = a_library_of_the_orbiters()?;
+    let playing = Arc::new(ExploreCatalog::with(
+        "first",
+        vec![explore_song("searched", "Searched", "The Orbiters")],
+    ));
+    let away = Arc::new(ExploreCatalog {
+        away: true,
+        ..ExploreCatalog::recommending("ytmusic", SuggestionAlgorithm::YoutubeMusic, Vec::new())
+    });
+    let empty = Arc::new(ExploreCatalog::recommending(
+        "ytmusic",
+        SuggestionAlgorithm::YoutubeMusic,
+        Vec::new(),
+    ));
+
+    let picked = |recommenders: &[resonate_providers::SongCatalog]| {
+        let sources = ExploreSources::new(
+            SuggestionAlgorithm::YoutubeMusic,
+            &[playing.named("first")],
+            recommenders,
+        );
+        let cache = resonate_library::ExploreCache::default();
+        library
+            .explore(None, &sources, &cache, true)
+            .map(|found| (sources.algorithm(), found))
+    };
+
+    let (_, unreached) = picked(&[away.named("ytmusic")])?;
+    let (_, nothing) = picked(&[empty.named("ytmusic")])?;
+    let (algorithm, unset) = picked(&[])?;
+
+    assert_eq!(ids(&unreached), ["searched"]);
+    assert_eq!(unreached.failed, 1);
+    assert_eq!(ids(&nothing), ["searched"]);
+    assert_eq!(nothing.failed, 0);
+    assert_eq!(ids(&unset), ["searched"]);
+    assert_eq!(algorithm, SuggestionAlgorithm::Resonate);
+    Ok(())
+}
+
+#[test]
+fn a_service_that_may_not_stream_is_never_suggested_from_and_one_that_may_not_download_says_so()
+-> Result<()> {
+    let (_tree, library, _database) = a_library_of_the_orbiters()?;
+    let silent = Arc::new(ExploreCatalog::with(
+        "silent",
+        vec![explore_song("unheard", "Unheard", "The Orbiters")],
+    ));
+    let playing = Arc::new(ExploreCatalog::with(
+        "playing",
+        vec![explore_song("heard", "Heard", "The Orbiters")],
+    ));
+    let download_only = resonate_providers::Roles {
+        stream: false,
+        download: true,
+    };
+    let stream_only = resonate_providers::Roles {
+        stream: true,
+        download: false,
+    };
+
+    let sources = searched_on(&[
+        silent.named("silent").given(download_only),
+        playing.named("playing").given(stream_only),
+    ]);
+
+    let cache = resonate_library::ExploreCache::default();
+    let found = library.explore(None, &sources, &cache, false)?;
+
+    assert_eq!(ids(&found), ["heard"]);
+    assert!(!found.songs[0].keeps);
+    assert!(silent.searched.lock().is_empty());
+    assert!(searched_on(&[silent.named("silent").given(download_only)]).is_empty());
+    Ok(())
+}
+
+#[test]
+fn an_explored_youtube_music_song_is_kept_by_its_video_and_not_from_its_stream() -> Result<()> {
+    let (_tree, library) = a_music_folder()?;
+    let service = Arc::new(ExploreCatalog::with("ytmusic", Vec::new()));
+    let song = explore_song("dQw4w9WgXcQ", "The Chosen Song", "The Orbiters");
+
+    let offer = resonate_library::ExploreOffer {
+        catalog: "ytmusic".to_owned(),
+        service: "YouTube Music".to_owned(),
+        location: resonate_providers::Named::Song(song.id.clone()).location(&service.source),
+        keeps: true,
+        song,
+    };
+
+    assert_eq!(library.keep_explored(offer)?, KeptSong::Queued);
+    assert_eq!(library.keeps_queued()?, 1);
+    assert_eq!(library.keeps_served_queued()?, 0);
+    Ok(())
+}
+
 #[test]
 fn an_explored_song_streams_without_a_copy_and_its_exact_download_survives_reopening() -> Result<()>
 {
@@ -522,6 +760,7 @@ fn an_explored_song_streams_without_a_copy_and_its_exact_download_survives_reope
         catalog: "first".to_owned(),
         service: "Test catalog".to_owned(),
         location: location.clone(),
+        keeps: true,
         song,
     };
     let playing = Arc::clone(&service);
@@ -683,10 +922,10 @@ fn explore_blueprints_and_playlists_generate_custom_curated_lists_and_share_cach
             song_e,
         ],
     ));
-    let sources = [resonate_providers::SongCatalog::new(
+    let sources = searched_on(&[resonate_providers::SongCatalog::new(
         "first".to_owned(),
         service.clone(),
-    )];
+    )]);
     let cache = resonate_library::ExploreCache::default();
 
     let first_run = library.explore_playlists(&sources, &cache, false)?;
@@ -735,6 +974,7 @@ fn weave_mix_interleaves_streamed_suggestions_and_avoids_adjacent_same_artist() 
             catalog: "first".to_owned(),
             service: "Test".to_owned(),
             location,
+            keeps: true,
             song,
         }
     };
@@ -831,10 +1071,10 @@ fn explore_playlists_persist_across_restarts_until_refreshed_or_expired() -> Res
             song_b,
         ],
     ));
-    let sources = [resonate_providers::SongCatalog::new(
+    let sources = searched_on(&[resonate_providers::SongCatalog::new(
         "first".to_owned(),
         service.clone(),
-    )];
+    )]);
     let first_cache = resonate_library::ExploreCache::default();
 
     let first_run = library.explore_playlists(&sources, &first_cache, false)?;
@@ -855,10 +1095,10 @@ fn explore_playlists_persist_across_restarts_until_refreshed_or_expired() -> Res
     assert_eq!(warm_run, first_run);
     assert_eq!(service.searched.lock().len(), searches_after_cold);
 
-    let other_server = [resonate_providers::SongCatalog::new(
+    let other_server = searched_on(&[resonate_providers::SongCatalog::new(
         "second-server".to_owned(),
         service.clone(),
-    )];
+    )]);
     let other_cache = resonate_library::ExploreCache::default();
 
     let other_run = reopened.explore_playlists(&other_server, &other_cache, false)?;
@@ -911,6 +1151,7 @@ fn explore_covers_survive_reopening_and_are_shared_by_cover_id_within_a_catalog(
             catalog: catalog.to_owned(),
             service: "Test".to_owned(),
             location: resonate_providers::Named::Song(song.id.clone()).location(&source),
+            keeps: true,
             song,
         }
     };

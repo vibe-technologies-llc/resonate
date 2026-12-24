@@ -5,7 +5,7 @@ use std::{
 
 use resonate_core::{
     Appearance, Presence, ScrollbarMode, Spectral, SpectrumBands, SpectrumFalls, SpectrumFloor,
-    SpectrumTilt, Switches,
+    SpectrumTilt, SuggestionAlgorithm, Switches,
 };
 use resonate_engine::{
     Command, EngineConfig, OutputSettings, PreviousRestarts, SkipUnderRepeat, SmartShuffle,
@@ -72,6 +72,7 @@ pub(crate) struct Standing {
     pub(crate) resonate_key_given: bool,
     pub(crate) youtube_music_given: bool,
     pub(crate) backends_moved: bool,
+    pub(crate) suggestion_algorithm: SuggestionAlgorithm,
     pub(crate) convolving: bool,
     pub(crate) speakers_moved: bool,
     pub(crate) keys_rebound: bool,
@@ -118,6 +119,7 @@ impl Standing {
             resonate_key_given: false,
             youtube_music_given: false,
             backends_moved: false,
+            suggestion_algorithm: SuggestionAlgorithm::default(),
             convolving: false,
             speakers_moved: false,
             keys_rebound: false,
@@ -227,6 +229,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::Spotify => standing.spotify_given,
         Group::YoutubeMusic => standing.youtube_music_given,
         Group::Backends => standing.backends_moved,
+        Group::Lookups => standing.suggestion_algorithm != SuggestionAlgorithm::default(),
 
         Group::Colour => {
             standing.appearance.theme != Appearance::DEFAULT.theme
@@ -248,7 +251,6 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::KeyBindings => standing.keys_rebound,
         Group::Equalising
         | Group::Syncing
-        | Group::Lookups
         | Group::AfterScan
         | Group::Metered
         | Group::Studies

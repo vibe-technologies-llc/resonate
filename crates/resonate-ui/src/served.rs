@@ -94,6 +94,10 @@ pub trait Serves: Send + Sync {
         true
     }
 
+    fn delivers_songs(&self) -> bool {
+        true
+    }
+
     fn keeps_songs(&self) -> bool {
         false
     }

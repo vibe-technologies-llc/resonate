@@ -1544,14 +1544,15 @@ from, `providers.md`'s *Writing one*: readiness, a hifi-api key as the `resonate
 `hifi-api` the account names, one fixed order, the first account of a scheme kept), and
 `Downloads::in_place_of` builds each service as a download would (`Downloads::reached`, one
 construction for both; a TIDAL account hands a rotated token to `refreshed_tidal_token`, a Jellyfin password account the device id it minted to `minted_jellyfin_devices`, which the front end keeps as the account's `device`). Jellyfin is
-in-place only: `Reachable::fetches_for_wants` leaves it out of `find`, so a want is never asked of it (`a_jellyfin_server_is_browsed_and_its_song_is_queued_and_played_and_is_never_asked_for_a_want`).
-The plan is compared with the one held, so a call with the same accounts builds nothing and every
+in-place only: `Reachable::offers` gives it no download role, which leaves it out of `find`, so a want is never asked of it (`a_jellyfin_server_is_browsed_and_its_song_is_queued_and_played_and_is_never_asked_for_a_want`).
+The plan is compared with the one held, so a call with the same accounts and roles builds nothing and every
 read may bind first; a service whose account stands keeps its `Arc` (one TIDAL session). One slot
 (`Arc<RwLock<Vec<Service>>>`) is read on each open by a `resonate_library::PlayedInPlace` per scheme of
 `PLAYED_IN_PLACE`, each a `MediaProvider` registered in every `Sources` the boundary makes
 (`Served::sources`), so a stream of known length is probed and seeked by range and one read onward
 is spooled (the binary registers the same provider over its own slot; no provider crate may
-see `resonate-codec`). `served_services` lists them (`ServedService`: scheme and title).
+see `resonate-codec`). `served_services` lists them (`ServedService`: scheme, title, whether it keeps favourites, and
+`plays` and `downloads`, the roles left on, which decide the presses a front end draws).
 `served_first_page(service)` (a Subsonic server's artists, a TIDAL account's favourites with its
 favourite mixes among the albums as records of the same shape, a mix's uri being `<scheme>:mix/<id>`,
 else nothing) and `served_search(service, words)` take the scheme; `served_albums(artist uri)`,
@@ -1641,7 +1642,8 @@ weighs the songs the search index ranks for the bare title and artist (`HELD_WEI
 `better_held`: for quality those that name the same song and whose `Quality` (lossless by
 `search::codec_named`, the document's `bits`, 16 where none is kept, and rate) is above the song's, best
 first, for a rating those `TheSong::held_as` it; then, while online reaches, every service played in place
-that plays songs is searched for the same words (`asked_for_versions`). It answers `FoundVersions`: each
+whose songs may be downloaded is searched for the same words (`asked_for_versions`), since a served
+version is a download. It answers `FoundVersions`: each
 version (`SongVersion::Held { id }` or `Served { uri }`, a served one labelled *Download … from
 {service}*) with its label, `said` and `trouble` (the services that could not be asked).
 
@@ -1778,6 +1780,24 @@ else is, and an empty remainder is `NoProvider`
 (`declined_hosted_services_leave_a_hosted_account_unasked_and_a_named_server_asked`). The switch is
 *Ask the hosted services* on each phone's provider screen.
 
+## Stream and download on a phone
+
+**`configure_service_roles(Vec<ServiceRoles>)` is the desktop's `[backends]`** (`providers.md`'s
+*Writing one*): `ServiceRoles` names a scheme, `stream` and `download`; a scheme not named keeps
+both. `Downloads::planned` answers each service with the roles left on, so `find` asks only one
+whose download is on and `serve_from` leaves out one with both off. The roles take effect for
+playing at the next `serve_from`, which a front end calls after a change.
+`service_backends(accounts)` answers a `ServiceBackend` for each service those accounts make (scheme,
+title, the roles it offers and the ones on), which is all a settings screen draws, so neither phone
+holds a list of its own. A service with stream off is browsed and downloaded from and its songs are
+`NotOffered`; one with download off plays, and a download, a keep of its song or another version
+from it is `NoProvider`; a service that offers no download (Jellyfin) is never said to be off
+(`each_service_says_the_roles_it_offers_and_the_ones_left_on`,
+`a_service_that_may_not_stream_is_browsed_and_downloaded_from_but_plays_nothing`,
+`a_service_that_may_not_download_is_played_and_nothing_is_taken_from_it`,
+`a_service_with_both_roles_off_is_not_served_at_all`,
+`a_service_whose_download_is_turned_off_is_not_asked_for_a_song`).
+
 ## Shared playlists and parties
 
 `together.rs` is the surface, and `sync/shared.rs` the catalog's half of the seam. Step 28, `playlist_shares`
@@ -1865,3 +1885,11 @@ Playing download buttons. Step 52 (`EXPLORED_SONGS_NAME_EACH_ARTIST_APART`) rena
 (`a_song_explored_before_each_artist_was_named_apart_reads_as_its_one_artist`). The boundary
 carries no list: `ServedSong::artist` is the joined line (`Song::artist_line`), and an offer a phone
 hands back carries that line as one name.
+
+**`configure_suggestion_algorithm(SuggestedBy)` is the desktop's `suggestion-algorithm`**
+(`library.md`'s *Whose algorithm picks*), `Resonate` until told. `Served::explore_sources` joins it
+to the services served: TIDAL picks where an account or the hosted hifi-api is served, and YouTube
+Music through one signed-out client the player makes on first use, no account and no `yt-dlp`, whose
+picks are found on the services that play since a phone plays nothing of YouTube Music's
+(`the_algorithm_chosen_picks_only_where_its_service_can_be_asked`). `ExploreSong::downloads` is
+`ExploreOffer::keeps`.

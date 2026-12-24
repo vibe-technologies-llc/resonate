@@ -1053,3 +1053,20 @@ fn a_file_holding_the_stall_switch_reads_it_as_downloads_allowed_the_other_way_r
     assert!(!both_the_other_order.is_on(Switch::DownloadOnMetered));
     assert_eq!(mistyped.switches.said(Switch::DownloadOnMetered), None);
 }
+
+#[test]
+fn the_suggestions_are_resonates_own_unless_the_file_names_another_and_an_unknown_one_is_refused() {
+    let unsaid = read("").expect("empty is valid");
+    let tidal = read("suggestion-algorithm = \"tidal\"").expect("a well formed document");
+    let youtube_music =
+        read("suggestion-algorithm = \"youtube-music\"").expect("a well formed document");
+    let unknown = read("suggestion-algorithm = \"elsewhere\"");
+
+    assert_eq!(unsaid.suggestion_algorithm(), SuggestionAlgorithm::Resonate);
+    assert_eq!(tidal.suggestion_algorithm(), SuggestionAlgorithm::Tidal);
+    assert_eq!(
+        youtube_music.suggestion_algorithm(),
+        SuggestionAlgorithm::YoutubeMusic
+    );
+    assert!(unknown.is_err());
+}

@@ -120,7 +120,7 @@ resonate            bin: CLI, tracing, wiring
   ├── providers/jellyfin  resonate-jellyfin, Jellyfin and Emby played in place  [`online`]
   ├── providers/subsonic  resonate-subsonic  [`online`]
   ├── providers/tidal     resonate-tidal, the listener's subscription  [`online`]
-  ├── providers/ytmusic   resonate-ytmusic, songs kept from a YouTube Music account through yt-dlp  [`online`]
+  ├── providers/ytmusic   resonate-ytmusic, songs kept and played in place from YouTube Music through yt-dlp, and its recommendations signed out (all the phones reach of it)  [`online`]
   ├── resonate-win32      the Win32 and COM calls no safe crate wraps, safe API  (Windows; also under wasapi, codec, mpris, discord)
   ├── resonate-linux      the Linux calls neither rustix nor nix wraps (a file's write lease, glibc's heap threshold), safe API  (Linux and Android; under codec and, on glibc, the binary)
   ├── resonate-apple      the Core Audio, AudioToolbox, MediaPlayer, Network and `clonefile` calls no safe crate wraps, safe API  (macOS and iOS; under coreaudio, listen, mpris, codec, mobile)

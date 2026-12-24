@@ -337,6 +337,17 @@ Boolean. Let a lookup recognise a track by its sound when its tags name nothing.
 .B explore
 Boolean. Show the Explore shelf and mix tabs. Searching requires online. Default: true.
 .TP
+.B suggestion-algorithm
+One of
+.BR resonate ,
+.B tidal
+or
+.BR youtube-music .
+Whose algorithm picks the songs Explore suggests. The songs play from the music services that are
+set up, whoever picks them, and
+.B resonate
+picks where the chosen service has nothing or cannot be reached. Default: resonate.
+.TP
 .B hosted-services
 Boolean. Let a blank or absent hifi-api and monochrome fall back to the hosted services. Default:
 true.

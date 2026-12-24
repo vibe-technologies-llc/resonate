@@ -2,22 +2,25 @@ use std::{
     collections::BTreeMap,
     mem,
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
 };
 
 use parking_lot::{Mutex, RwLock};
 use resonate_codec::Sources;
-use resonate_core::{MediaLocation, Resumable, Resumption, SourceId, TrackId};
+use resonate_core::{MediaLocation, Resumable, Resumption, SourceId, SuggestionAlgorithm, TrackId};
 use resonate_engine::{Command, Placement, QueueItem, QueueRows, Unclaimed};
-use resonate_library::{PlayedInPlace, Reachable};
-use resonate_providers::{Album, Artist, Found, Id, Mix, Named, PlaysInPlace, Song, SongCatalog};
+use resonate_library::{ExploreSources, PlayedInPlace, Reachable};
+use resonate_providers::{
+    Album, Artist, Found, Id, Mix, Named, PlaysInPlace, Roled, Roles, Song, SongCatalog,
+};
+use resonate_ytmusic::{Cookies, Tool, YtMusic};
 
 use crate::{
     Error, MobilePlayer, Result, Track,
     documents::location,
-    downloads::{DownloadAccount, MusicProvider, failure_of},
+    downloads::{DownloadAccount, MusicProvider, Planned, failure_of},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -35,11 +38,30 @@ pub(crate) const PLAYED_IN_PLACE: [&str; 6] = [
     "monochrome",
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum SuggestedBy {
+    Resonate,
+    Tidal,
+    YoutubeMusic,
+}
+
+impl From<SuggestedBy> for SuggestionAlgorithm {
+    fn from(chosen: SuggestedBy) -> Self {
+        match chosen {
+            SuggestedBy::Resonate => Self::Resonate,
+            SuggestedBy::Tidal => Self::Tidal,
+            SuggestedBy::YoutubeMusic => Self::YoutubeMusic,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ServedService {
     pub scheme: String,
     pub title: String,
     pub favourites: bool,
+    pub plays: bool,
+    pub downloads: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -84,10 +106,38 @@ pub struct ServedFound {
 struct Service {
     account: DownloadAccount,
     reachable: Reachable,
+    roles: Roles,
+    asked: Arc<dyn PlaysInPlace>,
     plays: Arc<dyn PlaysInPlace>,
 }
 
 impl Service {
+    fn new(planned: Planned, asked: Arc<dyn PlaysInPlace>) -> Self {
+        let Planned {
+            account,
+            reachable,
+            roles,
+        } = planned;
+        Self {
+            account,
+            reachable,
+            roles,
+            plays: Arc::new(Roled::new(Arc::clone(&asked), roles)),
+            asked,
+        }
+    }
+
+    fn is_as_planned(&self, planned: &Planned) -> bool {
+        self.reachable == planned.reachable && self.roles == planned.roles
+    }
+
+    const fn given(&self) -> Roles {
+        Roles {
+            stream: self.roles.stream,
+            download: self.roles.download || !self.reachable.offers().download,
+        }
+    }
+
     fn refused(&self, error: &resonate_providers::Error) -> Error {
         failure_of(self.account.provider, error)
     }
@@ -196,6 +246,8 @@ pub(crate) struct Served {
     known: Mutex<BTreeMap<MediaLocation, ServedSong>>,
     marked: Mutex<BTreeMap<MediaLocation, bool>>,
     explored_songs: Mutex<BTreeMap<MediaLocation, crate::explore::ExploreSong>>,
+    algorithm: Mutex<SuggestionAlgorithm>,
+    signed_out: OnceLock<Arc<YtMusic>>,
     pub(crate) explore: resonate_library::ExploreCache,
 }
 
@@ -231,29 +283,59 @@ impl Served {
             .collect()
     }
 
-    pub(crate) fn song_catalogs(&self) -> Vec<SongCatalog> {
-        Self::catalogs_of(&self.slot.read())
+    pub(crate) fn downloading_services(&self) -> Vec<Arc<dyn PlaysInPlace>> {
+        self.services()
+            .into_iter()
+            .filter(|service| service.given().download)
+            .map(|service| service.plays)
+            .collect()
+    }
+
+    pub(crate) fn explore_sources(&self) -> ExploreSources {
+        let algorithm = *self.algorithm.lock();
+        let catalogs = Self::catalogs_of(&self.slot.read());
+
+        let recommenders = match algorithm {
+            SuggestionAlgorithm::YoutubeMusic => vec![self.signed_out_youtube_music()],
+            SuggestionAlgorithm::Resonate | SuggestionAlgorithm::Tidal => Vec::new(),
+        };
+        ExploreSources::new(algorithm, &catalogs, &recommenders)
+    }
+
+    fn signed_out_youtube_music(&self) -> SongCatalog {
+        let service = self
+            .signed_out
+            .get_or_init(|| Arc::new(YtMusic::new(Tool::new(None, Cookies::None))));
+        SongCatalog::new(
+            service.scheme().as_str().to_owned(),
+            Arc::clone(service) as Arc<dyn PlaysInPlace>,
+        )
     }
 
     fn catalogs_of(services: &[Service]) -> Vec<SongCatalog> {
         services
             .iter()
             .filter_map(|service| {
-                Some(SongCatalog::new(
+                let catalog = SongCatalog::new(
                     service.reachable.song_catalog_namespace()?,
-                    Arc::clone(&service.plays),
-                ))
+                    Arc::clone(&service.asked),
+                );
+                Some(catalog.given(service.given()))
             })
             .collect()
     }
 
     pub(crate) fn explored(
         &self,
-        expected: &[SongCatalog],
+        expected: &ExploreSources,
         offers: Vec<resonate_library::ExploreOffer>,
     ) -> Result<Vec<(resonate_library::ExploreOffer, ServedSong)>> {
         let standing = self.slot.read();
-        let current = Self::catalogs_of(&standing);
+        let current: Vec<SongCatalog> = Self::catalogs_of(&standing)
+            .into_iter()
+            .filter(SongCatalog::plays)
+            .collect();
+        let expected = expected.catalogs();
 
         if current.len() != expected.len()
             || !current
@@ -297,17 +379,17 @@ impl Served {
         self.named(location.source().as_str())
     }
 
-    fn same_services(held: &[Service], planned: &[(DownloadAccount, Reachable)]) -> bool {
+    fn same_services(held: &[Service], planned: &[Planned]) -> bool {
         held.len() == planned.len()
             && held
                 .iter()
                 .zip(planned)
-                .all(|(service, (_, reachable))| service.reachable == *reachable)
+                .all(|(service, planned)| service.is_as_planned(planned))
     }
 
     fn given(
         &self,
-        planned: Vec<(DownloadAccount, Reachable)>,
+        planned: Vec<Planned>,
         made: impl Fn(&Reachable) -> Option<Arc<dyn PlaysInPlace>>,
     ) {
         if Self::same_services(&self.slot.read(), &planned) {
@@ -322,20 +404,16 @@ impl Served {
 
         let mut services: Vec<Service> = Vec::new();
 
-        for (account, reachable) in planned {
+        for planned in planned {
             let kept = held
                 .iter()
-                .find(|service| service.reachable == reachable)
-                .map(|service| Arc::clone(&service.plays));
-            let Some(plays) = kept.or_else(|| made(&reachable)) else {
+                .find(|service| service.reachable == planned.reachable)
+                .map(|service| Arc::clone(&service.asked));
+            let Some(asked) = kept.or_else(|| made(&planned.reachable)) else {
                 continue;
             };
 
-            services.push(Service {
-                account,
-                reachable,
-                plays,
-            });
+            services.push(Service::new(planned, asked));
         }
 
         *held = services;
@@ -424,8 +502,12 @@ impl Served {
             return Err(Error::InvalidUri);
         };
         let provider = service.account.provider;
+
+        if !service.given().download {
+            return Err(Error::NoProvider);
+        }
         service
-            .plays
+            .asked
             .streamed(&id)
             .map(|streamed| (streamed, provider))
             .map_err(|source| failure_of(provider, &source))
@@ -472,10 +554,19 @@ fn cover_name(cover: Option<Id>) -> Option<String> {
 #[uniffi::export]
 impl MobilePlayer {
     pub fn serve_from(&self, accounts: Vec<DownloadAccount>) {
+        let planned = self
+            .downloads
+            .planned(accounts)
+            .into_iter()
+            .filter(|planned| planned.roles.any())
+            .collect();
+
         self.served
-            .given(self.downloads.planned(accounts), |reachable| {
-                self.downloads.in_place_of(reachable)
-            });
+            .given(planned, |reachable| self.downloads.in_place_of(reachable));
+    }
+
+    pub fn configure_suggestion_algorithm(&self, algorithm: SuggestedBy) {
+        *self.served.algorithm.lock() = algorithm.into();
     }
 
     pub fn served_services(&self) -> Vec<ServedService> {
@@ -486,6 +577,8 @@ impl MobilePlayer {
                 scheme: service.plays.scheme().as_str().to_owned(),
                 title: service.plays.title().to_owned(),
                 favourites: service.plays.keeps_favourites(),
+                plays: service.plays.plays_songs(),
+                downloads: service.given().download,
             })
             .collect()
     }
@@ -1084,6 +1177,175 @@ mod tests {
         ));
     }
 
+    fn roles(scheme: &str, stream: bool, download: bool) -> crate::downloads::ServiceRoles {
+        crate::downloads::ServiceRoles {
+            scheme: scheme.to_owned(),
+            stream,
+            download,
+        }
+    }
+
+    #[test]
+    fn each_service_says_the_roles_it_offers_and_the_ones_left_on() {
+        let harness = online();
+        let accounts = vec![account(), of(MusicProvider::Jellyfin, fake())];
+
+        harness
+            .player
+            .configure_service_roles(vec![roles("subsonic", true, false)]);
+
+        let told: Vec<_> = harness
+            .player
+            .service_backends(accounts)
+            .into_iter()
+            .map(|service| {
+                (
+                    service.scheme,
+                    service.title,
+                    [service.offers_stream, service.offers_download],
+                    [service.stream, service.download],
+                )
+            })
+            .collect();
+
+        assert_eq!(
+            told,
+            [
+                (
+                    "subsonic".to_owned(),
+                    "Subsonic".to_owned(),
+                    [true, true],
+                    [true, false]
+                ),
+                (
+                    "jellyfin".to_owned(),
+                    "Jellyfin".to_owned(),
+                    [true, false],
+                    [true, false]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_service_that_may_not_stream_is_browsed_and_downloaded_from_but_plays_nothing() {
+        let harness = online();
+
+        harness.player.serve_from(vec![account()]);
+
+        let before = harness.player.served_services();
+        let kept = Arc::clone(&harness.player.served.services()[0].asked);
+
+        harness
+            .player
+            .configure_service_roles(vec![roles("subsonic", false, true)]);
+        harness.player.serve_from(vec![account()]);
+
+        let services = harness.player.served_services();
+        let location = MediaLocation::from_uri("subsonic:track/so-1").expect("a location");
+        let played = harness.player.served.services()[0]
+            .plays
+            .streamed(&Id::new("so-1").expect("an id"));
+
+        assert!(before[0].plays && before[0].downloads);
+        assert!(!services[0].plays && services[0].downloads);
+        assert!(matches!(
+            played,
+            Err(resonate_providers::Error::NotOffered { .. })
+        ));
+        assert!(
+            harness
+                .player
+                .served
+                .streamed_to_keep(&location, None)
+                .is_ok()
+        );
+        assert!(harness.player.served.explore_sources().is_empty());
+        assert_eq!(harness.player.services_to_ask().len(), 1);
+        assert!(
+            harness
+                .player
+                .served_first_page("subsonic".to_owned())
+                .is_ok()
+        );
+        assert!(!Arc::ptr_eq(
+            &kept,
+            &harness.player.served.services()[0].plays
+        ));
+    }
+
+    #[test]
+    fn a_service_that_may_not_download_is_played_and_nothing_is_taken_from_it() {
+        let harness = online();
+
+        harness
+            .player
+            .configure_service_roles(vec![roles("subsonic", true, false)]);
+        harness.player.serve_from(vec![account()]);
+
+        let services = harness.player.served_services();
+        let location = MediaLocation::from_uri("subsonic:track/so-1").expect("a location");
+        let sources = harness.player.served.explore_sources();
+
+        probe(&harness.player.sources, &location).expect("the stream plays");
+
+        assert!(services[0].plays && !services[0].downloads);
+        assert!(matches!(
+            harness.player.served.streamed_to_keep(&location, None),
+            Err(Error::NoProvider)
+        ));
+        assert!(harness.player.services_to_ask().is_empty());
+        assert_eq!(sources.catalogs().len(), 1);
+        assert!(!sources.catalogs()[0].keeps());
+    }
+
+    #[test]
+    fn a_service_with_both_roles_off_is_not_served_at_all() {
+        let harness = online();
+
+        harness
+            .player
+            .configure_service_roles(vec![roles("subsonic", false, false)]);
+        harness.player.serve_from(vec![account()]);
+
+        assert!(harness.player.served_services().is_empty());
+        assert_eq!(harness.player.service_backends(vec![account()]).len(), 1);
+    }
+
+    #[test]
+    fn the_algorithm_chosen_picks_only_where_its_service_can_be_asked() {
+        let harness = online();
+        let algorithm = || harness.player.served.explore_sources().algorithm();
+
+        harness.player.serve_from(vec![account()]);
+
+        let unchosen = algorithm();
+
+        harness
+            .player
+            .configure_suggestion_algorithm(SuggestedBy::Tidal);
+
+        let without_tidal = algorithm();
+
+        harness
+            .player
+            .configure_suggestion_algorithm(SuggestedBy::YoutubeMusic);
+
+        let youtube_music = algorithm();
+
+        harness
+            .player
+            .serve_from(vec![of(MusicProvider::HifiApi, String::new())]);
+        harness
+            .player
+            .configure_suggestion_algorithm(SuggestedBy::Tidal);
+
+        assert_eq!(unchosen, SuggestionAlgorithm::Resonate);
+        assert_eq!(without_tidal, SuggestionAlgorithm::Resonate);
+        assert_eq!(youtube_music, SuggestionAlgorithm::YoutubeMusic);
+        assert_eq!(algorithm(), SuggestionAlgorithm::Tidal);
+    }
+
     #[test]
     fn without_a_server_nothing_is_browsed() {
         let harness = online();
@@ -1320,11 +1582,15 @@ mod tests {
                     scheme: "subsonic".to_owned(),
                     title: "Subsonic".to_owned(),
                     favourites: true,
+                    plays: true,
+                    downloads: true,
                 },
                 ServedService {
                     scheme: "monochrome".to_owned(),
                     title: "Monochrome".to_owned(),
                     favourites: false,
+                    plays: true,
+                    downloads: true,
                 },
             ]
         );
@@ -1962,15 +2228,18 @@ mod tests {
 
     #[test]
     fn a_mix_is_shown_to_the_phones_among_the_albums_and_opens_to_its_songs_by_its_uri() {
-        let service = Service {
-            account: of(MusicProvider::Tidal, String::new()),
-            reachable: Reachable::Tidal(resonate_library::TidalLogin {
-                client_id: "client".to_owned(),
-                client_secret: None,
-                refresh_token: "token".to_owned(),
-            }),
-            plays: Arc::new(Mixing),
-        };
+        let service = Service::new(
+            Planned {
+                account: of(MusicProvider::Tidal, String::new()),
+                reachable: Reachable::Tidal(resonate_library::TidalLogin {
+                    client_id: "client".to_owned(),
+                    client_secret: None,
+                    refresh_token: "token".to_owned(),
+                }),
+                roles: Roles::BOTH,
+            },
+            Arc::new(Mixing),
+        );
         let found = Found {
             mixes: vec![Mix {
                 id: Id::new("0a1b").expect("an id"),

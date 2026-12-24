@@ -800,7 +800,12 @@ impl RootView {
                 cx,
             ),
             Group::BoundTo => self.unbind_every_device(cx),
-            Group::Lookups => self.clear_replication_token(cx),
+
+            Group::Lookups => {
+                self.clear_replication_token(cx);
+                self.suggest_by(resonate_core::SuggestionAlgorithm::default(), cx);
+            }
+
             Group::FlacRenderers => self.vouch_for_none(cx),
             Group::LearntFormats => self.forget_everything_learnt(cx),
             Group::History => self.keep_the_history(defaults::HISTORY_KEPT, cx),
@@ -1051,6 +1056,7 @@ impl RootView {
             resonate_key_given,
             youtube_music_given,
             backends_moved,
+            suggestion_algorithm: cx.global::<ResonateApp>().online.suggestion_algorithm,
             convolving,
             speakers_moved,
             keys_rebound: !cx.global::<ResonateApp>().keys.is_empty(),

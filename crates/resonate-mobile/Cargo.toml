@@ -25,6 +25,7 @@ resonate-jellyfin.workspace = true
 resonate-subsonic.workspace = true
 resonate-sync = { workspace = true, features = ["device"] }
 resonate-tidal.workspace = true
+resonate-ytmusic.workspace = true
 resonate-monochrome.workspace = true
 resonate-musicbrainz.workspace = true
 resonate-audio.workspace = true

@@ -128,9 +128,9 @@ pub fn read_a_playlist_sheet(text: &str) {
 
 pub use explore::{
     EXPLORE_CACHE_DAYS, ExploreBlueprint, ExploreCache, ExploreOffer, ExplorePlaylist,
-    ExplorePlaylistKind, ExplorePlaylists, ExploreProfile, ExploreResult, ExploreStore,
-    ExploreTrack, HydratedBlueprints, MixEntry, artists_for_explore, explore_blueprints,
-    explore_seeds, weave_mix,
+    ExplorePlaylistKind, ExplorePlaylists, ExploreProfile, ExploreResult, ExploreSources,
+    ExploreStore, ExploreTrack, HydratedBlueprints, MixEntry, artists_for_explore,
+    explore_blueprints, explore_seeds, weave_mix,
 };
 
 pub use crate::{

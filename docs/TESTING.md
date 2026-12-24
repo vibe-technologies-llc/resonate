@@ -107,6 +107,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   registered and the rotation of its refresh tokens are as Spotify documents them, unmeasured; on a
   phone, the browser reaching the boundary's loopback listener (an `ASWebAuthenticationSession` on
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
+- [S · blocked: network] YouTube Music's radio as the suggestion algorithm has not been seen whole:
+  the exit this machine reaches the network by was answered with no song for a search and with the
+  seed alone for a radio, signed out, so what `recommended` reads is proved against pages written as
+  the site's own player is served them (`resonate-ytmusic`'s `tests/provider.rs`); nor has a song
+  been played in place through a real `yt-dlp` and its media host from here
 
 ## Tooling
 - [S · 0.24.1] `WelcomeTests`' `anInstallFromBeforeTheMarkerWithStoredSettingsCountsAsWelcomed` failed
@@ -114,6 +119,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   instance had just written
 
 ## Testing
+- [S · 0.25.0] `ui-lab check` fails on `huge-library.pane-home` from the day after it is recorded:
+  Home's *Made for you* cards turn with the calendar's day (`taken_in_turn`), which the desktop's
+  stage reads off the clock where the phones' export is weighed at `LAB_MOMENT`
 - [S · 0.25.0] `a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own`
   (`crates/resonate-ui/src/views/browser/tests/found.rs`) fails about one run in five: it counts the
   listing's rows without waiting for the listing to be read again after the song is kept

@@ -752,6 +752,7 @@ impl RootView {
                     .file
                     .as_ref()
                     .and_then(|file| self.server.read(cx).explored_offer(file).cloned())
+                    .filter(|offer| offer.keeps)
             })
             .flatten();
         let explored_queued = explored
@@ -1980,6 +1981,7 @@ fn what_plays_menu(
         .then(|| {
             file.as_ref()
                 .and_then(|(location, _)| root.server.read(cx).explored_offer(location).cloned())
+                .filter(|offer| offer.keeps)
         })
         .flatten();
 

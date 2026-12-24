@@ -4453,6 +4453,11 @@ covers so `QueuePane` and the playback bar show Suggested badges, cover art and 
 Download controls (`download_explored`, reflected via `LibraryModel::is_explored_queued`),
 beside `mix_suggestions_into_queue` in the Queue heading. Turning off Show Explore suggestions
 in Online settings hides all Explore surfaces. An explicit keep enters the Downloads queue.
+Every surface reads the same `explore_sources` (`views/suggestions/explore.rs`): the algorithm
+chosen in Online settings and the registry's catalogs and recommenders, so changing the algorithm
+or a service's roles is a different `ExploreSources` and each surface reads again. A song whose
+service may not download (`ExploreOffer::keeps` false) is played and queued and draws no Download,
+and *Download all* leaves it out (`explore_can_download`).
 
 `ServerModel` reads retained Explore artwork on the background executor before asking the service.
 The `Drawer` decodes it at the drawn side for the shelf mosaics and song rows. A missing or unreadable

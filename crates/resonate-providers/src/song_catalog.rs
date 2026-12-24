@@ -7,18 +7,42 @@ use resonate_core::SourceId;
 
 use crate::{
     Delivery, Error, Extension, Id, Identity, Named, Obtained, Opened, Opening, PlaysInPlace,
-    Provider, Providers, Result, Streamed,
+    Provider, Providers, Result, Roles, Streamed,
 };
 
 #[derive(Clone)]
 pub struct SongCatalog {
     namespace: String,
     service: Arc<dyn PlaysInPlace>,
+    plays: bool,
+    keeps: bool,
 }
 
 impl SongCatalog {
     pub fn new(namespace: String, service: Arc<dyn PlaysInPlace>) -> Self {
-        Self { namespace, service }
+        Self {
+            namespace,
+            plays: service.plays_songs(),
+            keeps: true,
+            service,
+        }
+    }
+
+    #[must_use]
+    pub fn given(self, roles: Roles) -> Self {
+        Self {
+            plays: self.plays && roles.stream,
+            keeps: self.keeps && roles.download,
+            ..self
+        }
+    }
+
+    pub const fn plays(&self) -> bool {
+        self.plays
+    }
+
+    pub const fn keeps(&self) -> bool {
+        self.keeps
     }
 
     pub fn namespace(&self) -> &str {
@@ -30,7 +54,10 @@ impl SongCatalog {
     }
 
     pub fn same_service(&self, other: &Self) -> bool {
-        self.namespace == other.namespace && Arc::ptr_eq(&self.service, &other.service)
+        self.namespace == other.namespace
+            && Arc::ptr_eq(&self.service, &other.service)
+            && self.plays == other.plays
+            && self.keeps == other.keeps
     }
 
     pub fn delivery(&self, id: Id, suffix: Option<String>) -> Providers {

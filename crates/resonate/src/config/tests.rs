@@ -12,7 +12,7 @@ use std::{
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
     ScrollbarMode, Shown, SpeakerAngle, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt,
-    Switch, TextSize, Theme, Volume,
+    SuggestionAlgorithm, Switch, TextSize, Theme, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};

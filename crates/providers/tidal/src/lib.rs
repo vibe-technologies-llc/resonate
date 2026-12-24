@@ -13,11 +13,11 @@ mod sign_in;
 use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
-use resonate_core::{Isrc, SourceId};
+use resonate_core::{Isrc, SourceId, SuggestionAlgorithm};
 use resonate_fetch::{escaped, followed};
 use resonate_providers::{
     AlbumSongs, Artist, ArtistAlbums, Choosing, Delivery, Error, Found, Id, Identity, MixSongs,
-    Named, Obtained, PlaysInPlace, Provider, ProviderOp, RefreshToken, Result, Streamed,
+    Named, Obtained, PlaysInPlace, Provider, ProviderOp, RefreshToken, Result, Song, Streamed,
 };
 use serde::Deserialize;
 use ureq::{
@@ -638,6 +638,14 @@ impl PlaysInPlace for Tidal {
 
     fn mix(&self, id: &Id) -> Result<MixSongs> {
         self.mix_songs(id)
+    }
+
+    fn picks_as(&self) -> Option<SuggestionAlgorithm> {
+        Some(SuggestionAlgorithm::Tidal)
+    }
+
+    fn recommended(&self, artist: &str) -> Result<Vec<Song>> {
+        self.radio_of(artist)
     }
 
     fn streamed(&self, song: &Id) -> Result<Streamed> {

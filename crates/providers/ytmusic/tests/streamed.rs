@@ -71,6 +71,7 @@ fn asked_of(reader: &mut BufReader<TcpStream>) -> Option<Asked> {
                     .strip_prefix("bytes=")
                     .and_then(|from| from.trim_end_matches('-').parse().ok());
             }
+
             "x-test" => test_header = Some(value.to_owned()),
             _ => {}
         }
@@ -82,6 +83,7 @@ fn answered(stream: TcpStream, file: &[u8], asked: &Asked, treat: Treat) {
     let mut stream = stream;
     let (head, body) = match (matches!(treat, Treat::Forbid), asked.range) {
         (true, _) => ("403 Forbidden".to_owned(), Vec::new()),
+
         (false, Some(from)) => {
             let from = usize::try_from(from).expect("a small offset");
             (
@@ -93,8 +95,10 @@ fn answered(stream: TcpStream, file: &[u8], asked: &Asked, treat: Treat) {
                 file[from..].to_vec(),
             )
         }
+
         (false, None) => ("200 OK".to_owned(), file.to_vec()),
     };
+
     let _ = write!(
         stream,
         "HTTP/1.1 {head}\r\nContent-Type: audio/mp4\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -120,14 +124,17 @@ fn serving(treating: impl Fn(usize) -> Treat + Send + 'static) -> Serving {
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let mut reader = BufReader::new(stream);
+
             let Some(request) = asked_of(&mut reader) else {
                 continue;
             };
             let nth = {
                 let mut kept = kept.lock();
+
                 kept.push(request.clone());
                 kept.len() - 1
             };
+
             answered(reader.into_inner(), &file, &request, treating(nth));
         }
     });
@@ -372,6 +379,7 @@ fn media_is_taken_only_from_googlevideo_over_https() {
     ] {
         assert!(hosts.holds(held), "{held} was refused");
     }
+
     for refused in [
         "http://rr1.googlevideo.com/x",
         "https://googlevideo.com.elsewhere.example/x",

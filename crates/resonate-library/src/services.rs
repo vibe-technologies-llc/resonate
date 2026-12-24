@@ -136,6 +136,8 @@ withheld!(
     YoutubeMusicLogin
 );
 
+pub(crate) const YOUTUBE_MUSIC: &str = "ytmusic";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reachable {
     Subsonic(SubsonicLogin),
@@ -157,7 +159,7 @@ impl Reachable {
             Self::Resonate(_) => "resonate",
             Self::HifiApi(_) => "hifi-api",
             Self::Monochrome(_) => "monochrome",
-            Self::YoutubeMusic(_) => "ytmusic",
+            Self::YoutubeMusic(_) => YOUTUBE_MUSIC,
         }
     }
 
@@ -176,7 +178,6 @@ impl Reachable {
                 endpoint(url)
             }
 
-            Self::YoutubeMusic(_) => None,
             _ => Some(self.scheme().to_owned()),
         }
     }

@@ -149,6 +149,7 @@ pub struct Providers {
     providers: Vec<Arc<dyn Provider>>,
     narrowed: bool,
     song_catalogs: Vec<SongCatalog>,
+    recommenders: Vec<SongCatalog>,
 }
 
 impl Providers {
@@ -157,6 +158,7 @@ impl Providers {
             providers: vec![Arc::new(Unprovided::default())],
             narrowed: false,
             song_catalogs: Vec::new(),
+            recommenders: Vec::new(),
         }
     }
 
@@ -206,6 +208,16 @@ impl Providers {
     }
 
     #[must_use]
+    pub fn with_recommender(mut self, recommender: SongCatalog) -> Self {
+        self.recommenders.push(recommender);
+        self
+    }
+
+    pub fn recommenders(&self) -> &[SongCatalog] {
+        &self.recommenders
+    }
+
+    #[must_use]
     pub fn without_last_resorts(&self) -> Self {
         Self {
             providers: self
@@ -216,6 +228,7 @@ impl Providers {
                 .collect(),
             narrowed: self.narrowed,
             song_catalogs: self.song_catalogs.clone(),
+            recommenders: self.recommenders.clone(),
         }
     }
 

@@ -6,11 +6,11 @@ use std::{
 use resonate_core::title_words;
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
 use resonate_library::{
-    ExploreOffer, ExplorePlaylistKind as LibraryExploreKind, ExploreProfile, ExploreTrack,
-    HALF_A_YEAR, Kinship, MixEntry, OF_LATE, artists_as_heard, artists_for_explore,
-    artists_heard_lately, explore_blueprints, explore_seeds, genres_ranked_by, weave_mix,
+    ExploreOffer, ExplorePlaylistKind as LibraryExploreKind, ExploreProfile, ExploreSources,
+    ExploreTrack, HALF_A_YEAR, Kinship, MixEntry, OF_LATE, artists_as_heard, artists_for_explore,
+    artists_heard_lately, explore_blueprints, genres_ranked_by, weave_mix,
 };
-use resonate_providers::{ArtistNames, Id, Song, SongCatalog};
+use resonate_providers::{ArtistNames, Id, Song};
 
 use crate::{
     Error, MobilePlayer, Result, Track,
@@ -58,6 +58,7 @@ impl From<LibraryExploreKind> for ExplorePlaylistKind {
 pub struct ExploreSong {
     pub song: ServedSong,
     pub service: String,
+    pub downloads: bool,
     pub download: SearchSong,
 }
 
@@ -96,7 +97,7 @@ impl MobilePlayer {
     ) -> Result<ExplorePlaylistsFeed> {
         self.require_online()?;
 
-        let sources = self.served.song_catalogs();
+        let sources = self.served.explore_sources();
 
         if sources.is_empty() {
             return Ok(ExplorePlaylistsFeed {
@@ -175,7 +176,7 @@ impl MobilePlayer {
     ) -> Result<ExploreFeed> {
         self.require_online()?;
 
-        let sources = self.served.song_catalogs();
+        let sources = self.served.explore_sources();
 
         if sources.is_empty() {
             return Ok(ExploreFeed {
@@ -207,7 +208,7 @@ impl MobilePlayer {
                     artists_for_explore(rows.iter().map(|at| index.rows[*at].track.artist.as_str()))
                 }),
         };
-        let day_seeds = explore_seeds(&direct, &Kinship::of(&index.genres_of_artists()), day);
+        let day_seeds = sources.seeds(&direct, &Kinship::of(&index.genres_of_artists()), day);
         let found =
             self.served
                 .explore
@@ -291,7 +292,7 @@ impl MobilePlayer {
     ) -> Result<u32> {
         self.require_online()?;
 
-        let sources = self.served.song_catalogs();
+        let sources = self.served.explore_sources();
 
         if sources.is_empty() {
             return Ok(0);
@@ -330,7 +331,7 @@ impl MobilePlayer {
 
         let now = SystemTime::now();
         let day = the_listeners_calendar(&time_zone, utc_offset_seconds).day_of(now);
-        let seeds = explore_seeds(&direct, &Kinship::of(&index.genres_of_artists()), day);
+        let seeds = sources.seeds(&direct, &Kinship::of(&index.genres_of_artists()), day);
 
         let found =
             self.served
@@ -421,7 +422,7 @@ impl MobilePlayer {
 impl MobilePlayer {
     fn explore_songs_of(
         &self,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         offers: Vec<ExploreOffer>,
     ) -> Result<Vec<ExploreSong>> {
         Ok(self
@@ -441,6 +442,7 @@ impl MobilePlayer {
                     ..SearchSong::default()
                 },
                 service: offer.service,
+                downloads: offer.keeps,
                 song,
             })
             .collect())
@@ -553,6 +555,7 @@ fn offer_from_explore_song(song: &ExploreSong) -> Option<ExploreOffer> {
         catalog: song.download.served_catalog.clone().unwrap_or_default(),
         service: song.service.clone(),
         location,
+        keeps: song.downloads,
         song: Song {
             id,
             title: song.song.title.clone(),

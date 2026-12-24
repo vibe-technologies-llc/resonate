@@ -8,10 +8,9 @@ use resonate_core::{Calendar, MediaLocation};
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
 use resonate_library::{
     ExploreBlueprint, ExploreCache, ExploreOffer, ExplorePlaylist, ExplorePlaylistKind,
-    ExplorePlaylists, ExploreResult, MixEntry, PICTURED_BY_AT_MOST, SavedQuery, Track,
-    artists_for_explore, weave_mix,
+    ExplorePlaylists, ExploreResult, ExploreSources, MixEntry, PICTURED_BY_AT_MOST, SavedQuery,
+    Track, artists_for_explore, weave_mix,
 };
-use resonate_providers::SongCatalog;
 
 use super::SuggestionsPane;
 use crate::{
@@ -59,14 +58,14 @@ pub(super) struct ExplorePane {
 struct PlaylistsRequest {
     day: i64,
     revision: u64,
-    sources: Vec<SongCatalog>,
+    sources: ExploreSources,
 }
 
 impl PlaylistsRequest {
     fn same(&self, other: &Self) -> bool {
         self.day == other.day
             && self.revision == other.revision
-            && same_sources(&self.sources, &other.sources)
+            && self.sources.same_sources(&other.sources)
     }
 }
 
@@ -74,7 +73,7 @@ struct MixRequest {
     day: i64,
     revision: u64,
     mix: SavedQuery,
-    sources: Vec<SongCatalog>,
+    sources: ExploreSources,
 }
 
 impl MixRequest {
@@ -82,16 +81,19 @@ impl MixRequest {
         self.day == other.day
             && self.revision == other.revision
             && self.mix == other.mix
-            && same_sources(&self.sources, &other.sources)
+            && self.sources.same_sources(&other.sources)
     }
 }
 
-fn same_sources(one: &[SongCatalog], other: &[SongCatalog]) -> bool {
-    one.len() == other.len()
-        && one
-            .iter()
-            .zip(other)
-            .all(|(left, right)| left.same_service(right))
+pub(crate) fn explore_sources(app: &ResonateApp) -> ExploreSources {
+    let providers = app
+        .sourcing
+        .providers(&app.online, crate::settings::Asking::EveryProvider);
+    ExploreSources::new(
+        app.online.suggestion_algorithm,
+        providers.song_catalogs(),
+        providers.recommenders(),
+    )
 }
 
 #[derive(Clone, Default)]
@@ -305,7 +307,7 @@ impl RootView {
             .update(cx, |pane, _| pane.explore = ExplorePane::default());
     }
 
-    pub(crate) fn explore_can_open(&self, offer: &ExploreOffer, cx: &Context<Self>) -> bool {
+    pub(crate) fn explore_can_download(&self, offer: &ExploreOffer, cx: &Context<Self>) -> bool {
         let app = cx.global::<ResonateApp>();
         !app.online.explore_disabled
             && app.online.enabled
@@ -315,13 +317,14 @@ impl RootView {
                 .song_catalogs()
                 .iter()
                 .any(|catalog| {
-                    catalog.namespace() == offer.catalog
+                    catalog.keeps()
+                        && catalog.namespace() == offer.catalog
                         && catalog.service().scheme() == offer.location.source()
                 })
     }
 
     pub(crate) fn download_explored(&mut self, offer: &ExploreOffer, cx: &mut Context<Self>) {
-        if self.explore_can_open(offer, cx) {
+        if self.explore_can_download(offer, cx) {
             self.library
                 .update(cx, |library, cx| library.keep_explored(offer.clone(), cx));
         }
@@ -362,11 +365,7 @@ impl RootView {
             day: Calendar::local().day_of(SystemTime::now()),
             revision,
             mix: query.clone(),
-            sources: app
-                .sourcing
-                .providers(&app.online, crate::settings::Asking::EveryProvider)
-                .song_catalogs()
-                .to_vec(),
+            sources: explore_sources(app),
         });
         let page = self
             .suggestions
@@ -501,6 +500,7 @@ impl RootView {
         let length = offer.song.length.map(format::spanned).unwrap_or_default();
         let all_entries: Arc<[MixEntry<Track>]> = entries.to_vec().into();
         let saving = offer.clone();
+        let downloads = offer.keeps;
         let dismissing = offer.location.clone();
         let fitted = self.rooms.columns_fit.shown();
 
@@ -552,27 +552,29 @@ impl RootView {
                     .flex_none()
                     .items_center()
                     .gap_1()
-                    .child(if queued {
-                        kit::mark_when(
-                            Press::Greyed,
-                            ("woven-explore-queued", index),
-                            Icon::Check,
-                            words::suggestions::explore_downloaded_song(title.as_str()),
-                            "woven-explore-row",
-                        )
-                    } else {
-                        self.in_the_pane_ring(
-                            kit::icon_button(
-                                ("woven-explore-download", index),
-                                Icon::Download,
-                                words::suggestions::explore_download_song(title.as_str()),
-                            ),
-                            move |this, _, cx| {
-                                cx.stop_propagation();
-                                this.download_explored(&saving, cx);
-                            },
-                            cx,
-                        )
+                    .when(downloads || queued, |cell| {
+                        cell.child(if queued {
+                            kit::mark_when(
+                                Press::Greyed,
+                                ("woven-explore-queued", index),
+                                Icon::Check,
+                                words::suggestions::explore_downloaded_song(title.as_str()),
+                                "woven-explore-row",
+                            )
+                        } else {
+                            self.in_the_pane_ring(
+                                kit::icon_button(
+                                    ("woven-explore-download", index),
+                                    Icon::Download,
+                                    words::suggestions::explore_download_song(title.as_str()),
+                                ),
+                                move |this, _, cx| {
+                                    cx.stop_propagation();
+                                    this.download_explored(&saving, cx);
+                                },
+                                cx,
+                            )
+                        })
                     })
                     .child(self.in_the_pane_ring(
                         kit::icon_button(
@@ -603,11 +605,7 @@ impl RootView {
         let request = app.online.enabled.then(|| PlaylistsRequest {
             day,
             revision,
-            sources: app
-                .sourcing
-                .providers(&app.online, crate::settings::Asking::EveryProvider)
-                .song_catalogs()
-                .to_vec(),
+            sources: explore_sources(app),
         });
         let (page, blueprints) = self.suggestions.update(cx, |pane, cx| {
             pane.read_blueprints(day, revision, cx);
@@ -793,7 +791,7 @@ impl RootView {
                 move |this, _, cx| {
                     let allowed: Vec<_> = downloading
                         .iter()
-                        .filter(|offer| this.explore_can_open(offer, cx))
+                        .filter(|offer| this.explore_can_download(offer, cx))
                         .cloned()
                         .collect();
 
@@ -1066,6 +1064,7 @@ impl RootView {
         let length = offer.song.length.map(format::spanned).unwrap_or_default();
         let offers = all_offers.to_vec();
         let saving = offer.clone();
+        let downloads = offer.keeps;
         let fitted = self.rooms.columns_fit.shown();
 
         row(false)
@@ -1100,27 +1099,29 @@ impl RootView {
                 )
             })
             .child(listing::length_cell(SharedString::from(length)))
-            .child(if queued {
-                kit::mark_when(
-                    Press::Greyed,
-                    ("explore-queued", index),
-                    Icon::Check,
-                    words::suggestions::explore_downloaded_song(title.as_str()),
-                    "explore-row",
-                )
-            } else {
-                self.in_the_pane_ring(
-                    kit::icon_button(
-                        ("explore-download", index),
-                        Icon::Download,
-                        words::suggestions::explore_download_song(title.as_str()),
-                    ),
-                    move |this, _, cx| {
-                        cx.stop_propagation();
-                        this.download_explored(&saving, cx);
-                    },
-                    cx,
-                )
+            .when(downloads || queued, |cell| {
+                cell.child(if queued {
+                    kit::mark_when(
+                        Press::Greyed,
+                        ("explore-queued", index),
+                        Icon::Check,
+                        words::suggestions::explore_downloaded_song(title.as_str()),
+                        "explore-row",
+                    )
+                } else {
+                    self.in_the_pane_ring(
+                        kit::icon_button(
+                            ("explore-download", index),
+                            Icon::Download,
+                            words::suggestions::explore_download_song(title.as_str()),
+                        ),
+                        move |this, _, cx| {
+                            cx.stop_propagation();
+                            this.download_explored(&saving, cx);
+                        },
+                        cx,
+                    )
+                })
             })
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_explored_playlist(&offers, index, false, cx);
@@ -1188,11 +1189,7 @@ impl RootView {
             return;
         }
 
-        let sources = app
-            .sourcing
-            .providers(&app.online, crate::settings::Asking::EveryProvider)
-            .song_catalogs()
-            .to_vec();
+        let sources = explore_sources(app);
 
         if sources.is_empty() {
             return;

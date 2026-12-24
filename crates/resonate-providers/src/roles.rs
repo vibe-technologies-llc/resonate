@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use resonate_core::{MediaLocation, SourceId};
+use resonate_core::{MediaLocation, SourceId, SuggestionAlgorithm};
 
 use crate::{
     Album, AlbumSongs, Artist, ArtistAlbums, Found, Id, MixSongs, Named, PlaysInPlace, ProviderOp,
@@ -102,9 +102,10 @@ impl Backends {
     #[must_use]
     pub fn of(&self, scheme: &str, offered: Roles) -> Roles {
         let chosen = self.chosen(scheme);
+
         for role in [Role::Stream, Role::Download] {
             if chosen.has(role) && !offered.has(role) && self.0.contains_key(scheme) {
-                tracing::warn!(
+                tracing::debug!(
                     scheme,
                     role = Roles::word(role),
                     "ignoring a role this service does not offer"
@@ -160,6 +161,14 @@ impl PlaysInPlace for Roled {
         self.service.mix(id)
     }
 
+    fn picks_as(&self) -> Option<SuggestionAlgorithm> {
+        self.service.picks_as()
+    }
+
+    fn recommended(&self, artist: &str) -> Result<Vec<Song>> {
+        self.service.recommended(artist)
+    }
+
     fn streamed(&self, song: &Id) -> Result<Streamed> {
         if !self.roles.stream {
             return Err(not_offered(self.service.scheme(), ProviderOp::Stream));
@@ -185,6 +194,10 @@ impl PlaysInPlace for Roled {
 
     fn plays_songs(&self) -> bool {
         self.service.plays_songs() && self.roles.stream
+    }
+
+    fn delivers_songs(&self) -> bool {
+        self.service.delivers_songs() && self.roles.download
     }
 
     fn keeps_songs(&self) -> bool {
@@ -260,6 +273,7 @@ mod tests {
             download: false,
         };
         let mut backends = Backends::default();
+
         backends.choose("jellyfin", Roles::BOTH);
 
         assert_eq!(backends.of("jellyfin", offered), offered);
@@ -268,6 +282,7 @@ mod tests {
     #[test]
     fn a_role_turned_off_is_off_whatever_the_service_offers() {
         let mut backends = Backends::default();
+
         backends.choose(
             "tidal",
             Roles {

@@ -24,6 +24,7 @@ use crate::{
     organise,
     pass::PassKind,
     playlist, replacing,
+    services::YOUTUBE_MUSIC,
     store::{self, HeldAlike},
     supply::{self, Drawing, Drawn, HEEDED_EVERY, Unopened},
     synced::{self, HeldRow},
@@ -122,6 +123,18 @@ impl SongToKeep {
             self.source.clone(),
             format!("{A_SONG_IS_KEYED}{}", self.video),
         )
+    }
+
+    fn offered(video: String, offer: ExploreOffer) -> Self {
+        Self {
+            source: offer.location.source().clone(),
+            video,
+            title: offer.song.title,
+            artists: offer.song.artists,
+            album: offer.song.album,
+            length: offer.song.length,
+            cover: offer.song.cover.as_ref().map(ToString::to_string),
+        }
     }
 
     fn identity(&self) -> Identity {
@@ -230,7 +243,9 @@ impl Queued {
     fn song_catalog<'a>(&self, providers: &'a Providers) -> Option<&'a SongCatalog> {
         let served = self.served.as_ref()?;
         providers.song_catalogs().iter().find(|catalog| {
-            catalog.service().scheme() == &self.song.source && catalog.namespace() == served.catalog
+            catalog.keeps()
+                && catalog.service().scheme() == &self.song.source
+                && catalog.namespace() == served.catalog
         })
     }
 
@@ -328,10 +343,14 @@ impl Library {
             return Ok(Kept::AlreadyHeld(id));
         }
 
+        if offer.location.source().as_str() == YOUTUBE_MUSIC {
+            return self.keep_song(SongToKeep::offered(offer.song.id.to_string(), offer));
+        }
+
         let served = ServedKeep {
-            catalog: offer.catalog,
+            catalog: offer.catalog.clone(),
             id: offer.song.id.to_string(),
-            suffix: offer.song.suffix,
+            suffix: offer.song.suffix.clone(),
         };
         let key = format!(
             "\u{1f}{}:{}{}",
@@ -339,16 +358,7 @@ impl Library {
             served.catalog,
             served.id
         );
-        let song = SongToKeep {
-            source: offer.location.source().clone(),
-            video: key,
-            title: offer.song.title,
-            artists: offer.song.artists,
-            album: offer.song.album,
-            length: offer.song.length,
-            cover: offer.song.cover.as_ref().map(ToString::to_string),
-        };
-        self.keep_one(song, Some(&served))
+        self.keep_one(SongToKeep::offered(key, offer), Some(&served))
     }
 
     fn keep_one(&self, song: SongToKeep, served: Option<&ServedKeep>) -> Result<Kept> {

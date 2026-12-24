@@ -362,15 +362,25 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    (`Reachable::offers` answers `Roles`): *stream* (`PlaysInPlace` plays its songs) and *download*
    (its `Provider` fetches a want or a keep). Browsing belongs to the service whichever is on.
    `Backends` (the settings file's `[backends]`, `binary.md`) turns a role off per scheme and
-   `Accounts::roles_of` is `offers` ANDed with it: `registry` registers a `Provider` and a song
-   catalog only where download is on, `in_place` lists a service where either is on, wrapped in
+   `Accounts::roles_of` is `offers` ANDed with it: `registry` registers a `Provider` only where
+   download is on and a `SongCatalog` where either role is, `SongCatalog::given` telling it whether
+   its songs may be played (`plays`, what Explore searches) and downloaded (`keeps`, what an
+   explored song is kept from; a service that never fetches for wants, Jellyfin, keeps where it
+   streams:
+   `a_service_with_download_off_keeps_its_song_catalog_and_with_both_off_has_none`,
+   `a_jellyfin_server_keeps_its_song_catalog_though_it_downloads_nothing`), `in_place` lists a service where either is on, wrapped in
    `Roled`, which answers `plays_songs` and `keeps_songs` by the roles and opens a song whose
    stream role is off as `Error::NotOffered` under `ProviderOp::Stream`, so a queue row of it is
    skipped as an unplayable one is. The settings pane's *Stream and download* group
    (`Group::Backends`, `backends_group`) draws a switch for each role each reachable service offers
    (`ReachesServices`, filled by `providers::reaches_services` off `Accounts::given`), writes
    `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
-   the registry at once. A role off outranks every other reason to use it
+   the registry at once. *Find another version* asks only a service whose songs its provider can be
+   asked for (`PlaysInPlace::delivers_songs`: false for Jellyfin and DLNA, and for a `Roled` whose
+   download role is off), since what it finds is queued as a keep
+   (`a_service_with_download_off_is_not_asked_for_another_version_to_download`). The phones hold the
+   same roles (`mobile.md`'s *Stream and download on a phone*). A role off outranks every other
+   reason to use it
    (`a_service_with_download_turned_off_is_asked_for_no_want`,
    `a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played`)
    (`a_key_is_the_resonate_server_beside_whatever_hifi_api_the_account_names`,
@@ -1145,8 +1155,9 @@ turns it off. Two routes:
 ## A YouTube Music account
 
 `resonate-ytmusic` keeps songs from the listener's YouTube Music account, for the songs no other
-service reaches. Source and scheme `ytmusic`, `online` feature, desktop alone (`yt-dlp` cannot run on
-a phone, and a Flatpak holds none). Nothing is registered until `youtube-music` is on, and `online =
+service reaches. Source and scheme `ytmusic`, `online` feature, its songs kept and played on the desktop alone (`yt-dlp` cannot run on
+a phone, and a Flatpak holds none); the phones reach only its signed-out recommendations (*Songs a
+service recommends*). Nothing is registered until `youtube-music` is on, and `online =
 false` outranks it; `providers::registry` registers it last, after Monochrome, and `in_place` serves
 it there too. Everything needing the account or the player's JS goes through `yt-dlp`, a program of
 the listener's, by `Tool`; searching does not. It works with no cookies at the free tier.
@@ -1490,3 +1501,25 @@ The phones put the same namespace and ID into their exact served download offer,
 through the usual document destination and indexing. Streaming from either Explore surface
 uses the services played in place. Online and the hosted-services setting determine which
 services are reachable. Searching sends artist names through the service's existing client.
+An explored YouTube Music song is kept by its video at the best tier, as one pressed in the server
+pane is (`SongToKeep::offered`), never from the stream it is played from
+(`an_explored_youtube_music_song_is_kept_by_its_video_and_not_from_its_stream`). A song of a
+service whose download role is off is not offered as a keep (`SongCatalog::keeps`).
+
+### Songs a service recommends
+
+`PlaysInPlace::picks_as` names the `SuggestionAlgorithm` a service can stand for (none by default)
+and `recommended(artist)` answers the songs its own algorithm puts beside that artist
+(`NotOffered` by default): TIDAL's artist radio over v1 (`AsksV1::radio_of`,
+`SONGS_OF_A_RADIO_AT_MOST`), by an account or the hosted hifi-api but not a listener's own server
+(`tidal_recommends_the_radio_of_the_artist_named_and_nothing_for_one_it_does_not_name`,
+`a_hifi_api_server_of_the_listeners_own_recommends_nothing`), and YouTube Music's radio of the
+first song credited to them, over InnerTube's `next`
+(`an_artists_radio_is_asked_from_one_of_their_songs_signed_out_and_the_tool_is_not_run`).
+`library.md`'s *Whose algorithm picks* says what is made of them. **YouTube Music is asked signed
+out, whether or not an account is set**: `registry` adds a `YtMusic` of no cookies through
+`Providers::with_recommender` only while `suggestion-algorithm` is `youtube-music`
+(`youtube_music_picks_signed_out_only_where_it_is_the_algorithm_chosen`), so choosing it touches no
+account, runs no `yt-dlp` and needs no `youtube-music` switch; the phones make the same one, which
+is all of YouTube Music they reach. A recommender is no `Provider`: it is never asked for a want
+and plays nothing itself.

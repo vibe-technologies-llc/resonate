@@ -647,7 +647,7 @@ impl MobilePlayer {
 impl MobilePlayer {
     pub(crate) fn services_to_ask(&self) -> Vec<Arc<dyn PlaysInPlace>> {
         match self.require_online() {
-            Ok(()) => self.served.playing_services(),
+            Ok(()) => self.served.downloading_services(),
             Err(_) => Vec::new(),
         }
     }

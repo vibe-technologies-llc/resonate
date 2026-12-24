@@ -68,6 +68,7 @@ impl Listing {
 
         requested.next().or_else(|| {
             let mut formats = self.formats;
+
             let at = formats
                 .iter()
                 .rposition(|format| named.is_some() && format.format_id == named)
@@ -213,10 +214,12 @@ pub(crate) fn opened(
     let fallback_length = located.length.or(located.approximate_length);
     let url = located.url;
     let agent = media_agent(located.headers, trusted);
+
     let first = Ranged::opened(agent.clone(), url.clone(), resumed_after())
         .map_err(|unfetched| unfetched_as(&provider, unfetched))?;
     let length = first.total().or(fallback_length);
     let exact_length = first.total().or(located.length);
+
     let lapsing = Lapsing {
         provider,
         video,
@@ -295,6 +298,7 @@ impl Lapsing {
             tracing::warn!("a url asked for again names another file than the one being read");
             return Err(self.refused(status));
         }
+
         self.agent = media_agent(located.headers, self.trusted);
         self.url = located.url;
         self.reading = None;
@@ -318,6 +322,7 @@ impl Lapsing {
                     self.asked_for_again(status).map_err(io::Error::other)?;
                     self.opened_at_the_place()
                 }
+
                 other => other,
             }
             .map_err(|unfetched| io::Error::other(unfetched_as(&self.provider, unfetched)))?;
@@ -351,6 +356,7 @@ impl Lapsing {
                     self.reading = None;
                     return false;
                 }
+
                 Ok(read) => {
                     self.at += read as u64;
                     left -= read as u64;
@@ -373,6 +379,7 @@ impl Read for Lapsing {
                     .map_err(io::Error::other)?;
                 self.read_on(buf)
             }
+
             read => read,
         }
     }
@@ -401,6 +408,7 @@ impl Seek for Lapsing {
         if within_reach && still_reading && self.passed_over(ahead.unwrap_or_default()) {
             return Ok(target);
         }
+
         self.reading = None;
         self.at = target;
         Ok(target)

@@ -2,6 +2,7 @@ mod explore;
 
 use std::{ops::Range, rc::Rc, sync::Arc};
 
+pub(crate) use explore::explore_sources;
 use gpui::{
     AnyElement, App, Context, Div, ElementId, Entity, FontWeight, ScrollHandle, SharedString,
     Stateful, Subscription, Task, UniformListScrollHandle, div, prelude::*, px, rems, rgb,

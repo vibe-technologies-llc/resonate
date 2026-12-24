@@ -12,8 +12,8 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode,
     SetupName, Setups, Shown, SidebarWidth, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize,
-    Theme, Trim, Valued, Volume,
+    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SuggestionAlgorithm, Switch,
+    SyncedSongs, TextSize, Theme, Trim, Valued, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, Plays, Quality,
@@ -357,6 +357,10 @@ impl Config {
 
             Valued::ShuffleStyle => {
                 config.shuffle_style = Some(at.one_of(value, ShuffleStyle::parse)?);
+            }
+
+            Valued::SuggestionAlgorithm => {
+                config.suggestion_algorithm = Some(at.one_of(value, SuggestionAlgorithm::parse)?);
             }
 
             Valued::ShuffleSpreadsArtists => {

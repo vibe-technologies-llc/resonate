@@ -6,7 +6,7 @@ use std::{
 };
 
 #[cfg(feature = "online")]
-use resonate_core::Switch;
+use resonate_core::{SuggestionAlgorithm, Switch};
 #[cfg(feature = "online")]
 use resonate_dlna::Dlna;
 use resonate_inbox::Inbox;
@@ -21,7 +21,7 @@ use resonate_library::{
 use resonate_monochrome::Monochrome;
 use resonate_providers::Providers;
 #[cfg(feature = "online")]
-use resonate_providers::{Backends, PlaysInPlace, Roled, Roles};
+use resonate_providers::{Backends, PlaysInPlace, Roled, Roles, SongCatalog};
 #[cfg(feature = "online")]
 use resonate_subsonic::{Server, Subsonic};
 #[cfg(feature = "online")]
@@ -135,6 +135,7 @@ fn in_place(accounts: &Accounts, made: &Made, online: bool) -> InPlace {
         })
         .chain(media_servers)
         .collect::<InPlace>();
+
     made.roled.lock().retain(|held| {
         listed
             .iter()
@@ -392,7 +393,7 @@ fn sourced_over(made: Arc<Made>) -> (resonate_ui::Registering, resonate_ui::Unke
 
 #[cfg(feature = "online")]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Accounts(Vec<Reachable>, Backends);
+struct Accounts(Vec<Reachable>, Backends, SuggestionAlgorithm);
 
 #[cfg(not(feature = "online"))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -408,6 +409,7 @@ struct Typed<'a> {
     youtube_music: Option<[&'a str; 2]>,
     hosted_services: bool,
     backends: &'a Backends,
+    suggestions: SuggestionAlgorithm,
 }
 
 #[cfg(feature = "online")]
@@ -459,6 +461,7 @@ impl Typed<'_> {
                 HostedServices::allowed(self.hosted_services),
             ),
             self.backends.clone(),
+            self.suggestions,
         )
     }
 }
@@ -500,6 +503,7 @@ impl Accounts {
                 .then(|| [text(&config.youtube_music_cookies), text(&config.yt_dlp)]),
             hosted_services: config.is_on(Switch::HostedServices),
             backends: &config.backends,
+            suggestions: config.suggestion_algorithm(),
         }
         .accounts()
     }
@@ -536,6 +540,7 @@ impl Accounts {
             ]),
             hosted_services: online.hosted_services,
             backends: &online.backends,
+            suggestions: online.suggestion_algorithm,
         }
         .accounts()
     }
@@ -573,6 +578,7 @@ struct Made {
     hifi: Kept<Hosting, HifiApi>,
     monochrome: Kept<Hosting, Monochrome>,
     ytmusic: Kept<YoutubeMusicLogin, YtMusic>,
+    signed_out: OnceLock<Arc<YtMusic>>,
     media_servers: Arc<Dlna>,
     roled: parking_lot::Mutex<Vec<Roling>>,
     renewed: Arc<Renewed>,
@@ -610,6 +616,7 @@ impl Made {
             hifi: Kept::default(),
             monochrome: Kept::default(),
             ytmusic: Kept::default(),
+            signed_out: OnceLock::new(),
             media_servers: Arc::new(Dlna::on_the_network()),
             roled: parking_lot::Mutex::new(Vec::new()),
             renewed: Arc::new(Renewed {
@@ -634,6 +641,7 @@ impl Made {
 
         standing.unwrap_or_else(|| {
             let roled: Arc<dyn PlaysInPlace> = Arc::new(Roled::new(Arc::clone(&service), roles));
+
             held.push(Roling {
                 inner: service,
                 roled: Arc::clone(&roled),
@@ -662,6 +670,16 @@ impl Made {
             let (program, cookies) = the_tool_of(login);
             YtMusic::new(Tool::new(program, cookies))
         })
+    }
+
+    fn signed_out_youtube_music(&self) -> SongCatalog {
+        let service = self
+            .signed_out
+            .get_or_init(|| Arc::new(YtMusic::new(Tool::new(None, Cookies::None))));
+        SongCatalog::new(
+            service.scheme().as_str().to_owned(),
+            Arc::clone(service) as Arc<dyn PlaysInPlace>,
+        )
     }
 
     fn built(&self, reachable: &Reachable) -> Built {
@@ -842,30 +860,43 @@ impl<Settings: Clone + PartialEq, Made> Kept<Settings, Made> {
 
 #[cfg(feature = "online")]
 fn registry(inbox: Option<&Path>, accounts: &Accounts, made: &Made) -> Providers {
-    accounts
-        .0
-        .iter()
-        .fold(with_inbox(inbox), |providers, reachable| {
-            let roles = accounts.roles_of(reachable);
-            if !roles.any() {
-                return providers;
-            }
-            let built = made.built(reachable);
-            let providers = match reachable.song_catalog_namespace() {
-                Some(namespace) => providers.with_song_catalog(
-                    resonate_providers::SongCatalog::new(namespace, built.clone().in_place()),
-                ),
-                None => providers,
-            };
+    let registered = with_inbox(inbox);
+    let beginning = match accounts.2 {
+        SuggestionAlgorithm::YoutubeMusic => {
+            registered.with_recommender(made.signed_out_youtube_music())
+        }
 
-            if roles.download
-                && reachable.fetches_for_wants()
-                && let Some(provider) = built.provider()
-            {
-                return providers.and(provider);
+        SuggestionAlgorithm::Resonate | SuggestionAlgorithm::Tidal => registered,
+    };
+    accounts.0.iter().fold(beginning, |providers, reachable| {
+        let roles = accounts.roles_of(reachable);
+
+        if !roles.any() {
+            return providers;
+        }
+
+        let built = made.built(reachable);
+        let providers = match reachable.song_catalog_namespace() {
+            Some(namespace) => {
+                let given = Roles {
+                    stream: roles.stream,
+                    download: roles.download || !reachable.offers().download,
+                };
+                let catalog = SongCatalog::new(namespace, built.clone().in_place());
+                providers.with_song_catalog(catalog.given(given))
             }
-            providers
-        })
+
+            None => providers,
+        };
+
+        if roles.download
+            && reachable.fetches_for_wants()
+            && let Some(provider) = built.provider()
+        {
+            return providers.and(provider);
+        }
+        providers
+    })
 }
 
 #[cfg(not(feature = "online"))]
@@ -1088,6 +1119,7 @@ mod tests {
     #[cfg(feature = "online")]
     fn tidal_with(roles: Option<Roles>) -> Config {
         let mut backends = Backends::default();
+
         if let Some(roles) = roles {
             backends.choose("tidal", roles);
         }
@@ -1188,6 +1220,64 @@ mod tests {
 
     #[cfg(feature = "online")]
     #[test]
+    fn youtube_music_picks_signed_out_only_where_it_is_the_algorithm_chosen() {
+        let picking = |algorithm| {
+            let config = Config {
+                suggestion_algorithm: Some(algorithm),
+                ..tidal_with(None)
+            };
+            registered(&config, None)
+                .recommenders()
+                .iter()
+                .map(|recommender| recommender.service().picks_as())
+                .collect::<Vec<_>>()
+        };
+
+        assert!(
+            registered(&tidal_with(None), None)
+                .recommenders()
+                .is_empty()
+        );
+        assert!(picking(SuggestionAlgorithm::Resonate).is_empty());
+        assert!(picking(SuggestionAlgorithm::Tidal).is_empty());
+        assert_eq!(
+            picking(SuggestionAlgorithm::YoutubeMusic),
+            [Some(SuggestionAlgorithm::YoutubeMusic)]
+        );
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
+    fn a_service_with_download_off_is_not_asked_for_another_version_to_download() {
+        let delivers = |config: &Config, scheme: &str| {
+            in_place(&Accounts::of(config), &Made::new(None), true)
+                .iter()
+                .find(|served| served.scheme().as_str() == scheme)
+                .is_some_and(|served| served.delivers_songs())
+        };
+        let jellyfin = Config {
+            jellyfin: Some("http://music.local:8096".to_owned()),
+            jellyfin_user: Some("listener".to_owned()),
+            jellyfin_password: Some("sesame".to_owned()),
+            ..Config::default()
+        };
+        let stream_only = tidal_with(Some(Roles {
+            stream: true,
+            download: false,
+        }));
+        let download_only = tidal_with(Some(Roles {
+            stream: false,
+            download: true,
+        }));
+
+        assert!(delivers(&tidal_with(None), "tidal"));
+        assert!(delivers(&download_only, "tidal"));
+        assert!(!delivers(&stream_only, "tidal"));
+        assert!(!delivers(&jellyfin, "jellyfin"));
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
     fn a_service_with_both_roles_off_is_not_listed() {
         let config = tidal_with(Some(Roles::NONE));
 
@@ -1199,6 +1289,7 @@ mod tests {
     #[test]
     fn a_role_the_service_does_not_offer_is_ignored_where_it_is_registered() {
         let mut config = tidal_with(None);
+
         config.backends.choose("jellyfin", Roles::BOTH);
         config.jellyfin = Some("http://music.local:8096".to_owned());
         config.jellyfin_user = Some("listener".to_owned());

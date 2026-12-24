@@ -133,7 +133,7 @@ pub(crate) struct Asked {
 fn asked_of(services: &[Arc<dyn Serves>], words: &str, song: &TheSong, sought: Sought) -> Asked {
     let mut asked = Asked::default();
 
-    for serves in services.iter().filter(|serves| serves.plays_songs()) {
+    for serves in services.iter().filter(|serves| serves.delivers_songs()) {
         let service = serves.title().to_owned();
 
         match serves.search(words) {
@@ -344,7 +344,11 @@ impl RootView {
 
         let nothing_to_ask = match sought {
             Sought::Better if song.is_lossless() => Some(Nothing::AlreadyLossless),
-            _ if services.iter().all(|serves| !serves.plays_songs()) => Some(Nothing::NowhereToAsk),
+
+            _ if services.iter().all(|serves| !serves.delivers_songs()) => {
+                Some(Nothing::NowhereToAsk)
+            }
+
             _ => None,
         };
 

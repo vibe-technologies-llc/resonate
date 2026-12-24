@@ -21,8 +21,9 @@ use resonate_library::{
     ANSWERS_WITHIN, HostedServices, Hosting, Reachable, ServiceAccount, planned,
 };
 use resonate_providers::{
-    Asking, Authorizing, Away, Client, Delivered, Delivery, Identity, Obtained, PlaysInPlace,
-    Provider, Providers, Reopened, SignsIn, TURNED_TO_APART, WAITED_ON_AFTER_AN_OFFER,
+    Asking, Authorizing, Away, Backends, Client, Delivered, Delivery, Identity, Obtained,
+    PlaysInPlace, Provider, Providers, Reopened, Roles, SignsIn, TURNED_TO_APART,
+    WAITED_ON_AFTER_AN_OFFER,
 };
 
 use crate::{
@@ -63,6 +64,7 @@ pub(crate) struct Downloads {
     refreshed: Arc<Mutex<Option<String>>>,
     minted: Mutex<MintedDevices>,
     hosted_services_declined: AtomicBool,
+    backends: Mutex<Backends>,
     stalling: Mutex<Gate>,
     waiting: AtomicUsize,
 }
@@ -179,6 +181,29 @@ pub struct DownloadAccount {
     pub user_id: String,
     #[uniffi(default = "")]
     pub device: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ServiceRoles {
+    pub scheme: String,
+    pub stream: bool,
+    pub download: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ServiceBackend {
+    pub scheme: String,
+    pub title: String,
+    pub offers_stream: bool,
+    pub offers_download: bool,
+    pub stream: bool,
+    pub download: bool,
+}
+
+pub(crate) struct Planned {
+    pub(crate) account: DownloadAccount,
+    pub(crate) reachable: Reachable,
+    pub(crate) roles: Roles,
 }
 
 enum Reached {
@@ -708,19 +733,41 @@ impl Downloads {
             .store(!allowed, Ordering::Release);
     }
 
-    pub(crate) fn planned(
-        &self,
-        accounts: Vec<DownloadAccount>,
-    ) -> Vec<(DownloadAccount, Reachable)> {
+    fn roles_are(&self, chosen: Vec<ServiceRoles>) {
+        let mut backends = Backends::default();
+
+        for service in chosen {
+            backends.choose(
+                &service.scheme,
+                Roles {
+                    stream: service.stream,
+                    download: service.download,
+                },
+            );
+        }
+
+        *self.backends.lock() = backends;
+    }
+
+    pub(crate) fn planned(&self, accounts: Vec<DownloadAccount>) -> Vec<Planned> {
         let hosted =
             HostedServices::allowed(!self.hosted_services_declined.load(Ordering::Acquire));
-        planned(
+        let services = planned(
             accounts.into_iter().map(|account| {
                 let service = account.service_account();
                 (account, service)
             }),
             hosted,
-        )
+        );
+        let backends = self.backends.lock();
+        services
+            .into_iter()
+            .map(|(account, reachable)| Planned {
+                account,
+                roles: reachable.offers().and(backends.chosen(reachable.scheme())),
+                reachable,
+            })
+            .collect()
     }
 
     fn reached(&self, reachable: &Reachable) -> Option<Reached> {
@@ -809,10 +856,10 @@ impl Downloads {
         refused: &BTreeSet<String>,
         reaching: &(dyn Fn() -> bool + Sync),
     ) -> Searched {
-        let planned: Vec<(DownloadAccount, Reachable)> = self
+        let planned: Vec<Planned> = self
             .planned(accounts)
             .into_iter()
-            .filter(|(_, reachable)| reachable.fetches_for_wants())
+            .filter(|planned| planned.roles.download)
             .collect();
 
         if planned.is_empty() {
@@ -842,9 +889,10 @@ impl Downloads {
         let mut asked = Vec::new();
         let mut providers = Providers::none();
 
-        for (account, reachable) in planned {
-            let provider = account.provider;
-            let Some(searching) = self.reached(&reachable).and_then(Reached::provider) else {
+        for planned in planned {
+            let provider = planned.account.provider;
+            let Some(searching) = self.reached(&planned.reachable).and_then(Reached::provider)
+            else {
                 continue;
             };
 
@@ -1356,6 +1404,28 @@ impl MobilePlayer {
 
     pub fn configure_hosted_services(&self, enabled: bool) {
         self.downloads.hosted_services_allowed(enabled);
+    }
+
+    pub fn configure_service_roles(&self, chosen: Vec<ServiceRoles>) {
+        self.downloads.roles_are(chosen);
+    }
+
+    pub fn service_backends(&self, accounts: Vec<DownloadAccount>) -> Vec<ServiceBackend> {
+        self.downloads
+            .planned(accounts)
+            .into_iter()
+            .map(|planned| {
+                let offered = planned.reachable.offers();
+                ServiceBackend {
+                    scheme: planned.reachable.scheme().to_owned(),
+                    title: planned.reachable.title().to_owned(),
+                    offers_stream: offered.stream,
+                    offers_download: offered.download,
+                    stream: planned.roles.stream,
+                    download: planned.roles.download,
+                }
+            })
+            .collect()
     }
 
     pub fn download_progress(&self, job: u64) -> Option<DownloadProgress> {
@@ -1934,10 +2004,38 @@ mod tests {
         let schemes: Vec<&str> = downloads
             .planned(vec![keyed, monochrome])
             .iter()
-            .map(|(_, reachable)| reachable.scheme())
+            .map(|planned| planned.reachable.scheme())
             .collect();
 
         assert_eq!(schemes, ["resonate"]);
+    }
+
+    #[test]
+    fn a_service_whose_download_is_turned_off_is_not_asked_for_a_song() {
+        let downloads = Downloads::default();
+        let monochrome = || vec![account(MusicProvider::Monochrome, &unreached_address())];
+        let stream_only = ServiceRoles {
+            scheme: "monochrome".to_owned(),
+            stream: true,
+            download: false,
+        };
+
+        downloads.roles_are(vec![stream_only]);
+
+        let job = downloads.begin(slow_water());
+        let turned_off = found(&downloads, job, monochrome())
+            .offer
+            .expect_err("nothing asked");
+
+        downloads.roles_are(Vec::new());
+
+        let job = downloads.begin(slow_water());
+        let turned_on = found(&downloads, job, monochrome())
+            .offer
+            .expect_err("nobody there");
+
+        assert!(matches!(turned_off, Error::NoProvider));
+        assert!(matches!(turned_on, Error::Unreachable { .. }));
     }
 
     #[test]

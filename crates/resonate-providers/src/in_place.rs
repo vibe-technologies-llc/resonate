@@ -7,7 +7,7 @@ use std::{
 
 use parking_lot::Mutex;
 use resonate_core::{
-    MediaLocation, Recording, SourceId, folded_letters,
+    MediaLocation, Recording, SourceId, SuggestionAlgorithm, folded_letters,
     titles::{self, Rating},
 };
 
@@ -327,6 +327,14 @@ pub trait PlaysInPlace: Send + Sync {
         Err(not_offered(self.scheme(), ProviderOp::Browse))
     }
 
+    fn picks_as(&self) -> Option<SuggestionAlgorithm> {
+        None
+    }
+
+    fn recommended(&self, _artist: &str) -> Result<Vec<Song>> {
+        Err(not_offered(self.scheme(), ProviderOp::Browse))
+    }
+
     fn streamed(&self, song: &Id) -> Result<Streamed>;
 
     fn cover(&self, cover: &Id, side: u32) -> Result<Vec<u8>>;
@@ -342,6 +350,10 @@ pub trait PlaysInPlace: Send + Sync {
     }
 
     fn plays_songs(&self) -> bool {
+        true
+    }
+
+    fn delivers_songs(&self) -> bool {
         true
     }
 

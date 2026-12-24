@@ -900,6 +900,7 @@ impl Group {
                 keys: &[
                     ConfigKey::Online,
                     ConfigKey::Explore,
+                    ConfigKey::SuggestionAlgorithm,
                     ConfigKey::MusicbrainzMirror,
                     ConfigKey::MusicbrainzReplicationToken,
                     ConfigKey::OfferMusicbrainzCopy,

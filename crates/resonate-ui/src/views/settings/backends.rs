@@ -90,6 +90,7 @@ impl RootView {
                 if !service.offered.has(role) {
                     continue;
                 }
+
                 let on = chosen.has(role);
                 let id = id_of(&service.scheme, role);
                 let (label, under) = match role {
@@ -111,6 +112,7 @@ impl RootView {
                     cx,
                 ));
             }
+
             if !chosen.any() {
                 body = body.note(words::settings_backends::turned_off(service.title));
             }

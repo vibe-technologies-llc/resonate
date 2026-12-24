@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use resonate_core::title_words;
 use resonate_fetch::{Unanswered, followed, unreached};
 use resonate_providers::{
     Choosing, Error, Identity, Listed, ProviderOp, Rating, Result, is_a_page,
@@ -14,6 +15,12 @@ const THE_LANGUAGE: &str = "en";
 const THE_SONGS_FILTER: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA==";
 const THE_ORIGIN: &str = "https://music.youtube.com";
 const SEARCHED_AT: &str = "/youtubei/v1/search?prettyPrint=false";
+const FOLLOWED_AT: &str = "/youtubei/v1/next?prettyPrint=false";
+const THE_RADIO_OF: &str = "RDAMVM";
+const THE_WATCH_PAGE: &str = "/contents/singleColumnMusicWatchNextResultsRenderer";
+const QUEUED_ROWS: &str = "/contents/singleColumnMusicWatchNextResultsRenderer/tabbedRenderer/watchNextTabbedResultsRenderer/tabs/0/tabRenderer/content/musicQueueRenderer/content/playlistPanelRenderer/contents";
+const A_QUEUED_ROW: &str = "playlistPanelVideoRenderer";
+const THE_CHANNEL_OF_AN_ARTIST_ENDS: &str = " - Topic";
 const CLIENT_DATA_AT: &str = "/sw.js_data";
 const SECTIONS: &str =
     "/contents/tabbedSearchResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer/contents";
@@ -29,12 +36,14 @@ const ARTISTS_APART: [&str; 2] = [" & ", ", "];
 const TITLE_COLUMN: usize = 0;
 const BYLINE_COLUMN: usize = 1;
 const LISTED_AT_MOST: usize = 25;
+const QUEUED_AT_MOST: usize = 50;
 const LARGEST_ANSWER: u64 = 8 * 1024 * 1024;
 const CLOCK_PARTS_AT_MOST: usize = 3;
 const SECONDS_A_PLACE: u64 = 60;
 const A_VERSION_BEGINS: &str = "1";
 const DIGITS_OF_A_VERSIONS_DATE: usize = 8;
 const PARTS_OF_A_VERSION: usize = 4;
+const DIGITS_OF_A_YEAR: usize = 4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Row {
@@ -96,8 +105,12 @@ fn credited_in(row: &Value, artist: &str) -> Vec<String> {
     let runs = row
         .get("flexColumns")
         .and_then(|columns| columns.get(BYLINE_COLUMN))
-        .and_then(|column| column.pointer(A_COLUMNS_RUNS))
-        .and_then(Value::as_array);
+        .and_then(|column| column.pointer(A_COLUMNS_RUNS));
+    credited_among(runs, artist)
+}
+
+fn credited_among(runs: Option<&Value>, artist: &str) -> Vec<String> {
+    let runs = runs.and_then(Value::as_array);
     let mut names = Vec::new();
 
     for text in runs
@@ -137,7 +150,39 @@ fn badged_explicit(row: &Value) -> bool {
 }
 
 fn largest_picture(row: &Value) -> Option<String> {
-    row.pointer(A_ROWS_PICTURES)?
+    largest_of(row.pointer(A_ROWS_PICTURES))
+}
+
+fn joined_runs(text: &Value) -> Option<String> {
+    let text: String = text
+        .get("runs")?
+        .as_array()?
+        .iter()
+        .filter_map(|run| run.get("text")?.as_str())
+        .collect();
+    (!text.trim().is_empty()).then_some(text)
+}
+
+fn artists_billed(byline: Option<&Value>, line: &str) -> Vec<String> {
+    if line.is_empty() {
+        return Vec::new();
+    }
+    credited_among(byline.and_then(|byline| byline.get("runs")), line)
+        .into_iter()
+        .map(|artist| {
+            artist
+                .strip_suffix(THE_CHANNEL_OF_AN_ARTIST_ENDS)
+                .map_or(artist.clone(), str::to_owned)
+        })
+        .collect()
+}
+
+fn is_a_year(text: &str) -> bool {
+    text.len() == DIGITS_OF_A_YEAR && all_digits(text)
+}
+
+fn largest_of(pictures: Option<&Value>) -> Option<String> {
+    pictures?
         .as_array()?
         .last()?
         .get("url")?
@@ -180,6 +225,39 @@ impl Row {
         })
     }
 
+    fn queued(item: &Value) -> Option<Self> {
+        let row = item.get(A_QUEUED_ROW)?;
+        let video = VideoId::read(row.get("videoId")?.as_str()?)?;
+        let title = joined_runs(row.get("title")?)?;
+        let billed = row.get("longBylineText");
+        let byline = billed.and_then(joined_runs).unwrap_or_default();
+        let mut parts = byline.split(BYLINE_PARTS_APART).map(str::trim);
+
+        let artists = parts
+            .next()
+            .map(|line| artists_billed(billed, line))
+            .unwrap_or_default();
+        let album = parts
+            .next()
+            .filter(|_| parts.next().is_some_and(is_a_year))
+            .filter(|album| !album.is_empty())
+            .map(str::to_owned);
+
+        Some(Self {
+            video,
+            title,
+            artists,
+            album,
+            length: row
+                .get("lengthText")
+                .and_then(joined_runs)
+                .as_deref()
+                .and_then(length_read),
+            explicit: badged_explicit(row),
+            thumbnail: largest_of(row.pointer("/thumbnail/thumbnails")),
+        })
+    }
+
     fn artists(&self) -> Vec<&str> {
         let mut artists: Vec<&str> = self.artists.iter().map(String::as_str).collect();
 
@@ -190,6 +268,18 @@ impl Row {
                 .collect();
         }
         artists
+    }
+
+    pub(crate) fn is_credited_to(&self, words: &str) -> bool {
+        !words.is_empty()
+            && (self
+                .artists
+                .iter()
+                .any(|artist| title_words(artist) == words)
+                || self
+                    .artists()
+                    .into_iter()
+                    .any(|artist| title_words(artist) == words))
     }
 
     pub(crate) fn weigh(&self, identity: &Identity, choosing: &mut Choosing<Self>) {
@@ -273,38 +363,74 @@ impl YtMusic {
     }
 
     pub(crate) fn songs(&self, words: &str) -> Result<Vec<Row>> {
-        let agent = &self.asking;
-        let body = json!({
-            "context": { "client": {
-                "clientName": THE_CLIENT,
-                "clientVersion": self.client_version(agent)?,
-                "hl": THE_LANGUAGE,
-            } },
-            "query": words,
-            "params": THE_SONGS_FILTER,
-        });
-
-        self.pacing.paced();
-
-        let answer = self.answered(
-            agent
-                .post(format!("{}{SEARCHED_AT}", self.music))
-                .header("Origin", THE_ORIGIN)
-                .header("Content-Type", "application/json")
-                .send(body.to_string()),
+        let answer = self.posted(
+            SEARCHED_AT,
+            json!({ "query": words, "params": THE_SONGS_FILTER }),
         )?;
         self.rows_of(&answer)
     }
 
-    fn rows_of(&self, answer: &[u8]) -> Result<Vec<Row>> {
-        let document: Value = serde_json::from_slice(answer).map_err(|error| {
-            tracing::debug!(%error, "a YouTube Music search answer was not a document");
+    pub(crate) fn radio_from(&self, video: &VideoId) -> Result<Vec<Row>> {
+        let video = video.as_str();
+        let answer = self.posted(
+            FOLLOWED_AT,
+            json!({
+                "videoId": video,
+                "playlistId": format!("{THE_RADIO_OF}{video}"),
+                "isAudioOnly": true,
+            }),
+        )?;
+        self.queued_in(&answer)
+    }
+
+    fn posted(&self, path: &str, mut body: Value) -> Result<Vec<u8>> {
+        let agent = &self.asking;
+
+        body["context"] = json!({ "client": {
+            "clientName": THE_CLIENT,
+            "clientVersion": self.client_version(agent)?,
+            "hl": THE_LANGUAGE,
+        } });
+
+        self.pacing.paced();
+        self.answered(
+            agent
+                .post(format!("{}{path}", self.music))
+                .header("Origin", THE_ORIGIN)
+                .header("Content-Type", "application/json")
+                .send(body.to_string()),
+        )
+    }
+
+    fn document(&self, answer: &[u8]) -> Result<Value> {
+        serde_json::from_slice(answer).map_err(|error| {
+            tracing::debug!(%error, "a YouTube Music answer was not a document");
             if is_a_page(answer) {
                 self.not_the_service()
             } else {
                 self.unreadable()
             }
-        })?;
+        })
+    }
+
+    fn queued_in(&self, answer: &[u8]) -> Result<Vec<Row>> {
+        let document = self.document(answer)?;
+
+        if document.pointer(THE_WATCH_PAGE).is_none() {
+            return Err(self.unreadable());
+        }
+        Ok(document
+            .pointer(QUEUED_ROWS)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Row::queued)
+            .take(QUEUED_AT_MOST)
+            .collect())
+    }
+
+    fn rows_of(&self, answer: &[u8]) -> Result<Vec<Row>> {
+        let document = self.document(answer)?;
         let sections = document
             .pointer(SECTIONS)
             .and_then(Value::as_array)
@@ -436,6 +562,51 @@ mod tests {
         assert_eq!(no_clock.album.as_deref(), Some("2017"));
         assert_eq!(no_clock.length, None);
         assert_eq!(an_album_with_the_mark.album.as_deref(), Some("One • Two"));
+    }
+
+    #[test]
+    fn a_queued_row_names_its_artists_apart_and_its_album_only_where_a_year_follows_it() {
+        let row = |byline: Value| {
+            Row::queued(&json!({ A_QUEUED_ROW: {
+                "videoId": "abc",
+                "title": { "runs": [{ "text": "Far Shore" }] },
+                "longBylineText": { "runs": byline },
+                "lengthText": { "runs": [{ "text": "3:20" }] },
+                "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.com/a" }, { "url": "https://i.ytimg.com/b" }] },
+            } }))
+            .expect("a row")
+        };
+
+        let song = row(json!([
+            { "text": "Ada" }, { "text": " & " }, { "text": "Grace" },
+            { "text": " • " }, { "text": "Shores" }, { "text": " • " }, { "text": "2019" },
+        ]));
+        let video = row(json!([
+            { "text": "Ada - Topic" }, { "text": " • " }, { "text": "2M views" },
+            { "text": " • " }, { "text": "10K likes" },
+        ]));
+
+        assert_eq!(song.artists, ["Ada", "Grace"]);
+        assert_eq!(song.album.as_deref(), Some("Shores"));
+        assert_eq!(song.length, Some(Duration::from_secs(200)));
+        assert_eq!(song.thumbnail.as_deref(), Some("https://i.ytimg.com/b"));
+        assert_eq!(video.artists, ["Ada"]);
+        assert_eq!(video.album, None);
+    }
+
+    #[test]
+    fn a_watch_page_with_no_queue_is_an_empty_radio_and_any_other_document_is_unreadable() {
+        let provider = provider();
+
+        let empty = provider
+            .queued_in(br#"{"contents":{"singleColumnMusicWatchNextResultsRenderer":{}}}"#)
+            .expect("an empty radio");
+        let other = provider.queued_in(b"{}");
+        let page = provider.queued_in(b"<!DOCTYPE html><html></html>");
+
+        assert!(empty.is_empty());
+        assert!(matches!(other, Err(Error::Unreadable { .. })));
+        assert!(matches!(page, Err(Error::NotTheService { .. })));
     }
 
     #[test]

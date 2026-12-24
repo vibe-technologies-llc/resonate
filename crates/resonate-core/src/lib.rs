@@ -42,6 +42,7 @@ mod sidebar;
 mod span;
 mod speed;
 mod stamp;
+mod suggesting;
 mod synced;
 pub mod text;
 mod time;
@@ -106,6 +107,7 @@ pub use crate::{
     span::Span,
     speed::{PlaybackSpeed, Speed, SpeedPitch},
     stamp::{QueueStamp, RowStamp},
+    suggesting::SuggestionAlgorithm,
     synced::SyncedSongs,
     text::{LegacyEncoding, TextEncoding},
     time::{FrameSpan, Frames},
@@ -152,6 +154,7 @@ mod said_through_the_catalog {
         "wikimedia commons",
         "Spotify",
         "Tidal",
+        "TIDAL",
         "Apple Music",
         "Deezer",
         "Qobuz",

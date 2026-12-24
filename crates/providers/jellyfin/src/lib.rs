@@ -858,6 +858,10 @@ impl PlaysInPlace for Jellyfin {
         Self::album(self, id)
     }
 
+    fn delivers_songs(&self) -> bool {
+        false
+    }
+
     fn search(&self, words: &str) -> Result<Found> {
         Self::search(self, words).map(Found::explicit_first)
     }

@@ -7,7 +7,7 @@ use std::{
 
 use parking_lot::Mutex;
 use resonate_core::{
-    Accent, Calendar, MediaLocation, SourceId, TrackId, title_words,
+    Accent, Calendar, MediaLocation, SourceId, SuggestionAlgorithm, TrackId, title_words,
     titles::{self, Rating},
 };
 use resonate_providers::{
@@ -33,6 +33,10 @@ const BEYOND_ARTIST_PLAYLISTS: usize = 2;
 const BEYOND_RELATED_SEEDS: usize = 3;
 const GENRE_PLAYLIST_SEEDS: usize = 4;
 const UNIQUE_SEEDS_AT_MOST: usize = 10;
+const SEEDS_RESOLVED_AT_MOST: usize = 6;
+const SONGS_PER_RECOMMENDED_ARTIST: usize = 8;
+const RECOMMENDATIONS_PLAYED_AT_MOST: usize = 10;
+const RECOMMENDATIONS_LOOKED_FOR_AT_MOST: usize = 14;
 const CACHE_ARTISTS: usize = 64;
 const EXPLORE_COVER_BYTES_AT_MOST: usize = 2 * 1024 * 1024;
 const EXPLORE_COVERS_HELD: u32 = 256;
@@ -47,6 +51,7 @@ pub struct ExploreOffer {
     pub catalog: String,
     pub service: String,
     pub location: MediaLocation,
+    pub keeps: bool,
     pub song: Song,
 }
 
@@ -137,6 +142,132 @@ pub struct ExploreProfile {
 pub enum MixEntry<T> {
     Local(T),
     Suggested(Box<ExploreOffer>),
+}
+
+#[derive(Clone, Default)]
+pub struct ExploreSources {
+    catalogs: Vec<SongCatalog>,
+    recommender: Option<Recommender>,
+}
+
+#[derive(Clone)]
+struct Recommender {
+    algorithm: SuggestionAlgorithm,
+    service: SongCatalog,
+    plays_its_own: bool,
+}
+
+impl ExploreSources {
+    pub fn new(
+        chosen: SuggestionAlgorithm,
+        catalogs: &[SongCatalog],
+        recommenders: &[SongCatalog],
+    ) -> Self {
+        let picks = |catalog: &&SongCatalog| catalog.service().picks_as() == Some(chosen);
+        let playing: Vec<SongCatalog> = catalogs
+            .iter()
+            .filter(|catalog| catalog.plays())
+            .cloned()
+            .collect();
+
+        let own = playing.iter().find(picks);
+
+        let recommender = own
+            .or_else(|| catalogs.iter().chain(recommenders).find(picks))
+            .map(|service| Recommender {
+                algorithm: chosen,
+                service: service.clone(),
+                plays_its_own: own.is_some(),
+            });
+        Self {
+            catalogs: playing,
+            recommender,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.catalogs.is_empty()
+    }
+
+    pub fn catalogs(&self) -> &[SongCatalog] {
+        &self.catalogs
+    }
+
+    pub fn algorithm(&self) -> SuggestionAlgorithm {
+        self.recommender
+            .as_ref()
+            .map_or(SuggestionAlgorithm::Resonate, |recommender| {
+                recommender.algorithm
+            })
+    }
+
+    pub fn same_sources(&self, other: &Self) -> bool {
+        let same_recommender = match (&self.recommender, &other.recommender) {
+            (Some(one), Some(other)) => {
+                one.algorithm == other.algorithm && one.service.same_service(&other.service)
+            }
+
+            (None, None) => true,
+            _ => false,
+        };
+        same_recommender
+            && self.catalogs.len() == other.catalogs.len()
+            && self
+                .catalogs
+                .iter()
+                .zip(&other.catalogs)
+                .all(|(one, other)| one.same_service(other))
+    }
+
+    pub fn seeds(&self, direct: &[String], kinship: &Kinship, day: i64) -> Vec<String> {
+        if self.recommender.is_none() {
+            return explore_seeds(direct, kinship, day);
+        }
+
+        let mut direct = deduplicated_artists(direct);
+
+        rotate(&mut direct, day);
+        direct.truncate(ARTISTS_AT_MOST);
+        direct
+    }
+}
+
+impl Recommender {
+    fn played_on<'a>(&'a self, catalogs: &'a [SongCatalog]) -> &'a [SongCatalog] {
+        if self.plays_its_own {
+            std::slice::from_ref(&self.service)
+        } else {
+            catalogs
+        }
+    }
+
+    const fn seeds_at_most(&self) -> usize {
+        if self.plays_its_own {
+            UNIQUE_SEEDS_AT_MOST
+        } else {
+            SEEDS_RESOLVED_AT_MOST
+        }
+    }
+
+    fn kept_under(&self, catalog: &SongCatalog) -> String {
+        format!("{}/{}", self.algorithm.as_str(), catalog.namespace())
+    }
+}
+
+fn offered_by(source: &SongCatalog, song: Song) -> ExploreOffer {
+    let service = source.service();
+    ExploreOffer {
+        catalog: source.namespace().to_owned(),
+        service: service.title().to_owned(),
+        location: service.location_of(&Named::Song(song.id.clone())),
+        keeps: source.keeps(),
+        song,
+    }
+}
+
+fn led_song(song: &Song) -> Option<ExploreTrack> {
+    let lead = led_by(song.artists.as_ref()?.lead());
+    Some(ExploreTrack::named(&song.title, lead, song.length))
 }
 
 pub struct ExploreTrack {
@@ -507,19 +638,24 @@ pub struct ExploreCache {
 struct CachedArtist {
     day: i64,
     artist_key: String,
+    algorithm: SuggestionAlgorithm,
     source: SongCatalog,
     songs: Arc<[ExploreOffer]>,
 }
 
+type ByArtist = BTreeMap<String, Vec<ExploreOffer>>;
+
 pub struct Explored {
     songs: Vec<Vec<ExploreOffer>>,
+    songs_a_seed: usize,
     services: usize,
     failed: usize,
 }
 
 pub struct HydratedBlueprints {
     blueprints: Vec<ExploreBlueprint>,
-    by_artist: BTreeMap<String, Vec<ExploreOffer>>,
+    by_artist: ByArtist,
+    songs_a_primary_seed: usize,
     services: usize,
     failed: usize,
 }
@@ -529,7 +665,7 @@ impl ExploreCache {
         &self,
         day: i64,
         seeds: Vec<String>,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         refresh: bool,
     ) -> Arc<Explored> {
         self.find_in(day, seeds, sources, refresh, None)
@@ -539,7 +675,7 @@ impl ExploreCache {
         &self,
         day: i64,
         seeds: Vec<String>,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         refresh: bool,
         store: &dyn ExploreStore,
     ) -> Arc<Explored> {
@@ -550,11 +686,18 @@ impl ExploreCache {
         &self,
         day: i64,
         seeds: Vec<String>,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         refresh: bool,
         store: Option<&dyn ExploreStore>,
     ) -> Arc<Explored> {
-        let (by_artist, failed) = self.fetch_unique_artists(day, &seeds, sources, refresh, store);
+        let recommended = self.recommended_by(day, sources, refresh, store, || seeds.clone());
+        let Picked {
+            by_artist,
+            failed,
+            recommended,
+        } = recommended.or_else_searched(|| {
+            self.fetch_unique_artists(day, &seeds, sources.catalogs(), refresh, store)
+        });
         let songs = seeds
             .iter()
             .map(|artist| {
@@ -565,7 +708,12 @@ impl ExploreCache {
             .collect();
         Arc::new(Explored {
             songs,
-            services: sources.len(),
+            songs_a_seed: if recommended {
+                SONGS_PER_RECOMMENDED_ARTIST
+            } else {
+                SONGS_PER_ARTIST
+            },
+            services: sources.catalogs().len(),
             failed,
         })
     }
@@ -574,7 +722,7 @@ impl ExploreCache {
         &self,
         day: i64,
         blueprints: Vec<ExploreBlueprint>,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         refresh: bool,
     ) -> HydratedBlueprints {
         self.hydrate_blueprints_in(day, blueprints, sources, refresh, None)
@@ -584,7 +732,7 @@ impl ExploreCache {
         &self,
         day: i64,
         blueprints: Vec<ExploreBlueprint>,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         refresh: bool,
         store: &dyn ExploreStore,
     ) -> HydratedBlueprints {
@@ -595,32 +743,39 @@ impl ExploreCache {
         &self,
         day: i64,
         blueprints: Vec<ExploreBlueprint>,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         refresh: bool,
         store: Option<&dyn ExploreStore>,
     ) -> HydratedBlueprints {
-        let mut unique = Vec::new();
-        let mut seen = BTreeSet::new();
-
-        for blueprint in &blueprints {
-            for seed in blueprint.all_seeds() {
-                if unique.len() >= UNIQUE_SEEDS_AT_MOST {
-                    break;
-                }
-
-                if let Some(key) = artist_key(seed)
-                    && seen.insert(key)
-                {
-                    unique.push(seed.to_owned());
-                }
-            }
-        }
-
-        let (by_artist, failed) = self.fetch_unique_artists(day, &unique, sources, refresh, store);
+        let recommended = self.recommended_by(day, sources, refresh, store, || {
+            unique_seeds(
+                blueprints
+                    .iter()
+                    .flat_map(|blueprint| &blueprint.primary_seeds)
+                    .map(String::as_str),
+                UNIQUE_SEEDS_AT_MOST,
+            )
+        });
+        let Picked {
+            by_artist,
+            failed,
+            recommended,
+        } = recommended.or_else_searched(|| {
+            let unique = unique_seeds(
+                blueprints.iter().flat_map(ExploreBlueprint::all_seeds),
+                UNIQUE_SEEDS_AT_MOST,
+            );
+            self.fetch_unique_artists(day, &unique, sources.catalogs(), refresh, store)
+        });
         HydratedBlueprints {
             blueprints,
             by_artist,
-            services: sources.len(),
+            songs_a_primary_seed: if recommended {
+                SONGS_PER_RECOMMENDED_ARTIST
+            } else {
+                SONGS_PER_PRIMARY_ARTIST
+            },
+            services: sources.catalogs().len(),
             failed,
         }
     }
@@ -629,6 +784,7 @@ impl ExploreCache {
         &self,
         day: i64,
         artist_key: &str,
+        algorithm: SuggestionAlgorithm,
         source: &SongCatalog,
     ) -> Option<Arc<[ExploreOffer]>> {
         self.artists
@@ -637,6 +793,7 @@ impl ExploreCache {
             .find(|entry| {
                 is_fresh(entry.day, day)
                     && entry.artist_key == artist_key
+                    && entry.algorithm == algorithm
                     && entry.source.same_service(source)
             })
             .map(|entry| Arc::clone(&entry.songs))
@@ -649,7 +806,8 @@ impl ExploreCache {
         source: &SongCatalog,
         store: Option<&dyn ExploreStore>,
     ) -> Option<Arc<[ExploreOffer]>> {
-        if let Some(found) = self.cached_for(day, artist_key, source) {
+        if let Some(found) = self.cached_for(day, artist_key, SuggestionAlgorithm::Resonate, source)
+        {
             return Some(found);
         }
 
@@ -665,17 +823,13 @@ impl ExploreCache {
         )?;
         let offers: Arc<[ExploreOffer]> = songs
             .into_iter()
-            .map(|song| ExploreOffer {
-                catalog: source.namespace().to_owned(),
-                service: service.title().to_owned(),
-                location: service.location_of(&Named::Song(song.id.clone())),
-                song,
-            })
+            .map(|song| offered_by(source, song))
             .collect();
 
         self.store_artist(
             cached_day,
             artist_key.to_owned(),
+            SuggestionAlgorithm::Resonate,
             source.clone(),
             Arc::clone(&offers),
         );
@@ -686,21 +840,102 @@ impl ExploreCache {
         &self,
         day: i64,
         artist_key: String,
+        algorithm: SuggestionAlgorithm,
         source: SongCatalog,
         songs: Arc<[ExploreOffer]>,
     ) {
         let mut artists = self.artists.lock();
 
         artists.retain(|entry| {
-            !(entry.artist_key == artist_key && entry.source.same_service(&source))
+            !(entry.artist_key == artist_key
+                && entry.algorithm == algorithm
+                && entry.source.same_service(&source))
         });
         artists.push_front(CachedArtist {
             day,
             artist_key,
+            algorithm,
             source,
             songs,
         });
         artists.truncate(CACHE_ARTISTS);
+    }
+
+    fn recommended_by(
+        &self,
+        day: i64,
+        sources: &ExploreSources,
+        refresh: bool,
+        store: Option<&dyn ExploreStore>,
+        seeds: impl FnOnce() -> Vec<String>,
+    ) -> Picked {
+        let Some(recommender) = &sources.recommender else {
+            return Picked::default();
+        };
+        let mut seeds = seeds();
+
+        seeds.truncate(recommender.seeds_at_most());
+
+        let kept = Kept {
+            cache: self,
+            store,
+            day,
+            recommender,
+            catalogs: recommender.played_on(&sources.catalogs),
+        };
+
+        if !refresh && let Some(by_artist) = kept.every(&seeds) {
+            return Picked::recommended(by_artist, 0);
+        }
+
+        let _searching = self.searching.lock();
+
+        if let Some(store) = store {
+            store.forget_before(earliest_cached_day(day), day);
+        }
+
+        let mut by_artist = ByArtist::new();
+        let mut failed = 0;
+        let mut answering: Vec<&SongCatalog> = kept.catalogs.iter().collect();
+
+        for artist in &seeds {
+            let Some(key) = artist_key(artist) else {
+                continue;
+            };
+
+            if !refresh && let Some(found) = kept.read(&key) {
+                by_artist.insert(key, found);
+                continue;
+            }
+
+            let songs = match recommender.service.service().recommended(artist) {
+                Ok(songs) => songs,
+
+                Err(error) => {
+                    tracing::debug!(%error, algorithm = recommender.algorithm.as_str(), "a recommendation was not answered");
+                    failed += 1;
+                    break;
+                }
+            };
+
+            let offers = if recommender.plays_its_own {
+                songs
+                    .into_iter()
+                    .take(CANDIDATES_PER_SEARCH)
+                    .map(|song| offered_by(&recommender.service, song))
+                    .collect()
+            } else {
+                let asked = answering.len();
+                let offers = resolved_on(&mut answering, &songs);
+
+                failed += asked - answering.len();
+                offers
+            };
+
+            kept.keep(&key, &offers, &answering);
+            by_artist.insert(key, offers);
+        }
+        Picked::recommended(by_artist, failed)
     }
 
     fn fetch_unique_artists(
@@ -710,8 +945,8 @@ impl ExploreCache {
         sources: &[SongCatalog],
         refresh: bool,
         store: Option<&dyn ExploreStore>,
-    ) -> (BTreeMap<String, Vec<ExploreOffer>>, usize) {
-        let mut by_artist: BTreeMap<String, Vec<ExploreOffer>> = BTreeMap::new();
+    ) -> (ByArtist, usize) {
+        let mut by_artist = ByArtist::new();
         let mut missing_any = false;
 
         if !refresh {
@@ -789,19 +1024,20 @@ impl ExploreCache {
 
                         let matched: Arc<[ExploreOffer]> = songs
                             .into_iter()
-                            .map(|song| ExploreOffer {
-                                catalog: source.namespace().to_owned(),
-                                service: service.title().to_owned(),
-                                location: service.location_of(&Named::Song(song.id.clone())),
-                                song,
-                            })
+                            .map(|song| offered_by(source, song))
                             .collect();
 
                         by_artist
                             .entry(key.clone())
                             .or_default()
                             .extend(matched.iter().cloned());
-                        self.store_artist(day, key, source.clone(), matched);
+                        self.store_artist(
+                            day,
+                            key,
+                            SuggestionAlgorithm::Resonate,
+                            source.clone(),
+                            matched,
+                        );
                     }
 
                     Err(error) => {
@@ -816,6 +1052,206 @@ impl ExploreCache {
     }
 }
 
+#[derive(Default)]
+struct Picked {
+    by_artist: ByArtist,
+    failed: usize,
+    recommended: bool,
+}
+
+impl Picked {
+    fn recommended(by_artist: ByArtist, failed: usize) -> Self {
+        Self {
+            recommended: by_artist.values().any(|offers| !offers.is_empty()),
+            by_artist,
+            failed,
+        }
+    }
+
+    fn or_else_searched(self, searched: impl FnOnce() -> (ByArtist, usize)) -> Self {
+        if self.recommended {
+            return self;
+        }
+
+        let (by_artist, failed) = searched();
+        Self {
+            by_artist,
+            failed: self.failed + failed,
+            recommended: false,
+        }
+    }
+}
+
+struct Kept<'a> {
+    cache: &'a ExploreCache,
+    store: Option<&'a dyn ExploreStore>,
+    day: i64,
+    recommender: &'a Recommender,
+    catalogs: &'a [SongCatalog],
+}
+
+impl Kept<'_> {
+    fn every(&self, seeds: &[String]) -> Option<ByArtist> {
+        seeds
+            .iter()
+            .filter_map(|artist| artist_key(artist))
+            .map(|key| {
+                let offers = self.read(&key)?;
+                Some((key, offers))
+            })
+            .collect()
+    }
+
+    fn read(&self, key: &str) -> Option<Vec<ExploreOffer>> {
+        self.held(key).or_else(|| self.stored(key))
+    }
+
+    fn held(&self, key: &str) -> Option<Vec<ExploreOffer>> {
+        let shares: Option<Vec<_>> = self
+            .catalogs
+            .iter()
+            .map(|catalog| {
+                self.cache
+                    .cached_for(self.day, key, self.recommender.algorithm, catalog)
+            })
+            .collect();
+        Some(
+            shares?
+                .iter()
+                .flat_map(|share| share.iter().cloned())
+                .collect(),
+        )
+    }
+
+    fn stored(&self, key: &str) -> Option<Vec<ExploreOffer>> {
+        let store = self.store?;
+        let shares: Option<Vec<_>> = self
+            .catalogs
+            .iter()
+            .map(|catalog| {
+                let (day, songs) = store.read_cached(
+                    &self.recommender.kept_under(catalog),
+                    catalog.service().scheme().as_str(),
+                    key,
+                    earliest_cached_day(self.day),
+                    self.day,
+                )?;
+                let offers: Arc<[ExploreOffer]> = songs
+                    .into_iter()
+                    .map(|song| offered_by(catalog, song))
+                    .collect();
+                Some((day, catalog, offers))
+            })
+            .collect();
+        let shares = shares?;
+
+        if shares.iter().all(|(_, _, offers)| offers.is_empty()) {
+            return None;
+        }
+
+        let mut every = Vec::new();
+
+        for (day, catalog, offers) in shares {
+            every.extend(offers.iter().cloned());
+            self.hold(day, key, catalog, offers);
+        }
+        Some(every)
+    }
+
+    fn hold(&self, day: i64, key: &str, catalog: &SongCatalog, offers: Arc<[ExploreOffer]>) {
+        self.cache.store_artist(
+            day,
+            key.to_owned(),
+            self.recommender.algorithm,
+            catalog.clone(),
+            offers,
+        );
+    }
+
+    fn keep(&self, key: &str, offers: &[ExploreOffer], answering: &[&SongCatalog]) {
+        for catalog in answering {
+            let scheme = catalog.service().scheme();
+            let share: Arc<[ExploreOffer]> = offers
+                .iter()
+                .filter(|offer| {
+                    offer.catalog == catalog.namespace() && offer.location.source() == scheme
+                })
+                .cloned()
+                .collect();
+
+            if let Some(store) = self.store
+                && !offers.is_empty()
+            {
+                let songs: Vec<Song> = share.iter().map(|offer| offer.song.clone()).collect();
+
+                store.keep_cached(
+                    &self.recommender.kept_under(catalog),
+                    scheme.as_str(),
+                    key,
+                    self.day,
+                    &songs,
+                );
+            }
+
+            self.hold(self.day, key, catalog, share);
+        }
+    }
+}
+
+fn resolved_on(answering: &mut Vec<&SongCatalog>, songs: &[Song]) -> Vec<ExploreOffer> {
+    let mut offers = Vec::new();
+
+    for song in songs.iter().take(RECOMMENDATIONS_LOOKED_FOR_AT_MOST) {
+        if offers.len() >= RECOMMENDATIONS_PLAYED_AT_MOST || answering.is_empty() {
+            break;
+        }
+
+        let Some(wanted) = led_song(song) else {
+            continue;
+        };
+        let words = format!(
+            "{} {}",
+            titles::bare(&song.title),
+            led_by(song.artists.as_ref().map_or("", ArtistNames::lead))
+        );
+        let mut found = None;
+
+        answering.retain(|catalog| {
+            if found.is_some() {
+                return true;
+            }
+            match catalog.service().search(&words) {
+                Ok(listed) => {
+                    found = listed
+                        .songs
+                        .into_iter()
+                        .find(|listed| {
+                            led_song(listed).is_some_and(|listed| wanted.is_the_song(&listed))
+                        })
+                        .map(|song| offered_by(catalog, song));
+                    true
+                }
+
+                Err(error) => {
+                    tracing::debug!(%error, provider = %catalog.service().scheme(), "a recommended song could not be looked for");
+                    false
+                }
+            }
+        });
+        offers.extend(found);
+    }
+    offers
+}
+
+fn unique_seeds<'a>(seeds: impl Iterator<Item = &'a str>, at_most: usize) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    seeds
+        .filter(|seed| artist_key(seed).is_some_and(|key| seen.insert(key)))
+        .take(at_most)
+        .map(str::to_owned)
+        .collect()
+}
+
 impl Explored {
     pub fn artists(&self) -> BTreeSet<&str> {
         self.songs
@@ -827,7 +1263,7 @@ impl Explored {
     }
 
     pub fn select(&self, held: &[ExploreTrack]) -> ExploreResult {
-        let songs = select_spaced(&self.songs, held, &[], SONGS_PER_ARTIST, usize::MAX);
+        let songs = select_spaced(&self.songs, held, &[], self.songs_a_seed, usize::MAX);
         ExploreResult {
             songs,
             services: self.services,
@@ -857,7 +1293,7 @@ impl HydratedBlueprints {
                 if let Some(key) = artist_key(seed)
                     && let Some(offers) = self.by_artist.get(&key)
                 {
-                    groups.push((offers.clone(), SONGS_PER_PRIMARY_ARTIST));
+                    groups.push((offers.clone(), self.songs_a_primary_seed));
                 }
             }
 
@@ -1085,7 +1521,7 @@ impl Library {
 
     pub fn explore_playlists(
         &self,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         cache: &ExploreCache,
         refresh: bool,
     ) -> Result<ExplorePlaylists> {
@@ -1111,7 +1547,7 @@ impl Library {
     pub fn explore_for_artists(
         &self,
         direct: &[String],
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         cache: &ExploreCache,
         refresh: bool,
     ) -> Result<ExploreResult> {
@@ -1123,7 +1559,7 @@ impl Library {
         let day = Calendar::local().day_of(now);
         let filing = self.inner().filing()?;
 
-        let seeds = explore_seeds(direct, filing.kinship(), day);
+        let seeds = sources.seeds(direct, filing.kinship(), day);
         let found = cache.find_with(day, seeds, sources, refresh, self);
         let held: Vec<_> = self
             .explore_tracks(found.artists())?
@@ -1136,7 +1572,7 @@ impl Library {
     pub fn explore(
         &self,
         mix: Option<&SavedQuery>,
-        sources: &[SongCatalog],
+        sources: &ExploreSources,
         cache: &ExploreCache,
         refresh: bool,
     ) -> Result<ExploreResult> {

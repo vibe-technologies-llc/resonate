@@ -942,3 +942,11 @@ every service credential and sign-in and both scrobbling services (Last.fm, List
 suggestions mode in local mixes, and queue suggestion mixing. Online settings writes the
 switch. The provider registry uses the current Online and Hosted Services settings for all
 Explore surfaces.
+
+`suggestion-algorithm` (`resonate`, the default, `tidal` or `youtube-music`;
+`resonate_core::SuggestionAlgorithm`) says whose algorithm picks what Explore offers
+(`library.md`'s *Whose algorithm picks*). Online settings draws the choice (`suggested-by`) beneath
+the Explore switch while it is on and writes it (`Setting::SuggestionAlgorithm`,
+`RootView::suggest_by`); any other spelling is refused as every enumerated key's is
+(`the_suggestions_are_resonates_own_unless_the_file_names_another_and_an_unknown_one_is_refused`,
+`the_service_whose_algorithm_picks_the_suggestions_is_chosen_beside_explore_and_put_back`).

@@ -3666,6 +3666,25 @@ bounded cadence while avoiding adjacent duplicate artists. `Library::kept_explor
 queued served keeps for UI state. An absent service costs its offers and the other results still
 stand.
 
+**Whose algorithm picks** is `ExploreSources`: the chosen `SuggestionAlgorithm`, the catalogs whose
+service may stream (`SongCatalog::plays`) and the recommenders the registry holds. *Resonate* (the
+default) is what is written above: the listener's own kinship, each artist searched on every
+catalog. *Tidal* or *YouTube Music* asks that service for the songs like the artists a blueprint or
+mix is seeded with (`PlaysInPlace::recommended`, `providers.md`'s *Songs a service recommends*). A
+service that both picks and plays offers its own songs and no other is searched
+(`a_service_chosen_to_pick_and_play_is_asked_for_songs_like_an_artist_and_no_other_is_searched`);
+one that picks and does not play has its songs looked for on the catalogs that do, at most
+`RECOMMENDATIONS_LOOKED_FOR_AT_MOST` asked after and `RECOMMENDATIONS_PLAYED_AT_MOST` taken
+(`songs_picked_by_a_service_that_does_not_play_are_found_on_the_ones_that_do_and_kept`). Where the
+chosen service is not set up, is away or names nothing, Resonate picks, so the shelf is never empty
+for the choice
+(`resonate_picks_where_the_chosen_service_is_away_has_nothing_or_is_not_set_up`). What an algorithm
+picked is cached apart from another's, in memory and in the store, where the catalog's name is led
+by the algorithm's, so no step was needed and changing the choice never shows the last one's songs.
+`ExploreOffer::keeps` says whether the service may download the song, so a front end draws no
+Download that would do nothing
+(`a_service_that_may_not_stream_is_never_suggested_from_and_one_that_may_not_download_says_so`).
+
 ### Covers found beyond the library
 
 `COVERS_FOUND_BEYOND_THE_LIBRARY_ARE_KEPT` appends `found_covers`: the bytes a reference answered for

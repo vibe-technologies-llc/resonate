@@ -8,6 +8,7 @@ use std::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use flate2::{Compression, write::GzEncoder};
 use parking_lot::Mutex;
+use resonate_core::SuggestionAlgorithm;
 use resonate_providers::{Error, Id, Named, PlaysInPlace, ProviderOp};
 use resonate_tidal::{Account, Endpoints, HifiApi, Hosting, MediaHosts, Tidal};
 
@@ -30,6 +31,11 @@ const MIX_ITEMS: &str = r#"{"items":[
     {"item":null,"type":"video"},
     {"item":{"id":12,"title":"Small Mercies","duration":310,"artist":{"name":"Example Band"}},"type":"track"}]}"#;
 const ARTIST_ALBUMS: &str = r#"{"items":[{"id":7,"title":"Low Tide","artist":{"name":"Example Band"},"cover":"aa-bb"},{"id":"x"},{"id":8,"title":"Animals","artist":{"name":"Example Band"}}]}"#;
+
+const RADIO: &str = r#"{"items":[
+    {"id":11,"title":"Paper Boats","duration":357,"artist":{"name":"Example Band"},"album":{"title":"Low Tide"}},
+    {"id":null,"title":"Unread"},
+    {"id":31,"title":"Far Shore","duration":200,"artist":{"name":"Another Band"},"album":{"title":"Shores"}}]}"#;
 
 fn song() -> Vec<u8> {
     let mut song = b"fLaC".to_vec();
@@ -324,6 +330,7 @@ fn tidal_server() -> Fake {
         "/api/mixes/0a1b2c/items" => Canned::json(MIX_ITEMS),
         "/api/albums/7/tracks" => Canned::json(ALBUM_TRACKS),
         "/api/artists/3/albums" => Canned::json(ARTIST_ALBUMS),
+        "/api/artists/3/radio" => Canned::json(RADIO),
         "/api/tracks/11" => Canned::json(
             r#"{"id":11,"title":"Paper Boats","album":{"title":"Low Tide","cover":"aa-bb"}}"#,
         ),
@@ -464,6 +471,44 @@ fn a_tidal_accounts_favourite_mixes_are_on_its_first_page_and_a_mix_is_browsed_a
             .all(|asked| asked.query.contains("countryCode=GB")
                 && asked.authorization.as_deref() == Some("Bearer fresh"))
     );
+}
+
+#[test]
+fn tidal_recommends_the_radio_of_the_artist_named_and_nothing_for_one_it_does_not_name() {
+    let fake = tidal_server();
+    let tidal = fake.tidal();
+
+    let radio = tidal.recommended("example band").expect("a radio");
+    let unnamed = tidal.recommended("Example").expect("an answer");
+
+    let titles: Vec<_> = radio.iter().map(|song| song.title.as_str()).collect();
+    let radios = fake
+        .heard()
+        .iter()
+        .filter(|asked| asked.path.ends_with("/radio"))
+        .count();
+
+    assert_eq!(tidal.picks_as(), Some(SuggestionAlgorithm::Tidal));
+    assert_eq!(titles, ["Paper Boats", "Far Shore"]);
+    assert!(unnamed.is_empty());
+    assert_eq!(radios, 1);
+}
+
+#[test]
+fn a_hifi_api_server_of_the_listeners_own_recommends_nothing() {
+    let fake = hifi_server();
+    let hifi = fake.hifi();
+
+    let refused = hifi.recommended("Example Band");
+
+    assert_eq!(hifi.picks_as(), None);
+    assert!(matches!(
+        refused,
+        Err(Error::NotOffered {
+            op: ProviderOp::Browse,
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -782,6 +827,7 @@ fn the_hosted_hifi_service_is_browsed_through_tidals_web_api_and_streamed_throug
         }
 
         "/v1/albums/7/tracks" => Canned::json(ALBUM_TRACKS),
+        "/v1/artists/3/radio" => Canned::json(RADIO),
 
         "/manifests" if asked.authorization.as_deref() == Some("Bearer hifi-granted") => {
             Canned::json(&format!(
@@ -802,6 +848,7 @@ fn the_hosted_hifi_service_is_browsed_through_tidals_web_api_and_streamed_throug
 
     let found = PlaysInPlace::search(&hosted, "low tide").expect("a search");
     let album = PlaysInPlace::album(&hosted, &Id::new("7").expect("an id")).expect("an album");
+    let radio = hosted.recommended("Example Band").expect("a radio");
     let mut streamed = PlaysInPlace::streamed(&hosted, &song_id()).expect("a stream");
 
     streamed
@@ -812,6 +859,8 @@ fn the_hosted_hifi_service_is_browsed_through_tidals_web_api_and_streamed_throug
 
     assert_eq!(found.albums[0].name, "Low Tide");
     assert_eq!(album.songs.len(), 2);
+    assert_eq!(hosted.picks_as(), Some(SuggestionAlgorithm::Tidal));
+    assert_eq!(radio.len(), 2);
     assert_eq!(tail, whole[whole.len() - 16..]);
     assert!(
         fake.heard()

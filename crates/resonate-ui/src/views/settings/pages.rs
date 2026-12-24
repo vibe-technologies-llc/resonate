@@ -6,7 +6,7 @@ use std::{
 
 use gpui::{Action, BorrowAppContext as _, Keystroke, OperatingSystem, TestAppContext};
 use parking_lot::Mutex;
-use resonate_core::Switch;
+use resonate_core::{SuggestionAlgorithm, Switch};
 use resonate_library::{Ceiling, Library, MusicExtensions};
 
 use super::{Armed, Category, Group, Page, library::Looked};
@@ -663,6 +663,36 @@ fn a_group_moved_off_its_default_offers_to_be_put_back_and_writes_the_default_wh
         Switch::Online,
         Switch::Online.on_unless_said()
     ))));
+}
+
+#[gpui::test]
+fn the_service_whose_algorithm_picks_the_suggestions_is_chosen_beside_explore_and_put_back(
+    cx: &mut TestAppContext,
+) {
+    let mut pane = Pane::open(cx);
+    let chosen = |pane: &mut Pane| pane.app(|app| app.online.suggestion_algorithm);
+
+    pane.category(Category::Online);
+
+    let built = chosen(&mut pane);
+    let written = pane.pressing("suggested-by-1", 1);
+    let taken = chosen(&mut pane);
+    let pressed_again = pane.pressing("suggested-by-1", 0);
+    let reverted = pane.pressing(leaked(format!("revert-{}", Group::Lookups.title())), 1);
+
+    assert_eq!(built, SuggestionAlgorithm::Resonate);
+    assert_eq!(
+        written,
+        [stored(Setting::SuggestionAlgorithm(
+            SuggestionAlgorithm::Tidal
+        ))]
+    );
+    assert_eq!(taken, SuggestionAlgorithm::Tidal);
+    assert!(pressed_again.is_empty());
+    assert!(reverted.contains(&stored(Setting::SuggestionAlgorithm(
+        SuggestionAlgorithm::Resonate
+    ))));
+    assert_eq!(chosen(&mut pane), SuggestionAlgorithm::Resonate);
 }
 
 #[gpui::test]

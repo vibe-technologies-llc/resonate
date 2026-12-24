@@ -4,7 +4,7 @@ use std::{
 };
 
 use gpui::{Context, SharedString, div, prelude::*};
-use resonate_core::Switch;
+use resonate_core::{SuggestionAlgorithm, Switch};
 use resonate_listen::Listening;
 
 use crate::{
@@ -368,12 +368,29 @@ impl Choice for ClipLength {
     }
 }
 
+impl Choice for SuggestionAlgorithm {
+    const ALL: &'static [Self] = &SuggestionAlgorithm::ALL;
+
+    fn label(self) -> &'static str {
+        self.title()
+    }
+
+    fn meaning(self) -> SharedString {
+        SharedString::new_static(match self {
+            Self::Resonate => words::suggestions::suggested_by_resonate(),
+            Self::Tidal => words::suggestions::suggested_by_tidal(),
+            Self::YoutubeMusic => words::suggestions::suggested_by_youtube_music(),
+        })
+    }
+}
+
 impl RootView {
     pub(super) fn lookups_group(&mut self, cx: &mut Context<Self>) -> Rows {
         let library = self.library.read(cx);
         let on = library.is_online();
         let reachable = library.has_reference();
-        let explore = !cx.global::<ResonateApp>().online.explore_disabled;
+        let online = &cx.global::<ResonateApp>().online;
+        let (explore, chosen) = (!online.explore_disabled, online.suggestion_algorithm);
 
         let rows = kit::rows()
             .child(self.in_the_ring(
@@ -398,6 +415,14 @@ impl RootView {
                 move |this, _, cx| this.set_explore(!explore, cx),
                 cx,
             ))
+            .when(explore, |rows| {
+                rows.child(kit::field(
+                    words::suggestions::suggested_by(),
+                    self.choices("suggested-by", chosen, cx, |this, algorithm, cx| {
+                        this.suggest_by(algorithm, cx);
+                    }),
+                ))
+            })
             .when(on && !reachable, |body| {
                 body.child(note(words::settings_online::next_start_note()))
             })
@@ -944,6 +969,18 @@ impl RootView {
         cx.update_global::<ResonateApp, _>(|global, _| global.online.explore_disabled = !enabled);
         self.clear_explore(cx);
         self.store(&Setting::Switched(Switch::Explore, enabled), cx);
+        cx.refresh_windows();
+    }
+
+    pub(crate) fn suggest_by(&mut self, chosen: SuggestionAlgorithm, cx: &mut Context<Self>) {
+        if cx.global::<ResonateApp>().online.suggestion_algorithm == chosen {
+            return;
+        }
+
+        cx.update_global::<ResonateApp, _>(|global, _| {
+            global.online.suggestion_algorithm = chosen;
+        });
+        self.store(&Setting::SuggestionAlgorithm(chosen), cx);
         cx.refresh_windows();
     }
 

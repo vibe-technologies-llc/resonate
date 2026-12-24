@@ -280,6 +280,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::EqualiserFor { sink, binding } => {
             return written_as_a_binding(setting, bound(editing, sink, binding.as_ref()));
         }
+
         Setting::Roles { scheme, roles } => {
             return written_as_a_binding(setting, editing.store_roles(scheme, *roles));
         }
@@ -358,6 +359,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         }
 
         Setting::ShuffleStyle(style) => Some(style.as_str().into()),
+        Setting::SuggestionAlgorithm(chosen) => Some(chosen.as_str().into()),
         Setting::RecompressTo(ceiling) => Some(ceiling.as_str().into()),
         Setting::ShuffleSpreadsArtists(spreads) => Some((*spreads).into()),
         Setting::ShuffleSpreadsAlbums(spreads) => Some((*spreads).into()),

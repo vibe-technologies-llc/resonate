@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use resonate_core::SourceId;
+use resonate_core::{SourceId, SuggestionAlgorithm, title_words};
 use resonate_fetch::is_a_document;
 use resonate_providers::{
     AlbumSongs, Artist, ArtistAlbums, ArtistNames, Error, Found, Id, Mix, MixSongs, Named,
@@ -136,6 +136,33 @@ impl PlaysInPlace for YtMusic {
                 subtitle: None,
             },
         })
+    }
+
+    fn picks_as(&self) -> Option<SuggestionAlgorithm> {
+        Some(SuggestionAlgorithm::YoutubeMusic)
+    }
+
+    fn recommended(&self, artist: &str) -> Result<Vec<Song>> {
+        let wanted = title_words(artist);
+        let Some(seed) = self
+            .songs(artist)?
+            .into_iter()
+            .find(|row| row.is_credited_to(&wanted))
+        else {
+            return Ok(Vec::new());
+        };
+        let songs = self
+            .radio_from(&seed.video)?
+            .into_iter()
+            .filter(|row| row.video != seed.video)
+            .filter_map(song_of)
+            .collect();
+        Ok(Found {
+            songs,
+            ..Found::default()
+        }
+        .explicit_first()
+        .songs)
     }
 
     fn streamed(&self, song: &Id) -> Result<Streamed> {

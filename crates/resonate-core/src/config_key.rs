@@ -119,6 +119,7 @@ keys! {
     FollowDesktopTextSize = "follow-desktop-text-size";
     Online = "online", on;
     Explore = "explore", on;
+    SuggestionAlgorithm = "suggestion-algorithm";
     EnrichAfterScan = "enrich-after-scan", on;
     EnrichOnMetered = "enrich-on-metered", off;
     MusicbrainzMirror = "musicbrainz-mirror", off;

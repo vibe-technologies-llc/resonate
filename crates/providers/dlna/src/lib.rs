@@ -309,6 +309,10 @@ impl PlaysInPlace for Dlna {
         Ok(Self::albums_of(&object.server, held))
     }
 
+    fn delivers_songs(&self) -> bool {
+        false
+    }
+
     fn search(&self, words: &str) -> Result<Found> {
         let held = self.servers.held();
         let servers = if held.is_empty() {

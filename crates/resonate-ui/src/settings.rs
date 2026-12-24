@@ -17,7 +17,7 @@ use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, ConfigKey, Frames, HeadYaw, Icon, Pictured,
     PlaylistId, Presence, RemoteTrust, ScrollbarMode, Shown, Sidebar, SidebarWidth, SpeakerAngle,
     SpeakerElevation, Spectral, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed,
-    SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim, Volume,
+    SpeedPitch, SuggestionAlgorithm, Switch, SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learning, Learnt, NodeName, NoiseShaping, Plays,
@@ -238,6 +238,7 @@ pub enum Setting {
     SkipUnderRepeat(SkipUnderRepeat),
     PreviousRestarts(PreviousRestarts),
     ShuffleStyle(ShuffleStyle),
+    SuggestionAlgorithm(SuggestionAlgorithm),
     ShuffleSpreadsArtists(bool),
     ShuffleSpreadsAlbums(bool),
     ShuffleFreshFirst(bool),
@@ -386,6 +387,7 @@ impl Setting {
             Self::SkipUnderRepeat(_) => ConfigKey::SkipRepeatsQueue,
             Self::PreviousRestarts(_) => ConfigKey::PreviousRestarts,
             Self::ShuffleStyle(_) => ConfigKey::ShuffleStyle,
+            Self::SuggestionAlgorithm(_) => ConfigKey::SuggestionAlgorithm,
             Self::ShuffleSpreadsArtists(_) => ConfigKey::ShuffleSpreadsArtists,
             Self::ShuffleSpreadsAlbums(_) => ConfigKey::ShuffleSpreadsAlbums,
             Self::ShuffleFreshFirst(_) => ConfigKey::ShuffleFreshFirst,
@@ -461,6 +463,7 @@ impl Setting {
 pub struct Online {
     pub enabled: bool,
     pub explore_disabled: bool,
+    pub suggestion_algorithm: SuggestionAlgorithm,
     pub after_scan: bool,
     pub enrich_on_metered: bool,
     pub musicbrainz_mirror: bool,
@@ -568,6 +571,7 @@ impl fmt::Debug for Online {
         let Self {
             enabled,
             explore_disabled,
+            suggestion_algorithm,
             after_scan,
             enrich_on_metered,
             musicbrainz_mirror,
@@ -612,6 +616,7 @@ impl fmt::Debug for Online {
         f.debug_struct(stringify!(Online))
             .field("enabled", enabled)
             .field("explore_disabled", explore_disabled)
+            .field("suggestion_algorithm", suggestion_algorithm)
             .field("after_scan", after_scan)
             .field("enrich_on_metered", enrich_on_metered)
             .field("musicbrainz_mirror", musicbrainz_mirror)
