@@ -17,6 +17,8 @@ pub(crate) const FLIPS_OVER: Duration = Duration::from_millis(140);
 
 pub(crate) const HANDS_OVER: Duration = Duration::from_millis(280);
 
+pub(crate) const GLIDES_OVER: Duration = Duration::from_millis(700);
+
 pub(crate) const HINT_ARRIVES_OVER: Duration = Duration::from_millis(100);
 
 pub(crate) const LEAVES_OVER: Duration = Duration::from_millis(220);
@@ -489,6 +491,79 @@ impl<K: PartialEq, T> Handover<K, T> {
     }
 }
 
+const LAYERS_AT_MOST: usize = 6;
+
+pub(crate) struct Layer<K, T> {
+    key: K,
+    pub(crate) what: T,
+    began: Option<Instant>,
+    pub(crate) serial: u64,
+}
+
+impl<K, T> Layer<K, T> {
+    #[cfg(test)]
+    pub(crate) fn key(&self) -> &K {
+        &self.key
+    }
+
+    pub(crate) fn is_whole(&self, now: Instant) -> bool {
+        self.began
+            .is_none_or(|began| now.saturating_duration_since(began) >= GLIDES_OVER)
+    }
+}
+
+pub(crate) struct Dissolve<K, T> {
+    layers: Vec<Layer<K, T>>,
+    serial: u64,
+}
+
+impl<K, T> Default for Dissolve<K, T> {
+    fn default() -> Self {
+        Self {
+            layers: Vec::new(),
+            serial: 0,
+        }
+    }
+}
+
+impl<K: PartialEq, T> Dissolve<K, T> {
+    pub(crate) fn show(&mut self, key: K, what: T, now: Instant) {
+        self.let_the_covered_go(now);
+
+        let began = match self.layers.last_mut() {
+            Some(top) if top.key == key => {
+                top.what = what;
+                return;
+            }
+
+            Some(_) => Some(now),
+            None => None,
+        };
+
+        self.serial += 1;
+        self.layers.push(Layer {
+            key,
+            what,
+            began,
+            serial: self.serial,
+        });
+
+        if self.layers.len() > LAYERS_AT_MOST {
+            self.layers.remove(0);
+        }
+    }
+
+    fn let_the_covered_go(&mut self, now: Instant) {
+        if let Some(whole) = self.layers.iter().rposition(|layer| layer.is_whole(now)) {
+            self.layers.drain(..whole);
+        }
+    }
+
+    pub(crate) fn layers(&self) -> &[Layer<K, T>] {
+        &self.layers
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -555,6 +630,63 @@ mod tests {
         handover.show("slow water", "slow water", start + HANDS_OVER);
 
         assert!(handover.leaving().is_some());
+    }
+
+    #[test]
+    fn a_change_midway_dissolves_in_over_the_layers_still_arriving() {
+        let start = Instant::now();
+        let midway = start + GLIDES_OVER / 2;
+        let mut dissolve = Dissolve::default();
+
+        dissolve.show("slow water", "teal", start);
+        dissolve.show("time", "plum", start);
+        dissolve.show("north", "amber", midway);
+
+        let beneath_to_top: Vec<_> = dissolve.layers().iter().map(|layer| layer.what).collect();
+
+        assert_eq!(beneath_to_top, ["teal", "plum", "amber"]);
+
+        dissolve.show("north", "amber", start + GLIDES_OVER);
+
+        let left: Vec<_> = dissolve.layers().iter().map(|layer| layer.what).collect();
+
+        assert_eq!(left, ["plum", "amber"]);
+
+        dissolve.show("north", "amber", midway + GLIDES_OVER);
+
+        assert_eq!(dissolve.layers().len(), 1);
+    }
+
+    #[test]
+    fn the_first_layer_stands_whole_and_the_same_one_again_is_no_change() {
+        let start = Instant::now();
+        let mut dissolve = Dissolve::default();
+
+        dissolve.show("slow water", 1, start);
+        dissolve.show("slow water", 2, start);
+
+        let [layer] = dissolve.layers() else {
+            panic!("one layer");
+        };
+
+        assert_eq!(layer.what, 2);
+        assert!(layer.is_whole(start));
+    }
+
+    #[test]
+    fn a_run_of_skips_holds_no_more_layers_than_are_seen() {
+        let start = Instant::now();
+        let mut dissolve = Dissolve::default();
+
+        for song in 0..LAYERS_AT_MOST * 3 {
+            dissolve.show(song, song, start);
+        }
+
+        assert_eq!(dissolve.layers().len(), LAYERS_AT_MOST);
+        assert_eq!(
+            dissolve.layers().last().map(|layer| layer.what),
+            Some(LAYERS_AT_MOST * 3 - 1)
+        );
     }
 
     #[test]

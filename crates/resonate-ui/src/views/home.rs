@@ -187,6 +187,14 @@ impl RootView {
             .and_then(|pictured| self.drawn_cover(pictured, Drawn::OnThePage, cx))
             .map(|(art, _)| art);
 
+        if art.is_none()
+            && lead
+                .pictured()
+                .is_some_and(|pictured| !self.is_pictureless(pictured, Drawn::OnThePage, cx))
+        {
+            self.awaits_its_sleeve(cx);
+        }
+
         self.wears_the_ground_of(art.clone(), cx);
 
         let cover = framed_cover(art, kit::hero_side())

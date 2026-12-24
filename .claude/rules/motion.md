@@ -13,7 +13,8 @@ scrollbar thumb, the listening view's drifting backdrop).
 ## The vocabulary
 
 - **Spans**: `ARRIVES_OVER` 150 ms (whatever appears), `FLIPS_OVER` 140 ms (control state change),
-  `HANDS_OVER` 280 ms (song change), `HINT_ARRIVES_OVER` 100 ms (hover hint: summoning it is
+  `HANDS_OVER` 280 ms (song change), `GLIDES_OVER` 700 ms (the colour a cover throws behind the
+  bar and a page, a wide soft field that reads as a blink at the pace of its words), `HINT_ARRIVES_OVER` 100 ms (hover hint: summoning it is
   already a wait).
 - **Curves**: `settling` (cubic ease-out, snappy); `smooth` (smoothstep, for the song handover:
   neither end may jump); `overshooting` (the favourite star, the one motion allowed past its end).
@@ -26,6 +27,15 @@ scrollbar thumb, the listening view's drifting backdrop).
   `sketched` (a drawing handed its share over `SKETCHES_OVER`, 1100 ms, after its place's wait), each
   `waited` before it moves. All land and ask for no frames after; under reduced motion each is drawn
   at its end (`a_later_place_waits_its_turn_and_every_place_lands_whole`).
+- **`Dissolve`**: a stack of opaque layers, each arriving over `GLIDES_OVER` on `smooth` over those
+  beneath, which stay whole until it covers them. A `Handover`'s pair, one fading out as the other
+  fades in, lets the ground through midway and dips; a change midway there also drops the leaving
+  one. Here it lands on top of the layers still arriving
+  (`a_change_midway_dissolves_in_over_the_layers_still_arriving`), `LAYERS_AT_MOST` of them. The
+  sleeves behind a page take it, and the bar's tint takes `Glide` (`wash.rs`), one colour setting
+  out from wherever the last had got to (`ui.md`;
+  `a_skip_midway_glides_on_from_the_colour_drawn`,
+  `a_wash_never_dips_below_both_songs_on_its_way_between_them`).
 - **`raised_while`**: a picture drawn whole while a state holds and at `RESTS_AT` (0.92) of its
   size while it does not, moved between by a `Flip` over `HANDS_OVER` on `smooth`, the pace and
   curve a cover already changes at: a picture hundreds of pixels across snapped over `FLIPS_OVER`

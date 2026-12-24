@@ -1489,12 +1489,14 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **A page says what it wears while its heading is drawn, and the region draws it beneath.**
     `Region::Pane` takes the sleeve off, draws the pane, then lays `sleeves_beneath` behind it, so a
     page that stops naming its art shows none. **A sleeve never goes at once**: `Sleeves::laid` is a
-    `Handover`, so the one leaving fades out as the next fades in, or into the plain ground of a
-    listing, and it stands outside the pane's own fade so a change of pane does not cut it; while
-    the next is still being drawn the last stays. The sleeve is absolute at the pane's top and
+    `Dissolve` (`motion.md`), each sleeve arriving opaque over the last, or over the plain ground of
+    a listing, and it stands outside the pane's own fade so a change of pane does not cut it. While
+    the next is still being drawn, or its cover still being decoded (`awaits_its_sleeve`, said by
+    Home's lead and an album's heading), the last stays, so one cover never passes through plain
+    ground on its way to another (`one_page_left_for_another_dissolves_straight_into_its_colour`). The sleeve is absolute at the pane's top and
     `sleeve_height` tall, the header and the heading down to the picture's foot taking `HEADING_TAKES` of it, so the colour reaches under the buttons; the rows scroll over it and it
     does not move. It is drawn once per art, edge and palette on a `Drawer` thread, kept for
-    `SLEEVES_KEPT` pages and handed over in `HANDS_OVER`
+    `SLEEVES_KEPT` pages and dissolved over `GLIDES_OVER`
     (`an_opened_album_or_artist_wears_a_sleeve_and_a_listing_wears_none`).
   - **No cover costs a word its contrast.** `Tones::under` gives the luminance the faintest ink of
     each part still reads against: 4.5:1, or what the palette itself gives that ink on `raised`
@@ -1506,16 +1508,18 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     two high-contrast themes wear nothing (`a_high_contrast_theme_wears_no_sleeve`).
   - **The player bar is tinted the same way** (`bar_tint`): the cover's leading colour, one
     `Backdrop::sampled` picks, washes in from the song's side over `BAR_TINTED_FOR` of the bar and
-    changes with the song through a `Handover`, held as `BarTint` by `NowPlaying`
+    glides from the colour on the screen to the next song's, held as `BarTint` by `NowPlaying`: one
+    `Wash` moved by a `Glide` over `GLIDES_OVER`, mixed in linear light, never two washes crossing,
+    and landing at once where the palette changed
     (`the_bars_tint_keeps_its_faintest_words_readable`). **On a dark ground the wash is a quiet
     lift, never a slab** (`sleeve::tint`): it stands off the bar by `WASH_STANDS_OFF_THE_BAR_BY`
-    (1.2:1) at most, near what black alone gave AMOLED, and a cover darker than the bar is first
+    (1.13:1) at most, near what black alone gave AMOLED, and a cover darker than the bar is first
     lightened to the bar's own luminance, so no wash darkens it
     (`the_bars_tint_lifts_a_dark_bar_a_little_and_never_darkens_it`). On a grey bar
     (`theme::is_grey`) it is the cover's own hue dimmed toward black, since mixing it into grey
     drained it (`a_neutral_bar_is_tinted_in_the_covers_own_hue_with_no_grey_mixed_in`); on a
     coloured palette's bar it is mixed into that bar, since a pure hue there clashed with the
-    palette. A light bar keeps the mix at `SEEN_ON_THE_LIGHT`.
+    palette. A light bar takes the mix at `BAR_SEEN_ON_THE_LIGHT`, under a page's.
 - **Every pane opens with the same heading; a page inside a category opens with a hero.**
   `kit::heading` holds a `kit::heading_row`: an eyebrow only where it says something the title does
   not (*Album*, *Playlist*, *Add songs*, *Settings*, *Search*; never the sidebar group a pane sits

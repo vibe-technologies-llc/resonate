@@ -2,8 +2,9 @@ use std::{num::NonZeroUsize, time::Instant};
 
 use ahash::AHashSet;
 use gpui::{
-    AnyElement, Context, Corners, Div, ImageId, Img, ObjectFit, Pixels as Across, div, img,
-    linear_color_stop, linear_gradient, prelude::*, px, relative,
+    Animation, AnimationExt as _, AnyElement, Background, Context, Corners, Div, ElementId,
+    ImageId, Img, ObjectFit, Pixels as Across, div, img, linear_color_stop, linear_gradient,
+    prelude::*, px, relative, rgb,
 };
 use resonate_core::Theme;
 use resonate_library::Raster;
@@ -13,16 +14,17 @@ use crate::{
     backdrop::Backdrop,
     drawing::Drawer,
     models::{Forget as _, Picture, picture_of},
-    motion::{self, Handover},
+    motion::{self, Dissolve},
     recent::Recent,
+    settling,
     sleeve::{self, Edge, Pixels, Tones},
     theme,
     views::{
         kit::{self, right_to_left},
         mosaic,
         root::RootView,
-        transport::handed_over,
     },
+    wash::{Glide, Wash},
 };
 
 const SLEEVES_KEPT: NonZeroUsize = NonZeroUsize::new(8).expect("eight is not zero");
@@ -118,7 +120,8 @@ struct Laid {
 
 pub(crate) struct Sleeves {
     worn: Option<Worn>,
-    laid: Handover<Option<Wanted>, Option<Laid>>,
+    awaited: bool,
+    laid: Dissolve<Option<Wanted>, Option<Laid>>,
     kept: Recent<Wanted, Option<Sleeve>>,
     drawing: AHashSet<Wanted>,
 }
@@ -127,7 +130,8 @@ impl Default for Sleeves {
     fn default() -> Self {
         Self {
             worn: None,
-            laid: Handover::default(),
+            awaited: false,
+            laid: Dissolve::default(),
             kept: Recent::new(SLEEVES_KEPT),
             drawing: AHashSet::new(),
         }
@@ -141,15 +145,27 @@ impl Sleeves {
     }
 
     #[cfg(test)]
+    fn on_top(&self) -> Option<Wanted> {
+        self.laid
+            .layers()
+            .last()
+            .and_then(|layer| layer.key().clone())
+    }
+
+    #[cfg(test)]
     fn is_handing_over(&self) -> bool {
-        self.laid.leaving().is_some()
+        let now = Instant::now();
+
+        self.laid.layers().iter().any(|layer| !layer.is_whole(now))
     }
 }
 
 pub(crate) struct BarTint {
     sampled: Recent<ImageId, Option<u32>>,
     sampling: AHashSet<ImageId>,
-    shown: Handover<Option<u32>, Option<u32>>,
+    colour: Option<Option<u32>>,
+    over: Option<Tones>,
+    glide: Glide,
 }
 
 impl Default for BarTint {
@@ -157,7 +173,9 @@ impl Default for BarTint {
         Self {
             sampled: Recent::new(TINTS_KEPT),
             sampling: AHashSet::new(),
-            shown: Handover::default(),
+            colour: None,
+            over: None,
+            glide: Glide::default(),
         }
     }
 }
@@ -170,7 +188,7 @@ impl BarTint {
 
     #[cfg(any(test, feature = "lab"))]
     pub(crate) fn is_handing_over(&self) -> bool {
-        self.shown.leaving().is_some()
+        self.glide.is_gliding(Instant::now())
     }
 }
 
@@ -226,50 +244,61 @@ impl RootView {
     }
 
     pub(crate) fn sleeve_taken_off(&self, cx: &mut Context<Self>) {
+        self.browsing.update(cx, |panes, _| {
+            panes.sleeves.worn = None;
+            panes.sleeves.awaited = false;
+        });
+    }
+
+    pub(crate) fn awaits_its_sleeve(&self, cx: &mut Context<Self>) {
         self.browsing
-            .update(cx, |panes, _| panes.sleeves.worn = None);
+            .update(cx, |panes, _| panes.sleeves.awaited = true);
     }
 
     pub(crate) fn sleeves_beneath(
         &self,
         corners: Corners<Across>,
         cx: &mut Context<Self>,
-    ) -> SmallVec<[AnyElement; 2]> {
-        let worn = self
-            .browsing
-            .update(cx, |panes, _| panes.sleeves.worn.take());
+    ) -> Vec<AnyElement> {
+        let (worn, awaited) = self.browsing.update(cx, |panes, _| {
+            (panes.sleeves.worn.take(), panes.sleeves.awaited)
+        });
 
         match worn {
-            None => self.lay_the_sleeve(None, None, cx),
             Some(worn) => self.lay_what_is_worn(worn, cx),
+            None if awaited => {}
+            None => self.lay_the_sleeve(None, None, cx),
         }
 
-        let laid = &self.browsing.read(cx).sleeves.laid;
-        let serial = laid.serial();
-        let handing = laid.leaving().is_some();
-        let left = laid.leaving().and_then(|leaving| leaving.what.clone());
-        let shown = laid.shown().cloned().flatten();
+        let now = Instant::now();
+        let layers = self.browsing.read(cx).sleeves.laid.layers();
 
-        let leaving = left.map(|laid| {
-            handed_over(
-                sleeve_drawn(laid, corners),
-                ("sleeve-leaving", serial),
-                true,
-                motion::leaving_opacity,
-            )
-            .into_any_element()
-        });
-        let arriving = shown.map(|laid| {
-            handed_over(
-                sleeve_drawn(laid, corners),
-                ("sleeve", serial),
-                handing,
-                motion::arriving_opacity,
-            )
-            .into_any_element()
-        });
+        layers
+            .iter()
+            .enumerate()
+            .filter_map(|(depth, layer)| {
+                let drawn = match layer.what.clone() {
+                    Some(laid) => sleeve_drawn(laid, corners),
+                    None if depth == 0 => return None,
+                    None => plain_ground(corners),
+                };
 
-        leaving.into_iter().chain(arriving).collect()
+                if depth == 0 || layer.is_whole(now) {
+                    return Some(drawn.into_any_element());
+                }
+
+                Some(
+                    drawn
+                        .with_animation(
+                            ElementId::NamedInteger("sleeve".into(), layer.serial),
+                            Animation::new(motion::GLIDES_OVER)
+                                .with_easing(settling::tracked(motion::smooth)),
+                            |arriving, share| arriving.opacity(share),
+                        )
+                        .into_any_element(),
+                )
+            })
+            .collect()
     }
 
     fn lay_the_sleeve(&self, wanted: Option<Wanted>, laid: Option<Laid>, cx: &mut Context<Self>) {
@@ -291,7 +320,7 @@ impl RootView {
         let Some(kept) = kept else {
             self.draw_the_sleeve(art, wanted, cx);
 
-            if self.browsing.read(cx).sleeves.laid.shown().is_none() {
+            if self.browsing.read(cx).sleeves.laid.layers().is_empty() {
                 self.lay_the_sleeve(None, None, cx);
             }
 
@@ -341,42 +370,43 @@ impl RootView {
         art: Option<&Picture>,
         corners: Corners<Across>,
         cx: &mut Context<Self>,
-    ) -> Option<Div> {
+    ) -> Option<AnyElement> {
         let colour = match art {
             Some(art) if !is_plain() => self.colour_of(art, cx)?,
             Some(_) | None => None,
         };
+        let tones = Tones::of_the_bar();
+        let wash = Wash::of(colour.map(|colour| sleeve::tint(colour, tones)));
         let now = Instant::now();
 
-        let (serial, left) = self.now_playing.update(cx, |now_playing, _| {
-            let shown = &mut now_playing.tint.shown;
+        let (glide, gliding) = self.now_playing.update(cx, |now_playing, _| {
+            let tint = &mut now_playing.tint;
 
-            shown.show(colour, colour, now);
-            (shown.serial(), shown.leaving().map(|leaving| leaving.what))
+            tint.colour = Some(colour);
+
+            if tint.over.replace(tones).is_some_and(|over| over != tones) {
+                tint.glide.lands_on(wash);
+            } else {
+                tint.glide.toward(wash, now);
+            }
+            (tint.glide, tint.glide.is_gliding(now))
         });
-        let handing = left.is_some();
+        let (from, to) = glide.ends();
 
-        Some(
-            div()
-                .absolute()
-                .inset_0()
-                .children(left.flatten().map(|colour| {
-                    handed_over(
-                        tinted_bar(colour, corners),
-                        ("bar-tint-leaving", serial),
-                        true,
-                        motion::leaving_opacity,
+        if gliding {
+            return Some(
+                washed_bar(corners)
+                    .with_animation(
+                        ElementId::NamedInteger("bar-tint".into(), glide.serial()),
+                        Animation::new(motion::GLIDES_OVER)
+                            .with_easing(settling::tracked(motion::smooth)),
+                        move |bar, share| bar.bg(washed(from.toward(to, share))),
                     )
-                }))
-                .children(colour.map(|colour| {
-                    handed_over(
-                        tinted_bar(colour, corners),
-                        ("bar-tint", serial),
-                        handing,
-                        motion::arriving_opacity,
-                    )
-                })),
-        )
+                    .into_any_element(),
+            );
+        }
+
+        (!to.is_none()).then(|| washed_bar(corners).bg(washed(to)).into_any_element())
     }
 
     fn colour_of(&self, art: &Picture, cx: &mut Context<Self>) -> Option<Option<u32>> {
@@ -417,7 +447,22 @@ impl RootView {
             .detach();
         }
 
-        kept.or_else(|| self.now_playing.read(cx).tint.shown.shown().copied())
+        kept.or_else(|| self.now_playing.read(cx).tint.colour)
+    }
+}
+
+fn plain_ground(corners: Corners<Across>) -> Div {
+    let ground = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(px(sleeve_height()))
+        .bg(rgb(theme::background()));
+
+    match right_to_left() {
+        true => ground.rounded_tl(corners.top_left),
+        false => ground.rounded_tr(corners.top_right),
     }
 }
 
@@ -462,30 +507,32 @@ fn sleeve_drawn(laid: Laid, corners: Corners<Across>) -> Div {
         })
 }
 
-fn tinted_bar(colour: u32, corners: Corners<Across>) -> Div {
-    let shade = sleeve::tint(colour, Tones::of_the_bar());
+fn washed_bar(corners: Corners<Across>) -> Div {
     let bar = div()
         .absolute()
         .top_0()
         .bottom_0()
         .w(relative(BAR_TINTED_FOR));
-    let (bar, angle) = if right_to_left() {
-        (
-            bar.right_0().rounded_br(corners.bottom_right),
-            TOWARD_THE_LEFT,
-        )
+
+    if right_to_left() {
+        bar.right_0().rounded_br(corners.bottom_right)
     } else {
-        (
-            bar.left_0().rounded_bl(corners.bottom_left),
-            TOWARD_THE_RIGHT,
-        )
+        bar.left_0().rounded_bl(corners.bottom_left)
+    }
+}
+
+fn washed(wash: Wash) -> Background {
+    let angle = if right_to_left() {
+        TOWARD_THE_LEFT
+    } else {
+        TOWARD_THE_RIGHT
     };
 
-    bar.bg(linear_gradient(
+    linear_gradient(
         angle,
-        linear_color_stop(theme::tinted(shade, u8::MAX), 0.0),
-        linear_color_stop(theme::tinted(shade, 0), 1.0),
-    ))
+        linear_color_stop(wash.seen(1.0), 0.0),
+        linear_color_stop(wash.seen(0.0), 1.0),
+    )
 }
 
 #[cfg(test)]
@@ -564,7 +611,8 @@ mod tests {
                 .root
                 .update(&mut driven.cx, |root, cx| root.opened(opened, cx));
 
-            assert!(drawn_once_settled(&mut driven), "{opened:?}");
+            driven.until_drawn(SLEEVE);
+            handed_over_whole(&mut driven);
         }
     }
 
@@ -578,7 +626,8 @@ mod tests {
             .root
             .update(&mut driven.cx, |root, cx| root.opened(opened, cx));
 
-        assert!(drawn_once_settled(&mut driven));
+        driven.until_drawn(SLEEVE);
+        handed_over_whole(&mut driven);
 
         driven.root.update(&mut driven.cx, |root, cx| {
             root.set_pane(Pane::Statistics, cx);
@@ -591,6 +640,35 @@ mod tests {
         handed_over_whole(&mut driven);
 
         assert!(driven.cx.debug_bounds(SLEEVE).is_none());
+    }
+
+    #[gpui::test]
+    fn one_page_left_for_another_dissolves_straight_into_its_colour(cx: &mut TestAppContext) {
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+
+        let opened = first_album(&mut driven);
+        let next = driven
+            .read(|root, cx| root.library.read(cx).albums().get(7).map(|album| album.id))
+            .map(Selection::Album)
+            .expect("an eighth album held");
+
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.opened(opened, cx));
+        driven.until_drawn(SLEEVE);
+        handed_over_whole(&mut driven);
+
+        let worn = driven.read(|root, cx| root.browsing.read(cx).sleeves.on_top());
+
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.opened(next, cx));
+        driven.until(|root, cx| {
+            let on_top = root.browsing.read(cx).sleeves.on_top();
+
+            assert!(on_top.is_some(), "the page went plain between two covers");
+            on_top != worn
+        });
     }
 
     #[gpui::test]

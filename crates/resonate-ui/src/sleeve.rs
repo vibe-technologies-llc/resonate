@@ -18,7 +18,9 @@ const SEEN_ON_THE_DARK: f32 = 0.62;
 
 const SEEN_ON_THE_LIGHT: f32 = 0.42;
 
-const WASH_STANDS_OFF_THE_BAR_BY: f32 = 1.2;
+const BAR_SEEN_ON_THE_LIGHT: f32 = 0.3;
+
+const WASH_STANDS_OFF_THE_BAR_BY: f32 = 1.13;
 
 const DARKEST: Colour = Colour([0.0; 3]);
 
@@ -431,7 +433,7 @@ pub(crate) fn tint(colour: u32, tones: Tones) -> u32 {
     let legible = tones.under(tones.headed_in);
 
     let washed = match tones.ground {
-        Ground::Light => colour.toned(bar, legible, tones.seen_at_most()),
+        Ground::Light => colour.toned(bar, legible, BAR_SEEN_ON_THE_LIGHT),
 
         Ground::Dark => {
             let quiet = legible.and_no_brighter_than(brightest_wash_over(bar));

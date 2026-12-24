@@ -246,6 +246,10 @@ impl RootView {
             .library
             .update(cx, |library, cx| library.cover(id, Drawn::OnThePage, cx));
 
+        if worn.is_none() && !self.is_pictureless(Pictured::Album(id), Drawn::OnThePage, cx) {
+            self.awaits_its_sleeve(cx);
+        }
+
         self.wears_the_ground_of(worn, cx);
 
         let cover = menu::opens_a_menu(

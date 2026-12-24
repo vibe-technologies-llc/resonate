@@ -141,7 +141,7 @@ data.
   no model decode in flight, no sleeve or tint being drawn, and no cache miss in the last rendered frame, catching covers throttled
   by `DECODES_AT_ONCE`), lyrics loaded and placed where shown, no layout measurement resizing, no
   motion running (`with_animation` via `settling::tracked`, `Flip`, `Handover` in `NowPlaying`,
-  its bar tint and `ListeningView`, withdrawing toasts, lyrics glide/turns, continuous visualiser/backdrop), and no
+  its bar tint's `Glide`, a page's `Dissolve` and `ListeningView`, withdrawing toasts, lyrics glide/turns, continuous visualiser/backdrop), and no
   `AutoHidden` scrollbar lingering or fading, followed by a full uncached refresh and two quiet
   frames (`QUIET_FRAMES`) before the ready file is written atomically. If the ceiling expires first,
   the window reports `Settled::TimedOut` and `shoot` fails with `Error::SceneUnsettled` naming what

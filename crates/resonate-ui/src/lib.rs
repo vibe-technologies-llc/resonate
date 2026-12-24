@@ -50,6 +50,7 @@ mod theme;
 mod toast;
 mod together;
 mod views;
+mod wash;
 mod words {
     include!(concat!(env!("OUT_DIR"), "/words.rs"));
 }
