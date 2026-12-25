@@ -278,7 +278,7 @@ pub use crate::{
         ARTISTS_OF_LATE_AT_MOST, ArtistHeard, Candidate, FeltSong, Filing, HALF_A_YEAR,
         Kind as SuggestionKind, Kinship, OF_LATE, PICTURED_BY_AT_MOST, Reason,
         SONGS_FELT_OF_LATE_AT_MOST, Suggestion, Weighed, artists_as_heard, artists_heard_lately,
-        genres_ranked_by, lists_to_offer, worth_offering,
+        genres_ranked_by, lists_to_offer, songs_of_the_genre, worth_offering,
     },
     sung::{BETTERED_AFTER, LyricsAhead, MISSED_AGAIN_AFTER},
     supply::{

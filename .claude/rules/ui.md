@@ -2691,6 +2691,17 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   a column instead of a wash of a different length behind every name. A list reaches out by
   `ROW_INSET` on both sides, so what a row holds stands on the edges of the headings and the reach
   mark runs past them. The three lists stay one reach run in order (`heard_rows`).
+  **Whatever it ranks is pressed as it is anywhere else.** A song's row plays the ranked songs from it,
+  an album's or artist's opens it, by a press, by `enter` on the row reached and by the number one
+  standing for it (`pressed_as_ranked`, in the pane's ring), and each opens the menu its kind has in
+  the browse panes. The maker in a by-line opens that artist. The ranked songs are read whole beside
+  the ranking on the background executor (`Heard::tracks`), so neither a press nor a menu reads the
+  catalog on the window's thread. A genre puts `songs_of_the_genre` in the search over the tracks
+  pane, and one no phrase can hold takes no press
+  (`a_ranked_song_pressed_plays_the_ranking_from_it`,
+  `a_ranked_album_and_artist_open_wherever_their_rows_are_pressed`,
+  `the_number_ones_answer_a_press_as_their_rows_do`,
+  `a_ranked_row_offers_the_menu_of_what_it_ranks`, `a_genre_pressed_lists_every_song_of_it`).
 - **The statistics chart is `div`s, not a canvas** (a few dozen discrete bars; a `div` carries a
   `hint::Names` hover free). `a_standing_bar` is every bar of the three charts, square at its foot and
   at most `chart_bar_widest()` or `hour_bar_widest()` wide, the peak lit, the rest

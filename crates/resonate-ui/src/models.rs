@@ -292,6 +292,7 @@ struct Standing {
 
 pub(crate) struct Heard {
     pub(crate) most_listened: MostListened,
+    pub(crate) tracks: Vec<Track>,
     pub(crate) by_day: Vec<Day>,
     pub(crate) habits: Habits,
 }

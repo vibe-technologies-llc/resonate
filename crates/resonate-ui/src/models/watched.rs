@@ -9,7 +9,7 @@ use std::{
 
 use ahash::AHashMap;
 use gpui::{App, AsyncApp, WeakEntity};
-use resonate_core::{AlbumId, ArtistId, PlaylistId};
+use resonate_core::{AlbumId, ArtistId, PlaylistId, TrackId};
 use resonate_library::{
     Album, AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, ArtistTotals, FromTheLink, Library,
     Missing, NEW_RELEASES_LISTED_AT_MOST, Playlist, Reference, RootsWatch, ScanHandle, ScanOptions,
@@ -658,9 +658,16 @@ fn albums_heard_last(library: &Library) -> resonate_library::Result<Vec<Album>> 
 
 pub(super) fn what_was_heard(library: &Library, window: Window) -> resonate_library::Result<Heard> {
     let (by_day, habits) = library.days_and_habits(window)?;
+    let most_listened = library.most_listened(window, MOST_LISTENED)?;
+    let ids: Vec<TrackId> = most_listened.tracks.iter().map(|held| held.id).collect();
+    let read = library.tracks_with_ids(&ids)?;
 
     Ok(Heard {
-        most_listened: library.most_listened(window, MOST_LISTENED)?,
+        tracks: ids
+            .iter()
+            .filter_map(|id| read.iter().find(|track| track.id == *id).cloned())
+            .collect(),
+        most_listened,
         by_day,
         habits,
     })

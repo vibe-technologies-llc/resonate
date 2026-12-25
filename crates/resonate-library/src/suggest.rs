@@ -1555,6 +1555,18 @@ fn the_whole_name(column: Column, text: &str) -> Word {
     }
 }
 
+pub fn songs_of_the_genre(name: &str) -> Option<String> {
+    let name = name.trim();
+
+    fits_in_a_phrase(name).then(|| {
+        asking(smallvec![Condition::Word(the_whole_name(
+            Column::Genre,
+            name
+        ))])
+        .to_string()
+    })
+}
+
 fn fits_in_a_phrase(text: &str) -> bool {
     !text.contains('"') && text.chars().any(char::is_alphanumeric)
 }
@@ -1587,6 +1599,17 @@ mod tests {
 
     use super::*;
     use crate::{Codec, Library};
+
+    #[test]
+    fn a_genre_asked_for_whole_reads_back_as_it_was_written_and_one_no_phrase_holds_is_not_asked() {
+        let asked = songs_of_the_genre(" Drum & Bass ").expect("a genre a phrase holds");
+
+        assert_eq!(asked, "genre:=\"Drum & Bass\"");
+        assert_eq!(Search::read(&asked).to_string(), asked);
+
+        assert_eq!(songs_of_the_genre("12\" Mixes"), None);
+        assert_eq!(songs_of_the_genre("  "), None);
+    }
 
     #[test]
     fn a_decade_is_named_where_it_has_a_name_and_numbered_where_it_has_none() {

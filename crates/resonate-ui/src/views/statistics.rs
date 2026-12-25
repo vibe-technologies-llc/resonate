@@ -5,30 +5,34 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FontWeight, Role, ScrollHandle, SharedString, Stateful,
-    Subscription, div, prelude::*, px, relative, rgb,
+    AnyElement, App, Context, Div, Entity, FontWeight, Pixels, Point, Role, ScrollHandle,
+    SharedString, Stateful, Subscription, div, prelude::*, px, relative, rgb,
 };
 use resonate_core::{
-    AlbumId, ArtistId, Calendar, CivilDate,
+    AlbumId, ArtistId, Calendar, CivilDate, TrackId,
     wrapped::{DAYS_IN_A_WEEK, FormatShares, Ranked, Rhythm},
 };
-use resonate_library::{Day, Habits, Listened, MostListened, Statistics, Window};
+use resonate_library::{
+    Day, Favoured, Habits, Listened, MostListened, Statistics, Track, Window, songs_of_the_genre,
+};
 use resonate_words::{Brevity, weekday_name};
 
 use crate::{
-    LibraryModel, Selection, format,
+    LibraryModel, Pane, Selection, format,
+    held::Rows,
     icons::Icon,
     models::{CountedOver, Portrayed, renewed},
     theme,
     views::{
-        browser::portrait_frame,
+        browser::{AlbumMenu, ArtistMenu, Plays, album_menu_of, artist_menu_of, portrait_frame},
         hint::Names,
         kit::{self, EndsInAnEllipsis as _, Reading as _},
         listing::{self, Pictured},
+        menu::{self, Menu},
         reorder::{self, Listed, Shift},
         root::{RootView, empty, framed_cover, tall_row},
         scrollbar::Scrollbars,
-        spoken::{Placed, Spoken as _},
+        spoken::{self, Placed, Spoken as _},
     },
     words,
 };
@@ -71,6 +75,10 @@ const COUNTS_ACROSS_WHEN_NARROW: usize = 2;
 
 const NUMBER_ONES_ACROSS: usize = 3;
 
+const NUMBER_ONE_REACHES_OUT: f32 = 8.0;
+
+const GENRE_REACHES_OUT: f32 = 5.0;
+
 const BODY_OF_A_BAR: u8 = 0x8c;
 
 const GUIDE_LINE: u8 = 0x30;
@@ -82,23 +90,72 @@ pub(crate) const BARS_AT_MOST: usize = 120;
 #[derive(Clone, Copy)]
 struct Kind {
     named: Said,
-    id: &'static str,
+    row: &'static str,
+    name: &'static str,
+    maker: &'static str,
 }
 
 const MOST_LISTENED_TRACKS: Kind = Kind {
     named: words::statistics::most_listened_tracks,
-    id: "most-listened-track",
+    row: "heard-track",
+    name: "most-listened-track",
+    maker: "heard-track-artist",
 };
 
 const MOST_LISTENED_ALBUMS: Kind = Kind {
     named: words::statistics::most_listened_albums,
-    id: "most-listened-album",
+    row: "heard-album",
+    name: "most-listened-album",
+    maker: "heard-album-artist",
 };
 
 const MOST_LISTENED_ARTISTS: Kind = Kind {
     named: words::statistics::most_listened_artists,
-    id: "most-listened-artist",
+    row: "heard-artist",
+    name: "most-listened-artist",
+    maker: "heard-artist-artist",
 };
+
+#[derive(Clone, Copy)]
+enum HeardMost<'a> {
+    Track(&'a Listened<TrackId>),
+    Album(&'a Listened<AlbumId>),
+    Artist(&'a Listened<ArtistId>),
+}
+
+impl<'a> HeardMost<'a> {
+    fn at(listened: &'a MostListened, row: usize) -> Option<Self> {
+        let albums_from = listened.tracks.len();
+        let artists_from = albums_from + listened.albums.len();
+
+        if row < albums_from {
+            listened.tracks.get(row).map(Self::Track)
+        } else if row < artists_from {
+            listened.albums.get(row - albums_from).map(Self::Album)
+        } else {
+            listened.artists.get(row - artists_from).map(Self::Artist)
+        }
+    }
+
+    const fn opens(self) -> Option<(Selection, Said)> {
+        match self {
+            Self::Track(_) => None,
+            Self::Album(held) => Some((
+                Selection::Album(held.id),
+                words::statistics::open_album_hint,
+            )),
+            Self::Artist(held) => Some((
+                Selection::Artist(held.id),
+                words::statistics::open_artist_hint,
+            )),
+        }
+    }
+
+    fn pressed_hint(self) -> &'static str {
+        self.opens()
+            .map_or_else(words::statistics::play_ranked_hint, |(_, saying)| saying())
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Bar {
@@ -113,6 +170,7 @@ pub(crate) struct StatisticsPane {
     scroll: ScrollHandle,
     counted: CountedOver,
     most_listened: Arc<MostListened>,
+    tracks: Rows<Track>,
     by_day: Arc<[Day]>,
     habits: Arc<Habits>,
     charted: Arc<Chart>,
@@ -130,6 +188,7 @@ impl StatisticsPane {
             scroll: ScrollHandle::new(),
             counted: CountedOver::default(),
             most_listened: Arc::default(),
+            tracks: Rows::default(),
             by_day: Arc::default(),
             habits: Arc::default(),
             charted: Arc::default(),
@@ -158,6 +217,7 @@ impl StatisticsPane {
 
         if let Some(heard) = heard {
             self.most_listened = Arc::new(heard.most_listened);
+            self.tracks = Rows::from(heard.tracks);
 
             if renewed(&mut self.by_day, heard.by_day) {
                 self.charted = Arc::new(Chart::of(&self.by_day, SystemTime::now(), BARS_AT_MOST));
@@ -637,12 +697,11 @@ impl RootView {
             .children(self.number_ones(wide, listened, cx))
             .child(charted(chart))
             .child(when_it_was_heard(wide, &habits.rhythm, chart.this_year))
-            .children(the_sound_heard(wide, habits))
+            .children(self.the_sound_heard(wide, habits, cx))
             .child(self.most_listened_to(
                 MOST_LISTENED_TRACKS,
                 &listened.tracks,
                 0,
-                |_| None,
                 |this, held, cx| this.pictured_cover(held.album, cx),
                 cx,
             ))
@@ -652,12 +711,6 @@ impl RootView {
                     MOST_LISTENED_ALBUMS,
                     &listened.albums,
                     tracks,
-                    |album: AlbumId| {
-                        Some((
-                            Selection::Album(album),
-                            words::statistics::open_album_hint(),
-                        ))
-                    },
                     |this, held, cx| this.pictured_cover(held.album, cx),
                     cx,
                 )
@@ -666,12 +719,6 @@ impl RootView {
                     MOST_LISTENED_ARTISTS,
                     &listened.artists,
                     tracks + albums,
-                    |artist: ArtistId| {
-                        Some((
-                            Selection::Artist(artist),
-                            words::statistics::open_artist_hint(),
-                        ))
-                    },
                     |this, held, cx| {
                         this.pictured_face(held, Portrayed::InARow, theme::row_cover(), cx)
                     },
@@ -728,48 +775,40 @@ impl RootView {
         let mut drawn: Vec<AnyElement> = Vec::new();
 
         if let Some(track) = listened.tracks.first() {
-            drawn.push(
-                number_one(
-                    "top-track",
-                    words::statistics::top_track(),
-                    cover(self, track.album, cx),
-                    &track.name,
-                    track.by.as_deref(),
-                    track.plays,
-                    track.listened,
-                )
-                .into_any_element(),
+            let told = number_one(
+                "top-track",
+                words::statistics::top_track(),
+                cover(self, track.album, cx),
+                track,
+                HeardMost::Track(track).pressed_hint(),
             );
+
+            drawn.push(self.pressed_as_ranked(told, 0, cx));
         }
 
         if let Some(album) = listened.albums.first() {
-            drawn.push(
-                number_one(
-                    "top-album",
-                    words::statistics::top_album(),
-                    cover(self, album.album, cx),
-                    &album.name,
-                    album.by.as_deref(),
-                    album.plays,
-                    album.listened,
-                )
-                .into_any_element(),
+            let told = number_one(
+                "top-album",
+                words::statistics::top_album(),
+                cover(self, album.album, cx),
+                album,
+                HeardMost::Album(album).pressed_hint(),
             );
+
+            drawn.push(self.pressed_as_ranked(told, listened.tracks.len(), cx));
         }
 
         if let Some(artist) = listened.artists.first() {
-            drawn.push(
-                number_one(
-                    "top-artist",
-                    words::statistics::top_artist(),
-                    self.pictured_face(artist, Portrayed::InAGrid, side, cx),
-                    &artist.name,
-                    None,
-                    artist.plays,
-                    artist.listened,
-                )
-                .into_any_element(),
+            let told = number_one(
+                "top-artist",
+                words::statistics::top_artist(),
+                self.pictured_face(artist, Portrayed::InAGrid, side, cx),
+                artist,
+                HeardMost::Artist(artist).pressed_hint(),
             );
+            let row = listened.tracks.len() + listened.albums.len();
+
+            drawn.push(self.pressed_as_ranked(told, row, cx));
         }
 
         if drawn.is_empty() {
@@ -781,28 +820,54 @@ impl RootView {
         Some(kit::facts(across, drawn))
     }
 
-    fn most_listened_to<Id: Copy>(
+    fn pressed_as_ranked(
+        &self,
+        told: Stateful<Div>,
+        row: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let pressed = self.in_the_pane_ring(
+            told,
+            move |this, _, cx| this.open_what_was_heard_at(row, cx),
+            cx,
+        );
+
+        menu::opens_a_menu(
+            pressed,
+            move |this, at, cx| this.menu_of_what_was_heard_at(row, at, cx),
+            cx,
+        )
+        .into_any_element()
+    }
+
+    fn most_listened_to<Id>(
         &self,
         kind: Kind,
         rows: &[Listened<Id>],
         reached_from: usize,
-        opens: impl Fn(Id) -> Option<(Selection, &'static str)>,
         pictured: impl Fn(&Self, &Listened<Id>, &mut Context<Self>) -> AnyElement,
         cx: &mut Context<Self>,
     ) -> Div {
         let shares = shares_of(&rows.iter().map(|held| held.listened).collect::<Vec<_>>());
+        let listened = Arc::clone(&self.statistics.read(cx).most_listened);
         let scroll = self.statistics.read(cx).scroll.clone();
         let mut listed = div().flex().flex_col().mx(px(-listing::ROW_INSET));
 
         for (rank, held) in rows.iter().enumerate() {
-            let reached = self.reaches(Shift::Listing(Listed::Heard), reached_from + rank, cx);
+            let row = reached_from + rank;
+            let Some(heard) = HeardMost::at(&listened, row) else {
+                continue;
+            };
+            let reached = self.reaches(Shift::Listing(Listed::Heard), row, cx);
             let art = pictured(self, held, cx);
+
             let placed = Placing {
                 rank,
+                row,
                 share: shares.get(rank).copied().unwrap_or(0.0),
                 art,
             };
-            let drawn = self.listened_row(kind, placed, held, opens(held.id), cx);
+            let drawn = self.listened_row(kind, placed, held, heard, cx);
 
             listed = listed.child(reorder::marked(drawn, reached).when(reached, |row| {
                 row.child(kit::brought_into_view(
@@ -834,35 +899,89 @@ impl RootView {
     }
 
     pub(crate) fn open_what_was_heard_at(&mut self, row: usize, cx: &mut Context<Self>) {
-        let listened = Arc::clone(&self.statistics.read(cx).most_listened);
-        let tracks = listened.tracks.len();
-
-        let albums = tracks + listened.albums.len();
-
-        if let Some(heard) = listened.tracks.get(row) {
-            let ids: Vec<_> = listened.tracks.iter().map(|held| held.id).collect();
-            let found = self.library.read(cx).held_tracks(&ids);
-            let Some(start) = found.iter().position(|track| track.id == heard.id) else {
-                return;
-            };
-
-            self.play(&found, start, cx);
+        let pane = self.statistics.read(cx);
+        let listened = Arc::clone(&pane.most_listened);
+        let Some(heard) = HeardMost::at(&listened, row) else {
             return;
-        }
-
-        let opened = match row.checked_sub(albums) {
-            Some(at) => listened
-                .artists
-                .get(at)
-                .map(|held| Selection::Artist(held.id)),
-            None => listened
-                .albums
-                .get(row - tracks)
-                .map(|held| Selection::Album(held.id)),
         };
 
-        if let Some(opened) = opened {
-            self.opened(opened, cx);
+        match heard {
+            HeardMost::Track(held) => {
+                let tracks = pane.tracks.clone();
+                let Some(start) = tracks.iter().position(|track| track.id == held.id) else {
+                    return;
+                };
+
+                self.play_rows(&tracks, start, cx);
+            }
+
+            HeardMost::Album(held) => self.opened(Selection::Album(held.id), cx),
+            HeardMost::Artist(held) => self.opened(Selection::Artist(held.id), cx),
+        }
+    }
+
+    fn menu_of_what_was_heard_at(&self, row: usize, at: Point<Pixels>, cx: &App) -> Menu {
+        let pane = self.statistics.read(cx);
+        let library = self.library.read(cx);
+        let Some(heard) = HeardMost::at(&pane.most_listened, row) else {
+            return Menu::at(at);
+        };
+
+        match heard {
+            HeardMost::Track(held) => {
+                let Some(index) = pane.tracks.iter().position(|track| track.id == held.id) else {
+                    return Menu::at(at);
+                };
+
+                self.track_row_menu(at, &pane.tracks, index, Plays::TheseRows, None, cx)
+            }
+
+            HeardMost::Album(held) => {
+                let album = library.album_of(held.id);
+
+                album_menu_of(
+                    at,
+                    &AlbumMenu {
+                        id: held.id,
+                        title: SharedString::from(held.name.clone()),
+                        artist: held.by.clone().map(SharedString::from),
+                        owner: album.and_then(|album| album.artist_id),
+                        favourite: library
+                            .favours(Favoured::Album(held.id), library.favoured_album(held.id)),
+                        missing: album.map_or(0, |album| album.missing),
+                        has_cover_art: album.is_some_and(|album| album.has_cover_art),
+                        on_its_page: false,
+                    },
+                )
+            }
+
+            HeardMost::Artist(held) => artist_menu_of(
+                at,
+                &ArtistMenu {
+                    id: held.id,
+                    name: SharedString::from(held.name.clone()),
+                    favourite: library.favoured_artist(held.id),
+                    on_its_page: false,
+                },
+            ),
+        }
+    }
+
+    fn maker_of(&self, heard: HeardMost<'_>, cx: &App) -> Option<ArtistId> {
+        match heard {
+            HeardMost::Track(held) => self
+                .statistics
+                .read(cx)
+                .tracks
+                .iter()
+                .find(|track| track.id == held.id)
+                .and_then(|track| track.artist_id),
+            HeardMost::Album(held) => self
+                .library
+                .read(cx)
+                .album_of(held.id)
+                .and_then(|album| album.artist_id),
+            HeardMost::Artist(_) => None,
         }
     }
 
@@ -871,23 +990,61 @@ impl RootView {
         kind: Kind,
         placed: Placing,
         held: &Listened<Id>,
-        opens: Option<(Selection, &'static str)>,
+        heard: HeardMost<'_>,
         cx: &mut Context<Self>,
-    ) -> Div {
-        let Placing { rank, share, art } = placed;
+    ) -> Stateful<Div> {
+        let Placing {
+            rank,
+            row,
+            share,
+            art,
+        } = placed;
         let name = SharedString::from(held.name.clone());
+        let listened = format::heard_for(held.listened);
+        let said = by_line(held.by.as_deref(), held.plays);
 
-        let named = match opens {
+        let label = spoken::joined([held.name.as_str(), &said, &listened]);
+
+        let named = match heard.opens() {
             Some((selection, saying)) => div()
                 .flex_in_reading_order()
                 .min_w(px(0.0))
                 .text_color(rgb(theme::text()))
-                .child(self.opens((kind.id, rank), name, saying, Some(selection), cx))
+                .child(self.opens((kind.name, rank), name, saying(), Some(selection), cx))
                 .into_any_element(),
             None => a_name(name).into_any_element(),
         };
+        let line = match (held.by.clone(), self.maker_of(heard, cx)) {
+            (Some(by), Some(maker)) => div()
+                .flex_in_reading_order()
+                .min_w(px(0.0))
+                .gap_1()
+                .text_size(px(theme::text_xs()))
+                .text_color(rgb(theme::faint()))
+                .child(
+                    self.opens(
+                        (kind.maker, rank),
+                        SharedString::from(by),
+                        words::statistics::open_artist_hint(),
+                        Some(Selection::Artist(maker)),
+                        cx,
+                    )
+                    .debug_selector(move || format!("{}-{rank}", kind.maker)),
+                )
+                .child(
+                    kit::figure(words::statistics::after_the_maker(held.plays))
+                        .flex_none()
+                        .text_color(rgb(theme::faint())),
+                ),
+            (Some(_) | None, _) => a_faint_line(said),
+        };
 
-        tall_row(false)
+        let drawn = tall_row(false)
+            .id((kind.row, rank))
+            .debug_selector(move || format!("{}-{rank}", kind.row))
+            .listed_as(|| label)
+            .cursor_pointer()
+            .hover(|entry| entry.bg(rgb(theme::hover())))
             .child(listing::number_cell(SharedString::from(
                 (rank + 1).to_string(),
             )))
@@ -899,7 +1056,7 @@ impl RootView {
                     .flex_1()
                     .min_w(px(0.0))
                     .child(named)
-                    .child(a_faint_line(by_line(held.by.as_deref(), held.plays))),
+                    .child(line),
             )
             .child(
                 div()
@@ -908,16 +1065,72 @@ impl RootView {
                     .child(a_meter(share, rank == 0)),
             )
             .child(
-                kit::figure(format::heard_for(held.listened))
+                kit::figure(listened)
                     .flex_none()
                     .w(px(theme::row_length()))
                     .text_at_the_end(),
             )
+            .on_click(cx.listener(move |this, _, _, cx| this.open_what_was_heard_at(row, cx)));
+
+        menu::opens_a_reachable_menu(
+            drawn,
+            self.at_the_reach(Shift::Listing(Listed::Heard), row, cx),
+            move |this, at, cx| this.menu_of_what_was_heard_at(row, at, cx),
+            cx,
+        )
+    }
+
+    fn the_sound_heard(&self, wide: bool, habits: &Habits, cx: &mut Context<Self>) -> Option<Div> {
+        let genres = (!habits.genres.is_empty()).then(|| self.genres_heard(&habits.genres, cx));
+        let sound = habits.formats.map(sound_heard);
+
+        match (genres, sound) {
+            (Some(genres), Some(sound)) => Some(side_by_side(wide, genres, sound)),
+
+            (Some(alone), None) | (None, Some(alone)) => Some(alone),
+
+            (None, None) => None,
+        }
+    }
+
+    fn genres_heard(&self, genres: &[Ranked], cx: &mut Context<Self>) -> Div {
+        let shares = shares_of(
+            &genres
+                .iter()
+                .map(|genre| genre.listened)
+                .collect::<Vec<_>>(),
+        );
+        let of = genres.len();
+        let mut listed = div()
+            .flex()
+            .flex_col()
+            .id("genres-most-heard")
+            .named_as(Role::List, words::statistics::genres_most_heard(), "")
+            .gap_3();
+
+        for (at, (genre, share)) in genres.iter().zip(shares).enumerate() {
+            let drawn = a_genre(genre, share, Placed { at, of });
+
+            listed = listed.child(match songs_of_the_genre(&genre.name) {
+                Some(asked) => self.in_the_pane_ring(
+                    pressable(drawn, GENRE_REACHES_OUT).names(words::statistics::open_genre_hint()),
+                    move |this, window, cx| {
+                        this.search_instead(asked.clone(), window, cx);
+                        this.choose_pane(Pane::Tracks, cx);
+                    },
+                    cx,
+                ),
+                None => drawn,
+            });
+        }
+
+        a_part(words::statistics::genres_most_heard()).child(listed)
     }
 }
 
 struct Placing {
     rank: usize,
+    row: usize,
     share: f32,
     art: AnyElement,
 }
@@ -1445,19 +1658,6 @@ fn weekdays_heard(rhythm: &Rhythm) -> Div {
     a_rhythm(words::statistics::when_in_the_week(), columns, names)
 }
 
-fn the_sound_heard(wide: bool, habits: &Habits) -> Option<Div> {
-    let genres = (!habits.genres.is_empty()).then(|| genres_heard(&habits.genres));
-    let sound = habits.formats.map(sound_heard);
-
-    match (genres, sound) {
-        (Some(genres), Some(sound)) => Some(side_by_side(wide, genres, sound)),
-
-        (Some(alone), None) | (None, Some(alone)) => Some(alone),
-
-        (None, None) => None,
-    }
-}
-
 fn a_meter(share: f32, lit: bool) -> Div {
     div()
         .w_full()
@@ -1474,59 +1674,48 @@ fn a_meter(share: f32, lit: bool) -> Div {
         )
 }
 
-fn genres_heard(genres: &[Ranked]) -> Div {
-    let shares = shares_of(
-        &genres
-            .iter()
-            .map(|genre| genre.listened)
-            .collect::<Vec<_>>(),
-    );
-    let of = genres.len();
-    let mut listed = div()
+fn pressable(told: Stateful<Div>, reaches_out: f32) -> Stateful<Div> {
+    told.m(px(-reaches_out))
+        .p(px(reaches_out))
+        .rounded_md()
+        .cursor_pointer()
+        .hover(|told| told.bg(rgb(theme::hover())))
+}
+
+fn a_genre(genre: &Ranked, share: f32, placed: Placed) -> Stateful<Div> {
+    let heard = format::heard_for(genre.listened);
+
+    div()
+        .id(("genre-heard", placed.at))
+        .debug_selector(move || format!("genre-heard-{}", placed.at))
+        .listed_as(|| {
+            SharedString::from(
+                words::statistics::GenreHeard {
+                    genre: &genre.name,
+                    listened: &heard,
+                }
+                .said(),
+            )
+        })
+        .placed(placed)
         .flex()
         .flex_col()
-        .id("genres-most-heard")
-        .named_as(Role::List, words::statistics::genres_most_heard(), "")
-        .gap_3();
-
-    for (at, (genre, share)) in genres.iter().zip(shares).enumerate() {
-        let heard = format::heard_for(genre.listened);
-
-        listed = listed.child(
+        .gap_1()
+        .child(
             div()
-                .id(("genre-heard", at))
-                .listed_as(|| {
-                    SharedString::from(
-                        words::statistics::GenreHeard {
-                            genre: &genre.name,
-                            listened: &heard,
-                        }
-                        .said(),
-                    )
-                })
-                .placed(Placed { at, of })
-                .flex()
-                .flex_col()
-                .gap_1()
+                .flex_in_reading_order()
+                .items_center()
+                .gap_2()
+                .text_size(px(theme::text_sm()))
                 .child(
                     div()
-                        .flex_in_reading_order()
-                        .items_center()
-                        .gap_2()
-                        .text_size(px(theme::text_sm()))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(0.0))
-                                .child(a_name(SharedString::from(genre.name.clone()))),
-                        )
-                        .child(kit::figure(heard).flex_none()),
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .child(a_name(SharedString::from(genre.name.clone()))),
                 )
-                .child(a_meter(share, at == 0)),
-        );
-    }
-
-    a_part(words::statistics::genres_most_heard()).child(listed)
+                .child(kit::figure(heard).flex_none()),
+        )
+        .child(a_meter(share, placed.at == 0))
 }
 
 fn sound_heard(shares: FormatShares) -> Div {
@@ -1596,21 +1785,26 @@ fn sound_heard(shares: FormatShares) -> Div {
     )
 }
 
-fn number_one(
+fn number_one<Id>(
     id: &'static str,
     named: &'static str,
     art: AnyElement,
-    name: &str,
-    by: Option<&str>,
-    plays: u64,
-    listened: Duration,
+    held: &Listened<Id>,
+    pressed_hint: &'static str,
 ) -> Stateful<Div> {
-    let heard = format::heard_for(listened);
-    let line = by_line(by, plays);
+    let heard = format::heard_for(held.listened);
+    let name = held.name.as_str();
+    let line = by_line(held.by.as_deref(), held.plays);
 
-    div()
+    let told = div()
         .id(id)
-        .read_plainly(&format!("{named}: {name}, {line}, {heard}"))
+        .debug_selector(move || id.to_owned())
+        .named_as(
+            Role::Button,
+            &format!("{named}: {name}, {line}, {heard}"),
+            pressed_hint,
+        )
+        .names(pressed_hint)
         .flex_in_reading_order()
         .items_center()
         .gap_3()
@@ -1631,7 +1825,9 @@ fn number_one(
                 )
                 .child(a_faint_line(line))
                 .child(kit::figure(heard)),
-        )
+        );
+
+    pressable(told, NUMBER_ONE_REACHES_OUT)
 }
 
 #[cfg(test)]
@@ -1646,7 +1842,7 @@ mod tests {
     use crate::{
         Pane,
         driven::{Driven, Folder},
-        views::spoken::{self, node_of},
+        views::spoken::node_of,
     };
 
     fn heard_once(folder: &Folder) -> (Arc<Library>, TrackId) {
@@ -1823,6 +2019,197 @@ mod tests {
         driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
 
         assert_eq!(driven.queue(), [track]);
+    }
+
+    const EVERY_KIND: [&str; 3] = ["one.wav", "two.wav", "three.wav"];
+
+    fn ranked_of_every_kind(cx: &mut TestAppContext, folder: &Folder) -> (Driven, Arc<Library>) {
+        for (file, title) in EVERY_KIND.into_iter().zip(["Reed", "Tide", "Marsh"]) {
+            folder.tagged(
+                file,
+                2,
+                &[
+                    (b"INAM", title),
+                    (b"IART", "Kestrel"),
+                    (b"IPRD", "Salt Meadow"),
+                    (b"IGNR", "Folk"),
+                ],
+            );
+        }
+
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, folder);
+
+        let tracks = library
+            .tracks(&TrackQuery::default())
+            .expect("the scanned tracks");
+
+        for (track, minutes) in tracks.iter().zip([3, 2]) {
+            let counted = library
+                .track_played(&track.location, track.span, Duration::ZERO)
+                .expect("the catalog counts the play")
+                .expect("the catalog holds the row");
+
+            library
+                .listened(counted.listen, Duration::from_secs(minutes * 60))
+                .expect("the catalog keeps the time");
+        }
+
+        let mut driven = Driven::opened_in(cx, Arc::clone(&library), folder);
+
+        driven.click("tab-statistics");
+        driven.until(|root, cx| root.heard_rows(cx) == 4);
+
+        (driven, library)
+    }
+
+    fn ranked(driven: &mut Driven) -> Arc<MostListened> {
+        driven.read(|root, cx| Arc::clone(&root.statistics.read(cx).most_listened))
+    }
+
+    fn scrolled_to(driven: &mut Driven, row: usize) {
+        for _ in 0..=row {
+            driven.cx.simulate_keystrokes("down");
+            driven.settle();
+        }
+    }
+
+    #[gpui::test]
+    fn a_ranked_song_pressed_plays_the_ranking_from_it(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (mut driven, _) = ranked_of_every_kind(cx, &folder);
+        let songs: Vec<TrackId> = ranked(&mut driven)
+            .tracks
+            .iter()
+            .map(|held| held.id)
+            .collect();
+
+        scrolled_to(&mut driven, 1);
+        driven.click("heard-track-1");
+        driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
+
+        assert_eq!(driven.queue(), songs);
+        assert_eq!(
+            driven.read(|root, cx| root.player.read(cx).state().queue_position),
+            Some(1)
+        );
+    }
+
+    #[gpui::test]
+    fn a_ranked_album_and_artist_open_wherever_their_rows_are_pressed(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (mut driven, _) = ranked_of_every_kind(cx, &folder);
+        let ranked = ranked(&mut driven);
+
+        for (row, pressed, opens) in [
+            (2, "heard-album-0", Selection::Album(ranked.albums[0].id)),
+            (3, "heard-artist-0", Selection::Artist(ranked.artists[0].id)),
+            (
+                0,
+                "heard-track-artist-0",
+                Selection::Artist(ranked.artists[0].id),
+            ),
+        ] {
+            scrolled_to(&mut driven, row);
+            driven.click(pressed);
+
+            assert_eq!(
+                driven.read(|root, cx| (root.pane, root.library.read(cx).selection())),
+                (Pane::Tracks, opens),
+                "{pressed}"
+            );
+            assert!(driven.queue().is_empty(), "{pressed} played something");
+
+            driven.click("tab-statistics");
+            driven.until(|root, cx| root.heard_rows(cx) == 4);
+            driven.cx.update(|_, cx| {
+                driven.root.update(cx, |root, cx| {
+                    root.let_go_of_the_reach_in(Shift::Listing(Listed::Heard), cx);
+                });
+            });
+        }
+    }
+
+    #[gpui::test]
+    fn the_number_ones_answer_a_press_as_their_rows_do(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (mut driven, _) = ranked_of_every_kind(cx, &folder);
+        let ranked = ranked(&mut driven);
+
+        driven.click("top-album");
+
+        assert_eq!(
+            driven.read(|root, cx| root.library.read(cx).selection()),
+            Selection::Album(ranked.albums[0].id)
+        );
+
+        driven.click("tab-statistics");
+        driven.until(|root, cx| root.heard_rows(cx) == 4);
+        driven.click("top-artist");
+
+        assert_eq!(
+            driven.read(|root, cx| root.library.read(cx).selection()),
+            Selection::Artist(ranked.artists[0].id)
+        );
+
+        driven.click("tab-statistics");
+        driven.until(|root, cx| root.heard_rows(cx) == 4);
+
+        assert!(
+            tabbed_onto(&mut driven, "top-track"),
+            "tab never reached the top song"
+        );
+
+        driven.cx.simulate_keystrokes("enter");
+        driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
+
+        assert_eq!(driven.queue()[0], ranked.tracks[0].id);
+    }
+
+    #[gpui::test]
+    fn a_ranked_row_offers_the_menu_of_what_it_ranks(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (mut driven, _) = ranked_of_every_kind(cx, &folder);
+
+        for (row, pressed, offered) in [
+            (0, "heard-track-0", crate::words::menu::play_next()),
+            (1, "heard-album-0", crate::words::menu::open_album()),
+            (0, "heard-artist-0", crate::words::menu::open_artist()),
+        ] {
+            scrolled_to(&mut driven, row);
+            driven.right_click(pressed);
+
+            assert!(
+                driven.read(|root, cx| {
+                    root.menu
+                        .read(cx)
+                        .opened()
+                        .is_some_and(|menu| menu.offering(offered).is_some())
+                }),
+                "{pressed} offers no {offered}"
+            );
+
+            driven.cx.simulate_keystrokes("escape");
+            driven.settle();
+        }
+    }
+
+    #[gpui::test]
+    fn a_genre_pressed_lists_every_song_of_it(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (mut driven, _) = ranked_of_every_kind(cx, &folder);
+
+        scrolled_to(&mut driven, 0);
+        driven.click("genre-heard-0");
+        driven.until(|root, cx| {
+            root.pane == Pane::Tracks && root.library.read(cx).listing().len() == EVERY_KIND.len()
+        });
+
+        assert_eq!(
+            driven.read(|root, cx| root.typed.search.read(cx).text().to_owned()),
+            "genre:=\"Folk\""
+        );
     }
 
     #[gpui::test]
