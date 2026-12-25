@@ -401,6 +401,10 @@ pub(crate) fn button(
     button_when(Press::Takes, id, icon, label, saying, tone)
 }
 
+pub(crate) fn worded_on_the_margin(button: Stateful<Div>) -> Stateful<Div> {
+    button.mx_neg_3()
+}
+
 pub(crate) fn button_when(
     press: Press,
     id: impl Into<ElementId>,

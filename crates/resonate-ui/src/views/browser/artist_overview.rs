@@ -306,13 +306,13 @@ impl RootView {
 
         let see_all = (total_tracks > shown.len()).then(|| {
             self.in_the_pane_ring(
-                kit::button(
+                kit::worded_on_the_margin(kit::button(
                     "artist-see-all-tracks",
                     None,
                     words::browser::see_all_tracks(total_tracks),
                     words::browser::see_all_tracks_hint(),
                     Tone::Ghost,
-                ),
+                )),
                 |this, _, cx| this.show_of_the_artist(ArtistShows::Tracks, cx),
                 cx,
             )
@@ -461,14 +461,24 @@ impl RootView {
                 ),
             };
 
-            div().px_6().pt_1().child(self.in_the_pane_ring(
-                kit::button("artist-top-toggle", None, label, hint, Tone::Ghost),
-                |this, _, cx| {
-                    this.shows.artist_top_expanded = !this.shows.artist_top_expanded;
-                    cx.notify();
-                },
-                cx,
-            ))
+            div()
+                .flex_in_reading_order()
+                .px_6()
+                .pt_1()
+                .child(self.in_the_pane_ring(
+                    kit::worded_on_the_margin(kit::button(
+                        "artist-top-toggle",
+                        None,
+                        label,
+                        hint,
+                        Tone::Ghost,
+                    )),
+                    |this, _, cx| {
+                        this.shows.artist_top_expanded = !this.shows.artist_top_expanded;
+                        cx.notify();
+                    },
+                    cx,
+                ))
         });
 
         div()
@@ -496,13 +506,13 @@ impl RootView {
     ) -> Div {
         let see_all = (found_songs.len() > OVERVIEW_FOUND_SONGS).then(|| {
             self.in_the_pane_ring(
-                kit::button(
+                kit::worded_on_the_margin(kit::button(
                     "artist-see-all-unheld-songs",
                     None,
                     words::browser::see_all_tracks(found_songs.len()),
                     words::browser::see_all_tracks_hint(),
                     Tone::Ghost,
-                ),
+                )),
                 |this, _, cx| this.show_of_the_artist(ArtistShows::Tracks, cx),
                 cx,
             )
@@ -597,13 +607,13 @@ impl RootView {
                     .child(kit::shelf_name(words::browser::discography()))
                     .child(div().flex_1())
                     .child(self.in_the_pane_ring(
-                        kit::button(
+                        kit::worded_on_the_margin(kit::button(
                             "artist-see-all-discography",
                             None,
                             words::browser::see_all_discography(),
                             words::browser::see_all_discography_hint(),
                             Tone::Ghost,
-                        ),
+                        )),
                         |this, _, cx| this.show_of_the_artist(ArtistShows::Records, cx),
                         cx,
                     )),

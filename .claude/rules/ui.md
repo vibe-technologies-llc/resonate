@@ -3050,7 +3050,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `Library::artist_top_tracks` in rows of `theme::top_track_height` whose ground stands on the page's margins on both sides, the album's link close under the
   title and both within the height of the cover beside them, the plays a column of their own between
   the names and the format, blank for a song never played, with hover queue controls and
-  full track context menus, expandable to 10 via `artist-top-toggle`; falls back to unheld songs
+  full track context menus, expandable to 10 via `artist-top-toggle`, which hugs its words at the page's leading margin; it and every *See all* step out by a button's own inset, `kit::worded_on_the_margin`, so the words and not the unseen ground stand on the margin; falls back to unheld songs
   when 0 tracks are held), a filterable *Discography* preview shelf (*See all* on the heading's line,
   `discography_filter_bar` on the line under it), a *Similar in your library* portrait shelf (`Library::similar_artists`), and a
   *About* section beside *Your listening*, both on the page's ground under a `kit::shelf_name` with
