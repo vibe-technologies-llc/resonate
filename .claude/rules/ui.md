@@ -627,7 +627,7 @@ so `editing` sees it.
   once; a refusal is a toast naming which (`providers.md`). hifi-api and Monochrome addresses are
   optional overrides: blank = the hosted service where *Ask the hosted services* is on, else
   nothing.
-  - **An account given is asked at once.** Every field of the Subsonic, Jellyfin and TIDAL groups writes the
+  - **An account given is asked at once.** Every field of the Subsonic, Jellyfin, TorBox and TIDAL groups writes the
     global `Online` as it writes the file (`Sourcing::providers`). `the_sources_moved` calls
     `LibraryModel::sources_moved`: every *No provider is set up* download returns to *Queued* and
     every unheld want is asked, as *Poll now* does; turning Online on does the same
@@ -670,7 +670,7 @@ so `editing` sees it.
   `lastfm-session`, an end without the allowing is a note that nothing was kept, a refusal says to
   check the key and secret, anything else that Last.fm was not reached
   (`last_fm_is_signed_in_to_by_allowing_it_on_its_own_page_and_no_password_is_asked`).
-- **A secret is drawn as marks.** `Field::masked` (Subsonic and Jellyfin password, TIDAL secret and token,
+- **A secret is drawn as marks.** `Field::masked` (Subsonic and Jellyfin password, TorBox key, TIDAL secret and token,
   AcoustID/AudD/ListenBrainz keys, the MetaBrainz token, Last.fm key and secret) shapes one `•` per letter; `Shown`
   maps every offset both ways; copies and cuts nothing. The input method is told marks too: `text_for_range` answers a `•` per letter and every UTF-16 range it sends or is sent counts marks (`Shown::offset_of`, `Shown::utf16_of`), and a masked field is one word (`Shown::motion`, `Field::word_selected_at`: a double click selects all, word motions and word deletions go to an end), so neither the letters nor their boundaries reach an IME or a plugin
   (`a_masked_field_tells_the_input_method_marks_in_the_offsets_it_counts_them_by`).

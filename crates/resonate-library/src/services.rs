@@ -29,6 +29,9 @@ pub enum ServiceAccount {
     Monochrome {
         server: String,
     },
+    Torbox {
+        key: String,
+    },
     YoutubeMusic {
         cookies: String,
         program: String,
@@ -43,6 +46,7 @@ impl fmt::Debug for ServiceAccount {
             Self::Tidal { .. } => "ServiceAccount::Tidal",
             Self::HifiApi { .. } => "ServiceAccount::HifiApi",
             Self::Monochrome { .. } => "ServiceAccount::Monochrome",
+            Self::Torbox { .. } => "ServiceAccount::Torbox",
             Self::YoutubeMusic { .. } => "ServiceAccount::YoutubeMusic",
         })
     }
@@ -142,6 +146,7 @@ pub(crate) const YOUTUBE_MUSIC: &str = "ytmusic";
 pub enum Reachable {
     Subsonic(SubsonicLogin),
     Jellyfin(JellyfinLogin),
+    Torbox(Key),
     Tidal(TidalLogin),
     Resonate(Key),
     HifiApi(Hosting),
@@ -155,6 +160,7 @@ impl Reachable {
         match self {
             Self::Subsonic(_) => "subsonic",
             Self::Jellyfin(_) => "jellyfin",
+            Self::Torbox(_) => "torbox",
             Self::Tidal(_) => "tidal",
             Self::Resonate(_) => "resonate",
             Self::HifiApi(_) => "hifi-api",
@@ -187,6 +193,7 @@ impl Reachable {
         match self {
             Self::Subsonic(_) => "Subsonic",
             Self::Jellyfin(_) => "Jellyfin",
+            Self::Torbox(_) => "TorBox",
             Self::Tidal(_) => "TIDAL",
             Self::Resonate(_) => "Resonate server",
             Self::HifiApi(_) => "hifi-api",
@@ -198,7 +205,7 @@ impl Reachable {
     #[must_use]
     pub const fn offers(&self) -> Roles {
         match self {
-            Self::Jellyfin(_) => Roles {
+            Self::Jellyfin(_) | Self::Torbox(_) => Roles {
                 stream: true,
                 download: false,
             },
@@ -221,10 +228,11 @@ impl Reachable {
             Self::Resonate(_) => 0,
             Self::Subsonic(_) => 1,
             Self::Jellyfin(_) => 2,
-            Self::Tidal(_) => 3,
-            Self::HifiApi(_) => 4,
-            Self::Monochrome(_) => 5,
-            Self::YoutubeMusic(_) => 6,
+            Self::Torbox(_) => 3,
+            Self::Tidal(_) => 4,
+            Self::HifiApi(_) => 5,
+            Self::Monochrome(_) => 6,
+            Self::YoutubeMusic(_) => 7,
         }
     }
 }
@@ -277,6 +285,10 @@ impl ServiceAccount {
                         refresh_token,
                     })
                 })
+                .into_iter()
+                .collect(),
+            Self::Torbox { key } => given(key)
+                .map(|key| Reachable::Torbox(Key(key)))
                 .into_iter()
                 .collect(),
             Self::HifiApi { server, key } => given(key)
@@ -445,13 +457,23 @@ mod tests {
                     user: "ada".to_owned(),
                     password: " pass ".to_owned(),
                 },
+                ServiceAccount::Torbox {
+                    key: " key ".to_owned(),
+                },
             ],
             HostedServices::Allowed,
         );
 
         assert_eq!(
             schemes(&planned),
-            ["resonate", "subsonic", "tidal", "hifi-api", "monochrome"]
+            [
+                "resonate",
+                "subsonic",
+                "torbox",
+                "tidal",
+                "hifi-api",
+                "monochrome"
+            ]
         );
         assert_eq!(
             planned[1],
@@ -461,6 +483,27 @@ mod tests {
                 password: " pass ".to_owned(),
             })
         );
+    }
+
+    #[test]
+    fn a_torbox_key_is_trimmed_streamed_from_alone_and_blank_plans_nothing() {
+        let torbox = |key: &str| {
+            reachable(
+                [ServiceAccount::Torbox {
+                    key: key.to_owned(),
+                }],
+                HostedServices::Declined,
+            )
+        };
+
+        let planned = torbox(" sesame ");
+
+        assert_eq!(planned, vec![Reachable::Torbox(Key("sesame".to_owned()))]);
+        assert!(planned[0].offers().stream);
+        assert!(!planned[0].offers().download);
+        assert!(!planned[0].fetches_for_wants());
+        assert!(!format!("{planned:?}").contains("sesame"));
+        assert!(torbox("  ").is_empty());
     }
 
     #[test]

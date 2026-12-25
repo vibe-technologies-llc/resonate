@@ -483,6 +483,7 @@ impl Config {
 
             Valued::HifiApi => config.hifi_api = given(at.string(value)?),
             Valued::HifiSecret => config.hifi_secret = given(at.string(value)?),
+            Valued::TorboxKey => config.torbox_key = given(at.string(value)?),
             Valued::Monochrome => config.monochrome = given(at.string(value)?),
 
             Valued::YoutubeMusicCookies => {

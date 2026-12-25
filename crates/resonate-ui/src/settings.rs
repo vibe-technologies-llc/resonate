@@ -286,6 +286,7 @@ pub enum Setting {
     SpotifyRefreshToken(String),
     HifiApi(String),
     HifiSecret(String),
+    TorboxKey(String),
     Monochrome(String),
     YoutubeMusicCookies(String),
     YtDlp(String),
@@ -435,6 +436,7 @@ impl Setting {
             Self::SpotifyRefreshToken(_) => ConfigKey::SpotifyRefreshToken,
             Self::HifiApi(_) => ConfigKey::HifiApi,
             Self::HifiSecret(_) => ConfigKey::HifiSecret,
+            Self::TorboxKey(_) => ConfigKey::TorboxKey,
             Self::Monochrome(_) => ConfigKey::Monochrome,
             Self::YoutubeMusicCookies(_) => ConfigKey::YoutubeMusicCookies,
             Self::YtDlp(_) => ConfigKey::YtDlp,
@@ -496,6 +498,7 @@ pub struct Online {
     pub spotify_refresh_token: String,
     pub hifi_api: String,
     pub hifi_secret: String,
+    pub torbox_key: String,
     pub monochrome: String,
     pub hosted_services: bool,
     pub youtube_music: bool,
@@ -604,6 +607,7 @@ impl fmt::Debug for Online {
             spotify_refresh_token,
             hifi_api,
             hifi_secret,
+            torbox_key,
             monochrome,
             hosted_services,
             youtube_music,
@@ -652,6 +656,7 @@ impl fmt::Debug for Online {
             .field("spotify_refresh_token", &withheld(spotify_refresh_token))
             .field("hifi_api", hifi_api)
             .field("hifi_secret", &withheld(hifi_secret))
+            .field("torbox_key", &withheld(torbox_key))
             .field("monochrome", monochrome)
             .field("hosted_services", hosted_services)
             .field("youtube_music", youtube_music)
@@ -1650,6 +1655,7 @@ mod tests {
             subsonic_user: "listener".to_owned(),
             subsonic_password: "subsonic-sesame".to_owned(),
             jellyfin_password: "jellyfin-sesame".to_owned(),
+            torbox_key: "torbox-sesame".to_owned(),
             tidal_client_secret: "tidal-hush".to_owned(),
             tidal_refresh_token: "tidal-sesame".to_owned(),
             spotify_refresh_token: "spotify-sesame".to_owned(),
@@ -1672,6 +1678,7 @@ mod tests {
         for secret in [
             "subsonic-sesame",
             "jellyfin-sesame",
+            "torbox-sesame",
             "tidal-hush",
             "tidal-sesame",
             "spotify-sesame",

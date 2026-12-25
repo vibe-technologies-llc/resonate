@@ -315,6 +315,7 @@ pub(crate) enum Group {
     ResonateKey,
     Subsonic,
     Jellyfin,
+    Torbox,
     Tidal,
     YoutubeMusic,
     Spotify,
@@ -349,7 +350,7 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 89] = [
+    pub(crate) const ALL: [Self; 90] = [
         Self::Device,
         Self::Setups,
         Self::DeviceVolume,
@@ -408,6 +409,7 @@ impl Group {
         Self::ResonateKey,
         Self::Subsonic,
         Self::Jellyfin,
+        Self::Torbox,
         Self::Tidal,
         Self::YoutubeMusic,
         Self::Spotify,
@@ -997,6 +999,14 @@ impl Group {
                     ConfigKey::JellyfinUser,
                     ConfigKey::JellyfinPassword,
                 ],
+            },
+            Self::Torbox => Described {
+                category: Category::Accounts,
+                page: None,
+                title: words::settings_find::a_torbox_account(),
+                hint: words::settings_find::torbox_hint(),
+                also_called: words::settings_find::torbox_api_key_cloud_downloads(),
+                keys: &[ConfigKey::TorboxKey],
             },
             Self::Tidal => Described {
                 category: Category::Accounts,

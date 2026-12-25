@@ -6847,6 +6847,7 @@ dependencies = [
  "resonate-subsonic",
  "resonate-sync",
  "resonate-tidal",
+ "resonate-torbox",
  "resonate-ui",
  "resonate-upnp",
  "resonate-vault",
@@ -7514,6 +7515,20 @@ dependencies = [
  "resonate-fetch",
  "resonate-providers",
  "roxmltree",
+ "serde",
+ "serde_json",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
+name = "resonate-torbox"
+version = "0.26.0"
+dependencies = [
+ "parking_lot 0.13.0",
+ "resonate-core",
+ "resonate-fetch",
+ "resonate-providers",
  "serde",
  "serde_json",
  "tracing",

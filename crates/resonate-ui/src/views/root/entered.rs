@@ -24,6 +24,7 @@ impl RootView {
             Entered::Lastfm(account) => self.lastfm_given(account, window, cx),
             Entered::SpotifyClient => self.spotify_client_given(window, cx),
             Entered::YoutubeMusic(named) => self.youtube_music_given(named, window, cx),
+            Entered::TorboxKey => self.torbox_key_given(window, cx),
             Entered::DiscordApp => self.discord_app_given(window, cx),
             Entered::DiscordIcon => self.discord_icon_given(window, cx),
             Entered::SyncServer => self.sync_server_given(window, cx),

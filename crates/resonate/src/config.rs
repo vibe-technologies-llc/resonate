@@ -168,6 +168,7 @@ pub struct Config {
     pub spotify_refresh_token: Option<String>,
     pub hifi_api: Option<String>,
     pub hifi_secret: Option<String>,
+    pub torbox_key: Option<String>,
     pub monochrome: Option<String>,
     pub youtube_music_cookies: Option<String>,
     pub yt_dlp: Option<String>,
@@ -322,6 +323,7 @@ impl fmt::Debug for Config {
             spotify_refresh_token,
             hifi_api,
             hifi_secret,
+            torbox_key,
             monochrome,
             youtube_music_cookies,
             yt_dlp,
@@ -467,6 +469,7 @@ impl fmt::Debug for Config {
             )
             .field("hifi_api", hifi_api)
             .field("hifi_secret", &withheld(hifi_secret.as_ref()))
+            .field("torbox_key", &withheld(torbox_key.as_ref()))
             .field("monochrome", monochrome)
             .field(
                 "youtube_music_cookies",

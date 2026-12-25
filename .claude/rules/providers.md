@@ -354,11 +354,11 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    accounts makes, in which order, is decided once** (`resonate_library::planned`, `reachable`; pure,
    since the library may not reach a provider crate): blank fields trimmed away (a password kept as
    typed but never blank), a Subsonic needing server, user and password, a Jellyfin a server and
-   either a password or a whole kept session, a TIDAL a client id and refresh token, a hifi-api
+   either a password or a whole kept session, a TorBox a key, a TIDAL a client id and refresh token, a hifi-api
    account's key the `resonate` service *beside* whatever its server names (a hosted one only while
-   `HostedServices::Allowed`), then the fixed rank (`resonate`, Subsonic, Jellyfin, TIDAL, hifi-api,
+   `HostedServices::Allowed`), then the fixed rank (`resonate`, Subsonic, Jellyfin, TorBox, TIDAL, hifi-api,
    Monochrome, YouTube Music), the first account of a scheme kept;
-   `Reachable::fetches_for_wants` is false for Jellyfin alone, **and a service offers two roles**
+   `Reachable::fetches_for_wants` is false for Jellyfin and TorBox alone, **and a service offers two roles**
    (`Reachable::offers` answers `Roles`): *stream* (`PlaysInPlace` plays its songs) and *download*
    (its `Provider` fetches a want or a keep). Browsing belongs to the service whichever is on.
    `Backends` (the settings file's `[backends]`, `binary.md`) turns a role off per scheme and
@@ -376,7 +376,7 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    (`ReachesServices`, filled by `providers::reaches_services` off `Accounts::given`), writes
    `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
    the registry at once. *Find another version* asks only a service whose songs its provider can be
-   asked for (`PlaysInPlace::delivers_songs`: false for Jellyfin and DLNA, and for a `Roled` whose
+   asked for (`PlaysInPlace::delivers_songs`: false for Jellyfin, TorBox and DLNA, and for a `Roled` whose
    download role is off), since what it finds is queued as a keep
    (`a_service_with_download_off_is_not_asked_for_another_version_to_download`). The phones hold the
    same roles (`mobile.md`'s *Stream and download on a phone*). A role off outranks every other
@@ -824,6 +824,38 @@ catalog is the server's, browsed through its API and never copied into `resonate
   its `Kept` cell, the window's Settings has a *Jellyfin or Emby server* group beside Subsonic's
   (`ui.md`), `resonate served --service jellyfin` browses it, and the phones' `MusicProvider`
   has `Jellyfin` (`mobile.md`).
+
+## A TorBox account played in place
+
+`resonate-torbox` reads the listener's TorBox account (a cloud downloader of torrents, Usenet and
+web links) named by `torbox-key`. It is a source played in place beside Jellyfin and no `Provider`:
+nothing is asked of it for a want, and it never searches for, adds, controls or deletes a download.
+Desktop alone: the phones' `Downloads::reached` answers `None` for it. `SourceId` `torbox`:
+`torbox:album/<shelf>-<download>` and `torbox:track/<shelf>-<download>-<file>`, the shelf
+`torrents`, `usenet` or `webdl`; an id that does not read is never asked
+(`an_id_that_names_no_file_is_never_asked_and_only_songs_and_albums_are_named`).
+
+- **A finished download is an album, its audio files the songs.** There are no artists and no covers
+  (`NotOffered`), since a listing carries names and sizes, never tags. The first page and a search
+  read `mylist` of the three shelves, kept `A_LISTING_IS_KEPT_FOR` (30 s); an empty shelf is a 404
+  whose document says `success`, and one the plan leaves out is passed over while another answers
+  (`what_the_account_holds_is_listed_as_albums_and_a_shelf_with_nothing_is_empty`,
+  `a_shelf_the_plan_leaves_out_does_not_hide_the_others`).
+- **The key goes in the `Authorization` header, but for one address.** `requestdl` reads it from the
+  query alone, so that address is never logged and never handed to a reader: what is streamed is
+  the link it answers, asked without the key
+  (`a_song_streams_from_the_link_asked_for_and_a_seek_asks_there_without_the_key`). `Torbox` has no
+  `Debug`. A link is taken only over `https` with no user-info
+  (`a_link_that_is_no_plain_web_address_is_never_fetched`); its host is TorBox's to choose.
+- **A key turned away is `Unwelcome` 401 and a plan without the API `Unwelcome` 402**, both away
+  (`a_key_turned_away_and_a_plan_without_the_api_are_told_apart`).
+- **A link opens for three hours and is not asked for again** once it lapsed (`docs/FEATURES.md`).
+- **The settings pane's *A TorBox account* group** (`Group::Torbox`, `views/settings/torbox.rs`)
+  holds one masked field, written as `Setting::TorboxKey` and asked at once
+  (`a_torbox_key_typed_in_settings_is_masked_kept_at_once_and_forgotten`).
+- Proved against a loopback fake only, its answers shaped after TorBox's published OpenAPI document
+  and what the API says without an account: no real key has been used, so whether its download hosts
+  answer `Range`, or redirect to another host (refused), is not known.
 
 ## Other services played in place
 

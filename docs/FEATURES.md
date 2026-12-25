@@ -154,6 +154,12 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   factor band, each band's scale factor searched, is untried without fdkaac to weigh it on)
 
 ## Later: Sources and providers
+- [S] A TorBox song paused or played past three hours stops at the next read that asks again: the link
+  it streams from lapses, and `resonate-torbox` does not ask for another as `resonate-ytmusic` does
+- [M] A TorBox account is played from the desktop alone, its songs with no cover or tag until one is
+  opened, and nothing can be searched for or added to it from here
+- [S · blocked: a TorBox account] TorBox is proved against a fake server alone: whether its download
+  hosts answer a `Range`, or redirect to a host the player then refuses, is not known
 - [M · blocked: service] A Spotify playlist the account only follows is read off its public page,
   at most a hundred songs with no ISRC and nothing where it is private: Spotify's development mode
   answers `403` on `/playlists/<id>/items` unless the account owns or collaborates on it, and extended

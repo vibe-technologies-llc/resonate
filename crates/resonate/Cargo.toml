@@ -29,6 +29,7 @@ online = [
     "dep:resonate-signin",
     "dep:resonate-subsonic",
     "dep:resonate-tidal",
+    "dep:resonate-torbox",
     "dep:resonate-ytmusic"
 ]
 sync = ["dep:resonate-analysis", "dep:resonate-driven", "dep:resonate-sync"]
@@ -62,6 +63,7 @@ resonate-jellyfin = { workspace = true, optional = true }
 resonate-subsonic = { workspace = true, optional = true }
 resonate-sync = { workspace = true, optional = true, features = ["device"] }
 resonate-tidal = { workspace = true, optional = true }
+resonate-torbox = { workspace = true, optional = true }
 resonate-providers.workspace = true
 resonate-upnp.workspace = true
 resonate-ui = { workspace = true, optional = true }

@@ -35,7 +35,7 @@ fn no_key_holding_a_secret_is_printed_by_debug() {
     let config = read(
         "subsonic = \"https://music.home.arpa\"\nsubsonic-user = \"listener\"\n\
          subsonic-password = \"subsonic-sesame\"\njellyfin = \"https://jelly.home.arpa\"\n\
-         jellyfin-user = \"listener\"\njellyfin-password = \"jellyfin-sesame\"\ntidal-client-id = \"client\"\n\
+         jellyfin-user = \"listener\"\njellyfin-password = \"jellyfin-sesame\"\ntorbox-key = \"torbox-sesame\"\ntidal-client-id = \"client\"\n\
          tidal-client-secret = \"tidal-hush\"\ntidal-refresh-token = \"tidal-sesame\"\n\
          spotify-refresh-token = \"spotify-sesame\"\n\
          audd-token = \"audd-sesame\"\nlistenbrainz-token = \"listenbrainz-sesame\"\n\
@@ -54,6 +54,7 @@ fn no_key_holding_a_secret_is_printed_by_debug() {
     for secret in [
         "subsonic-sesame",
         "jellyfin-sesame",
+        "torbox-sesame",
         "tidal-hush",
         "tidal-sesame",
         "spotify-sesame",

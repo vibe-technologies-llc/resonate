@@ -506,6 +506,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::SpotifyRefreshToken(given) => given_or_cleared(given),
         Setting::HifiApi(given) => given_or_cleared(given),
         Setting::HifiSecret(given) => given_or_cleared(given),
+        Setting::TorboxKey(given) => given_or_cleared(given),
         Setting::Monochrome(given) => given_or_cleared(given),
         Setting::YoutubeMusicCookies(given) => given_or_cleared(given),
         Setting::YtDlp(given) => given_or_cleared(given),

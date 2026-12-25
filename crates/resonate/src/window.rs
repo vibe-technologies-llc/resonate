@@ -305,6 +305,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
                 spotify_refresh_token: config.spotify_refresh_token.clone().unwrap_or_default(),
                 hifi_api: config.hifi_api.clone().unwrap_or_default(),
                 hifi_secret: config.hifi_secret.clone().unwrap_or_default(),
+                torbox_key: config.torbox_key.clone().unwrap_or_default(),
                 monochrome: config.monochrome.clone().unwrap_or_default(),
                 hosted_services: config.is_on(Switch::HostedServices),
                 youtube_music: config.is_on(Switch::YoutubeMusic),

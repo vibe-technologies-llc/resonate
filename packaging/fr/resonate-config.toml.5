@@ -346,7 +346,7 @@ ignorées. Supprimez une entrée pour effacer les résultats du test. Par défau
 .SH SERVICES EN LIGNE
 .TP
 .B backends
-Table associant le schéma d’un service (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) aux rôles activés pour lui, un tableau de \fBstream\fR (ses morceaux sont lus sur place) et \fBdownload\fR (une envie ou une conservation en récupère les morceaux). Un service absent de la table garde tous les rôles qu’il offre ; un rôle qu’il n’offre pas est ignoré ; un tableau vide ne liste le service pour aucun rôle, son compte restant en place. Un mot inconnu est refusé. Par défaut : table vide.
+Table associant le schéma d’un service (\fBsubsonic\fR, \fBjellyfin\fR, \fBtorbox\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) aux rôles activés pour lui, un tableau de \fBstream\fR (ses morceaux sont lus sur place) et \fBdownload\fR (une envie ou une conservation en récupère les morceaux). Un service absent de la table garde tous les rôles qu’il offre ; un rôle qu’il n’offre pas est ignoré ; un tableau vide ne liste le service pour aucun rôle, son compte restant en place. Un mot inconnu est refusé. Par défaut : table vide.
 .TP
 .B online
 Booléen. False arrête toutes les requêtes réseau. Par défaut: true.
@@ -508,6 +508,9 @@ Chaîne. L’utilisateur Jellyfin le jeton gardé signe comme. Par défaut: none
 .TP
 .B jellyfin-device
 Chaîne. L’identifiant de l’appareil le jeton conservé a été émis à. Par défaut: none.
+.TP
+.B torbox-key
+Chaîne secrète. Clé API d’un compte TorBox. Les fichiers audio de ses téléchargements terminés sont parcourus et lus sur place, et il n’est jamais interrogé pour un morceau demandé. Par défaut : aucun.
 .TP
 .B tidal-client-id
 Chaîne. Les besoins de connexion du client TIDAL. Par défaut: none.

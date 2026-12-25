@@ -31,9 +31,10 @@ use crate::{
 };
 
 #[cfg(feature = "online")]
-const PLAYED_IN_PLACE: [&str; 8] = [
+const PLAYED_IN_PLACE: [&str; 9] = [
     "subsonic",
     "jellyfin",
+    "torbox",
     "tidal",
     "resonate",
     "hifi-api",

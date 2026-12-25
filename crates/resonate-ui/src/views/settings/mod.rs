@@ -27,6 +27,7 @@ mod switched;
 pub(crate) mod sync;
 mod tending;
 mod tidal;
+mod torbox;
 mod youtube_music;
 
 use std::{cell::Cell, path::PathBuf, rc::Rc};
@@ -648,6 +649,7 @@ impl RootView {
             Group::Subsonic => self.account_group(Service::Subsonic, cx),
             Group::Jellyfin => self.account_group(Service::Jellyfin, cx),
             Group::ResonateKey => self.resonate_key_group(cx),
+            Group::Torbox => self.torbox_group(cx),
             Group::Tidal => self.tidal_group(cx),
             Group::Spotify => self.spotify_group(cx),
             Group::Backends => self.backends_group(cx),
@@ -849,6 +851,7 @@ impl RootView {
             Group::Subsonic => self.forget_the_account(Service::Subsonic, cx),
             Group::Jellyfin => self.forget_the_account(Service::Jellyfin, cx),
             Group::ResonateKey => self.forget_the_resonate_key(cx),
+            Group::Torbox => self.forget_the_torbox_key(cx),
             Group::Tidal => self.forget_the_tidal_account(cx),
             Group::Spotify => self.forget_the_spotify_account(cx),
             Group::YoutubeMusic => self.forget_youtube_music(cx),
@@ -970,6 +973,14 @@ impl RootView {
             .jellyfin
             .iter()
             .any(|field| !field.read(cx).text().trim().is_empty());
+        let torbox_given = !self
+            .settings_fields
+            .read(cx)
+            .torbox
+            .read(cx)
+            .text()
+            .trim()
+            .is_empty();
         let tidal_given = TidalAccount::ALL
             .into_iter()
             .filter(|account| account.is_tidals())
@@ -1050,6 +1061,7 @@ impl RootView {
             music_folder_given,
             subsonic_given,
             jellyfin_given,
+            torbox_given,
             tidal_given,
             spotify_given,
             resonate_key_given,

@@ -223,6 +223,7 @@ jobs:
           refuse resonate-fetch gpui
           refuse resonate-inbox gpui
           refuse resonate-jellyfin gpui
+          refuse resonate-torbox gpui
           refuse resonate-subsonic gpui
           refuse resonate-tidal gpui
           refuse resonate-monochrome gpui
@@ -234,6 +235,7 @@ jobs:
           only resonate-fetch resonate-core resonate-providers resonate-words
           only resonate-inbox resonate-core resonate-providers resonate-words
           only resonate-jellyfin resonate-core resonate-providers resonate-fetch resonate-words
+          only resonate-torbox resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-subsonic resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-tidal resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-monochrome resonate-core resonate-providers resonate-fetch resonate-words

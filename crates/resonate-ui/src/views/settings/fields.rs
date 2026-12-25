@@ -20,6 +20,7 @@ pub(crate) enum Entered {
     Lastfm(LastfmAccount),
     SpotifyClient,
     YoutubeMusic(YoutubeMusicField),
+    TorboxKey,
     DiscordApp,
     DiscordIcon,
     SyncServer,
@@ -54,6 +55,7 @@ pub(crate) struct SettingsFields {
     pub(crate) listenbrainz: Entity<Field>,
     pub(crate) subsonic: [Entity<Field>; 3],
     pub(crate) jellyfin: [Entity<Field>; 3],
+    pub(crate) torbox: Entity<Field>,
     pub(crate) tidal: [Entity<Field>; 6],
     pub(crate) lastfm: [Entity<Field>; 2],
     pub(crate) spotify_client: Entity<Field>,
@@ -157,6 +159,12 @@ impl SettingsFields {
             ),
             subsonic: Account::fields(Service::Subsonic, &online, window, cx),
             jellyfin: Account::fields(Service::Jellyfin, &online, window, cx),
+            torbox: holding_a_secret(
+                words::settings_torbox::placeholder,
+                online.torbox_key.clone(),
+                window,
+                cx,
+            ),
             tidal: TidalAccount::fields(&online, window, cx),
             lastfm: LastfmAccount::fields(&online, window, cx),
             spotify_client: spotify::field(&online, window, cx),
@@ -222,6 +230,7 @@ impl SettingsFields {
             (&fields.replication, Entered::ReplicationToken),
             (&fields.audd, Entered::AuddToken),
             (&fields.listenbrainz, Entered::ListenbrainzToken),
+            (&fields.torbox, Entered::TorboxKey),
             (&fields.discord_app, Entered::DiscordApp),
             (&fields.discord_icon, Entered::DiscordIcon),
             (&fields.sync_server, Entered::SyncServer),
@@ -286,6 +295,7 @@ impl SettingsFields {
             &self.figure,
             &self.looking,
             &self.spotify_client,
+            &self.torbox,
         ]
         .into_iter()
         .chain(&self.subsonic)

@@ -19,7 +19,8 @@ Android and iOS.
 - **Honest files.** Analysis shows loudness, spectrum, tempo and key, and flags "lossless" files
   made from lossy ones.
 - **Every room.** Separate zones on one device, plus UPnP and Google Cast speakers.
-- **Your servers.** Plays from Subsonic, Jellyfin, Emby and UPnP media servers.
+- **Your servers.** Plays from Subsonic, Jellyfin, Emby and UPnP media servers, and the audio in a
+  TorBox account.
 - **Together, without accounts.** Sync your devices, share playlists and hold listening parties.
 - **Quiet to look at.** Neutral greys and one mauve accent, with the colour left to your covers.
   Four neutral dark themes, from pure black to charcoal, lead a set of twenty themes and seven

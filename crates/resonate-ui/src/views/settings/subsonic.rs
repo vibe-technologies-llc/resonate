@@ -249,6 +249,7 @@ impl RootView {
             }
         }
 
+        self.put_back_the_torbox_key(window, cx);
         self.put_back_the_tidal_account(window, cx);
         self.put_back_the_lastfm_account(window, cx);
         self.put_back_the_spotify_client(window, cx);
@@ -271,7 +272,8 @@ impl RootView {
                 return true;
             }
         }
-        self.give_what_is_typed_of_the_tidal_account(window, cx)
+        self.give_what_is_typed_of_the_torbox_key(window, cx)
+            || self.give_what_is_typed_of_the_tidal_account(window, cx)
             || self.give_what_is_typed_of_the_lastfm_account(window, cx)
             || self.give_what_is_typed_of_the_spotify_client(window, cx)
             || self.give_what_is_typed_of_youtube_music(window, cx)
@@ -286,7 +288,7 @@ impl RootView {
             .chain(&fields.tidal)
             .chain(&fields.lastfm)
             .chain(&fields.youtube_music)
-            .chain(std::iter::once(&fields.spotify_client))
+            .chain([&fields.spotify_client, &fields.torbox])
             .any(|field| field.read(cx).is_focused(window))
     }
 

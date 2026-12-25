@@ -9438,6 +9438,46 @@ mod tests {
         }
     }
 
+    #[gpui::test]
+    fn a_torbox_key_typed_in_settings_is_masked_kept_at_once_and_forgotten(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(cx, catalog());
+        let held = |driven: &mut Driven| {
+            driven.read(|_, cx| cx.global::<ResonateApp>().online.torbox_key.clone())
+        };
+
+        showing_settings(&mut driven, SettingsCategory::Accounts);
+        typed_into(
+            &mut driven,
+            |root, cx| root.settings_fields.read(cx).torbox.clone(),
+            " a-key ",
+        );
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        assert_eq!(held(&mut driven), "a-key");
+        assert_eq!(
+            driven.read(|root, cx| root
+                .settings_fields
+                .read(cx)
+                .torbox
+                .read(cx)
+                .text()
+                .to_owned()),
+            "a-key"
+        );
+
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| root.forget_the_torbox_key(cx));
+        });
+        driven.settle();
+
+        assert_eq!(held(&mut driven), "");
+    }
+
     fn jellyfin_shown(cx: &mut TestAppContext, signs_in: Arc<QuickConnectsOnce>) -> Driven {
         let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
         let mut driven = Driven::open(cx, library);

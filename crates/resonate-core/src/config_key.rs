@@ -203,6 +203,7 @@ keys! {
     JellyfinToken = "jellyfin-token";
     JellyfinUserId = "jellyfin-user-id";
     JellyfinDevice = "jellyfin-device";
+    TorboxKey = "torbox-key";
     TidalClientId = "tidal-client-id";
     TidalClientSecret = "tidal-client-secret";
     TidalRefreshToken = "tidal-refresh-token";
