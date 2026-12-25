@@ -909,6 +909,10 @@ struct KeptTrack {
     track: Track,
 }
 
+const FRESH: &str = include_str!("catalog_fresh.sql");
+
+const FRESH_FOR_VERSION: usize = 55;
+
 const ROWS_READ_PER_HOLD: usize = 256;
 
 impl Catalog {
@@ -955,10 +959,16 @@ impl Catalog {
             return Err(Error::CatalogVersion { found: version });
         }
 
-        for step in &MIGRATIONS[laid..] {
+        if laid == 0 && FRESH_FOR_VERSION == MIGRATIONS.len() {
             transaction
-                .execute_batch(step)
+                .execute_batch(FRESH)
                 .map_err(|source| Error::store(StoreOp::LayOut, source))?;
+        } else {
+            for step in &MIGRATIONS[laid..] {
+                transaction
+                    .execute_batch(step)
+                    .map_err(|source| Error::store(StoreOp::LayOut, source))?;
+            }
         }
 
         transaction
@@ -3675,6 +3685,79 @@ mod tests {
         drop(opened);
 
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn the_fresh_schema_matches_v1_migrated_through_every_step() {
+        assert_eq!(
+            FRESH_FOR_VERSION,
+            MIGRATIONS.len(),
+            "FRESH_FOR_VERSION and catalog_fresh.sql must be refreshed when a migration is appended"
+        );
+
+        let migrated = Connection::open_in_memory().expect("an in-memory database");
+
+        migrated
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("folded registers");
+        migrated
+            .create_scalar_function(
+                "served",
+                2,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| {
+                    Ok(crate::offering::served_as(
+                        &context.get::<String>(0)?,
+                        &context.get::<String>(1)?,
+                    )
+                    .is_some())
+                },
+            )
+            .expect("served registers");
+        refolding_on(&migrated).expect("refolding registers");
+
+        for step in MIGRATIONS {
+            migrated.execute_batch(step).expect("every step applies");
+        }
+
+        let fresh = Catalog::open(Path::new(":memory:")).expect("a fresh catalog");
+        let fresh_conn = fresh.0.lock();
+
+        let schema_of = |connection: &Connection| -> Vec<(String, String, String, String)> {
+            connection
+                .prepare(
+                    "SELECT type, name, tbl_name, sql FROM sqlite_schema
+                      WHERE sql IS NOT NULL ORDER BY type, name",
+                )
+                .and_then(|mut statement| {
+                    statement
+                        .query_map([], |row| {
+                            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                        })?
+                        .collect()
+                })
+                .expect("sqlite_schema reads back")
+        };
+
+        assert_eq!(schema_of(&fresh_conn), schema_of(&migrated));
+
+        let sequence_of = |connection: &Connection| -> Vec<(String, i64)> {
+            connection
+                .prepare("SELECT name, seq FROM sqlite_sequence ORDER BY name")
+                .and_then(|mut statement| {
+                    statement
+                        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                        .collect()
+                })
+                .expect("sqlite_sequence reads back")
+        };
+
+        assert_eq!(sequence_of(&fresh_conn), sequence_of(&migrated));
     }
 
     #[test]

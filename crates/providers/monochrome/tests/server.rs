@@ -198,7 +198,7 @@ impl Fake {
     }
 
     fn monochrome(&self) -> Monochrome {
-        Monochrome::at(&self.url)
+        Monochrome::at(&self.url).paced_apart(Duration::ZERO)
     }
 
     fn impatient(&self) -> Monochrome {

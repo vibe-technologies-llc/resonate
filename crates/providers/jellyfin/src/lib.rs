@@ -212,6 +212,14 @@ impl Jellyfin {
         }
     }
 
+    #[must_use]
+    pub fn paced_apart(self, apart: Duration) -> Self {
+        Self {
+            pacing: Arc::new(Pacing::new(apart)),
+            ..self
+        }
+    }
+
     fn issued_to(mut self, device: &str) -> Self {
         self.device = Arc::from(device);
         self

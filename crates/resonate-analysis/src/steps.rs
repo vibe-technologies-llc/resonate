@@ -1520,6 +1520,11 @@ impl Grid for Vorbis {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::sync::Arc;
+
+    use rayon::prelude::*;
+    use rustfft::{Fft, FftPlanner, num_complex::Complex};
+
     use super::*;
     use crate::{
         celt::{Coupling, Opus},
@@ -1527,6 +1532,67 @@ pub(crate) mod tests {
         granules::Mp3,
         subbands::Mp2,
     };
+
+    pub(crate) struct FastImdct {
+        hop: usize,
+        inverse: Arc<dyn Fft<f64>>,
+        turned_in: Vec<Complex<f64>>,
+        turned_out: Vec<Complex<f64>>,
+        held: Vec<Complex<f64>>,
+    }
+
+    impl FastImdct {
+        pub(crate) fn new(hop: usize) -> Self {
+            let span = 2 * hop;
+            let shift = 0.5 + hop as f64 / 2.0;
+            let inverse = FftPlanner::<f64>::new().plan_fft_inverse(span);
+            let turned_in = (0..hop)
+                .map(|line| Complex::from_polar(1.0, PI * shift * line as f64 / hop as f64))
+                .collect();
+
+            let turned_out = (0..span)
+                .map(|nth| Complex::from_polar(1.0, PI * (nth as f64 + shift) / span as f64))
+                .collect();
+
+            Self {
+                hop,
+                inverse,
+                turned_in,
+                turned_out,
+                held: vec![Complex::default(); span],
+            }
+        }
+
+        pub(crate) fn add_windowed(
+            &mut self,
+            coefficients: &[f64],
+            scale: f64,
+            window: impl Fn(usize) -> f64,
+            out: &mut [f64],
+        ) {
+            self.held.fill(Complex::default());
+
+            for ((slot, turn), coefficient) in self
+                .held
+                .iter_mut()
+                .zip(&self.turned_in)
+                .zip(coefficients)
+                .take(self.hop)
+            {
+                *slot = *turn * *coefficient;
+            }
+
+            self.inverse.process(&mut self.held);
+
+            for ((nth, sample), (turn, value)) in out
+                .iter_mut()
+                .enumerate()
+                .zip(self.turned_out.iter().zip(&self.held))
+            {
+                *sample += (*turn * *value).re * scale * window(nth);
+            }
+        }
+    }
 
     pub(crate) const RATE: u32 = 44_100;
     const SECONDS: usize = 14;
@@ -1577,25 +1643,16 @@ pub(crate) mod tests {
         AacBlock::Stop,
     ];
 
-    fn cosine_short(nth: usize, bin: usize) -> f64 {
-        (PI / AAC_SHORT_HOP as f64
-            * (nth as f64 + 0.5 + AAC_SHORT_HOP as f64 / 2.0)
-            * (bin as f64 + 0.5))
-            .cos()
-    }
-
     fn synthesised_blocks(mut coefficients: impl FnMut(usize) -> f64, shape: usize) -> Vec<f32> {
         let aac = Aac::new(RATE, &Band { first: 0, past: 0 });
         let frames = SECONDS * RATE as usize / AAC_HOP;
         let long_scale = (2.0 / AAC_HOP as f64).sqrt() / f64::from(SIXTEEN_BIT_STEPS);
         let short_scale = (2.0 / AAC_SHORT_HOP as f64).sqrt() / f64::from(SIXTEEN_BIT_STEPS);
         let short_window = aac.short.window(shape);
-        let long_cosines: Vec<f64> = (0..2 * AAC_HOP * AAC_HOP)
-            .map(|at| cosine_at(at / AAC_HOP, at % AAC_HOP))
-            .collect();
-        let short_cosines: Vec<f64> = (0..2 * AAC_SHORT_HOP * AAC_SHORT_HOP)
-            .map(|at| cosine_short(at / AAC_SHORT_HOP, at % AAC_SHORT_HOP))
-            .collect();
+        let mut long_imdct = FastImdct::new(AAC_HOP);
+        let mut short_imdct = FastImdct::new(AAC_SHORT_HOP);
+        let mut long_held = vec![0.0_f64; AAC_HOP];
+        let mut short_held = vec![0.0_f64; AAC_SHORT_HOP];
 
         let mut out = vec![0.0_f64; (frames + 1) * AAC_HOP];
 
@@ -1604,20 +1661,18 @@ pub(crate) mod tests {
             match block {
                 AacBlock::Eight => {
                     for window in 0..AAC_SHORTS {
-                        let held: Vec<f64> = (0..AAC_SHORT_HOP).map(&mut coefficients).collect();
+                        for (bin, slot) in short_held.iter_mut().enumerate() {
+                            *slot = coefficients(bin);
+                        }
+
                         let from = frame * AAC_HOP + AAC_SHORTS_START + window * AAC_SHORT_HOP;
 
-                        for nth in 0..2 * AAC_SHORT_HOP {
-                            let row =
-                                &short_cosines[nth * AAC_SHORT_HOP..(nth + 1) * AAC_SHORT_HOP];
-                            let sum: f64 = row
-                                .iter()
-                                .zip(&held)
-                                .map(|(cosine, held)| cosine * held)
-                                .sum();
-
-                            out[from + nth] += sum * short_scale * f64::from(short_window[nth]);
-                        }
+                        short_imdct.add_windowed(
+                            &short_held,
+                            short_scale,
+                            |nth| f64::from(short_window[nth]),
+                            &mut out[from..from + 2 * AAC_SHORT_HOP],
+                        );
                     }
                 }
 
@@ -1628,18 +1683,19 @@ pub(crate) mod tests {
                         _ => 4 + shape,
                     };
                     let window = aac.long.window(which);
-                    let held: Vec<f64> = (0..AAC_HOP).map(&mut coefficients).collect();
 
-                    for nth in 0..2 * AAC_HOP {
-                        let row = &long_cosines[nth * AAC_HOP..(nth + 1) * AAC_HOP];
-                        let sum: f64 = row
-                            .iter()
-                            .zip(&held)
-                            .map(|(cosine, held)| cosine * held)
-                            .sum();
-
-                        out[frame * AAC_HOP + nth] += sum * long_scale * f64::from(window[nth]);
+                    for (bin, slot) in long_held.iter_mut().enumerate() {
+                        *slot = coefficients(bin);
                     }
+
+                    let from = frame * AAC_HOP;
+
+                    long_imdct.add_windowed(
+                        &long_held,
+                        long_scale,
+                        |nth| f64::from(window[nth]),
+                        &mut out[from..from + 2 * AAC_HOP],
+                    );
                 }
             }
         }
@@ -1653,25 +1709,24 @@ pub(crate) mod tests {
     fn synthesised_under(window: &[f32], mut coefficients: impl FnMut(usize) -> f64) -> Vec<f32> {
         let frames = SECONDS * RATE as usize / AAC_HOP;
         let scale = (2.0 / AAC_HOP as f64).sqrt() / f64::from(SIXTEEN_BIT_STEPS);
-        let cosines: Vec<f64> = (0..2 * AAC_HOP * AAC_HOP)
-            .map(|at| cosine_at(at / AAC_HOP, at % AAC_HOP))
-            .collect();
+        let mut imdct = FastImdct::new(AAC_HOP);
+        let mut held = vec![0.0_f64; AAC_HOP];
 
         let mut out = vec![0.0_f64; (frames + 1) * AAC_HOP];
 
         for frame in 0..frames {
-            let held: Vec<f64> = (0..AAC_HOP).map(&mut coefficients).collect();
-
-            for nth in 0..2 * AAC_HOP {
-                let row = &cosines[nth * AAC_HOP..(nth + 1) * AAC_HOP];
-                let sum: f64 = row
-                    .iter()
-                    .zip(&held)
-                    .map(|(cosine, held)| cosine * held)
-                    .sum();
-
-                out[frame * AAC_HOP + nth] += sum * scale * f64::from(window[nth]);
+            for (bin, slot) in held.iter_mut().enumerate() {
+                *slot = coefficients(bin);
             }
+
+            let from = frame * AAC_HOP;
+
+            imdct.add_windowed(
+                &held,
+                scale,
+                |nth| f64::from(window[nth]),
+                &mut out[from..from + 2 * AAC_HOP],
+            );
         }
         out.iter()
             .map(|sample| {
@@ -1739,19 +1794,23 @@ pub(crate) mod tests {
             .map(|_| (wandering.next() as f32 - 0.5) * 0.5)
             .collect();
 
-        let readings = [
-            taken_alone_and_on_a_crew::<Aac>(RATE, &noise),
-            taken_alone_and_on_a_crew::<Vorbis>(RATE, &noise),
-            taken_alone_and_on_a_crew::<Mp3>(RATE, &noise),
-            taken_alone_and_on_a_crew::<Mp2>(RATE, &noise),
-            taken_alone_and_on_a_crew::<Opus>(48_000, &noise),
-            taken_alone_and_on_a_crew::<Coupling>(48_000, &noise),
+        type StepsCheck = fn(&[f32]) -> [Option<Steps>; 2];
+
+        let checks: [StepsCheck; 6] = [
+            |noise| taken_alone_and_on_a_crew::<Aac>(RATE, noise),
+            |noise| taken_alone_and_on_a_crew::<Vorbis>(RATE, noise),
+            |noise| taken_alone_and_on_a_crew::<Mp3>(RATE, noise),
+            |noise| taken_alone_and_on_a_crew::<Mp2>(RATE, noise),
+            |noise| taken_alone_and_on_a_crew::<Opus>(48_000, noise),
+            |noise| taken_alone_and_on_a_crew::<Coupling>(48_000, noise),
         ];
 
-        for [alone, crewed] in readings {
+        checks.par_iter().for_each(|check| {
+            let [alone, crewed] = check(&noise);
+
             assert!(alone.is_some());
             assert_eq!(alone, crewed);
-        }
+        });
     }
 
     #[test]
@@ -1885,49 +1944,51 @@ pub(crate) mod tests {
 
     #[test]
     fn coefficients_on_the_quantiser_steps_are_found_at_any_frame_offset_and_free_ones_are_not() {
-        for shape in 0..Aac::SHAPES {
+        (0..Aac::SHAPES).into_par_iter().for_each(|shape| {
             let left = synthesised(quantised(11), shape);
             let right = synthesised(quantised(23), shape);
+            let free_left = synthesised(unquantised(11), shape);
+            let free_right = synthesised(unquantised(23), shape);
 
-            for skipped in [0, 300] {
-                let steps = stepped::<Aac>(&left, &right, skipped).expect("weighed");
+            [0, 300, usize::MAX].into_par_iter().for_each(|skipped| {
+                if skipped == usize::MAX {
+                    let steps = stepped::<Aac>(&free_left, &free_right, 0).expect("weighed");
 
-                assert!(steps.lattice > 0.15, "{shape} {skipped} {steps:?}");
-                assert!(steps.control < steps.lattice / 10.0, "{steps:?}");
-                assert!(steps.coefficients > 100_000, "{steps:?}");
-                assert_eq!(steps.coding, Coding::Aac);
-            }
+                    assert!(steps.lattice < 0.01, "{shape} {steps:?}");
+                } else {
+                    let steps = stepped::<Aac>(&left, &right, skipped).expect("weighed");
 
-            let left = synthesised(unquantised(11), shape);
-            let right = synthesised(unquantised(23), shape);
-
-            let steps = stepped::<Aac>(&left, &right, 0).expect("weighed");
-
-            assert!(steps.lattice < 0.01, "{shape} {steps:?}");
-        }
+                    assert!(steps.lattice > 0.15, "{shape} {skipped} {steps:?}");
+                    assert!(steps.control < steps.lattice / 10.0, "{steps:?}");
+                    assert!(steps.coefficients > 100_000, "{steps:?}");
+                    assert_eq!(steps.coding, Coding::Aac);
+                }
+            });
+        });
     }
 
     #[test]
     fn coefficients_on_the_steps_are_found_through_long_start_stop_and_eight_short_blocks() {
-        for shape in 0..Aac::SHAPES {
+        (0..Aac::SHAPES).into_par_iter().for_each(|shape| {
             let left = synthesised_blocks(quantised(11), shape);
             let right = synthesised_blocks(quantised(23), shape);
+            let free_left = synthesised_blocks(unquantised(11), shape);
+            let free_right = synthesised_blocks(unquantised(23), shape);
 
-            for skipped in [0, 300] {
-                let steps = stepped::<Aac>(&left, &right, skipped).expect("weighed");
+            [0, 300, usize::MAX].into_par_iter().for_each(|skipped| {
+                if skipped == usize::MAX {
+                    let steps = stepped::<Aac>(&free_left, &free_right, 0).expect("weighed");
 
-                assert!(steps.lattice > 0.15, "{shape} {skipped} {steps:?}");
-                assert!(steps.control < steps.lattice / 10.0, "{steps:?}");
-                assert_eq!(steps.coding, Coding::Aac);
-            }
+                    assert!(steps.lattice < 0.01, "{shape} {steps:?}");
+                } else {
+                    let steps = stepped::<Aac>(&left, &right, skipped).expect("weighed");
 
-            let left = synthesised_blocks(unquantised(11), shape);
-            let right = synthesised_blocks(unquantised(23), shape);
-
-            let steps = stepped::<Aac>(&left, &right, 0).expect("weighed");
-
-            assert!(steps.lattice < 0.01, "{shape} {steps:?}");
-        }
+                    assert!(steps.lattice > 0.15, "{shape} {skipped} {steps:?}");
+                    assert!(steps.control < steps.lattice / 10.0, "{steps:?}");
+                    assert_eq!(steps.coding, Coding::Aac);
+                }
+            });
+        });
     }
 
     fn on_vorbis_floor(seed: u64) -> impl FnMut(usize) -> f64 {

@@ -1032,15 +1032,26 @@ mod tests {
         header.set_mode(0o644);
         header.set_cksum();
 
-        let mut encoder = BzEncoder::new(Vec::new(), Compression::fast());
-        let chunk = vec![byte; MEBIBYTE];
+        let mut packed = {
+            let mut encoder = BzEncoder::new(Vec::new(), Compression::fast());
 
-        encoder.write_all(header.as_bytes()).expect("a header");
+            encoder.write_all(header.as_bytes()).expect("a header");
+            encoder.finish().expect("a header stream")
+        };
+        let chunk_stream = {
+            let mut encoder = BzEncoder::new(Vec::new(), Compression::fast());
 
-        for _ in 0..length / MEBIBYTE as u64 {
-            encoder.write_all(&chunk).expect("a chunk");
+            encoder.write_all(&vec![byte; MEBIBYTE]).expect("a chunk");
+            encoder.finish().expect("a chunk stream")
+        };
+        let chunks = usize::try_from(length / MEBIBYTE as u64).expect("chunk count");
+
+        packed.reserve(chunks * chunk_stream.len());
+
+        for _ in 0..chunks {
+            packed.extend_from_slice(&chunk_stream);
         }
-        encoder.finish().expect("a packet")
+        packed
     }
 
     #[test]

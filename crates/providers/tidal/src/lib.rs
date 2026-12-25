@@ -171,6 +171,14 @@ impl Tidal {
     }
 
     #[must_use]
+    pub fn paced_apart(self, apart: Duration) -> Self {
+        Self {
+            asker: self.asker.paced_apart(apart),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn telling(self, renewed: impl Fn(RefreshToken) + Send + Sync + 'static) -> Self {
         Self {
             renewed: Some(Box::new(renewed)),

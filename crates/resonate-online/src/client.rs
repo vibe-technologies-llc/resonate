@@ -404,6 +404,7 @@ impl Client {
         let config = Agent::config_builder()
             .user_agent(USER_AGENT)
             .https_only(carried == Carried::Encrypted)
+            .tls_config(resonate_fetch::built_in_only())
             .timeout_connect(Some(CONNECT_WITHIN))
             .timeout_global(Some(ANSWER_WITHIN))
             .http_status_as_error(false)

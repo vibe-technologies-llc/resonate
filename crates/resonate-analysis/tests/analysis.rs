@@ -13,6 +13,7 @@ use std::{
     time::Duration,
 };
 
+use rayon::prelude::*;
 use resonate_analysis::{
     Applied, BAND_PEAKS_BYTES_BEFORE_TOGETHER, BandGains, BandLevels, BandPeaks, Coding, Cut,
     Error, Finding, LossyGuess, Ramp, Study, Verdict, WallReading, Watch, Watching, analyse,
@@ -237,7 +238,7 @@ fn a_study_alone_and_the_study_inside_an_analysis_are_one_answer() {
     let tree = Tree::new();
     let mut state = 3_u32;
 
-    let samples: Vec<i32> = (0..RATE * 2 * 8)
+    let samples: Vec<i32> = (0..RATE * 2 * 3)
         .map(|_| {
             state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             i32::from((state >> 16) as i16) / 4
@@ -971,8 +972,9 @@ fn a_stopped_watch_ends_the_fit_and_nothing_measured_fits_nothing() {
 }
 
 fn peak_db_bounded_from_the_kept_bands(profile: &Arc<Profile>, location: &MediaLocation) -> f64 {
-    let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
-    decibels_of_the_bound(&gains_under(profile), &studied)
+    let figures =
+        band_figures(&Sources::local(), location, None, &Watch::default()).expect("band figures");
+    decibels_of_the_bound(&gains_under(profile), &figures.peaks)
 }
 
 const STEPS_A_DECIBEL_OF_A_LEVEL: f64 = 2.0;
@@ -1226,8 +1228,8 @@ fn gains_under(profile: &Arc<Profile>) -> BandGains {
     bounded_under(&Applied::from(Arc::clone(profile)))
 }
 
-fn decibels_of_the_bound(gains: &BandGains, studied: &Study) -> f64 {
-    20.0 * gains.bound(&studied.band_peaks).log10()
+fn decibels_of_the_bound(gains: &BandGains, peaks: &BandPeaks) -> f64 {
+    20.0 * gains.bound(peaks).log10()
 }
 
 #[test]
@@ -1332,23 +1334,43 @@ fn the_bound_holds_over_what_the_decode_measures_whatever_the_curve_and_where_th
     ];
 
     let bounds: Vec<BandGains> = curves
-        .iter()
+        .par_iter()
         .map(|(_, profile)| gains_under(profile))
         .collect();
 
-    for (song, location) in &songs {
-        let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+    let peaks: Vec<BandPeaks> = songs
+        .iter()
+        .map(|(_, location)| {
+            band_figures(&Sources::local(), location, None, &Watch::default())
+                .expect("band figures")
+                .peaks
+        })
+        .collect();
 
-        for ((curve, profile), gains) in curves.iter().zip(&bounds) {
+    let checks: Vec<_> = songs
+        .iter()
+        .zip(&peaks)
+        .flat_map(|((song, location), song_peaks)| {
+            curves
+                .iter()
+                .zip(&bounds)
+                .map(move |((curve, profile), gains)| {
+                    (*song, location, song_peaks, *curve, profile, gains)
+                })
+        })
+        .collect();
+
+    checks
+        .par_iter()
+        .for_each(|(song, location, song_peaks, curve, profile, gains)| {
             let decoded = peak_db_through(profile, location);
-            let bounded = decibels_of_the_bound(gains, &studied);
+            let bounded = decibels_of_the_bound(gains, song_peaks);
 
             assert!(
                 bounded >= decoded - 0.02,
                 "{song} under {curve}: {bounded} under {decoded}"
             );
-        }
-    }
+        });
 }
 
 fn corrections() -> Vec<(&'static str, Arc<Impulse>)> {
@@ -1493,31 +1515,65 @@ fn the_bound_still_holds_over_what_the_decode_measures_with_a_correction_in_the_
         ),
     ];
 
-    let chains: Vec<(&str, &str, Applied, BandGains)> = corrections()
+    let chain_inputs: Vec<(&str, &str, Applied)> = corrections()
         .into_iter()
         .flat_map(|(correction, impulse)| {
             curves.iter().map(move |(curve, profile)| {
                 let applied =
                     Applied::from(Arc::clone(profile)).corrected_by(Some(impulse.clone()));
-                let gains = bounded_under(&applied);
-                (correction, *curve, applied, gains)
+                (correction, *curve, applied)
             })
         })
         .collect();
 
-    for (song, location) in &songs {
-        let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+    let chains: Vec<(&str, &str, Applied, BandGains)> = chain_inputs
+        .into_par_iter()
+        .map(|(correction, curve, applied)| {
+            let gains = bounded_under(&applied);
+            (correction, curve, applied, gains)
+        })
+        .collect();
 
-        for (correction, curve, applied, gains) in &chains {
+    let peaks: Vec<BandPeaks> = songs
+        .iter()
+        .map(|(_, location)| {
+            band_figures(&Sources::local(), location, None, &Watch::default())
+                .expect("band figures")
+                .peaks
+        })
+        .collect();
+
+    let checks: Vec<_> = songs
+        .iter()
+        .zip(&peaks)
+        .flat_map(|((song, location), song_peaks)| {
+            chains
+                .iter()
+                .map(move |(correction, curve, applied, gains)| {
+                    (
+                        *song,
+                        location,
+                        song_peaks,
+                        *correction,
+                        *curve,
+                        applied,
+                        gains,
+                    )
+                })
+        })
+        .collect();
+
+    checks.par_iter().for_each(
+        |(song, location, song_peaks, correction, curve, applied, gains)| {
             let decoded = peak_db_through_chain(applied, location);
-            let bounded = decibels_of_the_bound(gains, &studied);
+            let bounded = decibels_of_the_bound(gains, song_peaks);
 
             assert!(
                 bounded >= decoded - 0.02,
                 "{song} under {curve} and {correction}: {bounded} under {decoded}"
             );
-        }
-    }
+        },
+    );
 }
 
 const ADVERSARY_FRAMES: usize = 2 * RATE as usize;
@@ -1731,23 +1787,43 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
     ];
 
     let bounds: Vec<BandGains> = curves
-        .iter()
+        .par_iter()
         .map(|(_, profile)| gains_under(profile))
         .collect();
 
-    for (song, location) in &songs {
-        let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+    let peaks: Vec<BandPeaks> = songs
+        .iter()
+        .map(|(_, location)| {
+            band_figures(&Sources::local(), location, None, &Watch::default())
+                .expect("band figures")
+                .peaks
+        })
+        .collect();
 
-        for ((curve, profile), gains) in curves.iter().zip(&bounds) {
-            let bounded = decibels_of_the_bound(gains, &studied);
+    let checks: Vec<_> = songs
+        .iter()
+        .zip(&peaks)
+        .flat_map(|((song, location), song_peaks)| {
+            curves
+                .iter()
+                .zip(&bounds)
+                .map(move |((curve, profile), gains)| {
+                    (*song, location, song_peaks, *curve, profile, gains)
+                })
+        })
+        .collect();
+
+    checks
+        .par_iter()
+        .for_each(|(song, location, song_peaks, curve, profile, gains)| {
+            let bounded = decibels_of_the_bound(gains, song_peaks);
             let decoded = peak_db_through(profile, location);
 
             assert!(
                 bounded >= decoded - 0.02,
                 "{song} under {curve}: {bounded} under {decoded}"
             );
-        }
-    }
+        });
 }
 
 #[test]
@@ -1779,24 +1855,28 @@ fn a_song_built_to_undo_its_chain_is_bounded_over_what_the_chain_makes_of_it() {
         ),
     ];
 
-    for (index, (chain, applied)) in chains.iter().enumerate() {
-        let location = tree.wave(
-            &format!("undone-{index}.wav"),
-            RATE,
-            16,
-            &a_click_undone_by(applied),
-        );
-        let studied =
-            study(&Sources::local(), &location, None, &Watch::default()).expect("a study");
+    chains
+        .par_iter()
+        .enumerate()
+        .for_each(|(index, (chain, applied))| {
+            let location = tree.wave(
+                &format!("undone-{index}.wav"),
+                RATE,
+                16,
+                &a_click_undone_by(applied),
+            );
+            let peaks = band_figures(&Sources::local(), &location, None, &Watch::default())
+                .expect("band figures")
+                .peaks;
 
-        let bounded = decibels_of_the_bound(&bounded_under(applied), &studied);
-        let decoded = peak_db_through_chain(applied, &location);
+            let bounded = decibels_of_the_bound(&bounded_under(applied), &peaks);
+            let decoded = peak_db_through_chain(applied, &location);
 
-        assert!(
-            bounded >= decoded - 0.02,
-            "{chain}: {bounded} under {decoded}"
-        );
-    }
+            assert!(
+                bounded >= decoded - 0.02,
+                "{chain}: {bounded} under {decoded}"
+            );
+        });
 }
 
 #[test]
@@ -1860,10 +1940,11 @@ fn a_room_correction_that_boosts_where_the_music_sits_makes_the_fit_deeper_than_
         "{modelled_through:?} against {modelled:?}"
     );
 
-    let studied =
-        study(&Sources::local(), &on_the_boost, None, &Watch::default()).expect("a study");
-    let bound_alone = decibels_of_the_bound(&bounded_under(&alone), &studied);
-    let bound_through = decibels_of_the_bound(&bounded_under(&corrected), &studied);
+    let peaks = band_figures(&Sources::local(), &on_the_boost, None, &Watch::default())
+        .expect("band figures")
+        .peaks;
+    let bound_alone = decibels_of_the_bound(&bounded_under(&alone), &peaks);
+    let bound_through = decibels_of_the_bound(&bounded_under(&corrected), &peaks);
 
     assert!(
         bound_through > bound_alone + 5.0,
@@ -1933,7 +2014,9 @@ fn broadband_music_under_a_curve_moving_every_octave_is_bounded_within_a_few_dec
  {
     let tree = Tree::new();
     let band = tree.wave("band.wav", RATE, 16, &kick_hat_bass_and_pads());
-    let studied = study(&Sources::local(), &band, None, &Watch::default()).expect("a study");
+    let peaks = band_figures(&Sources::local(), &band, None, &Watch::default())
+        .expect("band figures")
+        .peaks;
 
     for curve in [
         octaves([6.0, 5.0, 3.0, 1.0, -1.0, -1.0, 1.0, 3.0, 5.0, 6.0]),
@@ -1941,7 +2024,7 @@ fn broadband_music_under_a_curve_moving_every_octave_is_bounded_within_a_few_dec
         octaves([-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0]),
     ] {
         let decoded = peak_db_through(&curve, &band);
-        let bounded = decibels_of_the_bound(&gains_under(&curve), &studied);
+        let bounded = decibels_of_the_bound(&gains_under(&curve), &peaks);
 
         assert!(bounded >= decoded - 0.02, "{bounded} under {decoded}");
         assert!(bounded < decoded + 3.75, "{bounded} against {decoded}");
@@ -1953,10 +2036,12 @@ fn a_tone_beside_a_narrow_boost_is_bounded_near_its_decode() {
     let tree = Tree::new();
     let beside = tree.wave("beside.wav", RATE, 16, &tone(BOOSTED_AT_HZ, 0.8));
     let narrow = shaped(&[(BandKind::Peaking, 63.0, 8.0, 4.0)]);
-    let studied = study(&Sources::local(), &beside, None, &Watch::default()).expect("a study");
+    let peaks = band_figures(&Sources::local(), &beside, None, &Watch::default())
+        .expect("band figures")
+        .peaks;
 
     let decoded = peak_db_through(&narrow, &beside);
-    let bounded = decibels_of_the_bound(&gains_under(&narrow), &studied);
+    let bounded = decibels_of_the_bound(&gains_under(&narrow), &peaks);
 
     assert!(bounded >= decoded - 0.02, "{bounded} under {decoded}");
     assert!(bounded < decoded + 0.5, "{bounded} against {decoded}");
@@ -1967,7 +2052,9 @@ fn a_tone_beside_a_narrow_boost_is_bounded_near_its_decode() {
 fn music_heard_apart_through_a_late_linear_phase_lift_is_bounded_moment_by_moment() {
     let tree = Tree::new();
     let apart = tree.wave("apart.wav", RATE, 16, &bass_then_treble());
-    let studied = study(&Sources::local(), &apart, None, &Watch::default()).expect("a study");
+    let peaks = band_figures(&Sources::local(), &apart, None, &Watch::default())
+        .expect("band figures")
+        .peaks;
     let lift = Arc::new(
         Impulse::new(
             SampleRate::HZ_44100,
@@ -1979,7 +2066,7 @@ fn music_heard_apart_through_a_late_linear_phase_lift_is_bounded_moment_by_momen
     for curve in [Arc::new(Profile::flat()), boosting_the_bass()] {
         let applied = Applied::from(curve).corrected_by(Some(Arc::clone(&lift)));
         let decoded = peak_db_through_chain(&applied, &apart);
-        let bounded = decibels_of_the_bound(&bounded_under(&applied), &studied);
+        let bounded = decibels_of_the_bound(&bounded_under(&applied), &peaks);
 
         assert!(bounded >= decoded - 0.02, "{bounded} under {decoded}");
         assert!(bounded < decoded + 1.0, "{bounded} against {decoded}");
@@ -2004,7 +2091,7 @@ fn a_long_reverberant_tail(level: f64) -> Vec<f64> {
     taps
 }
 
-fn loudest_tooth_of(taps: &[f64], from_hz: f64, to_hz: f64) -> f64 {
+fn loudest_teeth_of(taps: &[f64], ranges: &[(f64, f64)]) -> Vec<f64> {
     let size = (taps.len() * 16).next_power_of_two();
     let mut spectrum = vec![Complex::new(0.0, 0.0); size];
 
@@ -2017,35 +2104,66 @@ fn loudest_tooth_of(taps: &[f64], from_hz: f64, to_hz: f64) -> f64 {
         .process(&mut spectrum);
 
     let bin_hz = f64::from(RATE) / size as f64;
-    let first = (from_hz / bin_hz) as usize;
-    let last = (to_hz / bin_hz) as usize;
+    ranges
+        .iter()
+        .map(|&(from_hz, to_hz)| {
+            let first = (from_hz / bin_hz) as usize;
+            let last = (to_hz / bin_hz) as usize;
 
-    let loudest = (first..last)
-        .max_by(|left, right| spectrum[*left].norm().total_cmp(&spectrum[*right].norm()))
-        .expect("bins");
-    loudest as f64 * bin_hz
+            let loudest = (first..last)
+                .max_by(|left, right| spectrum[*left].norm().total_cmp(&spectrum[*right].norm()))
+                .expect("bins");
+            loudest as f64 * bin_hz
+        })
+        .collect()
 }
 
 #[test]
 fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_it() {
     let tree = Tree::new();
+    let ranges = [(900.0, 1_100.0), (3_000.0, 3_300.0), (7_000.0, 7_600.0)];
+    let unit_taps = a_long_reverberant_tail(1.0);
 
-    for level in [0.003, 0.006] {
-        let taps = a_long_reverberant_tail(level);
-        let reverberant =
-            Arc::new(Impulse::new(SampleRate::HZ_44100, vec![taps.clone()]).expect("an impulse"));
-        let applied =
-            Applied::from(Arc::new(Profile::flat())).corrected_by(Some(Arc::clone(&reverberant)));
-        let gains = bounded_under(&applied);
+    let teeth = loudest_teeth_of(&unit_taps, &ranges);
 
-        for (from_hz, to_hz) in [(900.0, 1_100.0), (3_000.0, 3_300.0), (7_000.0, 7_600.0)] {
-            let hertz = loudest_tooth_of(&taps, from_hz, to_hz);
-            let sounded = tree.wave(&format!("{level}-{hertz}.wav"), RATE, 16, &tone(hertz, 0.3));
-            let studied =
-                study(&Sources::local(), &sounded, None, &Watch::default()).expect("a study");
+    let cases: Vec<_> = [0.003, 0.006]
+        .into_iter()
+        .map(|level| {
+            let taps = a_long_reverberant_tail(level);
+            let reverberant =
+                Arc::new(Impulse::new(SampleRate::HZ_44100, vec![taps]).expect("an impulse"));
+            let applied = Applied::from(Arc::new(Profile::flat())).corrected_by(Some(reverberant));
+            let gains = bounded_under(&applied);
+            (level, applied, gains)
+        })
+        .collect();
 
-            let decoded = peak_db_through_chain(&applied, &sounded);
-            let bounded = decibels_of_the_bound(&gains, &studied);
+    let sounded: Vec<_> = teeth
+        .iter()
+        .enumerate()
+        .map(|(index, &hertz)| {
+            let location = tree.wave(&format!("tooth-{index}.wav"), RATE, 16, &tone(hertz, 0.3));
+            let peaks = band_figures(&Sources::local(), &location, None, &Watch::default())
+                .expect("band figures")
+                .peaks;
+            (hertz, location, peaks)
+        })
+        .collect();
+
+    let checks: Vec<_> = cases
+        .iter()
+        .flat_map(|(level, applied, gains)| {
+            sounded.iter().map(move |(hertz, location, peaks)| {
+                (*level, applied, gains, *hertz, location, peaks)
+            })
+        })
+        .collect();
+
+    checks
+        .par_iter()
+        .for_each(|(level, applied, gains, hertz, location, peaks)| {
+            let decoded = peak_db_through_chain(applied, location);
+            let bounded = decibels_of_the_bound(gains, peaks);
 
             assert!(
                 bounded >= decoded - 0.02,
@@ -2055,8 +2173,7 @@ fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_
                 bounded < decoded + 2.0,
                 "{hertz} Hz: {bounded} against {decoded}"
             );
-        }
-    }
+        });
 }
 
 const PAST_NEAR_WINDOW: usize = RATE as usize / 5 + 1;

@@ -62,7 +62,7 @@ pub fn configured(answered_within: Duration, trusted: Trusted) -> ConfigBuilder<
         .max_redirects(0)
         .http_status_as_error(false);
     match trusted {
-        Trusted::BuiltInRoots => builder,
+        Trusted::BuiltInRoots => builder.tls_config(trust::built_in_only()),
         Trusted::SystemStoreToo => builder.tls_config(trust::system_and_built_in()),
     }
 }

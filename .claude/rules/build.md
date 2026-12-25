@@ -471,12 +471,15 @@ changes what is read or written. Which run holds which resolve:
 
 - **A debug build optimises what plays and nothing else**, since an unoptimised resampler cannot
   keep up with the music while an unoptimised window, catalog or network crate only compiles
-  faster: `[profile.dev]` is `opt-level = 0`; every dependency (`package."*"`) and the crates on
-  the realtime path (`resonate-core`, `-audio`, `-engine`, `-pipewire`, `-wasapi`, `-coreaudio`,
-  `-apple`, `-listen`, `-upnp`'s live stream and `-mobile`'s Oboe callback, `realtime.md`) are at
-  1, the DSP, codec, analysis and vault crates and their heavy dependencies (`rustfft`, `realfft`,
-  `flacenc`, `libzstd-rs-sys`...) at 3; debug assertions stay on. A crate joining the realtime path takes
-  a `[profile.dev.package]` table at 1. At 1, `resonate-library` alone took 51 s to build where 0
+  faster: `[profile.dev]` is `opt-level = 0`, and `[profile.dev.build-override]` keeps proc-macros
+  and build scripts at `opt-level = 0` with `debug = false`; every normal dependency (`package."*"`)
+  except uniffi's binding generator (at 0) and the crates on the realtime path (`resonate-core`, `-audio`,
+  `-engine`, `-codec`, `-pipewire`, `-wasapi`, `-coreaudio`, `-apple`, `-listen`, `-upnp`'s live
+  stream and `-mobile`'s Oboe callback, `realtime.md`) are at 1, while `resonate-dsp`,
+  `resonate-analysis` and the heavy external dependencies (`rustfft`, `realfft`, `flacenc`,
+  `libzstd-rs-sys`, `zune-jpegxl`...) stay at 3 (`resonate-vault` inherits 0 while its encoders
+  stay at 3); debug assertions stay on. A crate joining the realtime path takes a
+  `[profile.dev.package]` table at 1. At 1, `resonate-library` alone took 51 s to build where 0
   takes 13 s; the window's own spectrum transform (`spectrum.rs`) is the cost a debug build pays.
 - **Debuginfo is `line-tables-only` for the workspace and none for dependencies, split out of the
   link** (`split-debuginfo = "unpacked"`; Cargo leaves it off on Windows MSVC, whose only stable

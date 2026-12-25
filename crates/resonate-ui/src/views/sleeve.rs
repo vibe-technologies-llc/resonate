@@ -598,7 +598,7 @@ mod tests {
 
     #[gpui::test]
     fn an_opened_album_or_artist_wears_a_sleeve_and_a_listing_wears_none(cx: &mut TestAppContext) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         assert!(!drawn_once_settled(&mut driven));
 
@@ -618,7 +618,7 @@ mod tests {
 
     #[gpui::test]
     fn a_sleeve_left_for_a_listing_fades_out_beneath_it(cx: &mut TestAppContext) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         let opened = first_album(&mut driven);
 
@@ -644,13 +644,13 @@ mod tests {
 
     #[gpui::test]
     fn one_page_left_for_another_dissolves_straight_into_its_colour(cx: &mut TestAppContext) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         let opened = first_album(&mut driven);
         let next = driven
-            .read(|root, cx| root.library.read(cx).albums().get(7).map(|album| album.id))
+            .read(|root, cx| root.library.read(cx).albums().get(1).map(|album| album.id))
             .map(Selection::Album)
-            .expect("an eighth album held");
+            .expect("a second album held");
 
         driven
             .root
@@ -673,7 +673,7 @@ mod tests {
 
     #[gpui::test]
     fn a_high_contrast_theme_wears_no_sleeve(cx: &mut TestAppContext) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         driven.wearing_alone();
 

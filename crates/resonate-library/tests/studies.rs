@@ -675,17 +675,69 @@ impl Fingerprints for Refusing {
     }
 }
 
+fn short_song_at(rate: u32, seconds: u32, seed: u32, tags: &[(&[u8; 4], &str)]) -> Vec<u8> {
+    let mut state = seed.wrapping_mul(0x9e37_79b9).wrapping_add(1);
+    let mut data = Vec::with_capacity((rate * seconds) as usize * 4);
+
+    for _ in 0..(rate * seconds) as usize {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+
+        let sample = ((state >> 16) as i16) / 2;
+
+        data.extend_from_slice(&sample.to_le_bytes());
+        data.extend_from_slice(&sample.to_le_bytes());
+    }
+
+    let block = 4_u16;
+    let mut format = Vec::new();
+
+    format.extend_from_slice(&1_u16.to_le_bytes());
+    format.extend_from_slice(&2_u16.to_le_bytes());
+    format.extend_from_slice(&rate.to_le_bytes());
+    format.extend_from_slice(&(rate * u32::from(block)).to_le_bytes());
+    format.extend_from_slice(&block.to_le_bytes());
+    format.extend_from_slice(&16_u16.to_le_bytes());
+
+    let mut body = Vec::new();
+
+    body.extend_from_slice(b"WAVE");
+    chunk(&mut body, b"fmt ", &format);
+    chunk(&mut body, b"data", &data);
+
+    let mut id3 = Vec::new();
+
+    for (id, value) in tags {
+        frame(&mut id3, id, value);
+    }
+
+    let mut file = Vec::new();
+
+    if !id3.is_empty() {
+        file.extend_from_slice(b"ID3\x04\x00\x00");
+        file.extend_from_slice(&synchsafe(id3.len() as u32));
+        file.extend_from_slice(&id3);
+    }
+
+    file.extend_from_slice(b"RIFF");
+    file.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    file.extend_from_slice(&body);
+    file
+}
+
 #[test]
 fn a_service_refusing_every_print_is_given_up_on_before_the_whole_pool_is_asked() -> Result<()> {
     const TRACKS: u32 = 24;
+    const PRINT_RATE: u32 = 11_025;
+    const PRINT_SECONDS: u32 = 4;
 
     let tree = Tree::new();
 
     for seed in 0..TRACKS {
         tree.write(
             &format!("track {seed}.wav"),
-            &song(
-                21_700.0,
+            &short_song_at(
+                PRINT_RATE,
+                PRINT_SECONDS,
                 seed + 1,
                 &[(TITLE, &format!("Track {seed}")), (ARTIST, "Ada")],
             ),

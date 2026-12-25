@@ -294,6 +294,10 @@ impl Casting {
     }
 
     pub fn learn(&self, sink: SinkId) -> Result<Learning> {
+        self.learn_at(sink, resonate_upnp::TrialPace::default())
+    }
+
+    pub fn learn_at(&self, sink: SinkId, pace: resonate_upnp::TrialPace) -> Result<Learning> {
         let device = self.device(sink)?;
         let server = self
             .shared
@@ -302,7 +306,7 @@ impl Casting {
             .clone()
             .ok_or(Error::NoSuchReceiver(sink))?;
 
-        let learning = learning::learn(&device, sink, &server, &self.shared.lanes)?;
+        let learning = learning::learn(&device, sink, &server, &self.shared.lanes, pace)?;
         let named = self
             .receivers()
             .into_iter()

@@ -31,7 +31,15 @@ use resonate_engine::{
 };
 use resonate_upnp::{
     Action, Asked, Beside, Error as UpnpError, FirstSearch, Located, Neighbours, Network,
-    Searching, Udn, Vouched,
+    Searching, TrialPace, Udn, Vouched,
+};
+
+const FAST_TRIALS: TrialPace = TrialPace {
+    lasts_at_most: Duration::from_secs(2),
+    pulled_at_least: Duration::from_millis(80),
+    clock_moved_at_least: Duration::from_millis(80),
+    asked_every: Duration::from_millis(15),
+    settled_between: Duration::from_millis(10),
 };
 
 const UDN: &str = "uuid:fake-renderer";
@@ -2377,7 +2385,9 @@ fn learning_what_a_renderer_plays_offers_exactly_what_played_and_it_is_then_sent
     assert!(!before.supports(high_flac()));
     assert!(!before.supports(surround(ChannelLayout::Surround51)));
 
-    let learning = network.learn(before.id).expect("the renderer is tried");
+    let learning = network
+        .learn_at(before.id, FAST_TRIALS)
+        .expect("the renderer is tried");
 
     assert_eq!(
         learning.verdicts(),
@@ -2506,7 +2516,9 @@ fn a_renderer_that_stops_on_what_it_cannot_decode_is_learnt_to_play_none_of_it()
     let changes = changes_of(&network);
     let before = the_renderer(&network);
 
-    let learning = network.learn(before.id).expect("the renderer is tried");
+    let learning = network
+        .learn_at(before.id, FAST_TRIALS)
+        .expect("the renderer is tried");
 
     assert_eq!(
         learning.verdicts(),
@@ -2547,7 +2559,9 @@ fn a_renderer_is_offered_surround_up_to_the_rate_it_played_it_at_and_high_rates_
     let network = network_vouching(&fake, Vouched::default());
     let before = the_renderer(&network);
 
-    let learning = network.learn(before.id).expect("the renderer is tried");
+    let learning = network
+        .learn_at(before.id, FAST_TRIALS)
+        .expect("the renderer is tried");
 
     assert_eq!(
         learning.plays(),
@@ -2596,7 +2610,7 @@ fn a_renderer_a_stream_holds_is_not_tried_and_teaching_what_was_learnt_offers_it
         pattern_stream(&backend, &sink, stereo_sixteen(), 44_100).expect("the renderer takes it");
 
     assert!(matches!(
-        network.learn(sink.id),
+        network.learn_at(sink.id, FAST_TRIALS),
         Err(resonate_upnp::Error::InUse(held)) if held == sink.id
     ));
 
@@ -3269,24 +3283,28 @@ fn a_renderer_that_stops_answering_where_it_is_ends_the_stream_after_six_misses(
         (Misbehaviour::Status(503), is_failed),
     ];
 
-    for (how, ended) in cases {
-        let fake = Fake::with(Profile::faulting(On::Action("GetPositionInfo"), how));
-        let (backend, _network, sink) = beside_the(&fake);
+    thread::scope(|scope| {
+        for (how, ended) in cases {
+            scope.spawn(move || {
+                let fake = Fake::with(Profile::faulting(On::Action("GetPositionInfo"), how));
+                let (backend, _network, sink) = beside_the(&fake);
 
-        let stream = long_stream(&backend, &sink).expect("the address was taken");
+                let stream = long_stream(&backend, &sink).expect("the address was taken");
 
-        stream.set_active(true).expect("plays");
+                stream.set_active(true).expect("plays");
 
-        let heard = events_until(stream.events(), ended);
+                let heard = events_until(stream.events(), ended);
 
-        assert!(
-            heard.last().is_some_and(ended),
-            "the stream never ended: {heard:?}"
-        );
-        assert!(fake.heard.lock().times("GetPositionInfo") >= 6);
+                assert!(
+                    heard.last().is_some_and(ended),
+                    "the stream never ended: {heard:?}"
+                );
+                assert!(fake.heard.lock().times("GetPositionInfo") >= 6);
 
-        stream.close().expect("closes");
-    }
+                stream.close().expect("closes");
+            });
+        }
+    });
 }
 
 #[test]

@@ -72,6 +72,7 @@ struct Looking {
 struct Shared {
     searching: Searching,
     describing_within: Duration,
+    trial_pace: learning::TrialPace,
     server: Mutex<Option<Arc<Server>>>,
     holders: Holders,
     known: Mutex<Known>,
@@ -120,9 +121,18 @@ impl Network {
         searching: Searching,
         describing_within: Duration,
     ) -> Result<Self> {
+        Self::resting_with(searching, describing_within, learning::TrialPace::default())
+    }
+
+    pub fn resting_with(
+        searching: Searching,
+        describing_within: Duration,
+        trial_pace: learning::TrialPace,
+    ) -> Result<Self> {
         let shared = Arc::new(Shared {
             searching,
             describing_within,
+            trial_pace,
             server: Mutex::new(None),
             holders: Holders::default(),
             known: Mutex::new(Known::default()),
@@ -162,6 +172,10 @@ impl Network {
     }
 
     pub fn learn(&self, sink: SinkId) -> Result<Learning> {
+        self.learn_at(sink, self.shared.trial_pace)
+    }
+
+    pub fn learn_at(&self, sink: SinkId, pace: learning::TrialPace) -> Result<Learning> {
         let renderer = self.renderer(sink)?;
 
         self.start_server()?;
@@ -172,7 +186,7 @@ impl Network {
             .lock()
             .clone()
             .ok_or(Error::NoSuchRenderer(sink))?;
-        let learning = learning::learn(&renderer, sink, &server, &self.shared.holders)?;
+        let learning = learning::learn(&renderer, sink, &server, &self.shared.holders, pace)?;
         let _one_at_a_time = self.shared.changing();
 
         self.shared

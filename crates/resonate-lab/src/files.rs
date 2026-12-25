@@ -4,6 +4,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
+    thread,
 };
 
 use ahash::AHashMap;
@@ -52,17 +53,48 @@ const fn language_code(language: Language) -> [u8; 3] {
     }
 }
 
+fn rendered_covers(albums: &[crate::Album]) -> Result<Vec<Arc<[u8]>>> {
+    const PARALLEL_FROM: usize = 8;
+
+    if albums.len() < PARALLEL_FROM {
+        return albums
+            .iter()
+            .map(|album| album.cover.png().map(Arc::<[u8]>::from))
+            .collect();
+    }
+
+    let workers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(albums.len());
+    let chunk = albums.len().div_ceil(workers);
+
+    thread::scope(|scope| {
+        let handles: Vec<_> = albums
+            .chunks(chunk)
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|album| album.cover.png().map(Arc::<[u8]>::from))
+                        .collect::<Result<Vec<_>>>()
+                })
+            })
+            .collect();
+        let mut covers = Vec::with_capacity(albums.len());
+
+        for handle in handles {
+            covers.extend(handle.join().expect("a cover worker")?);
+        }
+        Ok(covers)
+    })
+}
+
 impl Scene {
     pub fn files(
         &self,
         source: SourceId,
         locate: impl Fn(&Placed<'_>) -> MediaLocation,
     ) -> Result<Files> {
-        let covers = self
-            .albums
-            .iter()
-            .map(|album| album.cover.png().map(Arc::<[u8]>::from))
-            .collect::<Result<Vec<_>>>()?;
+        let covers = rendered_covers(&self.albums)?;
         let songs = self
             .songs()
             .map(|placed| {

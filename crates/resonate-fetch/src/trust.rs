@@ -1,6 +1,23 @@
 use std::sync::{Arc, LazyLock};
 
+use rustls::crypto::CryptoProvider;
 use ureq::tls::{Certificate, RootCerts, TlsConfig};
+
+static RING_PROVIDER: LazyLock<Arc<CryptoProvider>> = LazyLock::new(|| {
+    #[expect(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    Arc::new(provider)
+});
+
+pub fn ring_provider() -> Arc<CryptoProvider> {
+    Arc::clone(&RING_PROVIDER)
+}
+
+pub fn built_in_only() -> TlsConfig {
+    TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(ring_provider())
+        .build()
+}
 
 static SYSTEM_STORE: LazyLock<Vec<Certificate<'static>>> = LazyLock::new(|| {
     let system = rustls_native_certs::load_native_certs();
@@ -23,6 +40,7 @@ fn built_in_beside(held: &[Certificate<'static>]) -> TlsConfig {
     let roots = built_in.chain(held.iter().cloned()).collect();
 
     TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(ring_provider())
         .root_certs(RootCerts::Specific(Arc::new(roots)))
         .build()
 }
@@ -88,7 +106,7 @@ mod tests {
             .and_then(|params| params.signed_by(&leaf_key, &issuer))
             .expect("a leaf");
 
-        let provider = Arc::new(ring_provider());
+        let provider = ring_provider();
         let server = Arc::new(
             ServerConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
@@ -201,10 +219,5 @@ mod tests {
         assert!(!certificate_refused(&ureq::Error::Rustls(
             rustls::Error::HandshakeNotComplete
         )));
-    }
-
-    #[expect(deprecated)]
-    fn ring_provider() -> rustls::crypto::CryptoProvider {
-        rustls::crypto::ring::default_provider()
     }
 }

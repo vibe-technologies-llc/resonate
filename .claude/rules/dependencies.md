@@ -328,7 +328,10 @@ here, add it there.
   a descriptor a watched file.
 - **`wayland-protocols`**: `client`, `staging` (`ext-data-control-v1` sets the clipboard). With
   `wayland-client`: `resonate-ui` alone, at gpui's versions.
-- **`ureq`**: `rustls`, `gzip`, not `json`; the one HTTP client, blocking. `json` is off because
+- **`ureq`**: `rustls-no-provider`, `rustls-webpki-roots`, `gzip`, not `json` and not `rustls`
+  (whose default provider would pull `aws-lc-rs` and `aws-lc-sys` into the build); the one HTTP
+  client, blocking. `resonate-fetch` hands ureq `ring_provider` (the `ring` provider) and
+  `built_in_only` so every TLS stack in the workspace shares `ring`. `json` is off because
   `Client::json` reads through a bounded reader (`TooLarge` past the limit) then
   `serde_json::from_slice`, so nothing uncapped is parsed. `gzip` only reads, so `flate2`
   (`rust_backend`) is `resonate-online`'s for AcoustID's packed request body and `resonate-sync`'s

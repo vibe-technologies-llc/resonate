@@ -1387,7 +1387,8 @@ through the relay as QUIC), so the server never carries a command or a mirror an
   leaves lets its fresh run go instead of installing it after the leave
   (`a_run_started_after_sync_was_left_is_let_go_and_one_seated_before_is_taken_by_the_leave`), and
   done when it returns: `Seat::ended` ends the run it takes, `Sync::stop` (through `&self`, so a clone
-  a device consult or a window call still holds cannot keep the run going) and then `sync.lock` let
+  a device consult or a window call still holds cannot keep the run going; the endpoint flushes its
+  close frame for at most `CLOSE_FLUSH_WITHIN` instead of waiting out QUIC's full draining period) and then `sync.lock` let
   go (`a_leave_ends_the_run_it_takes_though_a_clone_is_still_held_elsewhere`,
   `a_run_stopped_while_held_elsewhere_is_over_when_the_stop_returns`). A device
   that is off holds one arrangement whatever else is set, and a key minted at start is written into

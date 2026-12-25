@@ -228,7 +228,7 @@ mod tests {
     fn the_edge_carries_the_sidebar_no_further_than_its_range_and_folds_it_to_marks(
         cx: &mut TestAppContext,
     ) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         driven.wearing_alone();
         theme::lay_the_sidebar(Sidebar::default());
@@ -253,7 +253,7 @@ mod tests {
     fn the_edge_lights_under_a_resting_pointer_alone_and_goes_dark_as_it_leaves(
         cx: &mut TestAppContext,
     ) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         driven.wearing_alone();
         theme::lay_the_sidebar(Sidebar::default());
@@ -294,7 +294,7 @@ mod tests {
 
     #[gpui::test]
     fn a_dragged_width_is_kept_once_as_the_edge_is_let_go(cx: &mut TestAppContext) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         driven.wearing_alone();
         theme::lay_the_sidebar(Sidebar::default());
@@ -324,7 +324,7 @@ mod tests {
 
     #[gpui::test]
     fn a_wide_sidebar_gives_way_until_the_pane_has_its_room(cx: &mut TestAppContext) {
-        let (mut driven, _staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let (mut driven, _staged) = Driven::staged(cx, SceneName::LongTitles);
 
         driven.wearing_alone();
         theme::lay_the_sidebar(Sidebar {

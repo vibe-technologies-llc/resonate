@@ -97,6 +97,7 @@ const PRINTS_ASKED_OF_A_DEVICE_EVERY: Duration = Duration::from_secs(30 * 60);
 pub const A_FAILED_SONG_WAITS: Duration = Duration::from_secs(30 * 60);
 pub const A_PARTIAL_IS_SWEPT_AFTER: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const LEAVE_WITHIN: Duration = Duration::from_secs(2);
+const CLOSE_FLUSH_WITHIN: Duration = Duration::from_millis(50);
 const SNAPSHOT_FRAME_SHARE: usize = LARGEST_FRAME / 2;
 const FIRST_REDIAL: Duration = Duration::from_secs(1);
 const LAST_REDIAL: Duration = Duration::from_secs(30);
@@ -1705,7 +1706,7 @@ async fn beacon_heard(
 async fn leave(running: &Running) {
     running.endpoint.close(0_u32.into(), b"leaving");
 
-    let _ = timeout(LEAVE_WITHIN, running.endpoint.wait_idle()).await;
+    let _ = timeout(CLOSE_FLUSH_WITHIN, running.endpoint.wait_idle()).await;
 }
 
 fn jittered(wait: Duration) -> Duration {

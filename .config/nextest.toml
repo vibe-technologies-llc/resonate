@@ -16,7 +16,7 @@ filter = "package(resonate-analysis)"
 priority = 100
 
 [[profile.default.overrides]]
-filter = "package(resonate-library) | package(resonate-mobile) | package(resonate-upnp) | package(resonate-cast) | package(resonate-engine) | package(resonate-pipewire) | package(resonate-mpris) | package(resonate-vault) | package(resonate-words-build) | (package(resonate-ui) & test(/driven|tending|settings::sync/))"
+filter = "package(resonate-library) | package(resonate-mobile) | package(resonate-upnp) | package(resonate-cast) | package(resonate-engine) | package(resonate-pipewire) | package(resonate-mpris) | package(resonate-vault) | package(resonate-words-build) | package(resonate-server) | package(resonate-sync) | package(resonate-dsp) | (package(resonate-ui) & test(/driven|tending|settings::sync|staged|views::sleeve|views::home/))"
 priority = 50
 
 [[profile.default.overrides]]

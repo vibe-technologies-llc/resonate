@@ -420,7 +420,7 @@ fn resonate_source() -> SourceId {
 impl HifiApi {
     pub fn known_as_resonate(self) -> Self {
         Self {
-            asker: Asker::of_the_listeners_server(resonate_source()),
+            asker: self.asker.for_source(resonate_source()),
             ..self
         }
     }
@@ -487,6 +487,14 @@ impl HifiApi {
     pub fn retrying_after_at_most(self, longest: Duration) -> Self {
         Self {
             asker: self.asker.retrying_after_at_most(longest),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn paced_apart(self, apart: Duration) -> Self {
+        Self {
+            asker: self.asker.paced_apart(apart),
             ..self
         }
     }

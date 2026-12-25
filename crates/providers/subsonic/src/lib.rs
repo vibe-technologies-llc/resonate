@@ -252,6 +252,14 @@ impl Subsonic {
         }
     }
 
+    #[must_use]
+    pub fn paced_apart(self, apart: Duration) -> Self {
+        Self {
+            pacing: Arc::new(Pacing::new(apart)),
+            ..self
+        }
+    }
+
     fn called_within(
         &self,
         agent: &Agent,

@@ -27,7 +27,17 @@ use resonate_core::{
     TrackId, Volume,
 };
 use resonate_engine::{Command, EngineConfig, Event, NodeName, Player, QueueItem};
-use resonate_upnp::{Beside, FirstSearch, Neighbours, Network, Searching as UpnpSearching};
+use resonate_upnp::{
+    Beside, FirstSearch, Neighbours, Network, Searching as UpnpSearching, TrialPace,
+};
+
+const FAST_TRIALS: TrialPace = TrialPace {
+    lasts_at_most: Duration::from_secs(2),
+    pulled_at_least: Duration::from_millis(80),
+    clock_moved_at_least: Duration::from_millis(80),
+    asked_every: Duration::from_millis(15),
+    settled_between: Duration::from_millis(10),
+};
 use rustls::{
     ServerConfig, ServerConnection, StreamOwned,
     pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
@@ -1918,7 +1928,9 @@ fn learning_what_a_receiver_plays_offers_exactly_what_played_and_it_is_then_sent
     assert!(!before.supports(high_flac()));
     assert!(!before.supports(surround(ChannelLayout::Surround51)));
 
-    let learning = casting.learn(before.id).expect("the receiver is tried");
+    let learning = casting
+        .learn_at(before.id, FAST_TRIALS)
+        .expect("the receiver is tried");
 
     assert_eq!(
         learning.verdicts(),
@@ -2008,7 +2020,9 @@ fn a_receiver_that_fails_what_it_cannot_decode_is_learnt_to_play_none_of_it() {
     let changes = casting.subscribe();
     let before = the_receiver(&casting);
 
-    let learning = casting.learn(before.id).expect("the receiver is tried");
+    let learning = casting
+        .learn_at(before.id, FAST_TRIALS)
+        .expect("the receiver is tried");
 
     assert_eq!(
         learning.verdicts(),
@@ -2045,7 +2059,9 @@ fn a_receiver_that_refuses_the_load_is_learnt_to_play_none_of_it() {
     let casting = Casting::start(fake.searching(), FirstSearch::Awaited).expect("reaches");
     let sink = the_receiver(&casting);
 
-    let learning = casting.learn(sink.id).expect("the receiver is tried");
+    let learning = casting
+        .learn_at(sink.id, FAST_TRIALS)
+        .expect("the receiver is tried");
 
     assert_eq!(
         learning.verdict_on(Trial::FlacAt192kHz),
@@ -2074,7 +2090,7 @@ fn a_receiver_a_stream_holds_is_not_tried_and_teaching_what_was_learnt_offers_it
         .expect("the receiver takes the stream");
 
     assert!(matches!(
-        casting.learn(sink.id),
+        casting.learn_at(sink.id, FAST_TRIALS),
         Err(resonate_cast::Error::InUse(held)) if held == sink.id
     ));
 

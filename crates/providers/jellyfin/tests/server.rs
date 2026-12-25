@@ -219,6 +219,7 @@ impl Fake {
             password: "sesame".to_owned(),
             kept: None,
         })
+        .paced_apart(Duration::ZERO)
     }
 
     fn kept(&self) -> Jellyfin {
@@ -232,6 +233,7 @@ impl Fake {
                 device: "kept-device".to_owned(),
             }),
         })
+        .paced_apart(Duration::ZERO)
     }
 
     fn impatient(&self) -> Jellyfin {

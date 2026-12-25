@@ -211,7 +211,11 @@ sha2 = { version = "0.11.3", default-features = false }
 crc32fast = { version = "1.5.6", default-features = false, features = ["std"] }
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 roxmltree = { version = "0.21.3", default-features = false, features = ["std"] }
-ureq = { version = "3.6.0", default-features = false, features = ["rustls", "gzip"] }
+ureq = {
+    version = "3.6.0",
+    default-features = false,
+    features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"]
+}
 rustls = { version = "0.23.49", default-features = false, features = ["std"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
@@ -341,9 +345,16 @@ opt-level = 0
 debug = "line-tables-only"
 split-debuginfo = "unpacked"
 
+[profile.dev.build-override]
+opt-level = 0
+debug = false
+
 [profile.dev.package."*"]
 opt-level = 1
 debug = false
+
+[profile.dev.package.uniffi_bindgen]
+opt-level = 0
 
 [profile.dev.package.resonate-core]
 opt-level = 1
@@ -379,7 +390,7 @@ opt-level = 1
 opt-level = 3
 
 [profile.dev.package.resonate-codec]
-opt-level = 3
+opt-level = 1
 
 [profile.dev.package.resonate-analysis]
 opt-level = 3
@@ -391,9 +402,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.rusty-chromaprint]
-opt-level = 3
-
-[profile.dev.package.resonate-vault]
 opt-level = 3
 
 [profile.dev.package.flacenc]

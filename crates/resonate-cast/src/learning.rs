@@ -2,10 +2,7 @@ use std::{sync::Arc, thread, time::Instant};
 
 use resonate_audio::{Learning, SinkId, StreamClock, Trial, TrialVerdict, Unplayed};
 use resonate_core::{Frames, SampleFormat, StreamSpec};
-use resonate_upnp::{
-    Carriage, Feed, SETTLED_BETWEEN_TRIALS, Server, Signals, Silence, TRIAL_ASKED_EVERY,
-    TRIAL_LASTS_AT_MOST, Token, Wrapping,
-};
+use resonate_upnp::{Carriage, Feed, Server, Signals, Silence, Token, TrialPace, Wrapping};
 
 use crate::{
     Asked, Device, Error, Result, device,
@@ -19,15 +16,22 @@ pub(crate) fn learn(
     sink: SinkId,
     server: &Arc<Server>,
     lanes: &Lanes,
+    pace: TrialPace,
 ) -> Result<Learning> {
     let hold = lanes.idle(device.at()).ok_or(Error::InUse(sink))?;
-    let learnt = trials(device, sink, server, &hold);
+    let learnt = trials(device, sink, server, &hold, pace);
 
     hold.let_go(|| ());
     learnt
 }
 
-fn trials(device: &Device, sink: SinkId, server: &Arc<Server>, hold: &Hold) -> Result<Learning> {
+fn trials(
+    device: &Device,
+    sink: SinkId,
+    server: &Arc<Server>,
+    hold: &Hold,
+    pace: TrialPace,
+) -> Result<Learning> {
     let link = Link::connect(device.at())?;
     let session = device::launched(&link)?;
     let mut learning = Learning::default();
@@ -45,6 +49,7 @@ fn trials(device: &Device, sink: SinkId, server: &Arc<Server>, hold: &Hold) -> R
                 link: &link,
                 transport: &session.transport,
                 spec: trial.spec(SampleFormat::S24),
+                pace,
             };
             tried.verdict()?
         };
@@ -63,6 +68,7 @@ struct Tried<'a> {
     link: &'a Link,
     transport: &'a str,
     spec: StreamSpec,
+    pace: TrialPace,
 }
 
 impl Tried<'_> {
@@ -94,7 +100,7 @@ impl Tried<'_> {
             tracing::debug!(%error, receiver = %self.device.id(), "a Cast receiver did not stop after a trial");
         }
 
-        thread::sleep(SETTLED_BETWEEN_TRIALS);
+        thread::sleep(self.pace.settled_between);
         verdict
     }
 
@@ -135,7 +141,7 @@ impl Tried<'_> {
         let began = Instant::now();
         let mut signals = Signals::default();
         loop {
-            thread::sleep(TRIAL_ASKED_EVERY);
+            thread::sleep(self.pace.asked_every);
 
             let answer = self.steer(|| stream::media(self.link, played, Asked::MediaStatus))?;
             let entry = answer
@@ -164,12 +170,12 @@ impl Tried<'_> {
                 None => signals.heard_playing(false),
             }
 
-            if signals.played(feed) {
+            if signals.played_at(feed, self.pace) {
                 return Ok(TrialVerdict::Played);
             }
 
-            if began.elapsed() >= TRIAL_LASTS_AT_MOST {
-                return Ok(TrialVerdict::Unplayed(signals.unplayed(feed)));
+            if began.elapsed() >= self.pace.lasts_at_most {
+                return Ok(TrialVerdict::Unplayed(signals.unplayed_at(feed, self.pace)));
             }
         }
     }

@@ -57,7 +57,7 @@ pub use crate::{
     fetched::Fetched,
     learning::{
         CLOCK_MOVED_AT_LEAST, PULLED_AT_LEAST, SETTLED_BETWEEN_TRIALS, Signals, Silence,
-        TRIAL_ASKED_EVERY, TRIAL_LASTS_AT_MOST,
+        TRIAL_ASKED_EVERY, TRIAL_LASTS_AT_MOST, TrialPace,
     },
     listing::{Container, ENTRIES_A_LISTING_AT_MOST, Item, Listing, ObjectId, Resource},
     located::Located,

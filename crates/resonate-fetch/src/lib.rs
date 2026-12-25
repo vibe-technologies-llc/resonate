@@ -24,7 +24,7 @@ pub use crate::{
     },
     seeking::{SKIPPED_RATHER_THAN_ASKED, Seeking},
     stall::BrokenOffAfter,
-    trust::{certificate_refused, system_and_built_in},
+    trust::{built_in_only, certificate_refused, ring_provider, system_and_built_in},
     waited::{retry_after, retry_after_of},
     words::{escaped, is_a_document},
 };

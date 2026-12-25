@@ -3,6 +3,7 @@ use std::{
     net::{TcpListener, TcpStream},
     sync::Arc,
     thread,
+    time::Duration,
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -148,11 +149,13 @@ impl Fake {
                 media: on_loopback(),
             },
         )
+        .paced_apart(Duration::ZERO)
     }
 
     fn hifi(&self) -> HifiApi {
         HifiApi::fetching_from(&self.url, on_loopback())
             .pictured_from(&format!("{}/images/", self.url))
+            .paced_apart(Duration::ZERO)
     }
 
     fn hosted(&self) -> HifiApi {
@@ -167,6 +170,7 @@ impl Fake {
             },
             on_loopback(),
         )
+        .paced_apart(Duration::ZERO)
     }
 }
 

@@ -936,10 +936,11 @@ impl Grid for Coupling {
 
 #[cfg(test)]
 mod tests {
-    use std::f64::consts::PI;
-
     use super::*;
-    use crate::steps::{SIXTEEN_BIT_STEPS, Stepping, Steps, tests::Wandering};
+    use crate::steps::{
+        SIXTEEN_BIT_STEPS, Stepping, Steps,
+        tests::{FastImdct, Wandering},
+    };
 
     const SECONDS: usize = 16;
     const FINE_BITS_AT_MOST: f64 = 4.0;
@@ -950,27 +951,19 @@ mod tests {
 
     fn rendered(frames: &[Vec<f64>]) -> Vec<f32> {
         let window = window(2 * FRAME, QUIET);
-        let cosines: Vec<f64> = (0..2 * FRAME * FRAME)
-            .map(|at| {
-                let (nth, line) = (at / FRAME, at % FRAME);
-                (PI / FRAME as f64 * (nth as f64 + 0.5 + FRAME as f64 / 2.0) * (line as f64 + 0.5))
-                    .cos()
-            })
-            .collect();
+        let mut imdct = FastImdct::new(FRAME);
         let scale = (2.0 / FRAME as f64).sqrt();
         let mut out = vec![0.0_f64; (frames.len() + 2) * FRAME];
 
         for (frame, lines) in frames.iter().enumerate() {
-            for nth in 0..2 * FRAME {
-                let row = &cosines[nth * FRAME..(nth + 1) * FRAME];
-                let sum: f64 = row
-                    .iter()
-                    .zip(lines)
-                    .map(|(cosine, line)| cosine * line)
-                    .sum();
+            let from = frame * FRAME;
 
-                out[frame * FRAME + nth] += sum * scale * window[nth];
-            }
+            imdct.add_windowed(
+                lines,
+                scale,
+                |nth| window[nth],
+                &mut out[from..from + 2 * FRAME],
+            );
         }
 
         let mut before = 0.0;

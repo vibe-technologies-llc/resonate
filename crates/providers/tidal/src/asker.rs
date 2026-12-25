@@ -69,6 +69,21 @@ impl Asker {
         }
     }
 
+    pub(crate) fn paced_apart(self, apart: Duration) -> Self {
+        Self {
+            pacing: Arc::new(Pacing::new(apart)),
+            ..self
+        }
+    }
+
+    pub(crate) fn for_source(self, source: SourceId) -> Self {
+        Self {
+            source,
+            agent: listeners_server_agent(),
+            ..self
+        }
+    }
+
     pub(crate) fn of_the_listeners_server(source: SourceId) -> Self {
         Self {
             agent: listeners_server_agent(),

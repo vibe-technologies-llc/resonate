@@ -161,7 +161,8 @@ engine is a dev-dependency, for the end-to-end test.
   (`Trial::is_wanting_in`). A trial is `Silence` through a `Feed` of its own: `SetAVTransportURI`
   under the title `a_format_tried` and `Play` (a SOAP fault on either is `Unplayed::Refused`), then
   `GetPositionInfo` and `GetTransportInfo` every `TRIAL_ASKED_EVERY` (250 ms) for at most
-  `TRIAL_LASTS_AT_MOST` (10 s). It played (`Signals::played`) once the feed was fetched and pulled
+  `TRIAL_LASTS_AT_MOST` (10 s); `TrialPace` (`Network::learn_at`, `Network::resting_with`) lets
+  tests tighten those timings while `TrialPace::default` keeps the production durations. It played (`Signals::played`) once the feed was fetched and pulled
   `PULLED_AT_LEAST` (2 s of frames), the transport is not known to have stopped (`PLAYING`, or
   never said), and `RelTime` moved `CLOCK_MOVED_AT_LEAST` (1 s) where the renderer reports it at all;
   `ERROR_OCCURRED` is `Unplayed::Errored` at once, and running out names what was missing

@@ -115,8 +115,11 @@ async fn quic_leaf(address: SocketAddr, trusted: &[&Pair]) -> Option<Certificate
         .downcast::<Vec<CertificateDer<'static>>>()
         .ok()?;
 
+    const CLOSE_FLUSH_WITHIN: Duration = Duration::from_millis(50);
+
     connection.close(0_u32.into(), b"seen");
-    endpoint.wait_idle().await;
+
+    let _ = timeout(CLOSE_FLUSH_WITHIN, endpoint.wait_idle()).await;
     chain.first().cloned()
 }
 

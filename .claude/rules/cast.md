@@ -39,7 +39,8 @@ codec are dev-dependencies, for the end-to-end tests.
   `Wrapping::Flac` at 44.1, 48, 88.2 and 96 kHz, S16 and S24, stereo alone; the engine resamples
   above and folds surround down, as for a UPnP renderer that states nothing, unless the receiver
   was tried.
-- **A receiver tried is offered what it played.** `Casting::learn(sink)` (the binary's
+- **A receiver tried is offered what it played.** `Casting::learn(sink)` (and `Casting::learn_at`
+  taking a `TrialPace` for tests; the binary's
   `sinks --learn SINK`, the settings pane's *Learn what it plays*, a phone's *What renderers play*)
   launches the Default Media Receiver once and tries each `Trial` as UPnP's does (`upnp.md`'s *A
   renderer tried*), each a FLAC `Silence` stream loaded under the title `a_format_tried` (S24; 48 kHz

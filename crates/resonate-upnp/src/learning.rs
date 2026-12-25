@@ -24,6 +24,27 @@ pub const TRIAL_ASKED_EVERY: Duration = Duration::from_millis(250);
 
 pub const SETTLED_BETWEEN_TRIALS: Duration = Duration::from_millis(500);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrialPace {
+    pub lasts_at_most: Duration,
+    pub pulled_at_least: Duration,
+    pub clock_moved_at_least: Duration,
+    pub asked_every: Duration,
+    pub settled_between: Duration,
+}
+
+impl Default for TrialPace {
+    fn default() -> Self {
+        Self {
+            lasts_at_most: TRIAL_LASTS_AT_MOST,
+            pulled_at_least: PULLED_AT_LEAST,
+            clock_moved_at_least: CLOCK_MOVED_AT_LEAST,
+            asked_every: TRIAL_ASKED_EVERY,
+            settled_between: SETTLED_BETWEEN_TRIALS,
+        }
+    }
+}
+
 pub struct Silence;
 
 impl AudioSource for Silence {
@@ -38,9 +59,10 @@ pub(crate) fn learn(
     sink: SinkId,
     server: &Arc<Server>,
     holders: &Holders,
+    pace: TrialPace,
 ) -> Result<Learning> {
     let hold = holders.idle(renderer.udn()).ok_or(Error::InUse(sink))?;
-    let learnt = trials(renderer, sink, server, &hold);
+    let learnt = trials(renderer, sink, server, &hold, pace);
 
     hold.let_go(|| ());
     learnt
@@ -51,6 +73,7 @@ fn trials(
     sink: SinkId,
     server: &Arc<Server>,
     hold: &Hold,
+    pace: TrialPace,
 ) -> Result<Learning> {
     let mut learning = Learning::default();
 
@@ -65,6 +88,7 @@ fn trials(
                     hold,
                     carriage,
                     spec,
+                    pace,
                 };
                 tried.verdict()?
             }
@@ -85,6 +109,7 @@ struct Tried<'a> {
     hold: &'a Hold,
     carriage: Carriage,
     spec: StreamSpec,
+    pace: TrialPace,
 }
 
 impl Tried<'_> {
@@ -106,7 +131,7 @@ impl Tried<'_> {
             tracing::debug!(%error, renderer = %self.renderer.udn(), "a renderer did not stop after a trial");
         }
 
-        thread::sleep(SETTLED_BETWEEN_TRIALS);
+        thread::sleep(self.pace.settled_between);
         verdict
     }
 
@@ -147,7 +172,7 @@ impl Tried<'_> {
         let began = Instant::now();
         let mut signals = Signals::default();
         loop {
-            thread::sleep(TRIAL_ASKED_EVERY);
+            thread::sleep(self.pace.asked_every);
 
             match self.steer(|| self.renderer.transport())? {
                 Ok(transport) if transport.errored => {
@@ -170,12 +195,12 @@ impl Tried<'_> {
                 }
             }
 
-            if signals.played(feed) {
+            if signals.played_at(feed, self.pace) {
                 return Ok(TrialVerdict::Played);
             }
 
-            if began.elapsed() >= TRIAL_LASTS_AT_MOST {
-                return Ok(TrialVerdict::Unplayed(signals.unplayed(feed)));
+            if began.elapsed() >= self.pace.lasts_at_most {
+                return Ok(TrialVerdict::Unplayed(signals.unplayed_at(feed, self.pace)));
             }
         }
     }
@@ -215,13 +240,23 @@ impl Signals {
     }
 
     pub fn played(&self, feed: &Feed) -> bool {
-        pulled(feed) && self.sounding() && self.moved()
+        self.played_at(feed, TrialPace::default())
+    }
+
+    pub fn played_at(&self, feed: &Feed, pace: TrialPace) -> bool {
+        pulled(feed, pace.pulled_at_least)
+            && self.sounding()
+            && self.moved_at(pace.clock_moved_at_least)
     }
 
     pub fn unplayed(&self, feed: &Feed) -> Unplayed {
+        self.unplayed_at(feed, TrialPace::default())
+    }
+
+    pub fn unplayed_at(&self, feed: &Feed, pace: TrialPace) -> Unplayed {
         if feed.fetches() == 0 {
             Unplayed::NeverFetched
-        } else if !pulled(feed) {
+        } else if !pulled(feed, pace.pulled_at_least) {
             Unplayed::StoppedFetching
         } else if !self.sounding() {
             Unplayed::NotPlaying
@@ -234,16 +269,21 @@ impl Signals {
         self.playing != Some(false)
     }
 
+    #[cfg(test)]
     fn moved(&self) -> bool {
+        self.moved_at(CLOCK_MOVED_AT_LEAST)
+    }
+
+    fn moved_at(&self, at_least: Duration) -> bool {
         match (self.first, self.last) {
-            (Some(first), Some(last)) => last.saturating_sub(first) >= CLOCK_MOVED_AT_LEAST,
+            (Some(first), Some(last)) => last.saturating_sub(first) >= at_least,
             _ => true,
         }
     }
 }
 
-fn pulled(feed: &Feed) -> bool {
-    feed.is_fetched() && feed.served() >= feed.frames_of(PULLED_AT_LEAST)
+fn pulled(feed: &Feed, at_least: Duration) -> bool {
+    feed.is_fetched() && feed.served() >= feed.frames_of(at_least)
 }
 
 #[cfg(test)]

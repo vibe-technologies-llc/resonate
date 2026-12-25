@@ -146,6 +146,7 @@ impl Fake {
                 },
             },
         )
+        .paced_apart(Duration::ZERO)
     }
 
     fn hifi(&self) -> HifiApi {
@@ -156,6 +157,7 @@ impl Fake {
                 domain: "127.0.0.1".to_owned(),
             },
         )
+        .paced_apart(Duration::ZERO)
     }
 
     fn hosted(&self, manifests: MediaHosts) -> HifiApi {
@@ -170,6 +172,7 @@ impl Fake {
             },
             on_loopback(),
         )
+        .paced_apart(Duration::ZERO)
     }
 
     fn signing_in(&self) -> TidalSignIn {

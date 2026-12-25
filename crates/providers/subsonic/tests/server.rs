@@ -167,6 +167,7 @@ impl Fake {
             user: "listener".to_owned(),
             password: "sesame".to_owned(),
         })
+        .paced_apart(Duration::ZERO)
     }
 
     fn impatient(&self) -> Subsonic {

@@ -535,7 +535,10 @@ tracks (`sync/holding.rs`).
   (`a_failed_unlink_keeps_a_row_the_next_sweep_removes_with_its_file`).
 - **The keys a phone kept are refolded once to the words of their names** (step 44,
   `RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES`, `sync.md`'s *A song's names key it by their
-  words*): `Catalog::open` registers `refolded_key` beside `folded` before the steps run, and every
+  words*): `Catalog::open` registers `refolded_key` beside `folded` before the steps run (and for a
+  brand-new catalog at version 0 applies the single-pass `FRESH` (`catalog_fresh.sql`) when
+  `FRESH_FOR_VERSION` equals `MIGRATIONS.len()`, verified equivalent by
+  `the_fresh_schema_matches_v1_migrated_through_every_step`), and every
   `named:` key in `songs_received`, `received_also` and `songs_deleted` is refolded, one row kept
   where two now share a key (the later receipt, the later spelling folded into one waiting song, the
   latest deletion)

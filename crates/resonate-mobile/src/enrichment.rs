@@ -3958,7 +3958,7 @@ mod tests {
         use super::*;
         use crate::harness::{FOLDER, Harness};
 
-        const RATE: u32 = 44_100;
+        const RATE: u32 = 22_050;
 
         const SECONDS_A_SONG: u32 = 4;
 

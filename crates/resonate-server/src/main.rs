@@ -19,6 +19,7 @@ use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
 const SECONDS_PER_MINUTE: u64 = 60;
+const CLOSE_FLUSH_WITHIN: Duration = Duration::from_millis(50);
 
 #[derive(Parser)]
 #[command(
@@ -362,7 +363,8 @@ fn run(args: Args) -> Result<(), Error> {
             () = terminated => tracing::info!("asked to stop"),
         }
         endpoint.close(0_u32.into(), b"stopping");
-        endpoint.wait_idle().await;
+
+        let _ = tokio::time::timeout(CLOSE_FLUSH_WITHIN, endpoint.wait_idle()).await;
         Ok(())
     })
 }

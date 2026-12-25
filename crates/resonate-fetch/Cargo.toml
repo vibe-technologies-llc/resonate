@@ -10,7 +10,7 @@ doctest = false
 [dependencies]
 resonate-core.workspace = true
 resonate-providers.workspace = true
-rustls.workspace = true
+rustls = { workspace = true, features = ["ring"] }
 rustls-native-certs.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -21,7 +21,6 @@ webpki-root-certs.workspace = true
 flate2.workspace = true
 parking_lot.workspace = true
 rcgen.workspace = true
-rustls = { workspace = true, features = ["ring"] }
 
 [lints]
 workspace = true

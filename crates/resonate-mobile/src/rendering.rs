@@ -20,7 +20,15 @@ pub(crate) struct Rendering(Option<Kinds>);
 
 impl Rendering {
     pub(crate) fn resting(searching: Searching, browsing: CastSearching) -> Self {
-        let upnp = Network::resting(searching)
+        Self::resting_trying_at(searching, browsing, resonate_upnp::TrialPace::default())
+    }
+
+    pub(crate) fn resting_trying_at(
+        searching: Searching,
+        browsing: CastSearching,
+        trial_pace: resonate_upnp::TrialPace,
+    ) -> Self {
+        let upnp = Network::resting_with(searching, std::time::Duration::from_secs(10), trial_pace)
             .inspect_err(|error| {
                 tracing::warn!(%error, "renderers on the network cannot be played to");
             })

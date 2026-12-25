@@ -5,6 +5,10 @@ use crate::{Error, Result, SchemaFingerprint, StoreOp, relevance, store};
 
 const UNSTAMPED: u32 = 0;
 
+const FRESH: &str = include_str!("schema_fresh.sql");
+
+const FRESH_FOR_FINGERPRINT: SchemaFingerprint = SchemaFingerprint(0x0c2a_33aa);
+
 const REFOLDED_KEY: &str = "refolded_key";
 
 const RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES: &str = "
@@ -1930,6 +1934,13 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
                 })?
         }
 
+        None if FRESH_FOR_FINGERPRINT == SCHEMA_FINGERPRINT => {
+            transaction
+                .execute_batch(FRESH)
+                .map_err(|source| Error::store(StoreOp::LayOut, source))?;
+            MIGRATIONS.len()
+        }
+
         None => {
             transaction
                 .execute_batch(V1)
@@ -1938,12 +1949,14 @@ pub fn lay_out(connection: &Connection) -> Result<()> {
         }
     };
 
-    refolding_on(&transaction)?;
+    if laid < MIGRATIONS.len() {
+        refolding_on(&transaction)?;
 
-    for step in &MIGRATIONS[laid..] {
-        transaction
-            .execute_batch(step)
-            .map_err(|source| Error::store(StoreOp::LayOut, source))?;
+        for step in &MIGRATIONS[laid..] {
+            transaction
+                .execute_batch(step)
+                .map_err(|source| Error::store(StoreOp::LayOut, source))?;
+        }
     }
 
     transaction
@@ -4694,6 +4707,73 @@ mod tests {
         assert_eq!(count("songs_deleted"), 1);
         assert_eq!(count("removals_pending"), 0);
         assert_eq!(count("removal_marks"), 0);
+    }
+
+    #[test]
+    fn the_fresh_schema_matches_v1_migrated_through_every_step() {
+        assert_eq!(
+            FRESH_FOR_FINGERPRINT, SCHEMA_FINGERPRINT,
+            "FRESH_FOR_FINGERPRINT and schema_fresh.sql must be refreshed when a migration is appended"
+        );
+
+        let migrated = opened();
+
+        migrated.execute_batch(V1).expect("V1 applies");
+        refolding_on(&migrated).expect("refolding registers");
+
+        for step in MIGRATIONS {
+            migrated.execute_batch(step).expect("every step applies");
+        }
+
+        let fresh = opened();
+
+        lay_out(&fresh).expect("the fresh schema applies");
+
+        let schema_of = |connection: &Connection| -> Vec<(String, String, String, String)> {
+            connection
+                .prepare(
+                    "SELECT type, name, tbl_name, sql FROM sqlite_schema
+                      WHERE sql IS NOT NULL ORDER BY type, name",
+                )
+                .and_then(|mut statement| {
+                    statement
+                        .query_map([], |row| {
+                            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                        })?
+                        .collect()
+                })
+                .expect("sqlite_schema reads back")
+        };
+
+        assert_eq!(schema_of(&fresh), schema_of(&migrated));
+
+        let sequence_of = |connection: &Connection| -> Vec<(String, i64)> {
+            connection
+                .prepare("SELECT name, seq FROM sqlite_sequence ORDER BY name")
+                .and_then(|mut statement| {
+                    statement
+                        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                        .collect()
+                })
+                .expect("sqlite_sequence reads back")
+        };
+
+        assert_eq!(sequence_of(&fresh), sequence_of(&migrated));
+
+        for table in ["settle_owed", "regroup_owed"] {
+            let owed = |connection: &Connection| -> Vec<(i64, i64)> {
+                connection
+                    .prepare(&format!("SELECT id, owed FROM {table} ORDER BY id"))
+                    .and_then(|mut statement| {
+                        statement
+                            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                            .collect()
+                    })
+                    .expect("initial rows read back")
+            };
+
+            assert_eq!(owed(&fresh), owed(&migrated), "{table} initial rows differ");
+        }
     }
 
     #[test]

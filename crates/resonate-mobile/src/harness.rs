@@ -334,9 +334,16 @@ impl Harness {
     }
 
     pub(crate) fn beside_renderers(searching: Searching) -> Self {
+        let fast_trials = resonate_upnp::TrialPace {
+            lasts_at_most: Duration::from_secs(2),
+            pulled_at_least: Duration::from_millis(80),
+            clock_moved_at_least: Duration::from_millis(80),
+            asked_every: Duration::from_millis(15),
+            settled_between: Duration::from_millis(10),
+        };
         Self::beside(
             Device::Speakers(RATE),
-            Rendering::resting(searching, nothing_to_browse()),
+            Rendering::resting_trying_at(searching, nothing_to_browse(), fast_trials),
             Path::new(IN_MEMORY),
         )
     }

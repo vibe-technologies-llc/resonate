@@ -171,6 +171,14 @@ impl Monochrome {
         }
     }
 
+    #[must_use]
+    pub fn paced_apart(self, apart: Duration) -> Self {
+        Self {
+            pacing: Arc::new(Pacing::new(apart)),
+            ..self
+        }
+    }
+
     fn called(&self, agent: &Agent, op: ProviderOp, url: &str) -> Result<http::Response<Body>> {
         self.called_holding(agent, op, url, None)
     }

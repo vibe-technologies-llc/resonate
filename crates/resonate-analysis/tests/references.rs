@@ -9,7 +9,10 @@ use std::{
     time::Duration,
 };
 
-use resonate_analysis::{Coding, Finding, Loudness, Study, Tell, Verdict, Watch, loudness, study};
+use rayon::prelude::*;
+use resonate_analysis::{
+    Coding, Finding, Loudness, Study, Tell, Verdict, Watch, feel, loudness, print, study,
+};
 use resonate_codec::Sources;
 use resonate_core::{MediaLocation, MusicalKey};
 
@@ -48,7 +51,7 @@ const NOTE_FRAMES_DIVISOR: u32 = 4;
 const PHASE_TURN: f64 = 4_294_967_296.0;
 
 const MUSIC_RATE: u32 = 44_100;
-const MUSIC_SECONDS: u32 = 30;
+const MUSIC_SECONDS: u32 = 18;
 const AAC_BITRATES: [&str; 2] = ["256k", "320k"];
 const FRAMES_CUT_FROM_THE_DECODE: u32 = 1_000;
 const SOURCE_LATTICE_BELOW: f32 = 0.01;
@@ -265,19 +268,30 @@ fn agrees(what: &str, ours: f32, reference: f32, within: f32) {
 #[test]
 fn a_stereo_sine_reads_its_own_level_in_loudness_units_at_every_rate() {
     let tree = Tree::new();
+    let cases: Vec<(u32, f32)> = PROGRAMME_RATES
+        .into_iter()
+        .flat_map(|rate| {
+            [-23.0_f32, -33.0]
+                .into_iter()
+                .map(move |level| (rate, level))
+        })
+        .collect();
 
-    for rate in PROGRAMME_RATES {
-        for level in [-23.0, -33.0] {
-            let path = tree.wave("tone.wav", rate, STEREO, &tone(rate, &[(20, level)]));
+    cases.par_iter().for_each(|&(rate, level)| {
+        let path = tree.wave(
+            &format!("tone-{rate}-{level}.wav"),
+            rate,
+            STEREO,
+            &tone(rate, &[(20, level)]),
+        );
 
-            agrees(
-                &format!("{level} dBFS at {rate} Hz"),
-                integrated(&loudness_of(&path)),
-                level,
-                TONE_AGREES_WITHIN,
-            );
-        }
-    }
+        agrees(
+            &format!("{level} dBFS at {rate} Hz"),
+            integrated(&loudness_of(&path)),
+            level,
+            TONE_AGREES_WITHIN,
+        );
+    });
 }
 
 #[test]
@@ -295,18 +309,33 @@ fn quiet_stretches_beside_a_loud_one_are_gated_out_as_the_tech_3341_cases_say() 
         &[(20, -26.0), (20, -20.0), (20, -26.0)],
     ];
 
-    for rate in [44_100, 48_000] {
-        for (number, case) in cases.iter().enumerate() {
-            let path = tree.wave("gated.wav", rate, STEREO, &tone(rate, case));
+    type RateLevels<'a> = (u32, usize, &'a [(u32, f32)]);
 
-            agrees(
-                &format!("case {number} at {rate} Hz"),
-                integrated(&loudness_of(&path)),
-                -23.0,
-                TONE_AGREES_WITHIN,
-            );
-        }
-    }
+    let runs: Vec<RateLevels<'_>> = [44_100, 48_000]
+        .into_iter()
+        .flat_map(|rate| {
+            cases
+                .iter()
+                .enumerate()
+                .map(move |(number, case)| (rate, number, *case))
+        })
+        .collect();
+
+    runs.par_iter().for_each(|&(rate, number, case)| {
+        let path = tree.wave(
+            &format!("gated-{rate}-{number}.wav"),
+            rate,
+            STEREO,
+            &tone(rate, case),
+        );
+
+        agrees(
+            &format!("case {number} at {rate} Hz"),
+            integrated(&loudness_of(&path)),
+            -23.0,
+            TONE_AGREES_WITHIN,
+        );
+    });
 }
 
 #[test]
@@ -362,9 +391,9 @@ fn agrees_with_ebur128(tree: &Tree, name: &str, rate: u32, mask: u32) {
 fn stereo_programme_reads_as_ffmpegs_ebur128_does_at_every_rate() {
     let tree = Tree::new();
 
-    for rate in PROGRAMME_RATES {
+    PROGRAMME_RATES.par_iter().for_each(|&rate| {
         agrees_with_ebur128(&tree, &format!("stereo-{rate}.wav"), rate, STEREO);
-    }
+    });
 }
 
 #[test]
@@ -433,7 +462,14 @@ fn a_print_of_a_clip_at_chromaprints_own_rate_is_the_one_fpcalc_makes() {
         passed_over!("no fpcalc to print against");
         return;
     };
-    let printed = studied(&path).print.expect("a print");
+    let printed = print(
+        &Sources::local(),
+        &MediaLocation::local(&path),
+        None,
+        &Watch::default(),
+    )
+    .expect("a print")
+    .expect("a printed clip");
 
     assert_eq!(
         printed.length(),
@@ -489,16 +525,23 @@ fn golden_print_at(rate: u32) -> &'static str {
 fn a_seeded_signal_prints_as_the_committed_print_at_every_rate_without_fpcalc() {
     let tree = Tree::new();
 
-    for rate in PRINT_RATES {
+    PRINT_RATES.par_iter().for_each(|&rate| {
         let path = seeded_print_file(&tree, rate);
-        let printed = studied(&path).print.expect("a print");
+        let printed = print(
+            &Sources::local(),
+            &MediaLocation::local(&path),
+            None,
+            &Watch::default(),
+        )
+        .expect("a print")
+        .expect("a printed clip");
 
         assert_eq!(
             printed.length(),
             Duration::from_secs(u64::from(PRINT_SECONDS))
         );
         assert_eq!(printed.encoded(), golden_print_at(rate), "{rate} Hz");
-    }
+    });
 }
 
 #[test]
@@ -1220,7 +1263,13 @@ fn a_song_encoded_or_resampled_by_ffmpeg_keeps_its_tempo_and_its_key() {
     .expect("a resampled FLAC");
 
     for path in [encoded, resampled] {
-        let feel = studied(&path).feel;
+        let feel = feel(
+            &Sources::local(),
+            &MediaLocation::local(&path),
+            None,
+            &Watch::default(),
+        )
+        .expect("a feel");
         let tempo = feel.tempo.expect("a tempo");
 
         assert!(

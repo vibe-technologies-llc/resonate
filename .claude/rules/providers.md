@@ -670,6 +670,8 @@ never copied into `resonate-library` (the local source's catalog alone). `Source
   (`a_queued_artists_expansion_stops_before_the_next_album_once_cancelled`,
   `the_windows_expansion_of_an_artist_stops_before_the_next_album_once_cancelled`,
   `an_artist_being_expanded_stops_before_its_first_album_when_the_accounts_move`). Each is one paced request under `Patience::answered_within`, `ProviderOp::Browse`,
+  with `paced_apart` on `Tidal`, `HifiApi`, `Jellyfin`, `Subsonic` and `Monochrome` letting
+  loopback tests shorten the spacing between requests without altering production pacing,
   the answer read part by part (`part`) through the same `readable`/`id_spelt` tolerance as a search,
   a number written as text read too (`a_servers_artists_albums_and_songs_are_browsed_by_their_ids`,
   `an_album_or_an_artist_named_by_its_location_is_the_songs_it_holds_in_order`). The seam's
