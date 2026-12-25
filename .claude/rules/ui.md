@@ -1622,7 +1622,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   reader still names a row by `spoken::song` (title, artist). A title carries no badge, neither an explicit mark nor a count of
   other copies (those are reached from the row's menu); text cells end in an ellipsis. The playing row draws `listing::playing_mark`
   in the number cell, whose figures, heading and mark are all centred on one line, in the text's colour, over the chosen tab's neutral ground
-  (`theme::chosen_ground()`), its title drawn as every other row's, with no accent and no heavier weight. Row controls sit in `browser::row_controls`,
+  (`theme::chosen_ground()`), its title in bold (`listing::title_weight`) with no accent: semibold beside
+  the other rows' medium moved the letters at this size without reading as heavier. Row controls sit in `browser::row_controls`,
   **always drawn, quiet until their row is under the pointer**: `row_controls` draws them at
   `ROW_CONTROLS_AT_REST` (0.4) and whole on `group_hover(ROW_GROUP)`, so a listing is not a wall of
   marks and a keyboard ring landing in one still shows where it stands. They were once hidden until

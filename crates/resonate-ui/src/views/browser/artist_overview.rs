@@ -377,7 +377,7 @@ impl RootView {
                             div()
                                 .text_size(px(theme::text_sm()))
                                 .line_height(px(theme::text_sm() * TOP_TRACK_NAMES_LEADING))
-                                .font_weight(FontWeight::MEDIUM)
+                                .font_weight(listing::title_weight(is_playing))
                                 .text_color(rgb(theme::text()))
                                 .truncate()
                                 .ends_in_an_ellipsis()

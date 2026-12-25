@@ -358,6 +358,7 @@ impl RootView {
             .child(listing::title_cell(
                 SharedString::from(track.title.clone()),
                 lit_title,
+                playing,
             ))
             .child(listing::artist_cell(
                 self.opens(

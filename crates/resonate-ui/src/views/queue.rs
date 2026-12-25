@@ -999,7 +999,11 @@ impl RootView {
                                             ))
                                         })
                                         .child(cover)
-                                        .child(listing::title_cell(drawn.title, Lit::new()))
+                                        .child(listing::title_cell(
+                                            drawn.title,
+                                            Lit::new(),
+                                            current,
+                                        ))
                                         .child(listing::artist_cell(
                                             this.opens(
                                                 ("queue-artist", index),

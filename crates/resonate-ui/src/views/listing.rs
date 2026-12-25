@@ -392,7 +392,15 @@ fn artist_room() -> Div {
         .overflow_hidden()
 }
 
-pub(crate) fn title_cell(title: SharedString, lit: Lit) -> Div {
+pub(crate) const fn title_weight(playing: bool) -> FontWeight {
+    if playing {
+        FontWeight::BOLD
+    } else {
+        FontWeight::MEDIUM
+    }
+}
+
+pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
     title_room()
         .flex_in_reading_order()
         .items_center()
@@ -400,12 +408,13 @@ pub(crate) fn title_cell(title: SharedString, lit: Lit) -> Div {
             div().min_w(px(0.0)).truncate().ends_in_an_ellipsis(),
             title,
             lit,
+            playing,
         ))
 }
 
-fn titled(cell: Div, title: SharedString, lit: Lit) -> Div {
+fn titled(cell: Div, title: SharedString, lit: Lit, playing: bool) -> Div {
     cell.text_color(rgb(theme::text()))
-        .font_weight(FontWeight::MEDIUM)
+        .font_weight(title_weight(playing))
         .child(matched(title, lit))
 }
 

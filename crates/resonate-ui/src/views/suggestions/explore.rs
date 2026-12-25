@@ -528,6 +528,7 @@ impl RootView {
             .child(listing::title_cell(
                 title.clone(),
                 resonate_library::Lit::new(),
+                false,
             ))
             .child(listing::artist_cell(
                 div().truncate().ends_in_an_ellipsis().child(artist),
@@ -1078,6 +1079,7 @@ impl RootView {
             .child(listing::title_cell(
                 title.clone(),
                 resonate_library::Lit::new(),
+                false,
             ))
             .child(listing::artist_cell(
                 div().truncate().ends_in_an_ellipsis().child(artist),

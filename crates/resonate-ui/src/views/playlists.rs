@@ -1307,7 +1307,7 @@ impl RootView {
                 listing::number_cell(SharedString::from((entry.position + 1).to_string()))
             })
             .child(cover)
-            .child(listing::title_cell(drawn.title, Lit::new()))
+            .child(listing::title_cell(drawn.title, Lit::new(), current))
             .child(listing::artist_cell(
                 self.opens(
                     ("entry-artist", index),
