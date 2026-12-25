@@ -3,6 +3,7 @@ paths:
   - "crates/resonate-providers/**/*.rs"
   - "crates/resonate-fetch/**/*.rs"
   - "crates/providers/**/*.rs"
+  - "crates/resonate-torbox/**/*.rs"
   - "crates/resonate/src/providers.rs"
   - "crates/resonate/src/served.rs"
   - "crates/resonate-library/src/supply.rs"
@@ -354,11 +355,11 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    accounts makes, in which order, is decided once** (`resonate_library::planned`, `reachable`; pure,
    since the library may not reach a provider crate): blank fields trimmed away (a password kept as
    typed but never blank), a Subsonic needing server, user and password, a Jellyfin a server and
-   either a password or a whole kept session, a TorBox a key, a TIDAL a client id and refresh token, a hifi-api
+   either a password or a whole kept session, a TIDAL a client id and refresh token, a hifi-api
    account's key the `resonate` service *beside* whatever its server names (a hosted one only while
-   `HostedServices::Allowed`), then the fixed rank (`resonate`, Subsonic, Jellyfin, TorBox, TIDAL, hifi-api,
+   `HostedServices::Allowed`), then the fixed rank (`resonate`, Subsonic, Jellyfin, TIDAL, hifi-api,
    Monochrome, YouTube Music), the first account of a scheme kept;
-   `Reachable::fetches_for_wants` is false for Jellyfin and TorBox alone, **and a service offers two roles**
+   `Reachable::fetches_for_wants` is false for Jellyfin alone, **and a service offers two roles**
    (`Reachable::offers` answers `Roles`): *stream* (`PlaysInPlace` plays its songs) and *download*
    (its `Provider` fetches a want or a keep). Browsing belongs to the service whichever is on.
    `Backends` (the settings file's `[backends]`, `binary.md`) turns a role off per scheme and
@@ -376,7 +377,7 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    (`ReachesServices`, filled by `providers::reaches_services` off `Accounts::given`), writes
    `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
    the registry at once. *Find another version* asks only a service whose songs its provider can be
-   asked for (`PlaysInPlace::delivers_songs`: false for Jellyfin, TorBox and DLNA, and for a `Roled` whose
+   asked for (`PlaysInPlace::delivers_songs`: false for Jellyfin and DLNA, and for a `Roled` whose
    download role is off), since what it finds is queued as a keep
    (`a_service_with_download_off_is_not_asked_for_another_version_to_download`). The phones hold the
    same roles (`mobile.md`'s *Stream and download on a phone*). A role off outranks every other
@@ -824,38 +825,6 @@ catalog is the server's, browsed through its API and never copied into `resonate
   its `Kept` cell, the window's Settings has a *Jellyfin or Emby server* group beside Subsonic's
   (`ui.md`), `resonate served --service jellyfin` browses it, and the phones' `MusicProvider`
   has `Jellyfin` (`mobile.md`).
-
-## A TorBox account played in place
-
-`resonate-torbox` reads the listener's TorBox account (a cloud downloader of torrents, Usenet and
-web links) named by `torbox-key`. It is a source played in place beside Jellyfin and no `Provider`:
-nothing is asked of it for a want, and it never searches for, adds, controls or deletes a download.
-Desktop alone: the phones' `Downloads::reached` answers `None` for it. `SourceId` `torbox`:
-`torbox:album/<shelf>-<download>` and `torbox:track/<shelf>-<download>-<file>`, the shelf
-`torrents`, `usenet` or `webdl`; an id that does not read is never asked
-(`an_id_that_names_no_file_is_never_asked_and_only_songs_and_albums_are_named`).
-
-- **A finished download is an album, its audio files the songs.** There are no artists and no covers
-  (`NotOffered`), since a listing carries names and sizes, never tags. The first page and a search
-  read `mylist` of the three shelves, kept `A_LISTING_IS_KEPT_FOR` (30 s); an empty shelf is a 404
-  whose document says `success`, and one the plan leaves out is passed over while another answers
-  (`what_the_account_holds_is_listed_as_albums_and_a_shelf_with_nothing_is_empty`,
-  `a_shelf_the_plan_leaves_out_does_not_hide_the_others`).
-- **The key goes in the `Authorization` header, but for one address.** `requestdl` reads it from the
-  query alone, so that address is never logged and never handed to a reader: what is streamed is
-  the link it answers, asked without the key
-  (`a_song_streams_from_the_link_asked_for_and_a_seek_asks_there_without_the_key`). `Torbox` has no
-  `Debug`. A link is taken only over `https` with no user-info
-  (`a_link_that_is_no_plain_web_address_is_never_fetched`); its host is TorBox's to choose.
-- **A key turned away is `Unwelcome` 401 and a plan without the API `Unwelcome` 402**, both away
-  (`a_key_turned_away_and_a_plan_without_the_api_are_told_apart`).
-- **A link opens for three hours and is not asked for again** once it lapsed (`docs/FEATURES.md`).
-- **The settings pane's *A TorBox account* group** (`Group::Torbox`, `views/settings/torbox.rs`)
-  holds one masked field, written as `Setting::TorboxKey` and asked at once
-  (`a_torbox_key_typed_in_settings_is_masked_kept_at_once_and_forgotten`).
-- Proved against a loopback fake only, its answers shaped after TorBox's published OpenAPI document
-  and what the API says without an account: no real key has been used, so whether its download hosts
-  answer `Range`, or redirect to another host (refused), is not known.
 
 ## Other services played in place
 
@@ -1555,3 +1524,40 @@ out, whether or not an account is set**: `registry` adds a `YtMusic` of no cooki
 account, runs no `yt-dlp` and needs no `youtube-music` switch; the phones make the same one, which
 is all of YouTube Music they reach. A recommender is no `Provider`: it is never asked for a want
 and plays nothing itself.
+
+## The TorBox download client
+
+`resonate-torbox` is a client of TorBox's API (a cloud downloader of torrents, Usenet and web links)
+for a download feature to stand on. **It is no provider and plays nothing in place**: it fills no part
+of the seam, no registry holds it, and no crate depends on it yet, so its workspace dependency entry
+comes with its first caller. `Torbox::with(key)` takes the `torbox-key` setting; it knows nothing of
+`online`, a metered connection or a cancel, which its caller asks first. It blocks, so it is called off the
+window's thread.
+
+- **What it does**: `add` an `Adding` (a `Source`: magnet, torrent file, NZB link or file, web link;
+  optionally `named`, `unlocked_by` a password, which TorBox takes for Usenet and web links alone, and
+  `taking` `Taking::CachedAlone`), `downloads` of a `Kind`, one `download` by its `DownloadId`,
+  `link_to` a `FileId`, `fetch` one and `delete`. Deleting what is already gone is done.
+- **An addition is held or queued.** `Added::Held` names the download; `Added::Queued` has no download
+  yet, so it carries the hash the download is found by in `downloads` once it starts
+  (`an_addition_torbox_queues_is_named_by_its_hash`).
+- **`Download::is_ready` says the files can be fetched, not `State`**: TorBox says itself its
+  *completed* is no completion, so ready is `download_finished` and `download_present` together. A
+  listing is asked past TorBox's own cache (`bypass_cache`), which otherwise lags by up to ten minutes.
+- **`fetch` is a `Ranged`, asked for its link each time.** A link opens for three hours, so a fetch that
+  fails later is begun again with the `Held` it had, reading on where the file is unchanged and from
+  the start where it is not (`Ranged::from`;
+  `a_file_is_fetched_from_its_link_without_the_key_and_read_on_from_what_is_held`,
+  `what_is_held_of_a_file_that_changed_is_fetched_again_from_the_start`).
+- **The key goes in the `Authorization` header, but for one address**: `requestdl` reads it from the
+  query alone, so no address is logged, and a transport error is told through `as_io`, which drops the
+  address. `Torbox`, `Link`, `Source` and `Adding` withhold theirs from `Debug`
+  (`neither_the_key_nor_a_link_nor_what_is_added_is_printed`). A link is taken only over `https` with no
+  user-info (`a_link_that_is_no_plain_web_address_is_never_fetched`).
+- **A `File::path` is relative and never climbs** (`a_files_path_never_climbs_out_of_the_folder_it_is_saved_in`),
+  but its letters are the uploader's: a caller still names the file for its filesystem, and looks at
+  `is_infected`.
+- **Asked again only where nothing was done**: a rate limit on any request, a 503 on a `GET` alone,
+  since a refused addition may have landed. A refusal a caller acts on has a variant of its own
+  (`every_refusal_a_download_feature_acts_on_is_told_apart`).
+- Proved against a loopback fake shaped after TorBox's OpenAPI document; no real key has been used.

@@ -627,7 +627,7 @@ so `editing` sees it.
   once; a refusal is a toast naming which (`providers.md`). hifi-api and Monochrome addresses are
   optional overrides: blank = the hosted service where *Ask the hosted services* is on, else
   nothing.
-  - **An account given is asked at once.** Every field of the Subsonic, Jellyfin, TorBox and TIDAL groups writes the
+  - **An account given is asked at once.** Every field of the Subsonic, Jellyfin and TIDAL groups writes the
     global `Online` as it writes the file (`Sourcing::providers`). `the_sources_moved` calls
     `LibraryModel::sources_moved`: every *No provider is set up* download returns to *Queued* and
     every unheld want is asked, as *Poll now* does; turning Online on does the same

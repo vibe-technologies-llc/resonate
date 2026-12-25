@@ -841,7 +841,7 @@ impl Downloads {
                 Reached::HifiApi(resonate_tidal::HifiApi::hosted())
             }
 
-            Reachable::Torbox(_) | Reachable::YoutubeMusic(_) => return None,
+            Reachable::YoutubeMusic(_) => return None,
         })
     }
 

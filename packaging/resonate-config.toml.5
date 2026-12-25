@@ -292,7 +292,7 @@ Table. Maps a UPnP renderer's or a Google Cast receiver's name (\fBupnp:\fR and 
 .SH ONLINE
 .TP
 .B backends
-Table. Maps a service's scheme (\fBsubsonic\fR, \fBjellyfin\fR, \fBtorbox\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) to the roles turned on for it, an array of \fBstream\fR (its songs are played in place) and \fBdownload\fR (a want or a keep fetches songs from it). A service missing from the table keeps every role it offers; a role it does not offer is ignored; an empty array lists the service for neither, though its account stays. An unknown word is refused. Default: empty.
+Table. Maps a service's scheme (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) to the roles turned on for it, an array of \fBstream\fR (its songs are played in place) and \fBdownload\fR (a want or a keep fetches songs from it). A service missing from the table keeps every role it offers; a role it does not offer is ignored; an empty array lists the service for neither, though its account stays. An unknown word is refused. Default: empty.
 .TP
 .B online
 Boolean. False stops every network request. Default: true.
@@ -425,7 +425,7 @@ String. The Jellyfin user the kept token signs in as. Default: none.
 String. The device id the kept token was issued to. Default: none.
 .TP
 .B torbox-key
-String, secret. A TorBox account's API key. The audio files of its finished downloads are browsed and played in place, and it is never asked for a want. Default: none.
+String, secret. A TorBox account's API key. Kept for downloading through TorBox; nothing in Resonate uses it yet. Default: none.
 .TP
 .B tidal-client-id
 String. The client TIDAL's sign-in needs. Default: none.

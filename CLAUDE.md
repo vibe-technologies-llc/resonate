@@ -24,7 +24,7 @@ Rules live in `.claude/rules/` and load where their `paths:` match:
 | `lab.md` | resonate-lab, resonate-ui-lab and its skill, the window's `staged.rs`, `driven.rs`, `on_stage.rs` and `settling.rs`, the phones' `lab.rs` and `scenes.rs`, the library's `scan.rs`, Android's lab fixtures | the UI lab's scenes: the eight named states, songs synthesised with their tags, art and lyrics, the backend with no graph, a scene staged in the window and on the phones, a catalog read from no disk, the JSON Android's JVM tests read, `ui-lab` (a scene in the window with live switches, the last one reopened, `shoot` in a hosted KWin, the reference shots `check` compares and `record` takes) |
 | `vault.md` | resonate-vault, `Library::import`, `vaulted.rs`, `supply.rs`, the Vault group | the forms, the keys, validation, what the catalog holds |
 | `online.md` | resonate-online, the binary's `online.rs` | the paced client, the identity, what each service is asked and how its answer is read |
-| `providers.md` | resonate-providers, resonate-fetch, providers/*, resonate-signin, the binary's `providers.rs`, `served.rs`, `supply.rs`, `arriving.rs`, `filed.rs`, `keeps.rs`, `signing_in.rs` | the seam, the registry, the last resort, a pressed song heard from its own download, the inbox, Jellyfin and Emby (played in place), TorBox (played in place), Subsonic (fetched and played in place, with covers, live in the window), TIDAL, hifi-api, Monochrome, a YouTube Music account and its sign-in window (`resonate-signin`, `signing_in.rs`), a keep's queue, a media server on the network (`resonate-dlna`), what a delivery is and where it lands |
+| `providers.md` | resonate-providers, resonate-fetch, providers/*, resonate-torbox, resonate-signin, the binary's `providers.rs`, `served.rs`, `supply.rs`, `arriving.rs`, `filed.rs`, `keeps.rs`, `signing_in.rs` | the seam, the registry, the last resort, a pressed song heard from its own download, the inbox, Jellyfin and Emby (played in place), Subsonic (fetched and played in place, with covers, live in the window), TIDAL, hifi-api, Monochrome, a YouTube Music account and its sign-in window (`resonate-signin`, `signing_in.rs`), a keep's queue, a media server on the network (`resonate-dlna`), what a delivery is and where it lands, the TorBox download client |
 | `analysis.md` | resonate-analysis, `studies.rs`, `fingerprint.rs`, the analysis pane, `acoustid.rs`, `analyse.rs` | the one decode pass, the fake-lossless heuristic, the print, the studies and recognition |
 | `musicbrainz.md` | resonate-musicbrainz, the binary's `musicbrainz.rs` and `online.rs`, the phones' `enrichment.rs` and `sync/consulted.rs` | the order a lookup is answered in (kept, mirror, a device, the network), the vocabulary on the wire, kept answers, the compressed and indexed mirror of the export and its search scores, fetching the export, devices consulting each other |
 | `mcp.md` | resonate-mcp, the binary's `mcp.rs` | the transport, refusals against failures, the tools, the resources and their seam |
@@ -119,7 +119,6 @@ resonate            bin: CLI, tracing, wiring
   ├── providers/monochrome resonate-monochrome  [`online`]
   ├── providers/jellyfin  resonate-jellyfin, Jellyfin and Emby played in place  [`online`]
   ├── providers/subsonic  resonate-subsonic  [`online`]
-  ├── providers/torbox    resonate-torbox, the audio a TorBox account already downloaded, played in place  [`online`]
   ├── providers/tidal     resonate-tidal, the listener's subscription  [`online`]
   ├── providers/ytmusic   resonate-ytmusic, songs kept and played in place from YouTube Music through yt-dlp, and its recommendations signed out (all the phones reach of it)  [`online`]
   ├── resonate-win32      the Win32 and COM calls no safe crate wraps, safe API  (Windows; also under wasapi, codec, mpris, discord)
@@ -132,6 +131,7 @@ resonate-mobile      cdylib/staticlib: the phones' boundary (Kotlin and Swift) a
 resonate-bindgen     bin: host tool generating Kotlin and Swift from native metadata
 resonate-signin      bin: the YouTube Music sign-in window on wry (the only browser engine), writing a cookie jar; its library (no `window` feature) is the binary's
 resonate-server      bin: keeps sealed sync records and introduces devices, over resonate-sync's wire
+resonate-torbox      lib: a client of TorBox's download API, over resonate-fetch; nothing depends on it yet
 resonate-ui-lab      bin `ui-lab`: the window over a lab scene with live switches, `shoot` to a PNG in a hosted KWin, and `check` against the reference shots  [dev, `window`]
 xtask                bin: the checks, run as CI runs them (`cargo xtask`); reaches no workspace crate
 ```
@@ -372,7 +372,7 @@ stack's test harness:
 - **Output:** `sinks` (`--renderers` searches the network too), `explain`, `info`, `analyse` (`--recognise` asks AcoustID), `listen`, `eq`, `abx` (a blind test of the equaliser).
 - **Playing:** `play <files>` (transport keys on stdin), `queue`, `players`, `sleep`, `share`, `mcp`;
   `queue` and `sleep` take `--zone <N|NAME>` for a zone of the window.
-- **Catalog:** `musicbrainz` (the local copy of MusicBrainz: `--build [--from FOLDER]`, `--remove`, `--search`), `served` (a service played in place browsed: Subsonic, Jellyfin or Emby, TorBox, TIDAL, hifi-api, the Resonate server, Monochrome, YouTube Music; `subsonic` is its Subsonic case), `scan`, `roots`, `forget`, `enrich`, `tag`, `organise`, `dedupe`, `recompress` (a FLAC written again smaller, or under a lower ceiling with `--to`), `storage` (the largest files), `vault`, `studies`, `stats`,
+- **Catalog:** `musicbrainz` (the local copy of MusicBrainz: `--build [--from FOLDER]`, `--remove`, `--search`), `served` (a service played in place browsed: Subsonic, Jellyfin or Emby, TIDAL, hifi-api, the Resonate server, Monochrome, YouTube Music; `subsonic` is its Subsonic case), `scan`, `roots`, `forget`, `enrich`, `tag`, `organise`, `dedupe`, `recompress` (a FLAC written again smaller, or under a lower ceiling with `--to`), `storage` (the largest files), `vault`, `studies`, `stats`,
   `favourites`, `suggest`, `playlists`, `playlist`, `import`, `offer` (the catalog offered on the local network as a UPnP media server until interrupted, with no window).
 - **Wants:** `wants`, `missing`, `new` (what the held artists have newly released: `--look`, `--want`, `--dismiss`), `poll`, `tidal` (device sign-in), `jellyfin` (Quick Connect sign-in, `--forget`), `lastfm` (scrobbling sign-in), `spotify` (sign in to an app of the listener's, follow or move the account), `ytmusic` (`keep URL`, `check`, `sign-in` in the `resonate-signin` window, `sign-out`).
 - **History:** `history` (`--export FILE` as ListenBrainz's JSON lines, `--import listenbrainz|lastfm [--user NAME]`).

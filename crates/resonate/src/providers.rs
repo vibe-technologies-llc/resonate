@@ -27,8 +27,6 @@ use resonate_subsonic::{Server, Subsonic};
 #[cfg(feature = "online")]
 use resonate_tidal::{Account, HifiApi, Tidal};
 #[cfg(feature = "online")]
-use resonate_torbox::Torbox;
-#[cfg(feature = "online")]
 use resonate_ytmusic::{Cookies, Tool, YtMusic};
 
 #[cfg(feature = "online")]
@@ -151,7 +149,6 @@ fn in_place(accounts: &Accounts, made: &Made, online: bool) -> InPlace {
 enum Built {
     Subsonic(Arc<Subsonic>),
     Jellyfin(Arc<Jellyfin>),
-    Torbox(Arc<Torbox>),
     Tidal(Arc<Tidal>),
     HifiApi(Arc<HifiApi>),
     Monochrome(Arc<Monochrome>),
@@ -164,7 +161,6 @@ impl Built {
         match self {
             Self::Subsonic(service) => service,
             Self::Jellyfin(service) => service,
-            Self::Torbox(service) => service,
             Self::Tidal(service) => service,
             Self::HifiApi(service) => service,
             Self::Monochrome(service) => service,
@@ -179,7 +175,7 @@ impl Built {
             Self::HifiApi(service) => Some(service),
             Self::Monochrome(service) => Some(service),
             Self::YtMusic(service) => Some(service),
-            Self::Jellyfin(_) | Self::Torbox(_) => None,
+            Self::Jellyfin(_) => None,
         }
     }
 }
@@ -407,7 +403,6 @@ struct Accounts;
 struct Typed<'a> {
     subsonic: [&'a str; 3],
     jellyfin: [&'a str; 6],
-    torbox: &'a str,
     tidal: [&'a str; 3],
     hifi_api: [&'a str; 2],
     monochrome: &'a str,
@@ -438,9 +433,6 @@ impl Typed<'_> {
             user_id,
             device,
         };
-        let torbox = ServiceAccount::Torbox {
-            key: owned(self.torbox),
-        };
         let [client_id, client_secret, refresh_token] = self.tidal.map(owned);
 
         let tidal = ServiceAccount::Tidal {
@@ -463,7 +455,7 @@ impl Typed<'_> {
 
         Accounts(
             reachable(
-                [subsonic, jellyfin, torbox, tidal, hifi_api, monochrome]
+                [subsonic, jellyfin, tidal, hifi_api, monochrome]
                     .into_iter()
                     .chain(youtube_music),
                 HostedServices::allowed(self.hosted_services),
@@ -499,7 +491,6 @@ impl Accounts {
                 text(&config.jellyfin_user_id),
                 text(&config.jellyfin_device),
             ],
-            torbox: text(&config.torbox_key),
             tidal: [
                 text(&config.tidal_client_id),
                 text(&config.tidal_client_secret),
@@ -536,7 +527,6 @@ impl Accounts {
                 &online.jellyfin_user_id,
                 &online.jellyfin_device,
             ],
-            torbox: &online.torbox_key,
             tidal: [
                 &online.tidal_client_id,
                 &online.tidal_client_secret,
@@ -583,7 +573,6 @@ impl Accounts {
 struct Made {
     subsonic: Kept<SubsonicLogin, Subsonic>,
     jellyfin: Kept<JellyfinLogin, Jellyfin>,
-    torbox: Kept<Key, Torbox>,
     tidal: Kept<TidalLogin, Tidal>,
     resonate: Kept<Key, HifiApi>,
     hifi: Kept<Hosting, HifiApi>,
@@ -622,7 +611,6 @@ impl Made {
         Self {
             subsonic: Kept::default(),
             jellyfin: Kept::default(),
-            torbox: Kept::default(),
             tidal: Kept::default(),
             resonate: Kept::default(),
             hifi: Kept::default(),
@@ -726,10 +714,6 @@ impl Made {
 
             Reachable::Tidal(login) => {
                 Built::Tidal(self.tidal.made_for(login, |login| self.signed_in(login)))
-            }
-
-            Reachable::Torbox(key) => {
-                Built::Torbox(self.torbox.made_for(key, |key| Torbox::with(key.as_str())))
             }
 
             Reachable::Resonate(key) => Built::HifiApi(self.resonate.made_for(key, |key| {
@@ -1515,32 +1499,6 @@ mod tests {
 
         assert!(named(&config).contains(&"resonate".to_owned()));
         assert!(!format!("{:?}", Accounts::of(&config)).contains("hush-secret"));
-    }
-
-    #[cfg(feature = "online")]
-    #[test]
-    fn a_torbox_key_is_played_in_place_and_never_asked_for_a_want_nor_printed() {
-        let config = Config {
-            torbox_key: Some(" hush-torbox ".to_owned()),
-            switches: Switches::UNSAID.with(Switch::HostedServices, false),
-            ..Config::default()
-        };
-        let offline = Config {
-            switches: config.switches.with(Switch::Online, false),
-            ..config.clone()
-        };
-
-        let served = |config: &Config| -> Vec<String> {
-            in_place_named(config, None)
-                .iter()
-                .map(|service| service.scheme().as_str().to_owned())
-                .collect()
-        };
-
-        assert!(served(&config).contains(&"torbox".to_owned()));
-        assert!(!served(&offline).contains(&"torbox".to_owned()));
-        assert!(!named(&config).contains(&"torbox".to_owned()));
-        assert!(!format!("{:?}", Accounts::of(&config)).contains("hush-torbox"));
     }
 
     #[cfg(feature = "online")]

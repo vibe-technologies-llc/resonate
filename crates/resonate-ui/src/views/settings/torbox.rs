@@ -17,15 +17,14 @@ impl RootView {
         ResonateApp::update_global(cx, |global, _| global.online.torbox_key = given.clone());
 
         self.store(&Setting::TorboxKey(given), cx);
-        self.the_sources_moved(cx);
     }
 
     pub(crate) fn torbox_key_given(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let given = self.torbox_field(cx).read(cx).text().trim().to_owned();
         let said = if given.is_empty() {
-            words::settings_torbox::no_longer_asked()
+            words::settings_torbox::key_removed()
         } else {
-            words::settings_torbox::asked_from_now_on()
+            words::settings_torbox::key_kept()
         };
 
         self.keep_the_torbox_key(given, cx);

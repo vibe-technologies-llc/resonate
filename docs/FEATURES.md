@@ -154,12 +154,8 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   factor band, each band's scale factor searched, is untried without fdkaac to weigh it on)
 
 ## Later: Sources and providers
-- [S] A TorBox song paused or played past three hours stops at the next read that asks again: the link
-  it streams from lapses, and `resonate-torbox` does not ask for another as `resonate-ytmusic` does
-- [M] A TorBox account is played from the desktop alone, its songs with no cover or tag until one is
-  opened, and nothing can be searched for or added to it from here
-- [S · blocked: a TorBox account] TorBox is proved against a fake server alone: whether its download
-  hosts answer a `Range`, or redirect to a host the player then refuses, is not known
+- [M] Nothing downloads through TorBox yet: `resonate-torbox` adds, follows, fetches and deletes
+  downloads and the settings hold its key, but no part of the app calls it
 - [M · blocked: service] A Spotify playlist the account only follows is read off its public page,
   at most a hundred songs with no ISRC and nothing where it is private: Spotify's development mode
   answers `403` on `/playlists/<id>/items` unless the account owns or collaborates on it, and extended
@@ -175,6 +171,8 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [M · blocked: servers] Subsonic matches a recording id or ISRC but not the release-track id the
   inbox accepts: the API's `musicBrainzId` names the recording; nothing in a song names the release
   track
+- [S · blocked: a TorBox account] `resonate-torbox` is proved against a fake server alone: whether TorBox's
+  download hosts answer a `Range`, or redirect to a host the client then refuses, is not known
 
 ## Later: The vault
 - [L · blocked: flacenc] `flacenc` 0.5.1, the latest, caps the Rice parameter at 14, the rate at 96

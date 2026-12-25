@@ -269,7 +269,7 @@ that name. Every file argument goes through it.
 - **Another source's URI only where its scheme names a source this build's `Sources` holds**
   (`01:intro.flac` is a file here). Scheme and `localhost` are case-insensitive.
 - **A URI of a service played in place is the service's only where the settings set it**
-  (`served.rs`, `providers.md`: `subsonic:`, `jellyfin:`, `torbox:` (a song or album), `tidal:`, `hifi-api:`, `resonate:`, `monochrome:`, `dlna:`, each
+  (`served.rs`, `providers.md`: `subsonic:`, `jellyfin:`, `tidal:`, `hifi-api:`, `resonate:`, `monochrome:`, `dlna:`, each
   a song, album or artist; Monochrome's a song alone; `ytmusic:` is browsed and never queued; `dlna:`
   is the media servers on the local network wherever `online` is on, its album a server's folder): `queue_items_served` reads arguments
   through `Served::sources`, and an album or artist URI is queued as the songs the service lists
@@ -653,7 +653,7 @@ subject.
   one takes the key out of the file) and applied at once through `Renderers::vouch`, off the window's
   thread (`upnp.md`).
   A flag would name a device for one run only.
-- `backends` (empty unless set): a table of a service's scheme (`subsonic`, `jellyfin`, `torbox`, `tidal`,
+- `backends` (empty unless set): a table of a service's scheme (`subsonic`, `jellyfin`, `tidal`,
   `resonate`, `hifi-api`, `monochrome`, `ytmusic`) to an array of the roles turned on for it,
   `stream` and `download` (`Roles::read`, `Backends`). A scheme missing from the table keeps every
   role it offers, a role it does not offer is ignored with a warning, and a word that is neither
@@ -693,9 +693,10 @@ subject.
   a path inside the vault (`unusable_as_the_music_folder`), adds it to the roots unless one already
   reaches it. The pane chooses it from the *Music folders* box, where it is the root whose circle is
   filled (`ui.md`).
-- `torbox-key`: a TorBox account's API key (empty by default). With it and `online` on the account's
-  finished downloads are played in place (`providers.md`'s *A TorBox account played in place*);
-  `Config`'s `Debug` withholds it.
+- `torbox-key`: a TorBox account's API key (empty by default). Kept for a
+  download feature to hand to `resonate-torbox` (`providers.md`'s *The TorBox download client*); nothing
+  reads it yet beyond the settings pane, so no request is made with it. `Config`'s `Debug` withholds
+  it.
 - `hifi-secret`: the key the Resonate server (`resonate_core::RESONATE_WEB_ADDRESS`) lists. It
   registers the `resonate` provider on its own, beside `hifi-api` and whatever `hifi-api` and
   `hosted-services` say; it is never sent to a server `hifi-api` names (`providers.md`).
