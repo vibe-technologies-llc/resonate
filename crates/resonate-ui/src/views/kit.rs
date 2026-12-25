@@ -1583,6 +1583,7 @@ pub(crate) fn filter_strip() -> Div {
         .items_center()
         .max_w_full()
         .gap_1()
+        .mx(px(-theme::FOCUS_RING_WIDTH))
 }
 
 pub(crate) fn filter(

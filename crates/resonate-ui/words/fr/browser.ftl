@@ -160,7 +160,6 @@ see-all-tracks-hint = Passer à la liste complète des pistes de cet artiste
 see-all-discography = Tout voir
 see-all-discography-hint = Ouvrir la discographie complète de cet artiste
 similar-in-your-library = Similaires dans votre bibliothèque
-based-on-shared-genres = Selon les genres partagés
 about-artist = À propos
 your-listening = Votre écoute
 total-plays = Écoutes totales

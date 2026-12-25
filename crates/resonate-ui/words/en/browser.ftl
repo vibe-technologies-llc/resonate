@@ -153,7 +153,6 @@ see-all-tracks-hint = Switch to the full list of tracks by this artist
 see-all-discography = See all
 see-all-discography-hint = Open the full discography for this artist
 similar-in-your-library = Similar in your library
-based-on-shared-genres = Based on shared genres
 about-artist = About
 your-listening = Your listening
 total-plays = Total plays

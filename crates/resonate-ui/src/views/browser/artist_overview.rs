@@ -318,7 +318,7 @@ impl RootView {
             )
         });
 
-        let mut list = div().flex().flex_col().px_2().gap_0p5();
+        let mut list = div().flex().flex_col().px_6().gap_0p5();
 
         for (index, item) in shown.iter().enumerate() {
             let track = &item.track;
@@ -338,7 +338,7 @@ impl RootView {
                 .w_full()
                 .items_center()
                 .gap(px(listing::COLUMN_GAP))
-                .px_4()
+                .px_2()
                 .h(px(theme::top_track_height()))
                 .rounded_md()
                 .text_size(px(theme::text_sm()))
@@ -600,7 +600,14 @@ impl RootView {
                         cx,
                     )),
             )
-            .children(filters.map(|bar| div().flex_in_reading_order().px_3().child(bar)))
+            .children(filters.map(|bar| {
+                div()
+                    .flex_in_reading_order()
+                    .mt_neg_1()
+                    .pb_1()
+                    .px_6()
+                    .child(bar)
+            }))
             .child(Scrollbars::of(cx).strip("artist-overview-discography", scroll, cells))
     }
 
@@ -628,16 +635,7 @@ impl RootView {
                     .items_center()
                     .gap_3()
                     .px_6()
-                    .child(kit::shelf_name(words::browser::similar_in_your_library()))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .text_size(px(theme::text_xs()))
-                            .text_color(rgb(theme::faint()))
-                            .child(words::browser::based_on_shared_genres()),
-                    ),
+                    .child(kit::shelf_name(words::browser::similar_in_your_library())),
             )
             .child(Scrollbars::of(cx).strip("artist-similar-strip", scroll, cells))
     }

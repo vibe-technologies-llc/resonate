@@ -162,7 +162,6 @@ see-all-tracks-hint = מעבר לרשימה המלאה של הרצועות של 
 see-all-discography = הצגת הכול
 see-all-discography-hint = פתיחת הדיסקוגרפיה המלאה של האמן הזה
 similar-in-your-library = דומים בספרייה שלך
-based-on-shared-genres = לפי ז׳אנרים משותפים
 about-artist = אודות
 your-listening = ההאזנה שלך
 total-plays = סך ההשמעות
