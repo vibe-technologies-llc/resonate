@@ -1611,11 +1611,11 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   wider) and grow together in the same shares (`TITLE_SHARE_OF_AN_ARTIST`), so a wide window spreads
   its room over all three: with the title alone growing, the names stood at the left, everything
   else at the right and a hole between them. The title is medium, playing or not. **A track row's
-  star stands at the reading end, the length just before it**; a row with no star (the queue's, an opened
-  playlist's) ends with its length. `listing::ControlsRoom` says how many controls a listing keeps room for
-  before and after the length, so the header and every row line up: `A_TRACKS` is one of each (*Add this
-  song* while a playlist is being filled, a missing song's dismiss or a suggested one's download before; the
-  star, the want mark or the dismiss after), a queue row has a suggested song's download before, and
+  star stands beside its title (at the title's reading end), and every listing ends with its length
+  aligned to the reading end.** `listing::ControlsRoom` says how many controls a listing keeps room for
+  before the length, so the header and every row line up: `A_TRACKS` keeps room for two (*Add this
+  song* while a playlist is being filled, a missing song's dismiss and want mark, or a suggested
+  song's download and dismiss), a queue row has a suggested song's download before, and
   `NONE` is the playlist's: queueing, adding to a playlist and taking out are the row's menu's, and moving a
   row is a drag's or `alt-up`/`alt-down`'s, never buttons on the row.
   The album cell is a link like the artist's

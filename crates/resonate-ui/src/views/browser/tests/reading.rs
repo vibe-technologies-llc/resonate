@@ -110,6 +110,7 @@ fn a_song_row_runs_from_the_right_in_hebrew_its_length_at_the_left_end(cx: &mut 
 
     let english = (
         driven.bounds_of("track-1"),
+        driven.bounds_of("track-favourite-0"),
         driven.bounds_of("track-length-0"),
     );
 
@@ -117,11 +118,22 @@ fn a_song_row_runs_from_the_right_in_hebrew_its_length_at_the_left_end(cx: &mut 
 
     let hebrew = (
         driven.bounds_of("track-1"),
+        driven.bounds_of("track-favourite-0"),
         driven.bounds_of("track-length-0"),
     );
 
-    assert!(english.1.left() > english.0.center().x);
-    assert!(hebrew.1.right() < hebrew.0.center().x);
+    assert!(english.2.left() > english.0.center().x);
+    assert!(english.1.right() < english.2.left());
+    assert!(
+        (f32::from(english.0.right() - english.2.right()) - crate::views::listing::ROW_INSET).abs()
+            <= 1.0
+    );
+    assert!(hebrew.2.right() < hebrew.0.center().x);
+    assert!(hebrew.1.left() > hebrew.2.right());
+    assert!(
+        (f32::from(hebrew.2.left() - hebrew.0.left()) - crate::views::listing::ROW_INSET).abs()
+            <= 1.0
+    );
 }
 
 #[gpui::test]

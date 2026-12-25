@@ -547,9 +547,9 @@ impl RootView {
                 )
             })
             .child(
-                browser::controls_place_of(listing::ControlsRoom::A_TRACKS.before_the_length).when(
-                    downloads || queued,
-                    |cell| {
+                browser::controls_place_of(listing::ControlsRoom::A_TRACKS.before_the_length)
+                    .gap(px(browser::CONTROL_GAP))
+                    .when(downloads || queued, |cell| {
                         cell.child(if queued {
                             kit::mark_when(
                                 Press::Greyed,
@@ -572,25 +572,24 @@ impl RootView {
                                 cx,
                             )
                         })
-                    },
-                ),
+                    })
+                    .child(self.in_the_pane_ring(
+                        kit::icon_button(
+                            ("woven-explore-dismiss", index),
+                            Icon::Close,
+                            words::suggestions::explore_dismiss_song(title.as_str()),
+                        ),
+                        move |this, _, cx| {
+                            cx.stop_propagation();
+                            this.suggestions.update(cx, |pane, _| {
+                                pane.explore.dismiss(dismissing.clone());
+                            });
+                            cx.notify();
+                        },
+                        cx,
+                    )),
             )
             .child(listing::length_cell(SharedString::from(length)))
-            .child(self.in_the_pane_ring(
-                kit::icon_button(
-                    ("woven-explore-dismiss", index),
-                    Icon::Close,
-                    words::suggestions::explore_dismiss_song(title.as_str()),
-                ),
-                move |this, _, cx| {
-                    cx.stop_propagation();
-                    this.suggestions.update(cx, |pane, _| {
-                        pane.explore.dismiss(dismissing.clone());
-                    });
-                    cx.notify();
-                },
-                cx,
-            ))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.play_mixed(&all_entries, index, false, cx);
             }))

@@ -451,6 +451,34 @@ impl RootView {
             .and_then(|song| song.track)
             .map(|track| SharedString::from(track.to_string()));
 
+        let favourite = row.song().cloned();
+        let starred = favourite
+            .as_ref()
+            .filter(|song| self.server.read(cx).keeps_favourites(&song.location))
+            .cloned();
+        let star = starred.map(|song| {
+            let favoured = self.server.read(cx).is_favoured(&song);
+            let saying = if favoured {
+                words::browser::unfavour_hint()
+            } else {
+                words::browser::favour_hint()
+            };
+            let which = SharedString::from(song.location.to_uri());
+            self.in_the_pane_ring(
+                kit::star(("server-row-favourite", index), favoured, which, saying),
+                move |this, _, cx| {
+                    cx.stop_propagation();
+                    this.favour_a_served_song(song.clone(), cx);
+                },
+                cx,
+            )
+            .when(!favoured, |mark| {
+                mark.opacity(0.0)
+                    .group_hover(crate::views::playlists::ROW_GROUP, |mark| mark.opacity(1.0))
+            })
+        });
+        let is_song = row.song().is_some();
+
         let open = div()
             .id(("server-row", index))
             .debug_selector(move || format!("server-row-{index}"))
@@ -481,14 +509,19 @@ impl RootView {
                     .flex_1()
                     .min_w(px(0.0))
                     .child(
-                        div().flex_in_reading_order().items_center().gap_2().child(
-                            div()
-                                .min_w(px(0.0))
-                                .truncate()
-                                .ends_in_an_ellipsis()
-                                .text_color(rgb(theme::text()))
-                                .child(SharedString::from(title)),
-                        ),
+                        div()
+                            .flex_in_reading_order()
+                            .items_center()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .min_w(px(0.0))
+                                    .truncate()
+                                    .ends_in_an_ellipsis()
+                                    .text_color(rgb(theme::text()))
+                                    .child(SharedString::from(title)),
+                            )
+                            .children(star),
                     )
                     .when_some(by, |column, by| {
                         column.child(
@@ -501,14 +534,12 @@ impl RootView {
                         )
                     }),
             )
-            .when_some(figure, |open, figure| open.child(kit::figure(figure)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !press_does_nothing {
                     this.press_a_row_of_the_server(pressed.clone(), from.clone(), cx);
                 }
             }));
 
-        let favourite = row.song().cloned();
         row_frame()
             .group(crate::views::playlists::ROW_GROUP)
             .when(!press_does_nothing, |row| {
@@ -516,6 +547,16 @@ impl RootView {
             })
             .child(open)
             .child(self.server_controls(index, location, favourite, cx))
+            .when(is_song, |row| {
+                row.child(listing::length_cell(SharedString::from(
+                    figure.clone().unwrap_or_default(),
+                )))
+            })
+            .when(!is_song, |row| {
+                row.when_some(figure, |row, figure| {
+                    row.child(kit::figure(figure).flex_none().text_at_the_end())
+                })
+            })
             .into_any_element()
     }
 
@@ -551,22 +592,6 @@ impl RootView {
                 cx,
             )
         });
-        let starred =
-            favourite.filter(|song| self.server.read(cx).keeps_favourites(&song.location));
-        let star = starred.map(|song| {
-            let favoured = self.server.read(cx).is_favoured(&song);
-            let saying = if favoured {
-                words::browser::unfavour_hint()
-            } else {
-                words::browser::favour_hint()
-            };
-            let which = SharedString::from(song.location.to_uri());
-            self.in_the_pane_ring(
-                kit::star(("server-row-favourite", index), favoured, which, saying),
-                move |this, _, cx| this.favour_a_served_song(song.clone(), cx),
-                cx,
-            )
-        });
         let plays = self.server.read(cx).plays_songs(&location);
         let playing = location.clone();
         let next = location.clone();
@@ -574,7 +599,6 @@ impl RootView {
 
         let controls = self
             .row_controls(("server-controls", index), cx)
-            .children(star)
             .children(keep);
 
         div()

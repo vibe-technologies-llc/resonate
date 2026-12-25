@@ -219,23 +219,19 @@ pub(crate) fn reads(clauses: &[String]) -> Div {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ControlsRoom {
     pub(crate) before_the_length: usize,
-    pub(crate) after_the_length: usize,
 }
 
 impl ControlsRoom {
     pub(crate) const NONE: Self = Self {
         before_the_length: 0,
-        after_the_length: 0,
     };
 
     pub(crate) const A_TRACKS: Self = Self {
-        before_the_length: 1,
-        after_the_length: 1,
+        before_the_length: 2,
     };
 
-    fn widths(self) -> [Option<f32>; 2] {
-        [self.before_the_length, self.after_the_length]
-            .map(|controls| (controls > 0).then(|| browser::controls_width(controls)))
+    fn width(self) -> Option<f32> {
+        (self.before_the_length > 0).then(|| browser::controls_width(self.before_the_length))
     }
 }
 
@@ -297,16 +293,14 @@ impl Shown {
 
     fn width(self, lists: Lists, controls: ControlsRoom) -> f32 {
         let scale = theme::worn().text_size.scale();
-        let [before, after] = controls.widths();
 
         let beside_names = [
             Some(theme::row_number()),
             (lists == Lists::ManyAlbums).then(theme::row_cover),
             self.album.then_some(ALBUM_AT_LEAST * scale),
             self.format.then(theme::row_format),
+            controls.width(),
             Some(theme::row_length()),
-            before,
-            after,
         ]
         .into_iter()
         .flatten()
@@ -404,6 +398,7 @@ pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
     title_room()
         .flex_in_reading_order()
         .items_center()
+        .gap_1()
         .child(titled(
             div().min_w(px(0.0)).truncate().ends_in_an_ellipsis(),
             title,
@@ -646,7 +641,7 @@ pub(crate) fn columns(
         cx,
     );
 
-    let [before, after] = room.widths();
+    let before = room.width();
 
     kit::column_header()
         .relative()
@@ -661,7 +656,6 @@ pub(crate) fn columns(
         .when(shown.format, |header| header.child(format))
         .children(before.map(kept_for_controls))
         .child(length)
-        .children(after.map(kept_for_controls))
 }
 
 fn kept_for_controls(width: f32) -> Div {

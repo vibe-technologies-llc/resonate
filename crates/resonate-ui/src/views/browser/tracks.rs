@@ -355,11 +355,19 @@ impl RootView {
                     cx,
                 ))
             })
-            .child(listing::title_cell(
-                SharedString::from(track.title.clone()),
-                lit_title,
-                playing,
-            ))
+            .child(
+                listing::title_cell(SharedString::from(track.title.clone()), lit_title, playing)
+                    .child(
+                        self.favour_mark_under(
+                            ("track-favourite", index),
+                            Favoured::Track(id),
+                            favourite,
+                            ROW_GROUP,
+                            cx,
+                        )
+                        .when(menued_row, |mark| mark.opacity(1.0)),
+                    ),
+            )
             .child(listing::artist_cell(
                 self.opens(
                     ("track-artist", index),
@@ -410,16 +418,6 @@ impl RootView {
                         .unwrap_or_default(),
                 ))
                 .debug_selector(move || format!("track-length-{index}")),
-            )
-            .child(
-                self.favour_mark_under(
-                    ("track-favourite", index),
-                    Favoured::Track(id),
-                    favourite,
-                    ROW_GROUP,
-                    cx,
-                )
-                .when(menued_row, |mark| mark.opacity(1.0)),
             )
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if let Some(Chooses { shift, row }) = chooses

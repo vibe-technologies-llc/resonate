@@ -372,13 +372,31 @@ impl RootView {
                         .min_w(px(0.0))
                         .child(
                             div()
-                                .text_size(px(theme::text_sm()))
-                                .line_height(px(theme::text_sm() * TOP_TRACK_NAMES_LEADING))
-                                .font_weight(listing::title_weight(is_playing))
-                                .text_color(rgb(theme::text()))
-                                .truncate()
-                                .ends_in_an_ellipsis()
-                                .child(SharedString::from(track.title.clone())),
+                                .flex_in_reading_order()
+                                .items_center()
+                                .gap_1()
+                                .min_w(px(0.0))
+                                .child(
+                                    div()
+                                        .min_w(px(0.0))
+                                        .text_size(px(theme::text_sm()))
+                                        .line_height(px(theme::text_sm() * TOP_TRACK_NAMES_LEADING))
+                                        .font_weight(listing::title_weight(is_playing))
+                                        .text_color(rgb(theme::text()))
+                                        .truncate()
+                                        .ends_in_an_ellipsis()
+                                        .child(SharedString::from(track.title.clone())),
+                                )
+                                .child(
+                                    self.favour_mark_under(
+                                        ("artist-top-favourite", index),
+                                        Favoured::Track(id),
+                                        favourite,
+                                        ROW_GROUP,
+                                        cx,
+                                    )
+                                    .when(menued_row, |mark| mark.opacity(1.0)),
+                                ),
                         )
                         .when_some(item.album_title.clone(), |col, album_title| {
                             col.child(
@@ -416,16 +434,6 @@ impl RootView {
                         .map(|duration| format::clock(duration, track.spec.rate))
                         .unwrap_or_default(),
                 )))
-                .child(
-                    self.favour_mark_under(
-                        ("artist-top-favourite", index),
-                        Favoured::Track(id),
-                        favourite,
-                        ROW_GROUP,
-                        cx,
-                    )
-                    .when(menued_row, |mark| mark.opacity(1.0)),
-                )
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     this.play_the_row(Plays::TheseRows, &played_rows, index, window, cx);
                 }));

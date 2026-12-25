@@ -113,10 +113,6 @@ impl RootView {
             _ => None,
         };
         let mark = self.want_mark(asks, cx);
-        let (mark_before_the_length, mark_after_the_length) = match &beside {
-            Beside::ARun => (Some(mark), None),
-            Beside::AnAlbum | Beside::ASearch { .. } => (None, Some(mark)),
-        };
         let lists = match beside {
             Beside::AnAlbum => listing::Lists::OneAlbum,
             Beside::ARun | Beside::ASearch { .. } => listing::Lists::ManyAlbums,
@@ -258,10 +254,9 @@ impl RootView {
                             cx,
                         ))
                     })
-                    .children(mark_before_the_length),
+                    .child(mark),
             )
-            .child(listing::length_cell(length).text_color(rgb(theme::faint())))
-            .children(mark_after_the_length);
+            .child(listing::length_cell(length).text_color(rgb(theme::faint())));
 
         let row = row.id(id);
         let row = match missing {

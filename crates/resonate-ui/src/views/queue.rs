@@ -423,7 +423,6 @@ const HANDOFFS_OFFERED: usize = 2;
 
 const A_DOWNLOAD: ControlsRoom = ControlsRoom {
     before_the_length: 1,
-    after_the_length: 0,
 };
 
 const KEPT_GESTURES: usize = 16;
