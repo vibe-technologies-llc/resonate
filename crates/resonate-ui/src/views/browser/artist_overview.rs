@@ -201,25 +201,22 @@ impl RootView {
             return None;
         }
 
-        let mut bar = kit::segmented();
+        let mut bar = kit::filter_strip();
 
         for (filter, count) in categories {
-            bar = bar.child(
-                self.in_the_pane_ring(
-                    kit::segment(
-                        ElementId::NamedInteger(id_prefix.into(), filter as u64),
-                        filter.label(),
-                        active == filter,
-                    )
-                    .gap_1p5()
-                    .child(kit::figure(format::count(count)).text_color(rgb(theme::faint()))),
-                    move |this, _, cx| {
-                        this.shows.discography = filter;
-                        cx.notify();
-                    },
-                    cx,
+            bar = bar.child(self.in_the_pane_ring(
+                kit::filter(
+                    ElementId::NamedInteger(id_prefix.into(), filter as u64),
+                    filter.label(),
+                    count,
+                    active == filter,
                 ),
-            );
+                move |this, _, cx| {
+                    this.shows.discography = filter;
+                    cx.notify();
+                },
+                cx,
+            ));
         }
 
         Some(bar)
@@ -586,12 +583,10 @@ impl RootView {
             .child(
                 div()
                     .flex_in_reading_order()
-                    .flex_wrap()
                     .items_center()
                     .gap_3()
                     .px_6()
                     .child(kit::shelf_name(words::browser::discography()))
-                    .children(filters)
                     .child(div().flex_1())
                     .child(self.in_the_pane_ring(
                         kit::button(
@@ -605,6 +600,7 @@ impl RootView {
                         cx,
                     )),
             )
+            .children(filters.map(|bar| div().flex_in_reading_order().px_3().child(bar)))
             .child(Scrollbars::of(cx).strip("artist-overview-discography", scroll, cells))
     }
 

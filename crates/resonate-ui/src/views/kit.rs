@@ -1576,6 +1576,70 @@ pub(crate) fn segment(
         .child(as_wide_as_when_chosen(label))
 }
 
+pub(crate) fn filter_strip() -> Div {
+    div()
+        .flex_in_reading_order()
+        .flex_wrap()
+        .items_center()
+        .max_w_full()
+        .gap_1()
+}
+
+pub(crate) fn filter(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    count: usize,
+    chosen: bool,
+) -> Stateful<Div> {
+    let id = id.into();
+    let label = label.into();
+    let count_colour = if chosen {
+        theme::muted()
+    } else {
+        theme::faint()
+    };
+
+    div()
+        .id(id.clone())
+        .found_as(&id)
+        .named_as(Role::RadioButton, &label, "")
+        .thrown(chosen)
+        .relative()
+        .flex_in_reading_order()
+        .flex_none()
+        .items_center()
+        .gap_1p5()
+        .px_3()
+        .py_1()
+        .rounded_full()
+        .text_size(px(theme::text_sm()))
+        .whitespace_nowrap()
+        .cursor_pointer()
+        .child(motion::shown_while(
+            focus::beneath_the_ring(div())
+                .rounded_full()
+                .bg(theme::tinted(theme::text(), ROUND_BUTTON_WASH)),
+            "chosen",
+            chosen,
+        ))
+        .when_else(
+            chosen,
+            |filter| {
+                filter
+                    .text_color(rgb(theme::text()))
+                    .font_weight(FontWeight::SEMIBOLD)
+            },
+            |filter| {
+                filter
+                    .text_color(rgb(theme::muted()))
+                    .font_weight(FontWeight::MEDIUM)
+                    .lit_under_the_pointer(id, |filter| filter.text_color(rgb(theme::text())))
+            },
+        )
+        .child(as_wide_as_when_chosen(label))
+        .child(figure(format::count(count)).text_color(rgb(count_colour)))
+}
+
 pub(crate) fn tab_strip() -> Div {
     div()
         .flex_in_reading_order()

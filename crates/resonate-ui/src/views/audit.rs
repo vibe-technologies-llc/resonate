@@ -4,7 +4,7 @@ mod tests {
 
     const CLICKED: &str = ".on_click(";
 
-    const NAMES_A_ROLE: [&str; 20] = [
+    const NAMES_A_ROLE: [&str; 21] = [
         "said_as(",
         "named_as(",
         "listed_as(",
@@ -18,6 +18,7 @@ mod tests {
         "kit::button(",
         "kit::icon_button(",
         "kit::segment(",
+        "kit::filter(",
         "kit::pick(",
         "kit::radio_row(",
         "kit::checkbox(",
@@ -27,11 +28,12 @@ mod tests {
         "kit::play_on_the_art(",
     ];
 
-    const HAS_AN_ID: [&str; 5] = [
+    const HAS_AN_ID: [&str; 6] = [
         ".id(",
         "kit::button(",
         "kit::icon_button(",
         "kit::segment(",
+        "kit::filter(",
         "kit::play_on_the_art(",
     ];
 
