@@ -74,9 +74,11 @@ fn main() {
             ["key", code, "down"] => fake.keyboard_key(number(code) as u32, 1),
             ["key", code, "up"] => fake.keyboard_key(number(code) as u32, 0),
             ["sleep", seconds] => thread::sleep(Duration::from_secs_f64(number(seconds))),
+
             ["drag", x0, y0, x1, y1, steps] => {
                 let (from, to) = ((number(x0), number(y0)), (number(x1), number(y1)));
                 let steps = number(steps) as u32;
+
                 for step in 1..=steps {
                     let share = f64::from(step) / f64::from(steps);
 
@@ -88,9 +90,11 @@ fn main() {
                     thread::sleep(STEP_EVERY);
                 }
             }
+
             ["quit"] => break,
             _ => {}
         }
+
         connection.flush().expect("the flush");
         queue.roundtrip(&mut state).expect("the roundtrip");
         println!("fakein: done {line}");
