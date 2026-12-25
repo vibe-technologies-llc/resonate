@@ -1,9 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{
-    Bounds, Modifiers, MouseButton, Pixels, Point, TestAppContext, TestBackgroundExecutorExt as _,
-    point,
-};
+use gpui::{Bounds, Modifiers, MouseButton, Pixels, Point, TestAppContext, point};
 use resonate_core::{Volume, ZoneId};
 use resonate_library::Library;
 
@@ -164,7 +161,7 @@ fn steps_taken_before_the_engine_answers_each_add_to_the_level_aimed_at(cx: &mut
     let aimed = driven.read(|root, cx| root.volume_now(cx));
 
     driven.until(|root, cx| close(heard(root, cx), 0.65));
-    driven.cx.executor().advance_clock(SETTLED_BY);
+    driven.cx.advance_clock(SETTLED_BY);
     driven.settle();
 
     let settled = driven.read(|root, cx| (root.volume_now(cx), heard(root, cx)));

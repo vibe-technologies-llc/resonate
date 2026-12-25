@@ -1799,7 +1799,8 @@ impl RootView {
             return false;
         };
 
-        let turned = f32::from(event.delta.pixel_delta(px(PIXELS_PER_NOTCH)).y);
+        let notch = px(PIXELS_PER_NOTCH);
+        let turned = f32::from(event.delta.pixel_delta(notch, gpui::size(notch, notch)).y);
         let notches = f64::from(turned / PIXELS_PER_NOTCH);
         let changed = self
             .equaliser

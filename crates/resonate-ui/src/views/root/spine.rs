@@ -212,7 +212,7 @@ mod tests {
     }
 
     fn rested(driven: &mut Driven) {
-        driven.cx.executor().advance_clock(EDGE_LIGHTS_AFTER);
+        driven.cx.advance_clock(EDGE_LIGHTS_AFTER);
         driven.settle();
     }
 

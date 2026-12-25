@@ -1,13 +1,13 @@
 use std::{ops::Range, time::Duration};
 
 use gpui::{
-    App, Bounds, ContentMask, Context, CursorStyle, DispatchPhase, Element, ElementId,
-    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    GlobalElementId, InputHandler, InspectorElementId, IntoElement, KeyBinding, LayoutId,
-    LineLayout, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, OperatingSystem,
-    PaintQuad, Pixels, Point, Render, Role, ShapedLine, SharedString, Style, Task, TextAlign,
-    TextRun, UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, prelude::*, px,
-    relative, rgb, rgba, size,
+    App, Bounds, ClipboardKind, ContentMask, Context, CursorStyle, DispatchPhase, Element,
+    ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
+    Focusable, GlobalElementId, InputHandler, InspectorElementId, IntoElement, KeyBinding,
+    LayoutId, LineLayout, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    OperatingSystem, PaintQuad, Pixels, Point, Render, Role, ShapedLine, SharedString, Style, Task,
+    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, actions, div, fill, point,
+    prelude::*, px, relative, rgb, rgba, size,
 };
 
 use crate::{
@@ -481,7 +481,10 @@ impl Field {
     }
 
     fn paste_clipboard(&mut self, _: &PasteClipboard, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+        let Some(text) = cx
+            .read_clipboard(ClipboardKind::Standard)
+            .and_then(|item| item.text())
+        else {
             return;
         };
 

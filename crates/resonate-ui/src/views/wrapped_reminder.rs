@@ -135,7 +135,7 @@ mod tests {
         time::{Duration, SystemTime},
     };
 
-    use gpui::{TestAppContext, TestBackgroundExecutorExt as _};
+    use gpui::TestAppContext;
     use resonate_library::{Library, TrackQuery};
 
     use super::*;
@@ -187,7 +187,7 @@ mod tests {
 
     fn past_the_reminder(driven: &mut Driven) {
         for _ in 0..3 {
-            driven.cx.executor().advance_clock(REMINDED_AFTER);
+            driven.cx.advance_clock(REMINDED_AFTER);
             driven.settle();
         }
     }

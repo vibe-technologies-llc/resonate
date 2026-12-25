@@ -1,9 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{
-    Modifiers, MouseButton, Pixels, Point, TestAppContext, TestBackgroundExecutorExt as _, point,
-    px, size,
-};
+use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point, px, size};
 use parking_lot::Mutex;
 use resonate_core::{ArtistId, ArtistsDrawn, MediaLocation, SourceId, TrackId, ZoneId};
 use resonate_library::{ARRIVING, ArtistProfile, Genre, Library, LifeSpan, Link};
@@ -281,7 +278,7 @@ fn a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own(cx: &mut T
 
     let shown_once_landed = driven.cx.debug_bounds("download-0").is_some();
 
-    driven.cx.executor().advance_clock(LANDED_STAYS_FOR);
+    driven.cx.advance_clock(LANDED_STAYS_FOR);
     driven.settle();
 
     let leaving = driven.read(|root, cx| {
@@ -293,7 +290,7 @@ fn a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own(cx: &mut T
     });
     let drawn_as_it_leaves = driven.cx.debug_bounds("download-0").is_some();
 
-    driven.cx.executor().advance_clock(motion::LEAVES_OVER);
+    driven.cx.advance_clock(motion::LEAVES_OVER);
     driven.settle();
 
     let left = driven.read(|root, cx| root.library.read(cx).downloads().is_empty());

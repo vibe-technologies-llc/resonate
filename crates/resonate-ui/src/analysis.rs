@@ -478,7 +478,7 @@ fn settled(
 mod tests {
     use std::sync::Arc;
 
-    use gpui::{AppContext as _, Entity, TestAppContext, TestBackgroundExecutorExt as _};
+    use gpui::{AppContext as _, Entity, TestAppContext};
     use resonate_engine::Watch;
     use resonate_library::{Fingerprinters, Library};
 
@@ -508,7 +508,7 @@ mod tests {
 
     fn beats(cx: &mut TestAppContext, count: u32) {
         for _ in 0..count {
-            cx.executor().advance_clock(PROGRESS_EVERY);
+            cx.advance_clock(PROGRESS_EVERY);
             cx.run_until_parked();
         }
     }

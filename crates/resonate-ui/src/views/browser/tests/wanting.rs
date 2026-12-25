@@ -3,7 +3,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use gpui::{ClipboardItem, TestAppContext};
+use gpui::{ClipboardItem, ClipboardKind, TestAppContext};
 use parking_lot::Mutex;
 use resonate_core::SourceId;
 use resonate_library::{EnrichOptions, Fingerprinters, Library, MissingTrack};
@@ -403,9 +403,10 @@ fn a_playlist_link_pasted_into_the_search_wants_every_song_it_holds_that_is_not_
     let search = driven.read(|root, _| root.typed.search.clone());
 
     driven.cx.update(|window, cx| {
-        cx.write_to_clipboard(ClipboardItem::new_string(format!(
-            "https://www.deezer.com/en/playlist/{NCS_PLAYLIST}"
-        )));
+        cx.write_clipboard(
+            ClipboardKind::Standard,
+            ClipboardItem::new_string(format!("https://www.deezer.com/en/playlist/{NCS_PLAYLIST}")),
+        );
         search.update(cx, |search, cx| search.pastes(window, cx));
     });
     driven.until(|_, _| !asked.lock().is_empty());
@@ -448,9 +449,12 @@ fn a_song_link_pasted_into_the_search_is_downloaded_and_leaves_the_box_as_it_was
     let search = driven.read(|root, _| root.typed.search.clone());
 
     driven.cx.update(|window, cx| {
-        cx.write_to_clipboard(ClipboardItem::new_string(
-            "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=a1".to_owned(),
-        ));
+        cx.write_clipboard(
+            ClipboardKind::Standard,
+            ClipboardItem::new_string(
+                "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=a1".to_owned(),
+            ),
+        );
         search.update(cx, |search, cx| search.pastes(window, cx));
     });
     driven.until(|_, _| !asked.lock().is_empty());
@@ -495,9 +499,12 @@ fn an_album_link_pasted_into_the_search_wants_every_song_of_the_album_it_names(
     let search = driven.read(|root, _| root.typed.search.clone());
 
     driven.cx.update(|window, cx| {
-        cx.write_to_clipboard(ClipboardItem::new_string(format!(
-            "https://musicbrainz.org/release-group/{LANTERN_TONIGHT_GROUP}"
-        )));
+        cx.write_clipboard(
+            ClipboardKind::Standard,
+            ClipboardItem::new_string(format!(
+                "https://musicbrainz.org/release-group/{LANTERN_TONIGHT_GROUP}"
+            )),
+        );
         search.update(cx, |search, cx| search.pastes(window, cx));
     });
     driven.until(|_, _| !asked.lock().is_empty());

@@ -372,6 +372,9 @@ here, add it there.
   moves*).
 - **`smallvec`** (`union`, `const_generics`): collections built repeatedly and nearly always small;
   queue, playlist and catalog reads stay `Vec`.
+  It is held at 1.16, the line gpui, `symphonia`, `rusqlite` and `parking_lot` take: 2.0 would
+  build a second copy beside theirs in every build, and gpui's own API hands out 1.16's type.
+  It moves with gpui.
 - **`rustls-native-certs`**, **`webpki-root-certs`**, **`rustls`**: `resonate-fetch`'s, for a server
   behind a private CA (`providers.md`), and `resonate-sync`'s for the QUIC connection's roots
   (`quic/device.rs`, under `device`). The first reads the system store; the second is the Mozilla

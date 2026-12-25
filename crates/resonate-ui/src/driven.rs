@@ -490,7 +490,7 @@ impl Driven {
 
     pub(crate) fn settle(&mut self) {
         self.cx.run_until_parked_with_frame();
-        self.cx.executor().advance_clock(FRAME);
+        self.cx.advance_clock(FRAME);
         self.cx.run_until_parked_with_frame();
         self.cx.update(|window, _| window.refresh());
         self.cx.run_until_parked_with_frame();
@@ -524,7 +524,7 @@ impl Driven {
                 "the window never came to the state asked for"
             );
 
-            self.cx.executor().advance_clock(beyond_a_frame);
+            self.cx.advance_clock(beyond_a_frame);
             thread::sleep(FRAME);
         }
     }
@@ -830,7 +830,7 @@ pub(crate) fn recording_what_is_stored(
 
 #[cfg(test)]
 mod tests {
-    use gpui::{GlobalContext as _, NavigationDirection};
+    use gpui::{ClipboardKind, GlobalContext as _, NavigationDirection};
     use resonate_core::Span;
     use resonate_engine::Placement;
     use resonate_library::{Direction, Maker, SortOrder};
@@ -2130,7 +2130,7 @@ mod tests {
         let recorded = recording_what_is_stored(&mut driven);
 
         volume_set(&mut driven, 0.25);
-        driven.cx.executor().advance_clock(VOLUME_SETTLED_BY);
+        driven.cx.advance_clock(VOLUME_SETTLED_BY);
         driven.settle();
         stored_through_the_writer(&mut driven, &recorded);
 
@@ -2151,7 +2151,7 @@ mod tests {
 
         volume_set(&mut driven, 0.75);
         zone_shown(&mut driven, ZoneId::FIRST);
-        driven.cx.executor().advance_clock(VOLUME_SETTLED_BY);
+        driven.cx.advance_clock(VOLUME_SETTLED_BY);
         driven.settle();
         stored_through_the_writer(&mut driven, &recorded);
 
@@ -2229,7 +2229,7 @@ mod tests {
                 .update(cx, |remembered, _| remembered.remember_window_size(true));
         });
         driven.cx.simulate_resize(resized);
-        driven.cx.executor().advance_clock(WINDOW_SIZE_SETTLED_BY);
+        driven.cx.advance_clock(WINDOW_SIZE_SETTLED_BY);
         driven.settle();
         stored_through_the_writer(&mut driven, &recorded);
         driven.root.update(&mut driven.cx, |root, cx| {
@@ -2312,7 +2312,7 @@ mod tests {
         let at = driven.centre_of("listen");
 
         driven.hover(at);
-        driven.cx.executor().advance_clock(HINT_SHOWN_BY);
+        driven.cx.advance_clock(HINT_SHOWN_BY);
         driven.settle();
 
         assert!(
@@ -2333,7 +2333,7 @@ mod tests {
         driven.hover(at);
         driven.cx.simulate_click(at, Modifiers::none());
         driven.settle();
-        driven.cx.executor().advance_clock(HINT_SHOWN_BY);
+        driven.cx.advance_clock(HINT_SHOWN_BY);
         driven.settle();
 
         assert!(driven.read(|root, cx| root.listen.read(cx).is_open()));
@@ -2959,10 +2959,7 @@ mod tests {
 
         let while_crossing = the_panel_beneath_stands(&mut driven);
 
-        driven
-            .cx
-            .executor()
-            .advance_clock(Duration::from_millis(300));
+        driven.cx.advance_clock(Duration::from_millis(300));
 
         let once_crossed = the_panel_beneath_stands(&mut driven);
 
@@ -2972,10 +2969,7 @@ mod tests {
         let beneath = driven.centre_of("menu-beneath-2-0");
 
         driven.hover(beneath);
-        driven
-            .cx
-            .executor()
-            .advance_clock(Duration::from_millis(300));
+        driven.cx.advance_clock(Duration::from_millis(300));
 
         let reached = the_panel_beneath_stands(&mut driven);
 
@@ -4322,7 +4316,7 @@ mod tests {
 
     fn held_for(driven: &mut Driven, steps: u32) {
         for _ in 0..steps {
-            driven.cx.executor().advance_clock(A_CREEPING_STEP);
+            driven.cx.advance_clock(A_CREEPING_STEP);
             driven.settle();
         }
     }
@@ -7443,7 +7437,10 @@ mod tests {
         let mut driven = Driven::open(cx, catalog());
 
         driven.cx.update(|_, cx| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string("rush of".to_owned()));
+            cx.write_clipboard(
+                ClipboardKind::Standard,
+                gpui::ClipboardItem::new_string("rush of".to_owned()),
+            );
         });
         driven.cx.simulate_keystrokes("secondary-v");
         driven.settle();
@@ -7468,7 +7465,7 @@ mod tests {
         let mut seen_dark = false;
 
         for _ in 0..40 {
-            driven.cx.executor().advance_clock(FRAME * 4);
+            driven.cx.advance_clock(FRAME * 4);
             driven.settle();
             seen_dark |= !lit(&mut driven);
         }
@@ -7480,11 +7477,11 @@ mod tests {
             .update(|_, cx| cx.global::<ResonateApp>().caret.clone());
 
         caret.steady();
-        driven.cx.executor().advance_clock(Duration::from_secs(2));
+        driven.cx.advance_clock(Duration::from_secs(2));
         driven.settle();
 
         for _ in 0..40 {
-            driven.cx.executor().advance_clock(FRAME * 4);
+            driven.cx.advance_clock(FRAME * 4);
             driven.settle();
 
             assert!(
@@ -8603,7 +8600,7 @@ mod tests {
             driven.cx.update(|_, cx| {
                 model.update(cx, |library, cx| library.set_query(typed, cx));
             });
-            driven.cx.executor().advance_clock(Duration::from_secs(1));
+            driven.cx.advance_clock(Duration::from_secs(1));
             driven.settle();
         };
 
@@ -11150,7 +11147,7 @@ mod tests {
             "the controls did not arrive with the view"
         );
 
-        driven.cx.executor().advance_clock(Duration::from_secs(5));
+        driven.cx.advance_clock(Duration::from_secs(5));
         driven.settle();
 
         assert!(

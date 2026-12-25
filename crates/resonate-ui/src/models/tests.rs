@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use gpui::{Context, Entity, GlobalContext as _, TestAppContext, TestBackgroundExecutorExt as _};
+use gpui::{Context, Entity, GlobalContext as _, TestAppContext};
 use parking_lot::Mutex;
 use resonate_core::{AlbumId, ArtistId, MediaLocation, SourceId};
 use resonate_library::{
@@ -404,11 +404,7 @@ fn a_keep_replacing_a_lossy_song_is_taken_up_at_open_and_kept_on_with_youtube_mu
     keeping.until_asked(1);
 
     for _ in 0..3 {
-        keeping
-            .driven
-            .cx
-            .executor()
-            .advance_clock(KEEPS_LOOKED_AT_EVERY);
+        keeping.driven.cx.advance_clock(KEEPS_LOOKED_AT_EVERY);
         keeping.driven.settle();
     }
 

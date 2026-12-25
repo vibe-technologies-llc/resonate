@@ -91,6 +91,7 @@ fn notches_turned(delta: ScrollDelta) -> f32 {
     match delta {
         ScrollDelta::Lines(lines) => lines.y / LINES_A_WHEEL_NOTCH,
         ScrollDelta::Pixels(pixels) => f32::from(pixels.y) / PIXELS_A_NOTCH,
+        ScrollDelta::Pages(pages) => pages.y,
     }
 }
 
@@ -2060,10 +2061,15 @@ mod tests {
     fn one_wheel_notch_is_one_step_of_the_volume_though_gpui_hands_it_over_as_three_lines() {
         let a_wheel_notch = ScrollDelta::Lines(gpui::point(0.0, LINES_A_WHEEL_NOTCH));
         let a_touchpad_notch = ScrollDelta::Pixels(gpui::point(px(0.0), px(PIXELS_A_NOTCH)));
+        let a_wheel_set_to_turn_pages = ScrollDelta::Pages(gpui::point(0.0, 1.0));
         let down_a_notch = ScrollDelta::Lines(gpui::point(0.0, -LINES_A_WHEEL_NOTCH));
 
         assert_eq!(notches_turned(a_wheel_notch) * VOLUME_A_NOTCH, 0.05);
         assert_eq!(notches_turned(a_touchpad_notch) * VOLUME_A_NOTCH, 0.05);
+        assert_eq!(
+            notches_turned(a_wheel_set_to_turn_pages) * VOLUME_A_NOTCH,
+            0.05
+        );
         assert_eq!(notches_turned(down_a_notch) * VOLUME_A_NOTCH, -0.05);
     }
 

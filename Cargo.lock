@@ -60,7 +60,7 @@ dependencies = [
  "accesskit_atspi_common",
  "async-channel",
  "async-executor",
- "async-task",
+ "async-task 4.8.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "atspi",
  "futures-lite",
  "futures-util",
@@ -483,7 +483,7 @@ version = "1.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f426a31126c735126297bc5ea7a521263c9faff4f63ca415267ee625651c4f37"
 dependencies = [
- "async-task",
+ "async-task 4.8.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "concurrent-queue",
  "fastrand",
  "futures-lite",
@@ -541,7 +541,7 @@ dependencies = [
  "async-io",
  "async-lock",
  "async-signal",
- "async-task",
+ "async-task 4.8.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "blocking",
  "cfg-if",
  "event-listener",
@@ -583,6 +583,11 @@ name = "async-task"
 version = "4.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba73fde82d895a41b0f864a3657264424d9804474e343edc5ca2a4a804218736"
+
+[[package]]
+name = "async-task"
+version = "4.8.0"
+source = "git+https://github.com/Veykril/async-task?rev=e91a66cfe9fbdbebe189d86a30d7957cececdc71#e91a66cfe9fbdbebe189d86a30d7957cececdc71"
 
 [[package]]
 name = "async-trait"
@@ -831,7 +836,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a70e4329df6cb94385eed412ec92375c3cdd8a6e502493d1229b6414e4036dfa"
 dependencies = [
  "async-channel",
- "async-task",
+ "async-task 4.8.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "futures-io",
  "futures-lite",
  "piper",
@@ -2943,12 +2948,11 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "accesskit",
  "anyhow",
  "async-channel",
- "async-task",
  "backtrace",
  "bitflags",
  "blocking",
@@ -3011,7 +3015,7 @@ dependencies = [
 [[package]]
 name = "gpui-macros"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -3022,7 +3026,7 @@ dependencies = [
 [[package]]
 name = "gpui_bench_metrics"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "criterion",
@@ -3034,7 +3038,7 @@ dependencies = [
 [[package]]
 name = "gpui_derive_refineable"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3044,7 +3048,7 @@ dependencies = [
 [[package]]
 name = "gpui_http_client"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "bytes",
@@ -3061,7 +3065,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -3076,10 +3080,9 @@ dependencies = [
 [[package]]
 name = "gpui_platform_apple"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
- "async-task",
  "block2 0.6.2",
  "core-foundation",
  "core-foundation-sys",
@@ -3108,7 +3111,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_ios"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -3130,7 +3133,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_linux"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -3169,7 +3172,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_macos"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -3209,7 +3212,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_web"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -3218,7 +3221,6 @@ dependencies = [
  "gpui",
  "gpui_http_client",
  "gpui_renderer_wgpu",
- "gpui_scheduler",
  "gpui_util",
  "js-sys",
  "log",
@@ -3238,7 +3240,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_windows"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -3268,7 +3270,7 @@ dependencies = [
 [[package]]
 name = "gpui_refineable"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "gpui_derive_refineable",
 ]
@@ -3276,7 +3278,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_d3d11"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "etagere",
@@ -3291,7 +3293,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_metal"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -3313,7 +3315,7 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_wgpu"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3340,22 +3342,23 @@ dependencies = [
 [[package]]
 name = "gpui_scheduler"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
- "async-task",
+ "async-task 4.8.0 (git+https://github.com/Veykril/async-task?rev=e91a66cfe9fbdbebe189d86a30d7957cececdc71)",
  "backtrace",
  "blocking",
- "flume",
  "futures",
+ "indexmap",
  "parking_lot 0.13.0",
  "rand 0.9.5",
+ "spin 0.10.1",
  "web-time",
 ]
 
 [[package]]
 name = "gpui_shared_string"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "schemars",
  "serde",
@@ -3365,7 +3368,7 @@ dependencies = [
 [[package]]
 name = "gpui_sum_tree"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "heapless 0.9.4",
  "rayon",
@@ -3374,7 +3377,7 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.3.0"
-source = "git+https://github.com/zed-industries/gpui?rev=3a887c8b1ecff68d0783a5383626f877ffda44fb#3a887c8b1ecff68d0783a5383626f877ffda44fb"
+source = "git+https://github.com/zed-industries/gpui?rev=9b5c8f975d1888f4d4c343af726f7a463d027bba#9b5c8f975d1888f4d4c343af726f7a463d027bba"
 dependencies = [
  "anyhow",
  "log",
@@ -8096,9 +8099,9 @@ dependencies = [
 
 [[package]]
 name = "serde-saphyr"
-version = "3.1.0"
+version = "3.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5587fbafefea75483aab6909a20bb990d235b20b98e9d021e41c761cc9b38d02"
+checksum = "34d6267b8456f3b735f8b11b9ac358f269f18fddcc948ec588f0fa64cfc230fe"
 dependencies = [
  "annotate-snippets 0.12.18",
  "encoding_rs_io",
@@ -10937,7 +10940,7 @@ dependencies = [
  "async-lock",
  "async-process",
  "async-recursion",
- "async-task",
+ "async-task 4.8.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "async-trait",
  "blocking",
  "enumflags2",

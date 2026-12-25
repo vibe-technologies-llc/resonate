@@ -13,7 +13,7 @@ use std::{
 };
 
 use futures_channel::oneshot;
-use gpui::{App, ClipboardItem, Global, Timer};
+use gpui::{App, ClipboardItem, ClipboardKind, Global, Timer};
 use parking_lot::{Mutex, MutexGuard};
 use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle, delegate_noop, event_created_child,
@@ -123,7 +123,7 @@ fn copy_through(
         .spawn(move || offer(served, &serving, told));
 
     if spawned.is_err() {
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(text));
         return;
     }
 
@@ -137,7 +137,9 @@ fn copy_through(
         };
 
         if !taken && claim.is_the_newest() {
-            cx.update(|cx| cx.write_to_clipboard(ClipboardItem::new_string(text)));
+            cx.update(|cx| {
+                cx.write_clipboard(ClipboardKind::Standard, ClipboardItem::new_string(text))
+            });
         }
     })
     .detach();
@@ -313,7 +315,7 @@ mod tests {
 
     fn held(cx: &TestAppContext) -> Option<String> {
         cx.platform()
-            .read_from_clipboard()
+            .read_clipboard(ClipboardKind::Standard)
             .and_then(|item| item.text())
     }
 
@@ -365,7 +367,7 @@ mod tests {
 
         assert_eq!(held(cx), None);
 
-        cx.executor().advance_clock(ANSWERED_WITHIN);
+        cx.advance_clock(ANSWERED_WITHIN);
         cx.run_until_parked();
 
         assert_eq!(held(cx).as_deref(), Some("Time"));
@@ -381,8 +383,10 @@ mod tests {
 
         let (answered, answering) = mpsc::channel();
 
-        cx.platform()
-            .write_to_clipboard(ClipboardItem::new_string("Money".to_owned()));
+        cx.platform().write_clipboard(
+            ClipboardKind::Standard,
+            ClipboardItem::new_string("Money".to_owned()),
+        );
         cx.update(|cx| {
             copy_through(
                 "Slow Light".to_owned(),
@@ -398,7 +402,7 @@ mod tests {
         let _ = answering.recv();
 
         cx.run_until_parked();
-        cx.executor().advance_clock(ANSWERED_WITHIN);
+        cx.advance_clock(ANSWERED_WITHIN);
         cx.run_until_parked();
 
         assert_eq!(held(cx).as_deref(), Some("Money"));
@@ -470,7 +474,7 @@ mod tests {
         assert_eq!(claiming.recv(), Ok(false));
 
         cx.run_until_parked();
-        cx.executor().advance_clock(ANSWERED_WITHIN);
+        cx.advance_clock(ANSWERED_WITHIN);
         cx.run_until_parked();
 
         assert_eq!(held(cx).as_deref(), Some("Breathe"));

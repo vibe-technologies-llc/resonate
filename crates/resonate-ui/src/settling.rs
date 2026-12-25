@@ -406,7 +406,7 @@ mod tests {
     };
 
     use crossbeam_channel::bounded;
-    use gpui::{AsyncApp, TestAppContext, TestBackgroundExecutorExt as _, WindowContext as _};
+    use gpui::{AsyncApp, TestAppContext, WindowContext as _};
     use resonate_engine::Command;
     use resonate_lab::SceneName;
 
@@ -430,7 +430,7 @@ mod tests {
 
     fn settle_for(driven: &mut Driven, span: Duration) {
         thread::sleep(span);
-        driven.cx.executor().advance_clock(span);
+        driven.cx.advance_clock(span);
         driven.cx.run_until_parked();
 
         let _ = driven

@@ -62,10 +62,7 @@ impl Pulse {
 mod tests {
     use std::time::Duration;
 
-    use gpui::{
-        AppContext as _, Context, Entity, EventEmitter, TestAppContext,
-        TestBackgroundExecutorExt as _,
-    };
+    use gpui::{AppContext as _, Context, Entity, EventEmitter, TestAppContext};
 
     use super::{Beat, Pulse};
 
@@ -103,7 +100,7 @@ mod tests {
 
     fn pass(cx: &mut TestAppContext, ticks: u32) {
         for _ in 0..ticks {
-            cx.executor().advance_clock(EVERY);
+            cx.advance_clock(EVERY);
             cx.run_until_parked();
         }
     }

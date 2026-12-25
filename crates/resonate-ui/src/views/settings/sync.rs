@@ -2175,7 +2175,7 @@ mod tests {
         assert!(stage.pressed.lock().is_empty());
 
         stage.expired.store(false, Ordering::Relaxed);
-        driven.cx.executor().advance_clock(DRIVEN_REDRAWN_EVERY);
+        driven.cx.advance_clock(DRIVEN_REDRAWN_EVERY);
         driven.until_drawn("sync-drive-seek-1");
         driven.click("sync-drive-toggle-1");
         driven.until(|_, _| stage.pressed.lock().len() == 1);
@@ -2192,7 +2192,7 @@ mod tests {
 
         driven.click("sync-drive-desk");
         driven.settle();
-        driven.cx.executor().advance_clock(DRIVEN_REDRAWN_EVERY);
+        driven.cx.advance_clock(DRIVEN_REDRAWN_EVERY);
         driven.settle();
 
         assert!(driven.read(|root, cx| {
@@ -2206,7 +2206,7 @@ mod tests {
         driven.click("tab-albums");
 
         for _ in 0..3 {
-            driven.cx.executor().advance_clock(DRIVEN_REDRAWN_EVERY);
+            driven.cx.advance_clock(DRIVEN_REDRAWN_EVERY);
             driven.settle();
         }
 

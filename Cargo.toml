@@ -238,7 +238,7 @@ hdf5-reader = { version = "0.13.1", default-features = false }
 hdf5-writer = { version = "0.13.1", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std", "preserve_order"] }
-serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3.2.0", default-features = false, features = ["deserialize"] }
 
 zbus = {
     version = "6.8.0",
@@ -248,12 +248,12 @@ zbus = {
 
 gpui = {
     git = "https://github.com/zed-industries/gpui",
-    rev = "3a887c8b1ecff68d0783a5383626f877ffda44fb",
+    rev = "9b5c8f975d1888f4d4c343af726f7a463d027bba",
     default-features = false
 }
 gpui_platform = {
     git = "https://github.com/zed-industries/gpui",
-    rev = "3a887c8b1ecff68d0783a5383626f877ffda44fb",
+    rev = "9b5c8f975d1888f4d4c343af726f7a463d027bba",
     default-features = false,
     features = ["wayland"]
 }

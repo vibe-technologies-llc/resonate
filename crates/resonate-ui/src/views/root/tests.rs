@@ -471,10 +471,7 @@ mod held {
 mod driven {
     use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
-    use gpui::{
-        OperatingSystem, PlatformInfo, PlatformTarget, TestAppContext,
-        TestBackgroundExecutorExt as _,
-    };
+    use gpui::{OperatingSystem, PlatformInfo, PlatformTarget, TestAppContext};
     use resonate_core::{Span, Volume};
     use resonate_library::{Cut, Direction, Library, PlaylistOrder};
 
@@ -723,10 +720,7 @@ mod driven {
         let pill_while_typed = driven.read(|root, cx| root.type_ahead_pill(cx).is_some());
 
         std::thread::sleep(crate::views::typing::HELD_FOR);
-        driven
-            .cx
-            .executor()
-            .advance_clock(crate::views::typing::HELD_FOR);
+        driven.cx.advance_clock(crate::views::typing::HELD_FOR);
         driven.settle();
 
         let pill_once_lapsed = driven.read(|root, cx| root.type_ahead_pill(cx).is_some());
@@ -1466,10 +1460,7 @@ mod driven {
         driven.hover(on_the_toast);
 
         for _ in 0..30 {
-            driven
-                .cx
-                .executor()
-                .advance_clock(std::time::Duration::from_secs(1));
+            driven.cx.advance_clock(std::time::Duration::from_secs(1));
             driven.settle();
         }
 
@@ -1481,10 +1472,7 @@ mod driven {
         driven.hover(gpui::point(gpui::px(2.0), gpui::px(2.0)));
 
         for _ in 0..12 {
-            driven
-                .cx
-                .executor()
-                .advance_clock(std::time::Duration::from_secs(1));
+            driven.cx.advance_clock(std::time::Duration::from_secs(1));
             driven.settle();
         }
 
@@ -1645,7 +1633,7 @@ mod driven {
             root.update(cx, |root, cx| root.set_pane(Pane::Party, cx));
         });
         driven.settle();
-        driven.cx.executor().advance_clock(beat);
+        driven.cx.advance_clock(beat);
         driven.settle();
 
         assert!(driven.read(|root, cx| root.party.read(cx).is_redrawing()));
@@ -1653,7 +1641,7 @@ mod driven {
         driven.click("tab-albums");
 
         for _ in 0..3 {
-            driven.cx.executor().advance_clock(beat);
+            driven.cx.advance_clock(beat);
             driven.settle();
         }
 
@@ -1692,7 +1680,7 @@ mod driven {
         let told = regions_told(&mut driven);
 
         for _ in 0..3 {
-            driven.cx.executor().advance_clock(beat);
+            driven.cx.advance_clock(beat);
             driven.cx.run_until_parked();
         }
 
@@ -1752,7 +1740,7 @@ mod driven {
 
         let while_drawn = asked();
 
-        driven.cx.executor().advance_clock(Duration::from_secs(1));
+        driven.cx.advance_clock(Duration::from_secs(1));
         driven.cx.run_until_parked();
 
         let a_second_on = asked();
@@ -1766,7 +1754,7 @@ mod driven {
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| root.close_sharing(cx));
         });
-        driven.cx.executor().advance_clock(Duration::from_secs(3));
+        driven.cx.advance_clock(Duration::from_secs(3));
         driven.cx.run_until_parked();
 
         assert_eq!(asked(), 2);
