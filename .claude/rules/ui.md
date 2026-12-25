@@ -4052,7 +4052,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `enter` press any entry
   (`the_menu_key_opens_the_reached_rows_menu_and_the_arrows_and_enter_press_an_entry`).
 - **Copies go to the compositor over `ext-data-control`, not gpui.** gpui 0.2.2's Wayland
-  `write_to_clipboard` set the selection under the last *key* press's serial, so a pointer copy left
+  `write_clipboard` set the selection under the last *key* press's serial, so a pointer copy left
   KWin's old clipboard; 0.3.0 takes the latest press of either kind, not yet tried here. `clipboard::copy` is the one way to copy: own connection, binds
   `ext_data_control_manager_v1` and the seat, sets a source offering the text types, waits
   `ANSWERED_WITHIN` (250 ms) for the round trip; thread `resonate-clipboard` answers each `send` until
