@@ -1244,9 +1244,13 @@ every route change (a pair of headphones at the same rate included), not from th
     quiet, spread across the width, a size smaller where a language needs it and scrolling sideways where even
     that does not fit or at accessibility text sizes. No *Library* title repeats the tab bar and no capsule
     says a second time what the words say. It is a tab bar to VoiceOver with the chosen name selected. It never
-    moves or changes height, so changing shelf moves nothing, and it stands on the page's own ground
-    (`MastheadGround`, the bar material over a themed background), since quiet names over passing covers could
-    not be read; the scroll edge effect is off under it.
+    moves or changes height, so changing shelf moves nothing, and it stands on the page's own ground,
+    since quiet names over passing covers could not be read; the scroll edge effect is off under it. On a
+    plain page that ground is the page's colour drawn behind the names (`MastheadGround`); over a themed
+    background nothing is drawn, for any fill or material there reads as a grey slab with a hard edge
+    against the field: the rows are masked away instead, fading over the 12 points under the names
+    (`RowsFadeBelowMasthead`), and the band is clipped where it would ride up behind them
+    (`OpenBelowMasthead`), so the field runs unbroken to the top of the screen.
   - **The second is the band** (`LibraryBand`): what the shelf plays or makes at the leading edge
     (`LibraryLead`: *Play* on the accent and *Shuffle* on Songs, *New playlist* on Playlists, nothing on the
     others), what it holds (`LibraryFacts`: the count, and the length under it on Songs,
@@ -1985,7 +1989,7 @@ in; it never opens on another colour first.
   `ThemedPage` on each stack's root and every `DestinationView` hides the scroll content background
   and sets that background. It stays frozen too (no display link, no render) while a page that draws its own backdrop is the top of the tab's stack (`Navigation.coversAmbient`: an album, artist, playlist, lyrics or visualizer page, as well as Now Playing and the whole Search tab, so nothing changes, redraws or re-evaluates in the first frames of the search field's widening); `AppBackdrop` reads it itself, so Now Playing opening or closing re-evaluates the backgrounds alone, not every page's `ThemedPage` and its container background in the zoom's first frame; it reads the strength and *Moving background* itself too, so `ThemedPage` reads only whether the background is on and dragging the strength re-evaluates the backgrounds alone. The strength and the intensity are written to the defaults 400 ms after they last move, not at every value a slider passes. `AppearanceState` keeps four settings in the `appearance` defaults,
   edited in Settings › Appearance › Background (`BackgroundView`, `Destination.background`, a page of
-  its own beside `AppearanceView`): `themedBackground` (on), `movingBackground` (on; off draws the
+  its own beside `AppearanceView`): `themedBackground` (off, so a page is plain until the listener asks for the field), `movingBackground` (on; off draws the
   still frame), `backgroundStrength` (0.4), and `nowPlayingIntensity` (0.5, a section of its own on that page). A plain list's rows draw their own opaque fill, so each
   one is `themedRows()` (a clear `listRowBackground` while the background is on), keeping
   separators; a new plain list does the same. A settings page or tool (`ThemedList`, `ThemedForm`) has no cards (*Settings*). The one filled row, the

@@ -14,6 +14,7 @@ final class AppearanceState {
     private static let movingKey = "movingBackground"
     private static let strengthKey = "backgroundStrength"
     private static let intensityKey = "nowPlayingIntensity"
+    static let defaultThemed = false
     static let defaultStrength = 0.4
     static let defaultMoving = true
     static let defaultIntensity = Double(BackdropTone.neutralIntensity)
@@ -58,7 +59,7 @@ final class AppearanceState {
         accent = chosen
         tint = Self.tint(of: chosen)
         ink = Self.ink(of: chosen)
-        themedBackground = settings.object(forKey: Self.backgroundKey) as? Bool ?? true
+        themedBackground = settings.object(forKey: Self.backgroundKey) as? Bool ?? Self.defaultThemed
         movingBackground = settings.object(forKey: Self.movingKey) as? Bool ?? Self.defaultMoving
         backgroundStrength = settings.object(forKey: Self.strengthKey) as? Double ?? Self.defaultStrength
         nowPlayingIntensity = settings.object(forKey: Self.intensityKey) as? Double ?? Self.defaultIntensity

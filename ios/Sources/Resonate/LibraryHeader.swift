@@ -30,15 +30,48 @@ struct LibraryMasthead: View {
 
 private struct MastheadGround: View {
     var body: some View {
-        Group {
-            if AppearanceState.shared.themedBackground {
-                Rectangle().fill(.bar)
-            } else {
-                Color(.systemBackground)
-            }
+        if !AppearanceState.shared.themedBackground {
+            Color(.systemBackground)
+                .ignoresSafeArea(edges: .top)
+                .accessibilityHidden(true)
         }
-        .ignoresSafeArea(edges: .top)
-        .accessibilityHidden(true)
+    }
+}
+
+struct RowsFadeBelowMasthead: ViewModifier {
+    private static let fade: CGFloat = 12
+
+    let mastheadShown: Bool
+
+    func body(content: Content) -> some View {
+        if AppearanceState.shared.themedBackground {
+            content.mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [mastheadShown ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.fade)
+                    Color.black
+                }
+                .ignoresSafeArea(edges: mastheadShown ? [.horizontal, .bottom] : .all)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+struct OpenBelowMasthead: Shape {
+    private static let beyondAnyScreen: CGFloat = 4096
+
+    let mastheadShown: Bool
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        let top = mastheadShown ? rect.minY : rect.minY - Self.beyondAnyScreen
+        return Path(CGRect(
+            x: rect.minX - Self.beyondAnyScreen,
+            y: top,
+            width: rect.width + 2 * Self.beyondAnyScreen,
+            height: rect.maxY + Self.beyondAnyScreen - top
+        ))
     }
 }
 
