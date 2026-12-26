@@ -291,8 +291,7 @@ fun OutputPage(state: OutputState, presses: OutputPresses) {
                     SettingRow(
                         title = stringResource(R.string.output_current_stream),
                         icon = Icons.Rounded.GraphicEq,
-                        supporting = outputPathWords(words, open.path),
-                        trailing = { Text(outputStreamWords(words, open)) },
+                        supporting = outputStreamWords(words, open) + "\n" + outputPathWords(words, open.path),
                         modifier = Modifier.testTag("output-stream"),
                     )
                 }

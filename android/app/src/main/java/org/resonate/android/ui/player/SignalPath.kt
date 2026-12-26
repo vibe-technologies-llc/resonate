@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -30,8 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.Bidi
@@ -45,6 +42,9 @@ import org.resonate.android.nativecore.SignalPath
 import org.resonate.android.nativecore.SignalRoute
 import org.resonate.android.nativecore.SignalSource
 import org.resonate.android.nativecore.SignalStage
+import org.resonate.android.ui.components.SheetSection
+import org.resonate.android.ui.components.SheetTitle
+import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.kilohertz
 import org.resonate.android.ui.settings.outputPathWords
 import org.resonate.android.words
@@ -224,17 +224,13 @@ fun SignalPathContent(state: SignalPathState, modifier: Modifier = Modifier) {
             .padding(bottom = 16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text(
-            stringResource(R.string.signal_path_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
-        )
+        SheetTitle(stringResource(R.string.signal_path_title))
         if (path == null) {
             Text(
                 stringResource(R.string.signal_path_closed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = Sizes.gutter),
             )
         } else {
             SignalPathStages(path)
@@ -246,14 +242,13 @@ fun SignalPathContent(state: SignalPathState, modifier: Modifier = Modifier) {
 private fun SignalPathStages(path: SignalPath) {
     val words = words()
     val unfilled = ListItemDefaults.colors(containerColor = Color.Transparent)
-    SectionHeading(stringResource(R.string.signal_source))
+    SheetSection(stringResource(R.string.signal_source))
     ListItem(
         headlineContent = { Text(path.source.codec) },
         supportingContent = { Text(SignalWords.source(words, path.source)) },
         colors = unfilled,
     )
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    SectionHeading(stringResource(R.string.signal_processing))
+    SheetSection(stringResource(R.string.signal_processing))
     if (path.stages.isEmpty()) {
         ListItem(
             headlineContent = { Text(stringResource(R.string.signal_untouched)) },
@@ -268,13 +263,12 @@ private fun SignalPathStages(path: SignalPath) {
             colors = unfilled,
         )
     }
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    SectionHeading(stringResource(R.string.signal_output))
+    SheetSection(stringResource(R.string.signal_output))
     ListItem(
         overlineContent = SignalWords.kindAbove(words, path.route)?.let { { Text(it) } },
         headlineContent = { Text(SignalWords.route(words, path.route)) },
         supportingContent = { Text(SignalWords.format(words, path.route.format)) },
-        leadingContent = { Icon(SignalWords.icon(path.route), contentDescription = null) },
+        trailingContent = { Icon(SignalWords.icon(path.route), contentDescription = null) },
         colors = unfilled,
     )
     SignalWords.way(words, path.route)?.let { way ->
@@ -294,15 +288,5 @@ private fun SignalPathStages(path: SignalPath) {
         },
         supportingContent = { Text(SignalWords.modeDetail(words, path.mode)) },
         colors = unfilled,
-    )
-}
-
-@Composable
-private fun SectionHeading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
     )
 }

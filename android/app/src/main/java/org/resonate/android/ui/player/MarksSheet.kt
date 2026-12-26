@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -67,6 +66,9 @@ import org.resonate.android.nativecore.LoopedPassage
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.served
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.components.SheetSection
+import org.resonate.android.ui.components.SheetTitle
+import org.resonate.android.ui.components.Sizes
 import org.resonate.android.words
 
 data class MarksState(
@@ -169,19 +171,9 @@ fun MarksContent(
     Column(
         modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)
     ) {
-        Text(
-            stringResource(R.string.marks_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
-        Spacer(Modifier.height(12.dp))
+        SheetTitle(stringResource(R.string.marks_title))
         LoopControls(presses, state.looped, enabled = state.hasTrack)
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Text(
-            stringResource(R.string.bookmarks_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-        )
+        SheetSection(stringResource(R.string.bookmarks_title))
         ListItem(
             headlineContent = { Text(stringResource(R.string.bookmark_this_moment)) },
             supportingContent =
@@ -202,7 +194,7 @@ fun MarksContent(
                 stringResource(R.string.bookmarks_none),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = Sizes.gutter, vertical = 8.dp),
             )
         }
         state.bookmarks.forEach { bookmark ->
@@ -227,13 +219,24 @@ fun MarksContent(
 @Composable
 private fun LoopControls(presses: MarksPresses, looped: LoopedPassage?, enabled: Boolean) {
     val words = words()
-    Column(Modifier.padding(horizontal = 24.dp)) {
-        Text(stringResource(R.string.loop_title), style = MaterialTheme.typography.titleMedium)
+    SheetSection(
+        stringResource(R.string.loop_title),
+        trailing =
+            if (looped == null) null
+            else {
+                {
+                    TextButton(onClick = presses::clearLoop, modifier = Modifier.testTag("loop-clear")) {
+                        Text(stringResource(R.string.loop_clear))
+                    }
+                }
+            },
+    )
+    Column(Modifier.padding(horizontal = Sizes.gutter)) {
         Text(
             looped?.let { Looping.reading(it, words) } ?: stringResource(R.string.loop_none),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 4.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(
@@ -268,22 +271,21 @@ private fun LoopControls(presses: MarksPresses, looped: LoopedPassage?, enabled:
                     presses.nudgeLoop(LoopSide.END, nudge)
                 }
             }
-            TextButton(onClick = presses::clearLoop, modifier = Modifier.testTag("loop-clear")) {
-                Text(stringResource(R.string.loop_clear))
-            }
         }
     }
 }
 
 @Composable
 private fun Nudges(label: String, earlier: String, later: String, nudge: (LoopNudge) -> Unit) {
+    val ontoTheGutter = Modifier.offset(x = 12.dp)
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        IconButton(onClick = { nudge(LoopNudge.EARLIER) }) {
+        IconButton(onClick = { nudge(LoopNudge.EARLIER) }, modifier = ontoTheGutter) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = earlier)
         }
         Spacer(Modifier.width(4.dp))
-        IconButton(onClick = { nudge(LoopNudge.LATER) }) {
+        IconButton(onClick = { nudge(LoopNudge.LATER) }, modifier = ontoTheGutter) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = later)
         }
     }

@@ -42,7 +42,7 @@ import org.resonate.android.nativecore.SharedPlaylist
 import org.resonate.android.nativecore.TogetherPerson
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.SectionHeader
-import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.settings.ButtonRow
@@ -87,11 +87,7 @@ fun SharingSheet(id: ULong, name: String, sharedHere: Boolean, onDismiss: () -> 
                 .semantics { testTagsAsResourceId = true }
                 .testTag("sharing-sheet")
         ) {
-            Text(
-                name,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = Sizes.gutter, vertical = 8.dp),
-            )
+            SheetTitle(name, supplied = true)
             if (list == null) {
                 val block =
                     config?.let { TogetherWords.sharingBlock(it.enabled, it.nearbyOnly, online) }

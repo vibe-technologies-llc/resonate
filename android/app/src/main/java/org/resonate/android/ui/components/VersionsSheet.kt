@@ -105,10 +105,10 @@ fun VersionsSheet(track: Track, dismiss: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(Modifier.padding(horizontal = Sizes.gutter, vertical = 4.dp))
             when (val now = shown) {
                 VersionsShown.Reading ->
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(24.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(Sizes.gutter))
                 is VersionsShown.Offered -> {
                     now.searches.forEach { offered ->
                         SheetRow(Icons.Rounded.Search, offered.label) {
@@ -134,7 +134,7 @@ fun VersionsSheet(track: Track, dismiss: () -> Unit) {
                 is VersionsShown.Looking -> {
                     Said(stringResource(R.string.versions_looking))
                     LinearProgressIndicator(
-                        Modifier.fillMaxWidth().padding(24.dp).testTag("looking-for-versions")
+                        Modifier.fillMaxWidth().padding(Sizes.gutter).testTag("looking-for-versions")
                     )
                 }
                 is VersionsShown.Found -> {
@@ -162,7 +162,7 @@ private fun Said(words: String, ink: Color = MaterialTheme.colorScheme.onSurface
         color = ink,
         style = MaterialTheme.typography.bodyMedium,
         modifier =
-            Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics {
+            Modifier.padding(horizontal = Sizes.gutter, vertical = 8.dp).semantics {
                 liveRegion = LiveRegionMode.Polite
             },
     )
@@ -231,9 +231,9 @@ fun VariantsSheet(track: Track, dismiss: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(Modifier.padding(horizontal = Sizes.gutter, vertical = 4.dp))
             val listed = variants
-            if (listed == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(24.dp))
+            if (listed == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(Sizes.gutter))
             else
                 listed.forEach { variant ->
                     ListItem(

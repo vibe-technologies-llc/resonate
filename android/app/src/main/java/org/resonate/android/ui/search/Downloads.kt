@@ -70,6 +70,7 @@ import org.resonate.android.Words
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
+import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
@@ -265,25 +266,14 @@ fun DownloadChooser(songs: List<SearchSong>, downloads: Downloads, dismiss: () -
                 .navigationBarsPadding()
                 .testTag("download-chooser")
         ) {
-            Text(
-                if (songs.size == 1)
-                    stringResource(R.string.download_one, songs.single().title)
+            SheetTitle(
+                if (songs.size == 1) stringResource(R.string.download_one, songs.single().title)
                 else pluralStringResource(R.plurals.download_songs, songs.size, songs.size),
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 24.dp),
+                detail =
+                    stringResource(
+                        if (!ready) R.string.download_set_up_first else R.string.download_choose_folder
+                    ),
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(
-                    if (!ready) R.string.download_set_up_first else R.string.download_choose_folder
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Spacer(Modifier.height(8.dp))
             if (!ready) {
                 ChooserRow(
                     Icons.Rounded.Key,

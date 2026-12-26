@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -15,7 +16,8 @@ private val HEADING_TRACKING = (-0.2).sp
 
 private fun TextStyle.figured(): TextStyle = copy(fontFeatureSettings = TABULAR_FIGURES)
 
-private fun TextStyle.heading(): TextStyle = figured().copy(letterSpacing = HEADING_TRACKING)
+private fun TextStyle.heading(): TextStyle =
+    figured().copy(fontWeight = FontWeight.Bold, letterSpacing = HEADING_TRACKING)
 
 val ResonateTypography: Typography =
     Typography().run {
@@ -26,7 +28,7 @@ val ResonateTypography: Typography =
             headlineLarge = headlineLarge.heading(),
             headlineMedium = headlineMedium.heading(),
             headlineSmall = headlineSmall.heading(),
-            titleLarge = titleLarge.figured(),
+            titleLarge = titleLarge.heading(),
             titleMedium = titleMedium.figured(),
             titleSmall = titleSmall.figured(),
             bodyLarge = bodyLarge.figured().copy(letterSpacing = ROW_TITLE_TRACKING),

@@ -69,7 +69,7 @@ fun ListeningGlanceCard(
     val spoken = if (heard == null) stringResource(R.string.glance_reading) else glance.spoken
     val openLabel = stringResource(R.string.glance_open)
     val arrangement = GlanceArrangement.of(wide, rememberLargeText())
-    val drawsChart = glance.standing != ListeningGlance.Standing.RESTING_THIS_WEEK
+    val drawsChart = glance.standing !in CHARTLESS
     Box(
         Modifier.fillMaxWidth()
             .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
@@ -101,6 +101,9 @@ fun ListeningGlanceCard(
         }
     }
 }
+
+private val CHARTLESS =
+    setOf(ListeningGlance.Standing.RESTING_THIS_WEEK, ListeningGlance.Standing.NOTHING_HEARD)
 
 private fun datedIn(locale: Locale): Dated {
     val thisYear = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, DAY_AND_MONTH), locale)

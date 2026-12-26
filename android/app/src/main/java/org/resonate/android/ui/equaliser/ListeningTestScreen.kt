@@ -3,6 +3,7 @@ package org.resonate.android.ui.equaliser
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,7 @@ import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.settings.ButtonRow
 import org.resonate.android.ui.settings.Choice
@@ -291,10 +293,16 @@ private fun Running(run: RunningTest, presses: ListeningPresses) {
         }
     }
     if (!standing.finished) {
-        ButtonRow(start = true) {
-            HearButton("A", TestHear.A, presses)
-            HearButton("B", TestHear.B, presses)
-            HearButton("X", TestHear.X, presses)
+        val arms = listOf("A" to TestHear.A, "B" to TestHear.B, "X" to TestHear.X)
+        if (rememberLargeText()) {
+            ButtonRow(start = true) { arms.forEach { (label, hear) -> HearButton(label, hear, presses) } }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                arms.forEach { (label, hear) -> HearButton(label, hear, presses, Modifier.weight(1f)) }
+            }
         }
         ButtonRow(start = true) {
             SayButton(stringResource(R.string.equaliser_test_x_is_a), TestArm.A, presses)
@@ -325,7 +333,6 @@ private fun TestingChoices(state: ListeningPageState, presses: ListeningPresses)
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Testing.entries.forEach { testing ->
             FilterChip(
@@ -402,7 +409,6 @@ private fun <T> AgainstRow(
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         choices.forEach { choice ->
             FilterChip(
@@ -416,15 +422,20 @@ private fun <T> AgainstRow(
 }
 
 @Composable
-private fun HearButton(label: String, hear: TestHear, presses: ListeningPresses) {
+private fun HearButton(
+    label: String,
+    hear: TestHear,
+    presses: ListeningPresses,
+    modifier: Modifier = Modifier,
+) {
     FilledTonalButton(
         onClick = { presses.hearArm(hear) },
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-        modifier = Modifier.testTag("listening-hear-$label"),
+        modifier = modifier.testTag("listening-hear-$label"),
     ) {
         Icon(Icons.Rounded.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(R.string.equaliser_test_hear, label))
+        Text(stringResource(R.string.equaliser_test_hear, label), maxLines = 1)
     }
 }
 

@@ -75,6 +75,7 @@ import org.resonate.android.ui.components.RowSelection
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.SelectionRemoval
 import org.resonate.android.ui.components.SheetRow
+import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.components.SongSelectionBar
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberReorder
@@ -208,23 +209,10 @@ fun QueueContent(
                 removal = SelectionRemoval(removeFromQueue, presses::removeAll),
                 windowInsets = WindowInsets(0),
             )
-        } else Row(
-            Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        } else SheetTitle(
+            stringResource(R.string.queue_title),
+            detail = pluralStringResource(R.plurals.count_songs, queue.size, queue.size).takeIf { queue.size > 0 },
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.queue_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                if (queue.size > 0) {
-                    Text(
-                        pluralStringResource(R.plurals.count_songs, queue.size, queue.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
             if (queue.size > 0) {
                 mixIntoQueue()
                 IconButton(
@@ -372,11 +360,7 @@ fun QueueContent(
     }
     if (devicesOpen) {
         ModalBottomSheet(onDismissRequest = { devicesOpen = false }) {
-            Text(
-                stringResource(R.string.queue_continue_listening),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
+            SheetTitle(stringResource(R.string.queue_continue_listening))
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
                 queue.handoffs.forEach { handoff ->
                     HandoffRow(
@@ -482,20 +466,10 @@ fun SleepTimerSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
     val remaining by model.sleepRemaining.collectAsStateWithLifecycle()
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
-            Text(
+            SheetTitle(
                 stringResource(R.string.player_sleep_timer),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp),
+                detail = remaining?.let { stringResource(R.string.sleep_pauses_in, clock(it)) },
             )
-            remaining?.let {
-                Text(
-                    stringResource(R.string.sleep_pauses_in, clock(it)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
             SLEEP_MINUTES.forEach { minutes ->
                 SheetRow(
                     Icons.Rounded.Timer,

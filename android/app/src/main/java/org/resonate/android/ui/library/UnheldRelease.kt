@@ -46,6 +46,8 @@ import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Picture
 import org.resonate.android.ui.components.SheetRow
+import org.resonate.android.ui.components.SheetTitle
+import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.rememberPicture
 
 const val NOT_HELD_COVER_ALPHA = 0.5f
@@ -113,18 +115,11 @@ fun UnheldReleaseSheet(
                 .navigationBarsPadding()
                 .testTag("not-held-release-sheet")
         ) {
-            Text(
+            SheetTitle(
                 release.title.ifBlank { stringResource(R.string.library_untitled) },
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp),
+                detail = releaseLine(release),
+                supplied = true,
             )
-            Text(
-                releaseLine(release),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Spacer(Modifier.height(8.dp))
             val listed = songs
             when {
                 failed ->
@@ -132,11 +127,11 @@ fun UnheldReleaseSheet(
                         Text(stringResource(R.string.library_release_unreadable))
                     }
                 listed == null ->
-                    CircularProgressIndicator(Modifier.padding(24.dp))
+                    CircularProgressIndicator(Modifier.padding(Sizes.gutter))
                 listed.isEmpty() ->
                     Text(
                         stringResource(R.string.library_release_complete),
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                        modifier = Modifier.padding(horizontal = Sizes.gutter, vertical = 16.dp),
                     )
                 else -> {
                     SheetRow(

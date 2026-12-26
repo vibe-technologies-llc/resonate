@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -2129,7 +2130,7 @@ fun MixOnStage(scene: LabScene) {
         suggestedState(mix.name, mix.detail, Loaded.Ready(mix.tracks), scene.queue?.current?.id),
         Unpressed,
     ) { side ->
-        PlaylistCover(mix.covers, side, shape = MaterialTheme.shapes.extraLarge)
+        PlaylistCover(mix.covers, side, shape = RectangleShape)
     }
 }
 

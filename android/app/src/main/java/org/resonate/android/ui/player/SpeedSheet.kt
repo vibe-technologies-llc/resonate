@@ -1,8 +1,6 @@
 package org.resonate.android.ui.player
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -14,7 +12,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -36,6 +33,8 @@ import org.resonate.android.Pacing
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.speedSteps
+import org.resonate.android.ui.components.SheetTitle
+import org.resonate.android.ui.components.Sizes
 import org.resonate.android.words
 
 internal fun speedReading(words: Words, speed: Double, locale: Locale): String =
@@ -78,20 +77,10 @@ fun SpeedContent(
 ) {
     val unfilled = ListItemDefaults.colors(containerColor = Color.Transparent)
     Column(modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
-        Text(
+        SheetTitle(
             stringResource(R.string.speed_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp),
+            detail = state.pace.held?.let { stringResource(Pacing.heldBy(it)) },
         )
-        state.pace.held?.let { hold ->
-            Text(
-                stringResource(Pacing.heldBy(hold)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
         Column(Modifier.selectableGroup()) {
             state.steps.forEach { step ->
                 val chosen = step == state.pace.chosen
@@ -111,7 +100,7 @@ fun SpeedContent(
                 )
             }
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        HorizontalDivider(Modifier.padding(horizontal = Sizes.gutter, vertical = 8.dp))
         ListItem(
             headlineContent = { Text(stringResource(R.string.speed_pitch_follows)) },
             supportingContent = { Text(stringResource(R.string.speed_pitch_follows_detail)) },

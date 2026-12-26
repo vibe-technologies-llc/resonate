@@ -35,7 +35,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -182,46 +182,45 @@ fun DetailsPage(state: DetailsState, presses: DetailsPresses) {
             ) {
                 item(key = "header") { SongHeader(song) }
                 item(key = "actions") {
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = Sizes.gutter, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         FilledTonalButton(
                             onClick = { presses.enrichDetails(song) },
                             enabled = online && !enriching,
                             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                         ) {
-                            Icon(Icons.Rounded.TravelExplore, null, Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(
+                            IconAndWords(
+                                Icons.Rounded.TravelExplore,
                                 stringResource(
-                                    if (enriching) R.string.details_finding
-                                    else R.string.details_find
-                                )
+                                    if (enriching) R.string.details_finding else R.string.details_find
+                                ),
                             )
                         }
-                        OutlinedButton(
-                            onClick = { presses.refreshDetails(song) },
-                            enabled = online && !enriching,
-                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                            modifier = Modifier.testTag("details-refresh"),
-                        ) {
-                            Icon(Icons.Rounded.Refresh, null, Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(stringResource(R.string.details_refresh))
-                        }
-                        if (online) {
-                            OutlinedButton(
-                                onClick = {
-                                    askedArtist = true
-                                    presses.lookUpDetailsArtist()
-                                },
-                                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                        FlowRow(horizontalArrangement = Arrangement.Center) {
+                            TextButton(
+                                onClick = { presses.refreshDetails(song) },
+                                enabled = online && !enriching,
+                                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                                modifier = Modifier.testTag("details-refresh"),
                             ) {
-                                Icon(Icons.Rounded.PersonSearch, null, Modifier.size(ButtonDefaults.IconSize))
-                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                Text(stringResource(R.string.details_look_up_artist))
+                                IconAndWords(Icons.Rounded.Refresh, stringResource(R.string.details_refresh))
+                            }
+                            if (online) {
+                                TextButton(
+                                    onClick = {
+                                        askedArtist = true
+                                        presses.lookUpDetailsArtist()
+                                    },
+                                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                                ) {
+                                    IconAndWords(
+                                        Icons.Rounded.PersonSearch,
+                                        stringResource(R.string.details_look_up_artist),
+                                    )
+                                }
                             }
                         }
                     }
@@ -267,6 +266,13 @@ fun DetailsPage(state: DetailsState, presses: DetailsPresses) {
             }
         }
     }
+}
+
+@Composable
+private fun IconAndWords(icon: ImageVector, words: String) {
+    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    Text(words)
 }
 
 @Composable

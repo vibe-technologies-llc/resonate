@@ -1,9 +1,6 @@
 package org.resonate.android.ui.search
 
 import androidx.annotation.StringRes
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,10 +44,14 @@ import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.ui.clock
+import org.resonate.android.ui.components.CollectionRow
 import org.resonate.android.ui.components.IconTile
 import org.resonate.android.ui.components.SheetRow
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SleeveType
 import org.resonate.android.ui.components.SuppliedText
+import org.resonate.android.ui.components.UnboxedRow
+import org.resonate.android.ui.components.rememberTitleMaxLines
 
 class SongAction(val icon: ImageVector, @StringRes val label: Int, val run: () -> Unit)
 
@@ -89,7 +90,10 @@ fun SongTile(held: Boolean, saved: Boolean = false) {
             content = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     } else {
-        IconTile(if (saved) Icons.Outlined.BookmarkAdd else Icons.Rounded.MusicNote)
+        IconTile(
+            if (saved) Icons.Outlined.BookmarkAdd else Icons.Rounded.MusicNote,
+            container = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
     }
 }
 
@@ -121,63 +125,51 @@ fun OnlineSongRow(
     number: String? = null,
     saved: Boolean = false,
 ) {
-    ListItem(
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick).testTag("online-song"),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = {
+    val scheme = MaterialTheme.colorScheme
+    val lines = rememberTitleMaxLines()
+    val options = stringResource(R.string.search_more_options_for, song.title)
+    UnboxedRow(
+        modifier.testTag("online-song"),
+        onClick = onClick,
+        leading = {
             if (number != null) {
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        number,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Box(Modifier.width(Sizes.numberColumn), contentAlignment = Alignment.Center) {
+                    Text(number, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
             } else {
                 SongTile(held, saved)
             }
         },
-        supportingContent = {
-            Column {
-                SuppliedText(
-                    songLine(song, withAlbum = number == null, withDuration = !saved),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        trailing = {
+            song.durationMs?.let {
+                Text(
+                    clock(it),
+                    style = SleeveType.figure(),
+                    color = scheme.onSurfaceVariant,
+                    softWrap = false,
+                    modifier = Modifier.padding(end = 4.dp),
                 )
-                if (held) HeldLabel()
             }
-        },
-        trailingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (saved) {
-                    song.durationMs?.let {
-                        Text(
-                            clock(it),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            softWrap = false,
-                        )
-                    }
-                }
-                IconButton(onClick = onClick) {
-                    Icon(
-                        Icons.Rounded.MoreVert,
-                        contentDescription =
-                            stringResource(R.string.search_more_options_for, song.title),
-                    )
-                }
+            IconButton(onClick = onClick) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = options, tint = scheme.onSurfaceVariant)
             }
         },
     ) {
-            SuppliedText(
-                song.title.ifBlank { stringResource(R.string.unknown_song) },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        SuppliedText(
+            song.title.ifBlank { stringResource(R.string.unknown_song) },
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        SuppliedText(
+            songLine(song, withAlbum = number == null, withDuration = false),
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (held) HeldLabel()
+    }
 }
 
 @Composable
@@ -189,32 +181,27 @@ fun OnlineCollectionRow(
     modifier: Modifier = Modifier,
     round: Boolean = false,
 ) {
-    ListItem(
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = {
+    val scheme = MaterialTheme.colorScheme
+    CollectionRow(
+        title = title.ifBlank { stringResource(R.string.search_untitled) },
+        supporting = detail.takeIf { it.isNotBlank() },
+        onClick = onClick,
+        modifier = modifier,
+        leading = {
             if (round) {
                 Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = scheme.surfaceContainerHighest,
+                    contentColor = scheme.onSurfaceVariant,
                     shape = CircleShape,
                     modifier = Modifier.size(Sizes.rowArt),
                 ) {
                     Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
                 }
             } else {
-                IconTile(icon)
+                IconTile(icon, container = scheme.surfaceContainerHighest)
             }
         },
-        supportingContent =
-            detail.takeIf { it.isNotBlank() }?.let { { SuppliedText(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-    ) {
-        SuppliedText(
-            title.ifBlank { stringResource(R.string.search_untitled) },
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    )
 }
 
 @Composable
@@ -242,7 +229,7 @@ fun OnlineSongSheet(song: SearchSong, held: Boolean, dismiss: () -> Unit, action
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(Modifier.padding(horizontal = Sizes.gutter, vertical = 4.dp))
             actions.forEach { action ->
                 SheetRow(action.icon, stringResource(action.label)) {
                     dismiss()

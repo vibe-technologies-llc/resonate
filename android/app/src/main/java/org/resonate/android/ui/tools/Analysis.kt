@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +95,6 @@ import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
-import org.resonate.android.ui.components.SleeveType
 import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.shownTitle
@@ -249,17 +249,28 @@ private fun AnalyseControl(state: AnalysisState, presses: AnalysisPresses) {
                 }
             }
         } else {
-            Button(
-                onClick = presses::analyseSong,
-                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("analyse"),
-            ) {
+            val words: @Composable RowScope.() -> Unit = {
                 Icon(Icons.Rounded.QueryStats, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(
                     stringResource(
                         if (done) R.string.analysis_again else R.string.analysis_original_audio
                     )
+                )
+            }
+            if (done) {
+                FilledTonalButton(
+                    onClick = presses::analyseSong,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier.testTag("analyse"),
+                    content = words,
+                )
+            } else {
+                Button(
+                    onClick = presses::analyseSong,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("analyse"),
+                    content = words,
                 )
             }
             if (!done) {
@@ -317,12 +328,12 @@ private fun VerdictCard(verdict: Verdict) {
         }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp).testTag("verdict"),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
-        Icon(icon, null, Modifier.size(32.dp), tint = tint)
-        Spacer(Modifier.width(16.dp))
+        Icon(icon, null, Modifier.size(28.dp), tint = tint)
+        Spacer(Modifier.width(12.dp))
         Column {
-            Text(verdict.title, style = SleeveType.headline(verdict.title))
+            Text(verdict.title, style = MaterialTheme.typography.headlineSmall)
             Text(verdict.detail, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
     }

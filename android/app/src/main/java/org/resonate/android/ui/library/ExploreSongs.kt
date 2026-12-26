@@ -5,12 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -28,14 +28,10 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,6 +59,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.resonate.android.Bidi
 import org.resonate.android.DownloadPlan
 import org.resonate.android.R
 import org.resonate.android.downloadSongsOf
@@ -77,7 +74,14 @@ import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.Page
+import org.resonate.android.ui.components.PlaybackButtons
+import org.resonate.android.ui.components.QuietLine
+import org.resonate.android.ui.components.RoundAction
+import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SpecText
 import org.resonate.android.ui.components.SuppliedText
+import org.resonate.android.ui.components.UnboxedRow
+import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.search.DownloadCard
 import org.resonate.android.ui.search.DownloadChooser
@@ -126,7 +130,7 @@ internal fun List<ExploreSong>.downloadable(): List<SearchSong> =
 internal val ExplorePlaylistKind.icon: ImageVector
     get() =
         when (this) {
-            ExplorePlaylistKind.DISCOVER_MIX -> Icons.Rounded.AutoAwesome
+            ExplorePlaylistKind.DISCOVER_MIX -> Icons.Rounded.Explore
             ExplorePlaylistKind.BEYOND_ARTIST -> Icons.Rounded.Person
             ExplorePlaylistKind.GENRE_DISCOVERY -> Icons.Rounded.Category
             ExplorePlaylistKind.FAVOURITES_EXPANSION -> Icons.Rounded.Favorite
@@ -286,7 +290,7 @@ internal fun ExploreWovenRow(
             modifier = Modifier.size(44.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Explore, contentDescription = null, modifier = Modifier.size(20.dp))
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -399,7 +403,7 @@ internal fun MixIntoQueueButton() {
             }
         },
     ) {
-        Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.explore_mix_queue))
+        Icon(Icons.Rounded.Explore, stringResource(R.string.explore_mix_queue))
     }
 }
 
@@ -461,6 +465,7 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
     choosing?.let { songs -> DownloadChooser(songs, downloads) { choosing = null } }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExplorePlaylistPage(
     state: ExplorePlaylistState,
@@ -469,12 +474,13 @@ fun ExplorePlaylistPage(
 ) {
     val playlist = state.playlist
     val downloadable = playlist?.songs.orEmpty().downloadable()
+    val lines = rememberTitleMaxLines()
     Page(playlist?.name ?: state.name, supplied = true) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().testTag("explore-playlist"),
             contentPadding =
                 PaddingValues(
-                    top = padding.calculateTopPadding() + 8.dp,
+                    top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
         ) {
@@ -483,13 +489,13 @@ fun ExplorePlaylistPage(
                 item("loading") {
                     Text(
                         stringResource(R.string.explore_loading),
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier.padding(horizontal = Sizes.gutter, vertical = 16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             } else if (playlist == null) {
                 item("gone") {
-                    Column(Modifier.padding(24.dp)) {
+                    Column(Modifier.padding(horizontal = Sizes.gutter, vertical = 16.dp)) {
                         Text(
                             stringResource(R.string.explore_playlist_gone),
                             style = MaterialTheme.typography.bodyMedium,
@@ -501,94 +507,79 @@ fun ExplorePlaylistPage(
                 }
             } else {
                 item("header") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                        Text(
-                            stringResource(R.string.explore_playlist_overline),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        SuppliedText(playlist.name, style = MaterialTheme.typography.headlineSmall)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            playlist.detail,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = Sizes.gutter)
+                            .padding(bottom = 12.dp)
+                    ) {
+                        QuietLine(playlist.detail)
+                        SpecText(
                             pluralStringResource(
                                 R.plurals.count_songs,
                                 playlist.songs.size,
                                 playlist.songs.size,
                             ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Modifier.padding(top = 4.dp),
                         )
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { presses.play(0) }) {
-                                Icon(Icons.Rounded.PlayArrow, null)
-                                Text(stringResource(R.string.rows_play))
-                            }
-                            OutlinedButton(onClick = presses::shuffle) {
-                                Icon(Icons.Rounded.Shuffle, null)
-                                Text(stringResource(R.string.rows_shuffle))
-                            }
+                        FlowRow(
+                            Modifier.padding(top = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            PlaybackButtons({ presses.play(0) }, presses::shuffle)
                             if (downloadable.isNotEmpty()) {
-                                IconButton(onClick = { presses.download(downloadable) }) {
-                                    Icon(
-                                        Icons.Rounded.Download,
-                                        stringResource(R.string.explore_download_all),
-                                    )
-                                }
+                                RoundAction(
+                                    Icons.Rounded.Download,
+                                    stringResource(R.string.explore_download_all),
+                                    { presses.download(downloadable) },
+                                )
                             }
-                            IconButton(onClick = presses::retry) {
-                                Icon(Icons.Rounded.Refresh, stringResource(R.string.explore_refresh))
-                            }
+                            RoundAction(
+                                Icons.Rounded.Refresh,
+                                stringResource(R.string.explore_refresh),
+                                presses::retry,
+                            )
                         }
                     }
                 }
                 itemsIndexed(playlist.songs, key = { _, offer -> offer.song.uri }) { index, offer ->
                     val song = offer.song
                     val queued = offer.download.heldKey() in state.held
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clickable { presses.play(index) }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    UnboxedRow(
+                        onClick = { presses.play(index) },
+                        trailing =
+                            if (!offer.downloads) null
+                            else {
+                                {
+                                    IconButton(
+                                        enabled = !queued,
+                                        onClick = { presses.download(listOf(offer.download)) },
+                                    ) {
+                                        Icon(
+                                            if (queued) Icons.Rounded.Check else Icons.Rounded.Download,
+                                            stringResource(
+                                                if (queued) R.string.explore_downloaded
+                                                else R.string.explore_download,
+                                                song.title,
+                                            ),
+                                        )
+                                    }
+                                }
+                            },
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            SuppliedText(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            song.artist?.let {
-                                SuppliedText(
-                                    it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Text(
-                                offer.service,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (offer.downloads) {
-                            IconButton(
-                                enabled = !queued,
-                                onClick = { presses.download(listOf(offer.download)) },
-                            ) {
-                                Icon(
-                                    if (queued) Icons.Rounded.Check else Icons.Rounded.Download,
-                                    stringResource(
-                                        if (queued) R.string.explore_downloaded else R.string.explore_download,
-                                        song.title,
-                                    ),
-                                )
-                            }
-                        }
+                        SuppliedText(
+                            song.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = lines,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        SuppliedText(
+                            listOfNotNull(song.artist, offer.service).let(Bidi::joined),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = lines,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

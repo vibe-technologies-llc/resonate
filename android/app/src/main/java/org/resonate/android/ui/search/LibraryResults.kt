@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Close
@@ -34,7 +33,6 @@ import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -67,7 +65,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
@@ -84,6 +82,7 @@ import org.resonate.android.nativecore.SearchColumn
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.ArtistPortrait
 import org.resonate.android.ui.components.BrowsePlaces
+import org.resonate.android.ui.components.CollectionRow
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.RowSelection
@@ -93,6 +92,7 @@ import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.TrackRow
+import org.resonate.android.ui.components.UnboxedRow
 import org.resonate.android.ui.components.lit
 import org.resonate.android.ui.library.SavedSearchDraft
 import org.resonate.android.ui.library.shownName
@@ -226,19 +226,34 @@ fun LazyListScope.recentSearches(
         )
     }
     items(recent, key = { "recent-$it" }) { text ->
-        ListItem(
-            modifier = Modifier.animateItem().clickable { search(text) }.testTag("recent-search"),
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            leadingContent = { Icon(Icons.Rounded.History, contentDescription = null) },
-            trailingContent = {
+        UnboxedRow(
+            Modifier.animateItem().testTag("recent-search"),
+            onClick = { search(text) },
+            breath = 0.dp,
+            leading = {
+                Icon(
+                    Icons.Rounded.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailing = {
                 IconButton(onClick = { forget(text) }) {
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.search_recent_remove, text),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
-        ) { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            SuppliedText(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -456,34 +471,26 @@ private fun LazyListScope.answered(
             }
         LibraryScope.ARTISTS ->
             items(found.artists, key = { "artist-${it.name}" }) { artist ->
-                ListItem(
-                    modifier = Modifier.clickable { presses.openSearchArtist(artist) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = { ArtistPortrait(artist.artworkTrack, Sizes.rowArt) },
-                    supportingContent = {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.count_albums,
-                                artist.albums.toInt(),
-                                artist.albums.toInt(),
-                            ) +
-                                " · " +
+                CollectionRow(
+                    title = artist.shownName,
+                    titleText = lit(artist.shownName, answer.lit.of(SearchColumn.ARTIST, artist.name), bold()),
+                    supporting =
+                        listOf(
+                                pluralStringResource(
+                                    R.plurals.count_albums,
+                                    artist.albums.toInt(),
+                                    artist.albums.toInt(),
+                                ),
                                 pluralStringResource(
                                     R.plurals.count_songs,
                                     artist.songs.toInt(),
                                     artist.songs.toInt(),
                                 ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                ) {
-                        SuppliedText(
-                            lit(artist.shownName, answer.lit.of(SearchColumn.ARTIST, artist.name), bold()),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                            )
+                            .let(Bidi::joined),
+                    onClick = { presses.openSearchArtist(artist) },
+                    leading = { ArtistPortrait(artist.artworkTrack, Sizes.rowArt) },
+                )
             }
     }
 }
@@ -725,7 +732,6 @@ private fun AlbumTile(album: AlbumHit, lit: Lit, size: Dp, onClick: () -> Unit) 
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp),
         )
         SuppliedText(
             buildAnnotatedString {
@@ -736,7 +742,7 @@ private fun AlbumTile(album: AlbumHit, lit: Lit, size: Dp, onClick: () -> Unit) 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
         )
     }
 }
@@ -774,7 +780,7 @@ private fun ArtistTile(artist: ArtistHit, lit: Lit, onClick: () -> Unit) {
 
 @Composable
 private fun SeeAll(label: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         TextButton(onClick = onClick) { Text(label) }
     }
 }

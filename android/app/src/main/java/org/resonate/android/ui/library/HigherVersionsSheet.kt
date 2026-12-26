@@ -38,12 +38,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,6 +51,7 @@ import org.resonate.android.nativecore.HigherVersion
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.EmptyState
+import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.shownTitle
 import org.resonate.android.words
@@ -106,19 +105,11 @@ fun HigherVersionsSheet(playlist: ULong, name: String, onDismiss: () -> Unit) {
                 .semantics { testTagsAsResourceId = true }
                 .testTag("higher-versions")
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-                Text(
-                    stringResource(R.string.higher_title, name),
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    stringResource(R.string.higher_detail),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            SheetTitle(
+                stringResource(R.string.higher_title, name),
+                detail = stringResource(R.string.higher_detail),
+            )
+            Column(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter)) {
                 trouble?.let { said ->
                     Text(
                         said,

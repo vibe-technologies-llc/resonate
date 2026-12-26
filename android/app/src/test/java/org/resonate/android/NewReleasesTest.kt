@@ -55,7 +55,7 @@ class NewReleasesTest {
     fun aReleaseIsToldByItsArtistItsTitleItsKindAndItsDay() {
         assertEquals("New from The band", NewReleases.toldTitle(English, tidal))
         assertEquals("Tidal · Album · Nov 20, 2026", NewReleases.toldText(tidal))
-        assertEquals("The band · Album · Nov 20, 2026", NewReleases.line(tidal))
+        assertEquals("The band\nAlbum · Nov 20, 2026", NewReleases.line(tidal))
         assertEquals("Tidal", NewReleases.toldText(tidal.copy(kind = "", released = "")))
         assertEquals("1 new release from the artists you hold", NewReleases.toldInTheApp(English, listOf(tidal)))
         assertEquals(

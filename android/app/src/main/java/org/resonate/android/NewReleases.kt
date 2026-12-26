@@ -48,7 +48,9 @@ object NewReleases {
     fun detailLinesAt(fontScale: Float): Int = maxOf(titleLinesAt(fontScale), DETAIL_LINES)
 
     fun line(release: NewReleaseFound): String =
-        listOf(release.artist, release.kind, release.released).filter { it.isNotBlank() }.let(Bidi::joined)
+        listOf(release.artist, listOf(release.kind, release.released).filter { it.isNotBlank() }.let(Bidi::joined))
+            .filter { it.isNotBlank() }
+            .joinToString("\n")
 
     fun toldTitle(words: Words, release: NewReleaseFound): String =
         words.string(R.string.new_releases_told_title, release.artist)

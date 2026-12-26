@@ -63,7 +63,7 @@ fun stagedNewReleases(scene: LabScene): List<NewReleaseFound> =
             artist = scene.library.first().artist,
             title = if (scene.rightToLeft) "אור אחרון" else "After the Rain",
             kind = "Album",
-            released = "2024-06-14",
+            released = "Jun 14, 2024",
             covered = false,
         ),
     )

@@ -3,8 +3,6 @@ package org.resonate.android.ui.player
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -24,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -61,10 +59,13 @@ import org.resonate.android.nativecore.NetworkRenderer
 import org.resonate.android.nativecore.PlayerZone
 import org.resonate.android.nativecore.RendererLearnt
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.components.SheetSection
+import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.settings.ConfirmDialog
 import org.resonate.android.ui.settings.offeredOutputs
 import org.resonate.android.ui.settings.outputNamed
 import org.resonate.android.ui.settings.outputTitle
+import org.resonate.android.ui.settings.plainWhenChosen
 import org.resonate.android.words
 
 data class ZonesState(
@@ -196,17 +197,7 @@ fun ZonesContent(
     Column(
         modifier.navigationBarsPadding().padding(bottom = 16.dp).verticalScroll(rememberScrollState())
     ) {
-        Text(
-            stringResource(R.string.player_zones),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        )
-        Text(
-            stringResource(R.string.zones_detail),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-        )
+        SheetTitle(stringResource(R.string.player_zones), detail = stringResource(R.string.zones_detail))
         Column(Modifier.selectableGroup()) {
             state.zones.forEach { zone ->
                 ZoneRow(
@@ -227,12 +218,7 @@ fun ZonesContent(
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.zones_add_heading),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
+        SheetSection(stringResource(R.string.zones_add_heading))
         offeredOutputs(state.outputs).forEach { output ->
             val title = outputTitle(words(), output)
             ListItem(
@@ -243,15 +229,11 @@ fun ZonesContent(
                 Text(stringResource(R.string.zones_add_on, title))
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.zones_renderers_heading),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
+        SheetSection(stringResource(R.string.zones_renderers_heading))
         ListItem(
             onClick = { presses.lookForRenderers(!state.looking) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = { Icon(Icons.Rounded.SpeakerGroup, contentDescription = null) },
             supportingContent = {
                 Text(
                     if (state.looking)
@@ -392,7 +374,7 @@ private fun ZoneRow(
     ListItem(
         selected = zone.shown,
         onClick = onShow,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        colors = plainWhenChosen(),
         leadingContent = { RadioButton(selected = zone.shown, onClick = null) },
         supportingContent = {
             Text(ZonePlan.line(words(), output, zone.transport, zone.playing))
@@ -517,7 +499,7 @@ private fun RendererDialog(
                                     choose(renderer)
                                     dismiss()
                                 },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                colors = plainWhenChosen(),
                                 leadingContent = {
                                     RadioButton(selected = renderer.node == zone.renderer, onClick = null)
                                 },

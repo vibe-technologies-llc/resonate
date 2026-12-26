@@ -469,7 +469,7 @@ private fun FigureCell(label: String, figure: Figure, modifier: Modifier = Modif
                 Text(
                     figure.unit,
                     style =
-                        if (headline) MaterialTheme.typography.titleLarge
+                        if (headline) MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal)
                         else MaterialTheme.typography.titleSmall,
                     modifier = Modifier.alignByBaseline(),
                 )

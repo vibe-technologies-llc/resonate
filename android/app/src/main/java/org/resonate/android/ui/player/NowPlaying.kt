@@ -574,12 +574,13 @@ private fun PlayerHeader(
     modifier: Modifier,
     overCover: Boolean,
 ) {
+    val outset = if (overCover) 0.dp else ICON_INSET
     Row(
         modifier.fillMaxWidth().padding(top = 4.dp).then(if (overCover) Modifier.padding(horizontal = 8.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OverTheCover(overCover) {
-            IconButton(onClick = onClose) {
+            IconButton(onClick = onClose, modifier = Modifier.offset(x = -outset)) {
                 Icon(
                     Icons.Rounded.KeyboardArrowDown,
                     contentDescription = stringResource(R.string.player_close),
@@ -591,6 +592,7 @@ private fun PlayerHeader(
             IconButton(
                 onClick = { track?.let(onOptions) },
                 enabled = track != null,
+                modifier = Modifier.offset(x = outset),
             ) {
                 Icon(
                     Icons.Rounded.MoreVert,
@@ -639,6 +641,7 @@ private fun ColumnScope.Controls(
     val compact = short || roomForLyrics || rememberLargeText()
     val goToAlbum = stringResource(R.string.player_go_to_album)
     val goToArtist = stringResource(R.string.player_go_to_artist)
+    val nothingPlaying = stringResource(R.string.driven_nothing_playing)
     if (spread) Spacer(Modifier.weight(SPARE_ABOVE_THE_TITLES))
     Row(verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
@@ -650,7 +653,7 @@ private fun ColumnScope.Controls(
         ) { shown ->
             Column(Modifier.fillMaxWidth()) {
                 SuppliedText(
-                    shown?.shownTitle.orEmpty(),
+                    shown?.shownTitle ?: nothingPlaying,
                     style =
                         MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
@@ -692,23 +695,25 @@ private fun ColumnScope.Controls(
             servedDownload(track.uri)
         }
         val favourite = track?.favourite == true
-        IconToggleButton(
-            checked = favourite,
-            onCheckedChange = { enabled -> track?.let { presses.favourite(it, enabled) } },
-            enabled = state.favouriteAllowed,
-            modifier = Modifier.offset(x = ICON_INSET),
-        ) {
-            Icon(
-                if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription =
-                    stringResource(
-                        if (favourite) R.string.player_favourite_remove
-                        else R.string.player_favourite_add
-                    ),
-                tint =
-                    if (favourite) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (track != null) {
+            IconToggleButton(
+                checked = favourite,
+                onCheckedChange = { enabled -> track?.let { presses.favourite(it, enabled) } },
+                enabled = state.favouriteAllowed,
+                modifier = Modifier.offset(x = ICON_INSET),
+            ) {
+                Icon(
+                    if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription =
+                        stringResource(
+                            if (favourite) R.string.player_favourite_remove
+                            else R.string.player_favourite_add
+                        ),
+                    tint =
+                        if (favourite) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
     Between(spread, if (compact) 0.dp else 4.dp)
@@ -822,6 +827,9 @@ private class BackdropWash {
     }
 }
 
+private fun remainingReading(seconds: Long): String =
+    if (seconds == 0L) clock(0L) else "-" + clock(seconds * 1000)
+
 private data class ClockSeconds(val elapsed: Long, val remaining: Long) {
     companion object {
         fun of(shownMs: Long, durationMs: Long) =
@@ -856,7 +864,7 @@ private fun ScrubberTimes(
                 SpecLine(line, false, onOpen, Modifier.weight(1f).padding(horizontal = 8.dp))
             }
             Text(
-                "-" + clock(seconds.remaining * 1000),
+                remainingReading(seconds.remaining),
                 style = times,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

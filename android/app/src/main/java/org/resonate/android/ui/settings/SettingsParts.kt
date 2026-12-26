@@ -84,6 +84,8 @@ val PageWidth = 840.dp
 
 val FAB_ROOM = 88.dp
 
+private const val DISABLED_ALPHA = 0.38f
+
 @Composable
 fun PaddingValues.withBottom(extra: Dp): PaddingValues {
     val direction = LocalLayoutDirection.current
@@ -130,12 +132,13 @@ fun ListLoading() {
 }
 
 @Composable
-fun SettingIcon(icon: ImageVector) {
-    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+fun SettingIcon(icon: ImageVector, enabled: Boolean = true) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Icon(icon, contentDescription = null, tint = if (enabled) ink else ink.copy(alpha = DISABLED_ALPHA))
 }
 
 @Composable
-private fun rowColors(): ListItemColors {
+fun plainWhenChosen(): ListItemColors {
     val scheme = MaterialTheme.colorScheme
     return ListItemDefaults.colors(
         containerColor = Color.Transparent,
@@ -160,7 +163,7 @@ fun SettingRow(
     leadingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val leading: (@Composable () -> Unit)? = leadingContent ?: icon?.let { { SettingIcon(it) } }
+    val leading: (@Composable () -> Unit)? = leadingContent ?: icon?.let { { SettingIcon(it, enabled) } }
     val support: (@Composable () -> Unit)? = supporting?.let {
         {
             if (supportingColor == null) Text(it) else Text(it, color = supportingColor)
@@ -173,7 +176,7 @@ fun SettingRow(
             leadingContent = leading,
             supportingContent = support,
             trailingContent = trailing,
-            colors = rowColors(),
+            colors = plainWhenChosen(),
         ) {
             Text(title)
         }
@@ -185,7 +188,7 @@ fun SettingRow(
             leadingContent = leading,
             supportingContent = support,
             trailingContent = trailing,
-            colors = rowColors(),
+            colors = plainWhenChosen(),
         ) {
             Text(title)
         }
@@ -207,10 +210,10 @@ fun SwitchRow(
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
-        leadingContent = icon?.let { { SettingIcon(it) } },
+        leadingContent = icon?.let { { SettingIcon(it, enabled) } },
         supportingContent = supporting?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-        colors = rowColors(),
+        colors = plainWhenChosen(),
     ) {
         Text(title)
     }
@@ -232,10 +235,10 @@ fun RadioRow(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        leadingContent = icon?.let { { SettingIcon(it) } },
+        leadingContent = icon?.let { { SettingIcon(it, enabled) } },
         supportingContent = supporting?.let { { Text(it) } },
         trailingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
-        colors = rowColors(),
+        colors = plainWhenChosen(),
     ) {
         if (titleSupplied) SuppliedText(title, Modifier.fillMaxWidth()) else Text(title)
     }

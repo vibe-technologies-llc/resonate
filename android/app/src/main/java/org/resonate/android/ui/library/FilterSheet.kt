@@ -32,7 +32,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
@@ -53,7 +52,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +66,8 @@ import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.nativecore.TrackOrder
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.albumOwner
+import org.resonate.android.ui.components.SheetSection
+import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.words
 
@@ -93,11 +93,7 @@ fun FilterSheet(model: LibraryViewModel, initial: TrackFilter, onDismiss: () -> 
                 .testTag("filter-sheet")
         ) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                Text(
-                    stringResource(R.string.library_filter_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
-                )
+                SheetTitle(stringResource(R.string.library_filter_title))
                 SheetSection(stringResource(R.string.library_filter_sort_by))
                 ChoiceChips(
                     TrackOrder.entries,
@@ -195,16 +191,6 @@ fun FilterSheet(model: LibraryViewModel, initial: TrackFilter, onDismiss: () -> 
             }
         }
     }
-}
-
-@Composable
-private fun SheetSection(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

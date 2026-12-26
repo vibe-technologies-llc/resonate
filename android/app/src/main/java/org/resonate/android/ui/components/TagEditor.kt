@@ -106,7 +106,7 @@ fun TagEditorSheet(tracks: List<Track>, dismiss: () -> Unit) {
             Modifier.verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = Sizes.gutter)
                 .semantics { testTagsAsResourceId = true },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

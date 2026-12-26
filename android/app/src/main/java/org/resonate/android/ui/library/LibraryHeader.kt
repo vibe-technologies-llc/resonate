@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -78,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import org.resonate.android.R
+import org.resonate.android.ui.components.QuietLine
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.rememberLargeText
 
@@ -228,7 +231,7 @@ fun LibraryBand(
                 else Spacer(Modifier.weight(1f))
                 BandTools(arrange)
             }
-            if (facts != null && factsBeneath) BandFacts(facts, detail, Modifier.fillMaxWidth())
+            if (facts != null && factsBeneath) FactsLine(facts, detail)
         }
     }
 }
@@ -252,6 +255,23 @@ private fun BandFacts(facts: String, detail: String?, modifier: Modifier) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FactsLine(facts: String, detail: String?) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp).testTag("shelf-facts"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            facts,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.alignByBaseline(),
+        )
+        if (detail != null) QuietLine(detail, Modifier.alignByBaseline())
     }
 }
 

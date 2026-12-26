@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Timer
@@ -79,7 +80,7 @@ val SuggestionReason.icon: ImageVector
             SuggestionReason.ARTIST -> Icons.Rounded.Person
             SuggestionReason.NEVER_HEARD -> Icons.Rounded.PlayDisabled
             SuggestionReason.MOST_PLAYED -> Icons.AutoMirrored.Rounded.TrendingUp
-            SuggestionReason.RECENTLY_ADDED,
+            SuggestionReason.RECENTLY_ADDED -> Icons.Rounded.Schedule
             SuggestionReason.FRESH_ARRIVALS -> Icons.Rounded.NewReleases
             SuggestionReason.BACK_CATALOGUE,
             SuggestionReason.OLD_FLAMES,

@@ -484,11 +484,7 @@ private fun PlaylistPicker(tracks: List<Track>, dismiss: () -> Unit) {
     LaunchedEffect(Unit) { resonate.features.loadPlaylists() }
     val newPlaylist = stringResource(R.string.sheet_new_playlist)
     ModalBottomSheet(onDismissRequest = dismiss) {
-        Text(
-            stringResource(R.string.sheet_add_to_playlist),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
+        SheetTitle(stringResource(R.string.sheet_add_to_playlist))
         LazyColumn(
             Modifier.fillMaxWidth().navigationBarsPadding().semantics { testTagsAsResourceId = true }
         ) {
