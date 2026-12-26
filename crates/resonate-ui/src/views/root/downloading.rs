@@ -118,17 +118,23 @@ impl RootView {
             .cursor_pointer()
             .hover(|row| row.bg(rgb(theme::hover())))
             .names(hint)
-            .child(icons::icon(Icon::Download, theme::pane_icon(), mark))
+            .text_size(px(theme::text_sm()))
+            .child(kit::level_mark(
+                icons::icon(Icon::Download, theme::pane_icon(), mark),
+                theme::pane_icon(),
+            ))
             .when(!compact, |row| {
                 row.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(theme::text_sm()))
-                        .text_color(rgb(theme::muted()))
-                        .truncate()
-                        .ends_in_an_ellipsis()
-                        .child(said),
+                    kit::level(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(rgb(theme::muted()))
+                            .truncate()
+                            .ends_in_an_ellipsis()
+                            .child(said),
+                    )
+                    .filling_the_row(),
                 )
                 .child(icons::icon(
                     if open {

@@ -532,6 +532,12 @@ so `editing` sees it.
   row's middle (`a_label_already_in_the_middle_is_left_where_it_is`,
   `a_label_rounded_up_is_brought_down_by_whole_device_pixels`). `FontMetrics::descent` is negative
   below the baseline, so the baseline gpui offers from those metrics is not the line the painter uses.
+- **A sidebar row's icon is placed by the same capitals** (`kit::level_mark`, under every tab, the
+  Settings rail's too, and the download and enrichment rows). Left to `items_center`, a 27-pixel icon
+  in a row at 1.5x falls on a half pixel, which gpui rounds up the screen while `Level` rounds the
+  label down it, so *Tracks* read a pixel below its note however the note was drawn. `LevelMark`
+  sizes the icon to a whole count of device pixels, odd or even as the capitals are, and stands its
+  middle on theirs (`a_mark_shares_its_middle_with_the_capitals_at_every_common_scale`).
 - **The sidebar's edge is dragged, and only so far** (`views/root/spine.rs`). `theme::sidebar_width()`
   answers from the `Sidebar` laid by `theme::lay_the_sidebar`: a `SidebarWidth` between `NARROWEST`
   and `WIDEST`, in pixels before the text size scales it, or, compact, one tab's row between its two

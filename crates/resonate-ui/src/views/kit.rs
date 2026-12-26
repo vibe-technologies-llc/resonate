@@ -25,7 +25,7 @@ mod level;
 mod paragraph;
 mod reading;
 
-pub(crate) use level::level;
+pub(crate) use level::{level, level_mark};
 #[cfg(all(test, not(target_os = "macos")))]
 pub(crate) use paragraph::drawn;
 pub(crate) use paragraph::{highlighted, paragraph};
@@ -1400,9 +1400,9 @@ fn navigation_tab(
             },
         )
         .child(chosen_ground(chosen))
-        .child(icons::lit_on_hover(
-            icons::icon(icon, theme::pane_icon(), mark),
-            NAV_ROW_GROUP,
+        .child(level_mark(
+            icons::lit_on_hover(icons::icon(icon, theme::pane_icon(), mark), NAV_ROW_GROUP),
+            theme::pane_icon(),
         ))
 }
 
