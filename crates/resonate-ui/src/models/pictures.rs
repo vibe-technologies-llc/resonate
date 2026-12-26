@@ -6,7 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use gpui::{App, Context, Image, ImageFrame, Pixels, RenderImage, px};
+use gpui::{App, Context, ImageFrame, Pixels, RenderImage, px};
 use resonate_core::{AlbumId, ArtistId};
 use resonate_library::{CoverArt, Drawing, Mbid, Raster};
 
@@ -456,12 +456,6 @@ pub(crate) trait Forget {
 impl Forget for Picture {
     fn forget(self, cx: &mut App) {
         cx.drop_image(self, None);
-    }
-}
-
-impl Forget for Arc<Image> {
-    fn forget(self, cx: &mut App) {
-        self.remove_asset(cx);
     }
 }
 

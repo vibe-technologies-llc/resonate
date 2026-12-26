@@ -79,8 +79,8 @@ pub(crate) use self::{
     arranged::{missing_track_rows, queued_rows, unheld_release_rows},
     arriving::Streamed,
     pictures::{
-        AtSide, Forget, Magnifying, Picture, drawn_within, magnified_of, picture_bytes, picture_of,
-        renewed,
+        AtSide, Forget, Magnifying, Picture, drawn_square, drawn_within, magnified_of,
+        picture_bytes, picture_of, renewed,
     },
 };
 pub use self::{

@@ -1213,7 +1213,7 @@ const ROW_MARKER_ICON: f32 = 14.0;
 const COLUMN_MARK: f32 = 12.0;
 const ROW_CONTROL: Control = Control::of(26.0, 16.0);
 const PICKER_WIDTH: f32 = 400.0;
-const LISTEN_WIDTH: f32 = 460.0;
+const LISTEN_WIDTH: f32 = 440.0;
 
 const ORDER_WIDTH: f32 = 280.0;
 
@@ -1223,7 +1223,8 @@ const WELCOME_COLUMN: f32 = 680.0;
 const WELCOME_HERO: f32 = 132.0;
 const GUIDE_CARD: f32 = 184.0;
 const GUIDE_SKETCH: f32 = 92.0;
-const LISTEN_COVER: f32 = 112.0;
+const LISTEN_DIAL: f32 = 184.0;
+const HEARD_COVER: f32 = 36.0;
 const PAIRING_TILE: f32 = 176.0;
 const STANDING_MARK: f32 = 40.0;
 const STANDING_MARK_ICON: f32 = 20.0;
@@ -1509,7 +1510,8 @@ measures! {
     welcome_hero => WELCOME_HERO,
     guide_card => GUIDE_CARD,
     guide_sketch => GUIDE_SKETCH,
-    listen_cover => LISTEN_COVER,
+    listen_dial => LISTEN_DIAL,
+    heard_cover => HEARD_COVER,
     pairing_tile => PAIRING_TILE,
     standing_mark => STANDING_MARK,
     standing_mark_icon => STANDING_MARK_ICON,

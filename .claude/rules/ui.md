@@ -1862,8 +1862,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     count and byte budget (`Recent::with_budget`: `PICTURES_HELD` / `PICTURES_BUDGET` 16 MiB on
     `PlayerModel`, `COVERS_HELD` / `COVERS_BUDGET` 32 MiB, `RELEASED_COVERS_HELD` /
     `RELEASED_COVERS_BUDGET` 24 MiB, `PORTRAITS_HELD` / `PORTRAITS_BUDGET` 16 MiB on
-    `LibraryModel`, and `COVERS_BUDGET` 16 MiB in `serving.rs`; the Listen sheet's picture:
-    `Image::remove_asset`). **A byte budget never takes a picture still drawn**: an entry looked at
+    `LibraryModel`, and `COVERS_BUDGET` 16 MiB in `serving.rs`; the Listen sheet's
+    covers are forgotten as a song falls past `HEARD_KEPT`). **A byte budget never takes a picture still drawn**: an entry looked at
     within `IN_USE_FOR` (2 s) is spared, so the budget evicts only what has gone idle and the entry
     count alone is a hard bound. Home draws every suggestion card's four covers each frame,
     more than 32 MiB holds; under a hard budget each decode landing pushed out a cover still on
@@ -4378,25 +4378,34 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   press while `is_listening` and `listen_from` refuses one
   (`a_source_pressed_while_recording_is_refused_and_the_recording_names_its_own`).
   **The sheet reads top down from what is happening to what it is set to.** Under the heading (the
-  ear in the accent, *Listen*, the close mark) stands the stage, then its gestures in
-  `kit::sheet_actions`, then under a
-  `soft_edge` rule the settings (*Listen to* with *Desktop*/*Microphone*, the microphones, *Keep
-  listening* saying under it what following is doing), then under another rule *Heard earlier*.
-  **Every stage is one shape** (`staged`): a `theme::listen_cover()` square on `raised`
-  (`stage_tile`) beside its words, centred on it, so the sheet never changes height between stages
-  and a named song's cover lands where the listening mark stood. **Every ending is one `Ending`**
-  (`ending_of`, pure, tested): the tile's mark in its weight's colour (the ear in the accent for
+  microphone in the accent, *Listen*, the close mark) stands the stage, centred, then its gestures,
+  centred too, then a bordered card of the settings (*Listen to* with *Desktop*/*Microphone*, the
+  microphones, *Keep listening* saying under it what following is doing), then *Heard earlier*. The
+  sheet is never taller than the window: the dial gives way first (`dial_side`,
+  `the_dial_gives_way_in_a_short_window_and_never_vanishes`), then everything under the gestures
+  scrolls (`listen-beneath`), so the answer and its buttons always stand in view.
+  **Every stage is one shape** (`staged`): a `theme::listen_dial()` square over centred words, so a
+  named song's cover lands where the dial stood. **The dial is the clip**: a disc with the
+  microphone, ringed by `SLICES` (60) bars, one for each sixtieth of the clip. A bar is a dot until
+  its slice is recorded, then as tall as what was heard in it (`Hearing::loudness`, the RMS `Sitting`
+  tallies off the audio thread, over `QUIETEST_BAR_DB` to `LOUDEST_BAR_DB`), so the ring is the
+  progress and also says whether any sound arrives at all
+  (`a_dial_fills_its_bars_as_the_clip_is_taken`,
+  `each_slice_of_a_clip_is_as_loud_as_what_was_heard_in_it`). Asking keeps the clip's bars and sweeps
+  a light round them; an ending's ring is dots. **Every ending is one `Ending`**
+  (`ending_of`, pure, tested): the disc's mark in its weight's colour (the microphone on the accent for
   *Ready to listen*, `Icon::Info` muted for an aside, `Icon::Alert` in `failure` for trouble), a
   headline (no full stop), a sentence (ending in one) and
   what comes next: *Listen* or *Listen again* (`Tone::Primary`), *Open the settings* for *Online is
   off* (closes the sheet onto the Online category,
   `online_off_offers_the_online_settings_and_leaves_the_sheet_for_them`), nothing for *Nothing can
   name songs yet*. A failed recording names the source it was taken from. Recording draws
-  *Listening to the desktop…* (or the microphone's own description), the seconds left as a
-  `kit::figure` (`seconds_left`, rounded up), a rail and the try under it, the ear on its tile;
-  asking spins on its tile over a full rail; both offer *Stop*. A found song's tile is its cover (a
-  disc mark where the service sent none), and beside it *Named by Shazam*
-  (`service_named` spells the service), title at `text_xl`, artist, album and year; then *Open* where
+  *Listening to the desktop…* (or the microphone's own description) and the try under it; both it and
+  asking offer *Stop*. A found song's cover stands for the dial (a disc mark where the service sent
+  none), drawn on the `Drawer` at both sides it is shown at (`Covers`, since gpui is built without
+  its image decoder: `the_cover_a_service_sends_is_drawn_for_the_song_it_named`), over its title at
+  `text_xl`, artist, album and year, and *Named by Shazam* (`service_named` spells the service);
+  then *Open* where
   the service gave a link, *Listen again* (`Tone::Outlined`), *Find it* (`search_instead` +
   `choose_pane(Pane::Tracks)`). The stage is a live region keyed by the stage (a status; an alert
   for trouble), so each stage is heard once. **A microphone nobody connected is said to be missing**:
@@ -4404,7 +4413,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   *No microphone is connected.* in the failure mark's colour and *Listen* is greyed
   (`a_microphone_nobody_connected_is_said_to_be_missing_and_the_default_one_can_be_chosen_again`).
   The last `HEARD_KEPT` (8) songs stay listed for the run, *Heard earlier* listing every one but the
-  song the stage shows (title, artist muted, a search mark lit under the pointer).
+  song the stage shows (its small cover, title over artist, a search mark lit under the pointer).
   *Desktop*/*Microphone* = a `kit::segmented`; with more than one microphone `kit::radio_row`s of
   *Default microphone* (`Listening::Microphone(None)`) then each PipeWire offers (listed each time the
   sheet opens), with one its description alone, written back as `listen-from`; Online's *Listening*

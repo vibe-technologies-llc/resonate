@@ -1000,7 +1000,7 @@ impl Render for RootView {
             })
             .when(self.listen.read(cx).is_open(), |app| {
                 app.child(motion::faded_in(
-                    self.listen_sheet(cx),
+                    self.listen_sheet(window, cx),
                     "listen-scrim",
                     motion::ARRIVES_OVER,
                 ))

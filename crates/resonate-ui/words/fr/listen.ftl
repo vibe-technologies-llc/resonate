@@ -55,6 +55,5 @@ following-every =
        *[other] À l’écoute du morceau suivant toutes les { $seconds } secondes
     }
 following-now = À l’écoute du morceau suivant…
-seconds-left = { $seconds } s
 named-by = Identifié par { $service }
 ended = { $headline }. { $sentence }

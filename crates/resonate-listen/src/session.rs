@@ -9,6 +9,7 @@ use resonate_core::{ChannelLayout, SampleFormat, SampleRate, StreamSpec};
 
 use crate::{
     Clip, Error, Hearing, Result,
+    hearing::SLICES,
     recording::{Recorder, Recording},
 };
 
@@ -29,6 +30,59 @@ pub(crate) trait Held {
     fn is_lost(&self) -> bool;
 }
 
+#[derive(Clone, Copy, Default)]
+struct Slice {
+    energy: f64,
+    samples: u32,
+}
+
+impl Slice {
+    fn rms(self) -> f32 {
+        match self.samples {
+            0 => 0.0,
+            samples => (self.energy / f64::from(samples)).sqrt() as f32,
+        }
+    }
+}
+
+struct Tally {
+    weighed: usize,
+    slices: [Slice; SLICES],
+}
+
+impl Tally {
+    const fn new() -> Self {
+        Self {
+            weighed: 0,
+            slices: [Slice {
+                energy: 0.0,
+                samples: 0,
+            }; SLICES],
+        }
+    }
+
+    fn weigh(&mut self, recording: &Recording, hearing: &Hearing) {
+        let fresh = recording.heard_since(self.weighed);
+        let per_slice = recording.capacity().div_ceil(SLICES).max(1);
+        let first = self.weighed / per_slice;
+
+        for (at, sample) in fresh.iter().enumerate() {
+            if let Some(slice) = self.slices.get_mut((self.weighed + at) / per_slice) {
+                slice.energy += f64::from(*sample).powi(2);
+                slice.samples += 1;
+            }
+        }
+
+        self.weighed += fresh.len();
+
+        let reached = self.weighed.div_ceil(per_slice);
+
+        for (at, slice) in self.slices.iter().enumerate().take(reached).skip(first) {
+            hearing.note_loudness(at, slice.rms());
+        }
+    }
+}
+
 pub(crate) struct Sitting {
     pub(crate) spec: StreamSpec,
     pub(crate) channels: usize,
@@ -41,8 +95,7 @@ impl Sitting {
         let channels = usize::from(spec.channel_count().get());
         let frames = frames_in(length);
 
-        hearing.wanted.store(frames as u64, Ordering::Relaxed);
-        hearing.heard.store(0, Ordering::Relaxed);
+        hearing.begins(frames as u64);
         Self {
             spec,
             channels,
@@ -62,6 +115,7 @@ impl Sitting {
         let mut stream = Some(opened);
         let mut lost_since = None;
         let mut filled_at_reopen = None;
+        let mut tally = Tally::new();
 
         while !self.recording.is_full() && !hearing.stopped() && started.elapsed() < deadline {
             thread::sleep(LOOKS_EVERY);
@@ -69,6 +123,7 @@ impl Sitting {
                 (self.recording.filled() / self.channels) as u64,
                 Ordering::Relaxed,
             );
+            tally.weigh(&self.recording, hearing);
 
             if stream.as_ref().is_some_and(Held::is_lost) {
                 if filled_at_reopen.take() == Some(self.recording.filled()) {
@@ -307,6 +362,44 @@ mod tests {
         assert_eq!(sitting.channels, 2);
         assert_eq!(hearing.wanted.load(Ordering::Relaxed), 24_000);
         assert_eq!(hearing.heard.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn beginning_again_forgets_how_loud_the_last_clip_was() {
+        let hearing = Hearing::new();
+
+        hearing.note_loudness(3, 0.5);
+
+        Sitting::begin(Duration::from_millis(500), &hearing);
+
+        assert_eq!(hearing.loudness(), [0.0; SLICES]);
+    }
+
+    #[test]
+    fn each_slice_of_a_clip_is_as_loud_as_what_was_heard_in_it() {
+        let recording = Recording::holding(SLICES * 4);
+        let hearing = Hearing::new();
+        let mut recorder = Recorder::admitting(Arc::clone(&recording));
+        let mut tally = Tally::new();
+
+        let loud: Vec<u8> = [0.5_f32, -0.5, 0.5, -0.5]
+            .iter()
+            .flat_map(|sample| sample.to_le_bytes())
+            .collect();
+
+        recorder.admit(&loud);
+        recorder.admit(&loud[..8]);
+        tally.weigh(&recording, &hearing);
+
+        assert_eq!(hearing.loudness()[..3], [0.5, 0.5, 0.0]);
+
+        recorder.admit(&[0; 8]);
+        tally.weigh(&recording, &hearing);
+
+        let quieter = hearing.loudness()[1];
+
+        assert!((quieter - 0.125_f32.sqrt()).abs() < 1e-6, "{quieter}");
+        assert_eq!(hearing.loudness()[0], 0.5);
     }
 
     struct Tap {

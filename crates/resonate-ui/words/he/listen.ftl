@@ -55,6 +55,5 @@ following-every = { $seconds ->
    *[other] האזנה לשיר הבא בכל { $seconds } שניות
 }
 following-now = האזנה לשיר הבא…
-seconds-left = { $seconds } שנ׳
 named-by = זוהה על ידי { $service }
 ended = { $headline }. { $sentence }

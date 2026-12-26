@@ -51,8 +51,8 @@ open does not. A hint is a new entity per show, so it fades in each time.
 
 - **The Listen sheet's stage fades in**, keyed by the stage (each try and each song named a key of
   its own), so a recording turning into a name arrives rather than swaps; every stage is the same
-  tile-and-words shape, so only its content changes, the cover landing where the mark stood. The
-  progress rail is data and moves without easing.
+  dial-over-words shape, so only its content changes, the cover landing where the dial stood. The
+  dial's bars are data and grow without easing.
 - **Pane body fades in**, keyed by the pane (tracks pane: the scope, plus whether search results
   stand in front); the clock's per-tick redraw keeps the key. Settings column: keyed by category and page,
   or *found* while narrowed.
@@ -205,6 +205,8 @@ state and asks for no frames, so a surface arrives at once. What does not go thr
 An animation asks for the next frame of its own view; the window is four cached `Part`s, so a
 flipping switch redraws the pane, not the transport. Nothing asks for frames once landed.
 
-**The one motion that never lands is `spinning`**: `Icon::Spinner` turned a whole turn every
-`TURNS_OVER` (900 ms) on a repeating animation, drawn only while a found song is underway or the
-Listen sheet asks who a clip is, so its frames end with the download or the answer. Under reduced motion gpui draws its end state, the arc at rest.
+**Two motions never land.** `spinning`: `Icon::Spinner` turned a whole turn every `TURNS_OVER`
+(900 ms) on a repeating animation, drawn only while a found song is underway. `swept`: a drawing
+handed a share that runs round every `SWEEPS_OVER` (1600 ms), the light on the Listen sheet's dial
+while the services are asked who a clip is. Their frames end with the download or the answer. Under
+reduced motion gpui draws the end state, the arc and the light at rest.

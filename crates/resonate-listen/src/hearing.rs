@@ -1,9 +1,10 @@
 #[cfg(target_os = "macos")]
 use std::sync::LazyLock;
 use std::{
+    array,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -11,6 +12,8 @@ use std::{
 use resonate_audio::NodeName;
 
 pub const CLIP_BY_DEFAULT: Duration = Duration::from_secs(12);
+
+pub const SLICES: usize = 60;
 
 #[cfg(target_os = "macos")]
 pub fn desktop_is_heard() -> bool {
@@ -66,10 +69,20 @@ impl Listening {
     }
 }
 
+#[derive(Debug)]
+struct Loudness([AtomicU32; SLICES]);
+
+impl Default for Loudness {
+    fn default() -> Self {
+        Self(array::from_fn(|_| AtomicU32::new(0.0_f32.to_bits())))
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Hearing {
     pub(crate) heard: AtomicU64,
     pub(crate) wanted: AtomicU64,
+    loudness: Loudness,
     stopped: AtomicBool,
 }
 
@@ -93,6 +106,30 @@ impl Hearing {
             return 0.0;
         }
         (self.heard.load(Ordering::Relaxed) as f64 / wanted as f64).min(1.0) as f32
+    }
+
+    pub fn loudness(&self) -> [f32; SLICES] {
+        array::from_fn(|slice| {
+            self.loudness
+                .0
+                .get(slice)
+                .map_or(0.0, |bits| f32::from_bits(bits.load(Ordering::Relaxed)))
+        })
+    }
+
+    pub fn note_loudness(&self, slice: usize, rms: f32) {
+        if let Some(bits) = self.loudness.0.get(slice) {
+            bits.store(rms.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn begins(&self, wanted: u64) {
+        self.wanted.store(wanted, Ordering::Relaxed);
+        self.heard.store(0, Ordering::Relaxed);
+
+        for slice in 0..SLICES {
+            self.note_loudness(slice, 0.0);
+        }
     }
 }
 

@@ -54,6 +54,5 @@ following-every = { $seconds ->
    *[other] Listening for the next song every { $seconds } seconds
 }
 following-now = Listening for the next song…
-seconds-left = { $seconds } s
 named-by = Named by { $service }
 ended = { $headline }. { $sentence }

@@ -1,16 +1,23 @@
-use std::{sync::Arc, time::Duration};
+use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
-use gpui::{Context, Image, ImageFormat, ScrollHandle, Task, point, px};
+use gpui::{Context, ScrollHandle, Task, point, px};
 use resonate_core::folded_letters;
+use resonate_library::{CoverArt, ImageFormat};
 use resonate_listen::{
     Error as ListenError, Heard, Hearing, Listener, Listening, PictureFormat, Recognisers,
     Recognition,
 };
 
-use crate::ResonateApp;
+use crate::{
+    ResonateApp,
+    drawing::Drawer,
+    models::{Forget as _, Picture, drawn_square},
+    theme,
+};
 
-const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+const PROGRESS_EVERY: Duration = Duration::from_millis(50);
 const HEARD_KEPT: usize = 8;
+const TEXELS_A_PIXEL: f32 = 2.0;
 pub(crate) const TRIES_ON_A_MISS: u8 = 3;
 pub(crate) const FOLLOWED_EVERY: Duration = Duration::from_secs(20);
 
@@ -26,7 +33,35 @@ pub struct Listens {
 #[derive(Clone)]
 pub(crate) struct Found {
     pub(crate) heard: Arc<Heard>,
-    pub(crate) picture: Option<Arc<Image>>,
+    pub(crate) covers: Option<Covers>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Covers {
+    pub(crate) whole: Picture,
+    pub(crate) small: Picture,
+}
+
+impl Covers {
+    fn of(heard: &Heard, whole: NonZeroU32, small: NonZeroU32) -> Option<Self> {
+        let picture = heard.picture.as_ref()?;
+        let art = CoverArt {
+            format: match picture.format {
+                PictureFormat::Jpeg => ImageFormat::Jpeg,
+                PictureFormat::Png => ImageFormat::Png,
+            },
+            bytes: picture.bytes.clone(),
+        };
+
+        Some(Self {
+            whole: drawn_square(&art, whole)?,
+            small: drawn_square(&art, small)?,
+        })
+    }
+}
+
+fn texels(shown_at: f32) -> NonZeroU32 {
+    NonZeroU32::new((shown_at * TEXELS_A_PIXEL).ceil() as u32).unwrap_or(NonZeroU32::MIN)
 }
 
 #[derive(Clone)]
@@ -37,7 +72,9 @@ pub(crate) enum Stage {
         from: Listening,
         nth: u8,
     },
-    Asking,
+    Asking {
+        hearing: Arc<Hearing>,
+    },
     Found(Found),
     Unknown,
     Silent,
@@ -96,7 +133,7 @@ impl std::fmt::Debug for Stage {
         f.write_str(match self {
             Self::Idle => stringify!(Idle),
             Self::Recording { .. } => stringify!(Recording),
-            Self::Asking => stringify!(Asking),
+            Self::Asking { .. } => stringify!(Asking),
             Self::Found(_) => stringify!(Found),
             Self::Unknown => stringify!(Unknown),
             Self::Silent => stringify!(Silent),
@@ -282,7 +319,7 @@ impl ListenModel {
     }
 
     pub(crate) const fn is_listening(&self) -> bool {
-        matches!(self.stage, Stage::Recording { .. } | Stage::Asking)
+        matches!(self.stage, Stage::Recording { .. } | Stage::Asking { .. })
     }
 
     pub(crate) fn choose(&mut self, from: Listening, cx: &mut Context<Self>) {
@@ -406,7 +443,7 @@ impl ListenModel {
 
             if matches!(purpose, Purpose::Naming { .. }) {
                 let _ = this.update(cx, |this, cx| {
-                    this.stage = Stage::Asking;
+                    this.stage = Stage::Asking { hearing };
                     cx.notify();
                 });
             }
@@ -527,21 +564,63 @@ impl ListenModel {
     fn landed(&mut self, heard: Heard, cx: &mut Context<Self>) {
         (self.listens.tell)(&heard);
 
-        let picture = heard.picture.as_ref().map(|picture| {
-            let format = match picture.format {
-                PictureFormat::Jpeg => ImageFormat::JPEG,
-                PictureFormat::Png => ImageFormat::PNG,
-            };
-            Arc::new(Image::from_bytes(format, picture.bytes.clone()))
-        });
         let found = Found {
             heard: Arc::new(heard),
-            picture,
+            covers: None,
         };
 
         self.heard.insert(0, found.clone());
-        self.heard.truncate(HEARD_KEPT);
+
+        for dropped in self.heard.split_off(HEARD_KEPT.min(self.heard.len())) {
+            if let Some(covers) = dropped.covers {
+                covers.whole.forget(cx);
+                covers.small.forget(cx);
+            }
+        }
+
+        self.draw_the_covers(&found.heard, cx);
         self.stage = Stage::Found(found);
+        cx.notify();
+    }
+
+    fn draw_the_covers(&self, heard: &Arc<Heard>, cx: &mut Context<Self>) {
+        let Some(drawer) = cx.try_global::<Drawer>().cloned() else {
+            return;
+        };
+
+        if heard.picture.is_none() {
+            return;
+        }
+
+        let whole = texels(theme::listen_dial());
+        let small = texels(theme::heard_cover());
+        let pictured = Arc::clone(heard);
+        let named = Arc::clone(heard);
+
+        let drawn = drawer.draw(move || Covers::of(&pictured, whole, small));
+
+        cx.spawn(async move |this, cx| {
+            let Some(covers) = drawn.await.flatten() else {
+                tracing::debug!("the cover of a song heard could not be drawn");
+                return;
+            };
+            let _ = this.update(cx, |this, cx| this.covered(&named, &covers, cx));
+        })
+        .detach();
+    }
+
+    fn covered(&mut self, named: &Arc<Heard>, covers: &Covers, cx: &mut Context<Self>) {
+        let shown = match &mut self.stage {
+            Stage::Found(found) => Some(found),
+            _ => None,
+        };
+
+        for found in self.heard.iter_mut().chain(shown) {
+            if Arc::ptr_eq(&found.heard, named) {
+                found.covers = Some(covers.clone());
+            }
+        }
+
         cx.notify();
     }
 }

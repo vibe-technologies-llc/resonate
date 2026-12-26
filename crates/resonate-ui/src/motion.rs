@@ -25,6 +25,8 @@ pub(crate) const LEAVES_OVER: Duration = Duration::from_millis(220);
 
 pub(crate) const TURNS_OVER: Duration = Duration::from_millis(900);
 
+pub(crate) const SWEEPS_OVER: Duration = Duration::from_millis(1_600);
+
 pub(crate) const DRIFTS_EVERY: Duration = Duration::from_millis(50);
 
 pub(crate) const LIFT: Pixels = px(4.0);
@@ -212,6 +214,20 @@ pub(crate) fn spinning(icon: Svg, key: impl Into<ElementId>) -> AnimationElement
             .repeat()
             .with_easing(settling::tracked_repeating(linear)),
         |icon, share| icon.with_transformation(Transformation::rotate(radians(share * TAU))),
+    )
+}
+
+pub(crate) fn swept<E: IntoElement + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+    drawn: impl Fn(E, f32) -> E + 'static,
+) -> AnimationElement<E> {
+    element.with_animation(
+        key,
+        Animation::new(SWEEPS_OVER)
+            .repeat()
+            .with_easing(settling::tracked_repeating(linear)),
+        drawn,
     )
 }
 
