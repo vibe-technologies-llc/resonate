@@ -115,7 +115,7 @@ songs-not-held = לא בספרייה שלך · { $count ->
     [one] שיר אחד
     [two] שני שירים
    *[other] { $count } שירים
-} · יש ללחוץ על שיר כדי להוריד אותו
+}
 add-songs-to = הוספת שירים אל { $playlist }
 choose-tracks-to-add-to = בחירת רצועות להוספה אל { $playlist }
 unnamed-album = אלבום { $id }

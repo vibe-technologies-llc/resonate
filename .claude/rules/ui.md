@@ -3117,7 +3117,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `told_album` says them as the sidebar does (`downloads::summed_up`: *Downloading… · 9 left* while any song's
   bytes arrive, *Searching… · N left*, then *N downloaded · N not downloaded*), never one song's state for the
   whole album. *Tracks* follows the
-  held rows with `ListedRow::NotHeld` (*Not in your library · N songs · press one to download it*) and
+  held rows with `ListedRow::NotHeld` (*Not in your library · N songs*) and
   a `found_row` per song (press = `want_found`) via `restate_the_listing`/`beyond_the_listing`, which
   answers nothing until the listing is whole; a page query narrows them via `still_answering`.
 - **The server pane browses whichever services play in place and is there only while one is set.**

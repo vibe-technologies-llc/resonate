@@ -109,7 +109,7 @@ sung-in = Sung in { $count ->
 songs-not-held = Not in your library · { $count ->
     [one] { $count } song
    *[other] { $count } songs
-} · press one to download it
+}
 add-songs-to = Add songs to { $playlist }
 choose-tracks-to-add-to = Choose tracks to add to { $playlist }
 unnamed-album = album { $id }

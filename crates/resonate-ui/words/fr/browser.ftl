@@ -113,7 +113,7 @@ songs-not-held =
     Absents de votre bibliothèque · { $count ->
         [one] { $count } morceau
        *[other] { $count } morceaux
-    } · appuyez sur l’un d’eux pour le télécharger
+    }
 add-songs-to = Ajouter des morceaux à { $playlist }
 choose-tracks-to-add-to = Choisissez des pistes à ajouter à { $playlist }
 unnamed-album = album { $id }
