@@ -372,6 +372,12 @@ fn no_release_recipe_builds_a_debug_package() {
             packaging(spec).contains("%global debug_package %{nil}"),
             "{spec} would attach a debuginfo and a debugsource RPM to the release"
         );
+        assert!(
+            packaging(spec).contains(
+                "export RUSTFLAGS=\"${RUSTFLAGS:-} -C target-cpu=%{rust_baseline} -C debuginfo=0\""
+            ),
+            "{spec} would link with the full debug info Fedora's flags ask for, past the runner's memory"
+        );
     }
 
     for recipe in [

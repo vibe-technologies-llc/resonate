@@ -45,7 +45,7 @@ the account's cookies for Resonate, so no browser of the listener's is read.
 %autosetup
 
 %build
-export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=%{rust_baseline}"
+export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=%{rust_baseline} -C debuginfo=0"
 cargo build --locked --release --package resonate --bin resonate
 cargo build --locked --release --package resonate-signin
 

@@ -25,7 +25,7 @@ hardened systemd service with a dynamic user.
 %autosetup -n resonate-%{version}
 
 %build
-export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=%{rust_baseline}"
+export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=%{rust_baseline} -C debuginfo=0"
 cargo build --locked --release --package resonate-server
 
 %install
