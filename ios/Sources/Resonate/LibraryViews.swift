@@ -13,12 +13,15 @@ struct LibraryView: View {
     var body: some View {
         let search = library.librarySearch
         let shelf = navigation.libraryShelf
+        let mastheadShown = arrangement == .stack || selected.selecting
         ZStack(alignment: .top) {
             LibraryShelfContent(shelf: shelf)
+                .modifier(RowsFadeBelowMasthead(mastheadShown: mastheadShown))
             LibraryBand(shelf: shelf)
+                .clipShape(OpenBelowMasthead(mastheadShown: mastheadShown))
         }
         .safeAreaBar(edge: .top, spacing: 0) {
-            if arrangement == .stack || selected.selecting { LibraryMasthead() }
+            if mastheadShown { LibraryMasthead() }
         }
         .scrollEdgeEffectHidden(true, for: .top)
         .environment(reveal)
