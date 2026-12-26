@@ -979,50 +979,65 @@ so `editing` sees it.
     `a_close_button_stands_on_the_idle_listening_view_and_closes_it`,
     `the_close_button_stands_at_the_end_corner_right_in_english_and_left_in_hebrew`,
     `tab_reaches_the_close_button_and_enter_closes_the_listening_view`).
-  - **The stage is the song, its lyrics and a dock across the foot, on nothing but the backdrop.**
-    No box stands round any of them: a dark card behind the lyrics cut the window in two and hid the
-    colour it was drawn over. `Stage::of` picks an `Arrangement` from the viewport and whether there
-    are lyrics to show, all of it held `STAGE_INSET` (`theme::LISTENING_INSET`, 64) from the edges:
-    *Beside* (wide, with lyrics: the cover with the words under its start edge, the lyrics filling the
-    rest from the window's top to the dock), *Poster* (wide, none: the cover at the start, the words
-    beside its middle at a poster's size), *Header* (narrower than `STACKED_BELOW`, 1.15, times its
-    height, with lyrics: a small cover, at most `LISTENING_COVER_STACKED` of the height, the words
-    beside it and the lyrics under both) and *Tall* (as narrow, none: the cover, the words under it).
-    The words read from the start in every one, and right to left the whole stage mirrors
-    (`beside_the_lyrics_the_words_start_under_the_covers_edge_and_the_dock_runs_across`,
-    `a_song_without_lyrics_stands_as_a_poster_its_words_beside_the_middle_of_the_cover`,
+  - **The stage is one block, the song with its controls, and the lyrics beside it, on nothing but the
+    backdrop.** No box stands round either: a dark card behind the lyrics cut the window in two and hid
+    the colour it was drawn over. **The controls stand with the song, as wide as what they stand under,
+    not across the window**: a dock along the foot of a wide screen drew a seek rail most of the window
+    long, with the quality and the volume in opposite corners and the song in a third. `Stage::of`
+    picks an `Arrangement` from the viewport and whether there are lyrics to show, all of it held
+    `STAGE_INSET` (`theme::LISTENING_INSET`, 64) from the sides:
+    *Beside* (wide, with lyrics: the cover, the words and the controls in one column as wide as the
+    cover, the lyrics filling the rest from the window's top to its foot; the column stands `aside` from
+    the edge, half of what `COLUMN_STANDS_IN` of the width leaves beside it, up to
+    `COLUMN_ASIDE_AT_MOST`, and the lyrics as much further from it), *Poster* (wide, none: the cover,
+    and beside its middle one block of the words, at a poster's size, directly over the controls, at
+    most `POSTER_WORDS_WIDE_AT_MOST` wide, the pair centred on the window), *Tall* (narrower than
+    `STACKED_BELOW`, 1.15, times its height, none: the column in the window's middle) and *Header* (as
+    narrow, with lyrics: a small cover, at most `LISTENING_COVER_STACKED` of the height, the words
+    beside it, the lyrics under both, and the controls across the foot, the one arrangement whose
+    width suits it). The words read from the start in every one, and right to left the whole stage
+    mirrors
+    (`beside_the_lyrics_the_words_and_the_controls_stand_under_the_cover_as_wide_as_it`,
+    `a_song_without_lyrics_stands_as_a_poster_its_words_and_controls_beside_the_cover`,
     `over_the_lyrics_the_words_stand_beside_the_cover`). The cover is the whole picture
     (`magnified_art`), the song's own disc where it has none, handed over between songs as the panel's
     (`motion.md`). Its corners are rounded by `COVER_ROUNDED_BY` of its side (`listening_rounding`),
     the frame, each face and the picture itself, since gpui clips a child to its parent's rectangle
     and not its rounding.
-  - **The cover is as tall as the room over the dock lets it be.** `Room::over_the_dock` is the
-    height less the dock (`theme::listening_controls`, its drawn height, held to it by
-    `the_room_kept_for_the_controls_holds_the_controls_drawn`) and the gaps round it; under it
+  - **The cover is as tall as the words and the controls let it be.** `Room::over_the_controls` is the
+    height less the controls (`theme::listening_controls`, their drawn height, held to it by
+    `the_room_kept_for_the_controls_holds_the_controls_drawn`), the gap over them and `column_above` at
+    the top and the foot (a share of the height, so a short window gives less of it away); under it
     `tallest_cover_over` gives the side that, with the words beneath at the size that side grows them
     to, fills it, held by `LISTENING_COVER_WIDE` of the width (`LISTENING_COVER_ALONE` for a poster)
     and `LISTENING_COVER_MAX` (`the_tallest_cover_fills_the_room_its_grown_words_leave`,
-    `whatever_the_window_the_song_never_reaches_the_dock`).
+    `whatever_the_window_the_song_and_its_controls_stand_within_its_height`).
   - **The words grow with the cover, the title twice as fast as the by-line.** `grown_under` is the
     side over `WORDS_GROW_FROM` (420), held between one and `WORDS_GROW_AT_MOST`; a poster's is the side over
     `POSTER_GROWS_FROM` up to `POSTER_GROWS_AT_MOST`. It multiplies the title (`text_title`, bold),
     and `by_line_grown` (`BY_LINE_GROWS_BY`, half of it) the artist (`text_lg`, medium), the album
     (`text_base`) and the gaps, so the song's name leads (`the_words_grow_with_the_cover_from_their_resting_size_to_their_largest`,
     `the_by_line_grows_half_as_fast_as_the_title`). The title takes up to `TITLE_LINES_AT_MOST` lines
-    before it is cut, the artist and the album one each. **A poster's long title is set smaller rather
-    than cut early**: past `POSTER_TITLE_LETTERS` letters `poster_title_grown` shrinks it by the root
+    before it is cut, the artist and the album one each. **A title too long for the column's line is set
+    smaller on two in the same room**: a column keeps `COLUMN_TITLE_LINES_KEPT` (1.25) lines of the
+    title, and `column_title_grown` sets one wider than the column (`kit::width_of`) at the size whose
+    two lines fill it, since room kept for a second line at full size stood empty over the seek bar for
+    most songs (`a_title_too_long_for_the_columns_line_is_set_on_two_in_the_same_room`). **A poster's
+    long title is set smaller rather than cut early**: past `POSTER_TITLE_LETTERS` letters `poster_title_grown` shrinks it by the root
     of its length, to `POSTER_TITLE_SHRINKS_TO` at least, where it takes `POSTER_TITLE_LINES` lines in
     the room two would have had (`a_poster_shrinks_a_long_title_to_a_floor_and_leaves_a_short_one_whole`).
-    The words stand in a block as tall as a two-line title makes them (`Stage`'s `words_tall`), set
-    midway in it beside a cover and at its top under one, so a long title moves neither the cover nor
-    the dock (`the_words_keep_one_height_whether_the_title_takes_one_line_or_two`).
-  - **The dock is the bar's own pieces at a stage's size, always shown**: `listening_controls`
-    (`transport.rs`, the *Playback* group `listening-controls`) is the seek bar across the window, its
-    times flush with the stage's edges, over a row of three: what is playing at the start (the codec
-    and its quality, `format_read`), shuffle, previous, play, next and repeat as one cluster on the
-    window's middle, and the speaker and volume rail at the end, no percentage
-    (`the_listening_views_dock_centres_play_and_ends_on_its_volume_rail`). Under a cover the same keys
-    at the bar's sizes were small for a screen seen from a chair. Each is the function the bar draws
+    The words stand in a block of one height whatever the title (`Stage`'s `words_tall`), at its top
+    under a cover, midway beside a header's and on its foot over a poster's controls (`WordsStand`), so
+    a long title moves neither the cover nor the controls
+    (`the_words_keep_one_height_whether_the_title_takes_one_line_or_two`).
+  - **The controls are the bar's own pieces at a stage's size, always shown**: `listening_controls`
+    (`transport.rs`, the *Playback* group `listening-controls`) is the seek bar, its times flush with
+    the block's edges, over shuffle, previous, play, next and repeat as one cluster on the block's
+    middle, then what is playing at the start (the codec and its quality, `format_read`) and the
+    speaker and volume rail at the end, no percentage. `ControlsStand` says how: `UnderTheSong` gives
+    the cluster a row of its own, `AcrossTheFoot` puts all three in one row
+    (`the_listening_views_controls_centre_play_and_end_on_their_volume_rail`). Under a cover the same
+    keys at the bar's sizes were small for a screen seen from a chair. Each is the function the bar draws
     (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`, `volume_bar`), told `Within::TheBar`
     or `Within::TheStage` for its size and a rail's colours (`Laid`), so grabbing a rail,
     `refuses_to_shuffle` and what a reader hears are the bar's. The rail's track is the stage's loud
@@ -1076,7 +1091,7 @@ so `editing` sees it.
     draws only the frame (`listening_view_drawn`); `Region::Backdrop` draws the backdrop
     (`listening_backdrop`, which also hands the backdrop over and keeps the inks it chose in
     `ListeningView::inked`, notifying the stage when they change) and `Region::Stage` the cover,
-    words, dock and lyrics (`listening_stage_drawn`, reading those inks), the backdrop
+    words, controls and lyrics (`listening_stage_drawn`, reading those inks), the backdrop
     first so a song change reaches both in one frame. A moving clock (`Moved::Clock`) notifies the
     stage alone (`Parts::the_stage_moved`), the drift the backdrop alone
     (`Parts::the_backdrop_drifted`), and anything else the root, which every part observes. The
@@ -1613,7 +1628,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   else at the right and a hole between them. The title is medium, playing or not. **A track row's
   star stands beside its title (at the title's reading end), drawn only where the song is a favourite and
   never a button (`kit::favourite_mark`): a song is favoured from its row's menu
-  (`a_track_is_favoured_from_its_menu_alone_and_its_star_is_no_button`), and every listing ends with its length
+  (`a_track_is_favoured_from_its_menu_alone_and_its_star_is_no_button`), and none among the favourites, and every listing ends with its length
   aligned to the reading end.** `listing::ControlsRoom` says how many controls a listing keeps room for
   before the length, so the header and every row line up: `A_TRACKS` keeps room for two (*Add this
   song* while a playlist is being filled, a missing song's dismiss and want mark, or a suggested
@@ -2346,6 +2361,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   the middle (`the_play_triangle_weighs_on_the_middle_of_its_drawing`), because a triangle centred by
   bounding box reads left; a `margin-left` on the play state alone moved the mark sideways on every
   toggle.
+- **A pane's icon is drawn about the middle of its 24-box**, its ink within a quarter unit of it both
+  ways, since the box is what a sidebar row centres on the label's line: a note drawn half a unit
+  high and left read as slipped beside *Tracks*
+  (`every_icon_of_the_sidebar_is_drawn_about_the_middle_its_label_stands_on`).
 - **The play circle's mark stands on whole device pixels.** gpui snaps each edge of a quad and of
   an svg to the nearest device pixel, so a mark sitting a half pixel inside its circle is pushed to
   one side and the play and pause glyphs read off centre. `TRANSPORT_PLAY` keeps a margin of 8 (40
@@ -2584,9 +2603,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
 - **A favourite is a star; the heart is taken; missing is neither.** `Icon::Want`/`Wanted` (heart) are
   the *gesture* of wanting a row only; the Missing pane and an artist's *not held* button use
   `Icon::Missing`. `Favourite`/`Favourited` = star. A grid cell's mark waits for the hover
-  **unless it is a favourite**, and a song's or an artist's row's is no control at all (`kit::favourite_mark`); everything that fades must be inside what fades (a conditional
-  control's ground, border and padding belong inside the condition). **A favourite is filled in the
-  accent** (`kit::star`, `kit::favourite_mark`).
+  **unless it is a favourite**, and a song's or an artist's row's is no control at all
+  (`kit::favourite_mark`). **In the Favourites pane a star says nothing, since every row and cell is
+  a favourite**: a song's row wears none there, and an album's cell keeps its own for the hover
+  (`StarSeen`, `a_star_stands_on_a_favourite_everywhere_but_among_the_favourites`,
+  `a_favourite_song_wears_its_star_among_the_tracks_and_not_among_the_favourites`). Everything that
+  fades must be inside what fades (a conditional control's ground, border and padding belong inside
+  the condition). **A favourite is filled in the accent** (`kit::star`, `kit::favourite_mark`).
 - **The star says what was favoured from the press on, not the next read.** `LibraryModel::favour`
   records the write in `favoured` until the read after its write lands (`Favours::written`), puts the
   answer into the `named` row where the track is cached, and notifies before the write runs. `favours`

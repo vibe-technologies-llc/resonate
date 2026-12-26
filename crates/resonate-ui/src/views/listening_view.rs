@@ -7,8 +7,9 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, Bounds, Context, Corners, Div, FontWeight, ObjectFit, Pixels, Role, SharedString,
-    Size, Stateful, Task, Window, canvas, div, img, point, prelude::*, px, relative, rgb,
+    AnyElement, App, Bounds, Context, Corners, Div, FontWeight, ObjectFit, Pixels, Role,
+    SharedString, Size, Stateful, Task, Window, canvas, div, img, point, prelude::*, px, relative,
+    rgb,
 };
 use resonate_core::{AlbumId, Ground, ZoneId};
 use resonate_engine::Command;
@@ -30,7 +31,7 @@ use crate::{
         lyrics::{Followed, Presented},
         root::{Magnified, RootView},
         spoken::Spoken,
-        transport::{Playing, handed_over, sounds},
+        transport::{ControlsStand, Playing, handed_over, sounds},
     },
     words,
 };
@@ -45,7 +46,17 @@ const DOCK_ABOVE: f32 = 40.0;
 
 const DOCK_BELOW: f32 = 36.0;
 
+const COLUMN_ABOVE_AT_LEAST: f32 = 36.0;
+
+const COLUMN_ABOVE_SHARE: f32 = 0.06;
+
+const COLUMN_STANDS_IN: f32 = 0.42;
+
+const COLUMN_ASIDE_AT_MOST: f32 = 140.0;
+
 const WORDS_ABOVE: f32 = 28.0;
+
+const CONTROLS_ABOVE: f32 = 24.0;
 
 const WORDS_BESIDE_A_POSTER: f32 = 72.0;
 
@@ -58,6 +69,8 @@ const LYRICS_UNDER: f32 = 24.0;
 const STACKED_BELOW: f32 = 1.15;
 
 const HEADER_COVER_WIDE: f32 = 0.36;
+
+const POSTER_WORDS_WIDE_AT_MOST: f32 = 760.0;
 
 const POSTER_TITLE_LETTERS: f32 = 26.0;
 
@@ -95,6 +108,10 @@ const TITLE_LEADING: f32 = 1.15;
 
 const TITLE_LINES_AT_MOST: usize = 2;
 
+const COLUMN_TITLE_LINES_KEPT: f32 = 1.25;
+
+const COLUMN_TITLE_SHRINKS_TO: f32 = COLUMN_TITLE_LINES_KEPT / TITLE_LINES_AT_MOST as f32;
+
 const WORDS_LEADING: f32 = 1.3;
 
 const TITLE_ABOVE_THE_BY_LINE: f32 = 6.0;
@@ -108,8 +125,37 @@ const CLOSE_REACH: f32 = 160.0;
 const CLOSE_GROUP: &str = "listening-close-control";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Room {
+struct WordsRoom {
     title: f32,
+    by_line: f32,
+}
+
+impl WordsRoom {
+    fn tall(self, grown: f32) -> f32 {
+        self.title
+            .mul_add(grown, self.by_line * by_line_grown(grown))
+    }
+
+    fn held(self) -> f32 {
+        self.by_line * (1.0 - BY_LINE_GROWS_BY)
+    }
+
+    fn growing(self) -> f32 {
+        self.by_line.mul_add(BY_LINE_GROWS_BY, self.title)
+    }
+
+    fn tallest_cover(self, down: f32) -> f32 {
+        tallest_cover_over(down - WORDS_ABOVE - self.held(), self.growing())
+    }
+
+    fn grown_within(self, down: f32) -> f32 {
+        ((down - self.held()) / self.growing()).max(1.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Room {
+    title_line: f32,
     by_line: f32,
     controls: f32,
     column_at_least: f32,
@@ -122,7 +168,7 @@ impl Room {
         let album = theme::text_base() * WORDS_LEADING;
 
         Self {
-            title: theme::text_title() * TITLE_LEADING * TITLE_LINES_AT_MOST as f32,
+            title_line: theme::text_title() * TITLE_LEADING,
             by_line: TITLE_ABOVE_THE_BY_LINE + artist + BY_LINE_GAP + album,
             controls: theme::listening_controls(),
             column_at_least: theme::listening_column(),
@@ -130,30 +176,26 @@ impl Room {
         }
     }
 
-    fn over_the_dock(self, height: f32) -> f32 {
-        (height - STAGE_INSET - DOCK_ABOVE - self.controls - DOCK_BELOW).max(0.0)
+    fn words(self, arrangement: Arrangement) -> WordsRoom {
+        let lines = if arrangement.stands_in_a_column() {
+            COLUMN_TITLE_LINES_KEPT
+        } else {
+            TITLE_LINES_AT_MOST as f32
+        };
+
+        WordsRoom {
+            title: self.title_line * lines,
+            by_line: self.by_line,
+        }
     }
 
-    fn words(self, grown: f32) -> f32 {
-        self.title
-            .mul_add(grown, self.by_line * by_line_grown(grown))
+    fn over_the_controls(self, height: f32) -> f32 {
+        (height - column_above(height) * 2.0 - CONTROLS_ABOVE - self.controls).max(0.0)
     }
+}
 
-    fn words_held(self) -> f32 {
-        self.by_line * (1.0 - BY_LINE_GROWS_BY)
-    }
-
-    fn words_growing(self) -> f32 {
-        self.by_line.mul_add(BY_LINE_GROWS_BY, self.title)
-    }
-
-    fn tallest_cover(self, down: f32) -> f32 {
-        tallest_cover_over(down - WORDS_ABOVE - self.words_held(), self.words_growing())
-    }
-
-    fn grown_within(self, down: f32) -> f32 {
-        ((down - self.words_held()) / self.words_growing()).max(1.0)
-    }
+fn column_above(height: f32) -> f32 {
+    (height * COLUMN_ABOVE_SHARE).clamp(COLUMN_ABOVE_AT_LEAST, STAGE_INSET)
 }
 
 fn by_line_grown(grown: f32) -> f32 {
@@ -196,8 +238,23 @@ impl Arrangement {
         }
     }
 
-    const fn sets_the_words_beside_the_cover(self) -> bool {
-        matches!(self, Self::Poster | Self::Header)
+    const fn stands_in_a_column(self) -> bool {
+        matches!(self, Self::Beside | Self::Tall | Self::Idle)
+    }
+
+    const fn words_stand(self) -> WordsStand {
+        match self {
+            Self::Poster => WordsStand::OnTheirFoot,
+            Self::Header => WordsStand::Midway,
+            Self::Beside | Self::Tall | Self::Idle => WordsStand::AtTheirTop,
+        }
+    }
+
+    const fn controls_stand(self) -> ControlsStand {
+        match self {
+            Self::Header => ControlsStand::AcrossTheFoot,
+            Self::Poster | Self::Beside | Self::Tall | Self::Idle => ControlsStand::UnderTheSong,
+        }
     }
 
     const fn arrives_as(self) -> &'static str {
@@ -211,10 +268,18 @@ impl Arrangement {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WordsStand {
+    AtTheirTop,
+    Midway,
+    OnTheirFoot,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Stage {
     arrangement: Arrangement,
     side: f32,
+    aside: f32,
     grown: f32,
     words_wide: f32,
     words_tall: f32,
@@ -224,14 +289,17 @@ impl Stage {
     fn of(width: f32, height: f32, sung: bool, room: Room) -> Self {
         let arrangement = Arrangement::of(sung, width < height * STACKED_BELOW);
         let across = STAGE_INSET.mul_add(-2.0, width).max(0.0);
-        let down = room.over_the_dock(height);
+        let down = room.over_the_controls(height);
+        let words = room.words(arrangement);
 
         let fitting = match arrangement {
-            Arrangement::Beside => room
+            Arrangement::Beside => words
                 .tallest_cover(down)
                 .min(width * theme::LISTENING_COVER_WIDE),
-            Arrangement::Tall | Arrangement::Idle => room.tallest_cover(down).min(across),
-            Arrangement::Poster => down.min(across * theme::LISTENING_COVER_ALONE),
+            Arrangement::Tall | Arrangement::Idle => words.tallest_cover(down).min(across),
+            Arrangement::Poster => column_above(height)
+                .mul_add(-2.0, height)
+                .min(across * theme::LISTENING_COVER_ALONE),
 
             Arrangement::Header => {
                 (height * theme::LISTENING_COVER_STACKED).min(across * HEADER_COVER_WIDE)
@@ -245,7 +313,7 @@ impl Stage {
             Arrangement::Beside | Arrangement::Tall | Arrangement::Idle => grown_under(side),
             Arrangement::Poster => (side / POSTER_GROWS_FROM)
                 .clamp(1.0, POSTER_GROWS_AT_MOST)
-                .min(room.grown_within(down)),
+                .min(words.grown_within(down)),
             Arrangement::Header => (side / HEADER_GROWS_FROM).clamp(1.0, WORDS_GROW_AT_MOST),
         };
         let words_wide = match arrangement {
@@ -253,16 +321,28 @@ impl Stage {
                 side.max(room.column_at_least.min(across))
             }
 
-            Arrangement::Poster => (across - side - WORDS_BESIDE_A_POSTER).max(0.0),
+            Arrangement::Poster => {
+                (across - side - WORDS_BESIDE_A_POSTER).clamp(0.0, POSTER_WORDS_WIDE_AT_MOST)
+            }
+
             Arrangement::Header => (across - side - WORDS_BESIDE_A_HEADER).max(0.0),
+        };
+        let aside = match arrangement {
+            Arrangement::Beside => (width.mul_add(COLUMN_STANDS_IN, -words_wide) / 2.0)
+                .clamp(STAGE_INSET, COLUMN_ASIDE_AT_MOST),
+
+            Arrangement::Poster | Arrangement::Tall | Arrangement::Idle | Arrangement::Header => {
+                STAGE_INSET
+            }
         };
 
         Self {
             arrangement,
             side,
+            aside,
             grown,
             words_wide,
-            words_tall: room.words(grown),
+            words_tall: words.tall(grown),
         }
     }
 }
@@ -986,8 +1066,15 @@ impl RootView {
             Room::of_the_theme(),
         );
 
-        let controls = self.listening_controls(on_stage.playing, inks, cx);
-        let song = self.song_on_stage(on_stage, stage, now, inks, cx);
+        let stands = stage.arrangement.controls_stand();
+        let controls = self.listening_controls(on_stage.playing, stands, inks, cx);
+
+        let (under_the_song, across_the_foot) = match stands {
+            ControlsStand::UnderTheSong => (Some(controls), None),
+            ControlsStand::AcrossTheFoot => (None, Some(controls)),
+        };
+
+        let song = self.song_on_stage(on_stage, stage, under_the_song, now, inks, cx);
         let lyrics = lyric
             .stands()
             .then(|| self.lyrics_on_stage(lyric, followed.as_ref(), stage, inks, cx));
@@ -1016,15 +1103,15 @@ impl RootView {
             .min_h(px(0.0))
             .w_full()
             .child(performed)
-            .child(
+            .children(across_the_foot.map(|controls| {
                 div()
                     .flex_none()
                     .w_full()
                     .px(px(STAGE_INSET))
                     .pt(px(DOCK_ABOVE))
                     .pb(px(DOCK_BELOW))
-                    .child(controls),
-            )
+                    .child(controls)
+            }))
             .into_any_element();
 
         (drawn, stage.arrangement)
@@ -1034,6 +1121,7 @@ impl RootView {
         &mut self,
         on_stage: OnStage<'_>,
         stage: Stage,
+        controls: Option<Stateful<Div>>,
         now: Instant,
         inks: Inks,
         cx: &mut Context<Self>,
@@ -1047,36 +1135,40 @@ impl RootView {
         let cover = self.listening_cover(drawn, px(stage.side), raised, now, cx);
         let words = self.listening_words(playing, stage, now, inks, cx);
 
+        let said = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(stage.words_wide))
+            .gap(px(CONTROLS_ABOVE))
+            .child(words)
+            .children(controls);
         let song = div()
             .debug_selector(|| "listening-song".to_owned())
             .flex_none()
-            .pt(px(STAGE_INSET))
-            .child(cover);
+            .child(cover)
+            .child(said);
 
         match stage.arrangement {
             Arrangement::Poster => song
                 .flex_in_reading_order()
                 .items_center()
-                .gap(px(WORDS_BESIDE_A_POSTER))
-                .child(words),
+                .gap(px(WORDS_BESIDE_A_POSTER)),
             Arrangement::Header => song
                 .flex_in_reading_order()
                 .items_center()
-                .gap(px(WORDS_BESIDE_A_HEADER))
-                .child(words),
+                .pt(px(STAGE_INSET))
+                .gap(px(WORDS_BESIDE_A_HEADER)),
             Arrangement::Beside => song
                 .flex()
                 .flex_col()
                 .items_on(kit::Side::start())
-                .start_margin(px(STAGE_INSET))
-                .gap(px(WORDS_ABOVE))
-                .child(words),
-            Arrangement::Tall | Arrangement::Idle => song
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(WORDS_ABOVE))
-                .child(words),
+                .start_margin(px(stage.aside))
+                .gap(px(WORDS_ABOVE)),
+
+            Arrangement::Tall | Arrangement::Idle => {
+                song.flex().flex_col().items_center().gap(px(WORDS_ABOVE))
+            }
         }
     }
 
@@ -1123,7 +1215,9 @@ impl RootView {
             .overflow_hidden()
             .map(|lyrics| match stage.arrangement {
                 Arrangement::Header => lyrics.w_full().pt(px(LYRICS_UNDER)),
-                _ => lyrics.h_full().start_padding(px(LYRICS_BESIDE)),
+                _ => lyrics
+                    .h_full()
+                    .start_padding(px(LYRICS_BESIDE + stage.aside - STAGE_INSET)),
             })
             .child(body)
     }
@@ -1184,7 +1278,7 @@ impl RootView {
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Div {
-        let midway = stage.arrangement.sets_the_words_beside_the_cover();
+        let stand = stage.arrangement.words_stand();
         let shown = SongWords::of(playing);
         let (serial, leaving) = self.listening_view.update(cx, |view, _| {
             view.words.show(shown.clone(), shown.clone(), now);
@@ -1203,7 +1297,7 @@ impl RootView {
             .h(px(stage.words_tall))
             .when_some(leaving, |song, left| {
                 song.child(handed_over(
-                    standing(song_words(&left, stage, inks), midway)
+                    standing(song_words(&left, stage, inks, cx), stand)
                         .absolute()
                         .inset_0(),
                     ("listening-words-leaving", serial),
@@ -1212,7 +1306,7 @@ impl RootView {
                 ))
             })
             .child(handed_over(
-                standing(song_words(&shown, stage, inks), midway).size_full(),
+                standing(song_words(&shown, stage, inks, cx), stand).size_full(),
                 ("listening-words", serial),
                 handing,
                 motion::arriving_opacity,
@@ -1231,11 +1325,15 @@ struct OnStage<'a> {
     raised: bool,
 }
 
-fn standing(words: Div, midway: bool) -> Div {
+fn standing(words: Div, stand: WordsStand) -> Div {
     div()
         .flex()
         .flex_col()
-        .when(midway, Styled::justify_center)
+        .map(|block| match stand {
+            WordsStand::AtTheirTop => block,
+            WordsStand::Midway => block.justify_center(),
+            WordsStand::OnTheirFoot => block.justify_end(),
+        })
         .child(words)
 }
 
@@ -1436,14 +1534,31 @@ fn poster_title_grown(title: &str, grown: f32) -> f32 {
     (grown * share).max(1.0)
 }
 
-fn song_words(song: &SongWords, stage: Stage, inks: Inks) -> Div {
+fn column_title_grown(title_wide: f32, column_wide: f32, grown: f32) -> f32 {
+    if title_wide * grown <= column_wide {
+        grown
+    } else {
+        grown * COLUMN_TITLE_SHRINKS_TO
+    }
+}
+
+fn title_width(title: &str, cx: &App) -> f32 {
+    let font = theme::ui(FontWeight::BOLD);
+
+    f32::from(kit::width_of(title, &font, px(theme::text_title()), cx))
+}
+
+fn song_words(song: &SongWords, stage: Stage, inks: Inks, cx: &App) -> Div {
     let grown = stage.grown;
     let poster = stage.arrangement == Arrangement::Poster;
 
-    let title_grown = if poster {
-        poster_title_grown(&song.title, grown)
-    } else {
-        grown
+    let title_grown = match stage.arrangement {
+        Arrangement::Poster => poster_title_grown(&song.title, grown),
+        Arrangement::Header => grown,
+
+        Arrangement::Beside | Arrangement::Tall | Arrangement::Idle => {
+            column_title_grown(title_width(&song.title, cx), stage.words_wide, grown)
+        }
     };
     let title_lines = if poster
         && TITLE_LINES_AT_MOST as f32 * grown >= POSTER_TITLE_LINES as f32 * title_grown
@@ -1631,16 +1746,16 @@ mod tests {
 
     fn room() -> Room {
         Room {
-            title: 57.0,
+            title_line: 28.5,
             by_line: 45.0,
-            controls: 96.0,
+            controls: 132.0,
             column_at_least: 320.0,
             cover_at_least: 56.0,
         }
     }
 
     fn down(height: f32) -> f32 {
-        room().over_the_dock(height)
+        room().over_the_controls(height)
     }
 
     fn filled(stage: Stage) -> f32 {
@@ -1648,7 +1763,7 @@ mod tests {
     }
 
     #[test]
-    fn a_wide_window_with_lyrics_fills_the_height_over_the_dock_with_the_cover_and_its_words() {
+    fn a_wide_window_with_lyrics_fills_its_height_with_the_cover_its_words_and_the_controls() {
         let stage = Stage::of(1920.0, 1080.0, true, room());
 
         assert_eq!(stage.arrangement, Arrangement::Beside);
@@ -1657,7 +1772,7 @@ mod tests {
     }
 
     #[test]
-    fn whatever_the_window_the_song_never_reaches_the_dock() {
+    fn whatever_the_window_the_song_and_its_controls_stand_within_its_height() {
         for (width, height) in [
             (1280.0, 720.0),
             (1600.0, 700.0),
@@ -1672,8 +1787,9 @@ mod tests {
             assert_eq!(beside.arrangement, Arrangement::Beside);
             assert_eq!(poster.arrangement, Arrangement::Poster);
             assert!(filled(beside) <= down(height) + 1e-2, "{beside:?}");
+            assert!(poster.words_tall <= down(height) + 1e-2, "{poster:?}");
             assert!(
-                poster.side.max(poster.words_tall) <= down(height) + 1e-2,
+                poster.side <= column_above(height).mul_add(-2.0, height) + 1e-2,
                 "{poster:?}"
             );
         }
@@ -1695,7 +1811,7 @@ mod tests {
 
     #[test]
     fn the_tallest_cover_fills_the_room_its_grown_words_leave() {
-        let words = room().words_growing();
+        let words = room().words(Arrangement::Beside).growing();
 
         for room in [200.0, 480.0, 640.0, 760.0, 900.0, 971.2, 1117.0, 2400.0] {
             let side = tallest_cover_over(room, words);
@@ -1705,6 +1821,21 @@ mod tests {
                 "{room} {side}"
             );
         }
+    }
+
+    #[test]
+    fn a_title_too_long_for_the_columns_line_is_set_on_two_in_the_same_room() {
+        let whole = column_title_grown(300.0, 640.0, 1.5);
+        let shrunk = column_title_grown(500.0, 640.0, 1.5);
+
+        assert!((whole - 1.5).abs() < 1e-6);
+        assert!(
+            (TITLE_LINES_AT_MOST as f32)
+                .mul_add(shrunk, -(COLUMN_TITLE_LINES_KEPT * 1.5))
+                .abs()
+                < 1e-6,
+            "{shrunk}"
+        );
     }
 
     #[test]
@@ -1848,7 +1979,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn beside_the_lyrics_the_words_start_under_the_covers_edge_and_the_dock_runs_across(
+    fn beside_the_lyrics_the_words_and_the_controls_stand_under_the_cover_as_wide_as_it(
         cx: &mut TestAppContext,
     ) {
         let folder = Folder::new();
@@ -1866,11 +1997,14 @@ mod tests {
         let controls = driven.bounds_of("listening-controls");
         let format = driven.bounds_of("listening-format");
 
-        assert!(close(cover.left(), px(STAGE_INSET)), "{cover:?}");
-        assert!(close(cover.top(), px(STAGE_INSET)), "{cover:?}");
+        let over = cover.top();
+        let under = px(900.0) - controls.bottom();
+
+        assert!(cover.left() >= px(STAGE_INSET), "{cover:?}");
+        assert!((over - under).abs() <= px(6.0), "{cover:?} {controls:?}");
         assert!(close(words.left(), cover.left()), "{words:?} {cover:?}");
         assert!(close(controls.left(), cover.left()), "{controls:?}");
-        assert!(close(controls.right(), px(1600.0 - STAGE_INSET)));
+        assert!(close(controls.right(), cover.right()), "{controls:?}");
         assert!(close(format.left(), cover.left()), "{format:?} {cover:?}");
         assert!(close(lyrics.top(), px(0.0)), "{lyrics:?}");
         assert!(line.left() > cover.right(), "{line:?} {cover:?}");
@@ -1879,11 +2013,11 @@ mod tests {
             cover.bottom() < words.top() && words.bottom() < controls.top(),
             "{cover:?} {words:?} {controls:?}"
         );
-        assert!(lyrics.bottom() < controls.top(), "{lyrics:?} {controls:?}");
+        assert!(close(lyrics.bottom(), px(900.0)), "{lyrics:?}");
     }
 
     #[gpui::test]
-    fn a_song_without_lyrics_stands_as_a_poster_its_words_beside_the_middle_of_the_cover(
+    fn a_song_without_lyrics_stands_as_a_poster_its_words_and_controls_beside_the_cover(
         cx: &mut TestAppContext,
     ) {
         let folder = Folder::new();
@@ -1899,10 +2033,20 @@ mod tests {
         let cover = driven.bounds_of("listening-cover-room");
         let words = driven.bounds_of("listening-words");
 
+        let controls = driven.bounds_of("listening-controls");
+        let beside = (words.top() + controls.bottom()) / 2.0;
+
         assert!(words.left() > cover.right(), "{words:?} {cover:?}");
+        assert!(close(controls.left(), words.left()), "{controls:?}");
+        assert!(close(controls.right(), words.right()), "{controls:?}");
+        assert!(words.bottom() < controls.top(), "{words:?} {controls:?}");
         assert!(
-            close(words.center().y, cover.center().y),
-            "{words:?} {cover:?}"
+            close(beside, cover.center().y),
+            "{words:?} {controls:?} {cover:?}"
+        );
+        assert!(
+            close(cover.left(), px(1600.0) - controls.right()),
+            "the song stands off the window's middle: {cover:?} {controls:?}"
         );
     }
 
@@ -1913,7 +2057,8 @@ mod tests {
 
         let mut driven = listening_to(cx, &folder, &[sung]);
 
-        driven.until_drawn("listening-controls");
+        driven.cx.simulate_resize(size(px(1600.0), px(900.0)));
+        driven.until_drawn("lyric-0");
 
         let controls = driven.bounds_of("listening-controls");
 

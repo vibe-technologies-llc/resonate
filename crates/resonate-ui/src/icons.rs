@@ -276,7 +276,38 @@ pub(crate) fn lit_on_hover(icon: Svg, group: &'static str) -> Svg {
 
 #[cfg(test)]
 mod tests {
+    use resvg::usvg;
+
     use super::*;
+    use crate::Pane;
+
+    #[test]
+    fn every_icon_of_the_sidebar_is_drawn_about_the_middle_its_label_stands_on() {
+        const MIDDLE: f32 = 12.0;
+        const OFF_THE_MIDDLE_AT_MOST: f32 = 0.25;
+
+        for pane in Pane::ALL {
+            let icon = pane.icon();
+
+            let drawing = usvg::Tree::from_data(
+                icon.drawing(),
+                &usvg::Options::default(),
+                &usvg::Resolvers::default(),
+            )
+            .expect("an icon is a drawing");
+            let ink = drawing
+                .root()
+                .abs_stroke_bounding_box()
+                .expect("an icon has ink");
+            let across = f32::midpoint(ink.left(), ink.right()) - MIDDLE;
+            let down = f32::midpoint(ink.top(), ink.bottom()) - MIDDLE;
+
+            assert!(
+                across.abs() <= OFF_THE_MIDDLE_AT_MOST && down.abs() <= OFF_THE_MIDDLE_AT_MOST,
+                "{icon:?} is drawn {across} across and {down} down from its middle"
+            );
+        }
+    }
 
     #[test]
     fn the_speed_gauge_leans_left_when_slower_and_right_when_faster() {

@@ -3311,6 +3311,35 @@ mod tests {
     }
 
     #[gpui::test]
+    fn a_favourite_song_wears_its_star_among_the_tracks_and_not_among_the_favourites(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let library = scanned_catalog(&folder, &["Slow Water"]);
+        let track = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks")[0]
+            .id;
+
+        library
+            .favour(resonate_library::Favoured::Track(track), true)
+            .expect("a favourite kept");
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.click("tab-tracks");
+        driven.until_drawn("track-favourite-0");
+        driven.click("tab-favourites");
+        driven.until(|root, _| root.pane == Pane::Favourites);
+        driven.until_drawn(named("track", track.get()));
+
+        assert!(
+            driven.cx.debug_bounds("track-favourite-0").is_none(),
+            "a song among the favourites is starred as one"
+        );
+    }
+
+    #[gpui::test]
     fn a_mark_opening_a_menu_where_pressed_opens_it_from_the_keyboard_too(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let library = scanned_catalog(&folder, &["Slow Water"]);
@@ -11246,7 +11275,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_listening_views_dock_centres_play_and_ends_on_its_volume_rail(cx: &mut TestAppContext) {
+    fn the_listening_views_controls_centre_play_and_end_on_their_volume_rail(
+        cx: &mut TestAppContext,
+    ) {
         let folder = Folder::new();
         let album = an_album_of_three(&folder);
         let library = catalog();
@@ -11272,11 +11303,11 @@ mod tests {
 
         assert!(
             (f32::from(play.center().x) - f32::from(controls.center().x)).abs() <= 1.0,
-            "play stands off the dock's middle: play {play:?}, controls {controls:?}"
+            "play stands off the controls' middle: play {play:?}, controls {controls:?}"
         );
         assert!(
             (f32::from(rail.right()) - f32::from(controls.right())).abs() <= 1.0,
-            "the volume rail stops short of the dock's end: rail {rail:?}, controls {controls:?}"
+            "the volume rail stops short of the controls' end: rail {rail:?}, controls {controls:?}"
         );
         assert!(
             speaker.right() <= rail.left(),

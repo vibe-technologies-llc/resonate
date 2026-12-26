@@ -141,7 +141,7 @@ glide, rise and colour turns), being the same sheet.
 
 **The stage arrives, and arrives again when it is arranged anew.** As the view opens the backdrop
 fades in over the window's ground (`faded_in`, a fixed key) and the stage, the song, the lyrics
-and the dock as one, lifts in (`lifted_in`): one pace, since the cover, the words and the lyrics arriving each in
+and the controls as one, lifts in (`lifted_in`): one pace, since the cover, the words and the lyrics arriving each in
 its turn read as three changes. The stage's key is its arrangement (`Arrangement::arrives_as`:
 nothing playing, a poster, a tall one, beside the lyrics, heading them), so the same lift plays when a song
 with lyrics follows one without or the other way and when the window's shape stacks the stage.

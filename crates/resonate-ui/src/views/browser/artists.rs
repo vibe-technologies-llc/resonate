@@ -17,7 +17,7 @@ use super::{
     grid::CELL_GROUP,
     menus::{ArtistMenu, artist_found_menu, artist_menu_among, artist_menu_of},
     missing_albums::not_held_heading,
-    rows::{REACHED_RING, cursor_ring, reached_ring},
+    rows::{REACHED_RING, StarSeen, cursor_ring, reached_ring},
 };
 use crate::{
     Portrayed, Selection,
@@ -444,6 +444,7 @@ impl RootView {
                             ("artist-cell-favourite", id.get() as usize),
                             Favoured::Artist(id),
                             favourite,
+                            StarSeen::of(favourite, None),
                             CELL_GROUP,
                             cx,
                         )

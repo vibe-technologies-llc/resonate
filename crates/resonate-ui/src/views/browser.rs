@@ -64,6 +64,13 @@ impl Chooses {
             row,
         }
     }
+
+    pub(crate) const fn is_among_the_favourites(self) -> bool {
+        matches!(
+            self.shift,
+            Shift::Listing(Listed::Favourites | Listed::FavouriteArtists | Listed::FavouriteAlbums)
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

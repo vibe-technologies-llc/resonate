@@ -10,7 +10,7 @@ use super::{
     Chooses,
     grid::CELL_GROUP,
     menus::{AlbumMenu, album_menu_of, chosen_albums_menu},
-    rows::{cursor_ring, reached_ring},
+    rows::{StarSeen, cursor_ring, reached_ring},
 };
 use crate::{
     Drawn, Selection,
@@ -350,6 +350,7 @@ impl RootView {
                             ("album-favourite", id.get() as usize),
                             Favoured::Album(id),
                             favourite,
+                            StarSeen::of(favourite, chooses),
                             CELL_GROUP,
                             cx,
                         )

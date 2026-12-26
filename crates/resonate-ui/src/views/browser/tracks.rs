@@ -12,7 +12,7 @@ use super::{
     heading::ArtistShows,
     menus::{chosen_tracks_menu, syncs_with_other_devices},
     missing_rows::Unheld,
-    rows::controls_place_of,
+    rows::{StarSeen, controls_place_of},
 };
 use crate::{
     ListedRow, Selection, format,
@@ -294,6 +294,8 @@ impl RootView {
             .library
             .read(cx)
             .favours(Favoured::Track(id), track.favourite.is_some());
+
+        let starred = StarSeen::of(favourite, chooses) == StarSeen::Always;
         let lists = if in_an_album {
             listing::Lists::OneAlbum
         } else {
@@ -356,7 +358,9 @@ impl RootView {
             })
             .child(
                 listing::title_cell(SharedString::from(track.title.clone()), lit_title, playing)
-                    .children(favourite.then(|| kit::favourite_mark(("track-favourite", index)))),
+                    .when(starred, |cell| {
+                        cell.child(kit::favourite_mark(("track-favourite", index)))
+                    }),
             )
             .child(listing::artist_cell(
                 self.opens(

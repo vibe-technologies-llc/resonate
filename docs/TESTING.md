@@ -122,6 +122,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   instance had just written
 
 ## Testing
+- [S · 0.26.1] The committed `ui-lab` references predate the tracks listing's present columns and the
+  sidebar's centred icons, so `ui-lab check` fails on most of them; taking them again
+  (`cargo ui-lab record`) needs a machine with a GPU render node, which KWin's virtual backend
+  composites through
 - [S · 0.25.1] `ui-lab check` fails on `huge-library.pane-home` from the day after it is recorded:
   Home's *Made for you* cards turn with the calendar's day (`taken_in_turn`), which the desktop's
   stage reads off the clock where the phones' export is weighed at `LAB_MOMENT`

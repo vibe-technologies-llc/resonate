@@ -3,7 +3,7 @@ use gpui::{
 };
 use resonate_library::{Favoured, Track};
 
-use super::{Plays, ROW_CONTROLS, controls_width};
+use super::{Chooses, Plays, ROW_CONTROLS, controls_width};
 use crate::{
     held::Rows,
     theme,
@@ -14,6 +14,22 @@ use crate::{
 pub(crate) const CONTROL_GAP: f32 = 2.0;
 
 const ROW_CONTROLS_AT_REST: f32 = 0.4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StarSeen {
+    Always,
+    UnderThePointer,
+}
+
+impl StarSeen {
+    pub(crate) fn of(favourite: bool, chooses: Option<Chooses>) -> Self {
+        if favourite && !chooses.is_some_and(Chooses::is_among_the_favourites) {
+            Self::Always
+        } else {
+            Self::UnderThePointer
+        }
+    }
+}
 
 impl RootView {
     pub(super) fn play_the_row(
@@ -81,11 +97,12 @@ impl RootView {
         id: impl Into<ElementId>,
         what: Favoured,
         already: bool,
+        seen: StarSeen,
         group: &'static str,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         self.favour_mark(id, what, already, cx)
-            .when(!already, |mark| {
+            .when(seen == StarSeen::UnderThePointer, |mark| {
                 mark.opacity(0.0)
                     .group_hover(group, |mark| mark.opacity(1.0))
             })
@@ -121,3 +138,26 @@ pub(crate) fn cursor_ring() -> Div {
 const REACHED_ROUNDING: f32 = 10.0;
 
 pub(super) const REACHED_RING: f32 = 2.0;
+
+#[cfg(test)]
+mod tests {
+    use super::{Chooses, StarSeen};
+    use crate::views::reorder::Listed;
+
+    #[test]
+    fn a_star_stands_on_a_favourite_everywhere_but_among_the_favourites() {
+        let among = |listed| Some(Chooses::among(listed, 0));
+
+        assert_eq!(StarSeen::of(true, None), StarSeen::Always);
+        assert_eq!(StarSeen::of(true, among(Listed::Albums)), StarSeen::Always);
+        assert_eq!(StarSeen::of(false, None), StarSeen::UnderThePointer);
+
+        for listed in [
+            Listed::Favourites,
+            Listed::FavouriteArtists,
+            Listed::FavouriteAlbums,
+        ] {
+            assert_eq!(StarSeen::of(true, among(listed)), StarSeen::UnderThePointer);
+        }
+    }
+}

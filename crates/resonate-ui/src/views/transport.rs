@@ -122,6 +122,12 @@ pub(crate) struct Playing {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ControlsStand {
+    UnderTheSong,
+    AcrossTheFoot,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Within {
     TheBar,
     TheStage,
@@ -394,6 +400,7 @@ impl RootView {
     pub(crate) fn listening_controls(
         &self,
         playing: &Playing,
+        stand: ControlsStand,
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -432,7 +439,21 @@ impl RootView {
             cx,
         );
 
-        div()
+        let volume = div()
+            .flex_none()
+            .margin_on(kit::Side::end(), theme::width(-theme::RAIL_THUMB / 2.0))
+            .child(volume);
+        let format = format_read(playing.codec, source, inks);
+
+        let row = || {
+            div()
+                .flex_in_reading_order()
+                .w_full()
+                .items_center()
+                .gap_4()
+        };
+
+        let controls = div()
             .id("listening-controls")
             .debug_selector(|| "listening-controls".to_owned())
             .named_as(Role::Group, words::transport::playback(), "")
@@ -441,24 +462,20 @@ impl RootView {
             .flex_none()
             .w_full()
             .gap_3()
-            .child(self.seek_bar(stands, within, inks, cx))
-            .child(
-                div()
-                    .flex_in_reading_order()
-                    .w_full()
-                    .items_center()
-                    .gap_4()
-                    .child(side().child(format_read(playing.codec, source, inks)))
+            .child(self.seek_bar(stands, within, inks, cx));
+
+        match stand {
+            ControlsStand::UnderTheSong => controls
+                .child(row().justify_center().child(keys))
+                .child(row().justify_between().child(format).child(volume)),
+
+            ControlsStand::AcrossTheFoot => controls.child(
+                row()
+                    .child(side().child(format))
                     .child(keys)
-                    .child(
-                        side().justify_at_the_end().child(
-                            div()
-                                .flex_none()
-                                .margin_on(kit::Side::end(), theme::width(-theme::RAIL_THUMB / 2.0))
-                                .child(volume),
-                        ),
-                    ),
-            )
+                    .child(side().justify_at_the_end().child(volume)),
+            ),
+        }
     }
 
     fn where_the_song_stands(
