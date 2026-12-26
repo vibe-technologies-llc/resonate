@@ -1,2 +1,3 @@
 fuzz/seeds/** -text
 *.sh text eol=lf
+*.sql text eol=lf

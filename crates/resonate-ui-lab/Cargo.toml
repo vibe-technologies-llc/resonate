@@ -54,7 +54,7 @@ tracing = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-flume = { workspace = true, optional = true }
+flume = { workspace = true, features = ["async"], optional = true }
 getrandom = {
     version = "0.4.4",
     default-features = false,
