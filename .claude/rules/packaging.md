@@ -125,6 +125,9 @@ either:
   attaches no debug package.** The RPM specs set `%global debug_package %{nil}` (no `-debuginfo` or
   `-debugsource` asset) and every PKGBUILD has `'!debug'` (no `-debug` asset); the DEBs never had one
   (`no_release_recipe_builds_a_debug_package`, `the_player_is_named_resonate_in_every_release_format`).
+  The specs also end `RUSTFLAGS` on `-C debuginfo=0`, after the `-Cdebuginfo=2` Fedora's own flags
+  carry, since the last one wins: full debug info under the release's fat LTO had `rustc` killed on
+  the runner (0.25.0 and 0.26.0 shipped no RPM), and no debug package would hold it.
   The release PKGBUILD `replaces` and conflicts with 0.1.0's `resonate-player` name; the AUR's
   `-git` recipe keeps `resonate-player-git`.
 - **`packaging/release/` holds the non-git Arch recipes** (`PKGBUILD` is `resonate`,
