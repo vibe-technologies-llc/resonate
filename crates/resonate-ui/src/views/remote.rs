@@ -14,6 +14,7 @@ use crate::{
     settings::Setting,
     theme,
     views::{
+        hint::Names,
         kit::{self, EndsInAnEllipsis, Press, Reading as _},
         listing::Pictured,
         root::{RootView, framed_cover},
@@ -286,22 +287,46 @@ impl RootView {
             words::remote::collapse()
         };
 
-        let mut heading = kit::button(
-            "toggle-other-devices",
-            Some(if collapsed {
-                Icon::ChevronRight
-            } else {
-                Icon::ChevronDown
-            }),
-            words::remote::other_devices(),
-            label,
-            kit::Tone::Ghost,
-        )
-        .w_full()
-        .font_weight(FontWeight::NORMAL)
-        .when(super::spoken::listening(), |heading| {
-            heading.aria_expanded(!collapsed)
-        });
+        let chevron = if collapsed {
+            Icon::ChevronRight
+        } else {
+            Icon::ChevronDown
+        };
+
+        let mut heading = div()
+            .id("toggle-other-devices")
+            .debug_selector(|| "toggle-other-devices".to_owned())
+            .named_as(Role::Button, words::remote::other_devices(), label)
+            .when(super::spoken::listening(), |heading| {
+                heading.aria_expanded(!collapsed)
+            })
+            .flex_in_reading_order()
+            .items_center()
+            .gap_2p5()
+            .h(px(theme::sidebar_row()))
+            .px_3()
+            .rounded_lg()
+            .cursor_pointer()
+            .hover(|row| row.bg(rgb(theme::hover())))
+            .names(label)
+            .text_size(px(theme::text_sm()))
+            .text_color(rgb(theme::muted()))
+            .child(kit::level_mark(
+                icons::icon(chevron, theme::pane_icon(), theme::muted())
+                    .debug_selector(|| "other-devices-chevron".to_owned()),
+                theme::pane_icon(),
+            ))
+            .child(
+                kit::level(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .ends_in_an_ellipsis()
+                        .child(words::remote::other_devices()),
+                )
+                .filling_the_row(),
+            );
         let controls = &self.settings_pane.read(cx).remotely.controls;
 
         controls.captioned_by_its_name("toggle-other-devices", &mut heading);
@@ -748,6 +773,25 @@ pub(crate) mod tests {
 
         assert!(!folded(&mut driven));
         assert!(driven.cx.debug_bounds("remote-devices").is_some());
+    }
+
+    #[gpui::test]
+    fn the_other_devices_heading_stands_its_chevron_on_the_margin_of_the_rows_beneath(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let mut driven = Driven::open(cx, Arc::new(Library::open_in_memory().expect("a catalog")));
+
+        playing_elsewhere(&mut driven, vec![song()]);
+
+        for _ in 0..2 {
+            let heading = driven.bounds_of("toggle-other-devices");
+            let chevron = driven.bounds_of("other-devices-chevron");
+            let margin = driven.cx.update(|window, _| window.rem_size()) * 0.75;
+
+            assert!((chevron.left() - heading.left() - margin).abs() <= px(1.0));
+
+            driven.click("toggle-other-devices");
+        }
     }
 
     #[gpui::test]

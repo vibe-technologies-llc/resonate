@@ -4530,7 +4530,9 @@ refusal or an unpaired device leaves at once), while a device that reads offline
 with their controls greyed (`Press::Greyed`, since no front end takes a command from an expired
 mirror), and an answer within them makes them live again (`standing`, `RemoteSong::is_quiet`;
 `a_device_gone_quiet_keeps_its_cards_greyed_for_a_while_and_one_that_answers_is_taken_at_its_word`,
-`sidebar_players_drive_the_named_device_across_panes_and_follow_its_permission`). **Only the listener
+`sidebar_players_drive_the_named_device_across_panes_and_follow_its_permission`). The *Other devices* heading is
+laid out as a sidebar row, its chevron where a tab's icon stands and its label on theirs
+(`the_other_devices_heading_stands_its_chevron_on_the_margin_of_the_rows_beneath`). **Only the listener
 folds them**: the *Other devices* heading is a keyboard-accessible disclosure reporting its expanded
 state to a screen reader, and nothing else changes the fold: not the window's height, a row coming
 or going above, a press elsewhere, nor the cards leaving and coming back. The fold is kept as
