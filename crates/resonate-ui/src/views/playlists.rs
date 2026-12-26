@@ -1358,14 +1358,15 @@ impl RootView {
                 };
                 let put = Arc::clone(&menued);
                 let library = this.library.read(cx);
-                let variants = match versioned
-                    .as_ref()
-                    .filter(|track| library.has_variants(track.id))
-                {
+                let enriches = library.can_enrich();
+                let variants = match versioned.as_ref() {
                     None => None,
-                    Some(track) => match library.variants_held(track.id) {
+                    Some(track) => match library.variants_offered(track.id) {
                         Some(variants) => variants,
-                        None => return Menu::at(at).awaiting_the_variants_of(track.id),
+
+                        None => {
+                            return Menu::at(at).awaiting_the_variants_of(track.id);
+                        }
                     },
                 };
 
@@ -1392,6 +1393,9 @@ impl RootView {
                     .apart()
                     .when_some(scanned, Menu::shares)
                     .offers_the_file(&location, names)
+                    .when_some(versioned.as_ref(), |menu, track| {
+                        menu.tends(track, enriches, at)
+                    })
                     .apart()
                     .when_some(edited.then_some(taken), |menu, taken| {
                         let entries_drawn = Arc::clone(&entries_drawn);

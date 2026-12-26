@@ -14,7 +14,7 @@ use crate::{
     serving::{Failure, Page, Place, Row, ServerModel, favourites_in},
     theme,
     views::{
-        browser::controls_width,
+        browser::{controls_width, copy_names},
         field::{Field, Submitted},
         hint::Names,
         kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
@@ -443,7 +443,9 @@ impl RootView {
         let said = spoken::joined([title.as_str(), by.as_deref().unwrap_or_default()]);
 
         let from = songs_here.then(|| songs_from(rows, index)).flatten();
+        let from_the_menu = from.clone();
         let pressed = row.clone();
+        let menued = row.clone();
         let plays = self.server.read(cx).plays_songs(&location);
         let press_does_nothing = row.song().is_some() && !plays;
         let song_number = row
@@ -452,13 +454,11 @@ impl RootView {
             .map(|track| SharedString::from(track.to_string()));
 
         let favourite = row.song().cloned();
-        let favourable = favourite
-            .as_ref()
-            .filter(|song| self.server.read(cx).keeps_favourites(&song.location))
-            .cloned();
-        let favoured = favourable
-            .as_ref()
-            .is_some_and(|song| self.server.read(cx).is_favoured(song));
+        let favoured = favourite.as_ref().is_some_and(|song| {
+            let server = self.server.read(cx);
+
+            server.keeps_favourites(&song.location) && server.is_favoured(song)
+        });
         let star = favoured.then(|| kit::favourite_mark(("server-row-favourite", index)));
         let is_song = row.song().is_some();
 
@@ -542,15 +542,12 @@ impl RootView {
                 })
             });
 
-        match favourable {
-            Some(song) => menu::opens_a_menu(
-                framed,
-                move |this, at, cx| this.served_song_menu(at, song.clone(), cx),
-                cx,
-            )
-            .into_any_element(),
-            None => framed.into_any_element(),
-        }
+        menu::opens_a_menu(
+            framed,
+            move |this, at, cx| this.served_row_menu(at, &menued, from_the_menu.clone(), cx),
+            cx,
+        )
+        .into_any_element()
     }
 
     fn server_heading_row(&self, row: &Row) -> Div {
@@ -690,15 +687,70 @@ impl RootView {
         }
     }
 
-    fn served_song_menu(&self, at: Point<Pixels>, song: ServedSong, cx: &App) -> Menu {
-        let (icon, label) = match self.server.read(cx).is_favoured(&song) {
-            true => (Icon::Favourited, words::menu::unfavour()),
-            false => (Icon::Favourite, words::menu::favour()),
+    fn served_row_menu(
+        &self,
+        at: Point<Pixels>,
+        row: &Row,
+        from: Option<(Vec<MediaLocation>, usize)>,
+        cx: &App,
+    ) -> Menu {
+        let menu = Menu::at(at);
+        let Some(location) = row.location().cloned() else {
+            return menu;
         };
+        let server = self.server.read(cx);
 
-        Menu::at(at).does(icon, label, move |this, _, cx| {
-            this.favour_a_served_song(song.clone(), cx);
-        })
+        let queued = server.plays_songs(&location).then(|| location.clone());
+        let kept = row
+            .song()
+            .filter(|_| server.keeps_songs(&location))
+            .map(|_| row.clone());
+        let favourable = row
+            .song()
+            .filter(|_| server.keeps_favourites(&location))
+            .map(|song| (song.clone(), server.is_favoured(song)));
+
+        let menu = menu
+            .when_some(queued, |menu, location| {
+                queues_what_is_served(menu, row.clone(), location, from)
+            })
+            .apart()
+            .when_some(favourable, |menu, (song, favoured)| {
+                let (icon, label) = match favoured {
+                    true => (Icon::Favourited, words::menu::unfavour()),
+                    false => (Icon::Favourite, words::menu::favour()),
+                };
+
+                menu.does(icon, label, move |this, _, cx| {
+                    this.favour_a_served_song(song.clone(), cx);
+                })
+            })
+            .when_some(kept, |menu, row| {
+                menu.does(
+                    Icon::Download,
+                    words::menu::download(),
+                    move |this, _, cx| {
+                        this.library
+                            .update(cx, |library, cx| library.keep(&row, cx));
+                    },
+                )
+            })
+            .apart();
+
+        let opened = match row {
+            Row::Artist(_) => Some((Icon::Artists, words::menu::open_artist())),
+            Row::Album(_) => Some((Icon::Albums, words::menu::open_album())),
+            Row::Heading(_) | Row::Mix(_) | Row::Song(_) => None,
+        };
+        let pressed = row.clone();
+
+        let menu = menu.when_some(opened, |menu, (icon, label)| {
+            menu.does(icon, label, move |this, _, cx| {
+                this.press_a_row_of_the_server(pressed.clone(), None, cx);
+            })
+        });
+
+        copy_names(menu, names_served(row))
     }
 
     fn favour_a_served_song(&mut self, song: ServedSong, cx: &mut Context<Self>) {
@@ -951,6 +1003,65 @@ fn queued_words(rows: usize, at: Placement, play: bool) -> String {
         (false, Placement::Next) => words::served::to_play_next(rows),
         (false, Placement::Queued | Placement::At(_)) => words::served::added_to_the_queue(rows),
     }
+}
+
+fn queues_what_is_served(
+    menu: Menu,
+    row: Row,
+    location: MediaLocation,
+    from: Option<(Vec<MediaLocation>, usize)>,
+) -> Menu {
+    let playing = location.clone();
+    let next = location.clone();
+
+    menu.does(
+        Icon::Play,
+        words::menu::play(),
+        move |this, _, cx| match row {
+            Row::Song(_) => this.press_a_row_of_the_server(row.clone(), from.clone(), cx),
+
+            Row::Heading(_) | Row::Artist(_) | Row::Album(_) | Row::Mix(_) => {
+                this.play_what_the_server_holds(playing.clone(), cx);
+            }
+        },
+    )
+    .does(
+        Icon::QueueNext,
+        words::menu::play_next(),
+        move |this, _, cx| {
+            this.queue_what_the_server_holds(next.clone(), Placement::Next, cx);
+        },
+    )
+    .does(
+        Icon::QueueLast,
+        words::menu::add_to_queue(),
+        move |this, _, cx| {
+            this.queue_what_the_server_holds(location.clone(), Placement::Queued, cx);
+        },
+    )
+}
+
+fn names_served(row: &Row) -> Vec<(&'static str, SharedString)> {
+    let (title, artist, album) = match row {
+        Row::Heading(_) => (None, None, None),
+        Row::Artist(artist) => (None, Some(artist.name.clone()), None),
+        Row::Album(album) => (None, album.artist.clone(), Some(album.name.clone())),
+        Row::Mix(mix) => (Some(mix.name.clone()), None, None),
+        Row::Song(song) => (
+            Some(song.title.clone()),
+            song.artist_line(),
+            song.album.clone(),
+        ),
+    };
+
+    [
+        (words::menu::copy_title(), title),
+        (words::menu::copy_artist(), artist),
+        (words::menu::copy_album(), album),
+    ]
+    .into_iter()
+    .filter_map(|(label, name)| name.map(|name| (label, SharedString::from(name))))
+    .collect()
 }
 
 fn services_menu(at: Point<Pixels>, titles: &[String], chosen: usize) -> Menu {
@@ -1805,6 +1916,18 @@ mod tests {
         assert_eq!(queued, "tidal:track/13");
     }
 
+    fn press(driven: &mut Driven, label: &str) {
+        let offered = driven.read(|root, cx| root.menu.read(cx).opened()?.offering(label));
+
+        match offered {
+            Some(menu::Offered::Here(at)) => {
+                driven.click(Box::leak(format!("menu-entry-{at}").into_boxed_str()));
+            }
+
+            Some(menu::Offered::Beneath(..)) | None => panic!("{label} is no entry of the menu"),
+        }
+    }
+
     #[gpui::test]
     fn a_served_songs_menu_favours_it_in_the_service_and_takes_a_favourite_one_out(
         cx: &mut TestAppContext,
@@ -1821,10 +1944,10 @@ mod tests {
         );
 
         driven.right_click("server-row-4");
-        driven.click("menu-entry-0");
+        press(&mut driven, words::menu::favour());
         driven.until(|_, _| favoured.lock().len() == 1);
         driven.right_click("server-row-3");
-        driven.click("menu-entry-0");
+        press(&mut driven, words::menu::unfavour());
         driven.until(|_, _| favoured.lock().len() == 2);
 
         let stars = driven.read(|root, cx| {

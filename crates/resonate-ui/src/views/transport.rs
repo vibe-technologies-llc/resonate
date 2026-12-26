@@ -40,6 +40,8 @@ use crate::{
         looping::LoopDrawn,
         menu::{self, Called, Menu},
         now_playing::{Face, Handing, Kept, Resolving, Signal},
+        playlists::Held,
+        queue::queued_cut,
         reorder::{self, LiftedTo},
         root::{Magnified, cover_rounding, share_of, speed_along},
         slider::{Handle, Laid, Marked, Pointed},
@@ -1867,10 +1869,22 @@ pub(crate) fn playback_options(
         words::transport::sleep_timer(),
         offers_the_sleep_timer,
     )
-    .when_some(sleeping, |menu, _| {
-        menu.does(Icon::Close, words::transport::sleep_off(), |this, _, cx| {
-            this.send(Command::SleepUntil(None), cx);
-        })
+    .when_some(sleeping, turns_the_sleep_off)
+}
+
+fn turns_the_sleep_off(menu: Menu, _: Asleep) -> Menu {
+    menu.does(Icon::Close, words::transport::sleep_off(), |this, _, cx| {
+        this.send(Command::SleepUntil(None), cx);
+    })
+}
+
+fn chooses_a_speed(menu: Menu, chosen: PlaybackSpeed) -> Menu {
+    Speed::PRESETS.into_iter().fold(menu, |menu, preset| {
+        menu.chooses(
+            format::speed(preset),
+            chosen.speed == preset,
+            move |this, _, cx| this.set_speed(preset, cx),
+        )
     })
 }
 
@@ -1911,20 +1925,9 @@ fn offers_the_speed(menu: Menu, chosen: PlaybackSpeed) -> Menu {
     let mut menu = menu
         .slides_the_speed(words::transport::speed())
         .apart()
-        .nests(
-            Icon::Speed,
-            words::transport::common_speeds(),
-            |mut menu| {
-                for preset in Speed::PRESETS {
-                    menu = menu.chooses(
-                        format::speed(preset),
-                        chosen.speed == preset,
-                        move |this, _, cx| this.set_speed(preset, cx),
-                    );
-                }
-                menu
-            },
-        );
+        .nests(Icon::Speed, words::transport::common_speeds(), |menu| {
+            chooses_a_speed(menu, chosen)
+        });
 
     for pitch in SpeedPitch::ALL {
         menu = menu.chooses(pitched(pitch), chosen.pitch == pitch, move |this, _, cx| {
@@ -2115,14 +2118,36 @@ fn what_plays_menu(
         })
         .flatten();
 
+    let item = {
+        let state = root.player.read(cx).state().clone();
+        root.queued_row(&state, cx)
+    };
+    let song = item
+        .as_ref()
+        .and_then(|item| root.library.update(cx, |library, _| library.track_of(item)));
+    let library = root.library.read(cx);
+    let enriches = library.can_enrich();
+    let variants = match song.as_ref() {
+        None => None,
+        Some(song) => match library.variants_offered(song.id) {
+            Some(variants) => variants,
+            None => return Menu::at(at).awaiting_the_variants_of(song.id),
+        },
+    };
+    let held = item.as_ref().map(|item| queued_cut(item));
+    let queued = item.map(|item| item.id);
+    let (speed, sleeping) = {
+        let state = root.player.read(cx).state();
+        (state.speed, state.sleeping)
+    };
+    let shown = root.pane;
+
     Menu::at(at)
-        .when_some(cover, |menu, seen| {
-            menu.does(Icon::Albums, words::menu::magnify(), move |this, _, cx| {
-                this.magnify(seen.clone(), cx);
-            })
+        .when_some(held, |menu, held| {
+            menu.holds(move || Held::of(Arc::from([held.clone()])))
         })
-        .does(Icon::Inspector, words::menu::inspect(), |this, _, cx| {
-            this.set_pane(Pane::Inspector, cx);
+        .when_some(track, |menu, track| {
+            menu.favours(Favoured::Track(track), favourite)
         })
         .when_some(explored, |menu, offer| {
             menu.does(
@@ -2133,18 +2158,68 @@ fn what_plays_menu(
                 },
             )
         })
-        .apart()
-        .when_some(track, |menu, track| {
-            menu.favours(Favoured::Track(track), favourite)
+        .goes_to(track, album, artist, |menu| {
+            shows_what_plays(menu.apart(), shown)
         })
+        .when_some(cover, |menu, seen| {
+            menu.does(Icon::Albums, words::menu::magnify(), move |this, _, cx| {
+                this.magnify(seen.clone(), cx);
+            })
+        })
+        .when_some(variants, Menu::offers_the_variants)
+        .when_some(song.clone(), |menu, song| menu.looks_for_versions(song, at))
         .when_some(marks.zip(row), |menu, ((track, marks), row)| {
             menu.apart().marks(track, &marks, &row)
         })
-        .reaches(track, album, artist)
+        .apart()
+        .when_some((!speed.held).then_some(speed.chosen), |menu, chosen| {
+            menu.nests(Icon::Speed, words::transport::speed(), |menu| {
+                chooses_a_speed(menu, chosen)
+            })
+        })
+        .nests(Icon::Sleep, words::transport::sleep_timer(), |menu| {
+            offers_the_sleep_timer(menu)
+                .apart()
+                .when_some(sleeping, turns_the_sleep_off)
+        })
         .apart()
         .when_some(track, Menu::shares)
         .when_some(file, |menu, (location, names)| {
             menu.offers_the_file(&location, names)
+        })
+        .when_some(song.as_ref(), |menu, song| menu.tends(song, enriches, at))
+        .apart()
+        .when_some(queued, |menu, id| {
+            menu.does(
+                Icon::Discard,
+                words::menu::take_out(),
+                move |this, _, cx| this.take_the_row_out_of_the_queue(id, cx),
+            )
+        })
+}
+
+const ABOUT_WHAT_PLAYS: [Pane; 5] = [
+    Pane::Queue,
+    Pane::Lyrics,
+    Pane::Inspector,
+    Pane::Visualiser,
+    Pane::Analysis,
+];
+
+fn shows_what_plays(menu: Menu, shown: Pane) -> Menu {
+    let menu = menu.does(
+        Icon::Expand,
+        words::app_menu::listening_view(),
+        |this, _, cx| this.open_the_listening_view(cx),
+    );
+
+    ABOUT_WHAT_PLAYS
+        .into_iter()
+        .filter(|pane| *pane != shown)
+        .fold(menu, |menu, pane| {
+            menu.does(pane.icon(), pane.label(), move |this, _, cx| {
+                this.set_pane(pane, cx);
+            })
         })
 }
 

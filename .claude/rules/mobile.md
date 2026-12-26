@@ -680,7 +680,7 @@ the shown zone's `SingAlongState` as `sing_along` (what was chosen), `sing_along
 
 ## Saving lyrics beside a song or into its tags
 
-`saving_lyrics.rs` is the desktop's *Save the lyrics* and `tag --lyrics` at the boundary, both
+`saving_lyrics.rs` is the desktop's *Lyrics beside the file* and `tag --lyrics` at the boundary, both
 answered from the words the catalog keeps for the song (`Error::NoLyricsKept` where none are) and
 told as a `LyricsSaved` (`Written`, `AlreadySaid`, `SheetStands`, `SheetOutranked`) the front end
 words itself.

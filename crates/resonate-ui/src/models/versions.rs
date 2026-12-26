@@ -46,6 +46,14 @@ impl LibraryModel {
         self.versions.variants = Some((id, variants));
     }
 
+    pub(crate) fn variants_offered(&self, track: TrackId) -> Option<Option<Variants>> {
+        if !self.has_variants(track) {
+            return Some(None);
+        }
+
+        self.variants_held(track)
+    }
+
     pub fn has_variants(&self, track: TrackId) -> bool {
         match self.versions.read {
             true => self.versions.varied.contains(&track),

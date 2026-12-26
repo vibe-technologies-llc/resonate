@@ -20,8 +20,8 @@ pub(crate) use self::{
     artists::portrait_frame,
     heading::{ArtistShows, year_of},
     menus::{
-        AlbumMenu, ArtistMenu, album_menu_of, artist_found_menu, artist_menu_of, found_menu,
-        syncs_with_other_devices, unheld_album_menu,
+        AlbumMenu, ArtistMenu, album_menu_of, artist_found_menu, artist_menu_of, copy_names,
+        found_menu, syncs_with_other_devices, unheld_album_menu,
     },
     missing_rows::{Unheld, fetching_colour},
     record::OpenedRecord,

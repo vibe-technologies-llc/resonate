@@ -1082,6 +1082,16 @@ impl Menu {
         album: Option<AlbumId>,
         artist: Option<ArtistId>,
     ) -> Self {
+        self.goes_to(track, album, artist, |menu| menu)
+    }
+
+    pub(crate) fn goes_to(
+        self,
+        track: Option<TrackId>,
+        album: Option<AlbumId>,
+        artist: Option<ArtistId>,
+        further: impl FnOnce(Self) -> Self,
+    ) -> Self {
         self.apart()
             .nests(Icon::Next, words::menu::go_to(), move |mut menu| {
                 if let Some(artist) = artist {
@@ -1114,7 +1124,7 @@ impl Menu {
                     );
                 }
 
-                menu
+                further(menu)
             })
     }
 
@@ -1185,56 +1195,70 @@ impl Menu {
         })
     }
 
-    pub(crate) fn saves_the_lyrics(self, tracks: Vec<TrackId>) -> Self {
+    pub(crate) fn rewrites_the_files(
+        self,
+        sheeted: Vec<TrackId>,
+        recompressed: Option<(TrackId, String)>,
+    ) -> Self {
+        self.nests(Icon::Rename, words::menu::tags_and_file(), move |menu| {
+            menu.saves_the_lyrics(sheeted).apart().when_some(
+                recompressed,
+                |menu, (track, title)| {
+                    menu.does(
+                        Icon::Compress,
+                        words::menu::recompress(),
+                        move |this, _, cx| {
+                            this.recompress_the_song(track, title.clone(), cx);
+                        },
+                    )
+                },
+            )
+        })
+    }
+
+    fn saves_the_lyrics(self, tracks: Vec<TrackId>) -> Self {
         if tracks.is_empty() {
             return self;
         }
 
         let over = tracks.clone();
         let tagged = tracks.clone();
-
-        self.nests(Icon::Lyrics, words::menu::save_the_lyrics(), move |menu| {
-            menu.does(
-                Icon::Export,
-                words::menu::lyrics_beside_the_file(),
-                move |this, _, cx| {
-                    this.library.update(cx, |library, cx| {
-                        library.save_the_lyrics(tracks.clone(), Standing::LeftAlone, cx);
-                    });
-                },
-            )
-            .does(
-                Icon::Export,
-                words::menu::lyrics_over_the_sheet_there(),
-                move |this, _, cx| {
-                    this.library.update(cx, |library, cx| {
-                        library.save_the_lyrics(over.clone(), Standing::Replaced, cx);
-                    });
-                },
-            )
-            .does(
-                Icon::Rename,
-                words::menu::lyrics_into_the_tags(),
-                move |this, _, cx| {
-                    this.library.update(cx, |library, cx| {
-                        library.tag_the_lyrics(tagged.clone(), cx);
-                    });
-                },
-            )
-        })
-    }
-
-    pub(crate) fn tags_the_tempo_and_key(self, tracks: Vec<TrackId>) -> Self {
-        if tracks.is_empty() {
-            return self;
-        }
+        let measured = tracks.clone();
 
         self.does(
+            Icon::Lyrics,
+            words::menu::lyrics_beside_the_file(),
+            move |this, _, cx| {
+                this.library.update(cx, |library, cx| {
+                    library.save_the_lyrics(tracks.clone(), Standing::LeftAlone, cx);
+                });
+            },
+        )
+        .does(
+            Icon::Lyrics,
+            words::menu::lyrics_over_the_sheet_there(),
+            move |this, _, cx| {
+                this.library.update(cx, |library, cx| {
+                    library.save_the_lyrics(over.clone(), Standing::Replaced, cx);
+                });
+            },
+        )
+        .apart()
+        .does(
+            Icon::Rename,
+            words::menu::lyrics_into_the_tags(),
+            move |this, _, cx| {
+                this.library.update(cx, |library, cx| {
+                    library.tag_the_lyrics(tagged.clone(), cx);
+                });
+            },
+        )
+        .does(
             Icon::Rename,
             words::menu::tempo_and_key_into_the_tags(),
             move |this, _, cx| {
                 this.library.update(cx, |library, cx| {
-                    library.tag_the_tempo_and_key(tracks.clone(), cx);
+                    library.tag_the_tempo_and_key(measured.clone(), cx);
                 });
             },
         )

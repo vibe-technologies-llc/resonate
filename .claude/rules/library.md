@@ -1893,7 +1893,7 @@ NUL, MP4 holds an atom each, Matroska a `SimpleTag` each), which the reader join
   (`a_key_is_read_under_each_name_a_tagger_writes_it_by`). The write is an ordinary retag write,
   put back by the walk back
   (`a_measured_tempo_and_key_go_into_a_songs_tags_only_when_asked_and_the_walk_back_takes_them_out`).
-  `resonate tag --tempo-and-key FILE…` and a row's *Write the tempo and key into the tags* ask it.
+  `resonate tag --tempo-and-key FILE…` and a row's *Tempo and key into the tags* ask it.
 - **A sort name is the lookup's, only where the file names none.** `ArtistSort`/`AlbumArtistSort`
   come from the artist's `sort_name` where it answered (the track artist only if it is the whole of
   `tracks.artist`); `KEPT_AS_THE_FILE_SPELLS_IT` drops either where the file has one.

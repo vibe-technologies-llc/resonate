@@ -461,7 +461,7 @@ mod tests {
     use super::*;
     use crate::{
         driven::{Driven, Folder},
-        views::menu::Offered,
+        views::{Pane, menu::Offered},
     };
 
     fn offered(driven: &mut Driven) -> Vec<String> {
@@ -636,6 +636,61 @@ mod tests {
 
     fn a_bookmark_being_named(root: &RootView, cx: &gpui::App) -> bool {
         root.sheets.read(cx).naming_a_bookmark().is_some()
+    }
+
+    #[gpui::test]
+    fn what_plays_is_kept_timed_shown_and_taken_out_from_its_own_menu(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let song = folder.tone("song.wav", 10);
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&[song]);
+        driven.right_click("playing-title");
+        driven.until(|root, cx| root.menu_is_open(cx));
+
+        let labels = offered(&mut driven);
+
+        press_under(
+            &mut driven,
+            words::transport::sleep_timer(),
+            words::transport::end_of_track(),
+        );
+        driven.until(|root, cx| root.player.read(cx).state().sleeping.is_some());
+
+        driven.right_click("playing-title");
+        driven.until(|root, cx| root.menu_is_open(cx));
+        press_under(
+            &mut driven,
+            words::transport::sleep_timer(),
+            words::transport::sleep_off(),
+        );
+        driven.until(|root, cx| root.player.read(cx).state().sleeping.is_none());
+
+        driven.right_click("playing-title");
+        driven.until(|root, cx| root.menu_is_open(cx));
+        press_under(&mut driven, words::menu::go_to(), Pane::Lyrics.label());
+
+        let shown = driven.read(|root, _| root.pane);
+
+        driven.right_click("playing-title");
+        driven.until(|root, cx| root.menu_is_open(cx));
+        press(&mut driven, words::menu::take_out());
+        driven.until(|root, cx| root.player.read(cx).queue().is_empty());
+
+        for label in [
+            words::menu::add_to_playlist(),
+            words::menu::favour(),
+            words::menu::lyrics_into_the_tags(),
+            words::menu::copy_title(),
+        ] {
+            assert!(labels.iter().any(|offered| offered == label), "{label}");
+        }
+
+        assert_eq!(shown, Pane::Lyrics);
     }
 
     fn held_name(library: &Library, track: TrackId) -> Option<String> {

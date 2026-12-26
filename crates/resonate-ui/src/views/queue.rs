@@ -412,7 +412,7 @@ fn queued_name(track: Option<Track>, player: &Player, item: &QueueItem) -> Strin
     }
 }
 
-fn queued_cut(item: &QueueItem) -> Cut {
+pub(crate) fn queued_cut(item: &QueueItem) -> Cut {
     Cut {
         location: item.location.clone(),
         span: item.span,
@@ -958,6 +958,7 @@ impl RootView {
                                     let artist = drawn.artist.clone();
                                     let menued = Arc::clone(&holding);
                                     let queued_as = item.id.get();
+                                    let queued = item.clone();
                                     let fitted = this.rooms.columns_fit.shown();
                                     let album_cell = fitted.album.then(|| {
                                         this.album_link(
@@ -1059,6 +1060,28 @@ impl RootView {
                                         move |this, at, cx| {
                                             let taken = this.acting_on(Shift::Queue, index, cx);
                                             let put = Arc::clone(&menued);
+                                            let song = this
+                                                .library
+                                                .update(cx, |library, _| library.track_of(&queued));
+                                            let library = this.library.read(cx);
+                                            let enriches = library.can_enrich();
+
+                                            let variants = match song.as_ref() {
+                                                None => None,
+
+                                                Some(track) => {
+                                                    match library.variants_offered(track.id) {
+                                                        Some(variants) => variants,
+
+                                                        None => {
+                                                            return Menu::at(at)
+                                                                .awaiting_the_variants_of(
+                                                                    track.id,
+                                                                );
+                                                        }
+                                                    }
+                                                }
+                                            };
                                             let names = Called {
                                                 title: title.clone(),
                                                 artist: artist.clone(),
@@ -1093,9 +1116,16 @@ impl RootView {
                                                     )
                                                 })
                                                 .reaches(scanned, album, artist_id)
+                                                .when_some(variants, Menu::offers_the_variants)
+                                                .when_some(song.clone(), |menu, track| {
+                                                    menu.looks_for_versions(track, at)
+                                                })
                                                 .apart()
                                                 .when_some(scanned, Menu::shares)
                                                 .offers_the_file(&location, names)
+                                                .when_some(song.as_ref(), |menu, track| {
+                                                    menu.tends(track, enriches, at)
+                                                })
                                                 .apart()
                                                 .under(
                                                     Icon::Discard,
@@ -1394,6 +1424,15 @@ impl RootView {
         if !runs.is_empty() {
             self.drop_queue_runs(runs, cx);
         }
+    }
+
+    pub(crate) fn take_the_row_out_of_the_queue(&mut self, id: TrackId, cx: &mut Context<Self>) {
+        let queue = self.player.read(cx).queue();
+        let Some(row) = queue.iter().position(|item| item.id == id) else {
+            return;
+        };
+
+        self.drop_queue_runs(vec![Span::one(row)], cx);
     }
 
     fn rows_of_in_the_queue(

@@ -230,7 +230,7 @@ dependency (tested without a window).
   reads it, put back by `tag --undo` or *Put the last run back*.
 - **Only a file of its own has a sidecar of its own**: a row cut from a shared file (a span) or
   any location that is not local is passed over by both callers, the terminal's `tag --lyrics`
-  (`binary.md`) and the window's *Save the lyrics* (`ui.md`).
+  (`binary.md`) and the window's *Lyrics beside the file* (`ui.md`).
 - **The phones save the same way, always as an `.lrc`** (`mobile.md`'s *Saving lyrics beside a song
   or into its tags*): `save_lyrics_beside` writes the kept LRC text (never the Lyricsfile, since a
   phone's scan reads back only `.lrc` beside a song) under the same refusals, and

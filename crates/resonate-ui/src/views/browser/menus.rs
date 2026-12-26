@@ -7,7 +7,7 @@ use gpui::{App, Context, Pixels, Point, SharedString, Window};
 use resonate_core::{AlbumId, ArtistId, ReleaseTrackId, TrackId, WantId};
 use resonate_engine::Placement;
 use resonate_library::{
-    ArtistFound, Cut, Favoured, Found, Mbid, Performer, Recording, RecordingRelease, Track,
+    ArtistFound, Codec, Cut, Favoured, Found, Mbid, Performer, Recording, RecordingRelease, Track,
     in_the_order_worth_offering,
 };
 
@@ -49,7 +49,7 @@ pub(crate) struct ArtistMenu {
     pub(crate) on_its_page: bool,
 }
 
-fn copy_names(menu: Menu, names: Vec<(&'static str, SharedString)>) -> Menu {
+pub(crate) fn copy_names(menu: Menu, names: Vec<(&'static str, SharedString)>) -> Menu {
     let entries: Vec<(&'static str, SharedString)> = names
         .into_iter()
         .filter(|(_, text)| !text.trim().is_empty())
@@ -570,9 +570,73 @@ fn release_line(release: &RecordingRelease) -> String {
     line
 }
 
-pub(super) fn lyric_sheet_of(track: &Track) -> Option<TrackId> {
+fn lyric_sheet_of(track: &Track) -> Option<TrackId> {
     (track.span.is_none() && track.location.is_local() && track.location.as_path().is_some())
         .then_some(track.id)
+}
+
+fn recompressible(track: &Track) -> Option<(TrackId, String)> {
+    (track.codec == Codec::Flac && track.span.is_none() && track.location.is_local())
+        .then(|| (track.id, track.title.clone()))
+}
+
+impl Menu {
+    pub(crate) fn tends(self, track: &Track, enriches: bool, at: Point<Pixels>) -> Self {
+        self.apart()
+            .rewrites_the_files(
+                lyric_sheet_of(track).into_iter().collect(),
+                recompressible(track),
+            )
+            .when_some(enriches.then_some(track), |menu, track| {
+                menu.identifies(track, at)
+            })
+    }
+
+    fn identifies(self, song: &Track, at: Point<Pixels>) -> Self {
+        let track = song.id;
+        let matched = SharedString::from(song.title.clone());
+        let looked_up = song.title.clone();
+        let refreshed = song.title.clone();
+
+        self.nests(Icon::Globe, words::menu::identify(), move |menu| {
+            menu.does(
+                Icon::Globe,
+                words::browser::look_it_up(),
+                move |this, _, cx| {
+                    let title = looked_up.clone();
+
+                    this.library.update(cx, |library, cx| {
+                        library.look_up_the_song(track, title, cx);
+                    });
+                },
+            )
+            .does(
+                Icon::Undo,
+                words::browser::refresh_what_was_fetched(),
+                move |this, _, cx| {
+                    let title = refreshed.clone();
+
+                    this.library.update(cx, |library, cx| {
+                        library.refresh_the_song(track, title, cx);
+                    });
+                },
+            )
+            .does(
+                Icon::Rename,
+                words::matching::match_the_song(),
+                move |this, window, cx| {
+                    this.ask_to_match(track, matched.clone(), window, cx);
+                },
+            )
+            .does(
+                Icon::Disc,
+                words::browser::place_on(),
+                move |this, _, cx| {
+                    this.offer_releases_to_place_on(track, at, cx);
+                },
+            )
+        })
+    }
 }
 
 pub(super) fn chosen_tracks_menu(
@@ -632,8 +696,7 @@ pub(super) fn chosen_tracks_menu(
         .shares_each(sharing)
         .offers_the_files(paths)
         .apart()
-        .saves_the_lyrics(sheeted.clone())
-        .tags_the_tempo_and_key(sheeted)
+        .rewrites_the_files(sheeted, None)
         .apart()
         .nests(Icon::Delete, words::menu::remove(), move |menu| {
             menu.does(

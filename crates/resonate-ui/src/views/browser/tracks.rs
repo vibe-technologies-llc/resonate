@@ -4,13 +4,13 @@ use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px,
     rgb, uniform_list,
 };
-use resonate_core::{Span, TrackId};
-use resonate_library::{Codec, Column, Cut, Favoured, HeldMedium, Lit, Track};
+use resonate_core::Span;
+use resonate_library::{Column, Cut, Favoured, HeldMedium, Lit, Track};
 
 use super::{
     Chooses, Plays, Rowed,
     heading::ArtistShows,
-    menus::{chosen_tracks_menu, lyric_sheet_of, syncs_with_other_devices},
+    menus::{chosen_tracks_menu, syncs_with_other_devices},
     missing_rows::Unheld,
     rows::controls_place_of,
 };
@@ -484,20 +484,12 @@ impl RootView {
                 Some(None) => return Menu::at(at).awaiting_the_copies_of(track.id),
             };
 
-        let variants = match self.library.read(cx).has_variants(track.id) {
-            false => None,
-            true => match self.library.read(cx).variants_held(track.id) {
-                Some(variants) => variants,
-                None => return Menu::at(at).awaiting_the_variants_of(track.id),
-            },
+        let Some(variants) = self.library.read(cx).variants_offered(track.id) else {
+            return Menu::at(at).awaiting_the_variants_of(track.id);
         };
-        let placeable = self.library.read(cx).can_enrich().then_some(track_id);
-        let matched = SharedString::from(track.title.clone());
-        let looked_up = track.title.clone();
-        let refreshed = track.title.clone();
+        let enriches = self.library.read(cx).can_enrich();
         let deleting = Deleting::of(track);
         let everywhere = syncs_with_other_devices(cx).then(|| deleting.clone().on_every_device());
-        let recompressible = recompressible(track);
         let in_the_queue = (self.pane != Pane::Tracks
             && self.is_in_the_queue(&track.location, track.span, cx))
         .then(|| (track.location.clone(), track.span));
@@ -521,58 +513,7 @@ impl RootView {
             .apart()
             .shares(track.id)
             .offers_the_file(&track.location, names)
-            .apart()
-            .saves_the_lyrics(lyric_sheet_of(track).into_iter().collect())
-            .tags_the_tempo_and_key(lyric_sheet_of(track).into_iter().collect())
-            .when_some(recompressible, |menu, (track, title)| {
-                menu.does(
-                    Icon::Compress,
-                    words::menu::recompress(),
-                    move |this, _, cx| {
-                        this.recompress_the_song(track, title.clone(), cx);
-                    },
-                )
-            })
-            .when_some(placeable, |menu, track| {
-                menu.nests(Icon::Globe, words::menu::identify(), move |menu| {
-                    menu.does(
-                        Icon::Globe,
-                        words::browser::look_it_up(),
-                        move |this, _, cx| {
-                            let title = looked_up.clone();
-
-                            this.library.update(cx, |library, cx| {
-                                library.look_up_the_song(track, title, cx);
-                            });
-                        },
-                    )
-                    .does(
-                        Icon::Undo,
-                        words::browser::refresh_what_was_fetched(),
-                        move |this, _, cx| {
-                            let title = refreshed.clone();
-
-                            this.library.update(cx, |library, cx| {
-                                library.refresh_the_song(track, title, cx);
-                            });
-                        },
-                    )
-                    .does(
-                        Icon::Rename,
-                        words::matching::match_the_song(),
-                        move |this, window, cx| {
-                            this.ask_to_match(track, matched.clone(), window, cx);
-                        },
-                    )
-                    .does(
-                        Icon::Disc,
-                        words::browser::place_on(),
-                        move |this, _, cx| {
-                            this.offer_releases_to_place_on(track, at, cx);
-                        },
-                    )
-                })
-            })
+            .tends(track, enriches, at)
             .apart()
             .when_some(in_the_queue, |menu, (location, span)| {
                 menu.does(
@@ -618,11 +559,6 @@ impl RootView {
                 })
             })
     }
-}
-
-fn recompressible(track: &Track) -> Option<(TrackId, String)> {
-    (track.codec == Codec::Flac && track.span.is_none() && track.location.is_local())
-        .then(|| (track.id, track.title.clone()))
 }
 
 fn disc_heading(disc: u32, media: &[HeldMedium]) -> Div {
