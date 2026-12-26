@@ -95,6 +95,7 @@
   </keywords>
 
   <releases>
+    <release version="0.26.1" date="2026-12-26" type="stable"/>
     <release version="0.26.0" date="2026-12-26" type="stable"/>
     <release version="0.25.0" date="2026-12-24" type="stable"/>
     <release version="0.24.0" date="2026-12-20" type="stable"/>
