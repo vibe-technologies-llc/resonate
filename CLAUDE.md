@@ -271,7 +271,7 @@ Invariants the layering protects (the rules files have the rest):
   target and profile and the last IPA and APK kept, a folder a running build holds passed over;
   `--dry-run` lists what would go. `--budget-only` is what the `SessionStart` hook runs, and the
   phones' build scripts run it before building, refusing under 20 GiB free (`build.md`).
-- `cargo ui-lab [SCENE] [--pane P] [--page listing|album|artist|playlist] [--theme T] [--accent A] [--text-size S] [--language L] [--region R]`:
+- `cargo ui-lab [SCENE] [--pane P] [--page listing|album|artist|playlist] [--view window|listening] [--theme T] [--accent A] [--text-size S] [--language L] [--region R]`:
   the window over a lab scene with a switchboard beside it; bare, it reopens the scene and switches
   last shown, `--fresh` starts from the switches as built, `list` names the scenes and every
   switch's values. `cargo ui-lab shoot SCENE --out FILE` (same switches, `--size`, `--settle-within`) draws

@@ -77,6 +77,11 @@ pub struct Switched {
         help = "The first `album`, `artist` or `playlist` opened over the pane, or `listing` for none"
     )]
     pub page: Option<String>,
+    #[arg(
+        long,
+        help = "The `window`, or the full-screen `listening` view over it"
+    )]
+    pub view: Option<String>,
     #[arg(long, help = "The theme worn, as `resonate` or `nord`")]
     pub theme: Option<String>,
     #[arg(long, help = "The accent worn, or `own` for the palette's own")]
@@ -101,6 +106,7 @@ impl Switched {
             let named = match switch {
                 Switch::Pane => &self.pane,
                 Switch::Page => &self.page,
+                Switch::View => &self.view,
                 Switch::Theme => &self.theme,
                 Switch::Accent => &self.accent,
                 Switch::TextSize => &self.text_size,
@@ -222,7 +228,7 @@ impl FromStr for ScreenSize {
 mod tests {
     use clap::CommandFactory as _;
     use resonate_core::{Accent, TextSize, Theme};
-    use resonate_ui::{LabPage, Pane};
+    use resonate_ui::{LabPage, LabView, Pane};
     use resonate_words::{Language, RegionTag};
 
     use super::*;
@@ -269,6 +275,8 @@ mod tests {
             "teal",
             "--text-size",
             "largest",
+            "--view",
+            "listening",
             "--language",
             "fr",
             "--region",
@@ -285,6 +293,7 @@ mod tests {
             Switches {
                 pane: Pane::Lyrics,
                 page: LabPage::Artist,
+                view: LabView::Listening,
                 theme: Theme::Nord,
                 accent: Some(Accent::Teal),
                 text_size: TextSize::Largest,

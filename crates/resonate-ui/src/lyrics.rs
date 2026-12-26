@@ -609,6 +609,7 @@ pub struct LyricsModel {
     spread: Turn<Falloff>,
     glide: Option<Glide>,
     stilled: bool,
+    fills_its_room: bool,
     hand_at: Option<Instant>,
     reached: Option<usize>,
     breathing_for: Option<Breathing>,
@@ -645,6 +646,7 @@ impl LyricsModel {
             spread: Turn::still(Falloff::Around),
             glide: None,
             stilled: false,
+            fills_its_room: false,
             hand_at: None,
             reached: None,
             breathing_for: None,
@@ -1086,7 +1088,14 @@ impl LyricsModel {
     }
 
     pub fn column_width(&self) -> Pixels {
-        column_within(self.scroll.bounds().size.width, self.measures())
+        let room = self.scroll.bounds().size.width;
+        let measures = self.measures();
+
+        if self.fills_its_room {
+            (room - measures.gutter * 2.0).max(px(0.0))
+        } else {
+            column_within(room, measures)
+        }
     }
 
     pub fn edge(&self) -> Pixels {
@@ -1094,11 +1103,24 @@ impl LyricsModel {
     }
 
     pub fn measures(&self) -> Measures {
-        Measures::at(self.scale, Growth::of(self.scroll.bounds().size))
+        let measures = Measures::at(self.scale, Growth::of(self.scroll.bounds().size));
+
+        if self.fills_its_room {
+            Measures {
+                gutter: (px(theme::LISTENING_INSET) - measures.pad).max(px(0.0)),
+                ..measures
+            }
+        } else {
+            measures
+        }
     }
 
     pub fn scaled_by(&mut self, scale: Scale) {
         self.scale = scale;
+    }
+
+    pub const fn fill_its_room(&mut self, fills: bool) {
+        self.fills_its_room = fills;
     }
 
     pub fn keep_still(&mut self, stilled: bool) {

@@ -843,6 +843,7 @@ mod tests {
             menu::{Menu, Offered},
             reorder::{Listed, Shift},
             settings::{Group, curve::Plot},
+            slider,
             visualiser::Showing,
         },
         words,
@@ -11214,7 +11215,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_listening_views_volume_rail_stands_on_the_axis_of_its_controls(cx: &mut TestAppContext) {
+    fn the_listening_views_dock_centres_play_and_ends_on_its_volume_rail(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let album = an_album_of_three(&folder);
         let library = catalog();
@@ -11227,44 +11228,28 @@ mod tests {
         driven.until_drawn("listening-view");
         driven.click("listening-view");
 
-        let controls = driven
-            .cx
-            .debug_bounds("listening-controls")
-            .expect("the controls");
-        let rail = driven.cx.debug_bounds("volume").expect("the volume rail");
+        let controls = driven.bounds_of("listening-controls");
+        let play = driven.bounds_of("play");
+        let speaker = driven.bounds_of("volume-icon");
+        let rail = driven.read(|root, cx| {
+            root.rails
+                .read(cx)
+                .rail(slider::Handle::Volume)
+                .painted_as()
+                .get()
+        });
 
         assert!(
-            (f32::from(rail.center().x) - f32::from(controls.center().x)).abs() <= 1.0,
-            "the volume rail stands off the controls' axis: rail {:?}, controls {:?}",
-            rail,
-            controls
-        );
-    }
-
-    #[gpui::test]
-    fn the_listening_views_speaker_stands_centred_under_its_volume_rail(cx: &mut TestAppContext) {
-        let folder = Folder::new();
-        let album = an_album_of_three(&folder);
-        let library = catalog();
-
-        Driven::scanned(&library, &folder);
-
-        let mut driven = Driven::opened_in(cx, library, &folder);
-
-        driven.play(&album);
-        driven.until_drawn("listening-view");
-        driven.click("listening-view");
-
-        let rail = driven.cx.debug_bounds("volume").expect("the volume rail");
-        let speaker = driven.cx.debug_bounds("volume-icon").expect("the speaker");
-
-        assert!(
-            (f32::from(speaker.center().x) - f32::from(rail.center().x)).abs() <= 1.0,
-            "the speaker stands off the rail's axis: speaker {speaker:?}, rail {rail:?}"
+            (f32::from(play.center().x) - f32::from(controls.center().x)).abs() <= 1.0,
+            "play stands off the dock's middle: play {play:?}, controls {controls:?}"
         );
         assert!(
-            speaker.top() >= rail.bottom(),
-            "the speaker stands beside the rail rather than under it: speaker {speaker:?}, rail {rail:?}"
+            (f32::from(rail.right()) - f32::from(controls.right())).abs() <= 1.0,
+            "the volume rail stops short of the dock's end: rail {rail:?}, controls {controls:?}"
+        );
+        assert!(
+            speaker.right() <= rail.left(),
+            "the speaker stands over its rail: speaker {speaker:?}, rail {rail:?}"
         );
     }
 

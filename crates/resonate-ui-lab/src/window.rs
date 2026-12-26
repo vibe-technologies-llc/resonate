@@ -11,7 +11,7 @@ use gpui::{
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, TitlebarOptions,
     Window, WindowBounds, WindowHandle, WindowOptions, div, px, rgb, size,
 };
-use resonate_ui::{Placing, RootView, Settled, Unsettled};
+use resonate_ui::{LabView, Placing, RootView, Settled, Unsettled};
 use resonate_words::Language;
 
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
 const SWITCHBOARD_TITLE: &str = "ui-lab";
 const SWITCHBOARD_APP_ID: &str = "resonate-ui-lab";
 const SWITCHBOARD_WIDTH: f32 = 380.0;
-const SWITCHBOARD_HEIGHT: f32 = 334.0;
+const SWITCHBOARD_HEIGHT: f32 = 368.0;
 const GROUND: u32 = 0x1b1a1f;
 const BUTTON: u32 = 0x2d2b33;
 const BUTTON_PRESSED: u32 = 0x45414f;
@@ -79,6 +79,8 @@ impl Stage {
                 resonate_ui::show_in(&self.root, switches.pane, cx);
                 resonate_ui::open_in(&self.root, switches.page, cx);
             }
+
+            Switch::View => resonate_ui::view_in(&self.root, switches.view, cx),
 
             Switch::Theme | Switch::Accent | Switch::TextSize => {
                 resonate_ui::wear(switches.appearance(), cx);
@@ -306,7 +308,15 @@ pub fn run(opened: Opened, shown_as: Shown) -> Result<()> {
             Shown::Shot { .. } => Placing::Maximised,
         };
 
+        let holds_still =
+            placing == Placing::Maximised && opened.switches.view == LabView::Listening;
+
         resonate_ui::wear(opened.switches.appearance(), cx);
+
+        if holds_still {
+            cx.set_reduce_motion(true);
+        }
+
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         cx.activate(true);
 

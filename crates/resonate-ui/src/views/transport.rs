@@ -6,12 +6,13 @@ use std::{
 
 use gpui::{
     Animation, AnimationElement, AnimationExt as _, AnyElement, App, Context, Corners, Div,
-    ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Rems, Role, ScrollDelta,
+    ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Rems, Rgba, Role, ScrollDelta,
     ScrollEvent, SharedString, Stateful, Svg, Window, div, img, prelude::*, px, relative, rems,
     rgb,
 };
 use resonate_core::{
-    AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, SampleRate, Speed, SpeedPitch, TrackId,
+    AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, SampleRate, Speed, SpeedPitch,
+    StreamSpec, TrackId,
 };
 use resonate_engine::{
     Asleep, Command, Placement, PlaybackState, PlayerState, QueueItem, RepeatMode, ShuffleStyle,
@@ -41,7 +42,7 @@ use crate::{
         now_playing::{Face, Handing, Kept, Resolving, Signal},
         reorder::{self, LiftedTo},
         root::{Magnified, cover_rounding, share_of, speed_along},
-        slider::{Handle, Pointed},
+        slider::{Handle, Laid, Marked, Pointed},
         spoken::{self, Reading, Spoken},
     },
     words,
@@ -68,6 +69,10 @@ const SIGNAL_GROUP: &str = "signal-path";
 const MINUS: char = '\u{2212}';
 
 const TOGGLE_DOT: f32 = 4.0;
+
+const STAGE_TRACK: u8 = 0x38;
+
+const STAGE_LIT: u8 = 0x1c;
 
 const RAIL_ROOM_UNDER_THE_TRACK: f32 = (theme::RAIL_HEIGHT - theme::RAIL_TRACK) / 2.0;
 
@@ -115,15 +120,72 @@ pub(crate) struct Playing {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Clocks {
-    Beside,
-    Under,
+enum Within {
+    TheBar,
+    TheStage,
+}
+
+impl Within {
+    fn play(self) -> (f32, f32) {
+        match self {
+            Self::TheBar => (theme::transport_play(), theme::transport_play_icon()),
+            Self::TheStage => (theme::stage_play(), theme::stage_play_icon()),
+        }
+    }
+
+    fn step(self) -> (f32, f32) {
+        match self {
+            Self::TheBar => (theme::transport_step(), theme::transport_step_icon()),
+            Self::TheStage => (theme::stage_step(), theme::stage_step_icon()),
+        }
+    }
+
+    fn toggle(self) -> (f32, f32) {
+        match self {
+            Self::TheBar => (theme::toggle_control(), theme::toggle_icon()),
+            Self::TheStage => (theme::stage_toggle(), theme::stage_toggle_icon()),
+        }
+    }
+
+    fn lit_under_the_pointer(self, inks: Inks) -> Rgba {
+        match self {
+            Self::TheBar => rgb(theme::hover()),
+            Self::TheStage => theme::tinted(inks.loud, STAGE_LIT),
+        }
+    }
+
+    fn laid(self, inks: Inks) -> Laid {
+        Laid {
+            track: match self {
+                Self::TheBar => rgb(theme::soft_edge()),
+                Self::TheStage => theme::tinted(inks.loud, STAGE_TRACK),
+            },
+            filled: inks.loud,
+            volume_wide: match self {
+                Self::TheBar => theme::volume_width(),
+                Self::TheStage => theme::stage_volume(),
+            },
+        }
+    }
+
+    fn figures(self) -> f32 {
+        match self {
+            Self::TheBar => theme::text_xs(),
+            Self::TheStage => theme::text_sm(),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
-enum VolumeBar {
-    Beside { rail: bool, reading: bool },
-    Centred,
+struct Worn {
+    within: Within,
+    inks: Inks,
+}
+
+#[derive(Clone, Copy)]
+struct VolumeKept {
+    rail: bool,
+    reading: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -319,19 +381,54 @@ impl RootView {
                             .items_center()
                             .gap_1()
                             .pt(px(RAIL_ROOM_UNDER_THE_TRACK))
-                            .child(self.controls(stands.playing, inks, cx))
-                            .child(self.seek_bar(stands, Clocks::Beside, inks, cx)),
+                            .child(self.controls(stands.playing, Within::TheBar, inks, cx))
+                            .child(self.seek_bar(stands, Within::TheBar, inks, cx)),
                     )
                     .child(self.status(&state, inks, cx)),
             )
             .into_any_element()
     }
 
-    pub(crate) fn listening_controls(&self, inks: Inks, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(crate) fn listening_controls(
+        &self,
+        playing: &Playing,
+        inks: Inks,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let model = self.player.read(cx);
         let state = model.state().clone();
+        let source = state.current.map(|track| track.source);
 
         let stands = self.where_the_song_stands(&state, model.shown_position(), cx);
+        let within = Within::TheStage;
+
+        let side = || {
+            div()
+                .flex_in_reading_order()
+                .flex_1()
+                .flex_basis(px(0.0))
+                .min_w(px(0.0))
+                .items_center()
+        };
+
+        let keys = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_5()
+            .child(self.shuffle_button(state.shuffle, state.smart_shuffle, within, inks, cx))
+            .child(self.controls(stands.playing, within, inks, cx))
+            .child(self.repeat_button(state.repeat, within, inks, cx));
+        let volume = self.volume_bar(
+            state.volume.get(),
+            VolumeKept {
+                rail: true,
+                reading: false,
+            },
+            within,
+            inks,
+            cx,
+        );
 
         div()
             .id("listening-controls")
@@ -342,18 +439,24 @@ impl RootView {
             .flex_none()
             .w_full()
             .gap_3()
-            .child(self.seek_bar(stands, Clocks::Under, inks, cx))
+            .child(self.seek_bar(stands, within, inks, cx))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
+                    .w_full()
                     .items_center()
-                    .justify_center()
-                    .gap_6()
-                    .child(self.shuffle_button(state.shuffle, state.smart_shuffle, inks, cx))
-                    .child(self.controls(stands.playing, inks, cx))
-                    .child(self.repeat_button(state.repeat, inks, cx)),
+                    .gap_4()
+                    .child(side().child(format_read(playing.codec, source, inks)))
+                    .child(keys)
+                    .child(
+                        side().justify_at_the_end().child(
+                            div()
+                                .flex_none()
+                                .margin_on(kit::Side::end(), theme::width(-theme::RAIL_THUMB / 2.0))
+                                .child(volume),
+                        ),
+                    ),
             )
-            .child(self.volume_bar(state.volume.get(), VolumeBar::Centred, inks, cx))
     }
 
     fn where_the_song_stands(
@@ -384,7 +487,7 @@ impl RootView {
         }
     }
 
-    fn controls(&self, playing: bool, inks: Inks, cx: &mut Context<Self>) -> Div {
+    fn controls(&self, playing: bool, within: Within, inks: Inks, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_none()
@@ -395,16 +498,16 @@ impl RootView {
                 Icon::Previous,
                 words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                 Command::Previous,
-                inks,
+                Worn { within, inks },
                 cx,
             ))
-            .child(self.play_button(playing, inks, cx))
+            .child(self.play_button(playing, within, inks, cx))
             .child(self.step(
                 "next",
                 Icon::Next,
                 words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                 Command::Next,
-                inks,
+                Worn { within, inks },
                 cx,
             ))
     }
@@ -436,20 +539,27 @@ impl RootView {
             .child(kit::measures_its_width(self.rooms.status.clone()))
             .child(self.queue_button(cx))
             .when(kept.shuffle, |cluster| {
-                cluster.child(self.shuffle_button(shuffle, state.smart_shuffle, inks, cx))
+                cluster.child(self.shuffle_button(
+                    shuffle,
+                    state.smart_shuffle,
+                    Within::TheBar,
+                    inks,
+                    cx,
+                ))
             })
             .when(kept.repeat, |cluster| {
-                cluster.child(self.repeat_button(state.repeat, inks, cx))
+                cluster.child(self.repeat_button(state.repeat, Within::TheBar, inks, cx))
             })
             .when(kept.options, |cluster| {
                 cluster.child(self.playback_options_button(state.speed, state.sleeping, cx))
             })
             .child(self.volume_bar(
                 state.volume.get(),
-                VolumeBar::Beside {
+                VolumeKept {
                     rail: kept.rail,
                     reading: kept.reading,
                 },
+                Within::TheBar,
                 inks,
                 cx,
             ))
@@ -458,6 +568,7 @@ impl RootView {
     fn repeat_button(
         &self,
         repeat: RepeatMode,
+        within: Within,
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -479,7 +590,7 @@ impl RootView {
                 glyph,
                 repeating(repeat),
                 repeat != RepeatMode::Off,
-                inks,
+                Worn { within, inks },
             ),
             move |this, _, cx| this.send(Command::SetRepeat(cycled), cx),
             cx,
@@ -490,6 +601,7 @@ impl RootView {
         &self,
         shuffle: bool,
         smart: SmartShuffle,
+        within: Within,
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -501,7 +613,7 @@ impl RootView {
                 Icon::Shuffle,
                 shuffling(shuffle),
                 shuffle,
-                inks,
+                Worn { within, inks },
             ),
             move |this, window, cx| {
                 if window.modifiers().shift {
@@ -566,7 +678,7 @@ impl RootView {
             .rounded_md()
             .cursor_pointer()
             .hover(|button| button.bg(rgb(theme::hover())))
-            .child(lit(icon, colour, lights))
+            .child(lit(icon, theme::toggle_icon(), colour, lights))
             .when(paced, |button| {
                 button.child(reading(
                     SharedString::from(format::speed(speed.chosen.speed)),
@@ -623,9 +735,9 @@ impl RootView {
             .child(div().flex_in_reading_order().w_full().child(self.rail(
                 Handle::Speed,
                 share_of(shown),
-                None,
-                None,
+                Marked::default(),
                 said,
+                Within::TheBar.laid(Inks::of_the_theme()),
                 cx,
             )))
             .into_any_element()
@@ -1299,7 +1411,8 @@ impl RootView {
     fn volume_bar(
         &self,
         level: f32,
-        shown: VolumeBar,
+        kept: VolumeKept,
+        within: Within,
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -1362,12 +1475,12 @@ impl RootView {
             this.rail(
                 Handle::Volume,
                 level,
-                None,
-                None,
+                Marked::default(),
                 spoken::listening().then(|| Reading {
                     share: level,
                     said: volume_reading(level, muted),
                 }),
+                within.laid(inks),
                 cx,
             )
         };
@@ -1383,30 +1496,18 @@ impl RootView {
             .flex_in_reading_order()
             .items_center();
 
-        match shown {
-            VolumeBar::Beside {
-                rail: with_rail,
-                reading,
-            } => bar
-                .flex_none()
-                .gap_2()
-                .start_margin(VOLUME_STANDS_OFF)
-                .child(icon)
-                .when(with_rail, |bar| bar.child(rail(self, cx)))
-                .when(reading, |bar| {
-                    bar.child(
-                        kit::figure(volume_reading(level, muted))
-                            .w(px(theme::volume_reading()))
-                            .text_at_the_end(),
-                    )
-                }),
-            VolumeBar::Centred => bar
-                .w_full()
-                .flex_col()
-                .gap_1()
-                .child(rail(self, cx))
-                .child(icon),
-        }
+        bar.flex_none()
+            .gap_2()
+            .start_margin(VOLUME_STANDS_OFF)
+            .child(icon)
+            .when(kept.rail, |bar| bar.child(rail(self, cx)))
+            .when(kept.reading, |bar| {
+                bar.child(
+                    kit::figure(volume_reading(level, muted))
+                        .w(px(theme::volume_reading()))
+                        .text_at_the_end(),
+                )
+            })
     }
 
     fn pointed_on_the_seek_rail(
@@ -1425,7 +1526,7 @@ impl RootView {
         })
     }
 
-    fn seek_bar(&self, stands: Stands, clocks: Clocks, inks: Inks, cx: &mut Context<Self>) -> Div {
+    fn seek_bar(&self, stands: Stands, within: Within, inks: Inks, cx: &mut Context<Self>) -> Div {
         let Stands {
             position,
             duration,
@@ -1453,12 +1554,16 @@ impl RootView {
         let rail = self.rail(
             Handle::Seek,
             format::progress(position, duration),
-            self.pointed_on_the_seek_rail(duration, rate, cx),
-            looped,
+            Marked {
+                pointed: self.pointed_on_the_seek_rail(duration, rate, cx),
+                looped,
+            },
             reading,
+            within.laid(inks),
             cx,
         );
-        let far_end = clock(far_end, inks)
+        let far_end = clock(far_end, within, inks)
+            .when(within == Within::TheStage, Styled::text_right)
             .id("seek-far-end")
             .when(duration.is_some(), |end| {
                 let hint = if showing_left {
@@ -1478,34 +1583,17 @@ impl RootView {
                 )
             });
 
-        match clocks {
-            Clocks::Beside => div()
-                .flex()
-                .w_full()
-                .items_center()
-                .gap_3()
-                .child(clock(elapsed, inks).text_right())
-                .child(rail)
-                .child(far_end),
-            Clocks::Under => div()
-                .flex()
-                .flex_col()
-                .w_full()
-                .child(
-                    div()
-                        .flex()
-                        .mx(-theme::width(theme::RAIL_THUMB / 2.0))
-                        .child(rail),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .w_full()
-                        .justify_between()
-                        .child(clock(elapsed, inks).text_left())
-                        .child(far_end.text_right()),
-                ),
-        }
+        div()
+            .flex()
+            .w_full()
+            .items_center()
+            .gap_3()
+            .child(clock(elapsed, within, inks).map(|elapsed| match within {
+                Within::TheBar => elapsed.text_right(),
+                Within::TheStage => elapsed.text_left(),
+            }))
+            .child(rail)
+            .child(far_end)
     }
 
     fn step(
@@ -1514,9 +1602,11 @@ impl RootView {
         glyph: Icon,
         saying: String,
         command: Command,
-        inks: Inks,
+        worn: Worn,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let (hit, mark) = worn.within.step();
+
         let stepped = div()
             .id(id)
             .debug_selector(move || id.to_owned())
@@ -1525,11 +1615,11 @@ impl RootView {
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(theme::transport_step()))
+            .size(px(hit))
             .rounded_full()
             .cursor_pointer()
             .child(icons::lit_on_hover(
-                icons::icon(glyph, theme::transport_step_icon(), inks.quiet),
+                icons::icon(glyph, mark, worn.inks.quiet),
                 CONTROL_GROUP,
             ))
             .said_as(Role::Button, &saying)
@@ -1542,7 +1632,14 @@ impl RootView {
         )
     }
 
-    fn play_button(&self, playing: bool, inks: Inks, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn play_button(
+        &self,
+        playing: bool,
+        within: Within,
+        inks: Inks,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let (hit, mark) = within.play();
         let glyph = if playing { Icon::Pause } else { Icon::Play };
         let saying = if playing {
             words::transport::pause_hint(keymap::hinted(KeyAction::PlayPause))
@@ -1557,13 +1654,13 @@ impl RootView {
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(theme::transport_play()))
+            .size(px(hit))
             .rounded_full()
             .bg(rgb(inks.loud))
             .cursor_pointer()
             .hover(|button| button.opacity(kit::LIT))
             .child(motion::popped(
-                icons::icon(glyph, theme::transport_play_icon(), theme::background()),
+                icons::icon(glyph, mark, theme::background()),
                 "glyph",
                 playing,
             ))
@@ -1590,7 +1687,10 @@ impl RootView {
                 words::transport::queue_hint(keymap::hinted(KeyAction::Queue))
             },
             open,
-            Inks::of_the_theme(),
+            Worn {
+                within: Within::TheBar,
+                inks: Inks::of_the_theme(),
+            },
         );
         let toggle = reorder::takes_a_lift(toggle, LiftedTo::Queue(Placement::Queued), cx);
         self.in_the_standing_ring("queue", toggle, |this, _, cx| this.toggle_queue(cx), cx)
@@ -1603,9 +1703,14 @@ impl RootView {
         glyph: Icon,
         saying: String,
         active: bool,
-        inks: Inks,
+        worn: Worn,
     ) -> Stateful<Div> {
-        let colour = if active { theme::accent() } else { inks.quiet };
+        let (hit, mark) = worn.within.toggle();
+        let colour = if active {
+            theme::accent()
+        } else {
+            worn.inks.quiet
+        };
 
         div()
             .id(id)
@@ -1615,11 +1720,11 @@ impl RootView {
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(theme::toggle_control()))
+            .size(px(hit))
             .relative()
             .rounded_md()
             .cursor_pointer()
-            .hover(|button| button.bg(rgb(theme::hover())))
+            .hover(|button| button.bg(worn.within.lit_under_the_pointer(worn.inks)))
             .child(motion::shown_while(
                 div()
                     .absolute()
@@ -1638,7 +1743,7 @@ impl RootView {
                 active,
             ))
             .child(motion::popped(
-                lit(glyph, colour, active),
+                lit(glyph, mark, colour, active),
                 "glyph",
                 (glyph, active),
             ))
@@ -1899,8 +2004,8 @@ fn repeating(repeat: RepeatMode) -> String {
     }
 }
 
-fn lit(glyph: Icon, colour: u32, active: bool) -> Svg {
-    let drawn = icons::icon(glyph, theme::toggle_icon(), colour);
+fn lit(glyph: Icon, mark: f32, colour: u32, active: bool) -> Svg {
+    let drawn = icons::icon(glyph, mark, colour);
     if active {
         drawn
     } else {
@@ -1908,8 +2013,32 @@ fn lit(glyph: Icon, colour: u32, active: bool) -> Svg {
     }
 }
 
-fn clock(reading: String, inks: Inks) -> Div {
+fn format_read(codec: Option<Codec>, source: Option<StreamSpec>, inks: Inks) -> Div {
+    div()
+        .debug_selector(|| "listening-format".to_owned())
+        .flex_in_reading_order()
+        .min_w(px(0.0))
+        .overflow_hidden()
+        .items_center()
+        .gap_2()
+        .children(codec.map(|codec| {
+            kit::figure(codec.as_str())
+                .text_size(px(theme::text_sm()))
+                .flex_none()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(inks.quiet))
+        }))
+        .children(source.map(|source| {
+            kit::figure(format::quality(source))
+                .text_size(px(theme::text_sm()))
+                .truncate()
+                .text_color(rgb(inks.faint))
+        }))
+}
+
+fn clock(reading: String, within: Within, inks: Inks) -> Div {
     kit::figure(reading)
+        .text_size(px(within.figures()))
         .flex_none()
         .min_w(px(theme::clock_width()))
         .text_color(rgb(inks.faint))
@@ -2093,17 +2222,23 @@ mod tests {
                         Icon::Previous,
                         words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                         Command::Previous,
-                        Inks::of_the_theme(),
+                        Worn {
+                            within: Within::TheBar,
+                            inks: Inks::of_the_theme(),
+                        },
                         cx,
                     )),
-                    node_of(&root.play_button(false, Inks::of_the_theme(), cx)),
-                    node_of(&root.play_button(true, Inks::of_the_theme(), cx)),
+                    node_of(&root.play_button(false, Within::TheBar, Inks::of_the_theme(), cx)),
+                    node_of(&root.play_button(true, Within::TheBar, Inks::of_the_theme(), cx)),
                     node_of(&root.step(
                         "next",
                         Icon::Next,
                         words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                         Command::Next,
-                        Inks::of_the_theme(),
+                        Worn {
+                            within: Within::TheBar,
+                            inks: Inks::of_the_theme(),
+                        },
                         cx,
                     )),
                     node_of(&root.toggle(
@@ -2112,7 +2247,10 @@ mod tests {
                         Icon::Shuffle,
                         shuffling(true),
                         true,
-                        Inks::of_the_theme(),
+                        Worn {
+                            within: Within::TheBar,
+                            inks: Inks::of_the_theme(),
+                        },
                     )),
                     node_of(&root.queue_button(cx)),
                     node_of(&root.playback_options_button(SpeedState::default(), None, cx)),

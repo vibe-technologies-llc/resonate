@@ -96,8 +96,8 @@ pub use crate::{
 #[cfg(feature = "lab")]
 pub use crate::{
     on_stage::{
-        LabPage, Placing, body_face, carry_the_fonts, lab_application, open_in, open_on_stage,
-        settle_in, show_in, speak_in, wear,
+        LabPage, LabView, Placing, body_face, carry_the_fonts, lab_application, open_in,
+        open_on_stage, settle_in, show_in, speak_in, view_in, wear,
     },
     settling::{Settled, Unsettled, wait_until_settled},
 };

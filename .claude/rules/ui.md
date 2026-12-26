@@ -971,78 +971,67 @@ so `editing` sees it.
     `a_close_button_stands_on_the_idle_listening_view_and_closes_it`,
     `the_close_button_stands_at_the_end_corner_right_in_english_and_left_in_hebrew`,
     `tab_reaches_the_close_button_and_enter_closes_the_listening_view`).
-  - **The stage is the song's column and the lyrics' card over a backdrop drawn from the cover.**
-    `Stage::of` lays it out from the viewport and whether the card stands. Wide, the column (at
-    least `theme::listening_column` across, so the controls fit) runs from the card's top to its
-    foot: the cover, the words, the controls, with the card filling the rest of the row; where the
-    window is narrower than 1.15 times its height (`STACKED_BELOW`) the column stands centred over
-    the card, the cover at most `LISTENING_COVER_STACKED` of the height; right to left the card
-    stands on the left. With no card the column stands alone, centred, its cover grown into the
-    room. The cover is the whole picture (`magnified_art`), the song's own disc where it has none,
-    handed over between songs as the panel's (`motion.md`). Its corners are rounded by
-    `COVER_ROUNDED_BY` of its side (`listening_rounding`), the frame, each face and the picture
-    itself, since gpui clips a child to its parent's rectangle and not its rounding.
-  - **The cover is as tall as the column lets it be.** `tallest_cover_over` gives the side that,
-    with the words under it at the size that side grows them to and the controls
-    (`theme::listening_controls`, their drawn height, held to it by
-    `the_room_kept_for_the_controls_holds_the_controls_drawn`) under those, fills the stage's
-    height, so on a 16:9 or 16:10 screen nothing is left over between them; `LISTENING_COVER_WIDE`
-    of the width (the card keeps the wider part) and `LISTENING_COVER_MAX` hold it
-    (`the_tallest_cover_fills_the_room_its_grown_words_leave`,
-    `the_cover_leaves_room_under_it_for_the_words_and_the_controls`). Before, the room under the
-    cover was one constant, so the cover stopped at a share of the width on a large screen and a
-    hole opened between it and words that had not grown.
-  - **The words grow with the cover; the controls keep the bar's sizes.** `grown_under` is the
-    side over `WORDS_GROW_FROM` (500), held between one and `WORDS_GROW_AT_MOST`, and multiplies
-    the title (`text_title`, bold), the artist (`text_lg`, medium) and the album (`text_base`),
-    both `muted`, and the gaps between them (`TITLE_ABOVE_THE_BY_LINE`, `BY_LINE_GAP`), as the
-    lyrics beside them grow with their pane: what the song says is read from where the cover is
-    seen, and what the hand reaches for stays the size it is in the bar
-    (`the_words_grow_with_the_cover_from_their_resting_size_to_their_largest`). The title takes up
-    to `TITLE_LINES_AT_MOST` lines before it is cut, the artist and the album one each. The words
-    stand in a block as tall as a two-line title makes them (`Stage::words`), set midway in it
-    (`midway`), so a long title moves neither the cover nor the controls and a short one leaves
-    half a line above and below
-    (`the_words_keep_one_height_whether_the_title_takes_one_line_or_two`). Beside the card they
-    read from the start, at the cover's edge; alone or over the card they are centred, and over the
-    card they run the card's width (`Stage::caption`), not the cover's, so a title is cut where the
-    card ends (`over_the_card_the_words_run_the_cards_width`).
-  - **Room left over opens the two gaps alike, and only so far.** Beside the card the column is
-    `Stage::tall` and justified, so what the cover's largest size or the width's share leaves is
-    split between the gap over the words (`WORDS_ABOVE`) and the one over the controls
-    (`CONTROLS_ABOVE`); each opens by at most `GAPS_OPEN_BY`, and a column still shorter than the
-    card (a very large screen, the cover at its largest) stands centred beside it
-    (`beside_the_card_the_column_runs_from_the_cards_top_to_its_foot`,
-    `a_column_with_more_room_than_its_gaps_open_to_stands_shorter_than_the_card`).
-  - **The controls are the bar's own pieces, always shown**: `listening_controls` (`transport.rs`,
-    the *Playback* group `listening-controls`) is the seek bar, then shuffle, previous, play, next
-    and repeat as one centred cluster (set apart at the column's edges they stood half a screen
-    from the play key on a wide column), then the volume, its rail on the column's axis under the play key
-    and the speaker (the mute toggle) centred under the rail (`VolumeBar::Centred`: a column, so
-    nothing beside the rail pulls it off the axis; a speaker beside it, balanced by an empty slot or
-    by a louder speaker at the other end, read as lopsided; the bar's `VolumeBar::Beside` keeps its
-    speaker, rail and reading as one cluster,
-    `the_listening_views_volume_rail_stands_on_the_axis_of_its_controls`,
-    `the_listening_views_speaker_stands_centred_under_its_volume_rail`), no percentage, each the same
-    function the bar draws (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`,
-    `volume_bar`), so grabbing a rail, `refuses_to_shuffle` and what a reader hears are the bar's.
-    The seek rail's track is the cover's width exactly: `Clocks::Under` (the bar sets its times
-    beside the rail, `Clocks::Beside`) lets the rail's box hang past the column by the half thumb
-    it keeps at either end, and sets the times under the track's two ends, the elapsed one read
-    from the left whatever the language, since what plays runs left to right (*Right to left*).
-    The visualiser band is gone from the view.
-  - **The card is the lyrics pane's sheet on a rounded, see-through surface**: `lyrics_card`
-    (`rounded_3xl`, `surface` at `CARD_FILL`, a hairline of `text`) draws `lyric_sheet` with
-    `Presented::OnACard`, the same `lyric_lines` the pane draws after the same
+  - **The stage is the song, its lyrics and a dock across the foot, on nothing but the backdrop.**
+    No box stands round any of them: a dark card behind the lyrics cut the window in two and hid the
+    colour it was drawn over. `Stage::of` picks an `Arrangement` from the viewport and whether there
+    are lyrics to show, all of it held `STAGE_INSET` (`theme::LISTENING_INSET`, 64) from the edges:
+    *Beside* (wide, with lyrics: the cover with the words under its start edge, the lyrics filling the
+    rest from the window's top to the dock), *Poster* (wide, none: the cover at the start, the words
+    beside its middle at a poster's size), *Header* (narrower than `STACKED_BELOW`, 1.15, times its
+    height, with lyrics: a small cover, at most `LISTENING_COVER_STACKED` of the height, the words
+    beside it and the lyrics under both) and *Tall* (as narrow, none: the cover, the words under it).
+    The words read from the start in every one, and right to left the whole stage mirrors
+    (`beside_the_lyrics_the_words_start_under_the_covers_edge_and_the_dock_runs_across`,
+    `a_song_without_lyrics_stands_as_a_poster_its_words_beside_the_middle_of_the_cover`,
+    `over_the_lyrics_the_words_stand_beside_the_cover`). The cover is the whole picture
+    (`magnified_art`), the song's own disc where it has none, handed over between songs as the panel's
+    (`motion.md`). Its corners are rounded by `COVER_ROUNDED_BY` of its side (`listening_rounding`),
+    the frame, each face and the picture itself, since gpui clips a child to its parent's rectangle
+    and not its rounding.
+  - **The cover is as tall as the room over the dock lets it be.** `Room::over_the_dock` is the
+    height less the dock (`theme::listening_controls`, its drawn height, held to it by
+    `the_room_kept_for_the_controls_holds_the_controls_drawn`) and the gaps round it; under it
+    `tallest_cover_over` gives the side that, with the words beneath at the size that side grows them
+    to, fills it, held by `LISTENING_COVER_WIDE` of the width (`LISTENING_COVER_ALONE` for a poster)
+    and `LISTENING_COVER_MAX` (`the_tallest_cover_fills_the_room_its_grown_words_leave`,
+    `whatever_the_window_the_song_never_reaches_the_dock`).
+  - **The words grow with the cover, the title twice as fast as the by-line.** `grown_under` is the
+    side over `WORDS_GROW_FROM` (420), held between one and `WORDS_GROW_AT_MOST`; a poster's is the side over
+    `POSTER_GROWS_FROM` up to `POSTER_GROWS_AT_MOST`. It multiplies the title (`text_title`, bold),
+    and `by_line_grown` (`BY_LINE_GROWS_BY`, half of it) the artist (`text_lg`, medium), the album
+    (`text_base`) and the gaps, so the song's name leads (`the_words_grow_with_the_cover_from_their_resting_size_to_their_largest`,
+    `the_by_line_grows_half_as_fast_as_the_title`). The title takes up to `TITLE_LINES_AT_MOST` lines
+    before it is cut, the artist and the album one each. **A poster's long title is set smaller rather
+    than cut early**: past `POSTER_TITLE_LETTERS` letters `poster_title_grown` shrinks it by the root
+    of its length, to `POSTER_TITLE_SHRINKS_TO` at least, where it takes `POSTER_TITLE_LINES` lines in
+    the room two would have had (`a_poster_shrinks_a_long_title_to_a_floor_and_leaves_a_short_one_whole`).
+    The words stand in a block as tall as a two-line title makes them (`Stage`'s `words_tall`), set
+    midway in it beside a cover and at its top under one, so a long title moves neither the cover nor
+    the dock (`the_words_keep_one_height_whether_the_title_takes_one_line_or_two`).
+  - **The dock is the bar's own pieces at a stage's size, always shown**: `listening_controls`
+    (`transport.rs`, the *Playback* group `listening-controls`) is the seek bar across the window, its
+    times flush with the stage's edges, over a row of three: what is playing at the start (the codec
+    and its quality, `format_read`), shuffle, previous, play, next and repeat as one cluster on the
+    window's middle, and the speaker and volume rail at the end, no percentage
+    (`the_listening_views_dock_centres_play_and_ends_on_its_volume_rail`). Under a cover the same keys
+    at the bar's sizes were small for a screen seen from a chair. Each is the function the bar draws
+    (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`, `volume_bar`), told `Within::TheBar`
+    or `Within::TheStage` for its size and a rail's colours (`Laid`), so grabbing a rail,
+    `refuses_to_shuffle` and what a reader hears are the bar's. The rail's track is the stage's loud
+    ink worn thin, not the palette's edge, which vanished over a cover's colour.
+  - **The lyrics are the lyrics pane's sheet, set on the backdrop**: `lyrics_on_stage` draws
+    `lyric_sheet` with `Presented::OnTheStage`, the same `lyric_lines` the pane draws after the same
     `follow_the_words` (the glide, rising lines, swept words, the lit line's turn, the second voice
-    in the accent), without the pane's dissolving edges, which fade to the ground colour a card
-    over a backdrop does not have. An unsynced sheet is shown unlit and scrolls. `Card::of` weighs
-    what the lyrics model holds (`Sought`): a sheet found stands on the card; while the next is
-    looked for (or between songs) a card that stood keeps its place, empty for the quiet first
-    moment and then saying *Looking for lyrics…*, and a column standing alone stays alone, so the
-    layout moves only when a song with lyrics follows one without or the other way; lyrics missing
-    or refused leave the card out (`lyrics_found_stand_on_the_card_whatever_stood_before`,
-    `a_song_with_no_card_does_not_raise_one_while_the_next_is_looked_for`).
+    in the accent), in the stage's inks, each line from the side it reads from rather than centred,
+    and without the pane's dissolving edges, which fade to a ground colour a backdrop does not have.
+    `LyricsModel::fill_its_room` gives the column the whole room it stands in, its gutter the stage's
+    inset, where the pane holds it to a reading width. An unsynced sheet is shown unlit and scrolls.
+    `LyricsShown::of` weighs what the lyrics model holds (`Sought`): a sheet found is shown; while the
+    next is looked for (or between songs) lyrics that stood keep their place, empty for the quiet
+    first moment and then saying *Looking for lyrics…*, and a poster stays one, so the layout moves
+    only when a song with lyrics follows one without or the other way; lyrics missing or refused take
+    no room (`lyrics_found_stand_whatever_stood_before`,
+    `a_song_without_lyrics_makes_no_room_while_the_next_are_looked_for`).
   - **The backdrop is colour sampled from the cover, glowing and drifting under a scrim.**
     `Backdrop::sampled` (`backdrop.rs`) reads the small `Drawn::OnThePage` picture's BGRA once
     per cover on the background executor (at most `SAMPLED_AT_MOST` pixels, a 3-bit-a-channel
@@ -1052,7 +1041,10 @@ so `editing` sees it.
     of `BACKDROPS_KEPT`; a cover still being read keeps the backdrop shown; a song with no picture
     (`is_pictureless`) takes `Backdrop::of_the_accent`. Each glow is a disc cast through
     `Casts::glowing` (a coloured `BoxShadow` blurred by `GLOW_BLURRED_BY` of its radius) on a path
-    `backdrop::glow` gives. **The scrim is folded into the backdrop's colours (`scrimmed`) and
+    `backdrop::glow` gives. **The scrim is deep
+    (`SCRIM_OVER_A_DARK_GROUND`), so the loud, quiet and faint inks stay apart rather than all being
+    walked to white, and each colour is first made `vivid`, so the depth does not turn it grey**
+    (`a_colour_made_vivid_moves_away_from_grey_and_a_grey_stays_as_it_is`). **It is folded into the backdrop's colours (`scrimmed`) and
     topped with 1:1 device-pixel blue-noise grain (`backdrop_grain`, `backdrop::grain_bgra`)**: GPUI
     renders `BoxShadow` straight into an 8-bit UNORM surface with no dithering, and a separate
     full-viewport scrim quad compressed the already-quantized dark ramp a second time; folding the
@@ -1076,12 +1068,12 @@ so `editing` sees it.
     draws only the frame (`listening_view_drawn`); `Region::Backdrop` draws the backdrop
     (`listening_backdrop`, which also hands the backdrop over and keeps the inks it chose in
     `ListeningView::inked`, notifying the stage when they change) and `Region::Stage` the cover,
-    words, controls and lyric card (`listening_stage_drawn`, reading those inks), the backdrop
+    words, dock and lyrics (`listening_stage_drawn`, reading those inks), the backdrop
     first so a song change reaches both in one frame. A moving clock (`Moved::Clock`) notifies the
     stage alone (`Parts::the_stage_moved`), the drift the backdrop alone
     (`Parts::the_backdrop_drifted`), and anything else the root, which every part observes. The
     clock's grain is the seek rail's step, as in the bar, but every poll while the song has synced
-    lyrics, so the card lights each line on time. Measured at 1600×1000 on a Ryzen with a 96 kHz
+    lyrics, so each line is lit on time. Measured at 1600×1000 on a Ryzen with a 96 kHz
     song and no lyrics: 3.8 % of a core playing when the root drew the stage every poll, 2.4 %
     now (`motion.md`'s *The listening view*).
   - **An album plays through as one piece while the view is open.** The queue of the zone shown is
@@ -2238,7 +2230,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `Parts::the_clock_moved` (bar, plus pane where `Pane::follows_the_clock`: inspector latency,
     analysis playhead), or `Parts::the_stage_moved` while the listening view is open.
   - **`Grain`** (`EveryPoll`|`Stepped`) = how often the clock moves, told by the render to the model.
-    Every poll: visualiser, the listening view while the song has synced lyrics (its card lights
+    Every poll: visualiser, the listening view while the song has synced lyrics (it lights
     each line on time), held seek thumb. Else one physical device pixel of the
     seek rail (`STEPS_PER_PIXEL`, 1.0, since the rail passes width scaled by display scale factor),
     never coarser than `CLOCK_STEP` (1 s), so `Listening`/`Keeping` never see a

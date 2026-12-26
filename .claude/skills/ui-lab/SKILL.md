@@ -22,6 +22,7 @@ names every scene and every value each switch takes.
 cargo ui-lab shoot playing-with-lyrics --pane lyrics --out shots/lyrics.png
 cargo ui-lab shoot hebrew-rtl --theme resonate-light --text-size large --out shots/rtl.png
 cargo ui-lab shoot huge-library --page artist --theme nord --out shots/artist.png
+cargo ui-lab shoot playing-with-lyrics --view listening --size 1920x1080 --out shots/listening.png
 cargo ui-lab shoot party-guest --pane party --language fr --region de-DE --out shots/party.png
 ```
 
@@ -83,7 +84,7 @@ cargo ui-lab
 ```
 
 opens the scene's window and a second small window, the switchboard (`ui-lab`), with a `‹` and `›`
-on each switch: pane, page (the listing, or the first album, artist or playlist opened), theme, accent, text size, language and region, each applied at once through
+on each switch: pane, page (the listing, or the first album, artist or playlist opened), view (the window, or the listening view), theme, accent, text size, language and region, each applied at once through
 the same calls the settings pane makes (`RootView::speak`, `RootView::settle_the_region`, the theme's
 `wear`, `choose_pane`). Every change is written to `$XDG_STATE_HOME/resonate-ui-lab/last-shown`
 (`~/.local/state/…` without it), so a bare `cargo ui-lab` after a rebuild reopens the scene and every

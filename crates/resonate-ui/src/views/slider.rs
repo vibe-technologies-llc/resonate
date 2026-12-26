@@ -3,7 +3,7 @@ use std::{cell::Cell, rc::Rc};
 use gpui::{
     AccessibleAction, AnyElement, App, Bounds, Context, CursorStyle, Div, ElementId, KeyContext,
     Length, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    SharedString, Task, canvas, div, prelude::*, px, relative, rgb,
+    Rgba, SharedString, Task, canvas, div, prelude::*, px, relative, rgb,
 };
 use resonate_core::{TrackId, Volume, ZoneId};
 
@@ -42,10 +42,10 @@ impl Handle {
         }
     }
 
-    fn track_width(self) -> Length {
+    fn track_width(self, laid: Laid) -> Length {
         match self {
             Self::Seek | Self::Speed => relative(1.0).into(),
-            Self::Volume => theme::width(halves_on_whole_pixels(theme::volume_width())).into(),
+            Self::Volume => theme::width(halves_on_whole_pixels(laid.volume_wide)).into(),
         }
     }
 
@@ -106,6 +106,12 @@ enum Toward {
     Back,
 }
 
+#[derive(Default)]
+pub(crate) struct Marked {
+    pub(crate) pointed: Option<Pointed>,
+    pub(crate) looped: Option<LoopDrawn>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Pointed {
     pub(crate) fraction: f32,
@@ -145,6 +151,13 @@ impl Rail {
         let width = f32::from(painted.size.width);
         (width > 0.0).then(|| (f32::from(at.x - painted.origin.x) / width).clamp(0.0, 1.0))
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Laid {
+    pub(crate) track: Rgba,
+    pub(crate) filled: u32,
+    pub(crate) volume_wide: f32,
 }
 
 pub(crate) struct Rails {
@@ -445,9 +458,9 @@ impl RootView {
         &self,
         handle: Handle,
         filled: f32,
-        pointed: Option<Pointed>,
-        looped: Option<LoopDrawn>,
+        marked: Marked,
         reading: Option<Reading>,
+        laid: Laid,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let painted = self.rails.read(cx).rail(handle).painted.clone();
@@ -543,10 +556,10 @@ impl RootView {
                 div()
                     .relative()
                     .h(theme::width(theme::RAIL_TRACK))
-                    .w(handle.track_width())
+                    .w(handle.track_width(laid))
                     .rounded_full()
-                    .bg(rgb(theme::soft_edge()))
-                    .children(looped.map(loop_band))
+                    .bg(laid.track)
+                    .children(marked.looped.map(loop_band))
                     .child(
                         div()
                             .absolute()
@@ -555,12 +568,12 @@ impl RootView {
                             .h_full()
                             .w(relative(filled))
                             .rounded_full()
-                            .bg(rgb(theme::text()))
+                            .bg(rgb(laid.filled))
                             .group_hover(RAIL_GROUP, |filled| filled.bg(rgb(theme::accent())))
                             .when(held, |filled| filled.bg(rgb(theme::accent()))),
                     )
                     .child(thumb(filled, held, handle.runs_from()))
-                    .children(pointed.map(|pointed| bubble(&pointed)))
+                    .children(marked.pointed.as_ref().map(bubble))
                     .child(canvas(
                         move |bounds, _, _| painted.set(bounds),
                         |_, _, _, _| {},

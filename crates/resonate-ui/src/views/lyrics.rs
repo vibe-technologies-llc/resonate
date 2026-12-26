@@ -14,7 +14,8 @@ use crate::{
     clipboard,
     icons::Icon,
     lyrics::{Asked, Heard, Look, Measures, Reading, rising},
-    motion, theme,
+    motion,
+    theme::{self, Inks},
     views::{
         focus::by_the_pointer,
         hint::{self, Names},
@@ -94,7 +95,20 @@ impl Followed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Presented {
     InThePane,
-    OnACard,
+    OnTheStage(Inks),
+}
+
+impl Presented {
+    fn inks(self) -> Inks {
+        match self {
+            Self::InThePane => Inks::of_the_theme(),
+            Self::OnTheStage(inks) => inks,
+        }
+    }
+
+    const fn is_on_the_stage(self) -> bool {
+        matches!(self, Self::OnTheStage(_))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -195,6 +209,8 @@ impl RootView {
 
     pub(crate) fn lyrics_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
         self.look_for_lyrics(cx);
+        self.lyrics
+            .update(cx, |model, _| model.fill_its_room(false));
 
         let Some(followed) = self.follow_the_words(cx) else {
             return kit::empty(
@@ -539,7 +555,7 @@ impl RootView {
         });
         let lines: Vec<AnyElement> = drawn
             .into_iter()
-            .map(|line| self.lyric(line, measures, cx))
+            .map(|line| self.lyric(line, measures, presented, cx))
             .collect();
 
         let column = div()
@@ -564,7 +580,7 @@ impl RootView {
             .when(!synced, |sheet| sheet.py(measures.margin))
             .children(lines)
             .when_some(ending, |sheet, ending| {
-                sheet.child(end_of_the_words(ending, measures))
+                sheet.child(end_of_the_words(ending, measures, presented))
             })
             .when(synced, |sheet| sheet.child(reaches_the_middle(edge)));
 
@@ -612,7 +628,13 @@ impl RootView {
         .size(px(0.0))
     }
 
-    fn lyric(&self, line: Line, measures: Measures, cx: &mut Context<Self>) -> AnyElement {
+    fn lyric(
+        &self,
+        line: Line,
+        measures: Measures,
+        presented: Presented,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if let Some(height) = line.resting {
             return div()
                 .id(("lyric", line.index))
@@ -628,18 +650,21 @@ impl RootView {
         }
 
         let second = line.voice == Voice::Two;
-        let voiced_on = line.two_voices.then(|| {
+        let reads_from_a_side = line.two_voices || presented.is_on_the_stage();
+
+        let voiced_on = reads_from_a_side.then(|| {
             let first = Side::reading_from(&line.text);
 
             if second { first.across() } else { first }
         });
+        let inks = presented.inks();
         let row = div()
             .flex()
             .flex_col()
             .w(line.width)
             .flex_none()
             .when_some(voiced_on, kit::Reading::items_on)
-            .when(!line.two_voices, |row| row.items_center());
+            .when(!reads_from_a_side, |row| row.items_center());
 
         if line.text.is_empty() {
             return row.h(measures.pause).into_any_element();
@@ -680,7 +705,7 @@ impl RootView {
             .flex()
             .flex_col()
             .when_some(voiced_on, kit::Reading::items_on)
-            .when(!line.two_voices, |line| line.items_center())
+            .when(!reads_from_a_side, |line| line.items_center())
             .gap(measures.padding)
             .px(measures.pad)
             .py(measures.padding)
@@ -690,22 +715,18 @@ impl RootView {
                 div()
                     .w(inside * share)
                     .when_some(voiced_on, kit::Reading::text_on)
-                    .when(!line.two_voices, |words| words.text_center())
+                    .when(!reads_from_a_side, |words| words.text_center())
                     .text_size(measures.words)
                     .line_height(measures.leading)
                     .font_weight(FontWeight::BOLD)
                     .map(|words| {
-                        let lit = if second {
-                            theme::accent()
-                        } else {
-                            theme::text()
-                        };
-                        let sung = motion::blended(theme::muted(), lit, line.lead);
+                        let lit = if second { theme::accent() } else { inks.loud };
+                        let sung = motion::blended(inks.quiet, lit, line.lead);
                         match line.sweep {
                             Some(sweep) => {
                                 let waiting =
                                     motion::blended(theme::background(), lit, UNSUNG_SHARE);
-                                let unsung = motion::blended(theme::muted(), waiting, line.lead);
+                                let unsung = motion::blended(inks.quiet, waiting, line.lead);
                                 words
                                     .text_color(rgb(unsung))
                                     .child(swept(shown, &sweep, unsung, sung))
@@ -761,7 +782,7 @@ impl RootView {
                 .chosen(line.sounding)
                 .debug_selector(move || format!("lyric-{}", line.index))
                 .cursor_pointer()
-                .hover(|line| line.bg(theme::tinted(theme::text(), 0x0e)))
+                .hover(|line| line.bg(theme::tinted(inks.loud, 0x0e)))
                 .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
                     if by_the_pointer(click) {
                         this.seek_to_the_words(at, cx);
@@ -1036,20 +1057,22 @@ fn reaches_the_middle(edge: Pixels) -> Div {
     div().flex_none().w_full().h(edge)
 }
 
-fn end_of_the_words(ending: Ending, measures: Measures) -> Div {
-    let rule = || {
-        div()
-            .h(px(1.0))
-            .w(measures.end_rule)
-            .bg(rgb(theme::faint()))
-    };
+fn end_of_the_words(ending: Ending, measures: Measures, presented: Presented) -> Div {
+    let inks = presented.inks();
+    let rule = || div().h(px(1.0)).w(measures.end_rule).bg(rgb(inks.faint));
 
     div()
         .flex()
         .flex_col()
-        .items_center()
         .flex_none()
         .w(ending.width)
+        .map(|end| {
+            if presented.is_on_the_stage() {
+                end.items_on(Side::start()).px(measures.pad)
+            } else {
+                end.items_center()
+            }
+        })
         .child(
             div()
                 .relative()
@@ -1065,7 +1088,7 @@ fn end_of_the_words(ending: Ending, measures: Measures) -> Div {
                     div()
                         .text_size(measures.label_words)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(theme::muted()))
+                        .text_color(rgb(inks.quiet))
                         .child(kit::paragraph(words::lyrics_pane::end_of_lyrics())),
                 )
                 .child(rule()),

@@ -44,6 +44,27 @@ impl LabPage {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LabView {
+    Window,
+    Listening,
+}
+
+impl LabView {
+    pub const ALL: [Self; 2] = [Self::Window, Self::Listening];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Window => "window",
+            Self::Listening => "listening",
+        }
+    }
+
+    pub fn parse(spelled: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|view| view.as_str() == spelled)
+    }
+}
+
 pub fn lab_application() -> gpui::Application {
     app::application()
 }
@@ -96,6 +117,16 @@ pub fn settle_in(root: &Entity<RootView>, region: RegionTag, cx: &mut App) {
 
 pub fn show_in(root: &Entity<RootView>, pane: Pane, cx: &mut App) {
     root.update(cx, |root, cx| root.choose_pane(pane, cx));
+}
+
+pub fn view_in(root: &Entity<RootView>, view: LabView, cx: &mut App) {
+    root.update(cx, |root, cx| match view {
+        LabView::Window => {
+            root.close_the_listening_view(cx);
+        }
+
+        LabView::Listening => root.open_the_listening_view(cx),
+    });
 }
 
 pub fn open_in(root: &Entity<RootView>, page: LabPage, cx: &mut App) {

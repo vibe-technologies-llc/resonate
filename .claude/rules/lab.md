@@ -111,7 +111,8 @@ data.
   listener's own choice would.
 - **`Switches` are what the lab varies**: a `Pane`, a `LabPage` (`listing`, or the first `album`,
   `artist` or `playlist` of the scene opened by `open_in`; a step to another pane goes back to
-  `listing`, `a_step_to_another_pane_leaves_the_page_opened_in_the_last`), a `Theme`, an accent (`None`, the palette's
+  `listing`, `a_step_to_another_pane_leaves_the_page_opened_in_the_last`), a `Theme`, a `LabView` (`window`, or `listening`, the listening view opened by
+  `view_in`; a step to another pane or page goes back to `window`), an accent (`None`, the palette's
   own, spelled `own`), a `TextSize`, a language (`None`, the scene's, spelled `scene`) and a
   `RegionTag`; `Switches::AS_BUILT` is the Tracks pane's listing, `Appearance::DEFAULT` and en-US. Its
   `Appearance` follows the desktop in nothing, so a picture is the same on every machine
@@ -140,7 +141,7 @@ data.
   caught up with the engine's events and state, every drawn cover and image decoded (`Drawer` idle,
   no model decode in flight, no sleeve or tint being drawn, and no cache miss in the last rendered frame, catching covers throttled
   by `DECODES_AT_ONCE`), lyrics loaded and placed where shown, no layout measurement resizing, no
-  motion running (`with_animation` via `settling::tracked`, `Flip`, `Handover` in `NowPlaying`,
+  motion running (a shot of the listening view reduces motion, since its backdrop never stops; `with_animation` via `settling::tracked`, `Flip`, `Handover` in `NowPlaying`,
   its bar tint's `Glide`, a page's `Dissolve` and `ListeningView`, withdrawing toasts, lyrics glide/turns, continuous visualiser/backdrop), and no
   `AutoHidden` scrollbar lingering or fading, followed by a full uncached refresh and two quiet
   frames (`QUIET_FRAMES`) before the ready file is written atomically. If the ceiling expires first,

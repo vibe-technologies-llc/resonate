@@ -136,21 +136,21 @@ change*), through `Handover` and `handed_over` at `HANDS_OVER`: the leaving cove
 leaving backdrop opaque beneath the arriving one fading in (each backdrop is an opaque ground under
 its glows, so it is a true crossfade), keyed by the cover the colours were sampled from; a cover
 still being sampled keeps the backdrop shown, so the colours change once, when they are known. The
-controls stay: nothing fades them but the button back, which waits for the pointer. The lyrics card moves as the lyrics pane does (`LyricsModel`'s
+controls stay: nothing fades them but the button back, which waits for the pointer. The lyrics move as the lyrics pane does (`LyricsModel`'s
 glide, rise and colour turns), being the same sheet.
 
 **The stage arrives, and arrives again when it is arranged anew.** As the view opens the backdrop
-fades in over the window's ground (`faded_in`, a fixed key) and the stage, the column and the card
-as one, lifts in (`lifted_in`): one pace, since the cover, the words and the card arriving each in
+fades in over the window's ground (`faded_in`, a fixed key) and the stage, the song, the lyrics
+and the dock as one, lifts in (`lifted_in`): one pace, since the cover, the words and the lyrics arriving each in
 its turn read as three changes. The stage's key is its arrangement (`Arrangement::arrives_as`:
-nothing playing, the column alone, beside the card, over it), so the same lift plays when a song
+nothing playing, a poster, a tall one, beside the lyrics, heading them), so the same lift plays when a song
 with lyrics follows one without or the other way and when the window's shape stacks the stage.
-The column and the card change places in one frame, as nothing here slides and nothing waits on
+The song and the lyrics change places in one frame, as nothing here slides and nothing waits on
 the way out, and the lift is what says they did; before, the cover jumped half the window with
 nothing to mark it. A redraw under the same arrangement replays nothing, gpui keeping the start
 under the key (*What arrives*); the view closed and opened again arrives again
 (`each_arrangement_of_the_stage_arrives_under_a_key_of_its_own`). *Looking for lyrics…* fades in
-on the card that waited empty for it.
+in the room that waited empty for it.
 
 **The cover rests while nothing sounds.** `raised_while` draws it whole while the song plays or
 buffers (`sounds`) and at `RESTS_AT` of its side while it is paused, in the room it keeps

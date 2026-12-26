@@ -1,7 +1,7 @@
 use std::fmt;
 
 use resonate_core::{Accent, Appearance, Following, TextSize, Theme};
-use resonate_ui::{LabPage, Pane};
+use resonate_ui::{LabPage, LabView, Pane};
 use resonate_words::{Language, RegionTag};
 
 use crate::error::{Error, Result};
@@ -13,6 +13,7 @@ const THE_SCENES_OWN: &str = "scene";
 pub enum Switch {
     Pane,
     Page,
+    View,
     Theme,
     Accent,
     TextSize,
@@ -21,9 +22,10 @@ pub enum Switch {
 }
 
 impl Switch {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Pane,
         Self::Page,
+        Self::View,
         Self::Theme,
         Self::Accent,
         Self::TextSize,
@@ -35,6 +37,7 @@ impl Switch {
         match self {
             Self::Pane => "pane",
             Self::Page => "page",
+            Self::View => "view",
             Self::Theme => "theme",
             Self::Accent => "accent",
             Self::TextSize => "text-size",
@@ -51,6 +54,7 @@ impl Switch {
         match self {
             Self::Pane => Pane::ALL.map(|pane| pane.as_str().to_owned()).to_vec(),
             Self::Page => LabPage::ALL.map(|page| page.as_str().to_owned()).to_vec(),
+            Self::View => LabView::ALL.map(|view| view.as_str().to_owned()).to_vec(),
             Self::Theme => Theme::ALL.map(|theme| theme.as_str().to_owned()).to_vec(),
             Self::Accent => accents().map(accent_spelled).to_vec(),
             Self::TextSize => TextSize::ALL.map(|size| size.as_str().to_owned()).to_vec(),
@@ -76,6 +80,7 @@ pub enum Step {
 pub struct Switches {
     pub pane: Pane,
     pub page: LabPage,
+    pub view: LabView,
     pub theme: Theme,
     pub accent: Option<Accent>,
     pub text_size: TextSize,
@@ -87,6 +92,7 @@ impl Switches {
     pub const AS_BUILT: Self = Self {
         pane: Pane::Tracks,
         page: LabPage::Listing,
+        view: LabView::Window,
         theme: Appearance::DEFAULT.theme,
         accent: Appearance::DEFAULT.accent,
         text_size: Appearance::DEFAULT.text_size,
@@ -110,6 +116,7 @@ impl Switches {
         match switch {
             Switch::Pane => self.pane.as_str().to_owned(),
             Switch::Page => self.page.as_str().to_owned(),
+            Switch::View => self.view.as_str().to_owned(),
             Switch::Theme => self.theme.as_str().to_owned(),
             Switch::Accent => accent_spelled(self.accent),
             Switch::TextSize => self.text_size.as_str().to_owned(),
@@ -127,6 +134,7 @@ impl Switches {
         match switch {
             Switch::Pane => self.pane = Pane::parse(spelled).ok_or_else(unspelled)?,
             Switch::Page => self.page = LabPage::parse(spelled).ok_or_else(unspelled)?,
+            Switch::View => self.view = LabView::parse(spelled).ok_or_else(unspelled)?,
             Switch::Theme => self.theme = Theme::parse(spelled).ok_or_else(unspelled)?,
 
             Switch::Accent => {
@@ -157,9 +165,15 @@ impl Switches {
             Switch::Pane => {
                 self.pane = stepped(&Pane::ALL, self.pane, step);
                 self.page = LabPage::Listing;
+                self.view = LabView::Window;
             }
 
-            Switch::Page => self.page = stepped(&LabPage::ALL, self.page, step),
+            Switch::Page => {
+                self.page = stepped(&LabPage::ALL, self.page, step);
+                self.view = LabView::Window;
+            }
+
+            Switch::View => self.view = stepped(&LabView::ALL, self.view, step),
             Switch::Theme => self.theme = stepped(&Theme::ALL, self.theme, step),
             Switch::Accent => self.accent = stepped(&accents(), self.accent, step),
             Switch::TextSize => self.text_size = stepped(&TextSize::ALL, self.text_size, step),
