@@ -19,7 +19,7 @@ use crate::{
         hint::Names,
         kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         listing,
-        menu::Menu,
+        menu::{self, Menu},
         root::{RootView, framed_cover, row},
         scrollbar::Scrollbars,
         spoken::{self, Spoken as _},
@@ -452,31 +452,14 @@ impl RootView {
             .map(|track| SharedString::from(track.to_string()));
 
         let favourite = row.song().cloned();
-        let starred = favourite
+        let favourable = favourite
             .as_ref()
             .filter(|song| self.server.read(cx).keeps_favourites(&song.location))
             .cloned();
-        let star = starred.map(|song| {
-            let favoured = self.server.read(cx).is_favoured(&song);
-            let saying = if favoured {
-                words::browser::unfavour_hint()
-            } else {
-                words::browser::favour_hint()
-            };
-            let which = SharedString::from(song.location.to_uri());
-            self.in_the_pane_ring(
-                kit::star(("server-row-favourite", index), favoured, which, saying),
-                move |this, _, cx| {
-                    cx.stop_propagation();
-                    this.favour_a_served_song(song.clone(), cx);
-                },
-                cx,
-            )
-            .when(!favoured, |mark| {
-                mark.opacity(0.0)
-                    .group_hover(crate::views::playlists::ROW_GROUP, |mark| mark.opacity(1.0))
-            })
-        });
+        let favoured = favourable
+            .as_ref()
+            .is_some_and(|song| self.server.read(cx).is_favoured(song));
+        let star = favoured.then(|| kit::favourite_mark(("server-row-favourite", index)));
         let is_song = row.song().is_some();
 
         let open = div()
@@ -540,7 +523,8 @@ impl RootView {
                 }
             }));
 
-        row_frame()
+        let framed = row_frame()
+            .id(("server-row-frame", index))
             .group(crate::views::playlists::ROW_GROUP)
             .when(!press_does_nothing, |row| {
                 row.hover(|row| row.bg(rgb(theme::hover())))
@@ -556,8 +540,17 @@ impl RootView {
                 row.when_some(figure, |row, figure| {
                     row.child(kit::figure(figure).flex_none().text_at_the_end())
                 })
-            })
-            .into_any_element()
+            });
+
+        match favourable {
+            Some(song) => menu::opens_a_menu(
+                framed,
+                move |this, at, cx| this.served_song_menu(at, song.clone(), cx),
+                cx,
+            )
+            .into_any_element(),
+            None => framed.into_any_element(),
+        }
     }
 
     fn server_heading_row(&self, row: &Row) -> Div {
@@ -695,6 +688,17 @@ impl RootView {
             },
             Row::Heading(_) => {}
         }
+    }
+
+    fn served_song_menu(&self, at: Point<Pixels>, song: ServedSong, cx: &App) -> Menu {
+        let (icon, label) = match self.server.read(cx).is_favoured(&song) {
+            true => (Icon::Favourited, words::menu::unfavour()),
+            false => (Icon::Favourite, words::menu::favour()),
+        };
+
+        Menu::at(at).does(icon, label, move |this, _, cx| {
+            this.favour_a_served_song(song.clone(), cx);
+        })
     }
 
     fn favour_a_served_song(&mut self, song: ServedSong, cx: &mut Context<Self>) {
@@ -1802,7 +1806,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_star_on_a_served_song_favours_it_in_the_service_and_a_favourite_one_is_taken_out(
+    fn a_served_songs_menu_favours_it_in_the_service_and_takes_a_favourite_one_out(
         cx: &mut TestAppContext,
     ) {
         let favoured = Arc::default();
@@ -1816,9 +1820,11 @@ mod tests {
             |root, cx| matches!(root.server.read(cx).page(), Page::Read(rows) if rows.len() == 5),
         );
 
-        driven.click("server-row-favourite-4");
+        driven.right_click("server-row-4");
+        driven.click("menu-entry-0");
         driven.until(|_, _| favoured.lock().len() == 1);
-        driven.click("server-row-favourite-3");
+        driven.right_click("server-row-3");
+        driven.click("menu-entry-0");
         driven.until(|_, _| favoured.lock().len() == 2);
 
         let stars = driven.read(|root, cx| {

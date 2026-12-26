@@ -170,65 +170,55 @@ impl RootView {
                                                         artist.track_count as usize,
                                                     )
                                                 })
-                                                .group(ROW_GROUP)
                                                 .cursor_pointer()
                                                 .hover(|entry| entry.bg(rgb(theme::hover())))
                                                 .names(words::browser::open_artist_hint())
                                                 .child(this.artist_mark(artist, chosen, cx))
                                                 .child(
                                                     div()
+                                                        .flex_in_reading_order()
                                                         .flex_1()
                                                         .min_w(px(0.0))
-                                                        .truncate()
-                                                        .ends_in_an_ellipsis()
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .child(listing::matched(
-                                                            artist.name.clone().into(),
-                                                            this.library
-                                                                .read(cx)
-                                                                .search()
-                                                                .lit(&artist.name, Column::Artist),
-                                                        )),
+                                                        .items_center()
+                                                        .gap_1()
+                                                        .child(
+                                                            div()
+                                                                .min_w(px(0.0))
+                                                                .truncate()
+                                                                .ends_in_an_ellipsis()
+                                                                .font_weight(FontWeight::MEDIUM)
+                                                                .child(listing::matched(
+                                                                    artist.name.clone().into(),
+                                                                    this.library
+                                                                        .read(cx)
+                                                                        .search()
+                                                                        .lit(
+                                                                            &artist.name,
+                                                                            Column::Artist,
+                                                                        ),
+                                                                )),
+                                                        )
+                                                        .children(favourite.then(|| {
+                                                            kit::favourite_mark((
+                                                                "artist-favourite",
+                                                                index,
+                                                            ))
+                                                        })),
                                                 )
-                                                .child(kit::figure(format!(
-                                                    "{} · {}",
-                                                    words::browser::albums_counted(
-                                                        artist.album_count
-                                                    ),
-                                                    words::browser::tracks_counted(
-                                                        artist.track_count
-                                                    )
-                                                )))
                                                 .child(
-                                                    kit::icon_button(
-                                                        ("artist-row-play", id.get() as usize),
-                                                        Icon::Play,
-                                                        words::browser::play_artist_hint(),
-                                                    )
-                                                    .opacity(0.0)
-                                                    .group_hover(ROW_GROUP, |mark| {
-                                                        mark.opacity(1.0)
-                                                    })
-                                                    .on_click(cx.listener(
-                                                        move |this, _: &ClickEvent, window, cx| {
-                                                            cx.stop_propagation();
-                                                            this.plays_everything_in(
-                                                                Selection::Artist(id),
-                                                                Placement::Queued,
-                                                                true,
-                                                                window,
-                                                                cx,
-                                                            );
-                                                        },
-                                                    )),
+                                                    kit::figure(format!(
+                                                        "{} · {}",
+                                                        words::browser::albums_counted(
+                                                            artist.album_count
+                                                        ),
+                                                        words::browser::tracks_counted(
+                                                            artist.track_count
+                                                        )
+                                                    ))
+                                                    .debug_selector(move || {
+                                                        format!("artist-counts-{index}")
+                                                    }),
                                                 )
-                                                .child(this.favour_mark_under(
-                                                    ("artist-favourite", index),
-                                                    Favoured::Artist(id),
-                                                    favourite,
-                                                    ROW_GROUP,
-                                                    cx,
-                                                ))
                                                 .on_click(cx.listener(
                                                     move |this, event: &ClickEvent, _, cx| {
                                                         if this.reach_by_click(

@@ -48,6 +48,7 @@ unheld-hint = הצגת מה שהאמן הזה הוציא ושאינו בספרי
 record-hint = על ההוצאה הזו
 genres-hint = ז׳אנרים
 favour-hint = שמירה במועדפים שלך
+among-your-favourites = במועדפים שלך
 unfavour-hint = הוצאה מהמועדפים שלך
 add-songs-label = הוספת שירים
 no-albums-match = אין אלבומים תואמים

@@ -329,7 +329,6 @@ impl RootView {
                 .library
                 .read(cx)
                 .favours(Favoured::Track(id), track.favourite.is_some());
-            let menued_row = menu::lit_by_its_menu(("artist-top-track", id.get()), cx);
             let played_rows = tracks_rows.clone();
             let menu_rows = tracks_rows.clone();
 
@@ -387,15 +386,10 @@ impl RootView {
                                         .ends_in_an_ellipsis()
                                         .child(SharedString::from(track.title.clone())),
                                 )
-                                .child(
-                                    self.favour_mark_under(
-                                        ("artist-top-favourite", index),
-                                        Favoured::Track(id),
-                                        favourite,
-                                        ROW_GROUP,
-                                        cx,
-                                    )
-                                    .when(menued_row, |mark| mark.opacity(1.0)),
+                                .children(
+                                    favourite.then(|| {
+                                        kit::favourite_mark(("artist-top-favourite", index))
+                                    }),
                                 ),
                         )
                         .when_some(item.album_title.clone(), |col, album_title| {

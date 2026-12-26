@@ -1603,7 +1603,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   wider) and grow together in the same shares (`TITLE_SHARE_OF_AN_ARTIST`), so a wide window spreads
   its room over all three: with the title alone growing, the names stood at the left, everything
   else at the right and a hole between them. The title is medium, playing or not. **A track row's
-  star stands beside its title (at the title's reading end), and every listing ends with its length
+  star stands beside its title (at the title's reading end), drawn only where the song is a favourite and
+  never a button (`kit::favourite_mark`): a song is favoured from its row's menu
+  (`a_track_is_favoured_from_its_menu_alone_and_its_star_is_no_button`), and every listing ends with its length
   aligned to the reading end.** `listing::ControlsRoom` says how many controls a listing keeps room for
   before the length, so the header and every row line up: `A_TRACKS` keeps room for two (*Add this
   song* while a playlist is being filled, a missing song's dismiss and want mark, or a suggested
@@ -1628,7 +1630,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   showed on every row while the window itself held the caret and vanished the moment a field did
   (the search box, the playlist picker's name field), which read as a bug (found on a hosted KWin,
   the `drive-a-drag` skill's compositor). Every row that holds them carries `ROW_GROUP` (a served
-  row too). The star (`favour_mark_under`) alone still waits for the hover.
+  row too). The star on an album's or an artist's cell in a grid (`favour_mark_under`) alone still waits for the hover. An artist's list row
+  carries no hover button: a favourite's star stands beside the name as a song's does, playing and
+  favouring are its menu's, and its counts end the row
+  (`an_artists_counts_end_its_row_with_no_gap_after_them`).
   - **FORMAT and ALBUM are sort columns** on the tracks pane and Favourites (`Sortable::Format` →
     `SortOrder::Format`, `Sortable::Album` → `SortOrder::Album`, the albums' names A to Z, which is not
     `#`'s `SortOrder::AlbumThenTrack`, the order by album id, so the two headers never light together);
@@ -2570,10 +2575,10 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
 
 - **A favourite is a star; the heart is taken; missing is neither.** `Icon::Want`/`Wanted` (heart) are
   the *gesture* of wanting a row only; the Missing pane and an artist's *not held* button use
-  `Icon::Missing`. `Favourite`/`Favourited` = star. The mark hides on hover like every row control
-  **unless the row is a favourite**; everything that fades must be inside what fades (a conditional
+  `Icon::Missing`. `Favourite`/`Favourited` = star. A grid cell's mark waits for the hover
+  **unless it is a favourite**, and a song's or an artist's row's is no control at all (`kit::favourite_mark`); everything that fades must be inside what fades (a conditional
   control's ground, border and padding belong inside the condition). **A favourite is filled in the
-  accent** (`kit::star`).
+  accent** (`kit::star`, `kit::favourite_mark`).
 - **The star says what was favoured from the press on, not the next read.** `LibraryModel::favour`
   records the write in `favoured` until the read after its write lands (`Favours::written`), puts the
   answer into the `named` row where the track is cached, and notifies before the write runs. `favours`
@@ -3112,18 +3117,17 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   service's favourite mixes are a *MIXES* section of `ServedFound::mixes` (`Row::Mix`, `Place::Mix`:
   *MIX ON THE SERVER*, opened to its songs as an album is, counted in the first page's line,
   `a_mix_on_the_first_page_opens_to_its_songs_and_a_song_of_it_plays`). **The star is the service's
-  own mark** (`Serves::keeps_favourites`, `Serves::favour`; `kit::star`, so it fills in the accent):
+  own mark** (`Serves::keeps_favourites`, `Serves::favour`; `kit::favourite_mark` beside a favourite's title, the song row's right-click menu, `served_song_menu`, the one place it is changed):
   a song is a favourite where the model's `favoured` note, kept for the run and emptied when the
   services move, says so, else where the service said `ServedSong::favourite`, else not. A press
   notes the new state at once, writes it on the background executor
   (`RootView::favour_a_served_song`) and, on a refusal, puts the note back and toasts the
-  `Failure` (`a_star_on_a_served_song_favours_it_in_the_service_and_a_favourite_one_is_taken_out`). A service that lists nothing
+  `Failure` (`a_served_songs_menu_favours_it_in_the_service_and_takes_a_favourite_one_out`). A service that lists nothing
   unasked opens on *Search to begin* (*This service lists nothing until it is asked*) and the search
   (`two_services_are_chosen_between_in_the_pane_and_a_song_found_on_the_second_plays_from_it`). The pane (`views/served.rs`) is a heading (way back, title, the count, *Play* and
   *Add to queue* on an artist or album, and a search `Field` that asks the server on enter and an
   empty enter leaves the search) over one `uniform_list` of rows; a row is a cover, a title with its
-  line under it, a figure, and three marks (play, play next, add to queue), a song of a service that
-  `keeps_favourites` with a star before them. A press opens an artist, album or mix, or plays a song: on an album page the whole album from that song (`songs_from`), in a
+  line under it, a figure, and three marks (play, play next, add to queue). A press opens an artist, album or mix, or plays a song: on an album page the whole album from that song (`songs_from`), in a
   search the song alone. An album or artist played or queued is expanded to its songs on the
   background executor (`Serves::expand`, a failure a toast naming the `Failure`), and rows are
   `QueueItem::whole` with ids minted beside the queue's (`play_served`, `queue_served`). The server
@@ -4031,10 +4035,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`what_plays_menu`); the inspector's title copies whole on right click (`copied_on_a_right_click`).
   A sidebar row, settings control and missing row deliberately carry none.
   **The row whose menu is open stays lit.** The menu's scrim occludes the pane, so the row loses its
-  hover and its star would vanish while the listener chooses an entry. `Menu::opened_on` records the pressed element's id
+  hover and its controls would fade while the listener chooses an entry. `Menu::opened_on` records the pressed element's id
   (`opens_a_menu`), `RootView::render` publishes it as the `menu::Opened` global, and a row asks
-  `menu::lit_by_its_menu(id, cx)` to draw its wash (every menu-opening row, by `opens_a_menu`) and a
-  track row to hold its star at full opacity
+  `menu::lit_by_its_menu(id, cx)` to draw its wash (every menu-opening row, by `opens_a_menu`)
   (`the_row_whose_menu_is_open_stays_lit_so_its_controls_do_not_vanish_under_the_scrim`).
 - **The reached row's menu opens from the keyboard** (`menu`, `shift-f10`: `OpenTheMenu`). A row
   drawing its menu through `menu::opens_a_reachable_menu` with an `AtTheReach` lays a canvas whose
@@ -4119,7 +4122,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     control's own element id, presses it through the one closure a click and `space`/`enter` share, and
     takes no caret on a click. A row's controls are `RootView::row_controls` (a handle that is no
     tab stop, `Controls::holding`), drawn always
-    (`tab_reaches_a_headings_play_and_a_rows_star_and_enter_presses_them`). A mark opening a card or menu
+    (`tab_reaches_a_headings_play_and_enter_presses_it`). A mark opening a card or menu
     where pressed goes through `in_the_pane_ring_at` (a canvas keeps its bottom-left corner;
     `a_mark_opening_a_menu_where_pressed_opens_it_from_the_keyboard_too`); the ring wrappers `_at`
     hand the caret back to the window as they open it, so the menu's arrows and `enter` answer. The

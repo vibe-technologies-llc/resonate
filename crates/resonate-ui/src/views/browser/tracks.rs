@@ -290,7 +290,6 @@ impl RootView {
         let menued = tracks.clone();
         let adding_to = self.adding_songs_to;
         let id = track.id;
-        let menued_row = menu::lit_by_its_menu(("track", id.get()), cx);
         let favourite = self
             .library
             .read(cx)
@@ -357,16 +356,7 @@ impl RootView {
             })
             .child(
                 listing::title_cell(SharedString::from(track.title.clone()), lit_title, playing)
-                    .child(
-                        self.favour_mark_under(
-                            ("track-favourite", index),
-                            Favoured::Track(id),
-                            favourite,
-                            ROW_GROUP,
-                            cx,
-                        )
-                        .when(menued_row, |mark| mark.opacity(1.0)),
-                    ),
+                    .children(favourite.then(|| kit::favourite_mark(("track-favourite", index)))),
             )
             .child(listing::artist_cell(
                 self.opens(

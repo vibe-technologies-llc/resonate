@@ -48,6 +48,7 @@ unheld-hint = See what this artist has released that the library does not hold
 record-hint = About this record
 genres-hint = Genres
 favour-hint = Keep this among your favourites
+among-your-favourites = Among your favourites
 unfavour-hint = Take this out of your favourites
 add-songs-label = Add songs
 no-albums-match = No albums match

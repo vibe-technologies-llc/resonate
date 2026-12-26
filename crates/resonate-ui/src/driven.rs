@@ -3243,13 +3243,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn tab_reaches_a_headings_play_and_a_rows_star_and_enter_presses_them(cx: &mut TestAppContext) {
+    fn tab_reaches_a_headings_play_and_enter_presses_it(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let library = scanned_catalog(&folder, &["Slow Water"]);
-        let track = library
-            .tracks(&resonate_library::TrackQuery::default())
-            .expect("the scanned tracks")[0]
-            .id;
 
         let mut driven = Driven::opened_in(cx, library, &folder);
 
@@ -3263,20 +3259,55 @@ mod tests {
 
         driven.cx.simulate_keystrokes("enter");
         driven.until(|root, cx| root.player.read(cx).queue().len() == 1);
+    }
 
-        assert!(
-            tabbed_onto_the_pane(&mut driven, "track-favourite-0"),
-            "tab never reached the row's star"
-        );
+    #[gpui::test]
+    fn a_track_is_favoured_from_its_menu_alone_and_its_star_is_no_button(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let library = scanned_catalog(&folder, &["Slow Water"]);
+        let track = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks")[0]
+            .id;
 
-        driven.cx.simulate_keystrokes("enter");
-        driven.until(|root, cx| {
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.click("tab-tracks");
+        driven.until(|root, cx| root.library.read(cx).tracks_counted() == 1);
+
+        let favoured = |root: &RootView, cx: &gpui::App| {
             let library = root.library.read(cx);
             library
                 .tracks()
                 .iter()
-                .any(|row| row.id == track && library.favours_track(row))
-        });
+                .any(|row| library.favours_track(row))
+        };
+        let row = driven.bounds_of(named("track", track.get()));
+
+        driven.hover(row.center());
+
+        assert!(driven.cx.debug_bounds("track-favourite-0").is_none());
+
+        driven.right_click(named("track", track.get()));
+
+        let offered = driven
+            .read(|root, cx| {
+                root.menu
+                    .read(cx)
+                    .opened()?
+                    .offering(crate::words::menu::favour())
+            })
+            .expect("the menu offers the favourite");
+        let crate::views::menu::Offered::Here(at) = offered else {
+            panic!("the favourite is an entry of its own");
+        };
+
+        driven.click(named("menu-entry", at));
+        driven.until(favoured);
+        driven.click("track-favourite-0");
+        driven.until(|root, cx| root.player.read(cx).queue().len() == 1);
+
+        assert!(driven.read(favoured));
     }
 
     #[gpui::test]

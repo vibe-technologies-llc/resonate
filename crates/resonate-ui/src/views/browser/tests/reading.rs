@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use gpui::{Bounds, Pixels, Point, TestAppContext, point};
-use resonate_library::{Library, Track, TrackQuery};
+use resonate_core::{ArtistsDrawn, TrackId};
+use resonate_library::{Favoured, Library, Track, TrackQuery};
 use resonate_words::Language;
 
 use super::asked_to_delete;
@@ -103,6 +104,9 @@ fn a_song_row_runs_from_the_right_in_hebrew_its_length_at_the_left_end(cx: &mut 
     let library = Arc::new(Library::open_in_memory().expect("a catalog"));
 
     Driven::scanned(&library, &folder);
+    library
+        .favour(Favoured::Track(TrackId::new(1).expect("an id")), true)
+        .expect("a favourite kept");
 
     let mut driven = Driven::opened_in(cx, library, &folder);
 
@@ -227,4 +231,34 @@ mod drawn_text {
         assert!(drawn.lines.iter().all(DrawnLine::reads_from_the_right));
         assert!(drawn.says(told), "{:?}", drawn.words());
     }
+}
+
+#[gpui::test]
+fn an_artists_counts_end_its_row_with_no_gap_after_them(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+
+    folder.tagged("song.wav", 1, &[(b"IART", "Example Band")]);
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::opened_in(cx, library, &folder);
+
+    let root = driven.root.clone();
+
+    driven.click("tab-artists");
+    driven.until(|root, cx| root.library.read(cx).artists_listed() == 1);
+    driven.cx.update(|_, cx| {
+        root.update(cx, |root, cx| {
+            root.draw_the_artists_as(ArtistsDrawn::List, cx);
+        });
+    });
+
+    let row = driven.bounds_of("artist-1");
+    let counts = driven.bounds_of("artist-counts-0");
+
+    let gap = f32::from(row.right() - counts.right());
+
+    assert!((gap - crate::views::listing::ROW_INSET).abs() <= 1.0);
 }

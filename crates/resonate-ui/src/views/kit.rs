@@ -607,6 +607,21 @@ pub(crate) fn star(
     .thrown(favoured)
 }
 
+pub(crate) fn favourite_mark(id: impl Into<ElementId>) -> Stateful<Div> {
+    let id = id.into();
+
+    div()
+        .id(id.clone())
+        .found_as(&id)
+        .read_plainly(crate::words::browser::among_your_favourites())
+        .flex_none()
+        .child(icons::icon(
+            Icon::Favourited,
+            theme::row_control_icon(),
+            theme::accent(),
+        ))
+}
+
 fn marked(
     press: Press,
     id: impl Into<ElementId>,
