@@ -237,7 +237,7 @@ mod drawn_text {
 fn an_artists_counts_end_its_row_with_no_gap_after_them(cx: &mut TestAppContext) {
     let folder = Folder::new();
 
-    folder.tagged("song.wav", 1, &[(b"IART", "Example Band")]);
+    folder.tagged("song.wav", 1, &[(b"IART", "kestrel")]);
 
     let library = Arc::new(Library::open_in_memory().expect("a catalog"));
 
