@@ -122,10 +122,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   instance had just written
 
 ## Testing
-- [S · 0.26.1] `a_renderer_is_offered_surround_up_to_the_rate_it_played_it_at_and_high_rates_in_stereo_alone`
+- [S · 0.27.1] `a_renderer_is_offered_surround_up_to_the_rate_it_played_it_at_and_high_rates_in_stereo_alone`
   (`crates/resonate-upnp/tests/renderer.rs`) failed once on CI's macOS runner: at the pace of `FAST_TRIALS` a trial
   was taken as played before the fake renderer said it cannot decode eight channels
-- [S · 0.26.1] The committed `ui-lab` references predate the tracks listing's present columns and the
+- [S · 0.27.1] The committed `ui-lab` references predate the tracks listing's present columns and the
   sidebar's centred icons, so `ui-lab check` fails on most of them; taking them again
   (`cargo ui-lab record`) needs a machine with a GPU render node, which KWin's virtual backend
   composites through
