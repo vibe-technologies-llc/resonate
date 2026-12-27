@@ -212,7 +212,7 @@ crc32fast = { version = "1.5.6", default-features = false, features = ["std"] }
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 roxmltree = { version = "0.21.3", default-features = false, features = ["std"] }
 ureq = {
-    version = "3.6.0",
+    version = "3.6.1",
     default-features = false,
     features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"]
 }
