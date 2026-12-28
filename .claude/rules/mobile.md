@@ -762,9 +762,22 @@ leave `ROOM_LEFT_AT_LEAST` (2 GB) past `ROOM_A_COPY_TAKES` (12 GB, the copy bein
 level 3, `musicbrainz.md`) less what is already received,
 else `MusicbrainzCopyStanding::NoRoom`; the tests weigh it through `Copied::measures_room_by`, so
 whether a copy is fetched never rests on the room left on the machine running them
-(`a_phone_without_room_for_a_copy_asks_no_desk_for_one`). Nothing is asked again for `LOOKED_AT_AGAIN_AFTER` (5
-minutes) after a miss; `sync_network` wakes it, `sync_stop` and turning the switch off end it
-(a transfer under way stops at its next chunk, the part kept for the next ask).
+(`a_phone_without_room_for_a_copy_asks_no_desk_for_one`).
+
+**A device arriving is what starts a look, not a timer.** The keeper's first look runs as sync
+starts, before any device is online, so `Sync::when_a_device_arrives` (`sync.md`) wakes it, as
+`sync_network` does once the transfer gate has moved. A wake is kept (`Keeper::woken`) until the next
+rest, so one that comes during a look is not lost, and it starts the waits over
+(`a_desk_met_after_the_phone_found_none_is_asked_without_anything_else_waking_the_phone`,
+`a_wake_that_comes_during_a_look_is_not_lost_to_the_rest_after_it`). `NoDeviceHoldsOne` is told only
+where a device online was asked and none offered a copy the phone could take: with no device online, or
+where an ask or a transfer failed (`Looked::Unreached`), the standing is `Looking`
+(`a_desk_that_cannot_be_asked_is_not_told_as_holding_no_copy`). A failed one is asked again after
+`UNREACHED_ASKED_AGAIN_AFTER` (30 s), doubling to `LOOKED_AT_AGAIN_AFTER` (5 minutes), and a miss after
+those 5 minutes, doubling to `LOOKED_AT_AGAIN_AT_MOST` (an hour)
+(`a_device_that_could_not_be_asked_is_asked_again_sooner_than_one_holding_no_copy`). `Receiving` is
+told once an offer is taken, never while a device is only being asked. `sync_stop` and turning the
+switch off end the keeper (a transfer under way stops at its next chunk, the part kept for the next ask).
 `musicbrainz_copy()` answers a `MusicbrainzCopy` (the standing, the dump, its bytes, the packet its
 amendments follow to and when, and while receiving the bytes so far and of how many);
 

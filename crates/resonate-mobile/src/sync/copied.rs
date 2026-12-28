@@ -1,5 +1,5 @@
 use std::{
-    io,
+    io, mem,
     path::{Path, PathBuf},
     sync::{
         Arc, Weak,
@@ -31,15 +31,22 @@ const ROOM_LEFT_AT_LEAST: u64 = 2_000_000_000;
 const LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(5 * 60);
 const LOOKED_AT_AGAIN_AT_MOST: Duration = Duration::from_secs(60 * 60);
 
-fn unheld_wait(streak: u32) -> Duration {
-    let shift = streak.min(4);
-    LOOKED_AT_AGAIN_AFTER
-        .saturating_mul(1_u32 << shift)
-        .min(LOOKED_AT_AGAIN_AT_MOST)
-}
+const UNREACHED_ASKED_AGAIN_AFTER: Duration = Duration::from_secs(30);
 const AMENDMENTS_ASKED_EVERY: Duration = Duration::from_secs(60 * 60);
 const WAITED_ON_AN_ANSWER: Duration = Duration::from_secs(1);
 const A_RECEIVE_CALLED_OFF_SETTLES_WITHIN: Duration = Duration::from_secs(10);
+
+fn unheld_wait(streak: u32) -> Duration {
+    doubled(LOOKED_AT_AGAIN_AFTER, streak, LOOKED_AT_AGAIN_AT_MOST)
+}
+
+fn unreached_wait(streak: u32) -> Duration {
+    doubled(UNREACHED_ASKED_AGAIN_AFTER, streak, LOOKED_AT_AGAIN_AFTER)
+}
+
+fn doubled(first: Duration, streak: u32, at_most: Duration) -> Duration {
+    first.saturating_mul(1_u32 << streak.min(4)).min(at_most)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum MusicbrainzCopyStanding {
@@ -72,9 +79,21 @@ pub(crate) struct Copied {
     receiving: Mutex<Arc<ExportReceiving>>,
     outstanding: Mutex<Option<AskedForExport>>,
     settling: Mutex<()>,
-    looking: Mutex<bool>,
+    looking: Mutex<Keeper>,
     woken: Condvar,
     room_of: Mutex<RoomOf>,
+}
+
+#[derive(Default)]
+struct Keeper {
+    running: bool,
+    woken: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Rested {
+    Woken,
+    Through,
 }
 
 type RoomOf = fn(&Path) -> Option<u64>;
@@ -114,7 +133,7 @@ impl Copied {
             receiving: Mutex::new(Arc::new(ExportReceiving::default())),
             outstanding: Mutex::new(None),
             settling: Mutex::new(()),
-            looking: Mutex::new(false),
+            looking: Mutex::new(Keeper::default()),
             woken: Condvar::new(),
             room_of: Mutex::new(room_in),
         }
@@ -136,12 +155,13 @@ impl Copied {
             return;
         }
 
-        if *looking {
+        if looking.running {
+            looking.woken = true;
             self.woken.notify_all();
             return;
         }
 
-        *looking = true;
+        looking.running = true;
         drop(looking);
 
         let copied = Arc::clone(self);
@@ -154,7 +174,7 @@ impl Copied {
                     let mut looking = copied.looking.lock();
 
                     if !copied.keeps() || reaching.running.strong_count() == 0 {
-                        *looking = false;
+                        looking.running = false;
                         return;
                     }
                 }
@@ -162,7 +182,7 @@ impl Copied {
 
         if let Err(error) = spawned {
             tracing::warn!(%error, "the copy of MusicBrainz could not begin to be kept");
-            *self.looking.lock() = false;
+            self.looking.lock().running = false;
         }
     }
 
@@ -181,6 +201,7 @@ impl Copied {
     }
 
     pub(crate) fn wake(&self) {
+        self.looking.lock().woken = true;
         self.woken.notify_all();
     }
 
@@ -262,11 +283,17 @@ impl Copied {
         self.keeping.load(Ordering::Acquire) && !self.removed.load(Ordering::Acquire)
     }
 
-    fn rest(&self, for_as_long: Duration) {
+    fn rest(&self, for_as_long: Duration) -> Rested {
         let mut looking = self.looking.lock();
 
-        if self.keeps() {
+        if self.keeps() && !looking.woken {
             let _ = self.woken.wait_for(&mut looking, for_as_long);
+        }
+
+        if mem::take(&mut looking.woken) {
+            Rested::Woken
+        } else {
+            Rested::Through
         }
     }
 
@@ -284,8 +311,7 @@ impl Copied {
 
     fn follow(&self, reaching: &Reaching) {
         let mut amendments = AmendmentTimer::default();
-        let mut unheld_streak = 0_u32;
-        let mut last_devices: Vec<DeviceId> = Vec::new();
+        let mut fruitless = 0_u32;
 
         while self.keeps() {
             let Some(running) = reaching.running.upgrade() else {
@@ -315,51 +341,55 @@ impl Copied {
                 continue;
             };
 
-            if devices.iter().any(|device| !last_devices.contains(device)) {
-                unheld_streak = 0;
-            }
-
-            last_devices.clone_from(&devices);
-
             if devices.is_empty() {
-                self.stand(self.held_or(MusicbrainzCopyStanding::NoDeviceHoldsOne));
-
-                let wait = unheld_wait(unheld_streak);
-
-                unheld_streak = unheld_streak.saturating_add(1);
-                self.rest(wait);
+                self.stand(self.held_or(MusicbrainzCopyStanding::Looking));
+                self.rest(LOOKED_AT_AGAIN_AT_MOST);
+                fruitless = 0;
                 continue;
             }
 
             let due_for_amendments = amendments.due(Instant::now());
-            match self.looked_for(reaching, &devices, due_for_amendments) {
-                Looked::Current { amendments_asked } => {
-                    unheld_streak = 0;
+            let looked = self.looked_for(reaching, &devices, due_for_amendments);
 
+            let (standing, wait) = match looked {
+                Looked::Current { amendments_asked } => {
                     if amendments_asked {
                         amendments.asked(Instant::now());
                     }
 
-                    self.stand(MusicbrainzCopyStanding::Held);
-                    self.rest(amendments.remaining(Instant::now()));
+                    (
+                        MusicbrainzCopyStanding::Held,
+                        amendments.remaining(Instant::now()),
+                    )
                 }
 
-                Looked::Unheld => {
-                    self.stand(self.held_or(MusicbrainzCopyStanding::NoDeviceHoldsOne));
+                Looked::Unheld => (
+                    self.held_or(MusicbrainzCopyStanding::NoDeviceHoldsOne),
+                    unheld_wait(fruitless),
+                ),
 
-                    let wait = unheld_wait(unheld_streak);
+                Looked::Unreached => (
+                    self.held_or(MusicbrainzCopyStanding::Looking),
+                    unreached_wait(fruitless),
+                ),
 
-                    unheld_streak = unheld_streak.saturating_add(1);
-                    self.rest(wait);
-                }
+                Looked::NoRoom => (
+                    self.held_or(MusicbrainzCopyStanding::NoRoom),
+                    LOOKED_AT_AGAIN_AFTER,
+                ),
+                Looked::Stopped => continue,
+            };
 
-                Looked::NoRoom => {
-                    unheld_streak = 0;
-                    self.stand(self.held_or(MusicbrainzCopyStanding::NoRoom));
-                    self.rest(LOOKED_AT_AGAIN_AFTER);
-                }
+            fruitless = if matches!(looked, Looked::Unheld | Looked::Unreached) {
+                fruitless.saturating_add(1)
+            } else {
+                0
+            };
 
-                Looked::Stopped => {}
+            self.stand(standing);
+
+            if self.rest(wait) == Rested::Woken {
+                fruitless = 0;
             }
         }
     }
@@ -399,6 +429,7 @@ impl Copied {
 
     fn looked_for(&self, reaching: &Reaching, devices: &[DeviceId], amendments: bool) -> Looked {
         let mut no_room = false;
+        let mut unreached = false;
 
         for device in devices {
             let held = self.mirrored.held().map(|mirror| ExportHeld {
@@ -449,16 +480,18 @@ impl Copied {
                 }
 
                 Some(ExportFetched::Declined(ExportDeclined::NoRoom { .. })) => no_room = true,
+                Some(ExportFetched::Failed) => unreached = true,
+
                 Some(
-                    ExportFetched::Declined(ExportDeclined::NotNewer)
-                    | ExportFetched::NotHeld
-                    | ExportFetched::Failed,
+                    ExportFetched::Declined(ExportDeclined::NotNewer) | ExportFetched::NotHeld,
                 ) => {}
                 Some(ExportFetched::CalledOff) | None => return Looked::Stopped,
             }
         }
         if no_room {
             Looked::NoRoom
+        } else if unreached {
+            Looked::Unreached
         } else {
             Looked::Unheld
         }
@@ -506,7 +539,7 @@ impl Copied {
         };
         let running = reaching.running.upgrade()?;
 
-        {
+        let receiving = {
             let _settling = self.settling.lock();
 
             if !self.keeps() {
@@ -514,7 +547,7 @@ impl Copied {
             }
 
             let receiving = Arc::new(ExportReceiving::judged_by(self.judge(part, held.clone())));
-            let asked = {
+            let outstanding = {
                 let guard = running.lock();
                 let held_sync = guard.as_ref()?;
                 held_sync.sync.ask_for_export(
@@ -529,21 +562,26 @@ impl Copied {
                 )
             };
 
-            *self.receiving.lock() = receiving;
-            *self.outstanding.lock() = Some(asked);
-        }
+            *self.receiving.lock() = Arc::clone(&receiving);
+            *self.outstanding.lock() = Some(outstanding);
+            receiving
+        };
 
         drop(running);
 
-        if part == ExportPart::Copy {
-            self.stand(MusicbrainzCopyStanding::Receiving);
-        }
         loop {
             match self.settled_within(WAITED_ON_AN_ANSWER) {
                 Settled::Answered(fetched) => return Some(fetched),
                 Settled::Idle => return None,
                 Settled::Waiting if !self.keeps() => return None,
-                Settled::Waiting => {}
+
+                Settled::Waiting => {
+                    let (_, of) = receiving.so_far();
+
+                    if part == ExportPart::Copy && of > 0 {
+                        self.stand(MusicbrainzCopyStanding::Receiving);
+                    }
+                }
             }
         }
     }
@@ -623,6 +661,7 @@ impl AmendmentTimer {
 enum Looked {
     Current { amendments_asked: bool },
     Unheld,
+    Unreached,
     NoRoom,
     Stopped,
 }
@@ -666,6 +705,7 @@ mod tests {
 
     use super::*;
     use crate::{
+        MobilePlayer,
         harness::Harness,
         sync::{
             SyncConfig,
@@ -838,6 +878,15 @@ mod tests {
     }
 
     fn a_desk_offers(offer: Offer, phone: Phone, name: &str) -> Offered {
+        a_desk_offers_once(offer, phone, name, |_| {})
+    }
+
+    fn a_desk_offers_once(
+        offer: Offer,
+        phone: Phone,
+        name: &str,
+        ready: impl FnOnce(&MobilePlayer),
+    ) -> Offered {
         let harness = Harness::new();
         let player = &harness.player;
         let folder = env::temp_dir().join(format!("resonate-copied-{name}-{}", process::id()));
@@ -893,6 +942,8 @@ mod tests {
             player.syncing.copied.keeping.store(true, Ordering::Release);
         }
 
+        ready(player);
+
         let told = player
             .syncing
             .running
@@ -930,7 +981,6 @@ mod tests {
         .expect("the desk started");
 
         desk.consult_with(Arc::clone(&offers) as Arc<dyn Consultable>);
-        player.syncing.copied.wake();
 
         Offered {
             harness,
@@ -973,7 +1023,6 @@ mod tests {
         let player = &offered.harness.player;
 
         eventually("the copy kept on the phone", || {
-            player.syncing.copied.wake();
             player.musicbrainz_copy().standing == MusicbrainzCopyStanding::Held
         });
 
@@ -995,6 +1044,80 @@ mod tests {
         assert_eq!(removed.standing, MusicbrainzCopyStanding::Off);
         assert_eq!(removed.dump, None);
         assert!(player.syncing.copied.mirrored.held().is_none());
+    }
+
+    #[test]
+    fn a_desk_met_after_the_phone_found_none_is_asked_without_anything_else_waking_the_phone() {
+        let offered = a_desk_offers_once(
+            whole(DUMP),
+            kept_by_a_phone_with(roomy),
+            "met-later",
+            |player| {
+                eventually("the phone resting with no device to ask", || {
+                    player.musicbrainz_copy().standing == MusicbrainzCopyStanding::Looking
+                });
+                thread::sleep(Duration::from_millis(500));
+
+                assert_eq!(
+                    player.musicbrainz_copy().standing,
+                    MusicbrainzCopyStanding::Looking
+                );
+            },
+        );
+        let player = &offered.harness.player;
+
+        eventually("the copy kept on the phone", || {
+            player.musicbrainz_copy().standing == MusicbrainzCopyStanding::Held
+        });
+
+        player.sync_stop();
+
+        assert_eq!(offered.held_dump().as_deref(), Some(DUMP));
+    }
+
+    #[test]
+    fn a_desk_that_cannot_be_asked_is_not_told_as_holding_no_copy() {
+        let offered = a_desk_offers(
+            whole(DUMP),
+            looked_at_by_a_phone_holding(EARLIER_DUMP, roomy),
+            "unasked",
+        );
+        let player = &offered.harness.player;
+        let reaching = player.copy_reaching();
+        let devices = offered.devices_met();
+        let kept_here = offered.kept_here();
+
+        fs::create_dir_all(kept_here.join(COPY_NOTED)).expect("a folder where the note goes");
+
+        let looked = player.syncing.copied.looked_for(&reaching, &devices, false);
+
+        player.sync_stop();
+
+        assert_eq!(looked, Looked::Unreached);
+        assert_eq!(offered.held_dump().as_deref(), Some(EARLIER_DUMP));
+    }
+
+    #[test]
+    fn a_wake_that_comes_during_a_look_is_not_lost_to_the_rest_after_it() {
+        let harness = Harness::new();
+        let copied = &harness.player.syncing.copied;
+
+        copied.keeping.store(true, Ordering::Release);
+        copied.wake();
+
+        let first = copied.rest(LOOKED_AT_AGAIN_AT_MOST);
+        let second = copied.rest(Duration::from_millis(1));
+
+        assert_eq!(first, Rested::Woken);
+        assert_eq!(second, Rested::Through);
+    }
+
+    #[test]
+    fn a_device_that_could_not_be_asked_is_asked_again_sooner_than_one_holding_no_copy() {
+        assert_eq!(unreached_wait(0), UNREACHED_ASKED_AGAIN_AFTER);
+        assert_eq!(unreached_wait(u32::MAX), LOOKED_AT_AGAIN_AFTER);
+        assert_eq!(unheld_wait(0), LOOKED_AT_AGAIN_AFTER);
+        assert_eq!(unheld_wait(u32::MAX), LOOKED_AT_AGAIN_AT_MOST);
     }
 
     #[test]
@@ -1169,9 +1292,9 @@ mod tests {
         assert!(offered.copy.len() as u64 > RECEIVED_BEFORE_THE_GATE);
 
         eventually("a part of the copy received", || {
-            copied.wake();
-            fs::metadata(kept_here.join(COPY_RECEIVED))
-                .is_ok_and(|metadata| metadata.len() >= RECEIVED_BEFORE_THE_GATE)
+            player.musicbrainz_copy().standing == MusicbrainzCopyStanding::Receiving
+                && fs::metadata(kept_here.join(COPY_RECEIVED))
+                    .is_ok_and(|metadata| metadata.len() >= RECEIVED_BEFORE_THE_GATE)
         });
 
         let receiving = player.musicbrainz_copy();

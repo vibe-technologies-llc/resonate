@@ -1673,9 +1673,18 @@ through the relay as QUIC), so the server never carries a command or a mirror an
   measures all that was written; the test reads the offset the sender seeks to, so a copy fetched
   again from zero fails though the finished file is the same. A build without the request drops the stream, read
   as `NotHeld`
-  (`a_copy_of_musicbrainz_one_device_holds_reaches_another_whole_resumed_or_not_at_all`,
+  (`a_copy_of_musicbrainz_one_device_holds_reaches_another_whole_resumed_or_not_at_all`). One still
+  waiting for a connection after `UNREACHED_AFTER` lapses as an asked fetch does and is answered
+  `Failed`, so a device gone meanwhile never keeps its asker from the next
+  (`an_export_asked_of_a_device_that_goes_unreached_lapses_and_its_asker_is_answered`,
   `a_copy_of_musicbrainz_asked_and_offered_reads_back_and_an_unknown_part_is_refused`).
 
+- **A device arriving is told** through `Sync::when_a_device_arrives`: `publish_devices` calls it, from
+  the sync thread, where a device was not online before, or was online but not nearby and now is
+  (`one_arrived`, `a_device_arrives_as_it_comes_online_or_nearby_and_never_as_it_stays_or_leaves`).
+  The callback must not block nor wait on that thread. The phones wake the keeper of MusicBrainz's
+  copy with it (`mobile.md`), and the desktop opens its copy before sync starts, so a device met at
+  once is not answered `Missing`.
 - **Android and iOS send and fetch songs only on an unmetered network** unless mobile data is allowed
   (`allow_transfers`); incoming peers are refused meanwhile, a run under way stops before its next
   song as a cut-short run does, and a `Fetch` asked meanwhile is answered `Missing`

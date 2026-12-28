@@ -394,7 +394,10 @@ struct Running {
     watched: Mutex<BTreeMap<DeviceId, std::time::Instant>>,
     watching: Mutex<BTreeSet<DeviceId>>,
     server_before_incarnations: AtomicBool,
+    device_arrived: RwLock<Option<DeviceArrived>>,
 }
+
+pub type DeviceArrived = Arc<dyn Fn() + Send + std::marker::Sync>;
 
 pub struct AskedToControl {
     answered: std_mpsc::Receiver<Controlling>,
@@ -1038,6 +1041,7 @@ impl Sync {
             watched: Mutex::new(BTreeMap::new()),
             watching: Mutex::new(BTreeSet::new()),
             server_before_incarnations: AtomicBool::new(false),
+            device_arrived: RwLock::new(None),
         });
 
         let (commands, received) = mpsc::unbounded_channel();
@@ -1199,6 +1203,10 @@ impl Sync {
 
     pub fn notifier(&self) -> CatalogNotifier {
         CatalogNotifier(self.commands.clone())
+    }
+
+    pub fn when_a_device_arrives(&self, told: DeviceArrived) {
+        *self.running.device_arrived.write() = Some(told);
     }
 
     pub fn consult_with(&self, consulted: Arc<dyn Consultable>) {
@@ -2683,9 +2691,23 @@ impl Syncing {
                     platform: note.platform,
                 }
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let arrived = {
+            let mut shown = self.running.shown.write();
 
-        self.running.shown.write().devices = devices;
+            let arrived = one_arrived(&shown.devices, &devices);
+
+            shown.devices = devices;
+            arrived
+        };
+
+        if arrived {
+            let told = self.running.device_arrived.read().clone();
+
+            if let Some(told) = told {
+                told();
+            }
+        }
     }
 
     async fn apply(&mut self, blobs: Vec<Option<Vec<u8>>>, seqs: Option<Vec<u64>>) -> Result<()> {
@@ -4148,6 +4170,16 @@ fn spawn_prints(running: Arc<Running>, device: DeviceId, connection: Connection)
     });
 }
 
+fn one_arrived(before: &[SyncDevice], now: &[SyncDevice]) -> bool {
+    now.iter()
+        .filter(|device| device.online && !device.this)
+        .any(|device| {
+            !before.iter().any(|known| {
+                known.id == device.id && known.online && (known.nearby || !device.nearby)
+            })
+        })
+}
+
 fn spawn_work(running: Arc<Running>, device: DeviceId, connection: Connection, work: Work) {
     tokio::spawn(async move {
         let following = matches!(work, Work::Follow);
@@ -4533,6 +4565,30 @@ mod tests {
     const A_ROUTE_SETTLES_WITHIN: Duration = Duration::from_secs(5);
     const FRAMES_A_HOSTILE_SERVER_SENDS: u32 = 64;
     const THE_READER_SETTLES_WITHIN: Duration = Duration::from_millis(300);
+
+    #[test]
+    fn a_device_arrives_as_it_comes_online_or_nearby_and_never_as_it_stays_or_leaves() {
+        let desk = |online, nearby, this| SyncDevice {
+            id: DeviceId([7; 16]),
+            name: "Desk".into(),
+            platform: Platform::Linux,
+            online,
+            nearby,
+            this,
+        };
+        let away = [desk(false, false, false)];
+        let online = [desk(true, false, false)];
+        let nearby = [desk(true, true, false)];
+
+        assert!(one_arrived(&[], &online));
+        assert!(one_arrived(&away, &online));
+        assert!(one_arrived(&online, &nearby));
+
+        assert!(!one_arrived(&online, &online));
+        assert!(!one_arrived(&nearby, &online));
+        assert!(!one_arrived(&online, &away));
+        assert!(!one_arrived(&[], &[desk(true, true, true)]));
+    }
 
     #[tokio::test]
     async fn a_device_reads_no_further_from_the_server_than_the_frames_it_has_room_for() {

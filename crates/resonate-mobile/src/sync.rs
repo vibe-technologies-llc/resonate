@@ -498,13 +498,14 @@ impl MobilePlayer {
 
     pub fn sync_network(&self, unmetered: bool) {
         self.syncing.unmetered.store(unmetered, Ordering::Release);
-        self.syncing.copied.wake();
 
         if let Some(running) = self.syncing.running.lock().as_ref() {
             running
                 .sync
                 .allow_transfers(unmetered || running.metered_allowed);
         }
+
+        self.syncing.copied.wake();
     }
 
     pub fn sync_nearby_record(&self) -> Option<String> {
@@ -820,6 +821,9 @@ impl MobilePlayer {
             sync.control_with(Arc::new(driven), config.control.into());
         }
 
+        let copied = Arc::clone(&self.syncing.copied);
+
+        sync.when_a_device_arrives(Arc::new(move || copied.wake()));
         sync.consult_with(consulted::ConsultedHere::of(
             Arc::clone(&self.syncing.copied.mirrored),
             self.syncing.kept(),

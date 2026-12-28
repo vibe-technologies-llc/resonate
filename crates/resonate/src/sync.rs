@@ -698,10 +698,12 @@ fn started(
         takes_deletions: config.is_on(Switch::SyncDeletionsFromOthers),
     });
 
+    #[cfg(feature = "online")]
+    let consulted = crate::musicbrainz::ConsultedHere::of(config);
     let sync = Sync::start(settings, catalog).map_err(Error::Sync)?;
 
     #[cfg(feature = "online")]
-    sync.consult_with(crate::musicbrainz::ConsultedHere::of(config));
+    sync.consult_with(consulted);
     Ok(Begun::Running(Running {
         sync,
         #[cfg(feature = "ui")]

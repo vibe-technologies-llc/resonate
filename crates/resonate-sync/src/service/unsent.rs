@@ -67,7 +67,7 @@ impl Work {
     }
 
     fn unreached_for_long(&self, tried_since: Instant, now: Instant) -> bool {
-        matches!(self, Self::Fetch { asked: true, .. })
+        matches!(self, Self::Fetch { asked: true, .. } | Self::Export(_))
             && now.saturating_duration_since(tried_since) >= UNREACHED_AFTER
     }
 }
@@ -87,12 +87,13 @@ impl Unsent {
             .flatten()
             .filter_map(|queued| match &queued.work {
                 Work::Control { awaited, .. } => Some(awaited.sent_by),
-                Work::Fetch { asked: true, .. } => Some(queued.tried_since + UNREACHED_AFTER),
+
+                Work::Fetch { asked: true, .. } | Work::Export(_) => {
+                    Some(queued.tried_since + UNREACHED_AFTER)
+                }
+
                 Work::Watch => Some(queued.tried_since + DIAL_WITHIN),
-                Work::Fetch { asked: false, .. }
-                | Work::Follow
-                | Work::Consult { .. }
-                | Work::Export(_) => None,
+                Work::Fetch { asked: false, .. } | Work::Follow | Work::Consult { .. } => None,
             })
             .min()
     }
@@ -167,8 +168,9 @@ mod tests {
 
     use super::*;
     use crate::{
+        AskedForExport, ExportFetched, ExportPart,
         remote::RemoteCommand,
-        service::{Shown, TransferState},
+        service::{ExportAsked, Shown, TransferState},
     };
 
     fn song(title: &str) -> Recording {
@@ -232,6 +234,42 @@ mod tests {
         assert_eq!(kinds(&once_it_ran_out), ["control"]);
         assert!(!unsent.holds(device));
         assert!(awaiting.answered_by >= asked_at + DIAL_WITHIN + CONTROL_ANSWERED_WITHIN);
+    }
+
+    #[test]
+    fn an_export_asked_of_a_device_that_goes_unreached_lapses_and_its_asker_is_answered() {
+        let device = DeviceId([7; 16]);
+        let queued_at = Instant::now();
+        let mut unsent = Unsent::default();
+        let (answer, answered) = mpsc::channel();
+
+        unsent.queue(
+            device,
+            Work::Export(ExportAsked {
+                part: ExportPart::Copy,
+                held: None,
+                staged: "copy".into(),
+                noted: "copy-from".into(),
+                receiving: Arc::default(),
+                answer,
+            }),
+            queued_at,
+        );
+
+        let expiry = unsent.next_expiry();
+        let before = unsent.lapsed(queued_at + UNREACHED_AFTER / 2, |_| false);
+        let lapsed = unsent.lapsed(queued_at + UNREACHED_AFTER, |_| false);
+
+        assert_eq!(expiry, Some(queued_at + UNREACHED_AFTER));
+        assert!(before.is_empty());
+        assert_eq!(kinds(&lapsed), ["export"]);
+
+        drop(lapsed);
+
+        assert_eq!(
+            AskedForExport(answered).answer_within(Duration::ZERO),
+            Some(ExportFetched::Failed)
+        );
     }
 
     #[test]
