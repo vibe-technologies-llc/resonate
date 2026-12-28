@@ -13,8 +13,8 @@ use resonate_dsp::{Chain, Recall};
 
 use super::{
     CHAIN_BLOCK, PULLED_WITHIN, QUIET_WITHIN_AT_LEAST, QUIET_WITHIN_AT_MOST,
-    RESHAPED_FORMAT_SETTLED_WITHIN, Tail, Track, arms::Arms, carried_samples, looping::Seam,
-    ring_capacity, splicing::recall_for,
+    RESHAPED_FORMAT_SETTLED_WITHIN, Tail, Track, arms::Arms, carried_samples, deepened,
+    looping::Seam, ring_capacity, splicing::recall_for,
 };
 use crate::{
     EngineConfig, Error, OutputPlan, OutputStatus, Result, Stages, Tapped,
@@ -22,6 +22,7 @@ use crate::{
     ring::{Entering, FADED_OVER, Level, RingConsumer, RingMonitor, RingProducer, ring},
     streaming::close_unwanted,
     tap::Tapping,
+    watched::Sight,
 };
 
 pub(super) struct Output {
@@ -42,6 +43,7 @@ pub(super) struct Output {
     pub(super) made: u64,
     pub(super) tapping: Option<Tapping>,
     pub(super) capacity: usize,
+    pub(super) deepest: usize,
     pub(super) status: OutputStatus,
     pub(super) draining: Option<usize>,
     pub(super) ended: bool,
@@ -155,6 +157,7 @@ impl Output {
             })?;
 
         let capacity = ring_capacity(config.buffer, plan.stream, chain.max_process_frames());
+        let deepest = deepened(capacity, config.unwatched_buffer, plan.stream);
         let fade = Frames::from_duration(FADED_OVER, plan.stream.rate);
         let level = Level {
             rendered: plan.amplitude(),
@@ -162,16 +165,16 @@ impl Output {
         };
 
         let (producer, consumer, monitor) =
-            ring(plan.stream, capacity, plan.silence(), fade, entering, level);
+            ring(plan.stream, deepest, plan.silence(), fade, entering, level);
 
         let widened = vec![0.0; CHAIN_BLOCK * source.channel_count().get() as usize];
-        let recall = recall_for(plan.stream, capacity);
+        let recall = recall_for(plan.stream, deepest);
         let carrier = vec![0.0; carried_samples(&chain, plan.stream)];
         let staged = AudioBuffer::silence(plan.stream, chain.max_output_frames());
         let tapping = match plan.packing {
             Packing::Samples => Some(Tapping::new(
                 plan.stream.rate,
-                capacity.get() as usize,
+                deepest.get() as usize,
                 listening,
                 Some(producer.heard()),
             )),
@@ -212,6 +215,7 @@ impl Output {
             made: 0,
             tapping,
             capacity: capacity.get() as usize,
+            deepest: deepest.get() as usize,
             draining: None,
             ended: false,
             ends_at_a_change: false,
@@ -425,6 +429,17 @@ impl Output {
             .unwrap_or_default();
 
         self.staged.data_mut().write_f64(carried);
+    }
+
+    pub(super) fn fill_as_seen(&mut self, sight: Sight) {
+        self.producer.fill_to(match sight {
+            Sight::InSight => self.capacity,
+            Sight::Away => self.deepest,
+        });
+    }
+
+    pub(super) const fn is_deepened(&self) -> bool {
+        self.deepest > self.capacity
     }
 
     pub(super) fn buffered(&self) -> usize {

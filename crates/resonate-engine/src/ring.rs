@@ -217,6 +217,7 @@ pub fn ring(
             bytes_per_frame,
             format: spec.format,
             capacity: capacity.get() as usize,
+            filled_to: capacity.get() as usize,
             mirror: vec![0; room],
             splice: splice.clone(),
             splices_asked: 0,
@@ -384,6 +385,7 @@ pub struct RingProducer {
     bytes_per_frame: NonZeroU32,
     format: SampleFormat,
     capacity: usize,
+    filled_to: usize,
     mirror: Vec<u8>,
     splice: Splice,
     splices_asked: u64,
@@ -563,6 +565,10 @@ impl RingProducer {
         }
     }
 
+    pub fn fill_to(&mut self, frames: usize) {
+        self.filled_to = frames.min(self.capacity);
+    }
+
     pub fn is_discarding(&self) -> bool {
         self.discard.applied.load(Ordering::Acquire) < self.requested
     }
@@ -664,7 +670,7 @@ impl RingProducer {
     }
 
     pub fn free_frames(&self) -> usize {
-        self.capacity
+        self.filled_to
             .saturating_sub(self.held_frames())
             .min(self.room_frames())
     }
@@ -1513,6 +1519,26 @@ mod tests {
             }
         }
         buffer
+    }
+
+    #[test]
+    fn a_ring_filled_short_of_its_capacity_offers_no_room_past_the_mark_until_it_is_raised() {
+        let (mut producer, _consumer, _) = ring(
+            spec(SampleFormat::S24),
+            Frames(1024),
+            Silence::Unmarked,
+            UNFADED,
+            Entering::Whole,
+            Level::WHOLE,
+        );
+
+        producer.fill_to(256);
+
+        assert_eq!(producer.free_frames(), 256);
+
+        producer.fill_to(4096);
+
+        assert_eq!(producer.free_frames(), 1024);
     }
 
     #[test]

@@ -31,6 +31,8 @@ const LAST_HOLDER_WAITED_FOR_AT_MOST: Duration = Duration::from_secs(3);
 const LAST_HOLDER_LOOKED_AGAIN_AFTER: Duration = Duration::from_millis(5);
 const OUTPUTS_ARE_HELD_PER_DEVICE: bool = cfg!(not(target_os = "ios"));
 
+pub(crate) const UNWATCHED_BUFFER: Duration = Duration::from_millis(2_500);
+
 pub(crate) type Engines = dyn Fn(ZoneId, EngineConfig, &Arc<output::Routing>) -> resonate_engine::Result<Player>
     + Send
     + Sync;
@@ -163,6 +165,7 @@ impl Opens for Opener {
             sink: rendering::sink_of(renderer.as_ref()).or_else(|| opening.sink.clone()),
             volume: opening.volume,
             speed: opening.speed,
+            unwatched_buffer: UNWATCHED_BUFFER,
             ..alongside
                 .output_settings()
                 .applied_to(EngineConfig::default())

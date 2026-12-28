@@ -187,7 +187,8 @@ flag, off by default), makes every zone's watch also call `moved()` once each
 `COUNTED_EVERY_WHILE_PLAYING` while that zone plays and once as it stops playing (`WatchPace`; a tell
 an event already made counts as the period's), after the count, so a backgrounded phone wakes once
 per period rather than once for the count and again for its own poll. iOS sets it while its scene is
-in the background (`ios.md`); Android never does, so its watch tells only what it told before
+in the background (`ios.md`), and the same call sets the engine's `Sight`, which deepens its ring
+while the front end is away (`audio.md`'s run loop); Android never does, so its watch tells only what it told before
 (`a_front_end_resting_its_own_clock_is_told_once_each_count_period_while_a_zone_plays`,
 `a_zone_that_stops_playing_tells_once_and_then_rests`,
 `a_front_end_keeping_its_own_clock_is_told_nothing_while_a_zone_plays_or_stops`). Listening is

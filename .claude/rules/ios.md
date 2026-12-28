@@ -323,8 +323,15 @@ sync seals its records and talks QUIC (TLS) of its own.
   reads (`syncHandoffs`, `sharedPlaylists`, `musicbrainzCopy`) in the background without an active
   transfer; `submitScrobbles` sleeps until woken (`wakeScrobbling`) when scrobbling is unconfigured,
   offline, or paused and caught up in the background. `NowPlaying.configureSession` requests a
-  power-friendly `AVAudioSession` IO buffer duration (`playbackBufferDuration`, ~46 ms) for playback
-  and restores it after Listen returns from `.playAndRecord`.
+  power-friendly `AVAudioSession` IO buffer duration for playback, `SessionBuffer.duration(at:)`: ~46 ms
+  in the foreground and a whole slice while the app is away, so the audio server and the app wake
+  about half as often and a tap in the app is heard as soon as before. **A session ignores a duration
+  past 4,096 frames at the rate it runs at**: it takes the preference, refuses nothing and keeps the
+  duration it had (seen on an iPhone 17 on iOS 27.3: 4,096 / 44,100 s asked at 48 kHz changed nothing,
+  4,096 / 48,000 s was granted), so the duration is fitted to the session's own rate
+  (`noRateIsAskedForMoreThanASliceHoldsSinceTheSessionIgnoresIt`), and again with every route read
+  (`NowPlaying.fitBuffer`, in `reportRoute`), which `sightMoved` asks as `Features.foreground` moves and which
+  reports the latency it came to; it is restored after Listen returns from `.playAndRecord`.
 - **What moves every tick lives in `PlayClock`** (`library.clock`): position, duration, elapsed and
   remaining whole seconds (`elapsedSeconds`, `remainingSeconds`), sleep time
   left, output rate, underruns and clamped samples. The sleep time left is published as whole

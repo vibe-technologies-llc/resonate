@@ -243,6 +243,7 @@ final class Features {
         didSet {
             guard foreground != oldValue else { return }
             tellWhilePlaying(told: !foreground)
+            library.nowPlaying.sightMoved(away: !foreground)
             if foreground {
                 library.drawnAgain()
                 library.nudgePoll()

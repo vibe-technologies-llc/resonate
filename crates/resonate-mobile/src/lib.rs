@@ -680,7 +680,7 @@ impl MobilePlayer {
         let (events, state, queue, signal_path) = {
             let player = self.playing.player_of(zone)?;
             let events = player.events().try_iter().collect::<Vec<_>>();
-            let state = player.state();
+            let state = player.state_run_on();
 
             let signal_path = self.signal_path(&player, &zoned, &state);
             (events, state, player.queued(), signal_path)

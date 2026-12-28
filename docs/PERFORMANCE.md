@@ -6,6 +6,9 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Startup and idle
 
 ## Android
+- [S · 0.27.1] A phone away keeps the engine on its shallow ring, waking about five times a second: the engine
+  deepens it only once told the front end is away (`tell_while_playing`, which iOS calls), and Android
+  never calls it. On an iPhone it took the app's own wakes from about 6 to 2 a second
 
 ## Performance and scale
 - [L · blocked: gpui] Every frame the visualiser or lyrics pane asks for is a whole-window GPU

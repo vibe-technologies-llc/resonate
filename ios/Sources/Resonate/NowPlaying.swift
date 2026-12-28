@@ -10,7 +10,7 @@ import UIKit
 final class NowPlaying {
     private static let scaleWithoutAScreen: CGFloat = 3
     private static let secondsPerMillisecond = 0.001
-    nonisolated private static let playbackBufferDuration: TimeInterval = 2048.0 / 44_100.0
+    nonisolated private static let sessionBuffer = SessionBuffer()
     private static let rateSettles: [Duration] = [.milliseconds(250), .milliseconds(750), .seconds(2)]
     nonisolated private static let log = Logger(subsystem: "org.resonate.ios", category: "session")
     static let followsSongRateKey = "follow-song-rate"
@@ -48,6 +48,7 @@ final class NowPlaying {
 
     func start(_ native: MobilePlayer) {
         self.native = native
+        _ = Self.sessionBuffer.moves(away: !library.features.foreground)
         configureThenReport(rebind: false)
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
@@ -227,7 +228,18 @@ final class NowPlaying {
     nonisolated private static func configureSession() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, policy: .longFormAudio)
-        try? session.setPreferredIOBufferDuration(playbackBufferDuration)
+        fitBuffer(to: session)
+    }
+
+    func sightMoved(away: Bool) {
+        guard Self.sessionBuffer.moves(away: away), !listening else { return }
+        reportRoute(rebind: false)
+    }
+
+    nonisolated private static func fitBuffer(to session: AVAudioSession) {
+        let wanted = sessionBuffer.duration(at: session.sampleRate)
+        guard wanted != session.preferredIOBufferDuration else { return }
+        try? session.setPreferredIOBufferDuration(wanted)
     }
 
     private func reportRoute(rebind: Bool) {
@@ -235,8 +247,12 @@ final class NowPlaying {
         routeAsks += 1
         rebindOwed = rebindOwed || rebind
         let ask = routeAsks
+        let fits = !listening
         Task {
-            let reading = await Work.inSession { RouteReading.current }
+            let reading = await Work.inSession {
+                if fits { Self.fitBuffer(to: .sharedInstance()) }
+                return RouteReading.current
+            }
             guard ask == routeAsks else { return }
             report(reading, rebind: rebindOwed)
             rebindOwed = false

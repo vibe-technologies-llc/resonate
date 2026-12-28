@@ -13,6 +13,7 @@ use crate::{
     pipeline::{plan_output, replay_gain_as_planned},
     queue::QueueItem,
     ring::TURNS_WAITING_AT_MOST,
+    watched::Sight,
 };
 
 impl Engine {
@@ -24,6 +25,10 @@ impl Engine {
 
     pub(super) fn pump(&mut self) {
         self.fill_owed = false;
+
+        if let Some(output) = self.output.as_mut() {
+            output.fill_as_seen(Sight::now());
+        }
 
         if self.past_the_boundary.is_some() {
             self.hand_on_the_leaving_tail();

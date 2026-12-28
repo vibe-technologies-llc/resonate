@@ -835,7 +835,22 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `a_player_watched_loosely_keeps_a_deep_ring_fed_at_real_time_without_running_dry`). The flag is
   one process-wide atomic, as the spoken language is; the desktop window sets it as it is hidden
   and shown (`watched_as_seen`, from `observe_window_visibility`), so a minimised window's engines nap
-  as a phone's do and its player models poll at `UNSEEN_POLL_INTERVAL` (`ui.md`). `IDLE_TICK` with no
+  as a phone's do and its player models poll at `UNSEEN_POLL_INTERVAL` (`ui.md`). **A front end gone
+  away deepens the ring**: `EngineConfig::unwatched_buffer` (zero by default, so the desktop has one
+  depth; the phones ask `UNWATCHED_BUFFER`, 2.5 s) sizes the ring, the tap and the recall past
+  `buffer`, at most `LARGEST_DEEPENED_RING` (2 MiB), and each pump sets how far it is filled
+  (`Output::fill_as_seen`, `RingProducer::fill_to`): to `Output::capacity`, the buffer's own depth,
+  while `Sight::InSight`, to `Output::deepest` while `Sight::Away`. `Sight` is apart from `Watched`
+  because an iPhone is watched loosely in the foreground too, where a change heard only past the ring
+  (a speed, a gain) would land seconds late. Away, the engine naps up to `DEEP_TICK` (1 s) and
+  decodes a second at a time, unless something awaits a turn (`awaits_a_turn`: a fade, a splice, a
+  lost graph, a party's step), and a discard still in flight is looked at each `PUBLISH_TICK`, so a skip is
+  heard as soon as out of a shallow ring
+  (`a_deepened_ring_stays_fed_as_watching_stops_and_starts_and_is_filled_a_second_apart`,
+  `a_skip_out_of_a_deepened_ring_is_heard_as_soon_as_out_of_a_shallow_one`). The published position is
+  then up to a second old, so a front end reads `Player::state_run_on`, which runs a playing row's
+  place on by the heard clock, never past its end nor more than `RUNS_ON_AT_MOST`
+  (`a_playing_songs_place_runs_on_from_when_it_was_heard_and_never_past_its_end`). `IDLE_TICK` with no
   stream or nothing wanting more; a transport at rest parks `AT_REST_TICK`. A disconnected receiver reports ready forever: `changes` dropped and
   `Output::deaf` set the first time one does, and a survey worker that ended is no longer
   awaited (`Surveying::awaited`, which `Heard::is_what` compares, so the set is rebuilt without

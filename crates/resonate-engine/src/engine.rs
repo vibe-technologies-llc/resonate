@@ -21,8 +21,8 @@ use self::{
 };
 use crate::{
     Backend, CommandKind, EngineConfig, Error, Event, HeardClock, Loop, Opener, OutputPlan,
-    Published, ReplayGainMode, Reply, Request, Result, Seeks, Sleeping, Stepping, StreamDigest,
-    Surveyor, TransportState, Watched,
+    Published, ReplayGainMode, Reply, Request, Result, Seeks, Sight, Sleeping, Stepping,
+    StreamDigest, Surveyor, TransportState, Watched,
     audition::{Audition, Contested},
     lending::{Block, Decoding, Lost, Returned},
     measure::{Measured, Measuring},
@@ -62,6 +62,7 @@ const SHORTEST_TICK: Duration = Duration::from_millis(4);
 const DOWNSTREAM_RESTARTED_AFTER_QUIET_FOR: Duration = Duration::from_millis(300);
 const PUBLISH_TICK: Duration = Duration::from_millis(16);
 const LOOSE_TICK: Duration = Duration::from_millis(200);
+const DEEP_TICK: Duration = Duration::from_secs(1);
 const IDLE_TICK: Duration = Duration::from_millis(100);
 const AT_REST_TICK: Duration = Duration::from_secs(10);
 const EVENTS_A_PASS_HELD_INLINE: usize = 4;
@@ -71,6 +72,7 @@ const CHAIN_BLOCK: usize = 1024;
 const MIN_RING_FRAMES: u64 = 8_192;
 const BLOCKS_A_RING_HOLDS: u64 = 2;
 const LARGEST_RING: u64 = 64 * 1024 * 1024;
+const LARGEST_DEEPENED_RING: u64 = 2 * 1024 * 1024;
 const DISCARD_TIMEOUT: Duration = Duration::from_millis(500);
 const MAX_RENEGOTIATIONS: u8 = 3;
 const GRAPH_BACK_WITHIN: Duration = Duration::from_secs(10);
@@ -999,6 +1001,29 @@ impl Engine {
         output.stream.as_ref()
     }
 
+    fn longest_nap(&self, output: &Output) -> Duration {
+        let rests_deeply =
+            Sight::now() == Sight::Away && output.is_deepened() && !self.awaits_a_turn(output);
+
+        match Watched::now() {
+            Watched::Closely => PUBLISH_TICK,
+            Watched::Loosely if output.producer.is_discarding() => PUBLISH_TICK,
+            Watched::Loosely if rests_deeply => DEEP_TICK,
+            Watched::Loosely => LOOSE_TICK,
+        }
+    }
+
+    fn awaits_a_turn(&self, output: &Output) -> bool {
+        self.lockstep.is_some()
+            || self.graph_lost.is_some()
+            || output.stream.is_none()
+            || output.discarding_since.is_some()
+            || output.quietening_since.is_some()
+            || output.settles_into.is_some()
+            || output.chain.is_ramping()
+            || output.producer.is_splicing()
+    }
+
     fn budget(&self) -> Duration {
         if self.fill_owed {
             return Duration::ZERO;
@@ -1012,7 +1037,7 @@ impl Engine {
                 Some(output) => wait_for(
                     Frames(output.buffered() as u64).to_duration(output.plan.stream.rate),
                     self.playing || output.wants_more(),
-                    Watched::now(),
+                    self.longest_nap(output),
                 ),
             }
         };
@@ -1095,15 +1120,11 @@ fn tagged_or_measured(tags: ReplayGain, measured: MeasuredGain) -> ReplayGain {
     }
 }
 
-fn wait_for(held: Duration, moving: bool, watched: Watched) -> Duration {
+fn wait_for(held: Duration, moving: bool, longest: Duration) -> Duration {
     if !moving {
         return IDLE_TICK;
     }
 
-    let longest = match watched {
-        Watched::Closely => PUBLISH_TICK,
-        Watched::Loosely => LOOSE_TICK,
-    };
     (held / 2).clamp(SHORTEST_TICK, longest)
 }
 
@@ -1115,6 +1136,13 @@ fn ring_capacity(asked: Duration, spec: StreamSpec, block: usize) -> Frames {
     let most = spec.bytes_to_frames(LARGEST_RING).get().max(least);
 
     Frames(wanted.clamp(least, most))
+}
+
+fn deepened(capacity: Frames, unwatched: Duration, spec: StreamSpec) -> Frames {
+    let most = spec.bytes_to_frames(LARGEST_DEEPENED_RING).get();
+    let wanted = Frames::from_duration(unwatched, spec.rate).get().min(most);
+
+    Frames(wanted.max(capacity.get()))
 }
 
 #[cfg(test)]
@@ -1251,50 +1279,62 @@ mod tests {
 
     #[test]
     fn the_wait_is_half_of_what_the_ring_holds_kept_inside_the_publishing_rate() {
+        assert_eq!(wait_for(Duration::ZERO, true, PUBLISH_TICK), SHORTEST_TICK);
         assert_eq!(
-            wait_for(Duration::ZERO, true, Watched::Closely),
+            wait_for(Duration::from_millis(4), true, PUBLISH_TICK),
             SHORTEST_TICK
         );
         assert_eq!(
-            wait_for(Duration::from_millis(4), true, Watched::Closely),
-            SHORTEST_TICK
-        );
-        assert_eq!(
-            wait_for(Duration::from_millis(20), true, Watched::Closely),
+            wait_for(Duration::from_millis(20), true, PUBLISH_TICK),
             Duration::from_millis(10)
         );
         assert_eq!(
-            wait_for(Duration::from_millis(500), true, Watched::Closely),
+            wait_for(Duration::from_millis(500), true, PUBLISH_TICK),
             PUBLISH_TICK
         );
     }
 
     #[test]
     fn a_player_watched_loosely_naps_up_to_the_loose_tick_on_a_deep_ring() {
+        assert_eq!(wait_for(Duration::ZERO, true, LOOSE_TICK), SHORTEST_TICK);
         assert_eq!(
-            wait_for(Duration::ZERO, true, Watched::Loosely),
-            SHORTEST_TICK
-        );
-        assert_eq!(
-            wait_for(Duration::from_millis(20), true, Watched::Loosely),
+            wait_for(Duration::from_millis(20), true, LOOSE_TICK),
             Duration::from_millis(10)
         );
         assert_eq!(
-            wait_for(Duration::from_millis(100), true, Watched::Loosely),
+            wait_for(Duration::from_millis(100), true, LOOSE_TICK),
             Duration::from_millis(50)
         );
         assert_eq!(
-            wait_for(Duration::from_millis(500), true, Watched::Loosely),
+            wait_for(Duration::from_millis(500), true, LOOSE_TICK),
             LOOSE_TICK
+        );
+        assert_eq!(
+            wait_for(Duration::from_millis(2_500), true, DEEP_TICK),
+            DEEP_TICK
         );
     }
 
     #[test]
+    fn a_ring_is_deepened_past_the_buffer_by_time_and_never_past_its_bytes() {
+        let buffer = ring_capacity(Duration::from_millis(500), spec(), CHAIN_BLOCK);
+        let deep = deepened(buffer, Duration::from_secs(1), spec());
+        let deepest = deepened(buffer, Duration::from_secs(3_600), spec());
+
+        assert_eq!(deepened(buffer, Duration::ZERO, spec()), buffer);
+        assert_eq!(
+            deep,
+            Frames::from_duration(Duration::from_secs(1), spec().rate)
+        );
+        assert_eq!(deepest, spec().bytes_to_frames(LARGEST_DEEPENED_RING));
+    }
+
+    #[test]
     fn a_ring_nothing_is_pulling_and_nothing_can_fill_waits_the_idle_tick() {
-        for watched in [Watched::Closely, Watched::Loosely] {
-            assert_eq!(wait_for(Duration::ZERO, false, watched), IDLE_TICK);
+        for longest in [PUBLISH_TICK, LOOSE_TICK, DEEP_TICK] {
+            assert_eq!(wait_for(Duration::ZERO, false, longest), IDLE_TICK);
             assert_eq!(
-                wait_for(Duration::from_millis(500), false, watched),
+                wait_for(Duration::from_millis(500), false, longest),
                 IDLE_TICK
             );
         }

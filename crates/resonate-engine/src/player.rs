@@ -11,7 +11,7 @@ use ahash::AHashSet;
 use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
 use parking_lot::Mutex;
 use resonate_analysis::{Analysis, Applied, CUTS_AT_MOST, Cut, KeptAnalyses, Loudest, Watching};
-use resonate_audio::SinkInfo;
+use resonate_audio::{Moment, SinkInfo};
 use resonate_codec::Sources;
 use resonate_core::{FrameSpan, MediaLocation};
 #[cfg(target_os = "macos")]
@@ -189,6 +189,13 @@ impl Player {
 
     pub fn state(&self) -> PlayerState {
         self.published.state.read().clone()
+    }
+
+    pub fn state_run_on(&self) -> PlayerState {
+        let state = self.state();
+        let heard = self.heard_at();
+
+        state.run_on(heard, Moment::now())
     }
 
     pub fn output_settings(&self) -> Arc<OutputSettings> {

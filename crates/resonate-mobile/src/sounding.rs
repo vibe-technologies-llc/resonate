@@ -52,7 +52,7 @@ impl MobilePlayer {
             .into_iter()
             .filter(|zone| zone.id != shown)
             .find_map(|zone| {
-                let state = zone.player.state();
+                let state = zone.player.state_run_on();
                 let transport = transport_of(state.playback);
 
                 if !transport.sounds() {

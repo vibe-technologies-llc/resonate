@@ -35,9 +35,9 @@ use resonate_engine::{
     NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player,
     PlayerState, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows,
     Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result,
-    Resumable, Resumption, Seat, Seeks, SingAlongRefused, SinkChange, SinkError, SinkFormats,
-    SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding,
-    SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, StreamClock, StreamCommand,
+    Resumable, Resumption, Seat, Seeks, Sight, SingAlongRefused, SinkChange, SinkError,
+    SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle,
+    Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, StreamClock, StreamCommand,
     StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable,
     Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
@@ -14513,6 +14513,130 @@ fn a_document_kept_on_this_device_is_measured_though_it_names_no_path() -> Resul
 
     assert_eq!(mode, Some(OutputMode::BitPerfect));
     assert_eq!(kept.len(), 1, "the document was not measured: {kept:?}");
+    Ok(())
+}
+
+fn deepened_while_unwatched() -> EngineConfig {
+    EngineConfig {
+        buffer: Duration::from_millis(500),
+        unwatched_buffer: Duration::from_millis(2_500),
+        ..config()
+    }
+}
+
+#[test]
+fn a_deepened_ring_stays_fed_as_watching_stops_and_starts_and_is_filled_a_second_apart()
+-> Result<()> {
+    const PLAYED_FOR: Duration = Duration::from_secs(7);
+    const LAGS_AT_MOST: Duration = Duration::from_millis(700);
+
+    Watched::Loosely.set();
+
+    let tree = Tree::new();
+    let path = tree.write("long.wav", &floating_wave(0.5, 12 * RATE as usize));
+    let rate = SampleRate::HZ_44100;
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::F32);
+    let bytes = |duration| frames_in(duration, rate) * frame_bytes(SampleFormat::F32);
+
+    let (player, graph) = settled_over(
+        vec![sink(&[rate], &[SampleFormat::F32])],
+        Arc::new(Sources::local()),
+        deepened_while_unwatched(),
+    )?;
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+
+    let mut stalest = Duration::ZERO;
+
+    play_paced_until(
+        &player,
+        &graph,
+        block,
+        1,
+        |player, graph| {
+            let played = graph.played.len();
+
+            if played > bytes(Duration::from_secs(5)) {
+                Sight::InSight.set();
+            } else if played > bytes(Duration::from_secs(1)) {
+                Sight::Away.set();
+            }
+
+            if let Some(published) = player.state().current {
+                let heard = Frames((played / frame_bytes(SampleFormat::F32)) as u64);
+
+                stalest = stalest.max(heard.saturating_sub(published.position).to_duration(rate));
+            }
+
+            played >= bytes(PLAYED_FOR)
+        },
+        "seven seconds to play at real time",
+    );
+
+    assert_eq!(underruns(&player), 0);
+    assert!(
+        stalest > LAGS_AT_MOST,
+        "the engine woke every {stalest:?} though its ring was deep"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_skip_out_of_a_deepened_ring_is_heard_as_soon_as_out_of_a_shallow_one() -> Result<()> {
+    const HEARD_WITHIN: Duration = Duration::from_millis(400);
+
+    Watched::Loosely.set();
+    Sight::Away.set();
+
+    let tree = Tree::new();
+    let quiet = tree.write("quiet.wav", &floating_wave(0.1, 20 * RATE as usize));
+    let loud = tree.write("loud.wav", &floating_wave(0.8, 20 * RATE as usize));
+    let rate = SampleRate::HZ_44100;
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::F32);
+    let playing_for = frames_in(Duration::from_secs(4), rate) * frame_bytes(SampleFormat::F32);
+
+    let (player, graph) = settled_over(
+        vec![sink(&[rate], &[SampleFormat::F32])],
+        Arc::new(Sources::local()),
+        deepened_while_unwatched(),
+    )?;
+
+    player.send(Command::Load {
+        items: vec![track(&quiet, 1), track(&loud, 2)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_paced_until(
+        &player,
+        &graph,
+        block,
+        1,
+        |_, graph| graph.played.len() >= playing_for,
+        "the first song to fill its ring",
+    );
+
+    let skipped = Instant::now();
+    let before = graph.lock().played.len();
+
+    player.send(Command::Next)?;
+    play_paced_until(
+        &player,
+        &graph,
+        block,
+        1,
+        |_, graph| loudest_float(&graph.played[before..]) > 0.5,
+        "the next song to be heard",
+    );
+
+    assert!(
+        skipped.elapsed() < HEARD_WITHIN,
+        "the skip took {:?}",
+        skipped.elapsed()
+    );
     Ok(())
 }
 

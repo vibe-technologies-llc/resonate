@@ -144,7 +144,7 @@ impl Output {
                 source: error,
             })?;
 
-        let ring_frames = Frames(self.capacity as u64);
+        let ring_frames = Frames(self.deepest as u64);
         let carrier = vec![0.0; carried_samples(&chain, plan.stream)];
         let widened = vec![0.0; self.widened.len()];
 

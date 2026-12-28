@@ -92,7 +92,7 @@ pub use crate::{
         Published, Seeks, SingAlongState, SpeedState, StreamDigest, TrackState, TransportState,
     },
     tap::{Caught, Tap, Tapped},
-    watched::Watched,
+    watched::{Sight, Watched},
     zones::{
         HANDED_OVER_WITHIN, Handover, Held, Opening, Opens, Within, Zone, Zones, holds_its_device,
     },

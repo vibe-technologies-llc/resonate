@@ -113,6 +113,7 @@ impl MobilePlayer {
             volume: zoning::first_zones_volume(&kept),
             speed: zoning::first_zones_speed(&kept),
             sink: zoning::first_zones_sink(&kept),
+            unwatched_buffer: zoning::UNWATCHED_BUFFER,
             ..EngineConfig::default()
         };
         let kinds = rendering.kinds();

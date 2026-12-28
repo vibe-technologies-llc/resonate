@@ -5,7 +5,7 @@ use std::{
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use parking_lot::{Condvar, Mutex, RwLock};
-use resonate_audio::{NodeName, SinkId, SinkInfo, StreamVolume, Words};
+use resonate_audio::{Moment, NodeName, SinkId, SinkInfo, StreamVolume, Words};
 use resonate_codec::{BoxLayout, MediaInfo, PacketSpan, StreamProfile};
 use resonate_core::{
     AppliedGain, ChannelFold, FrameSpan, Frames, MediaLocation, PlaybackSpeed, QueueStamp,
@@ -14,10 +14,12 @@ use resonate_core::{
 
 use crate::{
     Asleep, BluetoothWake, CommandKind, Crossfeed, DitherKind, EngineConfig, Equalisation, Error,
-    FilterPhase, HeardClock, Levelling, Loop, NoiseShaping, OutputMode, PreviousRestarts, Quality,
-    Queued, RepeatMode, ReplayGainMode, Restoration, SingAlongRefused, SkipUnderRepeat,
+    FilterPhase, HeardAt, HeardClock, Levelling, Loop, NoiseShaping, OutputMode, PreviousRestarts,
+    Quality, Queued, RepeatMode, ReplayGainMode, Restoration, SingAlongRefused, SkipUnderRepeat,
     SmartShuffle, Stages, Stepping, Tapped,
 };
+
+const RUNS_ON_AT_MOST: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub enum PlaybackState {
@@ -171,6 +173,32 @@ impl PlayerState {
             smart_shuffle: config.smart_shuffle,
             ..Self::default()
         }
+    }
+
+    pub(crate) fn run_on(mut self, heard: Option<HeardAt>, now: Moment) -> Self {
+        if self.playback != PlaybackState::Playing {
+            return self;
+        }
+
+        let (Some(track), Some(heard)) = (self.current.as_mut(), heard) else {
+            return self;
+        };
+
+        if track.looped.is_some() || track.source.rate != heard.rate {
+            return self;
+        }
+
+        let sounding = Frames(heard.frame_at(now).max(0.0) as u64);
+        let furthest = track
+            .position
+            .saturating_add(Frames::from_duration(RUNS_ON_AT_MOST, heard.rate));
+
+        if (track.position..=furthest).contains(&sounding) {
+            track.position = track
+                .duration
+                .map_or(sounding, |whole| sounding.min(whole.max(track.position)));
+        }
+        self
     }
 }
 
@@ -389,12 +417,76 @@ pub enum Event {
 mod tests {
     use resonate_audio::NodeName;
     use resonate_core::{
-        Trim,
+        ChannelLayout, SampleFormat, Trim,
         eq::{Band, BandGain, BandKind, Frequency, Preamp, Profile, Q},
     };
     use resonate_dsp::Quality;
 
     use super::*;
+
+    fn playing_at(position: u64) -> PlayerState {
+        PlayerState {
+            playback: PlaybackState::Playing,
+            current: Some(TrackState {
+                id: TrackId::new(1).expect("a non-zero track id"),
+                source: StreamSpec::new(
+                    SampleRate::HZ_48000,
+                    ChannelLayout::Stereo,
+                    SampleFormat::S16,
+                ),
+                position: Frames(position),
+                duration: Some(Frames(100_000)),
+                looped: None,
+            }),
+            ..PlayerState::default()
+        }
+    }
+
+    fn heard_from(frame: u64, at: Moment) -> HeardAt {
+        HeardAt {
+            row: QueueStamp::default(),
+            frame: Frames(frame),
+            at,
+            rate: SampleRate::HZ_48000,
+            speed: Speed::NORMAL,
+        }
+    }
+
+    fn place_of(state: PlayerState) -> Option<Frames> {
+        state.current.map(|track| track.position)
+    }
+
+    #[test]
+    fn a_playing_songs_place_runs_on_from_when_it_was_heard_and_never_past_its_end() {
+        let at = Moment::from_nanos(1_000_000_000);
+        let later = at.after(Duration::from_millis(500));
+
+        let run_on = playing_at(48_000).run_on(Some(heard_from(48_000, at)), later);
+        let ending = playing_at(90_000).run_on(Some(heard_from(90_000, at)), later);
+
+        assert_eq!(place_of(run_on), Some(Frames(72_000)));
+        assert_eq!(place_of(ending), Some(Frames(100_000)));
+    }
+
+    #[test]
+    fn a_place_stays_as_published_where_the_clock_is_another_songs_or_nothing_plays() {
+        let at = Moment::from_nanos(1_000_000_000);
+        let later = at.after(Duration::from_millis(500));
+
+        let another = playing_at(48_000).run_on(Some(heard_from(9_000_000, at)), later);
+        let behind = playing_at(90_000).run_on(Some(heard_from(0, at)), later);
+        let unheard = playing_at(48_000).run_on(None, later);
+        let paused = PlayerState {
+            playback: PlaybackState::Paused,
+            ..playing_at(48_000)
+        }
+        .run_on(Some(heard_from(48_000, at)), later);
+
+        assert_eq!(place_of(another), Some(Frames(48_000)));
+        assert_eq!(place_of(behind), Some(Frames(90_000)));
+        assert_eq!(place_of(unheard), Some(Frames(48_000)));
+        assert_eq!(place_of(paused), Some(Frames(48_000)));
+    }
 
     #[test]
     fn settings_laid_over_a_config_give_back_the_config_they_were_read_from() {

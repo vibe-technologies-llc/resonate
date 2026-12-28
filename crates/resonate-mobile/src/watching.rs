@@ -10,7 +10,7 @@ use std::{
 use crossbeam_channel::{Receiver, RecvTimeoutError};
 use parking_lot::Mutex;
 use resonate_core::ZoneId;
-use resonate_engine::{Event, PlaybackState, QueueRows};
+use resonate_engine::{Event, PlaybackState, QueueRows, Sight};
 
 use crate::{
     Error, MobilePlayer, Result,
@@ -25,6 +25,8 @@ static TOLD_WHILE_PLAYING: AtomicBool = AtomicBool::new(false);
 #[uniffi::export]
 pub fn tell_while_playing(told: bool) {
     TOLD_WHILE_PLAYING.store(told, Ordering::Release);
+
+    if told { Sight::Away } else { Sight::InSight }.set();
 }
 
 fn told_while_playing() -> bool {
@@ -225,6 +227,8 @@ pub(crate) fn watch(player: &Weak<MobilePlayer>, zone: ZoneId, events: &Receiver
 mod tests {
     use std::time::{Duration, Instant};
 
+    use resonate_engine::Sight;
+
     use super::{COUNTED_EVERY_WHILE_PLAYING, WatchPace, tell_while_playing, told_while_playing};
 
     #[test]
@@ -276,9 +280,11 @@ mod tests {
         tell_while_playing(true);
 
         assert!(told_while_playing());
+        assert_eq!(Sight::now(), Sight::Away);
 
         tell_while_playing(false);
 
         assert!(!told_while_playing());
+        assert_eq!(Sight::now(), Sight::InSight);
     }
 }
