@@ -29,6 +29,9 @@ const HELD_TWICE: usize = 2 * TAPS;
 const BOUNDED_FROM_PHASES: usize = 4;
 const BOUND_LANES: usize = 8;
 const BOUND_BLOCK: usize = 4 * BOUND_LANES;
+const CENTRE_STARTS_AT: usize = (TAPS - BOUND_BLOCK) / 2;
+const CENTRE_ROUNDS_WITHIN: f64 = 1e-5;
+const SUMS_BESIDE: usize = 4;
 const BOUND_MARGIN: f64 = 1.0 - 1e-4;
 const BOUNDED_FROM_PEAK: f64 = 1e-20;
 const LOOKAHEAD_SECONDS: f64 = 0.0015;
@@ -38,11 +41,19 @@ const DECIBELS_PER_DECADE: f64 = 20.0;
 const BACK_AT_UNITY_WITHIN: f64 = 1.0 / 4_294_967_296.0;
 const ROUNDING_MARGIN: f64 = 1.0 - 1e-9;
 
+#[derive(Clone, Copy)]
+struct ReadBound {
+    whole: f64,
+    past_the_centre: f64,
+}
+
 struct Oversampler<const PHASES: usize> {
     weights: [[f64; PHASES]; TAPS],
+    centre_weights: [[f32; BOUND_BLOCK]; PHASES],
     gain_at_most: f64,
     reach_at_most: [f32; TAPS],
     magnitudes: Vec<f32>,
+    briefs: Vec<f32>,
     held: Vec<f64>,
     newest: usize,
     loud_for: usize,
@@ -90,12 +101,23 @@ impl<const PHASES: usize> Oversampler<PHASES> {
                 lanes.iter().map(|weight| weight.abs()).fold(0.0, f64::max) as f32
             })
         });
+        let centre_weights = std::array::from_fn(|phase| {
+            std::array::from_fn(|tap| {
+                weights
+                    .get(CENTRE_STARTS_AT + tap)
+                    .and_then(|lanes| lanes.get(phase))
+                    .map_or(0.0, |weight| *weight as f32)
+            })
+        });
+
         Self {
             weights,
+            centre_weights,
             gain_at_most,
             reach_at_most,
             held: vec![0.0; channels * HELD_TWICE],
             magnitudes: vec![0.0; channels * HELD_TWICE],
+            briefs: vec![0.0; channels * HELD_TWICE],
             newest: 0,
             loud_for: 0,
             channels,
@@ -109,6 +131,7 @@ impl<const PHASES: usize> Oversampler<PHASES> {
     fn clear(&mut self) {
         self.held.fill(0.0);
         self.magnitudes.fill(0.0);
+        self.briefs.fill(0.0);
         self.newest = 0;
         self.loud_for = 0;
     }
@@ -157,14 +180,16 @@ impl<const PHASES: usize> Oversampler<PHASES> {
                 None
             };
 
-            if !first.is_finite() || second.is_some_and(|bound| !bound.is_finite()) {
+            if !first.whole.is_finite() || second.is_some_and(|bound| !bound.whole.is_finite()) {
                 return self.read();
             }
 
-            let first_could = first >= bounded_below;
+            let first_could = self.could_reach(channel, first, bounded_below);
+            let second_could =
+                second.is_some_and(|bound| self.could_reach(channel + 1, bound, bounded_below));
 
             match second {
-                Some(second) if first_could && second >= bounded_below => {
+                Some(_) if first_could && second_could => {
                     let (left, right) = self.phases_of_a_pair(channel);
 
                     for (left, right) in left.into_iter().zip(right) {
@@ -179,7 +204,7 @@ impl<const PHASES: usize> Oversampler<PHASES> {
                         }
                     }
 
-                    if second.is_some_and(|bound| bound >= bounded_below) {
+                    if second_could {
                         for phase in self.phases_of(channel + 1) {
                             loudest = larger(loudest, phase.abs());
                         }
@@ -192,24 +217,59 @@ impl<const PHASES: usize> Oversampler<PHASES> {
         loudest
     }
 
-    fn bound_of_a_read(&self, channel: usize) -> f64 {
+    fn could_reach(&self, channel: usize, bound: ReadBound, below: f64) -> bool {
+        bound.whole >= below
+            && self.loudest_of_the_centre(channel)
+                + bound.past_the_centre
+                + bound.whole * CENTRE_ROUNDS_WITHIN
+                >= below
+    }
+
+    fn loudest_of_the_centre(&self, channel: usize) -> f64 {
+        let from = channel * HELD_TWICE + self.newest + 1 + CENTRE_STARTS_AT;
+        let window = self
+            .briefs
+            .get(from..from + BOUND_BLOCK)
+            .unwrap_or_default();
+        let (samples, _) = window.as_chunks::<BOUND_LANES>();
+        let mut loudest = 0.0_f32;
+
+        for weights in &self.centre_weights {
+            let (weights, _) = weights.as_chunks::<BOUND_LANES>();
+            let mut sum = f32x8::ZERO;
+
+            for (weights, samples) in weights.iter().zip(samples) {
+                sum = f32x8::from_array(*weights).mul_add(f32x8::from_array(*samples), sum);
+            }
+
+            loudest = loudest.max(sum.reduce_add().abs());
+        }
+        f64::from(loudest)
+    }
+
+    fn bound_of_a_read(&self, channel: usize) -> ReadBound {
         let from = channel * HELD_TWICE + self.newest + 1;
         let window = self.magnitudes.get(from..from + TAPS).unwrap_or_default();
-        let mut sums = [f32x8::ZERO; 4];
+        let mut sums = [f32x8::ZERO; TAPS / BOUND_BLOCK];
         let (blocks, _) = window.as_chunks::<BOUND_BLOCK>();
         let (reaches, _) = self.reach_at_most.as_chunks::<BOUND_BLOCK>();
 
-        for (block, reach) in blocks.iter().zip(reaches) {
+        for ((sum, block), reach) in sums.iter_mut().zip(blocks).zip(reaches) {
             let (block, _) = block.as_chunks::<BOUND_LANES>();
             let (reach, _) = reach.as_chunks::<BOUND_LANES>();
 
-            for ((sum, block), reach) in sums.iter_mut().zip(block).zip(reach) {
+            for (block, reach) in block.iter().zip(reach) {
                 *sum = f32x8::from_array(*reach).mul_add(f32x8::from_array(*block), *sum);
             }
         }
 
-        let [first, second, third, fourth] = sums;
-        f64::from(((first + second) + (third + fourth)).reduce_add())
+        let [before, centre, after] = sums;
+
+        let past_the_centre = f64::from((before + after).reduce_add());
+        ReadBound {
+            whole: past_the_centre + f64::from(centre.reduce_add()),
+            past_the_centre,
+        }
     }
 
     fn hold(&mut self, frame: &[f64]) -> f64 {
@@ -226,6 +286,10 @@ impl<const PHASES: usize> Oversampler<PHASES> {
 
                 if let Some(held) = self.magnitudes.get_mut(plane + copy) {
                     *held = sample.abs() as f32;
+                }
+
+                if let Some(held) = self.briefs.get_mut(plane + copy) {
+                    *held = *sample as f32;
                 }
             }
 
@@ -272,28 +336,22 @@ impl<const PHASES: usize> Oversampler<PHASES> {
     }
 
     fn phases_of(&self, channel: usize) -> [f64; PHASES] {
-        let mut phases = [0.0; PHASES];
+        let mut sums = [[0.0; PHASES]; SUMS_BESIDE];
+        let (weights, _) = self.weights.as_chunks::<SUMS_BESIDE>();
+        let (samples, _) = self.window_of(channel).as_chunks::<SUMS_BESIDE>();
 
-        for (lanes, sample) in self.weights.iter().zip(self.window_of(channel)) {
-            for (phase, weight) in phases.iter_mut().zip(lanes) {
-                *phase = multiply_add(*weight, *sample, *phase);
+        for (weights, samples) in weights.iter().zip(samples) {
+            for ((sums, lanes), sample) in sums.iter_mut().zip(weights).zip(samples) {
+                for (sum, weight) in sums.iter_mut().zip(lanes) {
+                    *sum = multiply_add(*weight, *sample, *sum);
+                }
             }
         }
-        phases
+        joined(sums)
     }
 
     fn phases_of_a_pair(&self, first: usize) -> ([f64; PHASES], [f64; PHASES]) {
-        let mut left = [0.0; PHASES];
-        let mut right = [0.0; PHASES];
-        let pairs = self.window_of(first).iter().zip(self.window_of(first + 1));
-
-        for (lanes, (sample, beside)) in self.weights.iter().zip(pairs) {
-            for ((left, right), weight) in left.iter_mut().zip(right.iter_mut()).zip(lanes) {
-                *left = multiply_add(*weight, *sample, *left);
-                *right = multiply_add(*weight, *beside, *right);
-            }
-        }
-        (left, right)
+        (self.phases_of(first), self.phases_of(first + 1))
     }
 
     fn advance(&mut self) {
@@ -303,6 +361,12 @@ impl<const PHASES: usize> Oversampler<PHASES> {
             self.newest + 1
         };
     }
+}
+
+fn joined<const PHASES: usize>(sums: [[f64; PHASES]; SUMS_BESIDE]) -> [f64; PHASES] {
+    let [first, second, third, fourth] = sums;
+
+    std::array::from_fn(|phase| (first[phase] + second[phase]) + (third[phase] + fourth[phase]))
 }
 
 enum Sampling {
@@ -498,16 +562,11 @@ impl TruePeak {
             1.0
         };
 
-        let quietest = self.quietest_with(wanted);
-        let smoothed = self.smoothed_with(quietest);
-        let recovered = self.applied + (1.0 - self.applied) * self.release;
-        let recovered = if 1.0 - recovered < BACK_AT_UNITY_WITHIN {
-            1.0
+        if wanted == 1.0 && self.is_at_rest() {
+            self.rest_on();
         } else {
-            recovered
-        };
-
-        self.applied = smoothed.min(recovered);
+            self.ride(wanted);
+        }
 
         let channels = self.channels;
         let into = self.write_at;
@@ -535,6 +594,44 @@ impl TruePeak {
             *slot = sample * self.applied;
         }
         true
+    }
+
+    fn is_at_rest(&self) -> bool {
+        self.applied == 1.0
+            && self.smallest_under == 0
+            && self.lows.front().is_none_or(|low| low.wanted == 1.0)
+    }
+
+    fn rest_on(&mut self) {
+        let low = Low {
+            at: self.taken,
+            wanted: 1.0,
+        };
+
+        match self.lows.back_mut() {
+            Some(held) => *held = low,
+            None => self.lows.push_back(low),
+        }
+
+        self.ring_at = if self.ring_at + 1 == self.smallest.len() {
+            self.smallest_sum = self.smallest.len() as f64;
+            0
+        } else {
+            self.ring_at + 1
+        };
+    }
+
+    fn ride(&mut self, wanted: f64) {
+        let quietest = self.quietest_with(wanted);
+        let smoothed = self.smoothed_with(quietest);
+        let recovered = self.applied + (1.0 - self.applied) * self.release;
+        let recovered = if 1.0 - recovered < BACK_AT_UNITY_WITHIN {
+            1.0
+        } else {
+            recovered
+        };
+
+        self.applied = smoothed.min(recovered);
     }
 
     fn quietest_with(&mut self, wanted: f64) -> f64 {
@@ -1293,5 +1390,25 @@ mod tests {
             settled, original,
             "the guard never let go after the transient"
         );
+    }
+
+    #[test]
+    fn a_guard_that_rested_a_while_rides_the_next_over_as_a_new_one_does() {
+        let mut over = sine(440.0, 0.3, 0.0, 24_000);
+
+        for frame in 12_000..12_004 {
+            over[frame * 2] = 1.4;
+            over[frame * 2 + 1] = 1.4;
+        }
+
+        let rested = sine(440.0, 0.3, 0.0, 48_000);
+        let after_a_rest: Vec<f64> = rested.iter().chain(&over).copied().collect();
+
+        let (fresh, _) = guarded(&over);
+        let (later, _) = guarded(&after_a_rest);
+
+        for (later, fresh) in later[rested.len()..].iter().zip(&fresh) {
+            assert!((later - fresh).abs() < 1e-12, "{later} beside {fresh}");
+        }
     }
 }

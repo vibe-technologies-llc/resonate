@@ -2033,7 +2033,12 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   flushes the running chain's held tail into the ring. The interpolator is 96 taps (every fractional
   phase must pass a tone near Nyquist at its own level inside the 0.1 dB between ceiling and full
   scale; the study's `TruePeakMeter` keeps the 8x grid, as it knows no rate), skipped where nothing can be over
-  (`quiet_below` and `bound_of_a_read` via `loudest_that_could_beat`). Hardware FMA (`fused.rs`) is enabled on `aarch64` as well as x86 `fma`, and `GainStage::scaled` copies directly at unity gain without limiting. `Catalog` spawns its `resonate-tags-*` pool lazily on first read, and `publish_tap` skips anchoring while `listening` is false.
+  (`quiet_below` and `bound_of_a_read` via `loudest_that_could_beat`). A loud master's bound passes the
+  ceiling on most frames, so a read the bound allows is first weighed by `could_reach`: the middle 32
+  taps read exactly in `f32`, plus the bound of the taps past them and what the rounding could hide.
+  Only what still could pass is read whole in `f64`, so what leaves the guard is the same to the bit
+  the whole read gives at under half its cost. A guard with nothing to ride (`is_at_rest`) only steps
+  its rings (`a_guard_that_rested_a_while_rides_the_next_over_as_a_new_one_does`). Hardware FMA (`fused.rs`) is enabled on `aarch64` as well as x86 `fma`, and `GainStage::scaled` copies directly at unity gain without limiting. `Catalog` spawns its `resonate-tags-*` pool lazily on first read, and `publish_tap` skips anchoring while `listening` is false.
 - **Pre-amp and an untagged track's gain are part of what ReplayGain asks for; clip prevention weighs
   them.** `Levelling` = a `Trim` each (quantised millibels, so `OutputSettings` keeps `Eq`);
   `resolve_replay_gain` folds them into `AppliedGain`: tagged gain raised by pre-amp keeps its tagged
