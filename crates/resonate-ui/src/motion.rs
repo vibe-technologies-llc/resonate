@@ -522,6 +522,11 @@ impl<K, T> Layer<K, T> {
         &self.key
     }
 
+    #[cfg(test)]
+    pub(crate) fn dissolves_in_since(&self, moment: Instant) -> bool {
+        self.began.is_some_and(|began| began >= moment)
+    }
+
     pub(crate) fn is_whole(&self, now: Instant) -> bool {
         self.began
             .is_none_or(|began| now.saturating_duration_since(began) >= GLIDES_OVER)

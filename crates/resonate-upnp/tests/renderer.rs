@@ -182,7 +182,19 @@ impl Heard {
             .map(|(_, body)| body.as_str())
     }
 
+    fn cannot_decode(&self) -> bool {
+        self.undecodable || self.decodes() == Some(false)
+    }
+
+    fn has_yet_to_read_the_shape(&self) -> bool {
+        self.decodes_at_most.is_some() && self.decodes().is_none()
+    }
+
     fn heard_for(&self) -> Duration {
+        if self.cannot_decode() || self.has_yet_to_read_the_shape() {
+            return Duration::ZERO;
+        }
+
         if !self.fetched.starts_with(b"RIFF") {
             return self
                 .fetch_began
@@ -613,7 +625,7 @@ fn answer(mut stream: TcpStream, heard: &Arc<Mutex<Heard>>) {
 
         "GetTransportInfo" => {
             let heard = heard.lock();
-            let (state, status) = match (heard.undecodable, heard.fetching.is_some()) {
+            let (state, status) = match (heard.cannot_decode(), heard.fetching.is_some()) {
                 (true, _) => ("STOPPED", "ERROR_OCCURRED"),
                 (false, true) => ("PLAYING", "OK"),
                 (false, false) => ("STOPPED", "OK"),
@@ -625,11 +637,7 @@ fn answer(mut stream: TcpStream, heard: &Arc<Mutex<Heard>>) {
 
         "GetPositionInfo" => {
             let held = heard.lock();
-            let heard_for = if held.undecodable {
-                Duration::ZERO
-            } else {
-                held.heard_for()
-            };
+            let heard_for = held.heard_for();
 
             drop(held);
             format!("<Track>1</Track><RelTime>{}</RelTime>", clock(heard_for))

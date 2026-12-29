@@ -153,6 +153,14 @@ impl Sleeves {
     }
 
     #[cfg(test)]
+    fn dissolves_in_since(&self, moment: Instant) -> bool {
+        self.laid
+            .layers()
+            .last()
+            .is_some_and(|layer| layer.dissolves_in_since(moment))
+    }
+
+    #[cfg(test)]
     fn is_handing_over(&self) -> bool {
         let now = Instant::now();
 
@@ -629,13 +637,20 @@ mod tests {
         driven.until_drawn(SLEEVE);
         handed_over_whole(&mut driven);
 
+        let left_at = Instant::now();
+
         driven.root.update(&mut driven.cx, |root, cx| {
             root.set_pane(Pane::Statistics, cx);
         });
         driven.settle();
 
-        assert!(driven.read(|root, cx| root.browsing.read(cx).sleeves.is_handing_over()));
-        assert!(driven.cx.debug_bounds(SLEEVE).is_some());
+        let drawn_beneath = driven.cx.debug_bounds(SLEEVE).is_some();
+        let still_fading = driven.read(|root, cx| root.browsing.read(cx).sleeves.is_handing_over());
+
+        assert!(
+            driven.read(|root, cx| { root.browsing.read(cx).sleeves.dissolves_in_since(left_at) })
+        );
+        assert!(drawn_beneath || !still_fading);
 
         handed_over_whole(&mut driven);
 

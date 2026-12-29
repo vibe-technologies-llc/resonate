@@ -68,7 +68,10 @@ struct UnreadableSecrets: Secrets {
     }
 
     @Test func anInstallFromBeforeTheMarkerWithStoredSettingsCountsAsWelcomed() {
-        UserDefaults(suiteName: defaults.names[2])!.set(false, forKey: "online")
+        let kept = UserDefaults(suiteName: defaults.names[2])!
+
+        kept.set(false, forKey: "online")
+        kept.synchronize()
 
         #expect(!owed())
         #expect(store.standing == .seen)

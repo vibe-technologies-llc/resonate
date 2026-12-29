@@ -258,15 +258,25 @@ actor Traces {
     }
 
     @Test func asksArePacedByTheGapBetweenTraces() async {
-        let response = response(takes: .milliseconds(1))
-        let began = ContinuousClock.now
+        let first = HeldSearch()
+        let response = EqualiserResponse(
+            tracing: { curve, _ in
+                if curve.preampDb == 1 { await first.wait() }
+                return [curve.preampDb]
+            },
+            between: .milliseconds(15)
+        )
 
         response.follow(curve(1), rate: nil)
-        try? await Task.sleep(for: .milliseconds(2))
+        await eventually { await first.isWaiting }
         response.follow(curve(2), rate: nil)
+
+        let released = ContinuousClock.now
+        await first.release()
         await eventually { response.decibels.first == 2 }
 
-        #expect(ContinuousClock.now - began >= .milliseconds(15))
+        #expect(response.decibels == [2])
+        #expect(ContinuousClock.now - released >= .milliseconds(15))
     }
 }
 

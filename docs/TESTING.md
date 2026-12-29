@@ -52,9 +52,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   refused without the multicast entitlement have not been seen
 
 ## iOS
-- [S · 0.25.1] Two of the iOS logic tests fail now and then on a busy machine, since they sleep on the wall clock:
-  `asksArePacedByTheGapBetweenTraces` (its 2 ms sleep outlasting the first trace, so nothing is left to pace)
-  and `aFailureForTextTypedPastIsNotReported`
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
   the shared sink, a hog-mode rate switch and its restoration, a 24-bit ramp read back bit for bit
   through a loopback device) need an output device, and the hog and bit-exact halves a device named
@@ -117,24 +114,12 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   been played in place through a real `yt-dlp` and its media host from here
 
 ## Tooling
-- [S · 0.24.1] `WelcomeTests`' `anInstallFromBeforeTheMarkerWithStoredSettingsCountsAsWelcomed` failed
-  once in four consecutive runs of `ios/test-logic.py` on Linux, reading back a `UserDefaults` suite another
-  instance had just written
 
 ## Testing
-- [S · 0.27.1] `a_renderer_is_offered_surround_up_to_the_rate_it_played_it_at_and_high_rates_in_stereo_alone`
-  (`crates/resonate-upnp/tests/renderer.rs`) failed once on CI's macOS runner: at the pace of `FAST_TRIALS` a trial
-  was taken as played before the fake renderer said it cannot decode eight channels
 - [S · 0.27.1] The committed `ui-lab` references predate the tracks listing's present columns and the
   sidebar's centred icons, so `ui-lab check` fails on most of them; taking them again
   (`cargo ui-lab record`) needs a machine with a GPU render node, which KWin's virtual backend
   composites through
-- [S · 0.25.1] `ui-lab check` fails on `huge-library.pane-home` from the day after it is recorded:
-  Home's *Made for you* cards turn with the calendar's day (`taken_in_turn`), which the desktop's
-  stage reads off the clock where the phones' export is weighed at `LAB_MOMENT`
-- [S · 0.25.1] `a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own`
-  (`crates/resonate-ui/src/views/browser/tests/found.rs`) fails about one run in five: it counts the
-  listing's rows without waiting for the listing to be read again after the song is kept
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
   drag-icon behaviour is untried

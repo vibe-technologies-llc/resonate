@@ -243,17 +243,19 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
     }
 
     @Test func aFailureForTextTypedPastIsNotReported() async {
+        let held = HeldSearch()
         let search = model { query in
             if query == "bad" {
-                try await Task.sleep(for: .milliseconds(100))
+                await held.wait()
                 throw Refusal()
             }
             return found(title: query)
         }
         search.text = "bad"
-        try? await Task.sleep(for: .milliseconds(60))
+        await eventually { await held.isWaiting }
         search.text = "good"
         await eventually { search.answered == "good" }
+        await held.release()
         try? await Task.sleep(for: .milliseconds(200))
 
         #expect(reported.count == 0)
