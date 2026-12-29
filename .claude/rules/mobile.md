@@ -725,7 +725,8 @@ one** (`musicbrainz.md`):
 - `Asking::layered_by` wraps the enrichment pass's `Online` in a `resonate_musicbrainz::Layered` with
   the kept answers (`kept.sqlite` under the sync folder's `musicbrainz/`, opened on first use), the
   copy held (`Layers::mirrored`, the `Mirrored` of `sync/copied.rs`, empty without one) and the
-  online devices (`sync/consulted.rs`, `Consulting` over the running `Sync`).
+  online devices (`sync/consulted.rs`, `Consulting` over the running `Sync`). Every page and search
+  asks the same layers through `MobilePlayer::lookups` (`musicbrainz.md`).
 - Every `start` hands the `Sync` a `Consultable` over the copy and the kept answers
   (`ConsultedHere::of`), so a phone answers another device from what it holds, offers its copy
   onward as a desktop does, and the answers both kept travel when they meet.
@@ -1473,7 +1474,7 @@ with `Range`; `android.md`'s *A download that breaks off resumes* has the whole 
 The boundary holds the same two gates as the desktop's `metered.rs`, over one `Metering` in
 `Services`: `report_connection(ConnectionMeter)` is how a phone says what its network is (`Unknown`
 where it cannot tell, which is not metered), `configure_enrich_on_metered(allowed)` (default off,
-so lookups are skipped while metered) and `configure_download_on_metered(allowed)` (default
+so lookups are skipped while metered, but for what a copy of MusicBrainz held here answers, `musicbrainz.md`) and `configure_download_on_metered(allowed)` (default
 on) are the two switches, each meaning allowed while metered as the desktop's do, and `downloads_wait_on_the_meter()` says whether a download is
 waiting. The lookup gate is on the one `Client` (`online.md`) and ends an enrichment pass
 `Metered` (each phone saying *Stopped: the connection is metered*), and one song's lookup

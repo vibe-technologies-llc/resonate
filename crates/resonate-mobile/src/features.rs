@@ -27,13 +27,14 @@ use crate::{
     catalog_extras::the_listeners_calendar,
     documents::location,
     enrichment::Asking,
+    internet::Internet,
     lyrics::KeptSheets,
     output::{OutputFormat, OutputMixer, OutputStream},
     wrapped::WrappedYear,
 };
 
 pub(crate) struct Services {
-    pub(crate) online: Online,
+    pub(crate) online: Internet,
     pub(crate) spotify_grants: Arc<crate::spotify::KeptByThePhone>,
     pub(crate) spotify_signing: crate::spotify::SigningIn,
     pub(crate) lastfm_signing: crate::online_tools::LastfmSigning,
@@ -76,7 +77,7 @@ impl Default for Services {
 
         let auto_eq = resonate_online::AutoEq::new(Arc::clone(online.client()), None);
         Self {
-            online,
+            online: Internet::over(online),
             spotify_grants,
             spotify_signing: crate::spotify::SigningIn::default(),
             lastfm_signing: crate::online_tools::LastfmSigning::default(),
@@ -664,8 +665,7 @@ impl MobilePlayer {
         if let Some(link) = SongLink::read(&text) {
             if let SongLink::MusicBrainz(id) = &link {
                 return self
-                    .services
-                    .online
+                    .lookups()
                     .recording(id)
                     .map_err(|source| Error::reference(LookupOp::Recording, source))
                     .map(|song| {
@@ -687,8 +687,7 @@ impl MobilePlayer {
 
             for isrc in &named.isrcs {
                 let recordings = self
-                    .services
-                    .online
+                    .lookups()
                     .recordings_of_isrc(isrc)
                     .map_err(|source| Error::reference(LookupOp::Isrc, source))?;
 
@@ -707,8 +706,7 @@ impl MobilePlayer {
             };
 
             return self
-                .services
-                .online
+                .lookups()
                 .find_recording(&RecordingAsked {
                     title,
                     artist: named.artist,
@@ -731,8 +729,7 @@ impl MobilePlayer {
         let Some(asked) = resonate_library::songs_asked(&text) else {
             return Ok(Vec::new());
         };
-        self.services
-            .online
+        self.lookups()
             .find_songs(&asked)
             .map_err(|source| Error::reference(LookupOp::FindRecording, source))
             .map(|songs| searched_songs(&asked, songs))
@@ -818,8 +815,7 @@ impl MobilePlayer {
 
         let id = Mbid::new(&id)?;
         let Some(artist) = self
-            .services
-            .online
+            .lookups()
             .artist(&id)
             .map_err(|source| Error::reference(LookupOp::Artist, source))?
         else {

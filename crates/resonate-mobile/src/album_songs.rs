@@ -34,7 +34,7 @@ impl MobilePlayer {
         }
 
         learned_from(&self.catalog, &key, |release| {
-            self.services.online.release(release)
+            self.lookups().release(release)
         })
     }
 }

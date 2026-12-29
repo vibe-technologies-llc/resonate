@@ -160,7 +160,7 @@ impl MobilePlayer {
             &self.catalog,
             &group,
             || self.require_online(),
-            |id| self.services.online.releases_of_group(id),
+            |id| self.lookups().releases_of_group(id),
         )
     }
 }

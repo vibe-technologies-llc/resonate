@@ -101,6 +101,7 @@ pub(crate) struct Syncing {
     unmetered: Arc<AtomicBool>,
     arrivals: Arc<AtomicU64>,
     copied: Arc<copied::Copied>,
+    peers: Arc<dyn resonate_musicbrainz::Peers>,
     filed_as: FiledAs,
 }
 
@@ -139,7 +140,7 @@ impl Syncing {
         consulted::Layers {
             kept: self.kept(),
             mirrored: Arc::clone(&self.copied.mirrored),
-            peers: consulted::peers_through(Arc::clone(&self.running)),
+            peers: Arc::clone(&self.peers),
         }
     }
 
@@ -171,6 +172,8 @@ impl Syncing {
     }
 
     pub(crate) fn under(folder: PathBuf) -> Self {
+        let running = Arc::new(Mutex::new(None));
+
         Self {
             reaching: Mutex::new(Reaching::default()),
             shared_name: Mutex::new(String::new()),
@@ -178,7 +181,8 @@ impl Syncing {
             server: Mutex::new(None),
             chosen_server: Mutex::new(None),
             resolving: Mutex::new(None),
-            running: Arc::new(Mutex::new(None)),
+            peers: consulted::peers_through(Arc::clone(&running)),
+            running,
             failed: Mutex::new(None),
             kept: std::sync::OnceLock::new(),
             unmetered: Arc::new(AtomicBool::new(false)),

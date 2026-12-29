@@ -82,8 +82,7 @@ impl MobilePlayer {
                 {
                     for code in names.barcodes {
                         for release in self
-                            .services
-                            .online
+                            .lookups()
                             .releases_by_barcode(&code)
                             .map_err(follow_error)?
                         {
@@ -106,7 +105,7 @@ impl MobilePlayer {
             }
 
             Some(FollowedLink::Artist(ArtistLink::MusicBrainz(id))) => {
-                if let Some(artist) = self.services.online.artist(&id).map_err(follow_error)? {
+                if let Some(artist) = self.lookups().artist(&id).map_err(follow_error)? {
                     collection.artists.push(SearchArtist {
                         id: id.to_string(),
                         name: artist.name,
@@ -253,9 +252,7 @@ impl MobilePlayer {
         for song in playlist.songs.into_iter().take(read_at_most) {
             match song {
                 ListedSong::Recording(id) => {
-                    if let Some(recording) =
-                        self.services.online.recording(&id).map_err(follow_error)?
-                    {
+                    if let Some(recording) = self.lookups().recording(&id).map_err(follow_error)? {
                         songs.push(search_song(recording.into(), &[]));
                     }
                 }

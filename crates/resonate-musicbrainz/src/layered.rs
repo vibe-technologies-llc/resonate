@@ -1,4 +1,11 @@
-use std::{path::Path, sync::Arc};
+use std::{
+    io,
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 use parking_lot::RwLock;
 use resonate_core::{Isrc, Link, Mbid, SourceId};
@@ -47,6 +54,7 @@ pub struct Layered {
     mirror: Option<Arc<Mirrored>>,
     peers: Option<Arc<dyn Peers>>,
     fallback: Option<Arc<dyn Reference>>,
+    unreached: Option<AtomicBool>,
 }
 
 impl Layered {
@@ -57,6 +65,7 @@ impl Layered {
             mirror: None,
             peers: None,
             fallback: None,
+            unreached: None,
         }
     }
 
@@ -79,6 +88,13 @@ impl Layered {
         Self {
             source,
             fallback,
+            ..self
+        }
+    }
+
+    pub fn leaving_a_network_once_unreached(self) -> Self {
+        Self {
+            unreached: Some(AtomicBool::new(false)),
             ..self
         }
     }
@@ -125,6 +141,20 @@ impl Layered {
         None
     }
 
+    fn has_left_the_network(&self) -> bool {
+        self.unreached
+            .as_ref()
+            .is_some_and(|unreached| unreached.load(Ordering::Acquire))
+    }
+
+    fn weigh_a_failure(&self, error: &resonate_library::Error) {
+        if let (Some(unreached), resonate_library::Error::Unreachable { .. }) =
+            (&self.unreached, error)
+        {
+            unreached.store(true, Ordering::Release);
+        }
+    }
+
     fn kept_here(&self, asked: &Asked, answer: &Answer) {
         if let Some(kept) = &self.kept
             && let Err(error) = kept.keep(asked, answer)
@@ -156,7 +186,15 @@ impl Layered {
         let Some(fallback) = &self.fallback else {
             return Ok(miss);
         };
-        let answer = online(fallback.as_ref())?;
+
+        if self.has_left_the_network() {
+            return Err(resonate_library::Error::Unreachable {
+                op: asked.op(),
+                source: io::ErrorKind::NotConnected.into(),
+            });
+        }
+
+        let answer = online(fallback.as_ref()).inspect_err(|error| self.weigh_a_failure(error))?;
 
         if !answer.is_a_miss() {
             self.kept_here(&asked, &answer);

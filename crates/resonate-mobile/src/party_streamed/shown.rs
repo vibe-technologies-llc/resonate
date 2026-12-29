@@ -6,7 +6,7 @@ use std::{
 use parking_lot::Mutex;
 use resonate_codec::{Sources, probe, probe_cover_art};
 use resonate_core::{MediaLocation, Recording, SourceId};
-use resonate_library::{LookupOp, LyricsAhead, LyricsAsked, Reference};
+use resonate_library::{LookupOp, LyricsAhead, LyricsAsked};
 use resonate_lyrics::read_lyrics;
 
 use super::{PartyStreaming, Streamed, row_streamed_at};

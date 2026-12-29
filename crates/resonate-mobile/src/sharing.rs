@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use resonate_core::{Isrc, Mbid};
-use resonate_library::{Reference, Shared};
+use resonate_library::Shared;
 use rusqlite::OptionalExtension;
 
 use crate::{Error, MobilePlayer, Result, StoreOp, Track, catalog::Catalog};
@@ -18,11 +18,13 @@ impl MobilePlayer {
             let mut shared = shared;
 
             if !shared.goes_through_song_link()
-                && let Some(link) = (&self.services.online as &dyn Reference)
-                    .streamed_at(&shared.asked())
-                    .map_err(|source| {
-                        Error::reference(resonate_library::LookupOp::StreamLink, source)
-                    })?
+                && let Some(link) =
+                    self.services
+                        .online
+                        .streamed_at(&shared.asked())
+                        .map_err(|source| {
+                            Error::reference(resonate_library::LookupOp::StreamLink, source)
+                        })?
             {
                 shared.links.insert(0, link);
             }

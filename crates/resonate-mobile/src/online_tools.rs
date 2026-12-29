@@ -101,8 +101,7 @@ pub struct LastfmSignedIn {
 impl MobilePlayer {
     pub fn search_albums_online(&self, text: String) -> Result<Vec<SearchAlbum>> {
         self.require_online()?;
-        self.services
-            .online
+        self.lookups()
             .find_albums(&text)
             .map_err(|source| Error::reference(LookupOp::FindReleaseGroup, source))
             .map(|albums| {
@@ -121,8 +120,7 @@ impl MobilePlayer {
 
     pub fn search_artists_online(&self, text: String) -> Result<Vec<SearchArtist>> {
         self.require_online()?;
-        self.services
-            .online
+        self.lookups()
             .find_artist(&text)
             .map_err(|source| Error::reference(LookupOp::FindArtist, source))
             .map(|artists| {
@@ -142,8 +140,7 @@ impl MobilePlayer {
         self.require_online()?;
 
         let discography = self
-            .services
-            .online
+            .lookups()
             .release_groups_of(&Mbid::new(&id)?, from)
             .map_err(|source| Error::reference(LookupOp::ReleaseGroupsOfArtist, source))?;
         Ok(SearchDiscography {
@@ -164,8 +161,7 @@ impl MobilePlayer {
 
     pub fn online_releases(&self, group: String) -> Result<Vec<SearchRelease>> {
         self.require_online()?;
-        self.services
-            .online
+        self.lookups()
             .releases_of_group(&Mbid::new(&group)?)
             .map_err(|source| Error::reference(LookupOp::ReleasesOfGroup, source))
             .map(|releases| {
@@ -199,8 +195,7 @@ impl MobilePlayer {
         self.require_online()?;
 
         let Some(release) = self
-            .services
-            .online
+            .lookups()
             .release(&Mbid::new(&id)?)
             .map_err(|source| Error::reference(LookupOp::Release, source))?
         else {

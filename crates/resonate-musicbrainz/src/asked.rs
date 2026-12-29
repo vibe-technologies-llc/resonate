@@ -1,8 +1,8 @@
 use resonate_core::{Isrc, Mbid, folded_letters};
 use resonate_library::{
     AlbumMatch, ArtistMatch, ArtistPressings, ArtistProfile, Barcode, BarcodeMatch, ByArtist,
-    Discography, GroupAsked, GroupMatch, Recording, RecordingAsked, RecordingMatch, Release,
-    ReleaseAsked, ReleaseGroup, ReleaseMatch, SongsAsked,
+    Discography, GroupAsked, GroupMatch, LookupOp, Recording, RecordingAsked, RecordingMatch,
+    Release, ReleaseAsked, ReleaseGroup, ReleaseMatch, SongsAsked,
 };
 
 use crate::{
@@ -75,6 +75,23 @@ impl Entity {
 }
 
 impl Asked {
+    pub const fn op(&self) -> LookupOp {
+        match self {
+            Self::Release(_) => LookupOp::Release,
+            Self::FindRelease(_) | Self::Barcode(_) => LookupOp::FindRelease,
+            Self::Recording(_) => LookupOp::Recording,
+            Self::Isrc(_) => LookupOp::Isrc,
+            Self::FindRecording(_) | Self::FindSongs(_) => LookupOp::FindRecording,
+            Self::Group(_) => LookupOp::ReleaseGroup,
+            Self::FindGroup(_) | Self::FindAlbums(_) => LookupOp::FindReleaseGroup,
+            Self::Artist(_) => LookupOp::Artist,
+            Self::FindArtist(_) => LookupOp::FindArtist,
+            Self::GroupsOf { .. } => LookupOp::ReleaseGroupsOfArtist,
+            Self::ReleasesOfGroup(_) => LookupOp::ReleasesOfGroup,
+            Self::ReleasesOfArtist { .. } => LookupOp::ReleasesOfArtist,
+        }
+    }
+
     pub fn encoded(&self) -> Vec<u8> {
         let mut writer = Writer::new();
 

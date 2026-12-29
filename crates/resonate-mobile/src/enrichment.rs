@@ -25,6 +25,7 @@ use resonate_library::{
     due_again, due_parameters, either_way, group_asked, needs_its_releases_told, recording_asked,
     release_asked, the_strict_recording, top_group, top_release, walk,
 };
+use resonate_musicbrainz::Mirrored;
 use resonate_online::{AcoustId, Client, Online};
 use rusqlite::{OptionalExtension, params, params_from_iter, types::Value};
 
@@ -35,6 +36,7 @@ use crate::{
     catalog_extras::{kept_picture, unreferenced_picture_dropped},
     documents::location,
     features::{ArtistInformation, recognised_through},
+    internet::layered,
 };
 
 const LISTED_APART: char = '\n';
@@ -102,6 +104,7 @@ pub(crate) struct Asking {
     reference: Arc<dyn Reference>,
     client: Arc<Client>,
     printer: Option<Arc<dyn Fingerprints>>,
+    copy: Option<Arc<Mirrored>>,
 }
 
 impl Asking {
@@ -110,17 +113,16 @@ impl Asking {
             reference: Arc::new(Online::with_client(Arc::clone(&client))),
             client,
             printer: None,
+            copy: None,
         }
     }
 
     pub(crate) fn layered_by(self, layers: crate::sync::Layers) -> Self {
-        let layered = resonate_musicbrainz::Layered::new()
-            .keeping(layers.kept)
-            .mirrored(Some(layers.mirrored))
-            .consulting(Some(layers.peers))
-            .falling_back_on(Some(self.reference));
+        let copy = Arc::clone(&layers.mirrored);
+        let layered = layered(layers, self.reference).leaving_a_network_once_unreached();
         Self {
             reference: Arc::new(layered),
+            copy: Some(copy),
             ..self
         }
     }
@@ -152,6 +154,15 @@ impl Asking {
         } else {
             None
         }
+    }
+
+    fn is_asked_of_a_copy(&self) -> bool {
+        self.copy.as_ref().is_some_and(|copy| copy.held().is_some())
+    }
+
+    fn lookups_held_back(&self) -> Option<Ended> {
+        self.held_back()
+            .filter(|held| !(matches!(held, Ended::Metered) && self.is_asked_of_a_copy()))
     }
 
     fn ended_by(&self, op: LookupOp, source: resonate_library::Error) -> Ended {
@@ -358,7 +369,7 @@ impl MobilePlayer {
         options: EnrichmentOptions,
         told: Arc<Told>,
     ) -> bool {
-        if !asking.is_reaching() {
+        if asking.lookups_held_back().is_some() {
             return false;
         }
 
@@ -538,7 +549,7 @@ fn run(
                 told.finished_workers.load(Ordering::Acquire) >= workers_before + workers;
 
             if workers_done && pictures.waiting() == 0 {
-                return Ok(());
+                return pass.what_was_left();
             }
 
             told.wait_after(observed);
@@ -653,7 +664,7 @@ struct Fetching {
 
 impl Reads<Picture> for Fetching {
     fn read(&self, picture: Picture) {
-        if !self.told.is_cancelled() && self.asking.is_reaching() {
+        if !self.told.is_cancelled() {
             fetch(&self.catalog, &self.asking, &self.tally, picture);
         }
     }
@@ -664,6 +675,10 @@ impl Reads<Picture> for Fetching {
 }
 
 fn fetch(catalog: &Catalog, asking: &Asking, tally: &Tally, picture: Picture) {
+    if !asking.is_reaching() {
+        return;
+    }
+
     let reference = &*asking.reference;
     let landed = match picture {
         Picture::Cover {
@@ -751,6 +766,8 @@ impl Walker for Walking<'_, '_> {
             .set(pass.first.borrow_mut().remove(&ask));
         Tally::count(&pass.tally.asked, 1);
 
+        pass.left_now.set(false);
+
         match &ask {
             Ask::Album(key) => pass.album(key)?,
             Ask::Track(id) => pass.track(*id)?,
@@ -771,6 +788,8 @@ struct Pass<'a> {
     pictured: RefCell<BTreeSet<String>>,
     first: RefCell<BTreeSet<Ask>>,
     pictured_at_once: Cell<bool>,
+    left_now: Cell<bool>,
+    left: RefCell<Option<Ended>>,
 }
 
 impl<'a> Pass<'a> {
@@ -792,6 +811,8 @@ impl<'a> Pass<'a> {
             pictured: RefCell::new(BTreeSet::new()),
             first: RefCell::new(BTreeSet::new()),
             pictured_at_once: Cell::new(false),
+            left_now: Cell::new(false),
+            left: RefCell::new(None),
         }
     }
 
@@ -926,20 +947,26 @@ impl<'a> Pass<'a> {
             self.album(&album)?;
         }
 
+        self.left_now.set(false);
         self.track(id)?;
+        self.left_now.set(false);
 
         if let Some(artist) = self.catalog.track(id)?.artist_mbid {
             self.catalog.take_in_artists()?;
             self.artist(&artist)?;
         }
-        Ok(())
+
+        match self.tally.matched.load(Ordering::Relaxed) {
+            0 => self.what_was_left(),
+            _ => Ok(()),
+        }
     }
 
     fn go_on(&self) -> Asked<()> {
         if self.told.is_cancelled() {
             return Err(Ended::Cancelled);
         }
-        match self.asking.held_back() {
+        match self.asking.lookups_held_back() {
             Some(held) => Err(held),
             None => Ok(()),
         }
@@ -959,8 +986,25 @@ impl<'a> Pass<'a> {
         {
             Ok(reply) => Ok(reply),
             Err(resonate_library::Error::RefusedInARow { .. }) => Err(Ended::Refused),
-            Err(source) => Err(self.asking.ended_by(op, source)),
+            Err(source) => self.left_or_ended(self.asking.ended_by(op, source)),
         }
+    }
+
+    fn left_or_ended<T>(&self, ended: Ended) -> Asked<Reply<T>> {
+        if self.told.is_cancelled()
+            || !self.asking.is_asked_of_a_copy()
+            || !matches!(ended, Ended::Metered | Ended::Unreachable(_))
+        {
+            return Err(ended);
+        }
+
+        self.left_now.set(true);
+        self.left.borrow_mut().get_or_insert(ended);
+        Ok(Reply::Refused)
+    }
+
+    fn what_was_left(&self) -> Asked<()> {
+        self.left.borrow_mut().take().map_or(Ok(()), Err)
     }
 
     fn fruitlessly(&self, since: RefusedBefore) -> Fruitless {
@@ -1040,6 +1084,10 @@ impl<'a> Pass<'a> {
     }
 
     fn album_missed(&self, held: &AlbumHeld, since: RefusedBefore) -> Asked<()> {
+        if self.left_now.get() {
+            return Ok(());
+        }
+
         self.catalog
             .stamp_album_asked(&held.key, self.fruitlessly(since), SystemTime::now())?;
         Ok(())
@@ -1141,6 +1189,10 @@ impl<'a> Pass<'a> {
     }
 
     fn look_again_for_covers(&self, now: SystemTime) -> Asked<()> {
+        if !self.asking.is_reaching() {
+            return self.go_on();
+        }
+
         for picture in self.catalog.covers_due(now)? {
             self.go_on()?;
 
@@ -1188,6 +1240,7 @@ impl<'a> Pass<'a> {
         };
         match found {
             Some((recording, _)) => self.take_recording(&held, &recording, since),
+            None if self.left_now.get() => Ok(()),
 
             None => {
                 self.catalog
@@ -1324,6 +1377,8 @@ impl<'a> Pass<'a> {
                 }
                 Ok(())
             }
+
+            Reply::Refused if self.left_now.get() => Ok(()),
 
             Reply::Answered(None) | Reply::Refused => {
                 self.catalog.stamp_artist_asked(
@@ -2901,7 +2956,10 @@ mod tests {
 
     impl Reference for Fake {
         fn source(&self) -> &SourceId {
-            unreachable!("the pass never asks the reference its name")
+            static NAMED: std::sync::LazyLock<SourceId> =
+                std::sync::LazyLock::new(|| SourceId::new("fake").expect("a source name"));
+
+            &NAMED
         }
 
         fn release(&self, id: &Mbid) -> resonate_library::Result<Option<Release>> {
@@ -3095,6 +3153,7 @@ mod tests {
             reference: Arc::clone(fake) as Arc<dyn Reference>,
             client: Arc::new(Client::default()),
             printer: None,
+            copy: None,
         }
     }
 
@@ -3524,6 +3583,122 @@ mod tests {
 
         assert_eq!(status.stopped, Some(EnrichmentStop::Metered));
         assert_eq!(fake.calls.load(Ordering::SeqCst), 0);
+    }
+
+    fn an_empty_copy_in(folder: &Path) {
+        let kept_in = folder.join("musicbrainz");
+
+        std::fs::create_dir_all(&kept_in).expect("the copy's folder");
+        rusqlite::Connection::open(resonate_musicbrainz::mirror_in(&kept_in))
+            .expect("a copy")
+            .execute_batch(&format!(
+                "CREATE TABLE made (format INTEGER, dump TEXT, built INTEGER);
+                 CREATE TABLE dictionaries (kind INTEGER, bytes BLOB);
+                 INSERT INTO made VALUES ({}, '20260101-000000', 1);",
+                resonate_musicbrainz::FORMAT
+            ))
+            .expect("the copy laid out");
+    }
+
+    fn a_pass_past_what_a_copy_lacks(name: &str, network: Fake, meter: Meter) -> Passed {
+        let folder = env::temp_dir().join(format!("resonate-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+
+        an_empty_copy_in(&folder);
+
+        let syncing = crate::sync::Syncing::under(folder.clone());
+        let answered = Catalog::open(Path::new(":memory:")).expect("a catalog");
+        let catalog = Arc::new(Catalog::open(Path::new(":memory:")).expect("a catalog"));
+        let network = Arc::new(network);
+        let metering = Metering::new();
+
+        songs(&answered, "Album", 10);
+        songs(&catalog, "Unknown", 1);
+        songs(&catalog, "Album", 10);
+
+        passed_asking(
+            &Arc::new(answered),
+            &asking(&Arc::new(Fake::default())).layered_by(syncing.layered_lookups()),
+            &Arc::new(Told::default()),
+        );
+        metering.report(meter);
+
+        let status = passed_asking(
+            &catalog,
+            &Asking {
+                client: Arc::new(Client::default().gated_by(Gate::new(metering.clone(), true))),
+                ..asking(&network)
+            }
+            .layered_by(syncing.layered_lookups()),
+            &Arc::new(Told::default()),
+        );
+        let _ = std::fs::remove_dir_all(&folder);
+
+        Passed {
+            status,
+            catalog,
+            network,
+        }
+    }
+
+    struct Passed {
+        status: EnrichmentStatus,
+        catalog: Arc<Catalog>,
+        network: Arc<Fake>,
+    }
+
+    impl Passed {
+        fn stamped_and_matched(&self, title: &str) -> (bool, bool) {
+            self.catalog
+                .0
+                .lock()
+                .query_row(
+                    "SELECT count(a.asked) + count(a.answered), count(a.release)
+                       FROM documents d JOIN album_art a ON a.album_key = d.album_key
+                      WHERE d.album = ?1",
+                    [title],
+                    |row| Ok((row.get::<_, i64>(0)? > 0, row.get::<_, i64>(1)? > 0)),
+                )
+                .expect("the album's details")
+        }
+    }
+
+    #[test]
+    fn a_metered_pass_over_a_copy_matches_what_it_holds_and_leaves_the_rest_due() {
+        let passed = a_pass_past_what_a_copy_lacks(
+            "metered-copy",
+            Fake {
+                failing: Some(Failing::Metered),
+                ..Fake::default()
+            },
+            Meter::Metered,
+        );
+
+        assert_eq!(passed.status.stopped, Some(EnrichmentStop::Metered));
+        assert_eq!(passed.stamped_and_matched("Album"), (true, true));
+        assert_eq!(passed.stamped_and_matched("Unknown"), (false, false));
+        assert_eq!(passed.network.covers.load(Ordering::SeqCst), 0);
+        assert_eq!(marks(&passed.catalog), 1);
+    }
+
+    #[test]
+    fn a_pass_over_a_copy_with_no_internet_asks_the_network_once_and_goes_on() {
+        let passed = a_pass_past_what_a_copy_lacks(
+            "unreached-copy",
+            Fake {
+                failing: Some(Failing::Unreachable),
+                ..Fake::default()
+            },
+            Meter::Unmetered,
+        );
+        let asked = passed.network.asked.lock();
+        let albums = asked.iter().filter(|asked| asked.starts_with("album "));
+
+        assert_eq!(passed.status.stopped, Some(EnrichmentStop::Unreachable));
+        assert_eq!(passed.stamped_and_matched("Album"), (true, true));
+        assert_eq!(passed.stamped_and_matched("Unknown"), (false, false));
+        assert_eq!(albums.count(), 1);
+        assert_eq!(marks(&passed.catalog), 1);
     }
 
     #[test]

@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use parking_lot::Mutex;
 use resonate_core::SourceId;
-use resonate_library::{LookupOp, LyricsAhead, LyricsAsked, Reference};
+use resonate_library::{LookupOp, LyricsAhead, LyricsAsked};
 use resonate_lyrics::{Detail, LyricLine, Lyrics, Timing, Voice, read_document, read_lyrics};
 
 use crate::{

@@ -25,6 +25,7 @@ mod foreign;
 mod harness;
 mod hinted;
 mod history;
+mod internet;
 #[cfg(any(test, feature = "lab"))]
 mod lab;
 mod language;

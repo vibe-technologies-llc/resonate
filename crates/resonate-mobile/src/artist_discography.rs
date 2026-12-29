@@ -88,7 +88,7 @@ impl MobilePlayer {
         }
 
         learned_discography(&self.catalog, &name, |artist, from| {
-            self.services.online.release_groups_of(artist, from)
+            self.lookups().release_groups_of(artist, from)
         })
     }
 
@@ -98,7 +98,7 @@ impl MobilePlayer {
         }
 
         learned_songs(&self.catalog, &name, |group| {
-            self.services.online.releases_of_group(group)
+            self.lookups().releases_of_group(group)
         })
     }
 
@@ -123,7 +123,7 @@ impl MobilePlayer {
         }
 
         learned_group(&self.catalog, &group, |group| {
-            self.services.online.releases_of_group(group)
+            self.lookups().releases_of_group(group)
         })
     }
 }

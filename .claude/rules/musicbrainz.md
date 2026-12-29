@@ -4,6 +4,7 @@ paths:
   - "crates/resonate/src/musicbrainz.rs"
   - "crates/resonate/src/online.rs"
   - "crates/resonate-mobile/src/enrichment.rs"
+  - "crates/resonate-mobile/src/internet.rs"
   - "crates/resonate-mobile/src/sync/consulted.rs"
   - "fuzz/fuzz_targets/musicbrainz.rs"
   - "fuzz/fuzz_targets/replication.rs"
@@ -44,6 +45,31 @@ held. Otherwise it is `None`, as before, so `online = false` still sends nothing
 and `enrich` still says `OnlineOff`. The phones wrap their `Online` the same way
 (`Asking::layered_by`), with kept answers, peers and the copy a desktop gave them where they keep one
 (*A copy handed to another device*).
+
+**On the phones every MusicBrainz lookup goes through the layers, and the type says so.**
+`Services.online` is an `Internet` (`internet.rs`), a wrapper of `Online` with no MusicBrainz method
+at all: only covers, portraits, lyrics, links and what a service streams. A search of the online
+catalogue, an album's, artist's or release's page, a discography, an album's songs, a wanted
+release and a linked recording are asked of `MobilePlayer::lookups`, the layers over that network,
+so asking the internet past the copy does not compile
+(`every_page_of_the_online_catalogue_is_answered_here_before_the_network`,
+`what_nothing_nearer_holds_is_still_asked_of_the_network`). The devices asked are one `Consulting`
+kept by `Syncing`, so a silent one is passed over by the next lookup too, not waited on again
+(`a_device_that_did_not_answer_is_passed_over_by_the_next_lookup_too`).
+
+**A phone's pass goes on without the network where it holds a copy.** With a copy held, a metered
+connection does not hold the pass's lookups back, and neither it nor an unreachable network ends
+the pass at the first miss: `Pass::left_or_ended` leaves that album, song or artist unstamped,
+still due, and goes on to the next, and `Pass::what_was_left` ends the pass as `Metered` or
+`Unreachable`, keeping its mark so a later start asks for the rest. Covers and lyrics, which only
+the network has, wait. `leaving_a_network_once_unreached` asks a network found unreachable
+no more in that pass, so each miss does not wait out a timeout
+(`a_metered_pass_over_a_copy_matches_what_it_holds_and_leaves_the_rest_due`,
+`a_pass_over_a_copy_with_no_internet_asks_the_network_once_and_goes_on`,
+`a_network_left_once_unreached_is_asked_once_and_every_later_miss_is_told_unreachable`). With no
+copy held, either ends the pass at once. Looking one song up again (`refresh_one`) still needs the
+network, since it forgets what was matched first. *Online* off refuses every lookup on the phones,
+the copy's too.
 
 **The look for new releases is the one pass that passes over the layers**: a kept answer or the
 export would answer an artist's browse with what was known when it was kept, so

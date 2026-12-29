@@ -12,9 +12,9 @@ use resonate_core::{Isrc, Link, Mbid, SourceId};
 use resonate_library::{
     AlbumLink, AlbumMatch, AlbumNames, ArtistLink, ArtistMatch, ArtistPressings, ArtistProfile,
     Barcode, BarcodeMatch, CoverArt, Credit, Discography, GroupAsked, GroupMatch, Issued,
-    LinkNames, LinkedPlaylist, LinkedProfile, LyricText, LyricsAsked, PlaylistLink, ProfileLink,
-    Recording, RecordingAsked, RecordingMatch, RecordingRelease, Reference, Release, ReleaseAsked,
-    ReleaseGroup, ReleaseMatch, SongLink, SongsAsked, StreamAsked, Wording,
+    LinkNames, LinkedPlaylist, LinkedProfile, LookupOp, LyricText, LyricsAsked, PlaylistLink,
+    ProfileLink, Recording, RecordingAsked, RecordingMatch, RecordingRelease, Reference, Release,
+    ReleaseAsked, ReleaseGroup, ReleaseMatch, SongLink, SongsAsked, StreamAsked, Wording,
 };
 use resonate_musicbrainz::{
     Answer, Asked, Error, Heard, KEPT_FRESH_FOR, Kept, KeptAnswer, Layer, Layered, Peers,
@@ -409,6 +409,7 @@ fn kept_answers_laid_out_by_a_later_build_are_refused_and_this_builds_open_again
 struct Online {
     source: SourceId,
     asked: AtomicUsize,
+    unreachable: bool,
 }
 
 impl Default for Online {
@@ -416,6 +417,7 @@ impl Default for Online {
         Self {
             source: SourceId::new("musicbrainz").expect("a source name"),
             asked: AtomicUsize::new(0),
+            unreachable: false,
         }
     }
 }
@@ -439,7 +441,14 @@ impl Reference for Online {
 
     fn recording(&self, _: &Mbid) -> resonate_library::Result<Option<Recording>> {
         self.asked.fetch_add(1, Ordering::Relaxed);
-        Ok(Some(slow_water()))
+
+        match self.unreachable {
+            true => Err(resonate_library::Error::Unreachable {
+                op: LookupOp::Recording,
+                source: std::io::ErrorKind::TimedOut.into(),
+            }),
+            false => Ok(Some(slow_water())),
+        }
     }
 
     fn recordings_of_isrc(&self, _: &Isrc) -> resonate_library::Result<Vec<Recording>> {
@@ -620,4 +629,42 @@ fn the_network_is_asked_only_where_nothing_nearer_answers_and_its_answer_is_kept
     assert_eq!(again, Some(slow_water()));
     assert_eq!(online.asked.load(Ordering::Relaxed), 1);
     assert_eq!(desk.asked.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_network_left_once_unreached_is_asked_once_and_every_later_miss_is_told_unreachable() {
+    let online = Arc::new(Online {
+        unreachable: true,
+        ..Online::default()
+    });
+    let kept = Arc::new(Kept::in_memory().expect("a kept store"));
+
+    let layered = Layered::new()
+        .keeping(Some(Arc::clone(&kept)))
+        .falling_back_on(Some(Arc::clone(&online) as Arc<dyn Reference>))
+        .leaving_a_network_once_unreached();
+
+    let first = layered.recording(&mbid(SLOW_WATER));
+    let next = layered.recording(&mbid(SLOW_WATER));
+
+    kept.keep(
+        &Asked::Recording(mbid(SLOW_WATER)),
+        &Answer::Recording(Some(slow_water())),
+    )
+    .expect("an answer kept");
+
+    let held = layered.recording(&mbid(SLOW_WATER)).expect("answered here");
+
+    for failed in [first, next] {
+        assert!(matches!(
+            failed,
+            Err(resonate_library::Error::Unreachable {
+                op: LookupOp::Recording,
+                ..
+            })
+        ));
+    }
+
+    assert_eq!(online.asked.load(Ordering::Relaxed), 1);
+    assert_eq!(held, Some(slow_water()));
 }

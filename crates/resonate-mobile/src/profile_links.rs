@@ -1,6 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use resonate_library::{KEPT_IN_STEP_EVERY, LookupOp, PlaylistLink, ProfileLink, Reference as _};
+use resonate_library::{KEPT_IN_STEP_EVERY, LookupOp, PlaylistLink, ProfileLink};
 use rusqlite::{Connection, params};
 
 use crate::{Error, MobilePlayer, Result, StoreOp, collections::ImportedPlaylist};
