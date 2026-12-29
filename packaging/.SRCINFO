@@ -39,7 +39,7 @@ pkgname = resonate-player-git
 
 pkgname = resonate-signin-git
 	pkgdesc = Resonate's YouTube Music sign-in window, on WebKitGTK
-	depends = gcc-libs
+	depends = libgcc
 	depends = gtk3
 	depends = webkit2gtk-4.1
 	depends = libsoup3

@@ -79,7 +79,7 @@ package_resonate-player-git() {
 
 package_resonate-signin-git() {
   pkgdesc="Resonate's YouTube Music sign-in window, on WebKitGTK"
-  depends=('gcc-libs' 'gtk3' 'webkit2gtk-4.1' 'libsoup3')
+  depends=('libgcc' 'gtk3' 'webkit2gtk-4.1' 'libsoup3')
   provides=('resonate-signin')
   conflicts=('resonate-signin')
 
