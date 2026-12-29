@@ -216,6 +216,7 @@ pub enum Refused {
     Unavailable,
     NotHere,
     Unwritable,
+    Overtaken,
 }
 
 pub trait Catalog: Send + Sync + 'static {

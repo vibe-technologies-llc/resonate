@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    mem,
     path::PathBuf,
     sync::{Arc, mpsc as blocking},
     thread::{self, JoinHandle},
@@ -70,6 +71,8 @@ const COMPACT_PAST_BYTES: u64 = 4 * 1024 * 1024;
 const CLOSES_BEFORE_ANSWER_FOR_TOO_OLD: u32 = 3;
 
 const RESETS_OVERTAKEN_AT_MOST: usize = 4;
+
+const WRITES_OVERTAKEN_AT_MOST: usize = 8;
 
 const LARGEST_BUNDLE: usize = LARGEST_RECORD / 2;
 
@@ -319,7 +322,8 @@ struct Running {
 }
 
 enum SinceTheLook {
-    Untouched,
+    Unread,
+    Untouched(LocalShared),
     Edited {
         listed: LocalShared,
         digest: Vec<u8>,
@@ -869,7 +873,7 @@ impl Running {
         let kept = &self.lists[at];
 
         let (Some(local), Some(seen), true) = (kept.at, &kept.seen, kept.access.may_edit()) else {
-            return Ok(SinceTheLook::Untouched);
+            return Ok(SinceTheLook::Unread);
         };
         let Some(listed) = self.catalog.shared_read(local).map_err(Error::Catalog)? else {
             return Ok(SinceTheLook::Removed);
@@ -877,18 +881,35 @@ impl Running {
         let digest = digest_of(&listed);
 
         Ok(if *seen == digest {
-            SinceTheLook::Untouched
+            SinceTheLook::Untouched(listed)
         } else {
             SinceTheLook::Edited { listed, digest }
         })
     }
 
     fn materialised(&mut self, at: usize) -> Result<()> {
-        match self.edited_since_the_look(at)? {
-            SinceTheLook::Untouched => {}
-            SinceTheLook::Edited { listed, digest } => self.edited(at, &listed, digest)?,
-            SinceTheLook::Removed => return self.leaving_at(at),
+        for _ in 0..WRITES_OVERTAKEN_AT_MOST {
+            match self.written_over_what_was_read(at) {
+                Err(Error::Catalog(Refused::Overtaken)) => {}
+                written => return written,
+            }
         }
+
+        Err(Error::Catalog(Refused::Overtaken))
+    }
+
+    fn written_over_what_was_read(&mut self, at: usize) -> Result<()> {
+        let read = match self.edited_since_the_look(at)? {
+            SinceTheLook::Unread => None,
+            SinceTheLook::Untouched(listed) => Some(listed),
+
+            SinceTheLook::Edited { listed, digest } => {
+                self.edited(at, &listed, digest)?;
+                Some(listed)
+            }
+
+            SinceTheLook::Removed => return self.leaving_at(at),
+        };
 
         let device = self.lists[at].device;
         let catalog = Arc::clone(&self.catalog);
@@ -901,7 +922,13 @@ impl Running {
         );
 
         let written = catalog
-            .shared_write(kept.at, &name, &entries, kept.access.may_edit())
+            .shared_write(
+                kept.at,
+                &name,
+                &entries,
+                kept.access.may_edit(),
+                read.as_ref(),
+            )
             .map_err(Error::Catalog)?;
         let mut doing = Doing {
             catalog: catalog.as_ref(),
@@ -1196,6 +1223,25 @@ impl Running {
         closed: bool,
         version: u16,
     ) -> Result<Visit> {
+        let space = self.lists[at].space;
+        let mut changed = false;
+
+        let visited = self
+            .visited_hearing(at, address, closed, version, &mut changed)
+            .await;
+
+        self.written_though_broken_off(space, changed);
+        visited
+    }
+
+    async fn visited_hearing(
+        &mut self,
+        at: usize,
+        address: &str,
+        closed: bool,
+        version: u16,
+        changed: &mut bool,
+    ) -> Result<Visit> {
         let keys = self.lists[at].access.keys()?;
         let (mut send, mut recv) = self.reached(address).await?;
         let device = self.lists[at].device;
@@ -1222,7 +1268,6 @@ impl Running {
 
         send.send(&hello.encoded()).await?;
 
-        let mut changed = false;
         let mut target = None;
         let mut heard_closed = None;
 
@@ -1240,7 +1285,7 @@ impl Running {
                 break;
             };
             match self.heard_in_a_session(at, &keys, FromServer::decoded(&frame)?, &mut target)? {
-                Heard::Read { changed: read } => changed |= read,
+                Heard::Read { changed: read } => *changed |= read,
 
                 Heard::Closed(sealed) => {
                     heard_closed = Some(sealed);
@@ -1256,6 +1301,8 @@ impl Running {
 
         if let Some(sealed) = heard_closed {
             send.finish().await;
+            self.written_if(at, changed)?;
+
             return self
                 .heard_it_closed(at, &keys, &sealed)
                 .map(|_| Visit::Done);
@@ -1265,7 +1312,7 @@ impl Running {
 
         if !viewing {
             closed_now = self
-                .pushed(at, &keys, &mut send, &mut recv, &mut changed)
+                .pushed(at, &keys, &mut send, &mut recv, changed)
                 .await?;
         }
 
@@ -1277,6 +1324,8 @@ impl Running {
         send.finish().await;
 
         if let Some(sealed) = closed_now {
+            self.written_if(at, changed)?;
+
             return self
                 .heard_it_closed(at, &keys, &sealed)
                 .map(|_| Visit::Done);
@@ -1286,7 +1335,7 @@ impl Running {
             return Ok(Visit::Done);
         }
 
-        if changed || self.lists[at].at.is_none() {
+        if mem::take(changed) || self.lists[at].at.is_none() {
             self.materialised(at)?;
         } else {
             let kept = self.lists[at].clone();
@@ -1602,6 +1651,20 @@ impl Running {
     }
 
     async fn reset_once(&mut self, space: SpaceId, removing: Option<MemberId>) -> Result<Reset> {
+        let mut changed = false;
+
+        let reset = self.reset_hearing(space, removing, &mut changed).await;
+
+        self.written_though_broken_off(space, changed);
+        reset
+    }
+
+    async fn reset_hearing(
+        &mut self,
+        space: SpaceId,
+        removing: Option<MemberId>,
+        changed: &mut bool,
+    ) -> Result<Reset> {
         let Some(at) = self.lists.iter().position(|kept| kept.space == space) else {
             return Err(Error::Catalog(Refused::NotHere));
         };
@@ -1635,9 +1698,7 @@ impl Running {
         )
         .await?;
 
-        let mut changed = false;
-
-        let caught_up = match self.caught_up(at, &old_keys, &mut recv, &mut changed).await {
+        let caught_up = match self.caught_up(at, &old_keys, &mut recv, changed).await {
             Err(error) if self.falls_back(&address, version, &error) => return Ok(Reset::Again),
             caught_up => caught_up?,
         };
@@ -1688,7 +1749,7 @@ impl Running {
                 FromServer::decoded(&frame)?,
                 &mut target,
             )? {
-                Heard::Read { changed: read } => changed |= read,
+                Heard::Read { changed: read } => *changed |= read,
                 Heard::Closed(word) => break word,
                 Heard::MadeAnew => return Err(Error::SpaceMadeAnew),
             }
@@ -1742,8 +1803,18 @@ impl Running {
         }
     }
 
-    fn written_if(&mut self, at: usize, changed: bool) -> Result<()> {
-        if changed && !self.lists[at].leaving {
+    fn written_though_broken_off(&mut self, space: SpaceId, mut changed: bool) {
+        let Some(at) = self.lists.iter().position(|kept| kept.space == space) else {
+            return;
+        };
+
+        if let Err(error) = self.written_if(at, &mut changed) {
+            tracing::warn!(%error, "what a visit broken off brought could not be written");
+        }
+    }
+
+    fn written_if(&mut self, at: usize, changed: &mut bool) -> Result<()> {
+        if mem::take(changed) && !self.lists[at].leaving {
             self.materialised(at)?;
         }
 

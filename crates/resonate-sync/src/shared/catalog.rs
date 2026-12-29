@@ -18,6 +18,7 @@ pub trait SharedCatalog: Send + Sync + 'static {
         name: &str,
         entries: &[Recording],
         editable: bool,
+        read: Option<&LocalShared>,
     ) -> Result<LocalShared, Refused>;
 
     fn shared_flag(

@@ -49,6 +49,7 @@ struct Held {
     next: i64,
     lists: Vec<Row>,
     holds_nothing_named: Vec<String>,
+    edited_under_the_next_write: Option<Vec<Option<Recording>>>,
 }
 
 struct Row {
@@ -107,6 +108,15 @@ impl Shelf {
 
         drop(held);
         self.revision.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn edited_under_the_next_write(&self, titles: &[&str]) {
+        self.held.lock().edited_under_the_next_write =
+            Some(titles.iter().map(|title| Some(song(title))).collect());
+    }
+
+    fn was_edited_under_a_write(&self) -> bool {
+        self.held.lock().edited_under_the_next_write.is_none()
     }
 
     fn renamed(&self, at: LocalPlaylistId, name: &str) {
@@ -179,8 +189,26 @@ impl SharedCatalog for Shelf {
         name: &str,
         entries: &[Recording],
         editable: bool,
+        read: Option<&LocalShared>,
     ) -> Result<LocalShared, Refused> {
         let mut held = self.held.lock();
+
+        if let Some(read) = read {
+            let edited = held.edited_under_the_next_write.take();
+            let row = held
+                .lists
+                .iter_mut()
+                .find(|row| row.at == read.at)
+                .ok_or(Refused::Overtaken)?;
+
+            if let Some(edited) = edited {
+                row.entries = edited;
+            }
+
+            if row.name != read.name || row.entries != read.entries {
+                return Err(Refused::Overtaken);
+            }
+        }
 
         let kept: Vec<Option<Recording>> = entries
             .iter()
@@ -1535,6 +1563,125 @@ fn a_member_back_in_a_shared_space_made_anew_and_written_past_their_cursor_reads
 
     assert_eq!(swept, 1);
     assert!(titles.len() > 1);
+}
+
+#[test]
+fn an_edit_landing_between_the_read_and_the_write_is_kept_and_reaches_the_other_person() {
+    let hosted = hosted("edited-under-the-write");
+    let (ada, list, ben, theirs) = two_sharing(&hosted, &["One"]);
+
+    eventually("Ben's copy settling", &ben, || {
+        shown_on(&ben)[0].owed == 0 && ben.shelf.titles_of(theirs) == Some(vec!["One".to_owned()])
+    });
+
+    ben.shelf.edited_under_the_next_write(&["One", "Ben's"]);
+    ada.shelf.edit(list, &["One", "Ada's"]);
+
+    let holds_every_song = |person: &Person, at: LocalPlaylistId| {
+        person.shelf.titles_of(at).is_some_and(|titles| {
+            ["One", "Ada's", "Ben's"]
+                .iter()
+                .all(|title| titles.iter().any(|held| held == title))
+        })
+    };
+
+    eventually("Ada's song landing beside Ben's", &ben, || {
+        ben.shelf.was_edited_under_a_write() && holds_every_song(&ben, theirs)
+    });
+    eventually("Ben's song reaching Ada", &ada, || {
+        holds_every_song(&ada, list)
+    });
+}
+
+#[derive(Default)]
+struct BreaksOffAtAnAppend {
+    kept: Mutex<Vec<Vec<u8>>>,
+    breaks_off: AtomicBool,
+}
+
+impl BreaksOffAtAnAppend {
+    fn answer(&self, heard: &ToServer) -> Vec<FromServer> {
+        let head = self.kept.lock().len() as u64;
+
+        match heard {
+            ToServer::Heads { asked, .. } => vec![FromServer::Heads {
+                heads: asked
+                    .iter()
+                    .map(|asked| SpaceHead {
+                        space: asked.space,
+                        head,
+                        closed: false,
+                    })
+                    .collect(),
+            }],
+
+            ToServer::Share { after, .. } => vec![
+                FromServer::Welcome {
+                    online: Vec::new(),
+                    seen_at: SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
+                    head,
+                    incarnation: None,
+                },
+                FromServer::Records {
+                    entries: (1..)
+                        .zip(self.kept.lock().iter())
+                        .filter(|(seq, _)| seq > after)
+                        .map(|(seq, blob)| Record {
+                            seq,
+                            blob: Some(blob.clone()),
+                        })
+                        .collect(),
+                },
+            ],
+
+            ToServer::Append { .. } if self.breaks_off.load(Ordering::Acquire) => {
+                vec![FromServer::Refused(Refusal::Busy)]
+            }
+
+            ToServer::Append { blobs } => {
+                self.kept.lock().extend(blobs.iter().cloned());
+
+                vec![FromServer::Appended {
+                    count: u32::try_from(blobs.len()).expect("a count"),
+                }]
+            }
+
+            _ => Vec::new(),
+        }
+    }
+}
+
+#[test]
+fn a_song_read_on_a_visit_broken_off_afterwards_is_written_here_all_the_same() {
+    let server = Arc::new(BreaksOffAtAnAppend::default());
+    let hosted = hosted("broken-off");
+
+    let answering = Arc::clone(&server);
+    let scripted = Scripted::answering(move |heard| answering.answer(heard));
+    let ada = hosted.person_reaching("Ada", scripted.address);
+    let list = ada.shelf.made("Mix", &["One"]);
+
+    let invites = ada.shared.share(list).expect("shared");
+
+    eventually("Ada's list kept by the server", &ada, || {
+        shown_on(&ada)[0].owed == 0
+    });
+
+    server.breaks_off.store(true, Ordering::Release);
+
+    let ben = hosted.person_reaching("Ben", scripted.address);
+
+    ben.shared
+        .join(&code_in(&invites.edit.expect("an edit link")), None)
+        .expect("joined");
+    eventually("Ben turned away", &ben, || {
+        shown_on(&ben)[0].standing == SharedStanding::TurnedAway(Refusal::Busy)
+    });
+
+    assert_eq!(
+        ben.shelf.titles_of(local_of(&ben)),
+        Some(vec!["One".to_owned()])
+    );
 }
 
 fn a_server_before_incarnations(heard: &ToServer) -> Vec<FromServer> {

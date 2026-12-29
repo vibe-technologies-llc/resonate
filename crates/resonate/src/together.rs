@@ -12,7 +12,7 @@ use parking_lot::Mutex;
 #[cfg(feature = "ui")]
 use resonate_core::ZoneId;
 use resonate_core::{PlaylistId, Recording};
-use resonate_library::{Library, PlaylistName, SyncedPlaylist};
+use resonate_library::{Library, PlaylistName, SharedAsRead, SyncedPlaylist};
 #[cfg(feature = "ui")]
 use resonate_sync::DeviceId;
 #[cfg(feature = "ui")]
@@ -70,9 +70,13 @@ struct Listed {
 }
 
 fn answered<T>(read: resonate_library::Result<T>) -> std::result::Result<T, Refused> {
-    read.map_err(|error| {
-        tracing::warn!(%error, "the catalog could not answer for a shared playlist");
-        Refused::Unavailable
+    read.map_err(|error| match error {
+        resonate_library::Error::PlaylistMovedSinceDrawn { .. } => Refused::Overtaken,
+
+        error => {
+            tracing::warn!(%error, "the catalog could not answer for a shared playlist");
+            Refused::Unavailable
+        }
     })
 }
 
@@ -106,14 +110,19 @@ impl SharedCatalog for Listed {
         name: &str,
         entries: &[Recording],
         editable: bool,
+        read: Option<&LocalShared>,
     ) -> std::result::Result<LocalShared, Refused> {
         let at = at
             .map(|at| id_of(at).map(|id| (id, at.created)))
             .transpose()?;
+        let read = read.map(|read| SharedAsRead {
+            name: &read.name,
+            entries: &read.entries,
+        });
 
         answered(
             self.library
-                .write_shared_playlist(at, name, entries, editable),
+                .write_shared_playlist(at, name, entries, editable, read),
         )
         .map(local_of)
     }

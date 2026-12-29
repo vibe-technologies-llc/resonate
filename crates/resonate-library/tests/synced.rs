@@ -3018,7 +3018,7 @@ mod shared_lists {
     use std::time::Duration;
 
     use resonate_core::Recording;
-    use resonate_library::{Error, Library};
+    use resonate_library::{Error, Library, SharedAsRead};
 
     fn nothing_held() -> Vec<Recording> {
         vec![Recording {
@@ -3031,15 +3031,61 @@ mod shared_lists {
     }
 
     #[test]
+    fn a_shared_list_changed_or_deleted_since_it_was_read_is_not_written_over() {
+        let library = Library::open_in_memory().expect("a catalog");
+
+        let read = library
+            .write_shared_playlist(None, "Mix", &nothing_held(), true, None)
+            .expect("written");
+        let at = Some((read.id, read.created));
+        let as_read = Some(SharedAsRead {
+            name: &read.name,
+            entries: &read.entries,
+        });
+
+        let unmoved = library.write_shared_playlist(at, "Mix", &nothing_held(), true, as_read);
+
+        assert!(unmoved.is_ok());
+
+        library
+            .rename_playlist(read.id, "Renamed here")
+            .expect("renamed");
+
+        let over_a_rename =
+            library.write_shared_playlist(at, "From a friend", &nothing_held(), true, as_read);
+        let renamed = library
+            .shared_playlist(read.id, read.created)
+            .expect("read")
+            .expect("still held");
+
+        assert!(matches!(
+            over_a_rename,
+            Err(Error::PlaylistMovedSinceDrawn { playlist }) if playlist == read.id
+        ));
+        assert_eq!(renamed.name, "Renamed here");
+
+        library.remove_playlist(read.id).expect("deleted");
+
+        let over_a_deletion =
+            library.write_shared_playlist(at, "From a friend", &nothing_held(), true, as_read);
+
+        assert!(matches!(
+            over_a_deletion,
+            Err(Error::PlaylistMovedSinceDrawn { playlist }) if playlist == read.id
+        ));
+        assert!(library.playlists_shared().expect("read").is_empty());
+    }
+
+    #[test]
     fn a_shared_list_leaves_the_personal_view_and_a_followed_one_refuses_an_edit() {
         let library = Library::open_in_memory().expect("a catalog");
         let own = library.create_playlist("Own").expect("made");
 
         let shared = library
-            .write_shared_playlist(None, "Followed", &nothing_held(), false)
+            .write_shared_playlist(None, "Followed", &nothing_held(), false, None)
             .expect("written");
         let edited = library
-            .write_shared_playlist(None, "Edited", &nothing_held(), true)
+            .write_shared_playlist(None, "Edited", &nothing_held(), true, None)
             .expect("written");
         let names: Vec<String> = library
             .synced_playlists()

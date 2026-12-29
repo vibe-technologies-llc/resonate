@@ -10,7 +10,8 @@ use super::Library;
 use crate::{
     CoverArt, Cut, ImageFormat, Mbid, Result, answers,
     synced::{
-        self, HeldSong, OpenedSong, SyncedListen, SyncedPlaylist, SyncedQuery, SyncedQueryBody,
+        self, HeldSong, OpenedSong, SharedAsRead, SyncedListen, SyncedPlaylist, SyncedQuery,
+        SyncedQueryBody,
     },
 };
 
@@ -50,8 +51,9 @@ impl Library {
         name: &str,
         entries: &[resonate_core::Recording],
         editable: bool,
+        read: Option<SharedAsRead<'_>>,
     ) -> Result<SyncedPlaylist> {
-        synced::write_shared_playlist(&self.inner, at, name, entries, editable)
+        synced::write_shared_playlist(&self.inner, at, name, entries, editable, read)
     }
 
     pub fn flag_playlist_shared(

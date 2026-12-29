@@ -165,7 +165,17 @@ between them. `synced_playlists` leaves flagged rows out, so the personal ledger
   again** (`materialised`, `edited_since_the_look`): an exchange waits on the network between the look
   and the write, so an edit made meanwhile is taken in first, its ops owed and sent at once
   (`owes_a_server_that_answers`), and a list removed meanwhile is left rather than written anew
-  (`an_edit_made_while_the_list_is_being_read_is_kept_and_reaches_the_other_person`).
+  (`an_edit_made_while_the_list_is_being_read_is_kept_and_reaches_the_other_person`). **The write names
+  the list it was read as**: `shared_write` takes that `LocalShared`, compares it with the row inside its
+  own transaction and answers `Refused::Overtaken` where the name or the songs moved or the list is gone,
+  and `materialised` reads and writes again, `WRITES_OVERTAKEN_AT_MOST` times
+  (`an_edit_landing_between_the_read_and_the_write_is_kept_and_reaches_the_other_person`,
+  `a_shared_list_changed_or_deleted_since_it_was_read_is_not_written_over`, held by the library and by
+  the phones' catalog).
+- **What a visit heard is written however the visit ends**: records move the list and its cursor as they
+  are read, so a visit or a reset that breaks off, is refused, or finds the space closed or made anew writes
+  them before the list moves or the error is told (`written_if`, `written_though_broken_off`)
+  (`a_song_read_on_a_visit_broken_off_afterwards_is_written_here_all_the_same`).
 - **A followed copy refuses every edit** (`undo::edited`, `Error::PlaylistReadOnly`), but may be
   removed, which is leaving; a copy changed anyway is written back. **On the phones the catalog tells
   it, not the service**: `MusicPlaylist.followed` is `playlist_shares.editable = 0`, so a followed list

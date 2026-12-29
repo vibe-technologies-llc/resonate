@@ -52,6 +52,12 @@ pub struct SyncedPlaylist {
     pub entries: Vec<Option<Recording>>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct SharedAsRead<'a> {
+    pub name: &'a str,
+    pub entries: &'a [Option<Recording>],
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyncedQueryBody {
     pub name: String,
@@ -452,7 +458,7 @@ pub(crate) fn write_playlist(
     name: &str,
     entries: &[Recording],
 ) -> Result<SyncedPlaylist> {
-    written_with(inner, at, name, entries, None)
+    written_with(inner, at, name, entries, None, None)
 }
 
 pub(crate) fn write_shared_playlist(
@@ -461,8 +467,9 @@ pub(crate) fn write_shared_playlist(
     name: &str,
     entries: &[Recording],
     editable: bool,
+    read: Option<SharedAsRead<'_>>,
 ) -> Result<SyncedPlaylist> {
-    written_with(inner, at, name, entries, Some(editable))
+    written_with(inner, at, name, entries, Some(editable), read)
 }
 
 pub(crate) fn is_read_only(connection: &Connection, id: PlaylistId) -> Result<bool> {
@@ -482,26 +489,42 @@ pub(crate) fn shared_playlist(
     id: PlaylistId,
     created: i64,
 ) -> Result<Option<SyncedPlaylist>> {
-    inner.read(|connection| {
-        let name: Option<String> = connection
-            .query_row(
-                "SELECT name FROM playlists WHERE id = ?1 AND created = ?2",
-                params![id.get().cast_signed(), created],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(|source| Error::store(StoreOp::Query, source))?;
-        let Some(name) = name else {
-            return Ok(None);
-        };
+    inner.read(|connection| shared_in(connection, id, created))
+}
 
-        Ok(Some(SyncedPlaylist {
-            id,
-            created,
-            name,
-            entries: entries_of(connection, id)?,
-        }))
-    })
+fn shared_in(
+    connection: &Connection,
+    id: PlaylistId,
+    created: i64,
+) -> Result<Option<SyncedPlaylist>> {
+    let name: Option<String> = connection
+        .query_row(
+            "SELECT name FROM playlists WHERE id = ?1 AND created = ?2",
+            params![id.get().cast_signed(), created],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|source| Error::store(StoreOp::Query, source))?;
+    let Some(name) = name else {
+        return Ok(None);
+    };
+
+    Ok(Some(SyncedPlaylist {
+        id,
+        created,
+        name,
+        entries: entries_of(connection, id)?,
+    }))
+}
+
+fn still_as_read(
+    connection: &Connection,
+    id: PlaylistId,
+    created: i64,
+    read: SharedAsRead<'_>,
+) -> Result<bool> {
+    Ok(shared_in(connection, id, created)?
+        .is_some_and(|held| held.name == read.name && held.entries == read.entries))
 }
 
 pub(crate) fn flag_playlist_shared(
@@ -612,8 +635,15 @@ fn written_with(
     name: &str,
     entries: &[Recording],
     shared: Option<bool>,
+    read: Option<SharedAsRead<'_>>,
 ) -> Result<SyncedPlaylist> {
     let written = inner.write(|transaction| {
+        if let Some(((id, created), read)) = at.zip(read)
+            && !still_as_read(transaction, id, created, read)?
+        {
+            return Err(Error::PlaylistMovedSinceDrawn { playlist: id });
+        }
+
         let mut rows = Vec::with_capacity(entries.len());
 
         for entry in entries {

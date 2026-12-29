@@ -35,19 +35,24 @@ fn local_at(connection: &Connection, at: LocalPlaylistId) -> rusqlite::Result<Op
     .transpose()
 }
 
+fn shared_at(
+    connection: &Connection,
+    at: LocalPlaylistId,
+) -> rusqlite::Result<Option<LocalShared>> {
+    if !flagged(connection, at)? {
+        return Ok(None);
+    }
+
+    local_at(connection, at)
+}
+
 pub(super) fn hides(connection: &Connection, at: LocalPlaylistId) -> rusqlite::Result<bool> {
     flagged(connection, at)
 }
 
 impl SharedCatalog for DocumentCatalog {
     fn shared_read(&self, at: LocalPlaylistId) -> Result<Option<LocalShared>, Refused> {
-        let connection = self.catalog.0.lock();
-
-        if !flagged(&connection, at).map_err(unavailable)? {
-            return Ok(None);
-        }
-
-        local_at(&connection, at).map_err(unavailable)
+        shared_at(&self.catalog.0.lock(), at).map_err(unavailable)
     }
 
     fn shared_write(
@@ -56,10 +61,21 @@ impl SharedCatalog for DocumentCatalog {
         name: &str,
         entries: &[Recording],
         editable: bool,
+        read: Option<&LocalShared>,
     ) -> Result<LocalShared, Refused> {
         let mut connection = self.catalog.0.lock();
 
         let transaction = connection.transaction().map_err(unavailable)?;
+
+        if let Some(read) = read
+            && shared_at(&transaction, read.at)
+                .map_err(unavailable)?
+                .as_ref()
+                != Some(read)
+        {
+            return Err(Refused::Overtaken);
+        }
+
         let mut rows = Vec::with_capacity(entries.len());
 
         for entry in entries {
@@ -194,7 +210,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        Error,
+        Error, MobilePlayer,
         sync::tests::{documents_of, folder, player, song},
     };
 
@@ -371,11 +387,48 @@ mod tests {
         };
 
         let written = documents
-            .shared_write(None, "From a friend", &[recording, absent], false)
+            .shared_write(None, "From a friend", &[recording, absent], false, None)
             .expect("written");
 
         assert_eq!(written.entries.len(), 1);
         assert!(documents.hides_as_shared(written.at).expect("asked"));
         assert!(documents.playlists().expect("listed").is_empty());
+    }
+
+    #[test]
+    fn a_shared_list_changed_or_deleted_since_it_was_read_is_not_written_over() {
+        let there = folder("shared-overtaken");
+        let phone = player(&there);
+
+        let documents = documents_of(&phone, &there);
+        let read = documents
+            .shared_write(None, "Mix", &[], true, None)
+            .expect("written");
+        let id = read.at.id as u64;
+        let revision_of = |phone: &MobilePlayer| phone.playlists().expect("listed")[0].revision;
+
+        phone
+            .rename_playlist(id, revision_of(&phone), "Renamed here".to_owned())
+            .expect("renamed");
+
+        let over_a_rename =
+            documents.shared_write(Some(read.at), "From a friend", &[], true, Some(&read));
+        let renamed = documents
+            .shared_read(read.at)
+            .expect("asked")
+            .expect("still shared");
+
+        assert_eq!(over_a_rename, Err(Refused::Overtaken));
+        assert_eq!(renamed.name, "Renamed here");
+
+        phone
+            .delete_playlist(id, revision_of(&phone))
+            .expect("deleted");
+
+        let over_a_deletion =
+            documents.shared_write(Some(read.at), "From a friend", &[], true, Some(&renamed));
+
+        assert_eq!(over_a_deletion, Err(Refused::Overtaken));
+        assert_eq!(documents.shared_read(read.at), Ok(None));
     }
 }
