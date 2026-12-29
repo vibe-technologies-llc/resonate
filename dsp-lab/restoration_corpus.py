@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 import argparse
+import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 KEPT_RATES = (44_100, 48_000)
 RESAMPLED_TO = 48_000
 MANIFEST = "corpus.tsv"
+ENCODED_AT_ONCE = max(1, (os.cpu_count() or 1) // 2)
 FFMPEG = ("ffmpeg", "-v", "error", "-nostdin", "-y")
 
 LAME = [
@@ -127,26 +130,34 @@ def encodings(available):
     return planned
 
 
+def encoded_rows(out, planned, index, source, arguments):
+    name = f"{index:02d}"
+    wave = out / f"{name}.wav"
+    rate = excerpt(Path(source), wave, arguments.seconds, arguments.at)
+    original = out / f"{name}.flac"
+    subprocess.run([*FFMPEG, "-i", str(wave), "-c:a", "flac", str(original)], check=True)
+    rows = []
+
+    for codec, encoder, setting, extension, command in planned:
+        encoded = out / f"{name}.{encoder}-{setting}.{extension}"
+        subprocess.run(command(wave, encoded), check=True, capture_output=True)
+        encoded_rate = probed(encoded, "stream=sample_rate")
+        rows.append((original.name, encoded.name, codec, encoder, setting, encoded_rate))
+    wave.unlink()
+    print(f"{name}: {len(planned)} encodes at {rate} Hz", file=sys.stderr)
+    return rows
+
+
 def built(arguments):
     out = Path(arguments.out)
     out.mkdir(parents=True, exist_ok=True)
     planned = encodings(ffmpeg_encoders())
-    rows = []
 
-    for index, source in enumerate(arguments.sources):
-        name = f"{index:02d}"
-        wave = out / f"{name}.wav"
-        rate = excerpt(Path(source), wave, arguments.seconds, arguments.at)
-        original = out / f"{name}.flac"
-        subprocess.run([*FFMPEG, "-i", str(wave), "-c:a", "flac", str(original)], check=True)
-
-        for codec, encoder, setting, extension, command in planned:
-            encoded = out / f"{name}.{encoder}-{setting}.{extension}"
-            subprocess.run(command(wave, encoded), check=True, capture_output=True)
-            encoded_rate = probed(encoded, "stream=sample_rate")
-            rows.append((original.name, encoded.name, codec, encoder, setting, encoded_rate))
-        wave.unlink()
-        print(f"{name}: {len(planned)} encodes at {rate} Hz", file=sys.stderr)
+    with ThreadPoolExecutor(max_workers=ENCODED_AT_ONCE) as pool:
+        by_source = pool.map(
+            lambda numbered: encoded_rows(out, planned, *numbered, arguments), enumerate(arguments.sources)
+        )
+        rows = [row for rows in by_source for row in rows]
 
     with open(out / MANIFEST, "w", encoding="utf-8") as manifest:
         manifest.write("original\tencoded\tcodec\tencoder\tsetting\trate\n")

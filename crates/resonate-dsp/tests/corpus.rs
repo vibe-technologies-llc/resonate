@@ -21,7 +21,7 @@ use rustfft::{FftPlanner, num_complex::Complex};
 const CORPUS: &str = "RESONATE_DSP_RESTORATION_CORPUS";
 const MANIFEST: &str = "corpus.tsv";
 const BLOCK: usize = 1_024;
-const WORKERS_AT_MOST: usize = 4;
+const WORKERS_AT_MOST: usize = 12;
 const ALIGNED_OVER: usize = 1 << 16;
 const ALIGNED_FROM_SECONDS: f64 = 1.0;
 const FURTHEST_LAG: usize = 4_096;
@@ -689,15 +689,15 @@ fn read(entry: &Entry, original: &[f64]) -> Reading {
     }
 }
 
-#[derive(Clone, Copy)]
 struct Lossless {
+    original: PathBuf,
     tuning: Tuning,
     found: Option<f64>,
     holes: Holes,
     seconds: f64,
 }
 
-fn lossless(tuning: Tuning, rate: u32, original: &[f64]) -> Lossless {
+fn lossless(named: &Path, tuning: Tuning, rate: u32, original: &[f64]) -> Lossless {
     let rate_hz = f64::from(rate);
     let restored = restored(tuning, None, rate, original);
     let found = restored.walls.last().and_then(|(_, wall)| *wall);
@@ -706,6 +706,7 @@ fn lossless(tuning: Tuning, rate: u32, original: &[f64]) -> Lossless {
     let below_hz = found.unwrap_or(top) - HOLES_UNDER_THE_WALL_HZ;
 
     Lossless {
+        original: named.to_owned(),
         tuning,
         found,
         holes: holes(original, original, &restored.samples, rate_hz, below_hz),
@@ -747,7 +748,7 @@ fn read_all(entries: &[Entry]) -> (Vec<(Entry, Reading)>, Vec<Lossless>) {
                     }
 
                     for tuning in tunings {
-                        let reading = lossless(tuning, first.rate, &original);
+                        let reading = lossless(&first.original, tuning, first.rate, &original);
 
                         originals.lock().push(reading);
                     }
@@ -888,6 +889,52 @@ fn table(summaries: &mut BTreeMap<String, Summary>) {
     }
 }
 
+#[derive(Default)]
+struct ByOriginal {
+    encodes: Holes,
+    seconds: f64,
+    lossless: Holes,
+    lossless_seconds: f64,
+}
+
+fn original_table(readings: &[(Entry, Reading)], originals: &[Lossless]) {
+    let mut by_original: BTreeMap<&Path, ByOriginal> = BTreeMap::new();
+
+    for (entry, reading) in readings {
+        let row = by_original.entry(&entry.original).or_default();
+
+        row.encodes.add(reading.holes);
+        row.seconds += reading.seconds;
+    }
+
+    for reading in originals {
+        let row = by_original.entry(&reading.original).or_default();
+
+        row.lossless.add(reading.holes);
+        row.lossless_seconds += reading.seconds;
+    }
+
+    eprintln!(
+        "original\tholes a minute\tholes filled %\tfills a minute\tloud where kept %\tnearer the original dB a minute\tfills a minute read lossless"
+    );
+
+    for (original, row) in by_original {
+        let minutes = row.seconds / 60.0;
+        let holes = row.encodes;
+
+        eprintln!(
+            "{}\t{:.0}\t{}\t{:.0}\t{}\t{:.0}\t{:.0}",
+            original.file_name().unwrap_or_default().display(),
+            holes.cut as f64 / minutes,
+            share(holes.cut_and_filled, holes.cut),
+            holes.filled as f64 / minutes,
+            share(holes.filled_loudly_where_kept, holes.filled),
+            holes.bettered_db / minutes,
+            row.lossless.filled as f64 * 60.0 / row.lossless_seconds,
+        );
+    }
+}
+
 struct LosslessShares {
     tuning: Tuning,
     walls: f64,
@@ -975,6 +1022,7 @@ fn real_music_is_restored_where_its_encoder_cut_and_nowhere_else() {
     let mut summaries = summarised(&readings);
 
     table(&mut summaries);
+    original_table(&readings, &originals);
 
     let lossless_shares = lossless_table(&originals);
 
