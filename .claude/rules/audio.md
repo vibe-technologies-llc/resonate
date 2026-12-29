@@ -1942,7 +1942,7 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   names none). **ffmpeg's AAC** is named by the muxer's `Lavf` in the MP4's tool tag and its
   average bitrate in the `esds` descriptor (`boxes.rs`' `average_bitrate`): releases 57.25 to
   63.1 (ffmpeg 3.0 to 9.0, `TWO_LOOP_RELEASES`) cut at AAC_CUTOFF_FROM_BITRATE of the bits a
-  channel (the coder's own is 15 % wider, the psychoacoustic model's is taken as the lower), and
+  channel taken 15 % wider (`EXTENSIONS_COMPENSATED`), as the coder itself does, and
   63.16 to 63.21 (9.1 on, up to master's current minor, `NOISE_TO_MASK_LADDER`) at the NMR coder's
   bandwidth ladder (14 to 22 kHz from 24 to 192 kbit/s a channel, the formula 15 % wider under it,
   never under 8 kHz); the development snapshots between, and anything later, use other ladders and
@@ -1965,12 +1965,16 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   between Opus's fixed 48 kHz bands (NB 4 kHz, MB 6, WB 8, SWB 12, FB 20 kHz); releases outside
   1.0 to 1.6, multichannel streams and ffmpeg's own `opus` encoder name none. Apple's AAC or
   anything else names none. **A wall found
-  `AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ` (1 kHz) or more under the declared lowpass is
-  the master's** (`is_the_masters_own_lowpass`): it is kept as `masters_top`, which bounds the
+  further under the declared lowpass than its encoder ever cuts is the master's**
+  (`is_the_masters_own_lowpass`, `wall_under_the_declared_lowpass_hz`: 600 Hz for MP3, 200 for
+  AAC, 300 for Vorbis): it is kept as `masters_top`, which bounds the
   hole readers as a wall would (`top_of_the_music`), so nothing over the master's top is read as
   a hole or rebuilt, and it still locks the look so the follower reads on; the follower never
-  moves to one, and a studied wall that is one is not taken. LAME's real walls sit up to 893 Hz
-  under its declared lowpass (128 kbit/s), the masters 1 156 Hz or more. **MPEG-1 Layer III's
+  moves to one, and a studied wall that is one is not taken. The margins were measured
+  over some 1 500 encodes against the originals: an AAC encoder snaps its cut up to a band edge, so
+  neither of ffmpeg's coders nor FAAC cuts under the declared lowpass at all; libvorbis's walls sit up to
+  146 Hz under it and LAME's up to about 520, but for those at the unscaled band below
+  (`a_master_close_under_a_declared_lowpass_is_told_apart_by_how_low_its_encoder_cuts`). **MPEG-1 Layer III's
   last band carries no scale factor** and LAME drops it frame by frame, so a wall within
   `AN_UNSCALED_BANDS_WALL_WITHIN_HZ` of where it begins (`MPEG_ONE_UNSCALED_BAND_FROM_LINE`:
   line 418 of 576 at 44.1 kHz, about 16 kHz) is the encoder's under any declared lowpass
@@ -1990,8 +1994,18 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   *nearer* and *loud where kept* for those settings, measured under the lower of the wall found
   and the cut, now take in bands the stage used to cut away. Still left: libvorbis and LAME's
   VBR cut far under their declared lowpass on some songs (V5 at 13.8 kHz under 17, q6 at 18.9 and
-  19.1 kHz under 22), walls now taken for a master's and left unrestored, and a master within
-  1 kHz of the encoder's lowpass (one at 20.06 kHz under LAME's 320 kbit/s 20.5) is still found.
+  19.1 kHz under 22), walls now taken for a master's and left unrestored, since neither how far
+  the band over the wall rises from moment to moment, how the edge spreads from one loud slice to the next nor
+  the share of loud slices that hold the cliff keeps the two apart; and a master within 600 Hz of
+  LAME's lowpass (one at 20.06 kHz under 320 kbit/s' 20.5) is still found, being where LAME's own
+  walls lie. Two cues for gated noise were measured and left out: skipping a band that dipped two
+  or three times before within the slice memory took a tenth of LAME's true fills and left the
+  synthesised gates' as they were, and a run 6 dB deeper lost true and false fills in proportion.
+  **The corpus test reads a band as gone where the encode holds only its own floor** (`wall_cut`):
+  under an original whose top falls off, the highest band heard lies within 20 dB of that floor,
+  and an encode cut well below it was read as kept
+  (`a_cut_under_a_top_that_falls_into_the_encodes_floor_is_read_as_cut`). A manifest row it cannot
+  read fails the test rather than being passed over.
 - **A `Chain` carries a channel width per stage** (`Remix` changes frame width mid-chain). **One
   flush drains a chain; a flush with less room is refused:** `Chain::max_flush_frames` sums what
   every stage can still hand on and `Chain::flush` answers `Error::OutputTooSmall` for a shorter

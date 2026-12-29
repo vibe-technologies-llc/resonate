@@ -4,9 +4,9 @@ Proof and plumbing: what no test, fuzz target, hardware or CI step yet covers, a
 packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback and output
-- [S · 0.22.1] The restoration corpus test's cut detector reads an original whose top falls off as
-  kept, and its 1 kHz cells cannot see a hole narrower than that, though AAC's scale-factor bands
-  are 344 to 689 Hz wide (`crates/resonate-dsp/tests/corpus.rs`)
+- [S · 0.22.1] The restoration corpus test's 1 kHz cells cannot see a hole narrower than that, though
+  AAC's scale-factor bands are 344 to 689 Hz wide (`crates/resonate-dsp/tests/corpus.rs`); its
+  128-frame window resolves no less, so narrower cells need a longer one and thresholds set anew
 - [L · blocked: hardware] No forced graph rate change proved against hardware (the only card here
   offers 48 kHz alone), nor DoP against a DAC that decodes it
 - [S · blocked: hardware] A zone handover's alignment is proved against a fake graph whose

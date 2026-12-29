@@ -101,7 +101,8 @@ impl FfmpegAacCoder {
 
     fn bandwidth_hz(self, bits_a_channel: f64, rate_hz: f64) -> f64 {
         match self {
-            Self::TwoLoop => ffmpeg_cutoff_hz(bits_a_channel, rate_hz).max(FFMPEG_NARROWEST_HZ),
+            Self::TwoLoop => ffmpeg_cutoff_hz(bits_a_channel * EXTENSIONS_COMPENSATED, rate_hz)
+                .max(FFMPEG_NARROWEST_HZ),
 
             Self::NoiseToMask => {
                 let laddered = if bits_a_channel >= NOISE_TO_MASK_LADDER_FROM_BITS {
@@ -483,8 +484,8 @@ mod tests {
     fn ffmpegs_aac_is_named_by_the_releases_whose_cutoffs_are_known() {
         let lavf = |tool: &str| hertz(Encoder::of_an_mp4(tool, 256_000), SampleRate::HZ_44100);
 
-        assert_eq!(lavf("Lavf58.76.100"), Some(20_000.0));
-        assert_eq!(lavf("Lavf62.12.100"), Some(20_000.0));
+        assert_eq!(lavf("Lavf58.76.100"), Some(21_200.0));
+        assert_eq!(lavf("Lavf62.12.100"), Some(21_200.0));
         assert_eq!(lavf("Lavf63.16.100").map(f64::round), Some(20_333.0));
         assert_eq!(
             lavf("Lavf63.8.100"),
@@ -693,9 +694,9 @@ mod tests {
             hertz(Encoder::of_an_mp4(tool, bitrate), SampleRate::HZ_44100).map(f64::round)
         };
 
-        assert_eq!(at(128_000, "Lavf61.7.100"), Some(16_000.0));
-        assert_eq!(at(192_000, "Lavf61.7.100"), Some(18_000.0));
-        assert_eq!(at(64_000, "Lavf61.7.100"), Some(9_500.0));
+        assert_eq!(at(128_000, "Lavf61.7.100"), Some(16_600.0));
+        assert_eq!(at(192_000, "Lavf61.7.100"), Some(18_900.0));
+        assert_eq!(at(64_000, "Lavf61.7.100"), Some(11_750.0));
         assert_eq!(at(128_000, "Lavf63.16.100"), Some(16_000.0));
         assert_eq!(at(192_000, "Lavf63.16.100"), Some(19_500.0));
         assert_eq!(at(320_000, "Lavf63.16.100"), Some(21_167.0));

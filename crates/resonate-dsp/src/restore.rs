@@ -73,6 +73,14 @@ impl Tuning {
         }
     }
 
+    const fn wall_under_the_declared_lowpass_hz(self) -> f64 {
+        match self {
+            Self::Mp3 => 600.0,
+            Self::Aac => 200.0,
+            Self::Vorbis => 300.0,
+        }
+    }
+
     const fn droop(self) -> Droop {
         match self {
             Self::Mp3 => Droop {
@@ -124,7 +132,6 @@ const BAND_HZ: f64 = 100.0;
 const BELOW_A_WALL_HZ: f64 = 1_000.0;
 const ABOVE_A_WALL_FROM_HZ: f64 = 200.0;
 const WALL_DB: f64 = 27.0;
-const AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ: f64 = 1_000.0;
 const MPEG_ONE_GRANULE_LINES: f64 = 576.0;
 const MPEG_ONE_UNSCALED_BAND_FROM_LINE: [(u32, f64); 3] =
     [(32_000, 550.0), (44_100, 418.0), (48_000, 384.0)];
@@ -404,7 +411,7 @@ impl Restore {
     fn is_the_masters_own_lowpass(&self, wall: usize) -> bool {
         let hertz = self.hertz_of(wall);
         let under_the_declared = self.config.declared.is_some_and(|declared| {
-            hertz < declared.hertz() - AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ
+            hertz < declared.hertz() - self.config.tuning.wall_under_the_declared_lowpass_hz()
         });
         let at_an_unscaled_band = self
             .config
@@ -1928,6 +1935,27 @@ mod tests {
                 "under a lowpass declared at {declared} Hz the wall was read at {wall:?} Hz"
             );
         }
+    }
+
+    #[test]
+    fn a_master_close_under_a_declared_lowpass_is_told_apart_by_how_low_its_encoder_cuts() {
+        let input = tones(3 * 44_100, 100.0, 18_000.0, 300);
+
+        let found = |tuning: Tuning, declared: f64| {
+            let config = RestoreConfig {
+                tuning,
+                ..declaring(declared)
+            };
+
+            through(config, &input).1.wall().map(Frequency::hertz)
+        };
+
+        assert!(found(Tuning::Mp3, 18_500.0).is_some());
+        assert_eq!(found(Tuning::Mp3, 18_900.0), None);
+        assert_eq!(found(Tuning::Aac, 18_500.0), None);
+        assert_eq!(found(Tuning::Vorbis, 18_700.0), None);
+        assert!(found(Tuning::Aac, 18_100.0).is_some());
+        assert!(found(Tuning::Vorbis, 18_200.0).is_some());
     }
 
     #[test]

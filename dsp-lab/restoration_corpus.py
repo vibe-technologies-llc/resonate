@@ -46,7 +46,7 @@ def probed(path, entry):
         capture_output=True,
         text=True,
     )
-    return answer.stdout.strip().splitlines()[0]
+    return answer.stdout.strip().splitlines()[0].split(",")[0]
 
 
 def ffmpeg_encoders():

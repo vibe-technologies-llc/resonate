@@ -178,30 +178,32 @@ fn entries(folder: &Path) -> Vec<Entry> {
     manifest
         .lines()
         .skip(1)
-        .filter_map(|line| {
+        .map(|line| {
             let fields: Vec<&str> = line.split('\t').collect();
             let [original, encoded, codec, encoder, setting, rate] = fields.as_slice() else {
-                return None;
+                panic!("a row of the manifest names another number of fields: {line}");
             };
             let tuning = match *codec {
                 "mp3" => Tuning::Mp3,
                 "aac" => Tuning::Aac,
                 "vorbis" => Tuning::Vorbis,
-                _ => return None,
+                _ => panic!("a row of the manifest names no codec restored here: {line}"),
             };
-            let rate = rate.parse().ok()?;
+            let rate = rate
+                .parse()
+                .unwrap_or_else(|_| panic!("a row of the manifest names no rate: {line}"));
             let encoded = folder.join(encoded);
 
             let declared = declared_lowpass(&encoded, tuning, rate);
 
-            Some(Entry {
+            Entry {
                 original: folder.join(original),
                 encoded,
                 tuning,
                 encoding: format!("{encoder} {setting}"),
                 rate,
                 declared,
-            })
+            }
         })
         .collect()
 }
@@ -495,17 +497,17 @@ fn wall_cut(original: &[f64], encoded: &[f64], rate: f64) -> Option<f64> {
         .iter()
         .copied()
         .fold(f64::NEG_INFINITY, f64::max);
-    let audible = |band: usize| taken[band] >= reference - HEARD_WITHIN_DB_OF_THE_REFERENCE;
+    let faintest_heard = reference - HEARD_WITHIN_DB_OF_THE_REFERENCE;
+
+    let audible = |band: usize| taken[band] >= faintest_heard;
     let cut = |band: usize| heard[band] - taken[band] <= -CUT_DEEPER_THAN_DB;
+    let gone = |band: usize| cut(band) || heard[band] < faintest_heard;
+
     let highest_audible = (0..taken.len()).rev().find(|band| audible(*band))?;
-
-    if !cut(highest_audible) {
-        return None;
-    }
-
     let lowest_cut = (band_of(REFERENCE_HZ.start)..=highest_audible)
         .rev()
-        .take_while(|band| !audible(*band) || cut(*band))
+        .take_while(|band| !audible(*band) || gone(*band))
+        .filter(|band| audible(*band) && cut(*band))
         .last()?;
     Some(lowest_cut as f64 * band_hz)
 }
@@ -1040,4 +1042,31 @@ fn real_music_is_restored_where_its_encoder_cut_and_nowhere_else() {
             "half the lossless originals read as {tuning:?} were filled {fills_a_minute_in_most:.0} cells a minute or more"
         );
     }
+}
+
+fn falling_to_a_floor(floor_db: f64, level_db: impl Fn(f64) -> f64) -> Vec<f64> {
+    (0..=LONG_WINDOW / 2)
+        .map(|bin| {
+            let hz = bin as f64 * 44_100.0 / LONG_WINDOW as f64;
+
+            10_f64.powf(level_db(hz).max(floor_db) / 10.0)
+        })
+        .collect()
+}
+
+#[test]
+fn a_cut_under_a_top_that_falls_into_the_encodes_floor_is_read_as_cut() {
+    let falling = |hz: f64| -(hz - 18_000.0).max(0.0) / 40.0;
+
+    let original = falling_to_a_floor(-150.0, falling);
+    let cut = falling_to_a_floor(-78.0, |hz| if hz < 19_000.0 { falling(hz) } else { -150.0 });
+    let kept = falling_to_a_floor(-78.0, falling);
+
+    let found = wall_cut(&original, &cut, 44_100.0).expect("the encode was cut");
+
+    assert!(
+        (found - 19_000.0).abs() <= WALL_BAND_BINS as f64 * 44_100.0 / LONG_WINDOW as f64,
+        "read at {found:.0} Hz"
+    );
+    assert_eq!(wall_cut(&original, &kept, 44_100.0), None);
 }
