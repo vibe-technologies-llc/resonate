@@ -20,13 +20,13 @@ resonate-core.path = "../crates/resonate-core"
 resonate-dsp.path = "../crates/resonate-dsp"
 resonate-engine.path = "../crates/resonate-engine"
 rubato = {
-    version = "5.1.1",
+    version = "5.2.0",
     default-features = false,
     features = ["fft_resampler"],
     optional = true
 }
 soxr = { version = "0.6.0", default-features = false, optional = true }
-thiserror = { version = "2.0.24", default-features = false, features = ["std"] }
+thiserror = { version = "2.0.27", default-features = false, features = ["std"] }
 
 [features]
 default = ["soxr", "rubato"]

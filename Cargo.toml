@@ -88,7 +88,7 @@ objc2-core-audio-types = {
     ]
 }
 
-thiserror = { version = "2.0.24", default-features = false, features = ["std"] }
+thiserror = { version = "2.0.27", default-features = false, features = ["std"] }
 ahash = { version = "0.8.17", default-features = false, features = ["std", "runtime-rng"] }
 imbl = { version = "7.1.0", default-features = false }
 qrcode = { version = "0.15.0", default-features = false }
@@ -99,7 +99,7 @@ bytemuck = { version = "1.25.2", default-features = false }
 crossbeam-channel = { version = "0.5.17", default-features = false, features = ["std"] }
 flume = { version = "0.12.0", default-features = false, features = ["select"] }
 futures-channel = { version = "0.3.34", default-features = false, features = ["alloc"] }
-signal-hook = { version = "0.4.6", default-features = false, features = ["iterator"] }
+signal-hook = { version = "0.4.7", default-features = false, features = ["iterator"] }
 same-file = { version = "1.0.6", default-features = false }
 keepawake = { version = "0.6.1", default-features = false }
 fs4 = { version = "1.1.1", default-features = false }
@@ -233,11 +233,11 @@ quinn = {
     default-features = false,
     features = ["runtime-tokio", "rustls-ring"]
 }
-tokio = { version = "1.55.0", default-features = false }
+tokio = { version = "1.55.1", default-features = false }
 rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
 ring = { version = "0.17.14", default-features = false }
 rustls-pki-types = { version = "1.16.0", default-features = false }
-flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+flate2 = { version = "1.2.0", default-features = false, features = ["rust_backend"] }
 hdf5-reader = { version = "0.13.1", default-features = false }
 hdf5-writer = { version = "0.13.1", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
