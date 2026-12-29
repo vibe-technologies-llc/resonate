@@ -52,6 +52,8 @@ struct Droop {
 struct Holes {
     deeper_than_db: f64,
     filled_below_db: f64,
+    a_neighbour_holds_within_db: f64,
+    under_the_loudest_db: f64,
 }
 
 impl Tuning {
@@ -103,14 +105,20 @@ impl Tuning {
             Self::Mp3 => Holes {
                 deeper_than_db: 20.0,
                 filled_below_db: 12.0,
+                a_neighbour_holds_within_db: 10.0,
+                under_the_loudest_db: 12.0,
             },
             Self::Aac => Holes {
                 deeper_than_db: 24.0,
                 filled_below_db: 18.0,
+                a_neighbour_holds_within_db: 6.0,
+                under_the_loudest_db: 12.0,
             },
             Self::Vorbis => Holes {
                 deeper_than_db: 20.0,
                 filled_below_db: 14.0,
+                a_neighbour_holds_within_db: 6.0,
+                under_the_loudest_db: 16.0,
             },
         }
     }
@@ -144,6 +152,8 @@ const QUIETEST_REFERENCE_DB: f64 = -100.0;
 const HIGHEST_FILLED_NYQUISTS: f64 = 0.97;
 const HOLES_FROM_HZ: f64 = 4_000.0;
 const HOLE_RUN_HZ: f64 = 450.0;
+const NEIGHBOUR_BINS: usize = 4;
+const BITS_TO_SPARE_FROM_A_DECLARED_HZ: f64 = 18_000.0;
 const A_RUN_DEEPER_THAN_ITS_BINS_DB: f64 = 6.0;
 const HOLES_WITHIN_DB_OF_THE_LOUDEST: f64 = 60.0;
 const HOLES_ONLY_WHILE_THE_SLICE_HOLDS_DB: f64 = 6.0;
@@ -194,7 +204,26 @@ struct Search {
     deeper: f64,
     deepest: f64,
     within_db_of_the_loudest: f64,
+    under_the_loudest_db: Option<f64>,
+    a_neighbour_holds_within_db: f64,
     while_it_holds_db: f64,
+}
+
+impl Search {
+    const fn neighbours_from(from: usize) -> usize {
+        from.saturating_sub(NEIGHBOUR_BINS + 1)
+    }
+
+    fn stands_alone(&self, spectrum: &[Complex<f64>], steady: &[f64], hole: &Range<usize>) -> bool {
+        let beneath = Self::neighbours_from(hole.start)..hole.start.saturating_sub(1);
+        let above = hole.end + 1..hole.end + 1 + NEIGHBOUR_BINS;
+        let holds = power_of(-self.a_neighbour_holds_within_db);
+        let is_held = |side: Range<usize>| {
+            power_within(spectrum, side.clone()) >= summed_within(steady, side) * holds
+        };
+
+        is_held(beneath) || (above.end <= self.below && is_held(above))
+    }
 }
 
 struct Voice {
@@ -814,6 +843,13 @@ impl Restore {
         }
     }
 
+    fn a_hole_lies_under_the_loudest_db(&self) -> Option<f64> {
+        self.config
+            .declared
+            .filter(|declared| declared.hertz() >= BITS_TO_SPARE_FROM_A_DECLARED_HZ)
+            .map(|_| self.config.tuning.holes().under_the_loudest_db)
+    }
+
     fn holes_below(&self) -> usize {
         self.slice_bin_of(self.hertz_of(self.top_of_the_music()))
             .min(self.slice_bins())
@@ -824,9 +860,8 @@ impl Restore {
         let below = self.holes_below();
         let bins = self.slice_bins();
         let run = (HOLE_RUN_HZ * self.hop as f64 / self.rate).ceil().max(1.0) as usize;
-        let deeper = power_of(-self.config.tuning.holes().deeper_than_db);
-        let deepest =
-            power_of(-self.config.tuning.holes().deeper_than_db - A_RUN_DEEPER_THAN_ITS_BINS_DB);
+        let holes = self.config.tuning.holes();
+        let under_the_loudest_db = self.a_hole_lies_under_the_loudest_db();
         let (size, hop) = (self.size, self.hop);
         let (Some(slicing), Some(voice)) = (self.slicing.as_mut(), self.voices.get_mut(channel))
         else {
@@ -844,7 +879,7 @@ impl Restore {
             .forward
             .process_with_scratch(&mut slicing.spectrum, &mut self.scratch);
 
-        for bin in from..below {
+        for bin in Search::neighbours_from(from)..below {
             let steady = voice.steady_of(bin, bins);
 
             if let Some(slot) = voice.steady.get_mut(bin) {
@@ -864,8 +899,10 @@ impl Restore {
             from,
             below,
             run,
-            deeper,
-            deepest,
+            deeper: power_of(-holes.deeper_than_db),
+            deepest: power_of(-holes.deeper_than_db - A_RUN_DEEPER_THAN_ITS_BINS_DB),
+            under_the_loudest_db,
+            a_neighbour_holds_within_db: holes.a_neighbour_holds_within_db,
             within_db_of_the_loudest: HOLES_WITHIN_DB_OF_THE_LOUDEST,
             while_it_holds_db: HOLES_ONLY_WHILE_THE_SLICE_HOLDS_DB,
         };
@@ -950,16 +987,19 @@ impl Restore {
 
     fn look_for_short_holes(&mut self, channel: usize) {
         let bins = self.short_bins();
+        let holes = self.config.tuning.holes();
+        let under_the_loudest_db = self.a_hole_lies_under_the_loudest_db();
+
         let search = Search {
             from: self.short_bin_of(HOLES_FROM_HZ),
             below: self.short_holes_below(),
             run: (SHORT_HOLE_RUN_HZ * self.short as f64 / self.rate)
                 .ceil()
                 .max(1.0) as usize,
-            deeper: power_of(-self.config.tuning.holes().deeper_than_db),
-            deepest: power_of(
-                -self.config.tuning.holes().deeper_than_db - A_RUN_DEEPER_THAN_ITS_BINS_DB,
-            ),
+            deeper: power_of(-holes.deeper_than_db),
+            deepest: power_of(-holes.deeper_than_db - A_RUN_DEEPER_THAN_ITS_BINS_DB),
+            under_the_loudest_db,
+            a_neighbour_holds_within_db: holes.a_neighbour_holds_within_db,
             within_db_of_the_loudest: SHORT_HOLES_WITHIN_DB_OF_THE_LOUDEST,
             while_it_holds_db: SHORT_HOLES_ONLY_WHILE_THE_WINDOW_HOLDS_DB,
         };
@@ -998,7 +1038,7 @@ impl Restore {
                 .process_with_scratch(&mut slicing.spectrum, &mut self.scratch);
 
             if in_the_hop.is_multiple_of(SHORT_STEADY_REFRESHED_EVERY_STRIDES) {
-                for bin in search.from..search.below {
+                for bin in Search::neighbours_from(search.from)..search.below {
                     let steady = voice.short_steady_of(bin, bins);
 
                     if let Some(slot) = voice.short_steady.get_mut(bin) {
@@ -1401,18 +1441,18 @@ fn hollow_runs(
         deeper,
         deepest,
         within_db_of_the_loudest,
+        under_the_loudest_db,
         while_it_holds_db,
+        ..
     } = search;
 
-    let heard: f64 = spectrum
-        .get(from..below)
-        .unwrap_or_default()
-        .iter()
-        .map(|bin| bin.norm_sqr())
-        .sum();
+    let heard = power_within(spectrum, from..below);
     let held = steady.get(from..below).unwrap_or_default();
     let expected: f64 = held.iter().sum();
-    let audible = held.iter().copied().fold(0.0, f64::max) * power_of(-within_db_of_the_loudest);
+    let loudest = held.iter().copied().fold(0.0, f64::max);
+    let audible = loudest * power_of(-within_db_of_the_loudest);
+    let as_loud_as_a_hole_is =
+        under_the_loudest_db.map_or(f64::INFINITY, |under| loudest * power_of(-under));
 
     if heard < expected * power_of(-while_it_holds_db) {
         return;
@@ -1432,15 +1472,16 @@ fn hollow_runs(
             (false, Some(start)) => {
                 run_from = None;
 
-                let now: f64 = spectrum
-                    .get(start..bin)
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|bin| bin.norm_sqr())
-                    .sum();
-                let expected: f64 = steady.get(start..bin).unwrap_or_default().iter().sum();
+                let hole = start..bin;
+                let width = hole.len();
+                let now = power_within(spectrum, hole.clone());
+                let expected = summed_within(steady, hole.clone());
 
-                if bin - start >= run && now < expected * deepest {
+                if width >= run
+                    && now < expected * deepest
+                    && expected <= as_loud_as_a_hole_is * width as f64
+                    && search.stands_alone(spectrum, steady, &hole)
+                {
                     marked(start.saturating_sub(1).max(from)..(bin + 1).min(below));
                 }
             }
@@ -1448,6 +1489,19 @@ fn hollow_runs(
             _ => {}
         }
     }
+}
+
+fn power_within(spectrum: &[Complex<f64>], bins: Range<usize>) -> f64 {
+    spectrum
+        .get(bins)
+        .unwrap_or_default()
+        .iter()
+        .map(|bin| bin.norm_sqr())
+        .sum()
+}
+
+fn summed_within(steady: &[f64], bins: Range<usize>) -> f64 {
+    steady.get(bins).unwrap_or_default().iter().sum()
 }
 
 fn mirror(spectrum: &mut [Complex<f64>]) {
@@ -1679,6 +1733,10 @@ mod tests {
     const MEASURED: usize = 8_192;
     const DROPOUT_FRAMES: usize = 2_048;
     const RETURNING_MEASURED_BEFORE_THE_END: usize = 64;
+    const A_COMBS_TEETH_EVERY_HZ: f64 = 344.0;
+    const A_COMBS_TOOTH: f64 = 0.02;
+    const A_BED_UNDER_THE_MUSIC: f64 = 0.1;
+    const A_GATES_SKIRTS: f64 = 0.2;
     const GRANULE_FRAMES: usize = 576;
     const SHORT_MEASURED: usize = 512;
     const FILL_SPILLS_AT_MOST: usize = 160;
@@ -2138,6 +2196,64 @@ mod tests {
         }
     }
 
+    #[derive(Clone, Copy)]
+    struct Dipping {
+        band: f64,
+        beside_it_dips_to: f64,
+    }
+
+    fn comb(frames: usize, lowest: f64, highest: f64) -> Vec<f64> {
+        let count = ((highest - lowest) / A_COMBS_TEETH_EVERY_HZ) as usize;
+        let mut seed: u64 = 0x5265_736F_6E61_7465;
+
+        let teeth: Vec<(f64, f64)> = (0..count)
+            .map(|tooth| {
+                (
+                    lowest + tooth as f64 * A_COMBS_TEETH_EVERY_HZ,
+                    2.0 * PI * drawn(&mut seed),
+                )
+            })
+            .collect();
+
+        (0..frames)
+            .map(|n| {
+                teeth
+                    .iter()
+                    .map(|(hz, phase)| (2.0 * PI * hz * n as f64 / RATE + phase).sin())
+                    .sum::<f64>()
+                    * A_COMBS_TOOTH
+            })
+            .collect()
+    }
+
+    fn is_filled(config: RestoreConfig, dipping: Dipping, lasting: usize) -> bool {
+        let frames = 3 * 44_100;
+        let gap = 2 * 44_100..2 * 44_100 + lasting;
+
+        let music = comb(frames, 1_000.0, 5_500.0);
+        let beneath = comb(frames, 5_500.0, 8_000.0);
+        let band = comb(frames, 8_000.0, 9_000.0);
+        let above = comb(frames, 9_000.0, 10_600.0);
+
+        let input: Vec<f64> = (0..frames)
+            .flat_map(|at| {
+                let (band_gain, beside_gain) = if gap.contains(&at) {
+                    (0.0, dipping.beside_it_dips_to)
+                } else {
+                    (1.0, 1.0)
+                };
+
+                let sample = music[at]
+                    + band[at] * dipping.band * band_gain
+                    + (beneath[at] + above[at]) * A_BED_UNDER_THE_MUSIC * beside_gain;
+                [sample, sample]
+            })
+            .collect();
+        let (output, _) = through(config, &input);
+
+        !touched_frames(&output, &input).is_empty()
+    }
+
     fn with_a_band_zeroed(frames: usize, gap: &std::ops::Range<usize>) -> Vec<f64> {
         let mut input = tones(frames, 1_000.0, 5_500.0, 120);
         let band = tones(frames, 8_000.0, 9_000.0, 40);
@@ -2149,6 +2265,57 @@ mod tests {
             }
         }
         input
+    }
+
+    #[test]
+    fn a_band_that_dips_with_what_lies_beside_it_is_the_musics_own_and_left_alone() {
+        let hole = Dipping {
+            band: A_BED_UNDER_THE_MUSIC,
+            beside_it_dips_to: 1.0,
+        };
+        let gate = Dipping {
+            beside_it_dips_to: A_GATES_SKIRTS,
+            ..hole
+        };
+
+        for tuning in [Tuning::Mp3, Tuning::Aac, Tuning::Vorbis] {
+            let config = tuned(Restoration::Repair, tuning);
+
+            assert!(
+                is_filled(config, hole, GRANULE_FRAMES),
+                "{tuning:?}: a hole between bands that held was left"
+            );
+
+            for lasting in [GRANULE_FRAMES, SHORT_BLOCK_FRAMES] {
+                assert!(
+                    !is_filled(config, gate, lasting),
+                    "{tuning:?}: a gate {lasting} frames long was filled"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_band_among_the_loudest_is_a_hole_only_where_the_encoder_was_short_of_bits() {
+        let loud = Dipping {
+            band: 1.0,
+            beside_it_dips_to: 1.0,
+        };
+        let declaring = |tuning, hertz| RestoreConfig {
+            declared: Frequency::from_hertz(hertz).ok(),
+            ..tuned(Restoration::Repair, tuning)
+        };
+
+        for tuning in [Tuning::Mp3, Tuning::Aac, Tuning::Vorbis] {
+            assert!(
+                is_filled(declaring(tuning, 15_000.0), loud, GRANULE_FRAMES),
+                "{tuning:?}: a loud hole under a low lowpass was left"
+            );
+            assert!(
+                !is_filled(declaring(tuning, 20_000.0), loud, GRANULE_FRAMES),
+                "{tuning:?}: the loudest band dipping under a high lowpass was filled"
+            );
+        }
     }
 
     #[test]

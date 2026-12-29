@@ -1801,8 +1801,17 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   window:** each newest hop is a *slice* read through its own Hann FFT against the median of the
   last `HOLE_MEMORY_SLICES` slices per bin; a run of `HOLE_RUN_HZ` or wider, `deeper_than_db` under
   that median bin by bin and `A_RUN_DEEPER_THAN_ITS_BINS_DB` more summed, within
-  `HOLES_WITHIN_DB_OF_THE_LOUDEST` of the loudest bin, while the slice as a whole holds, is
-  hollow. **A hollow slice is filled only once its band is heard again:** it stays a
+  `HOLES_WITHIN_DB_OF_THE_LOUDEST` of the loudest bin, while the slice as a whole holds and the run
+  stands alone, is hollow. **A run stands alone where the bins beside it held**
+  (`stands_alone`, both readers): a coder zeroes whole scale-factor bands and leaves their
+  neighbours, where a gate, a strike's tail or a burst of noise takes them down with it, so the
+  `NEIGHBOUR_BINS` under the run or those over it must be within `a_neighbour_holds_within_db`
+  (10 dB for MP3, 6 for AAC and Vorbis) of their steady level
+  (`a_band_that_dips_with_what_lies_beside_it_is_the_musics_own_and_left_alone`). **Where the
+  encoder declares a lowpass of `BITS_TO_SPARE_FROM_A_DECLARED_HZ` (18 kHz) or more**, a run whose
+  steady level is within `under_the_loudest_db` of the loudest bin (12 dB; 16 for Vorbis) is the
+  music's too: an encoder short of bits does zero a loud band, one with bits to spare does not
+  (`a_band_among_the_loudest_is_a_hole_only_where_the_encoder_was_short_of_bits`). **A hollow slice is filled only once its band is heard again:** it stays a
   `Hole::Candidate`, its marked bins kept with the steady level they were marked against
   (`hollow_levels`), until the newest slice holds those bins back within `HOLE_RETURNS_WITHIN_DB`
   (10 dB) of that level (`confirm_holes`); it is then `Fresh`, laid into this window and into the
@@ -1924,10 +1933,18 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   1 kHz cell is not counted as one, so a fill around a true hole reads as kept; a lossless
   original's fills and the loud ones over a kept band are what the test holds
   (`LOSSLESS_FILLS_A_MINUTE_IN_MOST_AT_MOST`, `FILLED_LOUDLY_WHERE_KEPT_AT_MOST`, both failed
-  before the return). **One excerpt of gated noise bursts holds most of what is left:** its noise
-  dips 20 to 28 dB in a 1 kHz band for one to three slices and comes back, as a codec's hole
-  does; on its own it takes every setting's encode further from its original, enough to take
-  libvorbis q9's sum below nothing on the 25 (FAAC's default and q9 before the return). **A
+  before the return). **Gated noise is told by its neighbours:** it
+  dips 20 to 28 dB in a band and comes back as a codec's hole does, and neither how deep nor how
+  often it dips tells the two apart, but its neighbours dip too. Over 22 excerpts (17 Creative
+  Commons tracks of 14 genres, five of one artist's) the bins under a hole lay a median 1 dB under
+  their steady level in the encodes and 10 to 15 dB under in what the lossless originals had
+  filled. With `stands_alone` and the loud bands' limit every setting comes back nearer its originals
+  (ffmpeg's AAC at 256 kbit/s and libvorbis q9 did not), fills within 10 dB of a band the encoder kept
+  went from 5.6 to 30.6 % of a setting's fills to 4.6 to 9.7 %, and a lossless original's fills from
+  2 340 to 5 956 a minute to 465 to 1 485, for 11 % of the decibels gained; 21 excerpts taken from
+  elsewhere in the tracks and never tuned on read the same (5.6 to 28.7 % to 3.5 to 8.5 %, fills
+  down 75 to 93 %, 12 % of the gain). Demanding it of a song only once most of its runs failed it
+  gained nothing over demanding it always. **A
   wall well under the encoder's declared lowpass is the master's own and left alone.** Four
   excerpts are mastered with a lowpass of their own (at 17.1, 17.6 and 20.1 kHz, each a wall in
   the lossless original too, and one at 16.7 kHz into a noise floor 30 dB down that an encoder's
@@ -1998,9 +2015,14 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   the band over the wall rises from moment to moment, how the edge spreads from one loud slice to the next nor
   the share of loud slices that hold the cliff keeps the two apart; and a master within 600 Hz of
   LAME's lowpass (one at 20.06 kHz under 320 kbit/s' 20.5) is still found, being where LAME's own
-  walls lie. Two cues for gated noise were measured and left out: skipping a band that dipped two
+  walls lie. Two other cues for gated noise were measured and left out: skipping a band that dipped two
   or three times before within the slice memory took a tenth of LAME's true fills and left the
   synthesised gates' as they were, and a run 6 dB deeper lost true and false fills in proportion.
+  **The corpus test counts nothing under a sixteen-bit step's own noise**
+  (`UNDER_A_SIXTEEN_BIT_STEPS_OWN_NOISE_DB`): a second of digital silence once read as a fill in
+  every cell of it, nothing added being within 30 dB of nothing heard, which was more than half of
+  what *loud where kept* showed. It prints a row an original too, which is what names the excerpt
+  a setting fails for.
   **The corpus test reads a band as gone where the encode holds only its own floor** (`wall_cut`):
   under an original whose top falls off, the highest band heard lies within 20 dB of that floor,
   and an encode cut well below it was read as kept

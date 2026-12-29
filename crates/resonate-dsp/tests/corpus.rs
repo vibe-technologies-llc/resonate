@@ -44,6 +44,7 @@ const ENCODE_USUALLY_WITHIN_DB: f64 = 10.0;
 const HEARD_WITHIN_DB_OF_THE_LOUDEST_BAND: f64 = 40.0;
 const KEPT_WITHIN_DB: f64 = 6.0;
 const FILLED_WITHIN_DB_OF_THE_BAND: f64 = 30.0;
+const UNDER_A_SIXTEEN_BIT_STEPS_OWN_NOISE_DB: f64 = -90.0;
 const LOUDLY_WITHIN_DB_OF_WHAT_WAS_KEPT: f64 = 10.0;
 const FURTHEST_COUNTED_DB: f64 = 30.0;
 const LOCKED_AFTER_SECONDS: f64 = 2.0;
@@ -544,6 +545,7 @@ fn cells(samples: &[f64], channel: usize, rate: f64, bands: &[Range<f64>]) -> Ve
                             .map(Complex::norm_sqr)
                             .sum(),
                     )
+                    .max(UNDER_A_SIXTEEN_BIT_STEPS_OWN_NOISE_DB)
                 })
                 .collect(),
         );
@@ -613,8 +615,8 @@ fn holes(original: &[f64], encoded: &[f64], restored: &[f64], rate: f64, below_h
                     && heard_usually[cell] >= taken_usually[cell] - ENCODE_USUALLY_WITHIN_DB
                     && original_level >= loudest - HEARD_WITHIN_DB_OF_THE_LOUDEST_BAND;
                 let kept = encoded_level >= original_level - KEPT_WITHIN_DB;
-                let is_filled =
-                    filled[cell][band] >= heard_usually[cell] - FILLED_WITHIN_DB_OF_THE_BAND;
+                let is_filled = filled[cell][band] > UNDER_A_SIXTEEN_BIT_STEPS_OWN_NOISE_DB
+                    && filled[cell][band] >= heard_usually[cell] - FILLED_WITHIN_DB_OF_THE_BAND;
 
                 let before = (encoded_level - original_level)
                     .abs()
