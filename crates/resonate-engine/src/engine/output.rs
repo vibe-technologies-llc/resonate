@@ -164,8 +164,10 @@ impl Output {
             heard: heard_amplitude(&plan, muted),
         };
 
-        let (producer, consumer, monitor) =
+        let (producer, mut consumer, monitor) =
             ring(plan.stream, deepest, plan.silence(), fade, entering, level);
+
+        consumer.primes_as_a_ring_of(capacity.get() as usize);
 
         let widened = vec![0.0; CHAIN_BLOCK * source.channel_count().get() as usize];
         let recall = recall_for(plan.stream, deepest);

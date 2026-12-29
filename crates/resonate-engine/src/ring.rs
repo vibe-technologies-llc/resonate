@@ -1217,6 +1217,10 @@ impl RingConsumer {
 }
 
 impl RingConsumer {
+    pub fn primes_as_a_ring_of(&mut self, frames: usize) {
+        self.prime = frames / 2;
+    }
+
     fn step(&self) -> f64 {
         WHOLE / self.fader.over.load(Ordering::Acquire).max(1) as f64
     }
@@ -1539,6 +1543,33 @@ mod tests {
         producer.fill_to(4096);
 
         assert_eq!(producer.free_frames(), 1024);
+    }
+
+    #[test]
+    fn a_ring_filled_short_of_its_capacity_sounds_again_after_a_discard() {
+        const SHALLOW: usize = 256;
+
+        let (mut producer, mut consumer, _) = ring(
+            spec(SampleFormat::S16),
+            Frames(SHALLOW as u64 * 5),
+            Silence::Unmarked,
+            UNFADED,
+            Entering::Whole,
+            Level::WHOLE,
+        );
+        let mut sunk = vec![0_u8; 32 * 4];
+
+        producer.fill_to(SHALLOW);
+        consumer.primes_as_a_ring_of(SHALLOW);
+        producer.write(&ramp(SampleFormat::S16, SHALLOW));
+        producer.discard_buffered();
+        consumer.fill(&mut sunk);
+
+        let refilled = ramp(SampleFormat::S16, SHALLOW);
+
+        assert_eq!(producer.write(&refilled), SHALLOW);
+        assert_eq!(consumer.fill(&mut sunk), sunk.len());
+        assert_eq!(sunk, refilled.as_bytes()[..sunk.len()]);
     }
 
     #[test]

@@ -847,7 +847,12 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   lost graph, a party's step), and a discard still in flight is looked at each `PUBLISH_TICK`, so a skip is
   heard as soon as out of a shallow ring
   (`a_deepened_ring_stays_fed_as_watching_stops_and_starts_and_is_filled_a_second_apart`,
-  `a_skip_out_of_a_deepened_ring_is_heard_as_soon_as_out_of_a_shallow_one`). The published position is
+  `a_skip_out_of_a_deepened_ring_is_heard_as_soon_as_out_of_a_shallow_one`). **The
+  reader primes at half the buffer's own depth, never half the ring's** (`RingConsumer::primes_as_a_ring_of`):
+  in sight the ring is filled no further than that depth, so a reader waiting for half of the deepest would
+  stay silent for good after any discard or underrun
+  (`a_ring_filled_short_of_its_capacity_sounds_again_after_a_discard`,
+  `a_seek_in_sight_is_heard_though_the_ring_could_be_deepened`). The published position is
   then up to a second old, so a front end reads `Player::state_run_on`, which runs a playing row's
   place on by the heard clock, never past its end nor more than `RUNS_ON_AT_MOST`
   (`a_playing_songs_place_runs_on_from_when_it_was_heard_and_never_past_its_end`). `IDLE_TICK` with no

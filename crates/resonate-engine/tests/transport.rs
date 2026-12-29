@@ -64,6 +64,7 @@ const SHORT_PULL_FRAMES: usize = 64;
 const PATIENCE: Duration = Duration::from_secs(20);
 const PULL_TIMES_REAL_TIME_AT_MOST: u32 = 64;
 const PADDED_RINGS_PULLED_TIMES_REAL_TIME: u32 = 1;
+const PULLS_CAUGHT_UP_ON_AT_MOST: Duration = Duration::from_millis(250);
 const SHORTEST_PAUSE_BETWEEN_PULLS: Duration = Duration::from_micros(200);
 const SECOND_ROW: Frames = Frames(RATE as u64 * 15 / 75);
 const A_SHORT_DOZE: Duration = Duration::from_millis(150);
@@ -1239,7 +1240,9 @@ fn play_paced_within(
     mut done: impl FnMut(&Player, &Graph) -> bool,
     what: &str,
 ) {
-    let deadline = Instant::now() + patience;
+    let began = Instant::now();
+    let deadline = began + patience;
+    let mut due = began;
 
     while Instant::now() < deadline {
         let (settled, pause) = {
@@ -1256,7 +1259,18 @@ fn play_paced_within(
             return;
         }
 
-        thread::sleep(pause);
+        if times_real_time > A_DEVICE_PULLS_AT_REAL_TIME {
+            thread::sleep(pause);
+            continue;
+        }
+
+        let now = Instant::now();
+        let next = due + pause;
+
+        due = now
+            .checked_sub(PULLS_CAUGHT_UP_ON_AT_MOST)
+            .map_or(next, |oldest| next.max(oldest));
+        thread::sleep(due.saturating_duration_since(now));
     }
 
     panic!(
@@ -14581,6 +14595,56 @@ fn a_deepened_ring_stays_fed_as_watching_stops_and_starts_and_is_filled_a_second
     assert!(
         stalest > LAGS_AT_MOST,
         "the engine woke every {stalest:?} though its ring was deep"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_seek_in_sight_is_heard_though_the_ring_could_be_deepened() -> Result<()> {
+    const HEARD_WITHIN: Duration = Duration::from_secs(5);
+
+    let tree = Tree::new();
+    let mut wave = floating_wave(0.1, 10 * RATE as usize);
+    let loud = floating_wave(0.8, 10 * RATE as usize);
+    let half = wave.len() / 2;
+
+    wave[half..].copy_from_slice(&loud[half..]);
+
+    let path = tree.write("rises.wav", &wave);
+    let rate = SampleRate::HZ_44100;
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::F32);
+
+    let (player, graph) = settled_over(
+        vec![sink(&[rate], &[SampleFormat::F32])],
+        Arc::new(Sources::local()),
+        deepened_while_unwatched(),
+    )?;
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_paced_until(
+        &player,
+        &graph,
+        block,
+        A_DEVICE_PULLS_AT_REAL_TIME,
+        |_, graph| graph.played.len() >= 20 * block,
+        "the song to be heard",
+    );
+
+    let before = graph.lock().played.len();
+
+    player.send(Command::Seek(Frames(8 * u64::from(RATE))))?;
+    play_paced_within(
+        &player,
+        &graph,
+        block,
+        A_DEVICE_PULLS_AT_REAL_TIME,
+        HEARD_WITHIN,
+        |_, graph| loudest_float(&graph.played[before..]) > 0.5,
+        "the place sought to be heard",
     );
     Ok(())
 }
