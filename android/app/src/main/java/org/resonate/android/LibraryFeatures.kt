@@ -90,6 +90,7 @@ import org.resonate.android.nativecore.syncCodeInLink
 import org.resonate.android.nativecore.syncCodeSpelled
 import org.resonate.android.nativecore.syncDeviceCalled
 import org.resonate.android.nativecore.syncNewCode
+import org.resonate.android.nativecore.tellWhilePlaying
 import org.resonate.android.nativecore.watchClosely
 import org.resonate.android.ui.home.HomeFeed
 import org.resonate.android.ui.library.LibraryOpening
@@ -1064,7 +1065,9 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     @Synchronized
     private fun tellHowClosely() {
-        if (boundaryOpen) watchClosely(foreground && visualizing)
+        if (!boundaryOpen) return
+        watchClosely(foreground && visualizing)
+        tellWhilePlaying(!foreground)
     }
 
     private fun updateSyncMulticast() {

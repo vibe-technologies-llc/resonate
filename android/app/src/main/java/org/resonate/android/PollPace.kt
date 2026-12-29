@@ -11,6 +11,7 @@ object PollPace {
     const val BUSY_MS = 250L
     const val IDLE_MS = 1_000L
     const val BACKGROUND_MS = 2_000L
+    const val BACKGROUND_TOLD_BY_THE_BOUNDARY_MS = 10_000L
     const val BUSY_AFTER_ASKING_MS = 2_000L
 
     fun intervalMs(
@@ -22,7 +23,8 @@ object PollPace {
     ): Long? =
         when {
             asked -> BUSY_MS
-            !foreground -> if (moving || working || backgroundHeld) BACKGROUND_MS else null
+            !foreground && (working || backgroundHeld) -> BACKGROUND_MS
+            !foreground -> if (moving) BACKGROUND_TOLD_BY_THE_BOUNDARY_MS else null
             moving || working -> BUSY_MS
             else -> IDLE_MS
         }

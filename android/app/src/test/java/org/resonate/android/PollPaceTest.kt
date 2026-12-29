@@ -19,12 +19,20 @@ class PollPaceTest {
     }
 
     @Test
-    fun aVisiblePlayerAtRestIsReadOnceASecondAndABackgroundOneEveryTwo() {
+    fun aVisiblePlayerAtRestIsReadOnceASecondAndAWorkingBackgroundOneEveryTwo() {
         assertEquals(PollPace.IDLE_MS, PollPace.intervalMs(true, false, false, false))
-        assertEquals(PollPace.BACKGROUND_MS, PollPace.intervalMs(false, true, false, false))
         assertEquals(PollPace.BACKGROUND_MS, PollPace.intervalMs(false, false, true, false))
         assertEquals(PollPace.BACKGROUND_MS, PollPace.intervalMs(false, false, false, false, true))
         assertEquals(null, PollPace.intervalMs(false, false, false, false, false))
+    }
+
+    @Test
+    fun aBackgroundPlayerOnlyPlayingIsToldByTheBoundaryAndReadEveryTenSeconds() {
+        val playing = PollPace.intervalMs(false, true, false, false)
+
+        assertEquals(PollPace.BACKGROUND_TOLD_BY_THE_BOUNDARY_MS, playing)
+        assertEquals(PollPace.BACKGROUND_MS, PollPace.intervalMs(false, true, true, false))
+        assertEquals(PollPace.BACKGROUND_MS, PollPace.intervalMs(false, true, false, false, true))
     }
 
     @Test
