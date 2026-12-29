@@ -155,7 +155,7 @@ codec are dev-dependencies, for the end-to-end tests.
   `a_receiver_the_browse_stopped_hearing_is_heard_again_under_the_same_name_and_sink`,
   `a_receiver_the_browse_stopped_hearing_goes_with_its_address`,
   `a_receiver_only_the_browse_held_goes_when_the_browse_stops_hearing_it`).
-  No Cast receiver has been addressed so (`TESTING.md`'s Cast entry).
+  No Cast receiver has been addressed so (`BLOCKED.md`'s Cast entry).
 - **`Casting` rests like `Network`**: `resting` spawns no threads (`resonate-cast-turns` starts
   lazily on the first volume or mute turn via `Shared::send_turn`);
   `look` starts the stream server once, the daemon and the browse thread; `rest` stops browsing,
@@ -292,7 +292,7 @@ kept on `cast:at-...` once the browse has named it) is kept under its current na
   a receiver's, and the map kept teaches both kinds.
 - **An iPhone signed for free browses nothing**: the mDNS browse is multicast from the library's own
   socket, which needs `com.apple.developer.networking.multicast`, so only the address route works
-  there, as for a renderer (`ios.md`, `FEATURES.md`). The browse's failure is logged and the
+  there, as for a renderer (`ios.md`, `BLOCKED.md`). The browse's failure is logged and the
   addresses are still reached.
 
 ## Proof
@@ -343,4 +343,4 @@ a held receiver moves by, a handshake trickled or silent given up within its dea
 `a_receiver_address_that_is_neither_an_address_nor_a_name_is_refused_and_a_name_is_held`,
 `one_switch_looks_for_renderers_and_receivers_and_turning_it_off_keeps_the_addresses`), the stream
 itself by this crate's fake. No real receiver has been played to, from a desktop or a phone
-(`docs/TESTING.md`).
+(`docs/BLOCKED.md`).

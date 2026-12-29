@@ -907,7 +907,7 @@ whose `Seek` is `Unsupported`; both are held under a `parking_lot::Mutex` so a s
   **A seek over segments is not offered, by design**: the remuxed FLAC's byte offsets are the sum of
   the `mdat` payloads before them, which only fetching every earlier segment tells, so a byte seek
   cannot be turned into a segment and an offset; the codec spools such a stream on disc and seeks
-  once it has all arrived (FEATURES.md keeps a seek before then blocked on whether TIDAL's segment
+  once it has all arrived (BLOCKED.md keeps a seek before then blocked on whether TIDAL's segment
   hosts answer `Range`, which would map them a head at a time; `audio.md`'s *Non-seekable sources are spooled*;
   `a_dash_song_played_in_place_is_read_onward_as_native_flac_and_never_seeks`). A manifest offering
   less than the whole lossless track is `NotOffered` under `ProviderOp::Stream`
@@ -1368,7 +1368,7 @@ dependency; the layering job refuses `wry`, `tao`, `webkit2gtk` and `webview2-co
 - **Checked by hand on Linux** (2026-11-09, Hyprland, WebKitGTK 2.54): Google let the sign-in
   through, and `yt-dlp` read the jar the window wrote: the account's *Liked Music* and the Premium
   formats 774 and 141 of `CHECKED_WITH`. WebView2 is cross-checked only; the sign-in there waits on
-  a Windows machine (`docs/FEATURES.md`). How long a jar lasts is not known.
+  a Windows machine (`docs/BLOCKED.md`). How long a jar lasts is not known.
 
 ## Keeping a song from a service
 

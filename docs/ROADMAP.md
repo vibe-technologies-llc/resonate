@@ -8,14 +8,15 @@ of `- Item` bullets.
 | [BUGS.md](BUGS.md) | defects: shipped behaviour that is wrong, lossy, unsafe or slower than it claims |
 | [FEATURES.md](FEATURES.md) | gaps: what is not built, a limit by design, an unsupported format, a behaviour the listener cannot reach |
 | [PERFORMANCE.md](PERFORMANCE.md) | cost: work done more often, in more memory or on a thread it should not be on |
-| [TESTING.md](TESTING.md) | proof and plumbing: untested paths, fuzz targets, hardware, dependencies, packaging |
+| [TESTING.md](TESTING.md) | proof and plumbing: untested paths, fuzz targets, dependencies, packaging |
+| [BLOCKED.md](BLOCKED.md) | every entry of any kind that waits on something outside this tree, by kind and category |
 
 ## Reading an entry
 
 `- [S · 0.2.0] text` or `- [M · blocked: gpui] text`: the bracket is the prefix, complexity first,
 then the release the entry is targeted at, then the blocker when there is one. An entry with no
 target is not scheduled: blocked entries and `Later:` categories carry none, and gain one when they
-move.
+move. Only `BLOCKED.md` holds entries with a blocker.
 
 | Complexity | Meaning |
 |---|---|
@@ -35,69 +36,23 @@ cut from `master`, and each release is a `vMAJOR.MINOR.PATCH[-rcN]` tag with a G
 
 | Target | Kind | Draws from |
 |---|---|---|
-| `0.1.0` | first release | the first cut of `release/0.1` |
-| `0.1.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.2.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.2.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.3.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.3.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.4.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.5.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.6.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.7.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.8.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.8.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.9.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.9.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.10.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.10.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.11.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.11.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.12.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.12.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.13.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.13.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.14.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.14.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.15.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.15.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.16.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.16.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.17.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.17.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.18.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.18.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.19.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.19.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.20.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.20.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.21.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.21.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.22.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.22.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.23.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.23.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.24.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.24.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.25.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.25.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
-| `0.26.0` | minor | [FEATURES.md](FEATURES.md) |
-| `0.26.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
 | `0.27.0` | minor | [FEATURES.md](FEATURES.md) |
 | `0.27.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
 
 A fix found on a released line lands on `master` and is cherry-picked to its `release/` branch. A
-target moves when the work does; the table grows a row when a release is planned.
+target moves when the work does; the table grows a row when a release is planned and loses it when
+that release is tagged, its open entries moving to the next one of their kind.
 
 ## Ordering
 
 - Categories run most to least important; entries likewise (prerequisite before dependent, easier
-  first among equals). Blocked entries sit last in their category and are not worked until the
-  blocker moves.
+  first among equals). Blocked entries live in `BLOCKED.md`, under their kind and category, and are
+  not worked until the blocker moves; one whose blocker moved returns to the file for its kind.
 - `## Next` (work chosen for the coming release) is first when it exists; it lives here, in this
-  file, in the same entry format, every entry carrying a target. `## Later: Category` headings, which no listener waits on, come below the rest
-  of their file.
-- An entry lives in exactly one file. A category may appear in several files.
+  file, in the same entry format, every entry carrying a target. `## Later: Category` headings, which
+  no listener waits on, come below the rest of their file.
+- An entry lives in exactly one file, and a category left empty is cut. A category may appear in
+  several files.
 
 ## Keeping it true
 

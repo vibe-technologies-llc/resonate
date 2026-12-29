@@ -110,7 +110,7 @@ updates it **in the same commit**:
 - A new crate, subcommand or invariant goes into `CLAUDE.md`, moving its crate count; a config key
   into `ConfigKey::ALL`, with any decision behind it in `binary.md`. A new crate with rules of its
   own gets a `.claude/rules/<name>.md` with a `paths:` list and a row in `CLAUDE.md`'s table.
-- `docs/ROADMAP.md` holds **open work only**, its format in `CLAUDE.md` (bullets such as
+- `docs/ROADMAP.md` holds **open work only**, what is blocked in `docs/BLOCKED.md`, its format in `CLAUDE.md` (bullets such as
   `- [S · 0.2.0] Item`). Drop an item as it lands, add what the work uncovers, write what a landed
   item became into the rules. Versions, branches and releases are in `.claude/rules/release.md`.
 - A new command worth running before a commit goes into `CLAUDE.md`'s commands, this file's checks

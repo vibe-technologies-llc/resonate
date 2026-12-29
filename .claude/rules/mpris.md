@@ -377,7 +377,7 @@ that starts later is found. The crate only reports; what a metered connection st
 binary's (`binary.md`). Proved under `dbus-run-session` with `DBUS_SYSTEM_BUS_ADDRESS` at the
 session bus and a stand-in manager (`bus.rs`'s `the_meter_follows_what_network_manager_says_of_the_connection`,
 `a_connection_is_not_metered_where_no_network_manager_answers`); the values a real manager sends
-for a hotspot have not been seen (`docs/TESTING.md`).
+for a hotspot have not been seen (`docs/BLOCKED.md`).
 
 ## The client
 

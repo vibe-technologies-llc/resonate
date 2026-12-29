@@ -2067,7 +2067,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     IsEnabled` set, read with python's `Atspi` (a tab clicked through the Action interface changed
     pane, the volume set through the Value interface moved); no screen reader (Orca) was run. The
     cells, links, lyric lines, plots, bars, cards, the caret and selection and the menu hand-over
-    were only built and read back in tests (`docs/TESTING.md`).
+    were only built and read back in tests (`docs/BLOCKED.md`).
 - **The focus ring is the keyboard's, hollow, drawn inside the control.** Every ring wrapper styles
   through `focus_visible` (`focus::lit`, `picked`, `lit_over`), never `focus`, so a click focuses
   without ringing and only Tab or an arrow lights it (gpui's `last_input_was_keyboard`), and none

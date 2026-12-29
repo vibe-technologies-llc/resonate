@@ -304,7 +304,7 @@ the same `SPOTIFY_REDIRECT` the desktop does (`spotify_redirect`, one address th
 answers the address to open; `finish_spotify_authorization` waits for the browser on the caller's
 thread and `cancel_spotify_authorization` ends it. The boundary's listener answers in-process, so the
 phone must stay running while the browser is up: Android has a browser in front and the process
-alive, iOS an `ASWebAuthenticationSession` over the app (neither seen on a device, `docs/TESTING.md`).
+alive, iOS an `ASWebAuthenticationSession` over the app (neither seen on a device, `docs/BLOCKED.md`).
 `spotify_account_link` is what `follow_profile` takes (`profile_link_service` offers it to no search);
 signed out it is `NotSignedInToSpotify`, a refused token `SpotifySignInLapsed`.
 `sign_out_of_spotify` forgets the grant, the account's links and the following, keeping the rows.
@@ -1216,7 +1216,7 @@ never one sink to `Zones::holder_of` (the phones' system mixes, and one zone's b
 refused every other zone a `SetSink`); its device is the id it was added or bound with (Oboe's
 `setDeviceId`, 0 the system's choice), its engine the first zone's `OutputSettings::applied_to`, and
 the room correction applied is sent to it once open. iOS has one route: every zone's RemoteIO unit
-plays into it (`FEATURES.md`), so a renderer is the only other room an iPhone's zone reaches.
+plays into it (`BLOCKED.md`), so a renderer is the only other room an iPhone's zone reaches.
 
 **A zone may play on a network renderer** (`upnp.md`'s *On the phones*): `Zoned.renderer` is the one it
 was bound to, and every `SetSink` the boundary sends (`select_output`, `select_zone_output`, the
@@ -1620,7 +1620,7 @@ from its start. `forget_zone` drops its rows (no foreign key: the first zone has
 handoff to another device names catalog rows alone (`place_among_documents`)
 (`a_queue_holding_served_songs_is_kept_with_their_names_and_resumed_from_their_uris`). **A listen of
 one is not counted** (`store_counting`): the phones' `listens` name a document, and a favourite, play
-count or playlist belongs to a song the library holds (`docs/FEATURES.md`). Both phones draw it
+count or playlist belongs to a song the library holds (`docs/BLOCKED.md`). Both phones draw it
 (`android.md`'s and `ios.md`'s *Services played in place*), each recognising a served row as id 0 with a served
 scheme and keying its cover by the uri
 (`a_server_is_browsed_from_its_artists_to_its_songs_and_each_has_its_cover`,

@@ -55,7 +55,7 @@ reported bit-perfect exclusive output and no underruns; this is a virtual endpoi
 measurement. A cross-built executable verified the corrected caption's minimise, maximise,
 restore, Snap Layouts, drag and close. The headless binary's 212 tests and all five ConPTY tests
 also ran there; the console tests exercised the virtual endpoint rather than skipping.
-`docs/FEATURES.md`'s *Windows parity* lists what only hardware can settle.
+`docs/BLOCKED.md`'s *Windows parity* lists what only hardware can settle.
 `unsafe_code = "forbid"` holds everywhere but `resonate-win32`: a Win32 or COM call goes
 through a safe wrapper crate (`dependencies.md`), or through that crate's safe API where none
 exists (*The Win32 exception*, below).
@@ -580,7 +580,7 @@ through the same `Running` calls as on Linux, and `Session::open` is `Ok` withou
   logged and answered with the next name, and the registry entry is written only after the pipe
   is held, so a client, which reaches only the pipes the registry names, never connects to a
   squatter's. The registry folder lives in the user's temporary folder, private by the profile's
-  inheritance. Not heard on a real Windows machine (`docs/FEATURES.md`).
+  inheritance. Not heard on a real Windows machine (`docs/BLOCKED.md`).
 - **One connection is one thread each side.** The listener's accept loop is one thread
   (`resonate-mpris-pipe`), woken at shutdown by a connection to its own pipe; each client is served
   on a thread of its own up to `CONNECTIONS_AT_MOST` (32), more turned away. A pipe handle has no
@@ -700,7 +700,7 @@ in no apartment fails `CO_E_NOTINITIALIZED`. Errors are `Error::Windows { op: Wi
   logged and played on. **A toast was known to show only where a Start-menu shortcut carries that
   identity** (the `System.AppUserModel.ID` property of a `.lnk` in the Start menu's `Programs`),
   which the installer makes (*The installer*, below); whether the process's own identity lets the
-  zip's toasts show without one is not proven on a machine (`docs/FEATURES.md`). The identity is one constant, `resonate_mpris::APP_USER_MODEL_ID`
+  zip's toasts show without one is not proven on a machine (`docs/BLOCKED.md`). The identity is one constant, `resonate_mpris::APP_USER_MODEL_ID`
   (`identity.rs`): `desk_toast.rs` creates its notifier under it and a test holds the installer
   script's shortcut to it.
 - **Which service raises it.** With a session bus (a dbus session on Windows is rare but possible)
@@ -905,6 +905,6 @@ installer take them, and the installer after it is compiled (the uninstaller ins
 (`windows-programs` builds with `-Stage Programs`; `windows-zip` signs the programs, packs with
 `-Stage Package` and signs the installer, `release.md`).
 The certificate is written to a temporary file for the signing and removed at the end. Nothing here
-has run: it waits on a certificate (`docs/FEATURES.md`).
+has run: it waits on a certificate (`docs/BLOCKED.md`).
 
 `GameModeWatch` registers effective power mode V2 notifications and reports `EffectivePowerModeGameMode`, the active system mode rather than the Game Bar preference. Its callback only stores an atomic; dropping the watch unregisters it. The binary watches once for its lifetime and reports the state into `core::gaming` every 100 ms. Registration failure leaves enrichment available.

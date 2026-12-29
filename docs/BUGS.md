@@ -3,75 +3,30 @@
 Defects: shipped behaviour that is wrong, lossy, unsafe or slower than it claims. Format and
 ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Security
-- [M · blocked: design] A device that joins a shared playlist after a hostile editor compacted it
-  takes the forged member keys from the snapshot: the first key heard for a `MemberId` stands, so
-  devices that already held the list keep the true keys, but a newcomer's first is the forger's, and
-  a removal it later makes seals the other members' seats to them; closing it needs `Member` ops
-  signed by the member's own key, a change of the op format
-- [S · blocked: design] A host on the network may take several addresses and so pass the media server's
-  per-neighbour share of its answers (`door.rs`); nothing on a LAN names a host better than its address
-
 ## Playback and output
-- [M · 0.22.1] Lossy restoration leaves a cut far under the encoder's declared lowpass unrestored,
+
+- [M · 0.27.1] Lossy restoration leaves a cut far under the encoder's declared lowpass unrestored,
   taking it for the master's own top (`audio.md`): LAME V5 at 13.8 kHz under 17, libvorbis q6 at 18.9
   and 19.1 kHz under 22 and q9 at 19.6 and 20.2 kHz under 22, so a VBR or Vorbis cut that comes and
   goes with the music is lost; telling a varying cut from a master's steady one would bring them back (the
   cues already tried are in `audio.md`), and until then the corpus test fails for libvorbis q6 on a
   corpus where it cuts half the encodes
-- [S · 0.22.1] A master's lowpass within 600 Hz of LAME's declared one is still read as the
+- [S · 0.27.1] A master's lowpass within 600 Hz of LAME's declared one is still read as the
   encoder's wall and extended (20.06 kHz under 320 kbit/s' 20.5, 13.1 dB over the original): LAME's
   own walls lie there too, so its position cannot tell them apart; ffmpeg's AAC at 256 kbit/s still
   finds a rare wall where the encoder kept the top, 9 dB over
-- [S · 0.22.1] Lossy restoration fills gated noise bursts that dip 20 to 28 dB and come back as slice
+- [S · 0.27.1] Lossy restoration fills gated noise bursts that dip 20 to 28 dB and come back as slice
   holes: one such excerpt takes libvorbis q9 8,044 dB a minute further from its original and fails
   the corpus test on the 25-excerpt corpus (`corpus::real_music_is_restored_where_its_encoder_cut_and_nowhere_else`);
   a cue that tells a gate from a coded hole is wanted, and neither how often the band dipped before
   nor how deep it dips is one (`audio.md`)
-- [M · 0.22.1] The restoration corpus's *loud where kept* is over its 10 % for eight settings (worst
+- [M · 0.27.1] The restoration corpus's *loud where kept* is over its 10 % for eight settings (worst
   libvorbis q9 at 17.8 %, LAME at 320 kbit/s and V2 rising once masters' walls stopped bounding the
   window), so `corpus::real_music_is_restored_where_its_encoder_cut_and_nowhere_else` fails on the
   26-excerpt corpus beside the gated bursts; which of the two each setting's excess is was not split
 
-## Catalog
-- [M · blocked: platform] On macOS and Windows a retag that grows a hard-linked track's head while it
-  plays still shifts the bytes under the decoder: neither can tell who holds a file
-  (`Shifting::readers_can_be_asked` is false), so the copy is written back over the same inode as
-  before rather than refusing every such write; Linux and Android wait for the readers under a lease
-
-## Search
-
-## Sync
-
-## Equaliser
-
-## Formats
-- [M · blocked: symphonia] A file embedding a huge picture still costs one materialisation:
-  symphonia 0.6.1 reads it into its own buffer before `probe_cover_art` can weigh it; its
-  `limit_visual_bytes` is honoured by no reader
-
-## Lyrics
-
-## Window
-- [M · blocked: cosmic-text] A name read right to left that opens on a figure (*2001 שירים*) is drawn
-  without it on Linux: cosmic-text 0.19 drops the figures leading such a line. The window's own
-  lines isolate theirs (`format::opening_year`, and every catalog's placeables), a tag's text does not
-
-## Android
-
-## macOS
-- [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
-  to be the tap: `Heard::from` takes `streams(Direction::Input).next()`
-  (`crates/resonate-listen/src/coreaudio_capture.rs:62-81`) of the aggregate over the default output
-  and the tap (`crates/resonate-apple/src/process_tap.rs:137-170`), so an output with inputs of its
-  own, a USB headset, may record its microphone when the listener chose the desktop and send it to a
-  recogniser; settling it needs a Mac with such an output
-
-## Windows
-
-## Command line
-
 ## Later: Equaliser
+
 - [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
   above full scale. A matched noise burst at −1.65 dBTP before correction reached +3.40 dBTP
   through a unity direct tap and a quiet, two-second diffuse tail starting 0.25 s later.

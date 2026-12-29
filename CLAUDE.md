@@ -59,13 +59,13 @@ playback is the guiding constraint.
 
 `docs/ROADMAP.md` is the roadmap, **open work only** (defects, gaps, what is not built): it points
 to `BUGS.md`, `FEATURES.md`, `PERFORMANCE.md` and `TESTING.md` beside it, each of `## Category`
-headings of `- [S · 0.2.0] Item` bullets, most to least important. The bracket prefix is the
-complexity (`S`, `M`, `L`), the release the entry is targeted at (patch releases take fixes, minor
-and major releases take features; blocked and `Later:` entries carry none) and, where the entry
-waits on something outside this tree, `· blocked: <blocker>`; blocked entries sit last in their
-category. `Next` (work chosen for the coming release) is first, in `ROADMAP.md`; categories no
-listener waits on are headed `Later:` below the rest. Drop an item as it lands, add what the work
-uncovers; what a landed item became goes into `.claude/rules/`.
+headings of `- [S · 0.2.0] Item` bullets, most to least important, and to `BLOCKED.md`, which alone
+holds the entries that wait on something outside this tree, by kind and category. The bracket prefix
+is the complexity (`S`, `M`, `L`), the release the entry is targeted at (patch releases take fixes,
+minor and major releases take features; blocked and `Later:` entries carry none) and, in
+`BLOCKED.md`, `· blocked: <blocker>`. `Next` (work chosen for the coming release) is first, in
+`ROADMAP.md`; categories no listener waits on are headed `Later:` below the rest. Drop an item as it
+lands, add what the work uncovers; what a landed item became goes into `.claude/rules/`.
 
 `AGENTS.md` is this guidance for agents that do not load `.claude/rules/`. It points here rather
 than restating the design, so it changes only, in the same commit, when a rules file or check is

@@ -751,7 +751,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   that shows it, saying what it plays (`ZonePlan.line`), with a context menu of *Hand the song over
   here*, *Rename* and *Remove* (also its swipe; not the first, confirmed), and *Add a zone*. iOS
   holds one route, so a zone is added at the system's device with no route and the footer says the
-  zones share that output unless one plays on a renderer (`FEATURES.md`). Its *Network renderers*
+  zones share that output unless one plays on a renderer (`BLOCKED.md`). Its *Network renderers*
   section is a *Find renderers* toggle (`Library.lookForRenderers`, kept as `renderers` in the
   `library-features` defaults, off by default and applied on the renderers' lane once the player is
   open, after the saved addresses: `Library.restoreRenderers` shows the saved lists at once and
@@ -770,7 +770,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   free finds none**: the SSDP search is multicast from the library's own socket, which needs the
   `com.apple.developer.networking.multicast` entitlement Apple grants a paid team on request, so it
   is not in `Resonate.entitlements` (a free signing would refuse the profile) and the search is
-  expected to be refused (`FEATURES.md`; not yet seen on a device). `Library.zones` is read when `zone` or `zones_revision`
+  expected to be refused (`BLOCKED.md`; not yet seen on a device). `Library.zones` is read when `zone` or `zones_revision`
   moves and every eighth tick while there are several (`ZonesListed`), and after each change the
   sheet makes (`changeZones`); the lock screen reads the snapshot, so it follows the zone shown,
   or the zone heard while the one shown is silent (`ZonesTests`, `ZonesHeardTests`). *What renderers play* (`RendererFormatsSheet`) lists every renderer found and every
@@ -1437,7 +1437,7 @@ and says *Kept: an order this version does not offer* under it until one is chos
   (`FollowedProfileWords.refreshed`). The Playlists shelf's toolbar holds *Followed profiles* while any
   is followed (`profiles_followed`, read with the playlists): each link a button that asks *Stop
   following* (confirmed, `unfollow_profile`; its playlists stay) (`FollowedProfileWordsTests`).
-- **A Spotify account is a page of Settings** (`SpotifyView.swift`, `SpotifyWords`; `mobile.md`'s *A Spotify account on a phone*): a client ID and a refresh token in the keychain (`AccountStore.readSpotify`), handed over with `configure_spotify` as the secrets are read and on a change. *Sign in to Spotify* asks `authorize_spotify` through `Features.signInToSpotify`, and the page shows the address in an `ASWebAuthenticationSession` (`webAuthenticationSession`, its callback scheme never called back, since the answer comes to the boundary's loopback redirect, and a session keeps the app running where Safari would suspend it), which ends as `spotifyAddress` clears; a sheet dismissed by hand cancels (`cancelSpotifySignIn`). Signed in, *Follow the account* and *Move to Resonate once* are `followProfile(spotify_account_link(), ...)`, its timers and *Followed profiles* included; a rotated token is written after a follow (`keepRenewedSpotifyToken`); *Sign out of Spotify* clears the token and calls `sign_out_of_spotify`. Not seen on a device, whether the session's browser reaches the app's listener included (`SpotifyWordsTests`; `docs/TESTING.md`).
+- **A Spotify account is a page of Settings** (`SpotifyView.swift`, `SpotifyWords`; `mobile.md`'s *A Spotify account on a phone*): a client ID and a refresh token in the keychain (`AccountStore.readSpotify`), handed over with `configure_spotify` as the secrets are read and on a change. *Sign in to Spotify* asks `authorize_spotify` through `Features.signInToSpotify`, and the page shows the address in an `ASWebAuthenticationSession` (`webAuthenticationSession`, its callback scheme never called back, since the answer comes to the boundary's loopback redirect, and a session keeps the app running where Safari would suspend it), which ends as `spotifyAddress` clears; a sheet dismissed by hand cancels (`cancelSpotifySignIn`). Signed in, *Follow the account* and *Move to Resonate once* are `followProfile(spotify_account_link(), ...)`, its timers and *Followed profiles* included; a rotated token is written after a follow (`keepRenewedSpotifyToken`); *Sign out of Spotify* clears the token and calls `sign_out_of_spotify`. Not seen on a device, whether the session's browser reaches the app's listener included (`SpotifyWordsTests`; `docs/BLOCKED.md`).
 - **The queue is saved as a playlist** from the player's More menu (`createPlaylist` with every
   queue row, repeats kept).
 - **Statistics is a page of its own** (`StatisticsView.swift`), opened from Home's *Your listening* as
@@ -2672,7 +2672,7 @@ the plain ground when the background is off, so the background chosen is seen at
   file (`MeasurementCalibration`, held in `MeasurementView` until forgotten), the curve
   is adopted as a fitted measurement is, named `Measured`. The state (`sounded`, `heard`,
   `turnedAway`, `finished`) is `ResonateLogic`'s (`MeasurementTests`); the engine and session are
-  built and checked by `ios/check-build.py` but not run on this host (`FEATURES.md`).
+  built and checked by `ios/check-build.py` but not run on this host (`BLOCKED.md`).
 - **Room correction is a page** (`RoomCorrectionView`, `RoomCorrection.swift`, its sections *The
   response* and *The speakers*): choosing an
   audio or SOFA file reads it in `roomCorrectionChunkBytes()` chunks on `Work.aside` and stages it
@@ -2736,7 +2736,7 @@ the plain ground when the background is off, so the background chosen is seen at
   whose values the model writes itself) is an entity `intents.py` refuses until Apple's output for
   one is held, and a Siri skill (`Skills.skillsbundle`, a `SKILL.md` per skill with `name`,
   `description` and `allowed-tools`) is compiled by Xcode's `appintentsskillsprocessor` into a
-  binary store nothing here writes (`docs/FEATURES.md`).
+  binary store nothing here writes (`docs/BLOCKED.md`).
 - **An intent opens the player itself.** A background launch connects no scene, so no `onAppear`
   runs: `ResonateApp.init` makes the `Library` and registers it with `AppDependencyManager`, each
   intent takes it as a `@Dependency` and calls `start()` (which runs once) and `openAgain()` (where
@@ -2876,7 +2876,7 @@ are handled by the same rules as an iPad turned.
   the cover between slots as it always does. Lists, the split view, sheets, menus and bars are the
   system's and keep clear of the fold and cameras themselves.
 - **Not seen on a device**: the rules are held in tests and the app builds without a warning, but no
-  iPhone on its side, iPad or iPhone Duo has shown the layouts (`TESTING.md`).
+  iPhone on its side, iPad or iPhone Duo has shown the layouts (`BLOCKED.md`).
 
 ## Together
 

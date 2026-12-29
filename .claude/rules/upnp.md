@@ -880,7 +880,7 @@ as one sink and refuses it to a second while the first holds it bit-perfect (`au
   one while the boundary searches all the same, as sync does (`android.md`). iOS
   refuses multicast from an app's own socket without `com.apple.developer.networking.multicast`,
   which a free signing cannot carry, so an iPhone signed so finds no renderer (`ios.md`,
-  `FEATURES.md`): an iPhone with no search answer takes a renderer by address all the same, and
+  `BLOCKED.md`): an iPhone with no search answer takes a renderer by address all the same, and
   `add_renderer_address` starts the network reaching addresses with no search sent
   (`look_at_addresses`), so neither a free signing nor a network that drops multicast needs the
   *Find renderers* switch for it; removing the last address with the switch off rests the network

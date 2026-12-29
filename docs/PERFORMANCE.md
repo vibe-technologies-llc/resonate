@@ -3,31 +3,8 @@
 Cost: work done more often, in more memory or on a thread it should not be on. Format and ordering
 are in [ROADMAP.md](ROADMAP.md).
 
-## Startup and idle
-
-## Android
-
-## Performance and scale
-- [L · blocked: gpui] Every frame the visualiser or lyrics pane asks for is a whole-window GPU
-  paint: gpui 0.3.0, its repository's `main`, draws the scene whole; damage tracking open upstream (zed
-  #62455)
-
-## Device sync
-
-## iOS
-- [M · 0.25.1] Opening Now Playing still holds the main thread: the longest gap between frames is 93 to
-  105 ms the first time and about 80 ms after, and opening its lyrics 41 to 51 ms (a 120 Hz iPhone, release,
-  3,000 songs, three runs; 146 to 155, 115 to 130 and 45 to 62 ms with the navigation stack). What is left is
-  the cover's own views being built and laid out in the zoom's first frame, its glass (about 13 ms) and
-  `TransportRow`'s `ViewThatFits` (about 6 ms) the largest parts with a name; resolving its symbols ahead of
-  the first opening gained nothing
-- [M · 0.25.1] Showing a Library shelf again holds the main thread 55 to 75 ms, about 46 of them the shelf's band,
-  masthead and `List` being made with no rows at all; keeping every visited shelf mounted would save it at
-  the cost of each one's updates
-- [M · 0.25.1] Pushing an album or an artist holds the main thread 54 to 78 ms and swiping back 40 to 45, and Up next
-  opens in about 70 (a 120 Hz iPhone, release, 3,000 songs)
-
 ## Later: Analysis
+
 - [S] `TruePeakMeter` multiplies out the phase at whole samples (weights of one tap of 1 and the rest 0, so the
   answer is the sample itself) but skipping it saves nothing on a vector unit: the phases are lanes of one
   vector, so the lane is free beside the fractions and dropping it only narrows the array (measured, 60 s of
@@ -66,6 +43,7 @@ are in [ROADMAP.md](ROADMAP.md).
   do now (`analysis.md`), could hide only the mix; not built
 
 ## Later: DSP
+
 - [M] The resampler's Very high is level with SoXR VHQ at 2:1, not ahead (`docs/RESAMPLING.md`: 0.039 % of a
   core against 0.040 % at 96 to 48 kHz, 0.043 % against 0.041 % at 48 to 96 kHz), and pays for it in latency
   (300 ms, against 2.8 ms): the forward transform runs at the input's length and most of its bins are
@@ -79,6 +57,7 @@ are in [ROADMAP.md](ROADMAP.md).
   phase's latency moved both ways with the kernels (High minimum 57.89 ms for 34.60 ms at 192 to 48 kHz)
 
 ## Later: Build
+
 - [L] An item added to `resonate-ui` costs about 26 CPU seconds to build again at `opt-level` 0 and 1
   alike, so not code generation: its 158 000 lines are one crate, which every edit to the window
   checks again and links into the binary. Panes split into crates of their own over the shell's

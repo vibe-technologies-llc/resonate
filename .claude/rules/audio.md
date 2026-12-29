@@ -762,7 +762,7 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   between converted and not reshapes. Refused, with the source handed back: another target,
   `realtime` or latency (both connect-time), a pinned rate that moves or a pin switched (`node.rate`
   is a node property only `pw_stream_update_properties` moves, unwrapped by pipewire-rs;
-  `FEATURES.md`), a feed not yet taken, formats the graph would not take
+  `BLOCKED.md`), a feed not yet taken, formats the graph would not take
   (`a_live_stream_takes_a_new_source_and_a_new_rate_without_reopening`,
   `a_live_stream_takes_a_turn_between_converted_and_not_and_a_new_source_once_drained`).
 - **The phones reshape by handing their callback a new source** (`mobile.md`'s *Output*;
@@ -778,7 +778,7 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   now (`Opened::refuses`: `AnotherFormat`, `AnotherTarget`, `AnotherPath`); a chosen device, a route
   that began offering the song a bit-perfect or exclusive way, or any other rate, word or channel
   count reopens, since an Oboe stream's shape is fixed at open and its callback is typed by it
-  (`FEATURES.md`). Both refuse `StillHandingOver` while the last source is untaken, `NoStream`
+  (`BLOCKED.md`). Both refuse `StillHandingOver` while the last source is untaken, `NoStream`
   where the output thread has ended, and a drained stream is restarted by the `set_active(true)` the
   engine sends after any reshape.
 - **Leaving/returning to unity gain and switching the equaliser reshape the chain in place**
@@ -1784,7 +1784,7 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   multichannel extension); AC-3, E-AC-3 and DTS (`cmixlev`, `surmixlev`) are not decoded; MP4's
   `dmix` box is written by no encoder for a codec decoded here. AAC's PCE `matrix_mixdown_idx` and
   `pseudo_surround` are the one real source, and symphonia's AAC decoder refuses a PCE and more
-  than two channels, so none arrives; a reader waits on symphonia (`FEATURES.md`).
+  than two channels, so none arrives; a reader waits on symphonia (`BLOCKED.md`).
 - **The chain is f64 from decoded word to sink word.** `Processor::process`/`flush` take `f64`
   slices; the engine widens exactly into `Output::widened` and narrows once, into the sink's word, in
   `Output::stage` (an f32 carrier's 24-bit mantissa lost a 32-bit integer source's low byte).

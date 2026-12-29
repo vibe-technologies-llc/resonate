@@ -27,7 +27,7 @@ The whole workspace but the phones' boundary and PipeWire builds for `aarch64-ap
 Huffman loop by the host's architecture while the Rust calls it by the target's, so an Intel binary
 built on an Apple Silicon host would not link (`dependencies.md`). **One Mac has run it**, a
 MacBook Pro M4 under macOS 26 from the disk image (the window, drag and drop, playback, the
-transport and the volume); `docs/FEATURES.md` holds what that run did not reach. The hosted runner
+transport and the volume); `docs/BLOCKED.md` holds what that run did not reach. The hosted runner
 builds it and runs its tests, with no display and no output device. It is checked two ways:
 
 - **From Linux, types alone.** `rustup target add aarch64-apple-darwin`, a macOS SDK (the one
@@ -72,7 +72,7 @@ builds it and runs its tests, with no display and no output device. It is checke
   one at a time (the `ci` profile's `engine-alone` group in `.config/nextest.toml`), on top of what `audio.md`'s *Fixtures* holds them to.
 - `stat` is BSD's: a test reading a mode asks `stat -c %a`, then `stat -f %Lp`.
 
-`docs/FEATURES.md`'s *macOS parity* lists what is not built and what only a Mac can settle.
+`docs/BLOCKED.md`'s *macOS parity* lists what is not built and what only a Mac can settle.
 `unsafe_code = "forbid"` holds everywhere but `resonate-apple` (and the three crates
 `dependencies.md` names): an Apple framework is reached through a safe wrapper crate (`keepawake`,
 `trash`, `sys-locale`, `notify`'s FSEvents, gpui, `wry`) or through that crate's safe API.

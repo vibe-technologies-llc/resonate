@@ -427,7 +427,7 @@ nothing asked** (`no_account_asks_nothing_of_the_api_and_a_pasted_link_keeps_its
   and an app with extended quota reads it whole unchanged
   (`a_playlist_the_api_will_not_list_is_read_off_the_public_page_with_no_token`). `external_ids` was
   removed from a track in February 2026 and restored in March. No request has been made of the real
-  service (`docs/TESTING.md`); the fixtures (`spotify_*.json`) are written from the published
+  service (`docs/BLOCKED.md`); the fixtures (`spotify_*.json`) are written from the published
   reference and `a_signed_in_spotify_account_names_its_playlists_and_its_liked_songs_with_their_isrcs`
   is the live test, under `RESONATE_ONLINE_TESTS`, `RESONATE_SPOTIFY_CLIENT_ID` and
   `RESONATE_SPOTIFY_TOKEN_FILE`.

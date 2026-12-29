@@ -362,7 +362,7 @@ open (`OutputStream`), which the page shows as *Current stream* (`outputStreamWo
 counts, `outputTakes`); the switch and an offer that moved send `Command::FollowTheFormats`, so the
 playing song reopens at once where its plan moves, and every later song opens at its own rate. The
 emulator offers no exclusive stream and no bit-perfect mixer, so it proves the mixed fallback alone
-(`TESTING.md`). DoP is not offered (`FEATURES.md`). The output thread waits on its commands as
+(`BLOCKED.md`). DoP is not offered (`BLOCKED.md`). The output thread waits on its commands as
 `output/waits.rs` says: 10 ms while draining, 1 s while streaming (the latency is read again
 each time; the callback stamps each fill from Oboe's own `getTimestamp(CLOCK_MONOTONIC)` and
 `getFramesWritten` instead, `realtime.md`) and indefinitely otherwise, waking immediately on a command
@@ -1175,7 +1175,7 @@ quiet, and saying `refreshed` as a finding. Library tools lists `profiles_follow
 followed*, each with *Stop following* (`unfollow_profile`, confirmed; its playlists stay)
 (`FollowedProfileWordsTest`).
 
-**A Spotify account is a page of Settings** (`SpotifyScreen`, `SpotifyWords`; `mobile.md`'s *A Spotify account on a phone*): a client ID, kept encrypted beside the other keys (`spotify-client-id`, `spotify-refresh-token`, `ProviderAccountStore.readSpotify`) and handed over with `configure_spotify` at start and on a change. *Sign in to Spotify* is off without one or offline; `LibraryFeatures.signInToSpotify` asks `authorize_spotify` on its worker, the screen opens the address in the browser (`spotifyAddress`, `Host.open`, with *Open the page* and *Cancel* while it waits on `finish_spotify_authorization`). Signed in, *Follow the account* and *Move to Resonate once* are `followProfile(spotify_account_link(), ...)`, the profile's path, its timers and its *Profiles followed* row included; a rotated token is written after every read that may have rotated one (`keepRenewedSpotifyToken`); *Sign out* clears the token and calls `sign_out_of_spotify`. Whether a backgrounded process hears the browser's answer has not been seen on a device (`SpotifyWordsTest`; `docs/TESTING.md`).
+**A Spotify account is a page of Settings** (`SpotifyScreen`, `SpotifyWords`; `mobile.md`'s *A Spotify account on a phone*): a client ID, kept encrypted beside the other keys (`spotify-client-id`, `spotify-refresh-token`, `ProviderAccountStore.readSpotify`) and handed over with `configure_spotify` at start and on a change. *Sign in to Spotify* is off without one or offline; `LibraryFeatures.signInToSpotify` asks `authorize_spotify` on its worker, the screen opens the address in the browser (`spotifyAddress`, `Host.open`, with *Open the page* and *Cancel* while it waits on `finish_spotify_authorization`). Signed in, *Follow the account* and *Move to Resonate once* are `followProfile(spotify_account_link(), ...)`, the profile's path, its timers and its *Profiles followed* row included; a rotated token is written after every read that may have rotated one (`keepRenewedSpotifyToken`); *Sign out* clears the token and calls `sign_out_of_spotify`. Whether a backgrounded process hears the browser's answer has not been seen on a device (`SpotifyWordsTest`; `docs/BLOCKED.md`).
 
 **Statistics beyond the totals are `listening_detail(days, limit, time_zone, utc_offset_seconds)`** (`catalog_extras.rs`):
 the albums (by the catalog's `album_key`) and artists (by folded name) heard most in the window,
@@ -2227,7 +2227,7 @@ controller when that device was playing.
 
 **Another device is driven from its row** (*Drive*, `DrivenDevice.kt`: transport, volume, seek, and jump, move and remove by row; a watch whose read fails with `SyncOff` or `UnknownSyncDevice` ends in a sentence of its own, `DrivenWords.watched`, and any other failure keeps asking and reads again) **and this one is driven by another** as far as *What your other devices may do here* lets it (`sync-control`, `SyncControls`; a sound begun from elsewhere asks audio focus, `soundBegan`; `sync.md`'s *One device drives another's zones*).
 
-Remaining desktop capabilities are open work in `docs/FEATURES.md`.
+Remaining desktop capabilities are open work in `docs/BLOCKED.md`.
 
 ## The welcome tour
 
