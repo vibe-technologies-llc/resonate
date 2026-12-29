@@ -3,19 +3,6 @@
 Defects: shipped behaviour that is wrong, lossy, unsafe or slower than it claims. Format and
 ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Playback and output
-
-- [M · 0.27.1] Lossy restoration leaves a cut far under the encoder's declared lowpass unrestored,
-  taking it for the master's own top (`audio.md`): LAME V5 at 13.8 kHz under 17, libvorbis q6 at 18.9
-  and 19.1 kHz under 22 and q9 at 19.6 and 20.2 kHz under 22, so a VBR or Vorbis cut that comes and
-  goes with the music is lost; telling a varying cut from a master's steady one would bring them back (the
-  cues already tried are in `audio.md`); the corpus test fails for libvorbis q6 on a corpus where it
-  cuts half the encodes
-- [S · 0.27.1] A master's lowpass within 600 Hz of LAME's declared one is still read as the
-  encoder's wall and extended (20.06 kHz under 320 kbit/s' 20.5, 13.1 dB over the original): LAME's
-  own walls lie there too, so its position cannot tell them apart; ffmpeg's AAC at 256 kbit/s still
-  finds a rare wall where the encoder kept the top, 9 dB over
-
 ## Later: Equaliser
 
 - [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
@@ -27,3 +14,16 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   ten-second room bounds by 18.97–32.64 dB and put a tone 32.20 dB below its bound. Find a tighter
   transient price that the kept song figures can support, or determine what the study needs to
   keep to support one (`eq.md`)
+
+## Later: Lossy restoration
+
+- [M] Lossy restoration leaves a cut far under the encoder's declared lowpass unrestored,
+  taking it for the master's own top (`audio.md`): LAME V5 at 13.8 kHz under 17, libvorbis q6 at 18.9
+  and 19.1 kHz under 22 and q9 at 19.6 and 20.2 kHz under 22, so a VBR or Vorbis cut that comes and
+  goes with the music is lost; telling a varying cut from a master's steady one would bring them back (the
+  cues already tried are in `audio.md`); the corpus test fails for libvorbis q6 on a corpus where it
+  cuts half the encodes
+- [S] A master's lowpass within 600 Hz of LAME's declared one is still read as the
+  encoder's wall and extended (20.06 kHz under 320 kbit/s' 20.5, 13.1 dB over the original): LAME's
+  own walls lie there too, so its position cannot tell them apart; ffmpeg's AAC at 256 kbit/s still
+  finds a rare wall where the encoder kept the top, 9 dB over
