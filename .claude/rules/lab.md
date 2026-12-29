@@ -81,7 +81,10 @@ data.
   `Player::settle` before the window opens so the engine's state, queue, digest and any refusal are
   already published. The scene's playlists, listens and bookmarks are written into that catalog
   through the library's own calls (`kept_in`), a listen brought in as one heard elsewhere and
-  timed back from the present; a second zone is added to the zones and named, and the speed and
+  timed back from the present. *Made for you* turns with the calendar's day, so the catalog is told to
+  suggest as on the lab's (`Library::suggest_as_on`, `the_labs_day`) and a reference shot of Home
+  reads the same on any day
+  (`a_staged_catalog_suggests_as_on_the_labs_day_whatever_the_calendar_says`); a second zone is added to the zones and named, and the speed and
   loop are sent once the queue is resumed. `app_over` builds the `ResonateApp` both the stage and
   `Driven` use, so a field the app gains is written once.
 - **`Driven::staged` opens a window over a scene**; one test per scene in `staged.rs` proves it

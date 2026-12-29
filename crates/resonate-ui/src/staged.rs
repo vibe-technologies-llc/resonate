@@ -3,19 +3,21 @@ use std::{
     env,
     path::{Path, PathBuf},
     sync::{Arc, atomic::AtomicBool},
-    time::{Duration, SystemTime},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use gpui::App;
 use resonate_core::{
-    Frames, Gate, HeadYaw, MediaLocation, PlaylistId, Recording, Resumable, Resumption, SourceId,
-    SpeakerAngle, SpeakerElevation, ZoneId, ZoneName,
+    Calendar, Frames, Gate, HeadYaw, MediaLocation, PlaylistId, Recording, Resumable, Resumption,
+    SourceId, SpeakerAngle, SpeakerElevation, ZoneId, ZoneName,
 };
 use resonate_engine::{
     Command, EngineConfig, LoopEdit, Opening, Opens, Player, SinkId, SinkInfo, Sources, Zones,
 };
 use resonate_eq::Corrected;
-use resonate_lab::{Files, Party, Reaction, Saying, Scene, SceneName, SongId, Unplugged, speakers};
+use resonate_lab::{
+    Files, LAB_MOMENT, Party, Reaction, Saying, Scene, SceneName, SongId, Unplugged, speakers,
+};
 use resonate_library::{Cut, Fingerprinters, HeardElsewhere, Library, ListeningService, Reference};
 use resonate_listen::{Listener, Listening, Recognisers};
 use resonate_lyrics::Lyricists;
@@ -374,6 +376,10 @@ impl Together for Seated {
     fn hand_over(&self, _: [u8; 16]) {}
 }
 
+fn the_labs_day() -> i64 {
+    Calendar::utc().day_of(UNIX_EPOCH + LAB_MOMENT)
+}
+
 fn catalogued(name: SceneName, scene: &Scene) -> Result<(Arc<Library>, Arc<Files>)> {
     let root = lab_root(name);
     let files = Arc::new(
@@ -391,6 +397,8 @@ fn catalogued(name: SceneName, scene: &Scene) -> Result<(Arc<Library>, Arc<Files
         .songs()
         .map(|placed| root.join(placed.file()))
         .collect();
+
+    library.suggest_as_on(the_labs_day());
 
     if !held.is_empty() {
         library
@@ -596,7 +604,26 @@ mod tests {
     use resonate_library::{Direction, PlaylistOrder, Window};
     use resonate_words::Language;
 
+    use super::{catalogued, the_labs_day};
     use crate::{Pane, ResonateApp, RootView, driven::Driven, lab_root, theme, views::kit, words};
+
+    #[test]
+    fn a_staged_catalog_suggests_as_on_the_labs_day_whatever_the_calendar_says() {
+        let name = SceneName::HugeLibrary;
+        let (library, _files) = catalogued(name, &name.scene()).expect("the scene is catalogued");
+
+        let staged = library.suggestions().expect("the catalog suggests");
+
+        library.suggest_as_on(the_labs_day());
+
+        let on_the_labs_day = library.suggestions().expect("the catalog suggests");
+
+        assert!(!staged.is_empty());
+        assert!(
+            Arc::ptr_eq(&staged, &on_the_labs_day),
+            "the scene was suggested to as on another day"
+        );
+    }
 
     fn heard_now(root: &RootView, cx: &App) -> Option<(String, PlaybackState)> {
         let player = root.player.read(cx);

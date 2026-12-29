@@ -2249,6 +2249,21 @@ mod tests {
     }
 
     #[test]
+    fn a_catalog_told_the_day_suggests_as_on_it_whatever_the_calendar_says() {
+        let library = Library::open_in_memory().expect("an in-memory catalog opens");
+
+        stacked(&library, &a_listeners_shelves(), SystemTime::now());
+
+        for day in [SOME_DAY, SOME_DAY + 1, SOME_DAY + 2] {
+            library.suggest_as_on(day);
+
+            let told = library.suggestions().expect("the catalog suggests");
+
+            assert_eq!(names_of_those(&told), names_of_those(&offered_on(day)));
+        }
+    }
+
+    #[test]
     fn no_two_reasons_say_the_same() {
         let reasons = [
             Reason::Decade(1990),

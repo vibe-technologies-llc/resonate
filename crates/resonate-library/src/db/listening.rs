@@ -227,12 +227,20 @@ impl Library {
         share::shareable(&self.inner, track)
     }
 
+    pub fn suggest_as_on(&self, day: i64) {
+        *self.inner.suggesting_as_on.lock() = Some(day);
+    }
+
     pub fn suggestions(&self) -> Result<Arc<[Suggestion]>> {
         let stamp = self.inner.rows_stamp();
         let heard = self.inner.heard();
         let filters = self.music_filters();
         let now = SystemTime::now();
-        let today = Calendar::local().day_of(now);
+        let today = self
+            .inner
+            .suggesting_as_on
+            .lock()
+            .unwrap_or_else(|| Calendar::local().day_of(now));
 
         if let Some(kept) = self.inner.suggested.lock().as_ref().filter(|kept| {
             kept.stamp.still_holds_at(stamp)
