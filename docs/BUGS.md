@@ -10,7 +10,7 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   and 19.1 kHz under 22 and q9 at 19.6 and 20.2 kHz under 22, so a VBR or Vorbis cut that comes and
   goes with the music is lost; telling a varying cut from a master's steady one would bring them back (the
   cues already tried are in `audio.md`); the corpus test fails for libvorbis q6 on a corpus where it
-  cuts half the encodes, and for LAME at 192 kbit/s on one where the music is faint at its cut
+  cuts half the encodes
 - [S · 0.27.1] A master's lowpass within 600 Hz of LAME's declared one is still read as the
   encoder's wall and extended (20.06 kHz under 320 kbit/s' 20.5, 13.1 dB over the original): LAME's
   own walls lie there too, so its position cannot tell them apart; ffmpeg's AAC at 256 kbit/s still

@@ -139,13 +139,13 @@ const RESTORATION_FADES_OVER_SECONDS: f64 = 0.25;
 const BAND_HZ: f64 = 100.0;
 const BELOW_A_WALL_HZ: f64 = 1_000.0;
 const ABOVE_A_WALL_FROM_HZ: f64 = 200.0;
-const WALL_DB: f64 = 27.0;
+const A_DECLARED_WALL_LIES_FROM_HZ: f64 = -200.0;
+const A_DECLARED_WALL_LIES_TO_HZ: f64 = 1_000.0;
 const MPEG_ONE_GRANULE_LINES: f64 = 576.0;
 const MPEG_ONE_UNSCALED_BAND_FROM_LINE: [(u32, f64); 3] =
     [(32_000, 550.0), (44_100, 418.0), (48_000, 384.0)];
 const AN_UNSCALED_BANDS_WALL_WITHIN_HZ: f64 = 400.0;
 const EDGE_WITHIN_DB: f64 = 10.0;
-const BELOW_A_WALL_WITHIN_DB: f64 = 50.0;
 const REFERENCE_FROM_HZ: f64 = 2_000.0;
 const REFERENCE_TO_HZ: f64 = 10_000.0;
 const QUIETEST_REFERENCE_DB: f64 = -100.0;
@@ -195,6 +195,21 @@ enum Heard {
     LongTerm,
     Recent,
 }
+
+#[derive(Clone, Copy)]
+struct Cliff {
+    drops_db: f64,
+    below_within_db: f64,
+}
+
+const A_CLIFF_ANYWHERE: Cliff = Cliff {
+    drops_db: 27.0,
+    below_within_db: 50.0,
+};
+const A_CLIFF_WHERE_THE_ENCODER_DECLARED_ONE: Cliff = Cliff {
+    drops_db: 20.0,
+    below_within_db: 60.0,
+};
 
 #[derive(Clone, Copy)]
 struct Search {
@@ -707,9 +722,8 @@ impl Restore {
         let below = band_of(BELOW_A_WALL_HZ);
         let gap = band_of(ABOVE_A_WALL_FROM_HZ);
 
-        let cliff = (band_of(lowest)..band_of(highest).min(self.bands.len()))
-            .rev()
-            .find(|&band| {
+        let cliff_of = |wanted: Cliff, among: Range<usize>| {
+            among.rev().find(|&band| {
                 let under = self
                     .bands
                     .get(band.saturating_sub(below)..band)
@@ -722,9 +736,20 @@ impl Restore {
 
                 let under_level = under.iter().sum::<f64>() / under.len() as f64;
                 let over_level = over.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                under_level - over_level >= WALL_DB
-                    && under_level >= reference - BELOW_A_WALL_WITHIN_DB
-            })?;
+                under_level - over_level >= wanted.drops_db
+                    && under_level >= reference - wanted.below_within_db
+            })
+        };
+        let plausible = band_of(lowest)..band_of(highest).min(self.bands.len());
+        let where_declared = self.config.declared.map(|declared| {
+            let near = |offset: f64| band_of((declared.hertz() + offset).max(0.0));
+            near(A_DECLARED_WALL_LIES_FROM_HZ).max(plausible.start)
+                ..near(A_DECLARED_WALL_LIES_TO_HZ).min(plausible.end)
+        });
+
+        let cliff = cliff_of(A_CLIFF_ANYWHERE, plausible).or_else(|| {
+            where_declared.and_then(|near| cliff_of(A_CLIFF_WHERE_THE_ENCODER_DECLARED_ONE, near))
+        })?;
         let under = self
             .bands
             .get(cliff.saturating_sub(below)..cliff)
@@ -1735,6 +1760,7 @@ mod tests {
     const RETURNING_MEASURED_BEFORE_THE_END: usize = 64;
     const A_COMBS_TEETH_EVERY_HZ: f64 = 344.0;
     const A_COMBS_TOOTH: f64 = 0.02;
+    const A_FAINT_WALLS_CLIFF_DB: f64 = 25.0;
     const A_BED_UNDER_THE_MUSIC: f64 = 0.1;
     const A_GATES_SKIRTS: f64 = 0.2;
     const GRANULE_FRAMES: usize = 576;
@@ -2872,5 +2898,45 @@ mod tests {
                 "the wall was read at {wall} Hz"
             );
         }
+    }
+    #[test]
+    fn a_faint_wall_is_taken_where_the_encoder_declared_it_and_nowhere_else() {
+        let kept = Band {
+            lowest: 100.0,
+            highest: 16_000.0,
+            count: 800,
+        };
+        let beyond = Band {
+            lowest: 16_300.0,
+            highest: 22_000.0,
+            count: 285,
+        };
+
+        let input = banded(3 * 44_100, &[kept, beyond], |band, _| {
+            if band == 0 {
+                1.0
+            } else {
+                gain_of(-A_FAINT_WALLS_CLIFF_DB)
+            }
+        });
+        let found = |declared: Option<f64>| {
+            let (_, stage) = through(
+                RestoreConfig {
+                    declared: declared.and_then(|hertz| Frequency::from_hertz(hertz).ok()),
+                    ..tuned(Restoration::Extend, Tuning::Aac)
+                },
+                &input,
+            );
+            stage.wall().map(|wall| wall.hertz())
+        };
+
+        let told = found(Some(15_900.0)).expect("the wall the encoder declared");
+
+        assert!(
+            (15_900.0..=16_300.0).contains(&told),
+            "the wall was read at {told} Hz"
+        );
+        assert_eq!(found(None), None);
+        assert_eq!(found(Some(20_000.0)), None);
     }
 }

@@ -1907,7 +1907,7 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   its default; libvorbis q0, q3, q6, q9): where the encoder cut below the music's top, the wall
   is found in 86 to 96 % of the encodes, within 130 Hz in the median, and the extension sits 7
   to 17 dB under what the original held there. **Two thresholds moved for it.** The cliff a wall
-  needs (`WALL_DB`) is 27 dB: ffmpeg's AAC at 64 and 96 kbit/s codes the kilohertz under its cut
+  needs (`A_CLIFF_ANYWHERE`) is 27 dB: ffmpeg's AAC at 64 and 96 kbit/s codes the kilohertz under its cut
   only in part and leaves a floor some 50 dB under the original past it, so at 30 dB its wall
   took a median 4.8 s to be found, and three of 26 never were
   (`a_wall_less_than_thirty_decibels_over_the_encoder_floor_is_found_within_a_second`); a
@@ -1948,7 +1948,7 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   wall well under the encoder's declared lowpass is the master's own and left alone.** Four
   excerpts are mastered with a lowpass of their own (at 17.1, 17.6 and 20.1 kHz, each a wall in
   the lossless original too, and one at 16.7 kHz into a noise floor 30 dB down that an encoder's
-  partial coding deepens past `WALL_DB`); an encoder whose own lowpass lies above shows the same
+  partial coding deepens past `A_CLIFF_ANYWHERE`); an encoder whose own lowpass lies above shows the same
   cliff, and in the stage's running spectrum the two are one cliff to a flat floor, so nothing
   the stage hears tells them apart. The encoder says where it cut: the codec reads it as
   `MediaInfo::declared_lowpass` (`declared.rs`'s `encoders_lowpass`, through core's `Encoder`,
@@ -2018,6 +2018,15 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   walls lie. Two other cues for gated noise were measured and left out: skipping a band that dipped two
   or three times before within the slice memory took a tenth of LAME's true fills and left the
   synthesised gates' as they were, and a run 6 dB deeper lost true and false fills in proportion.
+  **A faint wall is taken where the encoder declared
+  one:** where the music has all but faded at the cut no plain cliff shows, so where none is found
+  anywhere a drop of 20 dB, under music up to 60 dB below the reference, is enough from 200 Hz
+  under the declared lowpass to 1 000 over it, AAC's snapping up included
+  (`A_CLIFF_WHERE_THE_ENCODER_DECLARED_ONE`). The plain cliff is looked for first, since the
+  easier one alone reads a plain wall a band or two high and blurs the margin a master's is told by.
+  Over 21 excerpts it was not tuned on LAME at 192 kbit/s went from 15 walls found to 20 of 21 and
+  most other settings gained one to three, none where the encoder kept the top; 15 dB found one
+  there (`a_faint_wall_is_taken_where_the_encoder_declared_it_and_nowhere_else`).
   **The corpus test counts nothing under a sixteen-bit step's own noise**
   (`UNDER_A_SIXTEEN_BIT_STEPS_OWN_NOISE_DB`): a second of digital silence once read as a fill in
   every cell of it, nothing added being within 30 dB of nothing heard, which was more than half of
