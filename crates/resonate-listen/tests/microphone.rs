@@ -86,6 +86,7 @@ context.objects = [
             node.param.Props = { live = false }
             object.linger = true
         }
+        flags = [ nofail ]
     }
 ]
 "#;
@@ -252,6 +253,11 @@ fn the_microphone_is_aimed_at(folder: &Path) {
 }
 
 fn the_tone_is_heard(folder: &Path) {
+    if !until(|| node_named(folder, MICROPHONE).is_some()) || node_named(folder, TONE).is_none() {
+        passed_over!("no audiotestsrc plugin to host a tone with");
+        return;
+    }
+
     let listener = Listener::new(LISTENER);
     let hearing = Hearing::new();
 
