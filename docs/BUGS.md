@@ -21,10 +21,9 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Analysis
 
-- [M · 0.27.1] A song faac 2.2 encoded at 64 kbps and decoded back to FLAC is not told as lossy: its
-  AAC lattice reads 0.0027, no higher than its control, so
-  `faacs_and_fdk_aacs_decoded_back_to_flac_land_on_aacs_steps_whatever_blocks_they_choose` fails
-  where faac 2.2 is installed. Weigh what that encoder does differently at low rates (`analysis.md`)
+- [M] A song decoded from HE-AAC and then resampled to another rate is not told as lossy: the
+  half-rate grid (`HalfRateAac`) is weighed at the file's own rate alone, never on a rate it is
+  brought back to, which kept a study's cost where it was
 
 ## Later: Equaliser
 
